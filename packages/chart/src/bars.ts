@@ -16,8 +16,8 @@ export type BarRole = 'amount' | 'rise' | 'fall' | 'unchanged' | 'total';
 /** Whether a series is drawn as bars: an Amount or a Change. */
 export const isBars = (s: { readonly kind: SeriesKind }): boolean => s.kind === 'amount' || s.kind === 'change';
 
-/** Whether a series takes a place beside the others at a position (ADR-0750): as bars, or as a Distribution's boxes (ADR-0907). */
-export const standsBeside = (s: { readonly kind: SeriesKind }): boolean => isBars(s) || s.kind === 'distribution';
+/** Whether a series takes a place beside the others at a position (ADR-0750): as bars, as a Distribution's boxes (ADR-0907), or as Spans (ADR-0908). */
+export const standsBeside = (s: { readonly kind: SeriesKind }): boolean => isBars(s) || s.kind === 'distribution' || s.kind === 'span';
 
 /** An Amount's bar in the axes' units (ADR-0750), from zero or from the values under it in its Stack, or a step of a
  * Change's walk (ADR-0751). */
@@ -136,7 +136,7 @@ export function barsOf(members: readonly ChartSeries[], stacks: readonly Stack[]
     return bars;
 }
 
-/** The place each Amount, Change and Distribution among `members` has at a position, by its identity, from 0, and how many places
+/** The place each Amount, Change, Distribution and Span among `members` has at a position, by its identity, from 0, and how many places
  * there are (ADR-0750): one for each that stands alone, and one a Stack's series share, where the first of them stands. */
 export function placesOf(members: readonly ChartSeries[]): { readonly places: ReadonlyMap<string, number>; readonly count: number } {
     const places = new Map<string, number>();
@@ -259,7 +259,7 @@ export function amountRefusal(s: ChartSeries, axis: ChartAxis): string | undefin
     }
     if (s.kind !== 'amount') {
         return s.stack === undefined || s.kind === 'level' ? undefined
-            : `'${s.name}' is in the stack '${s.stack}', but is not an Amount or a Level: a ${s.kind === 'distribution' ? 'box' : 'rate or a price'} added to another is no quantity.`;
+            : `'${s.name}' is in the stack '${s.stack}', but is not an Amount or a Level: a ${s.kind === 'distribution' ? 'box' : s.kind === 'span' ? 'span' : 'rate or a price'} added to another is no quantity.`;
     }
     if (s.fromZero === false) {
         return `'${s.name}' is an Amount, which is always drawn from zero.`;

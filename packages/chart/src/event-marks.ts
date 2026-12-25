@@ -10,6 +10,7 @@ import { greatest } from './numbers';
 import type { DrawnCandle } from './price-ranges';
 import type { ReferenceLabel } from './reference-lines';
 import { stepHeight } from './series-drawing';
+import { reachOfSpan, spansOf } from './spans';
 import { digitsOfTick, writeTick } from './tick-writing';
 import { isDatePosition, toNumber, writePlace } from './values';
 import { walkOf } from './walks';
@@ -292,6 +293,9 @@ export function heightAt(s: ChartSeries, axis: ChartAxis, candles: readonly Draw
     }
     if (s.kind === 'distribution') {
         return boxesOf(s).find(b => b.x === x)?.high;
+    }
+    if (s.kind === 'span') {
+        return spansOf(s).filter(b => b.x === x).map(b => reachOfSpan(b)[1])[0];
     }
     if (s.kind === 'amount' || s.kind === 'change') {
         // Its bars' points may be handed in any order (ADR-0750), and one of a walk with no bar holds none (ADR-0751).

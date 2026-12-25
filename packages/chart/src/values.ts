@@ -213,6 +213,8 @@ export function kindName(kind: SeriesKind): string {
             return 'Change';
         case 'distribution':
             return 'Distribution';
+        case 'span':
+            return 'Span';
         default:
             return unreachable(kind);
     }

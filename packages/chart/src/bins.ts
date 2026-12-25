@@ -45,6 +45,8 @@ function outsideBins(s: ChartSeries): string | undefined {
             return 'a Change';
         case 'distribution':
             return 'a Distribution';
+        case 'span':
+            return 'a Span';
         default:
             return unreachable(s.kind);
     }

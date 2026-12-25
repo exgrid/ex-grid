@@ -9,12 +9,13 @@ import { boxesOf, reachOf, type DrawnBox } from './distributions';
 import { summaryOfEvents } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
 import type { PlacedHeatMap } from './heat-map';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, RoundShape } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, RoundShape, SpanEnds } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
 import type { ChartScene } from './scene';
 import { writeShare } from './shares';
+import { differenceOf, spansOf } from './spans';
 import { isStackedLevel } from './stacked-areas';
 import { sharedCode, writeWithin } from './tick-writing';
 import { toNumber, writePoint, writePosition, writeValue } from './values';
@@ -148,6 +149,9 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: 
     if (s.kind === 'distribution') {
         return boxes(s, axis, scene);
     }
+    if (s.kind === 'span') {
+        return s.ends === undefined ? ranges(s, axis, scene) : pairs(s, s.ends, axis, scene);
+    }
     const seen = seenAlong(s, scene);
     if (seen.length === 0) {
         return `${s.name}: no value in range.`;
@@ -165,6 +169,50 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: 
     }
     return `${nameOf(s)}: maximum ${at(max)}.`;
 }
+
+// How far the values of a series of ranges run, and which is the widest (ADR-0908).
+function ranges(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
+    const seen = heldSpans(s, scene);
+    if (seen.length === 0) {
+        return `${s.name}: no value in range.`;
+    }
+    const says = (b: HeldSpan): string => `${writeValue(s, b.from)} – ${writeValue(s, b.to)} at ${writePosition(axis, b.x)}`;
+    const reaches = `the values run from ${writeValue(s, least(seen.map(b => toNumber(b.from))))} to ${writeValue(s, greatest(seen.map(b => toNumber(b.to))))}`;
+    return `${s.name}: ${seen.length === 1 ? says(elementAt(seen, 0)) : `${String(seen.length)} spans; ${reaches}; the widest is ${says(firstBy(seen, b => toNumber(differenceOf(b.from, b.to)), (a, b) => a > b))}`}.`;
+}
+
+// At how many positions the second value of a series of pairs is above the first, at how many below, and the largest move each way (ADR-0908).
+function pairs(s: ChartSeries, ends: SpanEnds, axis: ChartAxis, scene: ChartScene): string {
+    const seen = heldSpans(s, scene);
+    const of = `${s.name}, ${ends.from} to ${ends.to}`;
+    const alone = spansOf(s).filter(b => b.x >= scene.xFrom && b.x <= scene.xTo).length - seen.length;
+    const lacking = alone === 0 ? [] : [`only one of the two at ${String(alone)}`];
+    if (seen.length === 0) {
+        return `${of}: ${['no position has both', ...lacking].join('; ')}.`;
+    }
+    const moves = seen.map(b => ({ x: b.x, by: differenceOf(b.from, b.to) }));
+    const way = (word: string, further: (a: number, b: number) => boolean): readonly string[] => {
+        const those = moves.filter(m => further(toNumber(m.by), 0));
+        if (those.length === 0) {
+            return [];
+        }
+        const furthest = firstBy(those, m => toNumber(m.by), further);
+        return [`${word} at ${String(those.length)}, ${those.length === 1 ? '' : 'the most '}${writeValue(s, furthest.by)} at ${writePosition(axis, furthest.x)}`];
+    };
+    const still = moves.filter(m => toNumber(m.by) === 0).length;
+    return `${of} at ${String(seen.length)} ${seen.length === 1 ? 'position' : 'positions'}: ${
+        [...way('up', (a, b) => a > b), ...way('down', (a, b) => a < b), ...(still === 0 ? [] : [`unchanged at ${String(still)}`]), ...lacking].join('; ')}.`;
+}
+
+interface HeldSpan {
+    readonly x: number;
+    readonly from: ChartValue;
+    readonly to: ChartValue;
+}
+
+// The Spans in sight that have both their values.
+const heldSpans = ({ spans = [] }: ChartSeries, { xFrom, xTo }: ChartScene): readonly HeldSpan[] =>
+    spans.flatMap(({ x, from, to }) => (from === null || to === null || x < xFrom || x > xTo ? [] : [{ x, from, to }]));
 
 // A Distribution's highest and lowest median, and how far its values reach (ADR-0907).
 function boxes(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {

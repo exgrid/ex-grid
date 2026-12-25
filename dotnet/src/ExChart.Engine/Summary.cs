@@ -122,6 +122,7 @@ public static class ChartSummary
         }
         if (s.Kind == SeriesKind.Change) return Walk(s, axis, scene);
         if (s.Kind == SeriesKind.Distribution) return Boxes(s, axis, scene);
+        if (s.Kind == SeriesKind.Span) return s.Ends is { } ends ? Pairs(s, ends, axis, scene) : Ranges(s, axis, scene);
         var valued = SeenAlong(s, scene);
         if (valued.Count == 0) return $"{s.Name}: no value in range.";
         if (s.Share) return OfShares(s, valued, axis, definition, IsOne(axis, scene));
@@ -145,6 +146,39 @@ public static class ChartSummary
         string At(DrawnBox b) => $"{s.Write(b.Median)} at {axis.Write(b.X)}";
         var (max, min) = (seen.MaxBy(b => b.Median)!, seen.MinBy(b => b.Median)!);
         return $"{s.Name}: {(seen.Count == 1 ? $"median {At(max)}" : $"{seen.Count} boxes, highest median {At(max)}, lowest {At(min)}")}; the values run from {s.Write(seen.Min(b => b.Reach.Low))} to {s.Write(seen.Max(b => b.Reach.High))}.";
+    }
+
+    // The Spans in sight that have both their values.
+    private static List<(double X, ChartValue From, ChartValue To, ChartValue By)> HeldSpans(ChartSeries s, ChartScene scene) =>
+        s.Spans!.Where(b => b.Difference is not null && b.X >= scene.XFrom && b.X <= scene.XTo).Select(b => (b.X, b.From!.Value, b.To!.Value, b.Difference!.Value)).ToList();
+
+    // How far the values of a series of ranges run, and which is the widest (ADR-0908).
+    private static string Ranges(ChartSeries s, ChartAxis axis, ChartScene scene)
+    {
+        var seen = HeldSpans(s, scene);
+        if (seen.Count == 0) return $"{s.Name}: no value in range.";
+        string Says((double X, ChartValue From, ChartValue To, ChartValue By) b) => $"{s.Write(b.From)} – {s.Write(b.To)} at {axis.Write(b.X)}";
+        if (seen.Count == 1) return $"{s.Name}: {Says(seen[0])}.";
+        return $"{s.Name}: {seen.Count} spans; the values run from {s.Write(seen.Min(b => b.From.ToDouble()))} to {s.Write(seen.Max(b => b.To.ToDouble()))}; the widest is {Says(seen.MaxBy(b => b.By.ToDouble()))}.";
+    }
+
+    // At how many positions the second value of a series of pairs is above the first, at how many below, and the largest move each way (ADR-0908).
+    private static string Pairs(ChartSeries s, SpanEnds ends, ChartAxis axis, ChartScene scene)
+    {
+        var seen = HeldSpans(s, scene);
+        var of = $"{s.Name}, {ends.From} to {ends.To}";
+        var alone = Spans.Of(s).Count(b => b.X >= scene.XFrom && b.X <= scene.XTo) - seen.Count;
+        string[] lacking = alone == 0 ? [] : [$"only one of the two at {alone}"];
+        if (seen.Count == 0) return $"{of}: {string.Join("; ", lacking.Prepend("no position has both"))}.";
+        string[] Way(string word, int sign)
+        {
+            var those = seen.Where(m => Math.Sign(m.By.ToDouble()) == sign).ToList();
+            if (those.Count == 0) return [];
+            var furthest = those.MaxBy(m => Math.Abs(m.By.ToDouble()));
+            return [$"{word} at {those.Count}, {(those.Count == 1 ? "" : "the most ")}{s.Write(furthest.By)} at {axis.Write(furthest.X)}"];
+        }
+        var still = seen.Count(m => m.By.ToDouble() == 0);
+        return $"{of} at {seen.Count} {(seen.Count == 1 ? "position" : "positions")}: {string.Join("; ", [.. Way("up", 1), .. Way("down", -1), .. still == 0 ? Array.Empty<string>() : [$"unchanged at {still}"], .. lacking])}.";
     }
 
     // A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.

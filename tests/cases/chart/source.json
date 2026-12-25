@@ -1040,6 +1040,37 @@
       }
     },
     {
+      "name": "ADR-0908: a span read from a Chart Source is refused at its kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "span",
+            "data": "steps",
+            "x": "x",
+            "from": "x",
+            "to": "y"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"span\" does not draw a line a Chart Source can thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod.",
+        "asked": 0
+      }
+    },
+    {
       "name": "ADR-0344: a Data Handle no source answers for is refused at its series",
       "spec": {
         "version": 1,

@@ -42,6 +42,7 @@ public static class LatticeTables
         "exposures" => SettlementFails.ExposureTable,
         "earned" => DeskHeat.Table,
         "desk-days" => DeskSpread.Table,
+        "desk-risk" => DeskRisk.Table,
         _ => null,
     };
 
@@ -408,6 +409,20 @@ public static class LatticeTables
               "split": "year", "whiskers": [5, 95], "format": "#,##0" }
           ],
           "referenceLines": [{ "name": "Daily loss limit", "at": -100, "tone": "negative" }]
+        }
+        """;
+
+    /// <summary>Each desk's risk at two year ends: one column holds both, a row each, and the spec says which rows are which end.</summary>
+    public const string PairsSpec = """
+        {
+          "version": 1,
+          "title": "99% VaR by desk, USD millions",
+          "axis": { "values": "labels", "down": true, "order": {} },
+          "series": [
+            { "id": "var", "name": "VaR", "kind": "span", "data": "desk-risk", "x": "desk", "y": "var",
+              "ends": { "column": "year", "values": ["2025", "2026"] }, "format": "0.0" }
+          ],
+          "referenceLines": [{ "name": "Desk limit", "at": 5, "tone": "negative" }]
         }
         """;
 

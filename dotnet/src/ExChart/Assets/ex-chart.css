@@ -215,6 +215,16 @@
 .ex-chart-box-medians { fill: none; stroke: currentColor; stroke-width: 2.5; }
 .ex-chart-box-means { fill: none; stroke: currentColor; stroke-width: 1.25; }
 .ex-chart-box-beyond { fill: var(--_ex-chart-background); stroke: currentColor; stroke-width: 1; }
+/* Spans (ADR-0908): a range as pale as a box with a heavy line at each end, so that nobody reads its height from zero; two named ends as an open and a
+   filled circle over the line between them. */
+.ex-chart-span { fill: color-mix(in srgb, currentColor 25%, var(--_ex-chart-background)); stroke: none; }
+.ex-chart-span-end { fill: none; stroke: currentColor; stroke-width: 2.5; }
+.ex-chart-span-line { fill: none; stroke: currentColor; stroke-width: 2; }
+.ex-chart-line-1 .ex-chart-span-line { stroke-dasharray: var(--_ex-chart-dash-1); }
+.ex-chart-line-2 .ex-chart-span-line { stroke-dasharray: var(--_ex-chart-dash-2); }
+.ex-chart-line-3 .ex-chart-span-line { stroke-dasharray: var(--_ex-chart-dash-3); }
+.ex-chart-span-from { fill: var(--_ex-chart-background); stroke: currentColor; stroke-width: 2; }
+.ex-chart-span-to { fill: currentColor; stroke: currentColor; stroke-width: 2; }
 /* The areas of a Stack's Levels (ADR-0900): the grid's lines are read through them, and each one's edge is its series' line. */
 .ex-chart-area { fill: currentColor; fill-opacity: 0.5; stroke: none; }
 .ex-chart-area-forecast { fill-opacity: 0.2; }

@@ -24,7 +24,9 @@ export type SeriesKind =
     /** What a position adds to the ones before it: a bar from where they had come to, between the totals (ADR-0751). */
     | 'change'
     /** Many values at one position, said by their quartiles, their median and how far they reach: a box with whiskers (ADR-0907). */
-    | 'distribution';
+    | 'distribution'
+    /** Two values at one position and what lies between them: a bar from the lower to the higher, or two marks where its ends have names (ADR-0908). */
+    | 'span';
 
 /** What a point of a Change is in its walk (ADR-0751): a change; a total handed in, such as an opening or a closing value;
  * or a sum the chart adds up, whose point has no value. */
@@ -198,6 +200,24 @@ export interface DistributionBox {
     readonly beyond?: readonly ChartValue[];
     /** How many values the box stands for, if it says. */
     readonly count?: number | null;
+}
+
+/** The two values of a Span at one position (ADR-0908). */
+export interface ChartSpan {
+    /** The position: a label's index, a number or a day number. */
+    readonly x: number;
+    /** Where it begins, or `null`: the lower value, or the first of two whose ends have names. */
+    readonly from: ChartValue | null;
+    /** Where it ends, or `null`: the higher value, or the second of two whose ends have names. */
+    readonly to: ChartValue | null;
+}
+
+/** What the two ends of a series' Spans are (ADR-0908), such as "2025" and "2026", or "Budget" and "Actual". */
+export interface SpanEnds {
+    /** The first, drawn as an open circle. */
+    readonly from: string;
+    /** The second, drawn as a filled one. */
+    readonly to: string;
 }
 
 /** What a Distribution is drawn from (ADR-0907): its boxes, and what they say. `distributionOf` makes it of the values. */
@@ -438,6 +458,10 @@ export interface ChartSeriesOptions {
     readonly mergeTo?: CandlePeriod;
     /** A Distribution's boxes and what they say (ADR-0907); its points are then each box's median, or a gap. */
     readonly distribution?: Distribution;
+    /** A Span series' two values at each position (ADR-0908), one a position, in any order; its points are then where each ends, or a gap. */
+    readonly spans?: readonly ChartSpan[];
+    /** What the two ends of its Spans are; without them a Span runs from its lower value to its higher (ADR-0908). */
+    readonly ends?: SpanEnds;
     /** The vertical Interval (ADR-0303, ADR-0304). */
     readonly interval?: SeriesInterval;
     /** An Observation's horizontal Interval (ADR-0304). */
@@ -485,7 +509,7 @@ export interface ChartSeries {
     readonly forecasts: readonly Required<ForecastPart>[];
     /** The labels beside its points, if any. */
     readonly pointLabels?: Required<PointLabels>;
-    /** Its points; a Price Range's are its closes, and a Distribution's its medians. */
+    /** Its points; a Price Range's are its closes, a Distribution's its medians, and a Span's where each ends. */
     readonly points: readonly ChartPoint[];
     /** Its colour scale, if any. */
     readonly colourBy?: PointColour;
@@ -501,6 +525,10 @@ export interface ChartSeries {
     readonly mergeTo?: CandlePeriod;
     /** A Distribution's boxes and what they say, if it is one (ADR-0907). */
     readonly distribution?: Distribution;
+    /** A Span series' two values at each position, if it is one (ADR-0908). */
+    readonly spans?: readonly ChartSpan[];
+    /** What the two ends of its Spans are, if they have names (ADR-0908). */
+    readonly ends?: SpanEnds;
     /** Its vertical Interval, if any. */
     readonly interval?: SeriesInterval;
     /** Its horizontal Interval, if any. */

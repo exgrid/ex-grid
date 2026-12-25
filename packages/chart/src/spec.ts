@@ -18,9 +18,9 @@ import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, chec
 import { distributionOf, type DistributionRule } from './distributions';
 import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
+    AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
-    StepSide,
+    SpanEnds, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
 import { elementAt, itemAt } from './must';
@@ -131,7 +131,9 @@ const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'noRow', 'whiskers',
+    'from', 'to', 'ends',
 ];
+const endKeys = ['column', 'values'];
 const forecastKeys = ['column', 'values', 'meaning'];
 const pointLabelKeys = ['at', 'text'];
 const labelAts: readonly LabelAt[] = ['first', 'last', 'highest', 'lowest', 'all'];
@@ -150,7 +152,7 @@ const priceColumns = ['open', 'high', 'low', 'close', 'volume'] as const;
 // The choices a key takes, in the order a refusal lists them.
 const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'], ['change', 'change'],
-    ['observation', 'observation'], ['priceRange', 'priceRange'], ['distribution', 'distribution'],
+    ['observation', 'observation'], ['priceRange', 'priceRange'], ['distribution', 'distribution'], ['span', 'span'],
 ]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
 // What a series may say having no row means (ADR-0905); a value that is missing has a row, and stays missing.
@@ -289,8 +291,8 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
         const path = `series[${String(i)}]`;
         if (!isJsonObject(s)) throw refuse(path, `${path} is not an object: each series names its id, name, kind, data, x and y.`);
         for (const name of jsonMemberNames(s)) {
-            // What a distribution's whiskers reach is refused with its kind, below, or by the reader where it is said of another.
-            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && name !== 'whiskers') {
+            // What a distribution's whiskers reach, and what a span lies between, are refused with their kinds, below, or by the reader where they are said of another.
+            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && !['whiskers', 'from', 'to', 'ends'].includes(name)) {
                 throw refuse(`${path}.${name}`, name === 'stack'
                     ? `${path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.`
                     : name === 'noRow' ? `${path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are.`
@@ -1055,9 +1057,10 @@ class Reader {
         this.#labels = this.#labels.arranged(ranked);
         return read.map((own): SeriesRead => {
             const positions = own.positions.map(placeOf);
-            const { points } = own.series;
+            const { points, spans } = own.series;
             const series: ChartSeriesOptions = {
                 ...own.series,
+                ...(spans === undefined ? {} : { spans: spans.map(b => ({ ...b, x: placeOf(b.x) })) }),
                 ...(points === undefined ? {} : { points: points.map(p => ({ ...p, x: placeOf(p.x) })) }),
                 ...(own.expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), own.expected) }),
             };
@@ -1110,8 +1113,9 @@ class Reader {
         }
         this.#labels = this.#labels.arranged(Array.from({ length: most }, (_, i) => i));
         return placed.map((p): PlacedSeries => {
-            const { points, forecasts } = p.series;
-            const rows = points === undefined ? [] : points.flatMap((at, i) => (at.x < most ? [i] : []));
+            const { points, spans, forecasts } = p.series;
+            const stood = spans ?? points;
+            const rows = stood === undefined ? [] : stood.flatMap((at, i) => (at.x < most ? [i] : []));
             return {
                 ...p,
                 series: {
@@ -1186,8 +1190,28 @@ class Reader {
         } else if (jsonMember(s, 'whiskers') !== undefined) {
             throw refuse(`${path}.whiskers`, `${path}.whiskers belongs to a distribution, whose boxes have them; a series of kind "${kindText}" has none.`);
         }
+        if (kind === 'span') {
+            for (const [other, why] of spanRefuses) {
+                if (jsonMember(s, other) !== undefined) {
+                    throw refuse(`${path}.${other}`, `${path}.${other} ${why}.`);
+                }
+            }
+        } else {
+            for (const key of ['from', 'to', 'ends']) {
+                if (jsonMember(s, key) !== undefined) {
+                    throw refuse(`${path}.${key}`, `${path}.${key} belongs to a span, which lies between two values; a series of kind "${kindText}" does not.`);
+                }
+            }
+        }
+        const twoEnds = kind === 'span' ? this.#ends(s, path, name, handle, table) : undefined;
+        const endOf = twoEnds?.endOf;
         const placed = counted === undefined ? rows : 0;
         for (let r = 0; r < placed; r++) {
+            // A row that is neither end of a span is none of the series', and makes no place on the axis.
+            if (endOf !== undefined && elementAt(endOf, r) === null) {
+                positions.push(Number.NaN);
+                continue;
+            }
             if (x === undefined) {
                 positions.push(this.#labels.at([requiredString(s, 'stack', path, 'the whole its shares are of')]));
                 continue;
@@ -1207,12 +1231,21 @@ class Reader {
                 }
             }
         }
-        const split = splitColumn === undefined ? undefined : splitValues(table, splitColumn, `${path}.split`, handle);
+        let split = splitColumn === undefined ? undefined : splitValues(table, splitColumn, `${path}.split`, handle, r => endOf === undefined || elementAt(endOf, r) !== null);
         let points: readonly ChartPoint[] | undefined;
         let sum: string | undefined;
         let bars: readonly PriceBar[] | undefined;
         let spread: SeriesRead['spread'];
-        if (kind === 'priceRange') {
+        let spans: readonly ChartSpan[] | undefined;
+        if (twoEnds !== undefined) {
+            for (const c of priceColumns) {
+                if (jsonMember(s, c) !== undefined) {
+                    throw refuse(`${path}.${c}`, `${path}.${c} belongs to a priceRange; a span reads its two values from the columns named in from and to.`);
+                }
+            }
+            walkOf(s, path, kindText, values, handle, table);
+            spans = twoEnds.endOf === undefined ? wideSpans(s, path, handle, table, positions) : undefined;
+        } else if (kind === 'priceRange') {
             if (jsonMember(s, 'y') !== undefined) {
                 throw refuse(`${path}.y`, `${path}.y belongs to a series of one value a row; a priceRange reads open, high, low and close.`);
             }
@@ -1348,6 +1381,9 @@ class Reader {
         if (line !== undefined && drawnAsBars) {
             throw refuse(`${path}.line`, `${path}.line is a line's pattern, and kind "${kindText}" is drawn as bars.`);
         }
+        if (line !== undefined && kind === 'span' && twoEnds?.ends === undefined) {
+            throw refuse(`${path}.line`, `${path}.line is a line's pattern, and a span without ends draws none.`);
+        }
         if (line !== undefined && (kind === 'priceRange' || kind === 'distribution' || (kind === 'observation' && edges === undefined))) {
             throw refuse(`${path}.line`, `${path}.line is a line's pattern, and ${kind === 'observation' ? 'an observation without edges' : `a ${kindText}`} draws none.`);
         }
@@ -1361,18 +1397,28 @@ class Reader {
         if (marker !== undefined && kind === 'distribution') {
             throw refuse(`${path}.marker`, `${path}.marker is a point's shape, and a distribution draws boxes.`);
         }
+        if (marker !== undefined && kind === 'span') {
+            throw refuse(`${path}.marker`, `${path}.marker is a point's shape, and the ends of a span are told apart by an open and a filled circle.`);
+        }
         const colourAs = optionalString(s, 'colourAs', path);
         const forecastElement = jsonMember(s, 'forecast');
         const expected = forecastElement === undefined ? undefined : this.#expected(forecastElement, `${path}.forecast`, kind, kindText, handle, table);
         const labelsElement = jsonMember(s, 'pointLabels');
         const pointLabels = labelsElement === undefined ? undefined : pointLabelsOf(labelsElement, `${path}.pointLabels`, kind, kindText);
-        if (kind !== 'observation' && counted === undefined && spread === undefined) {
+        if (twoEnds?.endOf !== undefined) {
+            const paired = this.#pairs(s, path, handle, table, positions, { ...twoEnds, endOf: twoEnds.endOf }, split, splitColumn, values);
+            spans = paired.spans;
+            split = paired.split;
+            positions.splice(0, positions.length, ...paired.spans.map(b => b.x));
+        } else if (kind !== 'observation' && counted === undefined && spread === undefined) {
             this.#onePosition(positions, split, splitColumn, values, kindText, path, handle, answer === undefined, x !== undefined);
         }
         const series: ChartSeriesOptions = {
             id, name, kind,
             ...(points === undefined ? {} : { points }),
             ...(bars === undefined ? {} : { bars }),
+            ...(spans === undefined ? {} : { spans }),
+            ...(twoEnds?.ends === undefined ? {} : { ends: twoEnds.ends }),
             ...(edges === undefined ? {} : { edges }),
             ...(interval === undefined ? {} : { interval }),
             ...(xInterval === undefined ? {} : { xInterval }),
@@ -1397,7 +1443,7 @@ class Reader {
     // What each row's value is where it is a forecast (ADR-0812), and `undefined` where it was measured. A value no row
     // holds is a remark and no refusal: a saved chart is drawn again over rows that may hold no forecast any more.
     #expected(f: JsonValue, path: string, kind: SeriesKind, kindText: string, handle: string, table: ChartData): readonly (string | undefined)[] {
-        if (kind === 'observation' || kind === 'priceRange' || kind === 'distribution') {
+        if (kind === 'observation' || kind === 'priceRange' || kind === 'distribution' || kind === 'span') {
             throw refuse(path, `${path} belongs to a series with one value at a position, a level, a rateOverInterval, an amountPerPeriod, an amount or a change; kind "${kindText}" is none of these.`);
         }
         if (!isJsonObject(f)) {
@@ -1428,22 +1474,107 @@ class Reader {
             // A column of true and false, or of numbers, marks a row without saying what it is.
             expected.push(!wanted.includes(text) ? undefined : meaning !== undefined ? meaning : typeof value === 'string' && text !== '' ? text : 'Forecast');
         }
+        this.#remarkUnheld(column, wanted, held);
+        return expected;
+    }
+
+    // The values of a column a spec names that no row holds, where there are rows.
+    #remarkUnheld(column: string, wanted: readonly string[], held: ReadonlySet<string>): void {
         if (held.size > 0) {
             const shown = [...held].slice(0, mostHeld).map(h => `"${h}"`).join(', ');
             for (const value of wanted.filter(w => !held.has(w))) {
                 this.#remarks.add(`No row's "${column}" is "${value}": it holds ${shown}${held.size > mostHeld ? ` and ${String(held.size - mostHeld)} more` : ''}.`);
             }
         }
-        return expected;
+    }
+
+    // What the ends of a series' Spans are called, and which end each row is where one column holds both values (ADR-0908).
+    #ends(s: JsonObject, path: string, name: string, handle: string, table: ChartData): EndsRead {
+        const said = jsonMember(s, 'ends');
+        const at = `${path}.ends`;
+        if (said === undefined || isJsonArray(said)) {
+            if (jsonMember(s, 'y') !== undefined) {
+                throw refuse(`${path}.y`, `${path}.y is not read where a span's two values are columns, named in from and to; where one column holds both, a row each, ends says which row is which: {"column": …, "values": [the first, the second]}.`);
+            }
+            const [from, to] = said === undefined ? [] : said;
+            if (said !== undefined && (said.length !== 2 || typeof from !== 'string' || typeof to !== 'string')) {
+                throw refuse(at, `${at} is what the two ends are called, the first and then the second, such as ["2025", "2026"].`);
+            }
+            return { ends: typeof from === 'string' && typeof to === 'string' ? { from, to } : undefined, column: '', endOf: undefined };
+        }
+        if (!isJsonObject(said)) {
+            throw refuse(at, `${at} is what the two ends are called, such as ["2025", "2026"], or the column that says which end a row is: {"column": …, "values": [the first, the second]}.`);
+        }
+        known(said, at, endKeys);
+        for (const key of ['from', 'to']) {
+            if (jsonMember(s, key) !== undefined) {
+                throw refuse(`${path}.${key}`, `${path}.${key} is not said beside a column of ends: y names the column that holds both values, a row each.`);
+            }
+        }
+        const column = requiredColumn(said, 'column', at, handle, table);
+        const list = jsonMember(said, 'values');
+        const wanted = isJsonArray(list) ? list.flatMap(v => (typeof v === 'string' || typeof v === 'boolean' ? [writtenName(v)] : [])) : [];
+        const [from, to] = wanted;
+        if (!isJsonArray(list) || list.length !== 2 || from === undefined || to === undefined) {
+            throw refuse(`${at}.values`, `${at}.values is the two values of "${column}" that say which end a row is, the first and then the second, such as ["2025", "2026"]; a number the column holds is written as text.`);
+        }
+        if (from === to) {
+            throw refuse(`${at}.values`, `${at}.values names "${from}" twice, and nobody could tell the ends apart.`);
+        }
+        const texts = Array.from({ length: table.rowCount }, (_, r) => whereText(cell(table, column, r, handle)));
+        this.#remarkUnheld(column, [from, to], new Set(texts));
+        const others = texts.filter(t => t !== from && t !== to).length;
+        if (others > 0) {
+            this.#remarks.add(`${name}: ${grouped(others)} of ${grouped(texts.length)} rows of "${handle}" ${others === 1 ? 'has' : 'have'} another "${column}" than ${from} and ${to}, and ${others === 1 ? 'is' : 'are'} not drawn.`);
+        }
+        return { ends: { from, to }, column, endOf: texts.map(t => (t === from ? 'from' : t === to ? 'to' : null)) };
+    }
+
+    // The Spans of rows that each hold one end (ADR-0908), one for each position and value of the split, and the split's values with the Spans that are theirs.
+    #pairs(s: JsonObject, path: string, handle: string, table: ChartData, positions: readonly number[], { ends, column, endOf }: EndsRead & { readonly endOf: readonly ('from' | 'to' | null)[] },
+        split: readonly SplitValue[] | undefined, splitColumn: string | undefined, values: AxisValues): { readonly spans: readonly ChartSpan[]; readonly split: readonly SplitValue[] | undefined } {
+        const y = requiredColumn(s, 'y', path, handle, table);
+        const read = (r: number | undefined): ChartValue | null => (r === undefined ? null : valueOf(cell(table, y, r, handle), `${path}.y`, handle, r));
+        const spans: ChartSpan[] = [];
+        const parts = (split === undefined ? [{ value: undefined, rows: positions.map((_, r) => r) }] : split).map(({ value, rows }) => {
+            const held = new Map<number, { from?: number; to?: number }>();
+            for (const r of rows) {
+                const end = elementAt(endOf, r);
+                if (end === null) {
+                    continue;
+                }
+                const x = elementAt(positions, r);
+                const pair = held.get(x);
+                const before = pair?.[end];
+                if (before !== undefined) {
+                    const at = values === 'labels' ? this.#labels.nameOf(x) : writePlaced(x, values);
+                    throw refuse(`${path}.x`, `${path}.x: rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" both stand at ${at}${value === undefined ? '' : ` with ${String(splitColumn)} "${value}"`
+                    } and hold ${column} "${String(ends?.[end])}", and a span has one value at each end: ${value === undefined ? `name the column that tells such rows apart ${this.#apart(values)}` : 'split by a column that tells them apart'}, or aggregate them first.`);
+                }
+                if (pair === undefined) {
+                    held.set(x, { [end]: r });
+                } else {
+                    pair[end] = r;
+                }
+            }
+            const first = spans.length;
+            spans.push(...[...held].map(([x, { from, to }]) => ({ x, from: read(from), to: read(to) })));
+            return { value, rows: Array.from({ length: held.size }, (_, i) => first + i) };
+        });
+        return { spans, split: split === undefined ? undefined : parts.map(({ value, rows }) => ({ value: String(value), rows })) };
+    }
+
+    // Where the column that tells two rows of one position apart is named: two rows of one label may be two series' or two positions', the Other of two regions (ADR-0755).
+    #apart(values: AxisValues): string {
+        return values === 'labels' && this.#groupColumns.length === 0 ? 'in split, or in axis.groups where they are two positions' : 'in split';
     }
 
     // A line holds one value a position (ADR-0811): two rows at one are refused in the data's words, naming `split`,
     // since a long table read without it is the usual cause.
     #onePosition(positions: readonly number[], split: readonly SplitValue[] | undefined, column: string | undefined, values: AxisValues, kind: string,
         path: string, handle: string, splittable: boolean, placed: boolean): void {
-        const holds = `${/^[aeiou]/u.test(kind) ? 'an' : 'a'} ${kind} holds one value a position`;
-        // Two rows of one label may be two series' or two positions': the Other of two regions (ADR-0755).
-        const apart = values === 'labels' && this.#groupColumns.length === 0 ? 'in split, or in axis.groups where they are two positions' : 'in split';
+        const holds = kind === 'span' ? 'a series has one span a position' : `${/^[aeiou]/u.test(kind) ? 'an' : 'a'} ${kind} holds one value a position`;
+        const apart = this.#apart(values);
         for (const { value, rows } of split ?? [{ value: undefined, rows: positions.map((_, r) => r) }]) {
             const seen = new Map<number, number>();
             for (const r of rows) {
@@ -1529,6 +1660,39 @@ function whiskersOf(s: JsonObject, path: string): DistributionRule {
     return { percentiles: [lower, upper] };
 }
 
+// What a series of Spans does not say beside its x and its two values (ADR-0908).
+const spanRefuses: readonly (readonly [key: string, why: string])[] = [
+    ['label', 'names a point, and a span is named by where it stands'],
+    ['key', 'says which row a point is, and a span may be of two'],
+    ['colour', 'is read a value at a time, and a span has two: name the column in split, and each of its values has spans of its own'],
+    ['size', 'sizes a point, and a span has two ends'],
+    ['tooltip', 'is read a point at a time, and a span may be of two rows: its tooltip gives both values'],
+    ['pointLabels', 'writes one value beside a point, and a span has two'],
+];
+
+// What the ends of a series' Spans are called, the column that says which end a row is, and which each is, where one column holds both values (ADR-0908).
+interface EndsRead {
+    readonly ends: SpanEnds | undefined;
+    readonly column: string;
+    // `null` for a row that is neither; `undefined` where the two values are two columns of a row.
+    readonly endOf: readonly ('from' | 'to' | null)[] | undefined;
+}
+
+// The Spans of rows that hold both their values.
+function wideSpans(s: JsonObject, path: string, handle: string, table: ChartData, positions: readonly number[]): readonly ChartSpan[] {
+    const [from, to] = (['from', 'to'] as const).map(key => {
+        const column = optionalColumn(s, key, path, handle, table);
+        if (column === undefined) {
+            throw missing(path, key, 'a span lies between the values of two columns, from and to, or of one, y, whose rows ends tells apart: {"column": …, "values": [the first, the second]}');
+        }
+        return (r: number): ChartValue | null => valueOf(cell(table, column, r, handle), `${path}.${key}`, handle, r);
+    });
+    if (from === undefined || to === undefined) {
+        throw new Error('Internal: a span has two ends.');
+    }
+    return positions.map((x, r) => ({ x, from: from(r), to: to(r) }));
+}
+
 // The series as boxes of some of its rows, each of all their values at one position (ADR-0907).
 function boxed(series: ChartSeriesOptions, { positions, spread }: SeriesRead, rows: readonly number[]): ChartSeriesOptions {
     if (spread === undefined) {
@@ -1602,9 +1766,9 @@ function orderOfAxis(axis: JsonObject, values: AxisValues, series: readonly Json
     }
     for (const [i, s] of series.entries()) {
         const kind = isJsonObject(s) ? jsonMember(s, 'kind') : undefined;
-        if (typeof kind === 'string' && kinds.has(kind) && kind !== 'amount' && kind !== 'level') {
+        if (typeof kind === 'string' && kinds.has(kind) && kind !== 'amount' && kind !== 'level' && kind !== 'span') {
             throw refuse(at, kind === 'change' ? `${at} is not said beside a change: series[${String(i)}] is a walk, whose steps stand in the order they add up in.`
-                : `${at} arranges the names of amounts and levels, which have one value at each, and series[${String(i)}] is of kind "${kind}".`);
+                : `${at} arranges the names of amounts, levels and spans, which have one value at each to go by, and series[${String(i)}] is of kind "${kind}".`);
         }
     }
     return { by, first, most: kept };
@@ -1627,14 +1791,16 @@ function orderedBy(read: readonly SeriesRead[], id: string | undefined): SeriesR
     return by;
 }
 
-// What `by` comes to at each of `count` names, `null` where it has no value there, or lacks a part of its stack, which then has no total (ADR-0750).
+// What `by` comes to at each of `count` names, `null` where it has no value there, or lacks a part of its stack, which then has no total (ADR-0750). A Span
+// goes by its second value (ADR-0908).
 function valuesAlong({ series, split, positions }: SeriesRead, count: number): readonly (ChartValue | null)[] {
     const parts = Array.from({ length: count }, (): (ChartValue | null)[] => []);
-    const { points } = series;
-    if (points === undefined) {
+    const { points, spans } = series;
+    const own = spans === undefined ? points?.map(p => p.y) : spans.map(b => b.to);
+    if (own === undefined) {
         throw new Error(`Internal: "${series.id}" is ordered by and has no points.`);
     }
-    for (const [r, { y }] of points.entries()) {
+    for (const [r, y] of own.entries()) {
         elementAt(parts, elementAt(positions, r)).push(y);
     }
     const all = split === undefined ? 1 : split.length;
@@ -1845,9 +2011,12 @@ const splitRefuses: readonly (readonly [key: string, why: string])[] = [
 ];
 
 // A split column's values in the order the data first shows them, each with its rows (ADR-0811).
-function splitValues(table: ChartData, column: string, path: string, handle: string): readonly SplitValue[] {
+function splitValues(table: ChartData, column: string, path: string, handle: string, meant: (row: number) => boolean): readonly SplitValue[] {
     const values = new Map<string, number[]>();
     for (let r = 0; r < table.rowCount; r++) {
+        if (!meant(r)) {
+            continue;
+        }
         const value = splitText(cell(table, column, r, handle), path, handle, r);
         const rows = values.get(value);
         if (rows === undefined) {
@@ -1902,9 +2071,13 @@ function whereOf(e: JsonObject, path: string, handle: string, table: ChartData):
     if (typeof equals !== 'string' && typeof equals !== 'boolean') {
         throw refuse(`${at}.equals`, `${at}.equals is text, or true or false: a number the column holds is written as text, such as "1", and a date as "2026-07-01".`);
     }
-    // A moment is one however it is spelled, `2026-07-01T09:30:00` or `2026-07-01 09:30` (ADR-0816).
-    const moment = typeof equals === 'string' ? readMoment(equals) : undefined;
-    return { column, equals: moment !== undefined ? momentText(moment.position, clockOf(moment.position)) : typeof equals === 'string' ? equals : cellText(equals) };
+    return { column, equals: writtenName(equals) };
+}
+
+// A value as `whereText` names it, from what a spec writes: a moment is one however it is spelled, `2026-07-01T09:30:00` or `2026-07-01 09:30` (ADR-0816).
+function writtenName(value: string | boolean): string {
+    const moment = typeof value === 'string' ? readMoment(value) : undefined;
+    return moment !== undefined ? momentText(moment.position, clockOf(moment.position)) : typeof value === 'string' ? value : cellText(value);
 }
 
 // The series of the chart a line or an event names by its id.
@@ -1979,7 +2152,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
         if (colourAs !== undefined) {
             throw refuse(`${path}.colourAs`, `${path}.colourAs is not said beside split: each value of the split has a colour of its own.`);
         }
-        const drawnAsBars = series.kind === 'amount' || series.kind === 'change' || series.kind === 'distribution';
+        const drawnAsBars = series.kind === 'amount' || series.kind === 'change' || series.kind === 'distribution' || series.kind === 'span';
         // The panel's splits of bars are counted apart from its others: a bar and a line of one colour are told apart.
         const among = `${drawnAsBars ? 'bars' : 'lines'}/${series.panel === undefined ? '' : series.panel}`;
         const before = splitIn.get(among);
@@ -2035,6 +2208,7 @@ function rowsOf(s: ChartSeriesOptions, rows: readonly number[]): ChartSeriesOpti
         ...s,
         ...(s.points === undefined ? {} : { points: pick(s.points) }),
         ...(s.bars === undefined ? {} : { bars: pick(s.bars) }),
+        ...(s.spans === undefined ? {} : { spans: pick(s.spans) }),
         ...(s.interval === undefined ? {} : { interval: bounds(s.interval) }),
         ...(s.xInterval === undefined ? {} : { xInterval: bounds(s.xInterval) }),
         ...(s.details === undefined ? {} : { details: s.details.map(d => ({ ...d, values: pick(d.values) })) }),

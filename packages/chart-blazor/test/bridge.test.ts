@@ -24,7 +24,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, distribution: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
+        edges: [], bars: null, distribution: null, spans: null, ends: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
@@ -115,6 +115,17 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition({ ...wire, heatMap: { centre: 0, title: 'P&L' } }).heatMap).toEqual({ centre: 0, title: 'P&L' });
         expect(readDefinition({ ...wire, heatMap: { centre: null, title: null } }).heatMap).toEqual({});
         expect(readDefinition(wire).heatMap).toBeUndefined();
+    });
+
+    it('ADR-0908: Spans cross as their two values and what their ends are called, a value one has not as none, and any other series with none', () => {
+        const wire = series({ kind: 'span', x: [], y: [], names: null, rows: null, texts: [[3, '3.00'], [-2, '-2.00']], spans: [[1, 5, 3], [0, null, 3]], ends: ['2025', '2026'] });
+        const [read] = readDefinition(definition(wire)).series;
+        expect(read?.spans).toEqual([{ x: 1, from: 5, to: 3 }, { x: 0, from: null, to: 3 }]);
+        expect(read?.ends).toEqual({ from: '2025', to: '2026' });
+        expect(read?.points.map(p => [p.x, p.y])).toEqual([[1, 3], [0, 3]]);
+        expect([3, -2, 4].map(v => read?.format?.(v))).toEqual(['3.00', '-2.00', '4']);
+        expect(readDefinition(definition(series({ kind: 'span', x: [], y: [], names: null, rows: null, spans: [[0, 1, 2]] }))).series[0]?.ends).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.spans).toBeUndefined();
     });
 
     it('ADR-0907: a Distribution crosses as its boxes and what they say, a figure it has not as none, and any other series with none', () => {

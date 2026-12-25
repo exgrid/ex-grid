@@ -58,10 +58,10 @@ _Avoid_: chart panel (a chart's panels are parts of one chart), chart window, fl
 
 **Series Kind**:
 What a series' numbers are — a **Level** at an instant, a **Rate over an interval**, an **Amount
-per period**, an **Amount**, a **Change**, a **Price Range**, a **Distribution**, or an **Observation** (one thing measured on
+per period**, an **Amount**, a **Change**, a **Price Range**, a **Distribution**, a **Span**, or an **Observation** (one thing measured on
 two quantities, a scatter's point) — declared by the Consumer for every series, and what decides how it is
 drawn: a line only for a Level, a step for a Rate or an Amount per period, a bar from zero for an Amount and
-one from where the last ended for a Change, a candle for a Price Range, a box for a Distribution, an unjoined marker for an Observation
+one from where the last ended for a Change, a candle for a Price Range, a box for a Distribution, a range or a pair for a Span, an unjoined marker for an Observation
 ([ADR-0253](./docs/adr/0253-every-series-declares-its-series-kind-and-its-drawing-follows.md),
 [ADR-0290](./docs/adr/0290-a-scatter-is-a-series-of-observations-each-a-row.md)).
 _Avoid_: chart type (a series kind is the data's, not the drawing's), series type
@@ -155,6 +155,12 @@ A Series Kind that holds many values at one position as five figures: the lower 
 **whiskers** reach. It always says what its whiskers reach. Values past them are **beyond**, and drawn one by one
 ([ADR-0907](./docs/adr/0907-a-distribution-is-a-box-a-position-that-says-what-its-whiskers-reach.md)).
 _Avoid_: box plot in the API (a kind is the data's, not the drawing's), outlier (a judgement; the chart says only where the value lies), error bar
+
+**Span**:
+A Series Kind that holds two values at one position and draws what lies between them. Without names it is a **range**, from the lower value to
+the higher; where its two ends have names, one quantity at two moments or as planned and as it came, it is a **pair**, and either may be the larger
+([ADR-0908](./docs/adr/0908-a-span-lies-between-two-values-and-is-two-marks-where-its-ends-have-names.md)).
+_Avoid_: range bar or dumbbell in the API (a kind is the data's, not the drawing's), Interval (that is drawn about a value and says how sure it is), floating bar
 
 **Packed axis**:
 A Dates axis the Consumer declares to give each row of a Price Range one evenly spaced slot, skipping

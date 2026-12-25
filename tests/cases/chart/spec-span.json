@@ -1,0 +1,1107 @@
+{
+  "about": "A Chart Spec of two values a position (ADR-0908): two columns of a row or two rows told apart by a column, what the ends are called, rows that are neither, a split, an order, and what is refused, each in the data's words.",
+  "kind": "chart",
+  "tables": {
+    "day": {
+      "desk": ["Rates", "Credit", "FX"],
+      "low": [98, 97.5, null],
+      "high": [104, 99, 101],
+      "last": [100, 98, 101],
+      "on": [{"date": "2026-01-30"}, {"date": "2026-02-27"}, {"date": "2026-03-31"}],
+      "n": [1, 2, 4],
+      "book": ["A", "B", "A"],
+      "note": ["x", "y", "z"]
+    },
+    "exposure": {
+      "desk": ["Rates", "Rates", "Credit", "Credit", "FX", "Repo", "Rates", "Equity", "Equity"],
+      "year": ["2025", "2026", "2025", "2026", "2026", "2024", "2024", "2025", "2026"],
+      "usd": [5.1, 3.2, 2, 6.4, 1, 9, 4, 7, null],
+      "region": ["EU", "EU", "EU", "EU", "US", "US", "EU", "US", "US"],
+      "y": [2025, 2026, 2025, 2026, 2026, 2024, 2024, 2025, 2026],
+      "asOf": [
+        {"date": "2025-12-31"},
+        {"date": "2026-12-31"},
+        {"date": "2025-12-31"},
+        {"date": "2026-12-31"},
+        {"date": "2026-12-31"},
+        {"date": "2024-12-31"},
+        {"date": "2024-12-31"},
+        {"date": "2025-12-31"},
+        {"date": "2026-12-31"}
+      ],
+      "note": ["x", "x", "x", "x", "x", "x", "x", "x", "x"],
+      "act": [false, true, false, true, true, false, false, false, true]
+    },
+    "exact": {"desk": ["Rates", "Credit"], "plan": [{"decimal": "0.1"}, {"decimal": "1.1"}], "actual": [{"decimal": "0.3"}, {"decimal": "1"}]},
+    "twice": {"desk": ["Rates", "Rates"], "year": ["2025", "2025"], "usd": [1, 2], "low": [1, 2], "high": [3, 4], "region": ["EU", "EU"]},
+    "same": {"region": ["EU", "EU", "US"], "desk": ["Rates", "Other", "Other"], "low": [1, 2, 3], "high": [2, 3, 4]},
+    "none": {"desk": [], "year": [], "usd": [], "low": [], "high": []}
+  },
+  "cases": [
+    {
+      "name": "ADR-0908: two columns of a row are a range",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Rates", "Credit", "FX"]},
+        {"at": "definition.series.0.spans", "map": "x", "is": [0, 1, 2]},
+        {"at": "definition.series.0.spans", "map": "from", "is": [98, 97.5, null]},
+        {"at": "definition.series.0.spans", "map": "to", "is": [104, 99, 101]},
+        {"at": "definition.series.0.kind", "is": "span"},
+        {"at": "definition.series.0.ends", "is": null},
+        {"at": "remarks", "empty": true},
+        {"at": "answer.text", "has": "1 point is missing, drawn as a gap."}
+      ]
+    },
+    {
+      "name": "ADR-0908: with what the ends are called, a pair",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "d",
+            "name": "Day range",
+            "kind": "span",
+            "data": "day",
+            "x": "desk",
+            "from": "low",
+            "to": "high",
+            "ends": ["Open", "Close"]
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.spans", "map": "from", "is": [98, 97.5, null]},
+        {"at": "definition.series.0.ends.from", "is": "Open"},
+        {"at": "definition.series.0.ends.to", "is": "Close"}
+      ]
+    },
+    {
+      "name": "ADR-0908: a pair may go either way",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "high", "to": "low", "ends": ["High", "Low"]}]
+      },
+      "expect": [
+        {"at": "definition.series.0.spans", "map": "from", "is": [104, 99, 101]},
+        {"at": "definition.series.0.spans", "map": "to", "is": [98, 97.5, null]}
+      ]
+    },
+    {
+      "name": "ADR-0908: two rows of a position are a pair where a column says which end each is, and rows of others are none and counted",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Rates", "Credit", "FX", "Equity"]},
+        {"at": "definition.series.0.spans", "map": "x", "is": [0, 1, 2, 3]},
+        {"at": "definition.series.0.spans", "map": "from", "is": [5.1, 2, null, 7]},
+        {"at": "definition.series.0.spans", "map": "to", "is": [3.2, 6.4, 1, null]},
+        {"at": "definition.series.0.ends.from", "is": "2025"},
+        {"at": "definition.series.0.ends.to", "is": "2026"},
+        {"at": "remarks", "is": ["Exposure: 2 of 9 rows of \"exposure\" have another \"year\" than 2025 and 2026, and are not drawn."]},
+        {"at": "answer.text", "has": "only one of the two at 2"},
+        {"at": "answer.text", "has": "No point is missing."}
+      ]
+    },
+    {
+      "name": "ADR-0908: the column may hold numbers, named as text",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "y", "values": ["2025", "2026"]}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.spans", "map": "from", "is": [5.1, 2, null, 7]}, {"at": "definition.series.0.ends.from", "is": "2025"}]
+    },
+    {
+      "name": "ADR-0908: or dates",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "asOf", "values": ["2025-12-31", "2026-12-31"]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.spans", "map": "to", "is": [3.2, 6.4, 1, null]},
+        {"at": "definition.series.0.ends.from", "is": "2025-12-31"}
+      ]
+    },
+    {
+      "name": "ADR-0908: or true and false",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "act", "values": [false, true]},
+            "split": "year"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["2025", "2026", "2024"]},
+        {"at": "definition.series.0.ends.from", "is": "False"},
+        {"at": "definition.series.0.ends.to", "is": "True"},
+        {"at": "definition.series.0.spans", "map": "from", "is": [5.1, 2, 7]},
+        {"at": "definition.series.1.spans", "map": "to", "is": [3.2, 6.4, 1, null]}
+      ]
+    },
+    {
+      "name": "ADR-0908: a value no row holds is a remark, and each pair shows the other",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2023", "2026"]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.spans", "map": "from", "is": [null, null, null, null]},
+        {"at": "definition.series.0.spans", "map": "to", "is": [3.2, 6.4, 1, null]},
+        {
+          "at": "remarks",
+          "is": [
+            "No row's \"year\" is \"2023\": it holds \"2025\", \"2026\", \"2024\".",
+            "Exposure: 5 of 9 rows of \"exposure\" have another \"year\" than 2023 and 2026, and are not drawn."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0908: a split makes a series of each value that has a row, a colour each",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]},
+            "split": "region"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["EU", "US"]},
+        {"at": "definition.axis.labels", "is": ["Rates", "Credit", "FX", "Equity"]},
+        {"at": "definition.series.0.spans", "map": "x", "is": [0, 1]},
+        {"at": "definition.series.0.spans", "map": "from", "is": [5.1, 2]},
+        {"at": "definition.series.1.spans", "map": "x", "is": [2, 3]},
+        {"at": "definition.series.1.spans", "map": "from", "is": [null, 7]},
+        {"at": "definition.series.1.spans", "map": "to", "is": [1, null]},
+        {"at": "definition.series.1.ends.from", "is": "2025"},
+        {"at": "definition.series.1.ends.to", "is": "2026"},
+        {"at": "definition.series.1.keys.colour", "isNot": null}
+      ]
+    },
+    {
+      "name": "ADR-0908: a split of two columns does too",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "split": "book"}]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["A", "B"]},
+        {"at": "definition.series.0.spans", "map": "x", "is": [0, 2]},
+        {"at": "definition.series.0.spans", "map": "to", "is": [104, 101]},
+        {"at": "definition.series.1.spans", "map": "x", "is": [1]}
+      ]
+    },
+    {
+      "name": "ADR-0908: the positions may be dates",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "dates"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "on", "from": "low", "to": "high"}]
+      },
+      "expect": [{"at": "definition.series.0.spans", "map": "to", "is": [104, 99, 101]}]
+    },
+    {
+      "name": "ADR-0908: or numbers",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "numbers"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "n", "from": "low", "to": "high"}]
+      },
+      "expect": [{"at": "definition.series.0.spans", "map": "x", "is": [1, 2, 4]}]
+    },
+    {
+      "name": "ADR-0908: an order goes by the second value, and a pair without one stands last",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Credit", "Rates", "FX", "Equity"]},
+        {"at": "definition.series.0.spans", "map": "x", "is": [0, 1, 2, 3]},
+        {"at": "definition.series.0.spans", "map": "to", "is": [6.4, 3.2, 1, null]}
+      ]
+    },
+    {
+      "name": "ADR-0908: and keeps as many as it is asked for",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels", "order": {"first": "smallest", "most": 2}},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high"}]
+      },
+      "expect": [{"at": "definition.axis.labels", "is": ["Credit", "FX"]}, {"at": "definition.series.0.spans", "map": "to", "is": [99, 101]}]
+    },
+    {
+      "name": "ADR-0908: the names may stand in groups",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "same", "x": "desk", "from": "low", "to": "high"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Rates", "Other", "Other"]},
+        {"at": "definition.series.0.spans", "map": "from", "is": [1, 2, 3]}
+      ]
+    },
+    {
+      "name": "ADR-0908: a limit runs over them, and a line stands beside",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high"},
+          {"id": "l", "name": "Last", "kind": "level", "data": "day", "x": "desk", "y": "last"}
+        ],
+        "referenceLines": [{"name": "Limit", "at": 105}]
+      },
+      "expect": [{"at": "definition.series", "map": "kind", "is": ["span", "level"]}, {"at": "definition.referenceLines", "count": true, "is": 1}]
+    },
+    {
+      "name": "ADR-0908: a down axis lays them, a pair's line may have a pattern",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels", "down": true},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]},
+            "line": "dashed"
+          }
+        ]
+      },
+      "expect": [{"at": "definition.axis.down", "is": true}, {"at": "definition.series.0.keys.lineStyle", "is": "dashed"}]
+    },
+    {
+      "name": "ADR-0908: no rows are no spans",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {"id": "d", "name": "Day range", "kind": "span", "data": "none", "x": "desk", "from": "low", "to": "high"},
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "none",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.spans", "empty": true},
+        {"at": "definition.series.1.spans", "empty": true},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0908: a range the other way round is refused in the data's words",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "high", "to": "low"}]
+      },
+      "refused": {
+        "path": "series[0]",
+        "message": "series[0]: 'Day range' at Rates runs from 104 down to 98: a span runs from the lower to the higher, and one that may go either way names its ends."
+      }
+    },
+    {
+      "name": "ADR-0908: no column to run from is refused, saying both ways to write it",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "to": "high"}]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from is missing: a span lies between the values of two columns, from and to, or of one, y, whose rows ends tells apart: {\"column\": …, \"values\": [the first, the second]}."
+      }
+    },
+    {
+      "name": "ADR-0908: nor to",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low"}]
+      },
+      "refused": {
+        "path": "series[0].to",
+        "message": "series[0].to is missing: a span lies between the values of two columns, from and to, or of one, y, whose rows ends tells apart: {\"column\": …, \"values\": [the first, the second]}."
+      }
+    },
+    {
+      "name": "ADR-0908: one column of values without what tells the rows apart is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "e", "name": "Exposure", "kind": "span", "data": "exposure", "x": "desk", "y": "usd"}]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y is not read where a span's two values are columns, named in from and to; where one column holds both, a row each, ends says which row is which: {\"column\": …, \"values\": [the first, the second]}."
+      }
+    },
+    {
+      "name": "ADR-0908: and with names alone too",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "e", "name": "Exposure", "kind": "span", "data": "exposure", "x": "desk", "y": "usd", "ends": ["2025", "2026"]}]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y is not read where a span's two values are columns, named in from and to; where one column holds both, a row each, ends says which row is which: {\"column\": …, \"values\": [the first, the second]}."
+      }
+    },
+    {
+      "name": "ADR-0908: two columns beside a column of ends are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "d",
+            "name": "Day range",
+            "kind": "span",
+            "data": "day",
+            "x": "desk",
+            "from": "low",
+            "to": "high",
+            "ends": {"column": "book", "values": ["A", "B"]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from is not said beside a column of ends: y names the column that holds both values, a row each."
+      }
+    },
+    {
+      "name": "ADR-0908: a column of ends without y is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "ends": {"column": "year", "values": ["2025", "2026"]}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].y", "message": "series[0].y is missing: the column it is read from."}
+    },
+    {
+      "name": "ADR-0908: one name is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "ends": ["2025"]}]
+      },
+      "refused": {
+        "path": "series[0].ends",
+        "message": "series[0].ends is what the two ends are called, the first and then the second, such as [\"2025\", \"2026\"]."
+      }
+    },
+    {
+      "name": "ADR-0908: names that are numbers are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "ends": [2025, 2026]}]
+      },
+      "refused": {
+        "path": "series[0].ends",
+        "message": "series[0].ends is what the two ends are called, the first and then the second, such as [\"2025\", \"2026\"]."
+      }
+    },
+    {
+      "name": "ADR-0908: one text for both is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "ends": "2025"}]
+      },
+      "refused": {
+        "path": "series[0].ends",
+        "message": "series[0].ends is what the two ends are called, such as [\"2025\", \"2026\"], or the column that says which end a row is: {\"column\": …, \"values\": [the first, the second]}."
+      }
+    },
+    {
+      "name": "ADR-0908: two names alike are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "ends": ["Low", "Low"]}]
+      },
+      "refused": {"path": "series[0]", "message": "series[0]: 'Day range' calls both ends of its spans Low, and nobody could tell them apart."}
+    },
+    {
+      "name": "ADR-0908: three values of a column are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2024", "2025", "2026"]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].ends.values",
+        "message": "series[0].ends.values is the two values of \"year\" that say which end a row is, the first and then the second, such as [\"2025\", \"2026\"]; a number the column holds is written as text."
+      }
+    },
+    {
+      "name": "ADR-0908: values written as numbers are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "y", "values": [2025, 2026]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].ends.values",
+        "message": "series[0].ends.values is the two values of \"y\" that say which end a row is, the first and then the second, such as [\"2025\", \"2026\"]; a number the column holds is written as text."
+      }
+    },
+    {
+      "name": "ADR-0908: one value for both ends is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2025"]}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].ends.values", "message": "series[0].ends.values names \"2025\" twice, and nobody could tell the ends apart."}
+    },
+    {
+      "name": "ADR-0908: a column there is not is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "yr", "values": ["2025", "2026"]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].ends.column",
+        "message": "series[0].ends.column: \"exposure\" has no column \"yr\"; its columns are desk, year, usd, region, y, asOf, note, act."
+      }
+    },
+    {
+      "name": "ADR-0908: another key in ends is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"], "names": ["a", "b"]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].ends.names",
+        "message": "series[0].ends.names is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0].ends takes column, values."
+      }
+    },
+    {
+      "name": "ADR-0908: two rows of one end at one position are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "twice",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 2 of \"twice\" both stand at Rates and hold year \"2025\", and a span has one value at each end: name the column that tells such rows apart in split, or in axis.groups where they are two positions, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0908: and with one value of a split too",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "twice",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]},
+            "split": "region"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 2 of \"twice\" both stand at Rates with region \"EU\" and hold year \"2025\", and a span has one value at each end: split by a column that tells them apart, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0908: two rows of one position are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "twice", "x": "desk", "from": "low", "to": "high"}]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 2 of \"twice\" both stand at Rates, and a series has one span a position: name the column that tells such rows apart in split, or in axis.groups where they are two positions, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0908: text in a value is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "note", "to": "high"}]
+      },
+      "refused": {"path": "series[0].from", "message": "series[0].from: row 1 of \"day\" holds \"x\", which is not a number."}
+    },
+    {
+      "name": "ADR-0908: and in the one column of both",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "note",
+            "ends": {"column": "year", "values": ["2025", "2026"]}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].y", "message": "series[0].y: row 1 of \"exposure\" holds \"x\", which is not a number."}
+    },
+    {
+      "name": "ADR-0908: from on another kind is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "amount", "data": "day", "x": "desk", "from": "low", "y": "last"}]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from belongs to a span, which lies between two values; a series of kind \"amount\" does not."
+      }
+    },
+    {
+      "name": "ADR-0908: to on another kind is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "amount", "data": "day", "x": "desk", "to": "high", "y": "last"}]
+      },
+      "refused": {
+        "path": "series[0].to",
+        "message": "series[0].to belongs to a span, which lies between two values; a series of kind \"amount\" does not."
+      }
+    },
+    {
+      "name": "ADR-0908: ends on another kind are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "amount", "data": "day", "x": "desk", "y": "last", "ends": ["a", "b"]}]
+      },
+      "refused": {
+        "path": "series[0].ends",
+        "message": "series[0].ends belongs to a span, which lies between two values; a series of kind \"amount\" does not."
+      }
+    },
+    {
+      "name": "ADR-0908: a name a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "label": "note"}]
+      },
+      "refused": {"path": "series[0].label", "message": "series[0].label names a point, and a span is named by where it stands."}
+    },
+    {
+      "name": "ADR-0908: a key a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "key": "note"}]
+      },
+      "refused": {"path": "series[0].key", "message": "series[0].key says which row a point is, and a span may be of two."}
+    },
+    {
+      "name": "ADR-0908: a colour a row is refused, saying what to write instead",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "d",
+            "name": "Day range",
+            "kind": "span",
+            "data": "day",
+            "x": "desk",
+            "from": "low",
+            "to": "high",
+            "colour": {"column": "book"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].colour",
+        "message": "series[0].colour is read a value at a time, and a span has two: name the column in split, and each of its values has spans of its own."
+      }
+    },
+    {
+      "name": "ADR-0908: a size a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "size": {"column": "n"}}]
+      },
+      "refused": {"path": "series[0].size", "message": "series[0].size sizes a point, and a span has two ends."}
+    },
+    {
+      "name": "ADR-0908: a tooltip a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "tooltip": ["note"]}]
+      },
+      "refused": {
+        "path": "series[0].tooltip",
+        "message": "series[0].tooltip is read a point at a time, and a span may be of two rows: its tooltip gives both values."
+      }
+    },
+    {
+      "name": "ADR-0908: Point Labels are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "d",
+            "name": "Day range",
+            "kind": "span",
+            "data": "day",
+            "x": "desk",
+            "from": "low",
+            "to": "high",
+            "pointLabels": {"at": ["last"]}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].pointLabels", "message": "series[0].pointLabels writes one value beside a point, and a span has two."}
+    },
+    {
+      "name": "ADR-0908: a high is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "high": "high"}]
+      },
+      "refused": {
+        "path": "series[0].high",
+        "message": "series[0].high belongs to a priceRange; a span reads its two values from the columns named in from and to."
+      }
+    },
+    {
+      "name": "ADR-0908: a sum is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "sum": "Total"}]
+      },
+      "refused": {"path": "series[0].sum", "message": "series[0].sum belongs to a change, whose rows walk to one; a series of kind \"span\" has none."}
+    },
+    {
+      "name": "ADR-0908: a range's line pattern is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "line": "dashed"}]
+      },
+      "refused": {"path": "series[0].line", "message": "series[0].line is a line's pattern, and a span without ends draws none."}
+    },
+    {
+      "name": "ADR-0908: a marker is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]},
+            "marker": "square"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].marker",
+        "message": "series[0].marker is a point's shape, and the ends of a span are told apart by an open and a filled circle."
+      }
+    },
+    {
+      "name": "ADR-0908: a forecast is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]},
+            "forecast": {"column": "year", "values": ["2026"]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].forecast",
+        "message": "series[0].forecast belongs to a series with one value at a position, a level, a rateOverInterval, an amountPerPeriod, an amount or a change; kind \"span\" is none of these."
+      }
+    },
+    {
+      "name": "ADR-0908: an interval is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "d",
+            "name": "Day range",
+            "kind": "span",
+            "data": "day",
+            "x": "desk",
+            "from": "low",
+            "to": "high",
+            "interval": {"lower": "low", "upper": "high", "meaning": "range"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].interval",
+        "message": "series[0].interval belongs to a level or an observation, whose points the bounds stand at."
+      }
+    },
+    {
+      "name": "ADR-0908: a stack is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "stack": "Desks"}]
+      },
+      "refused": {"path": "series[0].stack", "message": "series[0].stack belongs to an amount or a level: a span added to another is no quantity."}
+    },
+    {
+      "name": "ADR-0908: a missing row is not zero",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]},
+            "noRow": "zero",
+            "split": "region"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].noRow",
+        "message": "series[0].noRow belongs to an amount or a level, of which there may be none: a value of kind \"span\" with no row is not known, and not 0."
+      }
+    },
+    {
+      "name": "ADR-0908: a line of shares is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "cumulative": "Share"}]
+      },
+      "refused": {
+        "path": "series[0].cumulative",
+        "message": "series[0].cumulative is the share of the whole an amount reaches, position after position, and kind \"span\" adds up to none."
+      }
+    },
+    {
+      "name": "ADR-0908: whiskers are refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high", "whiskers": "extremes"}]
+      },
+      "refused": {
+        "path": "series[0].whiskers",
+        "message": "series[0].whiskers belongs to a distribution, whose boxes have them; a series of kind \"span\" has none."
+      }
+    },
+    {
+      "name": "ADR-0908: the mean of its values is refused, for it has two",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high"}],
+        "referenceLines": [{"name": "Mean", "at": {"mean": "d"}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.mean",
+        "message": "referenceLines[0].at.mean: The mean of 'Day range' is not one value: each of its spans has two."
+      }
+    },
+    {
+      "name": "ADR-0908: an order by a split of them is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels", "order": {}},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "span",
+            "data": "exposure",
+            "x": "desk",
+            "y": "usd",
+            "ends": {"column": "year", "values": ["2025", "2026"]},
+            "split": "region"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.order.by",
+        "message": "axis.order.by: \"e\" is split side by side and has no one value at a name: name a stack its values add up in, or order by another series."
+      }
+    },
+    {
+      "name": "ADR-0908: a heat map is refused",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {"values": "labels"},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "data": "day", "x": "desk", "from": "low", "to": "high"}],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"span\" is no value a cell: the rows of a heat map are of kind amount or level."
+      }
+    }
+  ]
+}

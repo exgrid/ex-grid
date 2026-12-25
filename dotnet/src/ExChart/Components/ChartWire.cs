@@ -372,9 +372,10 @@ internal static class ChartWire
         WriteLabels(w, "pointLabels", s.PointLabels);
         WriteSampler(w, s);
 
-        // A Price Range's points are its closes, and a Distribution's its medians, which the browser makes from its rows or its boxes, as C# does.
+        // A Price Range's points are its closes, a Distribution's its medians and a Span series' where each ends, which the browser makes from its rows, its boxes or its
+        // Spans, as C# does.
         var bars = s.Kind == SeriesKind.PriceRange;
-        var made = bars || s.Distribution is not null;
+        var made = bars || s.Distribution is not null || s.Spans is not null;
         w.WriteStartArray("x");
         if (!made)
             foreach (var p in s.Points)
@@ -492,6 +493,7 @@ internal static class ChartWire
             w.WriteNull("bars");
         }
         WriteDistribution(w, s.Distribution);
+        WriteSpans(w, s);
         if (s.MergeTo is { } mergeTo)
             w.WriteString("mergeTo", Camel(mergeTo));
         else
@@ -601,8 +603,8 @@ internal static class ChartWire
         ScriptFunctionJson.Write(w, script);
     }
 
-    // Every value a series other than a Price Range holds that the chart writes through the series: its points', its bounds' and
-    // its boxes'.
+    // Every value a series other than a Price Range holds that the chart writes through the series: its points', its bounds',
+    // its boxes', and its Spans' with how far it is between them.
     private static IEnumerable<ChartValue> Held(ChartSeries s)
     {
         foreach (var p in s.Points)
@@ -615,6 +617,38 @@ internal static class ChartWire
             foreach (var b in distribution.Boxes)
                 foreach (var v in b.Beyond.Select(v => (ChartValue?)v).Concat([b.Low, b.LowerQuartile, b.UpperQuartile, b.High, b.Mean]))
                     if (v is { } figure) yield return figure;
+        foreach (var b in s.Spans ?? [])
+            foreach (var v in new[] { b.From, b.To, b.Difference })
+                if (v is { } said) yield return said;
+    }
+
+    // A Span series' two values at each position, and what its ends are called (ADR-0908).
+    private static void WriteSpans(Utf8JsonWriter w, ChartSeries s)
+    {
+        if (s.Spans is { } spans)
+        {
+            w.WriteStartArray("spans");
+            foreach (var b in spans)
+            {
+                w.WriteStartArray();
+                WriteNumber(w, b.X);
+                WriteValue(w, b.From);
+                WriteValue(w, b.To);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+        }
+        else
+            w.WriteNull("spans");
+        if (s.Ends is { } ends)
+        {
+            w.WriteStartArray("ends");
+            w.WriteStringValue(ends.From);
+            w.WriteStringValue(ends.To);
+            w.WriteEndArray();
+        }
+        else
+            w.WriteNull("ends");
     }
 
     // A Distribution's boxes and what they say (ADR-0907), each box as its position, its five figures, its mean, its count and the values beyond its whiskers.

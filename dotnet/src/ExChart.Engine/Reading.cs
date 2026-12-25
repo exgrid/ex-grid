@@ -17,6 +17,9 @@ public sealed record ReadingLine(string Id, string Name, SeriesLook Look, string
     /// <summary>Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900).</summary>
     public bool Stacked { get; init; }
 
+    /// <summary>Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908).</summary>
+    public bool Paired { get; init; }
+
     /// <summary>The colour of its cell, which its swatch is filled with, where the chart is read by colour (ADR-0906); null on any other.</summary>
     public ReadingCell? Cell { get; init; }
 }
@@ -329,7 +332,7 @@ public static class ChartReadings
     {
         var vertical = s.Axis == AxisSide.Right ? panel.Right : panel.Left;
         double? Y(double height) => vertical is { } v ? v.YOf(height, panel.Plot) : null;
-        ReadingLine Make(string? value, string? note, double? y) => new(s.Id, s.Name, piece.Look, value, note, y) { Kind = s.Kind, Stacked = piece.Stacked };
+        ReadingLine Make(string? value, string? note, double? y) => new(s.Id, s.Name, piece.Look, value, note, y) { Kind = s.Kind, Stacked = piece.Stacked, Paired = s.Ends is not null };
         // A Level of a Stack is read at its own value, and stands at its area's outer edge (ADR-0900).
         var stack = Bars.StackOf(visible, s, all);
         double? Stands(double own) => (stack is { OfLevels: true } ? StackedAreas.EndAt(stack, s, x) : own) is { } end ? Y(end) : null;
@@ -376,6 +379,13 @@ public static class ChartReadings
             if (s.Distribution!.Boxes.FirstOrDefault(b => b.X == x) is not { } box) return Make(null, "no box here", null);
             return box is { Whole: true, Median: { } median } ? Make(s.Write(median), BoxNote(s, box), Y(median.ToDouble())) : Make(null, "missing", null);
         }
+        if (s.Kind == SeriesKind.Span)
+        {
+            if (s.Spans!.FirstOrDefault(b => b.X == x) is not { } span) return Make(null, "no span here", null);
+            if (Spans.Of(s).Find(b => b.X == x) is not { } drawn) return Make(null, "missing", null);
+            var (says, beside) = SpanSays(s, span);
+            return Make(says, beside, Y(drawn.To ?? drawn.From!.Value));
+        }
         if (s.Kind == SeriesKind.Level)
         {
             var i = points.ToList().FindIndex(q => q.X == x);
@@ -397,6 +407,15 @@ public static class ChartReadings
         var written = s.Format is null && s.FormatCode is null && vertical is { } scale ? TickWriting.Computed(yearly, scale.Max - scale.Min)
             : s.Write(v1.IsDecimal && Math.Abs(yearly) < 1e28 ? ChartValue.Of(DecimalReading.Of(yearly)) : ChartValue.Of(yearly));
         return Make(s.Write(v1), Join($"{written} a year", note), Y(yearly));
+    }
+
+    // What a Span says (ADR-0908): a range from where to where it runs, and a pair its second value and beside it the first and how far it is from it.
+    private static (string Value, string? Note) SpanSays(ChartSeries s, ChartSpan span)
+    {
+        string Written(ChartValue? v) => v is { } held ? s.Write(held) : "missing";
+        if (s.Ends is not { } ends) return ($"{Written(span.From)} – {Written(span.To)}", null);
+        var difference = span.Difference is { } by ? $", difference {s.Write(by)}" : "";
+        return (Written(span.To), $"{ends.To}; {ends.From} {Written(span.From)}{difference}");
     }
 
     // What a box says beside its median (ADR-0907); its mean is in the table.

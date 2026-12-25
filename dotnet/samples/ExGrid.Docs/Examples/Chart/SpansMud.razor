@@ -1,0 +1,21 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskRisk.TwoYearEnds" Title="What each desk could lose in a day (99% VaR), USD millions" Width="720" Height="340" Chrome="MudChartChrome.Default" OnPointClick="Clicked" />
+    <p role="status">@_clicked</p>
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskRisk.Days" Title="Brent crude, each day's low and high, USD a barrel" Width="720" Height="300" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskRisk.Quotes" Title="Implied volatility quoted, bid to offer, percent" Width="720" Height="300" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private string _clicked = "Click a desk.";
+
+    // A span's position is its desk's place on the axis.
+    private void Clicked(ChartPointClick click) => _clicked = $"Clicked: {DeskRisk.TwoYearEnds.Axis.Labels[(int)click.Position]}";
+}

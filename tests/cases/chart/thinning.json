@@ -143,7 +143,7 @@
             "whiskers": [],
             "bands": [],
             "bars": [],
-            "boxes": []
+            "boxes": [], "spans": []
           }
         },
         {

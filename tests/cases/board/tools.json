@@ -165,7 +165,7 @@
                           "type": "object",
                           "additionalProperties": false,
                           "required": ["version", "axis", "series"],
-                          "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared, or, on an axis with bins, how many of its rows each bin holds, a histogram; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; distribution, how the values at each position are spread, such as each desk's daily P&L over a year, a box plot: its rows are the values themselves, one a row and many a position, never quartiles worked out before; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. For the largest or the smallest few give the axis an order, and for a Pareto chart the amount a cumulative as well. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
+                          "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared, or, on an axis with bins, how many of its rows each bin holds, a histogram; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; distribution, how the values at each position are spread, such as each desk's daily P&L over a year, a box plot: its rows are the values themselves, one a row and many a position, never quartiles worked out before; span, the two values a position lies between, such as a day's low and high, a bar from the one to the other, or one quantity at two moments, such as each desk's exposure last year and this, two circles and the line between them; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. For the largest or the smallest few give the axis an order, and for a Pareto chart the amount a cumulative as well. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
                           "properties": {
                             "version": { "const": 1, "description": "The version of the Chart Spec." },
                             "title": { "type": "string", "description": "The chart's title." },
@@ -529,10 +529,10 @@
             "properties": {
               "id": { "type": "string", "description": "Its identity, unique in the chart." },
               "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-              "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution"] },
+              "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span"] },
               "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
               "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
-              "y": { "type": "string", "description": "The column of its values; every kind but priceRange, and left out for an amount on an axis with bins." },
+              "y": { "type": "string", "description": "The column of its values; every kind but priceRange and a span with from and to, and left out for an amount on an axis with bins." },
               "open": { "type": "string", "description": "A priceRange's open column, optional." },
               "high": { "type": "string", "description": "A priceRange's high column." },
               "low": { "type": "string", "description": "A priceRange's low column." },
@@ -556,6 +556,33 @@
               "whiskers": {
                 "anyOf": [{ "enum": ["extremes"] }, { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }],
                 "description": "What the whiskers of a distribution's boxes reach: \"extremes\" for the lowest and the highest value, or two percentiles, such as [5, 95]. Left out, the last value within 1.5 times the box's length, and each value past it is a circle."
+              },
+              "from": { "type": "string", "description": "A span's column of where it begins: the lower value, or the first of two that ends names." },
+              "to": { "type": "string", "description": "A span's column of where it ends." },
+              "ends": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["column", "values"],
+                    "properties": {
+                      "column": { "type": "string" },
+                      "values": {
+                        "type": "array",
+                        "items": { "type": ["string", "boolean"] },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  }
+                ],
+                "description": "What a span's two values are, for one quantity at two moments, or planned and actual: [\"2025\", \"2026\"] names from and to, which may then go either way. Where one column, y, holds both, a row each: {\"column\": \"year\", \"values\": [\"2025\", \"2026\"]} instead of from and to. Left out, a span is a range from the lower value to the higher."
               },
               "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
               "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },

@@ -807,6 +807,7 @@
               "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "level",
               "stacked": true,
+              "paired": false,
               "value": "60",
               "note": "75%",
               "y": 26
@@ -817,6 +818,7 @@
               "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "level",
               "stacked": true,
+              "paired": false,
               "value": "20",
               "note": "25%",
               "y": 284.75
@@ -878,6 +880,7 @@
               "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "20",
               "note": null,
               "y": null
@@ -888,6 +891,7 @@
               "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": null,
               "note": "missing",
               "y": null
@@ -932,6 +936,7 @@
               "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "0",
               "note": null,
               "y": null
@@ -942,6 +947,7 @@
               "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "0",
               "note": null,
               "y": null
@@ -986,6 +992,7 @@
               "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "5",
               "note": null,
               "y": null
@@ -996,6 +1003,7 @@
               "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "-5",
               "note": null,
               "y": null
@@ -1027,6 +1035,7 @@
               "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "20",
               "note": null,
               "y": null
@@ -1037,6 +1046,7 @@
               "look": {"colour": 2, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "5",
               "note": null,
               "y": null
@@ -1087,6 +1097,7 @@
               "look": {"colour": 1, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "60",
               "note": "75%, Budget",
               "y": 26
@@ -1097,6 +1108,7 @@
               "look": {"colour": 0, "lineStyle": 0, "marker": 0, "shape": "circle"},
               "kind": "amount",
               "stacked": false,
+              "paired": false,
               "value": "20",
               "note": "25%, Budget",
               "y": 284.75
