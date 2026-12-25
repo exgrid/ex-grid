@@ -69,7 +69,13 @@ public enum NotCarriedKind
     /// <summary>Merged cells: each cell is carried on its own.</summary>
     MergedCells,
 
-    /// <summary>Conditional formatting.</summary>
+    /// <summary>
+    /// What of the Sheet's conditional formatting is not carried; its rules themselves are (ADR-0770).
+    /// <see cref="NotCarried.Detail"/> says which: <c>dataBar</c>, <c>iconSet</c>, <c>stdDev</c> (a rule about standard deviations
+    /// from the average), <c>formula</c> (a rule whose Formula ExSheet cannot read, or that names what it does not have),
+    /// <c>rule</c> (any other rule it has no place for), or <c>look</c> (a part of a rule's look, as a pattern fill: the rule is
+    /// carried without it).
+    /// </summary>
     ConditionalFormatting,
 
     /// <summary>Data validation.</summary>

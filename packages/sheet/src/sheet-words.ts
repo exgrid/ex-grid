@@ -9,7 +9,10 @@
 // its arguments in the order the function takes them, so a language that orders them otherwise moves them.
 
 import type { CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRefusalReason, PlacementRefusalReason } from '@ex-grid/core';
-import { SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type Culture, type FormulaSyntaxError, type HorizontalAlignment, type SheetRefusal } from '@ex-grid/sheet-engine';
+import {
+    SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ColourScalePoint, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
+    type Culture, type FormulaSyntaxError, type HorizontalAlignment, type SheetRefusal,
+} from '@ex-grid/sheet-engine';
 import type {
     BorderEdge, BorderPreset, ColourTarget, DisabledNumberFormatCategory, FontStyle, FormatCellsTab, NumberFormatCategory,
     PaletteSwatch, StandardColourName, ThemeColourName,
@@ -51,7 +54,7 @@ export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' 
 /** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
 export type SheetToolbarCommand =
     | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter'
-    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter';
+    | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat';
 
 /** A choice of the Freeze Panes menu (ADR-0730 section 4), Excel's: Freeze Panes stands as Unfreeze Panes where a pane is frozen. */
 export type SheetFreezeChoice = 'freezePanes' | 'unfreezePanes' | 'freezeTopRow' | 'freezeFirstColumn';
@@ -71,6 +74,47 @@ export type SheetFilterWord = 'title' | 'sortAscending' | 'sortDescending' | 'so
 /** A choice of the Filter item's list (ADR-0733 section 4), as Excel's Sort & Filter menu names them. */
 export type SheetFilterChoice = 'filter' | 'clear' | 'reapply';
 
+/** A choice of the Conditional Formatting item's list (ADR-0770 section 5), Excel's menu; the first three open a list of their own. */
+export type SheetRulesChoice = 'highlight' | 'topBottom' | 'colourScales' | 'newRule' | 'clearSelected' | 'clearSheet' | 'manage';
+
+/** A choice of Highlight Cells Rules or of Top/Bottom Rules (ADR-0770 section 5): the rule dialog opened on that rule. */
+export type SheetRulePreset = 'greaterThan' | 'lessThan' | 'between' | 'equal' | 'textContains' | 'dateOccurring' | 'duplicate'
+    | 'top10' | 'top10Percent' | 'bottom10' | 'bottom10Percent' | 'aboveAverage' | 'belowAverage' | 'moreRules';
+
+/** One of Excel's twelve colour scales (ADR-0770 section 5), named from the highest number's colour to the lowest's. */
+export type SheetColourScaleName = 'greenYellowRed' | 'redYellowGreen' | 'greenWhiteRed' | 'redWhiteGreen' | 'blueWhiteRed' | 'redWhiteBlue'
+    | 'whiteRed' | 'redWhite' | 'greenWhite' | 'whiteGreen' | 'greenYellow' | 'yellowGreen';
+
+/** A rule type of the rule dialog (ADR-0770 section 5), Excel's six. */
+export type SheetRuleType = 'colourScale' | 'cells' | 'top' | 'average' | 'duplicate' | 'formula';
+
+/** What a rule of `Format only cells that contain` looks at. */
+export type SheetRuleSubject = 'value' | 'text' | 'date' | 'blank' | 'notBlank' | 'error' | 'notError';
+
+/** How a rule compares a cell with the average of its range. */
+export type SheetRuleAverage = 'above' | 'below' | 'equalOrAbove' | 'equalOrBelow';
+
+/** One of the looks the rule dialog offers ready, Excel's six, or one chosen part by part. */
+export type SheetRuleLook = 'lightRedFillDarkRedText' | 'yellowFillDarkYellowText' | 'greenFillDarkGreenText' | 'lightRedFill' | 'redText' | 'redBorder' | 'custom';
+
+/** A label of the rule dialog or of the Rules Manager. */
+export type SheetRuleLabel = 'appliesTo' | 'type' | 'contains' | 'comparison' | 'value' | 'from' | 'to' | 'text' | 'period' | 'rank' | 'top' | 'bottom'
+    | 'percentOfRange' | 'average' | 'occurs' | 'duplicate' | 'unique' | 'formula' | 'scaleOf' | 'scaleOf2' | 'scaleOf3' | 'minimum' | 'midpoint' | 'maximum'
+    | 'pointType' | 'pointValue' | 'colour' | 'format' | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'border' | 'preview'
+    | 'sample' | 'stopIfTrue' | 'rules' | 'newRule' | 'editRule' | 'deleteRule' | 'moveUp' | 'moveDown' | 'noRules' | 'ok' | 'cancel';
+
+/** A fixed word of the rule dialog or of the Rules Manager (ADR-0770 section 5), worded by {@link SheetWords.rule}. */
+export type SheetRuleWord = 'title.new' | 'title.edit' | 'title.manage' | `type.${SheetRuleType}` | `subject.${SheetRuleSubject}` | `operator.${ConditionOperator}`
+    | `textOperator.${ConditionTextOperator}` | `period.${ConditionPeriod}` | `average.${SheetRuleAverage}` | `point.${ColourScalePoint['at']}` | `look.${SheetRuleLook}`
+    | `label.${SheetRuleLabel}`;
+
+/** How the Rules Manager says what a rule asks (ADR-0770 section 5), worded by {@link SheetWords.ruleSays}. */
+export type SheetRuleSaying = ConditionOperator | ConditionTextOperator | 'date' | 'blank' | 'notBlank' | 'error' | 'notError' | 'duplicate' | 'unique'
+    | 'top' | 'topPercent' | 'bottom' | 'bottomPercent' | SheetRuleAverage | 'formula' | 'colourScale';
+
+/** Why the rule dialog's OK cannot take what it shows (ADR-0770 section 5), worded by {@link SheetWords.ruleRefused}. */
+export type SheetRuleRefusal = 'ranges' | 'missing' | 'rank' | 'number' | 'percent' | 'linkedTable';
+
 /** A preset of the Sheet Toolbar's Borders list (ADR-0100), in Excel's order. */
 export type SheetToolbarBorder = 'bottom' | 'top' | 'left' | 'right' | 'none' | 'all' | 'outside' | 'thickOutside';
 
@@ -89,6 +133,8 @@ export type SheetWordId =
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
     | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected'
+    | `rulesMenu.${SheetRulesChoice}` | `rulePreset.${SheetRulePreset}` | `colourScale.${SheetColourScaleName}` | `rule.${SheetRuleWord}` | `rule.says.${SheetRuleSaying}`
+    | `rule.refused.${SheetRuleRefusal}` | 'rule.formulaFrom' | 'rulesWhileEditing'
     | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
     | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill'
@@ -495,6 +541,46 @@ export class SheetWords {
     /** OK refused in the Sort dialog where two levels sort by one column, in Excel's words. */
     sortSameColumnTwice(column: string): string {
         return this.#say('sortDialog.sameColumnTwice', column);
+    }
+
+    /** A choice of the Conditional Formatting item's list (ADR-0770 section 5): `Manage Rules…`. */
+    rulesChoice(choice: SheetRulesChoice): string {
+        return this.word(`rulesMenu.${choice}`);
+    }
+
+    /** A choice of Highlight Cells Rules or Top/Bottom Rules: `Greater Than…`, `Top 10%…`. */
+    rulePreset(preset: SheetRulePreset): string {
+        return this.word(`rulePreset.${preset}`);
+    }
+
+    /** One of Excel's colour scales, in the list that names them: `Green - Yellow - Red`. */
+    colourScaleName(name: SheetColourScaleName): string {
+        return this.word(`colourScale.${name}`);
+    }
+
+    /** A fixed word of the rule dialog or the Rules Manager: `Applies to`, `Light Red Fill`. */
+    rule(word: SheetRuleWord): string {
+        return this.word(`rule.${word}`);
+    }
+
+    /** What a rule asks, as the Rules Manager lists it, its operands in their places: `Cell Value > 5`. */
+    ruleSays(saying: SheetRuleSaying, ...operands: readonly string[]): string {
+        return this.#say(`rule.says.${saying}`, ...operands);
+    }
+
+    /** Why the rule dialog's OK takes nothing: `Type a value for {0}.` */
+    ruleRefused(refusal: SheetRuleRefusal, argument: string): string {
+        return this.#say(`rule.refused.${refusal}`, argument);
+    }
+
+    /** Which cell a rule's Formula is written for, beside its field: `Write it for B2, …`. */
+    ruleFormulaFrom(cell: CellAddress): string {
+        return this.#say('rule.formulaFrom', cell.toString());
+    }
+
+    /** A rule neither added nor taken away because a cell is being edited (ADR-0770 section 5). */
+    get rulesWhileEditing(): string {
+        return this.word('rulesWhileEditing');
     }
 
     /** A choice of the Freeze Panes menu (ADR-0730 section 4): `Freeze Top Row`. */

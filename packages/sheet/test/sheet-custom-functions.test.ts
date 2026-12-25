@@ -4,7 +4,7 @@
 // outlive a document opened, that a failure is told once the change is over, and that a name nobody can call is refused
 // with the Sheet as it was.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CellAddress, Culture, SheetEdit, Workbook, type CustomFunction, type CustomFunctionFailure, type WorkbookDocument } from '@ex-grid/sheet-engine';
+import { CellAddress, CellColour, CellFill, CellRange, ConditionalFormat, ConditionalLook, Culture, SheetEdit, Workbook, type CustomFunction, type CustomFunctionFailure, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
 
 const mounted: SheetHandle[] = [];
@@ -40,6 +40,10 @@ const shown = (sheet: SheetHandle, address: string): string | undefined => {
     const { shown: on } = sheet.workbook;
     return on.getValue(CellAddress.parse(address))?.toString();
 };
+
+const rules = (formula: string): SheetEdit => SheetEdit.setConditionalFormats([ConditionalFormat.of([CellRange.parse('A1:A2')], { kind: 'formula', formula },
+    { look: new ConditionalLook({ fill: CellFill.solid(CellColour.fromRgb(0xFF_C7_CE)) }) })]);
+const painted = (): number => document.querySelectorAll('.ex-viewport .ex-fill-ffc7ce').length;
 
 describe('ADR-0843: the functions an application declares', () => {
     it('answers a Formula of the document it is made with, and of one opened later', async () => {
@@ -86,6 +90,20 @@ describe('ADR-0843: the functions an application declares', () => {
         sheet.do(SheetEdit.enter(CellAddress.parse('C1'), '=DESK.FAILS()'));
         await Promise.resolve();
         expect(heard.map(({ cell }) => cell.toString())).toEqual(['A1', 'C1']);
+    });
+
+    it('a Conditional Format calls one: the rows are painted again once it is declared, and what it threw is told (ADR-0770 section 2)', async () => {
+        const heard: CustomFunctionFailure[] = [];
+        const options: SheetOptions = { document: documentOf('1', '5'), locale: 'en-US', onFunctionFailed: failure => { heard.push(failure); } };
+        const sheet = sheetOf(options);
+        await vi.waitFor(() => { expect(document.querySelector('.ex-viewport > .ex-rows > .ex-row')).not.toBeNull(); });
+        sheet.do(rules('=DESK.TWICE(A1)>4'));
+        expect(painted()).toBe(0);
+        sheet.update({ ...options, functions: [twice, failing] });
+        await vi.waitFor(() => { expect(painted()).toBe(1); });
+        sheet.do(rules('=DESK.FAILS()'));
+        await vi.waitFor(() => { expect(heard.map(({ name, cell }) => [name, cell.toString()])).toEqual([['DESK.FAILS', 'A1']]); });
+        expect(painted()).toBe(0);
     });
 
     it('reports it to the page where nobody hears it', async () => {

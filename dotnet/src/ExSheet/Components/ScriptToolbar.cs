@@ -31,6 +31,7 @@ internal sealed class ScriptToolbar
         [typeof(FreezePanesItem)] = "freezePanes",
         [typeof(SortItem)] = "sort",
         [typeof(FilterItem)] = "filter",
+        [typeof(ConditionalFormatItem)] = "conditionalFormat",
     };
 
     /// <summary>The KeyTip of the one row the items stand in when they stand in no <see cref="ToolbarRow"/>: Excel's

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using static ExSheet.Engine.CellFormatJson;
 
 namespace ExSheet.Engine;
 
@@ -9,13 +10,13 @@ namespace ExSheet.Engine;
 /// name (ADR-0046), the Linked Tables declared on it — each one's name, column names and key, never
 /// its rows (ADR-0049) — its Entries — constants already parsed, Formulas in invariant syntax — the
 /// Cell Formats recorded on its columns, rows and cells (ADR-0047, ADR-0071) and the widths set on
-/// its columns (ADR-0046), whether it is protected (ADR-0650), its Frozen Panes (ADR-0730) and its hidden rows and columns (ADR-0731), and never a Value: opening one
-/// computes every Value again. The Consumer persists it; ExSheet never does.
+/// its columns (ADR-0046), whether it is protected (ADR-0650), its Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731)
+/// and its Conditional Formats (ADR-0770), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
 /// </summary>
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 14 and reads versions 1 to 14: version 1 recorded no
+/// understand. This engine writes version 16 and reads versions 1 to 16: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -32,12 +33,13 @@ namespace ExSheet.Engine;
 /// Panes, and a Sheet opened from one has none frozen (ADR-0730); versions 1 to 11 recorded no hidden
 /// row or column, and a Sheet opened from one hides none (ADR-0731); versions 1 to 12 recorded no
 /// AutoFilter, and a Sheet opened from one has none (ADR-0733); versions 1 to 13 recorded no tab colour
-/// and no hidden Sheet, and a Sheet opened from one has no colour and is not hidden (ADR-0735).
+/// and no hidden Sheet, and a Sheet opened from one has no colour and is not hidden (ADR-0735);
+/// versions 1 to 14 recorded no Conditional Format, and a Sheet opened from one has none (ADR-0770).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 14;
+    public const int CurrentVersion = 16;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -222,6 +224,19 @@ public sealed class SheetDocument
     /// <summary>Whether the Sheet is hidden, its tab not drawn (ADR-0735): <see langword="false"/> for a document read from versions 1 to 13.</summary>
     public bool IsHidden { get; init; }
 
+    /// <summary>The Conditional Formats, first first (ADR-0770): none, and none for a document read from versions 1 to 14.</summary>
+    /// <exception cref="ArgumentNullException">Set to <see langword="null"/>, or to a list holding one.</exception>
+    public IReadOnlyList<ConditionalFormat> ConditionalFormats
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            foreach (var rule in value) ArgumentNullException.ThrowIfNull(rule, nameof(value));
+            field = [.. value];
+        }
+    } = [];
+
     /// <summary>Whether <paramref name="text"/> is a tab colour as a document records one: <c>#RRGGBB</c>, in upper case (ADR-0735).</summary>
     internal static bool IsTabColour(string text) =>
         text.Length == 7 && text[0] == '#' && text.AsSpan(1).IndexOfAnyExcept("0123456789ABCDEF") < 0;
@@ -245,7 +260,7 @@ public sealed class SheetDocument
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
-            TabColour = TabColour, IsHidden = IsHidden,
+            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -320,6 +335,8 @@ public sealed class SheetDocument
         // Written only where the tab has a colour, and where the Sheet is hidden (version 14; ADR-0735).
         if (TabColour is { } colour) json.WriteString("tabColour", colour);
         if (IsHidden) json.WriteBoolean("sheetHidden", true);
+        // Written only where the Sheet has a rule (version 16; ADR-0770).
+        if (ConditionalFormats.Count > 0) ConditionalFormatJson.Write(json, "conditionalFormats", ConditionalFormats);
         WriteAxis(json, "columns", Columns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
         WriteAxis(json, "rows", Rows, run => (run.First + 1).ToString(CultureInfo.InvariantCulture) + ":" + (run.Last + 1).ToString(CultureInfo.InvariantCulture));
         if (ColumnWidths.Count > 0)
@@ -422,17 +439,6 @@ public sealed class SheetDocument
         _ => throw new SheetDocumentException($"'{value}' does not say whether a cell is locked."),
     };
 
-    private static void WriteSide(Utf8JsonWriter json, string side, BorderLine line)
-    {
-        if (line.IsNone) return;
-        json.WriteStartObject(side);
-        json.WriteString("style", LineStyleName(line.Style));
-        if (!line.Colour.IsAutomatic) json.WriteString("color", ColourText(line.Colour));
-        json.WriteEndObject();
-    }
-
-    private static string ColourText(CellColour colour) => "#" + colour.Rgb.ToString("X6", CultureInfo.InvariantCulture);
-
     /// <summary>Reads a document written by <see cref="ToJson"/>.</summary>
     /// <exception cref="SheetDocumentException">
     /// The version is not one this engine reads (<see cref="OldestReadableVersion"/> to
@@ -499,6 +505,7 @@ public sealed class SheetDocument
         (SheetAutoFilter Filter, HiddenPositions Filtered)? autoFilter = null;
         string? tabColour = null;
         var isHidden = false;
+        IReadOnlyList<ConditionalFormat> conditionalFormats = [];
         foreach (var property in root.EnumerateObject())
         {
             switch (property.Name)
@@ -542,6 +549,9 @@ public sealed class SheetDocument
                         _ => throw new SheetDocumentException($"'{property.Value.GetRawText()}' does not say whether the Sheet is hidden."),
                     };
                     break;
+                case "conditionalFormats" when number >= 15:
+                    conditionalFormats = ConditionalFormatJson.Read(property.Value);
+                    break;
                 case "frozen" when number >= 11:
                     frozen = ReadFrozen(property.Value);
                     break;
@@ -579,7 +589,7 @@ public sealed class SheetDocument
             Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
             AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
-            TabColour = tabColour, IsHidden = isHidden,
+            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats,
         };
     }
 
@@ -994,27 +1004,6 @@ public sealed class SheetDocument
         _ => null,
     };
 
-    private static NumberFormat ReadFormat(JsonElement value) =>
-        value.ValueKind == JsonValueKind.String && NumberFormat.TryParse(value.GetString()!, out var parsed, out _)
-            ? parsed
-            : throw new SheetDocumentException($"'{value}' is not a number format this version reads.");
-
-    /// <summary>
-    /// A colour as version 8 records it: <c>"automatic"</c> or <c>"#RRGGBB"</c>. Any other kind —
-    /// an <c>.xlsx</c> theme colour, a colour's name — is refused by name, never guessed at
-    /// (ADR-0048, 2026-09-30).
-    /// </summary>
-    private static CellColour ReadColour(JsonElement value)
-    {
-        if (value.ValueKind == JsonValueKind.String)
-        {
-            var text = value.GetString();
-            if (text == "automatic") return CellColour.Automatic;
-            if (CellColour.FromHex(text) is { } rgb) return rgb;
-        }
-        throw new SheetDocumentException($"'{value}' is not a colour a Sheet Document records: a colour is \"automatic\" or \"#RRGGBB\", and no other kind is read.");
-    }
-
     private static CellFont ReadFont(JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{value}' is not a Font.");
@@ -1058,63 +1047,15 @@ public sealed class SheetDocument
         {
             borders = property.Name switch
             {
-                "top" => borders with { Top = ReadSide(property) },
-                "bottom" => borders with { Bottom = ReadSide(property) },
-                "left" => borders with { Left = ReadSide(property) },
-                "right" => borders with { Right = ReadSide(property) },
+                "top" => borders with { Top = ReadSide(property.Name, property.Value) },
+                "bottom" => borders with { Bottom = ReadSide(property.Name, property.Value) },
+                "left" => borders with { Left = ReadSide(property.Name, property.Value) },
+                "right" => borders with { Right = ReadSide(property.Name, property.Value) },
                 _ => throw new SheetDocumentException($"'{property.Name}' is not a side of a cell: top, bottom, left or right."),
             };
         }
         return borders;
     }
-
-    private static BorderLine ReadSide(JsonProperty side)
-    {
-        if (side.Value.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{side.Value}' is not the line on a cell's {side.Name} side.");
-        BorderLineStyle? style = null;
-        var colour = CellColour.Automatic;
-        foreach (var property in side.Value.EnumerateObject())
-        {
-            switch (property.Name)
-            {
-                case "style":
-                    style = property.Value.ValueKind == JsonValueKind.String && LineStyleOf(property.Value.GetString()!) is { } named
-                        ? named
-                        : throw new SheetDocumentException($"'{property.Value}' is not one of Excel's thirteen line styles.");
-                    break;
-                case "color":
-                    colour = ReadColour(property.Value);
-                    break;
-                default:
-                    throw new SheetDocumentException($"'{property.Name}' is not part of a Border: its line style and its colour.");
-            }
-        }
-        if (style is not { } recorded) throw new SheetDocumentException($"The line on a cell's {side.Name} side says no line style.");
-        return new BorderLine(recorded, colour);
-    }
-
-    /// <summary>The names Excel's own file gives the thirteen line styles (<c>ST_BorderStyle</c>).</summary>
-    private static readonly (BorderLineStyle Style, string Name)[] LineStyleNames =
-    [
-        (BorderLineStyle.Hair, "hair"),
-        (BorderLineStyle.Thin, "thin"),
-        (BorderLineStyle.Medium, "medium"),
-        (BorderLineStyle.Thick, "thick"),
-        (BorderLineStyle.Double, "double"),
-        (BorderLineStyle.Dotted, "dotted"),
-        (BorderLineStyle.Dashed, "dashed"),
-        (BorderLineStyle.DashDot, "dashDot"),
-        (BorderLineStyle.DashDotDot, "dashDotDot"),
-        (BorderLineStyle.MediumDashed, "mediumDashed"),
-        (BorderLineStyle.MediumDashDot, "mediumDashDot"),
-        (BorderLineStyle.MediumDashDotDot, "mediumDashDotDot"),
-        (BorderLineStyle.SlantedDashDot, "slantDashDot"),
-    ];
-
-    private static string LineStyleName(BorderLineStyle style) => LineStyleNames.First(n => n.Style == style).Name;
-
-    private static BorderLineStyle? LineStyleOf(string name) =>
-        LineStyleNames.FirstOrDefault(n => string.Equals(n.Name, name, StringComparison.Ordinal)) is { Name: not null } found ? found.Style : null;
 
     private static HorizontalAlignment ReadAlignment(JsonElement value, bool allowGeneral) =>
         value.ValueKind == JsonValueKind.String ? value.GetString() switch

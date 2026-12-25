@@ -10,14 +10,18 @@ public sealed class SheetBlock
 {
     private readonly CellState[] _cells;
 
-    internal SheetBlock(CellRange source, CellState[] cells)
+    internal SheetBlock(CellRange source, CellState[] cells, IReadOnlyList<ConditionalFormat> conditionalFormats)
     {
         Source = source;
         _cells = cells;
+        ConditionalFormats = conditionalFormats;
     }
 
     /// <summary>Where the block was copied from; its References are relative to this place.</summary>
     public CellRange Source { get; }
+
+    /// <summary>The Conditional Formats that applied to a cell of the block at the copy, first first, over all their ranges (ADR-0770 section 4).</summary>
+    public IReadOnlyList<ConditionalFormat> ConditionalFormats { get; }
 
     /// <summary>How many rows it spans.</summary>
     public int RowCount => Source.RowCount;

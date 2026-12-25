@@ -4643,6 +4643,1297 @@
           null
         ]
       }
+    },
+    {
+      "name": "ADR-0770 §6: conditional formats are written after the cells and the AutoFilter as Excel writes them, each differential format once among the styles, and are read back",
+      "options": {
+        "styles": {
+          "numberFormats": {
+            "164": "0.0"
+          }
+        }
+      },
+      "steps": [
+        {
+          "addSheet": "Sales"
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "number",
+            "value": "1"
+          }
+        },
+        {
+          "write": {
+            "at": "A2",
+            "type": "number",
+            "value": "2"
+          }
+        },
+        {
+          "autoFilter": {
+            "headerRow": 0,
+            "firstColumn": 0,
+            "lastRow": 1,
+            "lastColumn": 0,
+            "columns": []
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1:A9",
+            "type": "cellIs",
+            "priority": 2,
+            "operator": "greaterThan",
+            "formulas": [
+              "5"
+            ],
+            "format": {
+              "font": {
+                "color": {
+                  "kind": "rgb",
+                  "value": "FF9C0006"
+                }
+              },
+              "fill": {
+                "pattern": null,
+                "background": {
+                  "kind": "rgb",
+                  "value": "FFFFC7CE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1:A9 C1",
+            "type": "cellIs",
+            "priority": 1,
+            "stopIfTrue": true,
+            "operator": "notBetween",
+            "formulas": [
+              "$A$1",
+              "\"<\"&1"
+            ],
+            "format": {
+              "font": {
+                "color": {
+                  "kind": "rgb",
+                  "value": "FF9C0006"
+                }
+              },
+              "fill": {
+                "pattern": null,
+                "background": {
+                  "kind": "rgb",
+                  "value": "FFFFC7CE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "B1:B9",
+            "type": "containsText",
+            "priority": 3,
+            "text": "a & \"b\"",
+            "formulas": [
+              "NOT(ISERROR(SEARCH(\"a & \"\"b\"\"\",B1)))"
+            ],
+            "format": {
+              "numberFormat": "0.0",
+              "font": {
+                "bold": true,
+                "italic": false,
+                "underline": "single",
+                "strike": true
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "B1:B9",
+            "type": "notContainsText",
+            "priority": 4,
+            "text": "x",
+            "formulas": [
+              "ISERROR(SEARCH(\"x\",B1))"
+            ],
+            "format": {
+              "numberFormat": "#,##0\" kg\"",
+              "font": {
+                "underline": "none"
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "B1:B9",
+            "type": "beginsWith",
+            "priority": 5,
+            "text": "x",
+            "formulas": [
+              "LEFT(B1,LEN(\"x\"))=\"x\""
+            ],
+            "format": {
+              "border": {
+                "left": {
+                  "style": "thin",
+                  "color": {
+                    "kind": "automatic"
+                  }
+                },
+                "right": {
+                  "style": "none"
+                },
+                "top": {
+                  "style": "dashed",
+                  "color": {
+                    "kind": "theme",
+                    "value": 4,
+                    "tint": 0.4
+                  }
+                },
+                "bottom": {
+                  "style": "none"
+                },
+                "diagonal": {
+                  "style": "none"
+                }
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "B1:B9",
+            "type": "endsWith",
+            "priority": 6,
+            "text": "x",
+            "formulas": [
+              "RIGHT(B1,LEN(\"x\"))=\"x\""
+            ],
+            "format": {
+              "fill": {
+                "pattern": "solid",
+                "foreground": {
+                  "kind": "rgb",
+                  "value": "FF00FF00"
+                },
+                "background": {
+                  "kind": "rgb",
+                  "value": "FFFFEB9C"
+                }
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "B1:B9",
+            "type": "timePeriod",
+            "priority": 7,
+            "timePeriod": "today",
+            "formulas": [
+              "FLOOR(B1,1)=TODAY()"
+            ]
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "D1:D9",
+            "type": "top10",
+            "priority": 8,
+            "rank": 10,
+            "percent": true,
+            "bottom": true
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "D1:D9",
+            "type": "aboveAverage",
+            "priority": 9,
+            "aboveAverage": false,
+            "equalAverage": true,
+            "format": {
+              "font": {
+                "color": {
+                  "kind": "rgb",
+                  "value": "FF9C0006"
+                }
+              },
+              "fill": {
+                "pattern": null,
+                "background": {
+                  "kind": "rgb",
+                  "value": "FFFFC7CE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "D1:D9",
+            "type": "aboveAverage",
+            "priority": 10,
+            "stdDev": 1
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "D1:D9",
+            "type": "duplicateValues",
+            "priority": 11,
+            "format": {
+              "font": {
+                "color": {
+                  "kind": "rgb",
+                  "value": "FF9C0006"
+                }
+              },
+              "fill": {
+                "pattern": null,
+                "background": {
+                  "kind": "rgb",
+                  "value": "FFFFC7CE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "D1:D9",
+            "type": "containsBlanks",
+            "priority": 12,
+            "formulas": [
+              "LEN(TRIM(D1))=0"
+            ],
+            "format": {
+              "font": {
+                "color": {
+                  "kind": "rgb",
+                  "value": "FF9C0006"
+                }
+              },
+              "fill": {
+                "pattern": null,
+                "background": {
+                  "kind": "rgb",
+                  "value": "FFFFC7CE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "E1:E9",
+            "type": "colorScale",
+            "priority": 13,
+            "colorScale": [
+              {
+                "type": "min",
+                "color": {
+                  "kind": "rgb",
+                  "value": "FFF8696B"
+                }
+              },
+              {
+                "type": "percentile",
+                "value": "50",
+                "color": {
+                  "kind": "rgb",
+                  "value": "FFFFEB84"
+                }
+              },
+              {
+                "type": "max",
+                "color": {
+                  "kind": "rgb",
+                  "value": "FF63BE7B"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "E1:E9",
+            "type": "expression",
+            "priority": 14,
+            "formulas": [
+              "MOD(ROW(),2)=0"
+            ],
+            "format": {
+              "font": {
+                "color": {
+                  "kind": "rgb",
+                  "value": "FF9C0006"
+                }
+              },
+              "fill": {
+                "pattern": null,
+                "background": {
+                  "kind": "rgb",
+                  "value": "FFFFC7CE"
+                }
+              }
+            }
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "read": [
+        "sheets"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c></row></sheetData><autoFilter ref=\"A1:A2\" /><conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"2\" operator=\"greaterThan\"><formula>5</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A1:A9 C1\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"1\" stopIfTrue=\"1\" operator=\"notBetween\"><formula>$A$1</formula><formula>\"&lt;\"&amp;1</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"containsText\" dxfId=\"1\" priority=\"3\" operator=\"containsText\" text=\"a &amp; &quot;b&quot;\"><formula>NOT(ISERROR(SEARCH(\"a &amp; \"\"b\"\"\",B1)))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"notContainsText\" dxfId=\"2\" priority=\"4\" operator=\"notContains\" text=\"x\"><formula>ISERROR(SEARCH(\"x\",B1))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"beginsWith\" dxfId=\"3\" priority=\"5\" operator=\"beginsWith\" text=\"x\"><formula>LEFT(B1,LEN(\"x\"))=\"x\"</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"endsWith\" dxfId=\"4\" priority=\"6\" operator=\"endsWith\" text=\"x\"><formula>RIGHT(B1,LEN(\"x\"))=\"x\"</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B1:B9\"><cfRule type=\"timePeriod\" priority=\"7\" timePeriod=\"today\"><formula>FLOOR(B1,1)=TODAY()</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D1:D9\"><cfRule type=\"top10\" priority=\"8\" percent=\"1\" bottom=\"1\" rank=\"10\" /></conditionalFormatting><conditionalFormatting sqref=\"D1:D9\"><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"9\" aboveAverage=\"0\" equalAverage=\"1\" /></conditionalFormatting><conditionalFormatting sqref=\"D1:D9\"><cfRule type=\"aboveAverage\" priority=\"10\" stdDev=\"1\" /></conditionalFormatting><conditionalFormatting sqref=\"D1:D9\"><cfRule type=\"duplicateValues\" dxfId=\"0\" priority=\"11\" /></conditionalFormatting><conditionalFormatting sqref=\"D1:D9\"><cfRule type=\"containsBlanks\" dxfId=\"0\" priority=\"12\"><formula>LEN(TRIM(D1))=0</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"E1:E9\"><cfRule type=\"colorScale\" priority=\"13\"><colorScale><cfvo type=\"min\" /><cfvo type=\"percentile\" val=\"50\" /><cfvo type=\"max\" /><color rgb=\"FFF8696B\" /><color rgb=\"FFFFEB84\" /><color rgb=\"FF63BE7B\" /></colorScale></cfRule></conditionalFormatting><conditionalFormatting sqref=\"E1:E9\"><cfRule type=\"expression\" dxfId=\"0\" priority=\"14\"><formula>MOD(ROW(),2)=0</formula></cfRule></conditionalFormatting></worksheet>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"0.0\" /></numFmts><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles><dxfs count=\"5\"><dxf><font><color rgb=\"FF9C0006\" /></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\" /></patternFill></fill></dxf><dxf><font><b /><i val=\"0\" /><strike /><u /></font><numFmt numFmtId=\"164\" formatCode=\"0.0\" /></dxf><dxf><font><u val=\"none\" /></font><numFmt numFmtId=\"165\" formatCode=\"#,##0&quot; kg&quot;\" /></dxf><dxf><border><left style=\"thin\"><color auto=\"1\" /></left><top style=\"dashed\"><color theme=\"4\" tint=\"0.4\" /></top></border></dxf><dxf><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF00FF00\" /><bgColor rgb=\"FFFFEB9C\" /></patternFill></fill></dxf></dxfs></styleSheet>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Sales\" sheetId=\"1\" r:id=\"rId1\" /></sheets><definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'Sales'!$A$1:$A$2</definedName></definedNames><calcPr calcId=\"191029\" /></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /></Types>"
+          ]
+        ],
+        "read": {
+          "sheets": [
+            {
+              "columns": [],
+              "rows": [],
+              "cells": [
+                {
+                  "at": "A1",
+                  "type": "number",
+                  "value": "1"
+                },
+                {
+                  "at": "A2",
+                  "type": "number",
+                  "value": "2"
+                }
+              ],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "tabSelected": "1",
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "15"
+                  }
+                }
+              ],
+              "customRowHeights": false,
+              "hiddenRows": false,
+              "frozenPanes": false,
+              "autoFilter": {
+                "reference": "A1:A2",
+                "filter": {
+                  "headerRow": 0,
+                  "firstColumn": 0,
+                  "lastRow": 1,
+                  "lastColumn": 0,
+                  "columns": []
+                },
+                "notRead": []
+              },
+              "conditionalFormats": {
+                "formats": [
+                  {
+                    "reference": "A1:A9",
+                    "type": "cellIs",
+                    "priority": 2,
+                    "operator": "greaterThan",
+                    "formulas": [
+                      "5"
+                    ],
+                    "format": {
+                      "font": {
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FF9C0006"
+                        }
+                      },
+                      "fill": {
+                        "pattern": null,
+                        "background": {
+                          "kind": "rgb",
+                          "value": "FFFFC7CE"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "reference": "A1:A9 C1",
+                    "type": "cellIs",
+                    "priority": 1,
+                    "stopIfTrue": true,
+                    "operator": "notBetween",
+                    "formulas": [
+                      "$A$1",
+                      "\"<\"&1"
+                    ],
+                    "format": {
+                      "font": {
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FF9C0006"
+                        }
+                      },
+                      "fill": {
+                        "pattern": null,
+                        "background": {
+                          "kind": "rgb",
+                          "value": "FFFFC7CE"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "reference": "B1:B9",
+                    "type": "containsText",
+                    "priority": 3,
+                    "text": "a & \"b\"",
+                    "formulas": [
+                      "NOT(ISERROR(SEARCH(\"a & \"\"b\"\"\",B1)))"
+                    ],
+                    "format": {
+                      "numberFormat": "0.0",
+                      "font": {
+                        "bold": true,
+                        "italic": false,
+                        "underline": "single",
+                        "strike": true
+                      }
+                    }
+                  },
+                  {
+                    "reference": "B1:B9",
+                    "type": "notContainsText",
+                    "priority": 4,
+                    "text": "x",
+                    "formulas": [
+                      "ISERROR(SEARCH(\"x\",B1))"
+                    ],
+                    "format": {
+                      "numberFormat": "#,##0\" kg\"",
+                      "font": {
+                        "underline": "none"
+                      }
+                    }
+                  },
+                  {
+                    "reference": "B1:B9",
+                    "type": "beginsWith",
+                    "priority": 5,
+                    "text": "x",
+                    "formulas": [
+                      "LEFT(B1,LEN(\"x\"))=\"x\""
+                    ],
+                    "format": {
+                      "border": {
+                        "left": {
+                          "style": "thin",
+                          "color": {
+                            "kind": "automatic"
+                          }
+                        },
+                        "right": {
+                          "style": "none"
+                        },
+                        "top": {
+                          "style": "dashed",
+                          "color": {
+                            "kind": "theme",
+                            "value": 4,
+                            "tint": 0.4
+                          }
+                        },
+                        "bottom": {
+                          "style": "none"
+                        },
+                        "diagonal": {
+                          "style": "none"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "reference": "B1:B9",
+                    "type": "endsWith",
+                    "priority": 6,
+                    "text": "x",
+                    "formulas": [
+                      "RIGHT(B1,LEN(\"x\"))=\"x\""
+                    ],
+                    "format": {
+                      "fill": {
+                        "pattern": "solid",
+                        "foreground": {
+                          "kind": "rgb",
+                          "value": "FF00FF00"
+                        },
+                        "background": {
+                          "kind": "rgb",
+                          "value": "FFFFEB9C"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "reference": "B1:B9",
+                    "type": "timePeriod",
+                    "priority": 7,
+                    "timePeriod": "today",
+                    "formulas": [
+                      "FLOOR(B1,1)=TODAY()"
+                    ]
+                  },
+                  {
+                    "reference": "D1:D9",
+                    "type": "top10",
+                    "priority": 8,
+                    "rank": 10,
+                    "percent": true,
+                    "bottom": true
+                  },
+                  {
+                    "reference": "D1:D9",
+                    "type": "aboveAverage",
+                    "priority": 9,
+                    "aboveAverage": false,
+                    "equalAverage": true,
+                    "format": {
+                      "font": {
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FF9C0006"
+                        }
+                      },
+                      "fill": {
+                        "pattern": null,
+                        "background": {
+                          "kind": "rgb",
+                          "value": "FFFFC7CE"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "reference": "D1:D9",
+                    "type": "aboveAverage",
+                    "priority": 10,
+                    "stdDev": 1
+                  },
+                  {
+                    "reference": "D1:D9",
+                    "type": "duplicateValues",
+                    "priority": 11,
+                    "format": {
+                      "font": {
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FF9C0006"
+                        }
+                      },
+                      "fill": {
+                        "pattern": null,
+                        "background": {
+                          "kind": "rgb",
+                          "value": "FFFFC7CE"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "reference": "D1:D9",
+                    "type": "containsBlanks",
+                    "priority": 12,
+                    "formulas": [
+                      "LEN(TRIM(D1))=0"
+                    ],
+                    "format": {
+                      "font": {
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FF9C0006"
+                        }
+                      },
+                      "fill": {
+                        "pattern": null,
+                        "background": {
+                          "kind": "rgb",
+                          "value": "FFFFC7CE"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "reference": "E1:E9",
+                    "type": "colorScale",
+                    "priority": 13,
+                    "colorScale": [
+                      {
+                        "type": "min",
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FFF8696B"
+                        }
+                      },
+                      {
+                        "type": "percentile",
+                        "value": "50",
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FFFFEB84"
+                        }
+                      },
+                      {
+                        "type": "max",
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FF63BE7B"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "reference": "E1:E9",
+                    "type": "expression",
+                    "priority": 14,
+                    "formulas": [
+                      "MOD(ROW(),2)=0"
+                    ],
+                    "format": {
+                      "font": {
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FF9C0006"
+                        }
+                      },
+                      "fill": {
+                        "pattern": null,
+                        "background": {
+                          "kind": "rgb",
+                          "value": "FFFFC7CE"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "notRead": []
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0770 §6: a rule whose Formula reads another sheet is written into the worksheet's extension list, with its differential format in it, after the tables, and is read back",
+      "steps": [
+        {
+          "addSheet": "Sales"
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1:A9",
+            "type": "cellIs",
+            "priority": 1,
+            "operator": "lessThan",
+            "formulas": [
+              "Limits!$A$1"
+            ],
+            "isExtension": true,
+            "format": {
+              "font": {
+                "color": {
+                  "kind": "rgb",
+                  "value": "FF9C0006"
+                }
+              },
+              "fill": {
+                "pattern": null,
+                "background": {
+                  "kind": "rgb",
+                  "value": "FFFFC7CE"
+                }
+              },
+              "numberFormat": "0.000"
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1:A9",
+            "type": "duplicateValues",
+            "priority": 2,
+            "format": {
+              "numberFormat": "0.000"
+            }
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "B1:B9 D1",
+            "type": "colorScale",
+            "priority": 3,
+            "isExtension": true,
+            "colorScale": [
+              {
+                "type": "min",
+                "color": {
+                  "kind": "rgb",
+                  "value": "FFFFFFFF"
+                }
+              },
+              {
+                "type": "formula",
+                "value": "MAX(Limits!$A$1:$A$9)",
+                "color": {
+                  "kind": "rgb",
+                  "value": "FF63BE7B"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "addSheet": "Limits"
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "expression",
+            "priority": 1,
+            "formulas": [
+              "Sales!A1>0"
+            ],
+            "isExtension": true
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "read": [
+        "sheets"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /><conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"duplicateValues\" dxfId=\"0\" priority=\"2\" /></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"cellIs\" priority=\"1\" operator=\"lessThan\" id=\"{00000000-0000-4000-8000-000100000001}\"><xm:f>Limits!$A$1</xm:f><x14:dxf><font><color rgb=\"FF9C0006\" /></font><numFmt numFmtId=\"164\" formatCode=\"0.000\" /><fill><patternFill><bgColor rgb=\"FFFFC7CE\" /></patternFill></fill></x14:dxf></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"colorScale\" priority=\"3\" id=\"{00000000-0000-4000-8000-000100000002}\"><x14:colorScale><x14:cfvo type=\"min\" /><x14:cfvo type=\"formula\"><xm:f>MAX(Limits!$A$1:$A$9)</xm:f></x14:cfvo><x14:color rgb=\"FFFFFFFF\" /><x14:color rgb=\"FF63BE7B\" /></x14:colorScale></x14:cfRule><xm:sqref>B1:B9 D1</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"expression\" priority=\"1\" id=\"{00000000-0000-4000-8000-000200000001}\"><xm:f>Sales!A1&gt;0</xm:f></x14:cfRule><xm:sqref>A1</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst></worksheet>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles><dxfs count=\"1\"><dxf><numFmt numFmtId=\"164\" formatCode=\"0.000\" /></dxf></dxfs></styleSheet>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Sales\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"Limits\" sheetId=\"2\" r:id=\"rId2\" /></sheets><calcPr calcId=\"191029\" /></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /></Types>"
+          ]
+        ],
+        "read": {
+          "sheets": [
+            {
+              "columns": [],
+              "rows": [],
+              "cells": [],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "tabSelected": "1",
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "15"
+                  }
+                },
+                {
+                  "name": "extLst",
+                  "children": [
+                    {
+                      "name": "ext",
+                      "attributes": {
+                        "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                      },
+                      "children": [
+                        {
+                          "name": "conditionalFormattings",
+                          "children": [
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            },
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "customRowHeights": false,
+              "hiddenRows": false,
+              "frozenPanes": false,
+              "conditionalFormats": {
+                "formats": [
+                  {
+                    "reference": "A1:A9",
+                    "type": "duplicateValues",
+                    "priority": 2,
+                    "format": {
+                      "numberFormat": "0.000"
+                    }
+                  },
+                  {
+                    "reference": "A1:A9",
+                    "type": "cellIs",
+                    "priority": 1,
+                    "operator": "lessThan",
+                    "isExtension": true,
+                    "formulas": [
+                      "Limits!$A$1"
+                    ],
+                    "format": {
+                      "numberFormat": "0.000",
+                      "font": {
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FF9C0006"
+                        }
+                      },
+                      "fill": {
+                        "pattern": null,
+                        "background": {
+                          "kind": "rgb",
+                          "value": "FFFFC7CE"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "reference": "B1:B9 D1",
+                    "type": "colorScale",
+                    "priority": 3,
+                    "isExtension": true,
+                    "colorScale": [
+                      {
+                        "type": "min",
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FFFFFFFF"
+                        }
+                      },
+                      {
+                        "type": "formula",
+                        "value": "MAX(Limits!$A$1:$A$9)",
+                        "color": {
+                          "kind": "rgb",
+                          "value": "FF63BE7B"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "notRead": []
+              }
+            },
+            {
+              "columns": [],
+              "rows": [],
+              "cells": [],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "15"
+                  }
+                },
+                {
+                  "name": "extLst",
+                  "children": [
+                    {
+                      "name": "ext",
+                      "attributes": {
+                        "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                      },
+                      "children": [
+                        {
+                          "name": "conditionalFormattings",
+                          "children": [
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "customRowHeights": false,
+              "hiddenRows": false,
+              "frozenPanes": false,
+              "conditionalFormats": {
+                "formats": [
+                  {
+                    "reference": "A1",
+                    "type": "expression",
+                    "priority": 1,
+                    "isExtension": true,
+                    "formulas": [
+                      "Sales!A1>0"
+                    ]
+                  }
+                ],
+                "notRead": []
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0770 §6: a conditional format without what its type needs, over no ranges of the sheet, or with text XML cannot carry is refused, and the sheet is written on",
+      "steps": [
+        {
+          "addSheet": "Sales"
+        },
+        {
+          "conditionalFormat": {
+            "reference": "",
+            "type": "duplicateValues",
+            "priority": 1
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1,B1",
+            "type": "duplicateValues",
+            "priority": 1
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1:A1048577",
+            "type": "duplicateValues",
+            "priority": 1
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "duplicateValues",
+            "priority": 0
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "cellIs",
+            "priority": 1,
+            "formulas": [
+              "1"
+            ]
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "cellIs",
+            "priority": 1,
+            "operator": "between",
+            "formulas": [
+              "1"
+            ]
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "expression",
+            "priority": 1
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "containsText",
+            "priority": 1
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "timePeriod",
+            "priority": 1
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "top10",
+            "priority": 1,
+            "rank": 0
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "aboveAverage",
+            "priority": 1,
+            "stdDev": -1
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "colorScale",
+            "priority": 1,
+            "colorScale": [
+              {
+                "type": "min",
+                "color": {
+                  "kind": "rgb",
+                  "value": "FFFFFFFF"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "colorScale",
+            "priority": 1,
+            "colorScale": [
+              {
+                "type": "min",
+                "color": {
+                  "kind": "rgb",
+                  "value": "FFFFFFFF"
+                }
+              },
+              {
+                "type": "num",
+                "color": {
+                  "kind": "rgb",
+                  "value": "FFFFFFFF"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "expression",
+            "priority": 1,
+            "formulas": [
+              {
+                "utf16": "\"\\uD800\"=A1"
+              }
+            ]
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "duplicateValues",
+            "priority": 1
+          }
+        },
+        {
+          "complete": true
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1",
+            "type": "duplicateValues",
+            "priority": 2
+          }
+        }
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' covers no ranges of the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' covers no ranges of the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' covers no ranges of the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has no priority from 1."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 compares by no operator a file knows."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has 1 operands where its operator takes 2."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has no one Formula."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 names no text."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 names no period a file knows."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has no rank from 1."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has no whole number of standard deviations."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has not two points or three."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 has a point that stands nowhere."
+          },
+          {
+            "kind": "argument",
+            "message": "A conditional format of the sheet 'Sales' over A1 holds a character XML cannot carry: half of a surrogate pair."
+          },
+          null,
+          null,
+          {
+            "kind": "invalidOperation",
+            "message": "The sheet 'Sales' is ended: another sheet was begun, or the workbook completed."
+          }
+        ]
+      }
     }
   ]
 }

@@ -13,6 +13,11 @@ export {
 } from './cell-format';
 export { BorderChange, CellFormatChange, type BorderChangeParts, type CellFormatChangeParts } from './cell-format-change';
 export { CellRange } from './cell-range';
+export {
+    ConditionalFormat, ConditionalLook, conditionOperators, conditionPeriods, conditionTextOperators,
+    type ColourScalePoint, type ConditionalFormatOptions, type ConditionalLookParts, type ConditionOperator, type ConditionPeriod,
+    type ConditionTextOperator, type FormatCondition,
+} from './conditional-format';
 export { Culture } from './culture';
 export { serialFromDate } from './date-serial';
 export {

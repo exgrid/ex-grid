@@ -93,7 +93,8 @@ internal static class SheetElements
         {
             // Nothing a Sheet shows or prints: the used range, the sheet's default row (judged below), phonetic settings,
             // dismissed error marks, calculation flags.
-            case "dimension" or "phoneticPr" or "ignoredErrors" or "sheetCalcPr":
+            // The extension list's conditional formats are the file layer's to read, with the sheet's own (ADR-0770 section 6).
+            case "dimension" or "phoneticPr" or "ignoredErrors" or "sheetCalcPr" or "conditionalFormattings":
                 break;
             case "sheetFormatPr":
                 // Rows hidden by default (zeroHeight) are carried as hidden rows, read by the file layer (ADR-0731 §1).
@@ -126,14 +127,13 @@ internal static class SheetElements
                 if (element.Children.Any(c => c.Name == "brk") || element.ChildrenCut) yield return (NotCarriedKind.PrintSettings, null);
                 break;
             case "extLst":
-                // Each extension by what it holds: Excel 2010's conditional formatting, validation, sparklines, slicers.
+                // Each extension by what it holds: Excel 2010's validation, sparklines, slicers.
                 foreach (var held in element.Children.Where(e => e.Name == "ext").SelectMany(e => e.Children))
                 {
                     foreach (var kind in NotCarried(held)) yield return kind;
                 }
                 break;
             case "mergeCells": yield return (NotCarriedKind.MergedCells, null); break;
-            case "conditionalFormatting" or "conditionalFormattings": yield return (NotCarriedKind.ConditionalFormatting, null); break;
             case "dataValidations": yield return (NotCarriedKind.DataValidation, null); break;
             case "legacyDrawing": yield return (NotCarriedKind.NotesAndComments, null); break;
             case "hyperlinks": yield return (NotCarriedKind.Hyperlinks, null); break;

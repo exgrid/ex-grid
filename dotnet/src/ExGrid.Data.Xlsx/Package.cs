@@ -35,6 +35,15 @@ internal static class Names
     public const string RelationshipsContent = "application/vnd.openxmlformats-package.relationships+xml";
     public const string VbaProjectContent = "application/vnd.ms-office.vbaProject";
 
+    /// <summary>What Excel 2010 added to a worksheet, in its extension list.</summary>
+    public const string Spreadsheet2009 = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+
+    /// <summary>The Formulas and ranges of what a worksheet's extension list holds.</summary>
+    public const string SpreadsheetFormula = "http://schemas.microsoft.com/office/excel/2006/main";
+
+    /// <summary>The worksheet extension that holds the conditional formats Excel 2007 does not read.</summary>
+    public const string ConditionalFormatsExtension = "{78C0D931-6437-407d-A8EE-F0AAD7539E65}";
+
     /// <summary>The future-metadata extension that marks a dynamic array (Excel 365).</summary>
     public const string DynamicArrayExtension = "{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}";
 }

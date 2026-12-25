@@ -14,7 +14,11 @@ import { CellFill } from '@ex-grid/sheet-engine';
 import { CellFormat } from '@ex-grid/sheet-engine';
 import { CellFormatChange } from '@ex-grid/sheet-engine';
 import { CellRange } from '@ex-grid/sheet-engine';
+import { ColourScalePoint } from '@ex-grid/sheet-engine';
 import type { CommitRefusalReason } from '@ex-grid/core';
+import { ConditionOperator } from '@ex-grid/sheet-engine';
+import { ConditionPeriod } from '@ex-grid/sheet-engine';
+import { ConditionTextOperator } from '@ex-grid/sheet-engine';
 import type { CopyRefusalReason } from '@ex-grid/core';
 import { Culture } from '@ex-grid/sheet-engine';
 import { CustomFunction } from '@ex-grid/sheet-engine';
@@ -329,6 +333,9 @@ export interface SheetChrome extends GridChrome<unknown> {
 }
 
 // @public
+export type SheetColourScaleName = 'greenYellowRed' | 'redYellowGreen' | 'greenWhiteRed' | 'redWhiteGreen' | 'blueWhiteRed' | 'redWhiteBlue' | 'whiteRed' | 'redWhite' | 'greenWhite' | 'whiteGreen' | 'greenYellow' | 'yellowGreen';
+
+// @public
 export const sheetCommandIds: Readonly<Record<SheetContextCommand, string>>;
 
 // @public
@@ -492,6 +499,36 @@ export interface SheetOptions {
 }
 
 // @public
+export type SheetRuleAverage = 'above' | 'below' | 'equalOrAbove' | 'equalOrBelow';
+
+// @public
+export type SheetRuleLabel = 'appliesTo' | 'type' | 'contains' | 'comparison' | 'value' | 'from' | 'to' | 'text' | 'period' | 'rank' | 'top' | 'bottom' | 'percentOfRange' | 'average' | 'occurs' | 'duplicate' | 'unique' | 'formula' | 'scaleOf' | 'scaleOf2' | 'scaleOf3' | 'minimum' | 'midpoint' | 'maximum' | 'pointType' | 'pointValue' | 'colour' | 'format' | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'border' | 'preview' | 'sample' | 'stopIfTrue' | 'rules' | 'newRule' | 'editRule' | 'deleteRule' | 'moveUp' | 'moveDown' | 'noRules' | 'ok' | 'cancel';
+
+// @public
+export type SheetRuleLook = 'lightRedFillDarkRedText' | 'yellowFillDarkYellowText' | 'greenFillDarkGreenText' | 'lightRedFill' | 'redText' | 'redBorder' | 'custom';
+
+// @public
+export type SheetRulePreset = 'greaterThan' | 'lessThan' | 'between' | 'equal' | 'textContains' | 'dateOccurring' | 'duplicate' | 'top10' | 'top10Percent' | 'bottom10' | 'bottom10Percent' | 'aboveAverage' | 'belowAverage' | 'moreRules';
+
+// @public
+export type SheetRuleRefusal = 'ranges' | 'missing' | 'rank' | 'number' | 'percent' | 'linkedTable';
+
+// @public
+export type SheetRuleSaying = ConditionOperator | ConditionTextOperator | 'date' | 'blank' | 'notBlank' | 'error' | 'notError' | 'duplicate' | 'unique' | 'top' | 'topPercent' | 'bottom' | 'bottomPercent' | SheetRuleAverage | 'formula' | 'colourScale';
+
+// @public
+export type SheetRulesChoice = 'highlight' | 'topBottom' | 'colourScales' | 'newRule' | 'clearSelected' | 'clearSheet' | 'manage';
+
+// @public
+export type SheetRuleSubject = 'value' | 'text' | 'date' | 'blank' | 'notBlank' | 'error' | 'notError';
+
+// @public
+export type SheetRuleType = 'colourScale' | 'cells' | 'top' | 'average' | 'duplicate' | 'formula';
+
+// @public
+export type SheetRuleWord = 'title.new' | 'title.edit' | 'title.manage' | `type.${SheetRuleType}` | `subject.${SheetRuleSubject}` | `operator.${ConditionOperator}` | `textOperator.${ConditionTextOperator}` | `period.${ConditionPeriod}` | `average.${SheetRuleAverage}` | `point.${ColourScalePoint['at']}` | `look.${SheetRuleLook}` | `label.${SheetRuleLabel}`;
+
+// @public
 export interface SheetsChange {
     readonly after: readonly string[];
     readonly before: readonly string[];
@@ -585,7 +622,7 @@ export interface SheetToolbarButton {
 }
 
 // @public
-export type SheetToolbarCommand = 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter' | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter';
+export type SheetToolbarCommand = 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignLeft' | 'alignCenter' | 'alignRight' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat';
 
 // @public
 export type SheetToolbarContent = (element: HTMLElement) => () => void;
@@ -654,7 +691,7 @@ export interface SheetTurn {
 }
 
 // @public
-export type SheetWordId = 'formulaUnreadable' | 'addressUnreadable' | 'addressPastEdge' | 'sheetNotNamed' | 'editIsOpen' | 'selectionMoved' | 'focusFormatChanged' | 'saveWhileEditing' | 'opening' | 'openWhileEditing' | 'opened' | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded' | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing' | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn' | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title' | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName' | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere' | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected' | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear' | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete' | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill' | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone' | 'sheetSwitchWhileEditing' | 'sheetOperationWhileEditing' | 'sheetAdded' | 'sheetRenamed' | 'sheetDeleted' | 'sheetMoved' | 'sheetCopied' | 'cellLocked' | 'sheetProtected' | 'writeCoversLocked' | 'sheetNowProtected' | 'sheetNowUnprotected' | 'protectedSheetTabName' | 'sheetNotRenamed' | 'newSheetName' | 'sheetNameField' | 'sheetMenuName' | `tabCommand.${SheetTabCommand}` | 'onlySheet' | 'sheetGone' | 'sheetNotChanged' | 'firstSheet' | 'onlyShownSheet' | 'noHiddenSheet' | 'sheetHidden' | 'sheetUnhidden' | 'tabColourNone' | 'unhideSheetTitle' | 'lastSheet' | 'commaStyleUnread' | 'editDiscardedByNewDocument' | `editDiscarded.${EditDiscardReason}` | 'pasteReadsDifferently' | 'pasteRefusedFormula' | 'summaryRefused' | 'pasteTooNarrowToShow' | `pasteRefused.${PasteRefusalReason}` | `commitRefused.${CommitRefusalReason}` | `placementRefused.${PlacementRefusalReason}` | 'overwritten' | `copyRefused.${CopyRefusalReason}` | `pointingRefused.${PointingRefusalWordCase}` | 'pointingExtendedByKey' | 'nothingToUndo' | 'nothingToRedo' | `command.${SheetContextCommand}` | `find.${SheetFindWithinWord}` | 'formatCellsTitle' | `formatCells.tab.${FormatCellsTab}` | `formatCells.category.${NumberFormatCategory}` | `formatCells.disabled.${DisabledNumberFormatCategory}` | 'formatCells.noNumberFormatCode' | 'formatCells.numberFormatNotRead' | 'formatCells.notAColour' | `formatCells.alignment.${HorizontalAlignment}` | `formatCells.fontStyle.${FontStyle}` | `formatCells.edge.${BorderEdge}` | `formatCells.preset.${BorderPreset}` | `formatCells.lineStyle.${BorderLineStyle}` | `formatCells.colour.${ThemeColourName | StandardColourName}` | 'formatCells.colourDarker' | 'formatCells.colourLighter' | 'formatCells.colourStep' | `formatCells.label.${FormatCellsLabel}` | 'formatCells.symbol';
+export type SheetWordId = 'formulaUnreadable' | 'addressUnreadable' | 'addressPastEdge' | 'sheetNotNamed' | 'editIsOpen' | 'selectionMoved' | 'focusFormatChanged' | 'saveWhileEditing' | 'opening' | 'openWhileEditing' | 'opened' | 'openingCancelled' | 'openingRefused' | 'openingAlreadyLanded' | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing' | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn' | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title' | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName' | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere' | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected' | `rulesMenu.${SheetRulesChoice}` | `rulePreset.${SheetRulePreset}` | `colourScale.${SheetColourScaleName}` | `rule.${SheetRuleWord}` | `rule.says.${SheetRuleSaying}` | `rule.refused.${SheetRuleRefusal}` | 'rule.formulaFrom' | 'rulesWhileEditing' | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear' | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete' | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill' | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone' | 'sheetSwitchWhileEditing' | 'sheetOperationWhileEditing' | 'sheetAdded' | 'sheetRenamed' | 'sheetDeleted' | 'sheetMoved' | 'sheetCopied' | 'cellLocked' | 'sheetProtected' | 'writeCoversLocked' | 'sheetNowProtected' | 'sheetNowUnprotected' | 'protectedSheetTabName' | 'sheetNotRenamed' | 'newSheetName' | 'sheetNameField' | 'sheetMenuName' | `tabCommand.${SheetTabCommand}` | 'onlySheet' | 'sheetGone' | 'sheetNotChanged' | 'firstSheet' | 'onlyShownSheet' | 'noHiddenSheet' | 'sheetHidden' | 'sheetUnhidden' | 'tabColourNone' | 'unhideSheetTitle' | 'lastSheet' | 'commaStyleUnread' | 'editDiscardedByNewDocument' | `editDiscarded.${EditDiscardReason}` | 'pasteReadsDifferently' | 'pasteRefusedFormula' | 'summaryRefused' | 'pasteTooNarrowToShow' | `pasteRefused.${PasteRefusalReason}` | `commitRefused.${CommitRefusalReason}` | `placementRefused.${PlacementRefusalReason}` | 'overwritten' | `copyRefused.${CopyRefusalReason}` | `pointingRefused.${PointingRefusalWordCase}` | 'pointingExtendedByKey' | 'nothingToUndo' | 'nothingToRedo' | `command.${SheetContextCommand}` | `find.${SheetFindWithinWord}` | 'formatCellsTitle' | `formatCells.tab.${FormatCellsTab}` | `formatCells.category.${NumberFormatCategory}` | `formatCells.disabled.${DisabledNumberFormatCategory}` | 'formatCells.noNumberFormatCode' | 'formatCells.numberFormatNotRead' | 'formatCells.notAColour' | `formatCells.alignment.${HorizontalAlignment}` | `formatCells.fontStyle.${FontStyle}` | `formatCells.edge.${BorderEdge}` | `formatCells.preset.${BorderPreset}` | `formatCells.lineStyle.${BorderLineStyle}` | `formatCells.colour.${ThemeColourName | StandardColourName}` | 'formatCells.colourDarker' | 'formatCells.colourLighter' | 'formatCells.colourStep' | `formatCells.label.${FormatCellsLabel}` | 'formatCells.symbol';
 
 // @public
 export function sheetWordIdList(): readonly SheetWordId[];
@@ -668,6 +705,7 @@ export class SheetWords {
     categoryDisabled(category: DisabledNumberFormatCategory): string;
     categoryName(category: NumberFormatCategory): string;
     cellLocked(cell: CellAddress, sheet: string): string;
+    colourScaleName(name: SheetColourScaleName): string;
     command(command: SheetContextCommand): string;
     get commaStyleUnread(): string;
     commitRefused(address: string, reason: CommitRefusalReason): string;
@@ -737,6 +775,13 @@ export class SheetWords {
     presetName(preset: BorderPreset): string;
     protectedSheetTabName(sheet: string): string;
     refused(refusal: SheetRefusal): string;
+    rule(word: SheetRuleWord): string;
+    ruleFormulaFrom(cell: CellAddress): string;
+    rulePreset(preset: SheetRulePreset): string;
+    ruleRefused(refusal: SheetRuleRefusal, argument: string): string;
+    ruleSays(saying: SheetRuleSaying, ...operands: readonly string[]): string;
+    rulesChoice(choice: SheetRulesChoice): string;
+    get rulesWhileEditing(): string;
     get saveWhileEditing(): string;
     get selectionMoved(): string;
     sheetAdded(name: string): string;

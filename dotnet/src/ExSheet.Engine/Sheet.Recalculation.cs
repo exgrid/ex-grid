@@ -76,6 +76,7 @@ public sealed partial class Sheet
         // Read once, so every NOW of the Workbook in one recalculation answers the same moment.
         var moment = workbook.NowSource?.Invoke();
         foreach (var sheet in workbook.Sheets) sheet._moment = moment;
+        workbook.ForgetLooks();
         var rows = workbook.Sheets.ToDictionary(s => s, s => s == initiator ? initiatorRows : []);
         var changes = workbook.Sheets.ToDictionary(s => s, _ => new List<SheetChange>());
         Add(RecalculatePass(workbook, changed, rows, withVolatile: true));
@@ -341,35 +342,57 @@ public sealed partial class Sheet
     /// </summary>
     private Value? Taint(Node node, StagedReader reader)
     {
-        var gettingData = ReadsWaitingTable(node) || WaitsForToday(node) || WaitsForNow(node) || WaitsForSeed(node);
-        var refused = ReadsRefusingTable(node);
+        var taint = Waits(node) ? Tainted.Waits : ReadsRefusingTable(node) ? Tainted.Refused : Tainted.No;
         foreach (var reference in node.References)
         {
             // A 3D Reference reads its rectangle on every Sheet of its span (ADR-0331 §7).
             IEnumerable<ICellReader> targets = reference.IsThreeD
                 ? reader.ResolveSpan(reference.SheetName!, reference.LastSheetName!) ?? []
                 : reader.Resolve(reference.SheetName) is { } one ? [one] : [];
-            foreach (var target in targets.OfType<StagedReader>())
-            {
-                foreach (var address in target.Sheet.CellsIn(reference.Area))
-                {
-                    if (target.Read(address) is { IsError: true } value)
-                    {
-                        if (value.Error == ErrorValue.Circ) return value;
-                        if (value.Error == ErrorValue.GettingData) gettingData = true;
-                        if (value.IsRefused) refused = true;
-                    }
-                }
-            }
+            foreach (var target in targets.OfType<StagedReader>()) taint = Worse(taint, TaintOfArea(target, reference.Area));
+            if (taint == Tainted.Cycle) break;
         }
-        return gettingData ? Value.FromError(ErrorValue.GettingData) : refused ? Value.Refusal : null;
+        return taint switch
+        {
+            Tainted.Cycle => Value.FromError(ErrorValue.Circ),
+            Tainted.Waits => Value.FromError(ErrorValue.GettingData),
+            Tainted.Refused => Value.Refusal,
+            _ => null,
+        };
+    }
+
+    /// <summary>What a Formula that reads a cell takes from it, whatever it computes, the least first.</summary>
+    internal enum Tainted
+    {
+        No,
+        Refused,
+        Waits,
+        Cycle,
+    }
+
+    /// <summary>The one of two a Formula that takes both shows: a cycle comes before a wait, and a wait before a refusal.</summary>
+    private static Tainted Worse(Tainted a, Tainted b) => a > b ? a : b;
+
+    /// <summary>Whether a Formula waits for a Linked Table's rows, the Sheet Day, the moment or the seed.</summary>
+    private bool Waits(Node node) => ReadsWaitingTable(node) || WaitsForToday(node) || WaitsForNow(node) || WaitsForSeed(node);
+
+    private static Tainted TaintOfArea(StagedReader target, Area area)
+    {
+        var taint = Tainted.No;
+        foreach (var address in target.Sheet.CellsIn(area))
+        {
+            if (target.Read(address) is not { IsError: true } value) continue;
+            if (value.Error == ErrorValue.Circ) return Tainted.Cycle;
+            taint = Worse(taint, value.Error == ErrorValue.GettingData ? Tainted.Waits : value.IsRefused ? Tainted.Refused : Tainted.No);
+        }
+        return taint;
     }
 
     /// <summary>
     /// What the reads made for the Formula being computed have met, whichever Sheet they read: the
     /// recalculation sets it aside for each Formula it computes on demand.
     /// </summary>
-    private sealed class ReadState
+    internal sealed class ReadState
     {
         /// <summary>
         /// The worst a read has met while the Formula being computed was evaluated: <c>#CIRC!</c> for a
@@ -387,7 +410,7 @@ public sealed partial class Sheet
         public bool MetRefusal { get; set; }
     }
 
-    private sealed class StagedReader(
+    internal sealed class StagedReader(
         Sheet sheet,
         Dictionary<CellAddress, Value?> staged,
         Func<CellAddress, Value?> onDemand,

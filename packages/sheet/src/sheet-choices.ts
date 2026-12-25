@@ -12,6 +12,8 @@ export interface SheetToolbarChoice {
     readonly label: string;
     /** For a colour, the colour as CSS paints it: drawn as a swatch, the label its name. */
     readonly swatch: string | undefined;
+    /** For a colour scale, its colours as CSS paints them, from the highest number's: drawn as a strip beside the label. */
+    readonly strip: readonly string[] | undefined;
     /** Whether it is what the Focus cell has. */
     readonly selected: boolean;
     /** Why it cannot be made, or `undefined` where it can. */
@@ -57,6 +59,13 @@ export class SheetChoicesPanel {
                 const label = doc.createElement('span');
                 label.className = 'ex-sheet-choice-label';
                 label.textContent = choice.label;
+                if (choice.strip !== undefined) {
+                    const strip = doc.createElement('span');
+                    strip.className = 'ex-sheet-choice-strip';
+                    strip.style.backgroundImage = `linear-gradient(to right, ${choice.strip.join(', ')})`;
+                    button.classList.add('ex-sheet-choice-pictured');
+                    button.append(strip);
+                }
                 button.append(label);
                 if (choice.disabledReason !== undefined) {
                     button.setAttribute('aria-disabled', 'true');

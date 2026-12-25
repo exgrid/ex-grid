@@ -12,7 +12,7 @@ import { elementAt } from './must';
 import type { SheetDay, SheetMoment } from './formulas/cell-reader';
 import type { CustomAnswer } from './formulas/functions/custom';
 import type { Reference } from './formulas/reference';
-import { Sheet, type AutoFilterState, type LinkedTable, type RewrittenEntry, type TableState } from './sheet';
+import { Sheet, type AutoFilterState, type LinkedTable, type Rewritten, type SettledReaders, type TableState } from './sheet';
 import { SheetAutoFilter, type AutoFilterCriterion } from './auto-filter';
 import { HiddenPositions } from './hidden-positions';
 import { SheetCell, SheetCellSet } from './sheet-cell';
@@ -28,7 +28,7 @@ import { WorkbookDocument } from './workbook-document';
 export interface SheetRename {
     readonly change: SheetChange;
     readonly oldName: string;
-    readonly rewritten: readonly RewrittenEntry[];
+    readonly rewritten: Rewritten;
 }
 
 /** The largest seed: a seed is an unsigned 64-bit integer, as C#'s ulong holds it (ADR-0180). */
@@ -87,6 +87,11 @@ export class Workbook {
     readonly culture: Culture;
 
     #size: SheetSize;
+
+    /** Counts what may have moved the look of a cell with Conditional Formats; whether it moved since the operation under way began. */
+    #looksVersion = 0;
+    #looksMoved = false;
+    #settled: SettledReaders | undefined;
 
     /** The Linked Tables' state, which every Sheet of the Workbook reads, by name read without regard to case (ADR-0331). @internal */
     readonly tables = new Map<string, TableState>();
@@ -477,7 +482,7 @@ export class Workbook {
         const shown = this.#shown;
         if (!target.setHidden(axis, after) || axis === 'columns') return this.collectOn(shown, () => SheetChange.none);
         const readers = new SheetCellSet(this.#sheets.flatMap(each => each.subtotalReaders));
-        return this.collectOn(shown, () => (readers.size === 0 ? SheetChange.none : shown.recalculateCells(readers)));
+        return this.#recalculateReaders(readers);
     }
 
     /**
@@ -549,7 +554,7 @@ export class Workbook {
         const before = target.filteredRows;
         if (!target.setAutoFilterState(state) || before.equals(state.filtered)) return this.collectOn(shown, () => SheetChange.none);
         const readers = new SheetCellSet(this.#sheets.flatMap(each => each.subtotalReaders));
-        return this.collectOn(shown, () => (readers.size === 0 ? SheetChange.none : shown.recalculateCells(readers)));
+        return this.#recalculateReaders(readers);
     }
 
     /** Whether `do` would refuse `edit` on the Sheet named `sheet` as it stands, and why; `undefined` when it would not. */
@@ -609,6 +614,7 @@ export class Workbook {
         const collected = new Map<Sheet, SheetChange[]>();
         this.#collected = collected;
         this.#reshaped = false;
+        if (outer === undefined) this.#looksMoved = false;
         let sheet: Sheet;
         let reshaped: boolean;
         try {
@@ -631,12 +637,42 @@ export class Workbook {
         }
         const changes: { sheet: Sheet; change: SheetChange }[] = [];
         for (const s of this.#sheets) {
-            const list = collected.get(s);
-            if (list === undefined) continue;
+            const held = collected.get(s);
+            const list = held === undefined ? [] : [...held];
+            // A rule that reads beyond a cell's row may show another look on rows the change does not name (ADR-0770 section 3).
+            if (outer === undefined && this.#looksMoved && s.looksReachOtherRows) list.push(SheetChange.none.reformattingUnnamedRows());
+            if (list.length === 0) continue;
             const change = SheetChange.merge(list);
             if (s === sheet || change !== SheetChange.none) changes.push({ sheet: s, change });
         }
         return new WorkbookChange(changes, reshaped);
+    }
+
+    // Computes `readers` again after something moved that no cell holds: a row hidden or filtered, the Sheet Day, the seed.
+    #recalculateReaders(readers: SheetCellSet): WorkbookChange {
+        const shown = this.#shown;
+        return this.collectOn(shown, () => {
+            this.forgetLooks();
+            return readers.size === 0 ? SheetChange.none : shown.recalculateCells(readers);
+        });
+    }
+
+    /** Counts what may have moved what a Conditional Format shows: a Value, a rule, a hidden row, the day. @internal */
+    forgetLooks(): void {
+        this.#looksVersion++;
+        this.#looksMoved = true;
+        this.#settled = undefined;
+    }
+
+    /** How many times what a Conditional Format shows may have moved: a look judged at another count is judged again. @internal */
+    get looksVersion(): number {
+        return this.#looksVersion;
+    }
+
+    /** Every Sheet as its Conditional Formats' Formulas read it, until something they may read moves. @internal */
+    settledReaders(): SettledReaders {
+        this.#settled ??= Sheet.settledReadersOf(this);
+        return this.#settled;
     }
 
     /** Records what a recalculation changed on `sheet`, which the operation under way did not start on. @internal */
@@ -683,7 +719,7 @@ export class Workbook {
         if (sameDay(today, this.#today)) return this.collectOn(shown, () => SheetChange.none);
         this.#today = today === undefined ? undefined : { year: today.year, month: today.month, day: today.day };
         const readers = new SheetCellSet(this.#sheets.flatMap(sheet => sheet.todayReaders));
-        return this.collectOn(shown, () => (readers.size === 0 ? SheetChange.none : shown.recalculateCells(readers)));
+        return this.#recalculateReaders(readers);
     }
 
     /**
@@ -741,6 +777,8 @@ export class Workbook {
     }
 
     #recalculateCallers(keys: readonly string[]): SheetChange {
+        // A Conditional Format's Formula calls them too, and is no Formula cell to recalculate (ADR-0770 section 3).
+        if (keys.length > 0) this.forgetLooks();
         const callers = new SheetCellSet(this.#sheets.flatMap(sheet => keys.flatMap(key => sheet.customCallers(key))));
         return callers.size === 0 ? SheetChange.none : this.#shown.recalculateCells(callers);
     }
@@ -817,7 +855,7 @@ export class Workbook {
         this.#seed = seed;
         this.#changes = changes;
         const readers = new SheetCellSet(this.#sheets.flatMap(sheet => sheet.randomReaders));
-        return this.collectOn(shown, () => (readers.size === 0 ? SheetChange.none : shown.recalculateCells(readers)));
+        return this.#recalculateReaders(readers);
     }
 
     /** Does `operation` as one operation: whatever steps it takes, on whichever Sheets, it counts as one change at most. @internal */
@@ -872,10 +910,10 @@ export class Workbook {
      */
     renameSheet(sheet: Sheet, name: string): SheetRename {
         const oldName = sheet.name;
-        if (oldName === name) return { change: SheetChange.none, oldName, rewritten: [] };
+        if (oldName === name) return { change: SheetChange.none, oldName, rewritten: { entries: [], rules: [] } };
         const refusal = this.nameTaken(name, sheet);
         if (refusal !== undefined) throw new SheetRefusedError(refusal);
-        const rewritten: RewrittenEntry[] = [];
+        const rewritten: Rewritten = { entries: [], rules: [] };
         const change = this.#reshape(sheet, dirty => {
             const requalify = (qualifier: string): string => (Sheet.names(qualifier, oldName) ? name : qualifier);
             // Either end of a 3D Reference's span is renamed as a qualifier is (ADR-0331 §7).
@@ -892,7 +930,7 @@ export class Workbook {
     undoRename(sheet: Sheet, rename: SheetRename): SheetChange {
         if (sheet.name === rename.oldName) return SheetChange.none;
         return this.#reshape(sheet, () => {
-            for (const { sheet: owner, address, entry } of rename.rewritten) owner.replaceEntry(address, entry);
+            Workbook.#putBackRewritten(rename.rewritten);
             sheet.setName(rename.oldName);
         });
     }
@@ -965,10 +1003,10 @@ export class Workbook {
     }
 
     /** Puts back a Sheet taken out, at `index`, with what it held. @internal */
-    putBack(sheet: Sheet, index: number, rewritten: readonly RewrittenEntry[], shown: boolean): SheetChange {
+    putBack(sheet: Sheet, index: number, rewritten: Rewritten, shown: boolean): SheetChange {
         return this.#reshape(sheet, () => {
             this.#sheets.splice(index, 0, sheet);
-            for (const { sheet: owner, address, entry } of rewritten) owner.replaceEntry(address, entry);
+            Workbook.#putBackRewritten(rewritten);
             if (shown) this.#shown = sheet;
         });
     }
@@ -980,7 +1018,7 @@ export class Workbook {
      * the one before where none is; where every Sheet left is hidden, the one that takes its place is shown again.
      * @internal
      */
-    takeOut(sheet: Sheet, deleting: boolean, rewritten: RewrittenEntry[]): SheetChange {
+    takeOut(sheet: Sheet, deleting: boolean, rewritten: Rewritten): SheetChange {
         const index = this.#sheets.indexOf(sheet);
         const before = this.#sheets.map(s => s.name);
         return this.#reshape(sheet, dirty => {
@@ -1009,7 +1047,7 @@ export class Workbook {
      * the Sheet next to it inward; each Formula so rewritten is added to `rewritten` as it was, for undoing the move.
      * @internal
      */
-    move(sheet: Sheet, index: number, rewritten: RewrittenEntry[]): SheetChange {
+    move(sheet: Sheet, index: number, rewritten: Rewritten): SheetChange {
         const before = this.#sheets.map(s => s.name);
         return this.#reshape(sheet, dirty => {
             this.#sheets.splice(this.#sheets.indexOf(sheet), 1);
@@ -1020,11 +1058,11 @@ export class Workbook {
     }
 
     /** Undoes a move: `sheet` back at `index`, and the Formulas it rewrote exactly as they were. @internal */
-    moveBack(sheet: Sheet, index: number, rewritten: readonly RewrittenEntry[]): SheetChange {
+    moveBack(sheet: Sheet, index: number, rewritten: Rewritten): SheetChange {
         return this.#reshape(sheet, () => {
             this.#sheets.splice(this.#sheets.indexOf(sheet), 1);
             this.#sheets.splice(index, 0, sheet);
-            for (const { sheet: owner, address, entry } of rewritten) owner.replaceEntry(address, entry);
+            Workbook.#putBackRewritten(rewritten);
         });
     }
 
@@ -1037,20 +1075,20 @@ export class Workbook {
         const copy = new Sheet(this, name);
         const document = sheetDocumentOf(source, []);
         const sourceName = source.name;
+        const map = (r: Reference): Reference | undefined => (r.isThreeD
+            ? Sheet.names(r.sheetName, sourceName) || Sheet.names(r.lastSheetName, sourceName) ? undefined : r
+            : r.sheetName !== undefined && Sheet.names(r.sheetName, sourceName) ? r.with({ sheetName: name }) : r);
+        const requalify = (q: string): string => (Sheet.names(q, sourceName) ? name : q);
         const change = this.#reshape(copy, dirty => {
             this.#sheets.splice(index, 0, copy);
             copy.openFormats(document);
             // A copy of a hidden Sheet is shown (ADR-0735 section 4); it keeps the tab's colour.
             copy.setSheetHidden(false);
+            copy.putConditionalFormats(copy.conditionalFormats.map(rule => rule.rewritten(map, requalify)));
             for (const cell of document.cells) {
                 const entry = cell.entry;
                 if (entry === undefined) continue;
-                const requalified = Entry.rewrite(entry,
-                    r => (r.isThreeD
-                        ? Sheet.names(r.sheetName, sourceName) || Sheet.names(r.lastSheetName, sourceName) ? undefined : r
-                        : r.sheetName !== undefined && Sheet.names(r.sheetName, sourceName) ? r.with({ sheetName: name }) : r),
-                    q => (Sheet.names(q, sourceName) ? name : q));
-                copy.replaceEntry(cell.address, requalified);
+                copy.replaceEntry(cell.address, Entry.rewrite(entry, map, requalify));
                 dirty.add(new SheetCell(copy, cell.address));
             }
         });
@@ -1094,19 +1132,31 @@ export class Workbook {
         return own;
     }
 
+    // Puts back what `#rewrite` recorded, exactly as it was.
+    static #putBackRewritten(rewritten: Rewritten): void {
+        for (const { sheet, address, entry } of rewritten.entries) sheet.replaceEntry(address, entry);
+        for (const { sheet, rules } of rewritten.rules) sheet.workbook.collect(sheet, sheet.putConditionalFormats(rules));
+    }
+
     /**
-     * Rewrites every Formula on every Sheet that names a Sheet through `map` and `requalify`, recording each as it was,
+     * Rewrites every Formula on every Sheet, a Conditional Format's among them, that names a Sheet through `map` and `requalify`, recording each as it was,
      * and marks it to be recalculated: a Formula left naming no Sheet (`=#REF!*2`) is no longer among the qualified ones
      * the change recalculates.
      */
-    #rewrite(map: (reference: Reference) => Reference | undefined, requalify: (qualifier: string) => string | undefined, rewritten: RewrittenEntry[], dirty: SheetCellSet): void {
+    #rewrite(map: (reference: Reference) => Reference | undefined, requalify: (qualifier: string) => string | undefined, rewritten: Rewritten, dirty: SheetCellSet): void {
         for (const sheet of this.#sheets) {
+            const rules = sheet.conditionalFormats;
+            const mappedRules = rules.map(rule => rule.rewritten(map, requalify));
+            if (mappedRules.some((rule, i) => rule !== rules[i])) {
+                rewritten.rules.push({ sheet, rules });
+                this.collect(sheet, sheet.putConditionalFormats(mappedRules));
+            }
             for (const { address, entry } of sheet.formulaEntries()) {
                 // A qualified #REF! (Sheet1!#REF!) is no Reference, but its qualifier is rewritten too.
                 if (entry.formula?.includes('!') !== true) continue;
                 const mapped = Entry.rewrite(entry, map, requalify);
                 if (mapped === entry) continue;
-                rewritten.push({ sheet, address, entry });
+                rewritten.entries.push({ sheet, address, entry });
                 sheet.replaceEntry(address, mapped);
                 dirty.add(new SheetCell(sheet, address));
             }

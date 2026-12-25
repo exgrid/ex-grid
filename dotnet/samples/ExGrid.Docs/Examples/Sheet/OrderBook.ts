@@ -1,4 +1,7 @@
-import { CellAddress, CellFormatChange, CellRange, Culture, NumberFormat, SheetEdit, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
+import {
+    CellAddress, CellColour, CellFill, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, NumberFormat, SheetEdit, Workbook,
+    type WorkbookDocument,
+} from '@ex-grid/sheet-engine';
 
 const orders: readonly (readonly [string, string, number, number])[] = [
     ['West', 'Pears', 40, 3], ['North', 'apples', 25, 2], ['East', 'Plums', 12, 5], ['North', 'Apples', 60, 2],
@@ -15,6 +18,27 @@ export function orderBook(): WorkbookDocument {
 export function filteredOrderBook(): WorkbookDocument {
     const workbook = orderWorkbook();
     workbook.setAutoFilter('Sheet1', orderRange);
+    return workbook.toDocument();
+}
+
+/** The same orders with three rules on their Sheet, the first one first. */
+export function ruledOrderBook(): WorkbookDocument {
+    const workbook = orderWorkbook();
+    workbook.do('Sheet1', SheetEdit.setConditionalFormats([
+        // Units of 12 or fewer: Excel's Light Red Fill with Dark Red Text.
+        ConditionalFormat.of([CellRange.parse('D2:D11')], { kind: 'cell', operator: 'lessThanOrEqual', first: '=12' }, { look: lightRed }),
+        // Each Amount in a colour between red, yellow and green, by where it stands among the ten.
+        ConditionalFormat.of([amountCells], {
+            kind: 'colourScale',
+            points: [
+                { at: 'min', colour: CellColour.fromRgb(0xF8696B) },
+                { at: 'percentile', value: 50, colour: CellColour.fromRgb(0xFFEB84) },
+                { at: 'max', colour: CellColour.fromRgb(0x63BE7B) },
+            ],
+        }),
+        // A Formula is written for the ranges' first cell, A2, and follows each cell from there: the whole order in bold.
+        ConditionalFormat.of([CellRange.parse('A2:C11')], { kind: 'formula', formula: '=$B2="North"' }, { look: new ConditionalLook({ bold: true }) }),
+    ]));
     return workbook.toDocument();
 }
 
@@ -41,6 +65,20 @@ function orderWorkbook(): Workbook {
 
 /** The orders' range with its header row. */
 export const orderRange = CellRange.parse('A1:F11');
+
+/** The Amounts. */
+export const amountCells = CellRange.parse('F2:F11');
+
+/** Excel's Light Red Fill with Dark Red Text. */
+export const lightRed = new ConditionalLook({ fill: CellFill.solid(CellColour.fromRgb(0xFFC7CE)), fontColour: CellColour.fromRgb(0x9C0006) });
+
+/** Where the Sheet's rules apply, the first one first, as the line above the Sheet says it. */
+export function rulesSaid(document: WorkbookDocument): string {
+    const [first] = document.sheets;
+    if (first === undefined) throw new Error('A Workbook holds a Sheet.');
+    if (first.conditionalFormats.length === 0) return 'No rules.';
+    return `Rules, the first one first: ${first.conditionalFormats.map(rule => rule.ranges.join(' ')).join('; ')}.`;
+}
 
 /** The order numbers top to bottom, as the line above the Sheet says them. */
 export function orderSaid(document: WorkbookDocument): string {

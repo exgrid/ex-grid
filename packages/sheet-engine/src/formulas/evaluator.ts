@@ -13,6 +13,7 @@ import { callCustom } from './functions/custom';
 import { namedFunction, type BindingSlot, type Lambda } from './lambda';
 import { FunctionNode, LambdaNode, LetBinding, MissingNode, NameNode, type InvokeNode, type LetNode, type Node } from './nodes';
 import { Operand } from './operand';
+import { wrapReference } from './reference-shift';
 import { compareText } from './text-order';
 import { ValueArray } from './value-array';
 
@@ -44,6 +45,10 @@ export class Evaluator {
     readonly cells: CellReader;
     /** The cell whose Formula is being evaluated, which `ROW()` and `COLUMN()` read; `undefined` for a Formula evaluated in no cell. */
     self: CellAddress | undefined;
+
+    /** How far every relative Reference is read from where it is written, wrapping at the Sheet's edges: a Conditional
+     * Format's Formula is written for one cell and judged for every cell it covers (ADR-0770). */
+    offset = { rows: 0, columns: 0 };
 
     /**
      * The refusal of the Formula being evaluated, or `undefined`: `Value.refusal` once a function or an operator
@@ -345,7 +350,7 @@ export class Evaluator {
             case 'error': return Operand.ofError(node.error);
             case 'missing': return Operand.missing;
             case 'reference': {
-                const reference = node.reference;
+                const reference = wrapReference(node.reference, this.offset.rows, this.offset.columns);
                 if (reference.lastSheetName !== undefined) {
                     // A 3D Reference is its rectangle on every Sheet of its span; one that names a Sheet the
                     // Workbook lacks is #NAME?, and its spill #REF!, as Excel answered (ADR-0331 §7, ticket 12).

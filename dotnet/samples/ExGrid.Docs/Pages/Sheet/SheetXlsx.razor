@@ -52,7 +52,7 @@
                 does not match its checksum is refused there as a part that cannot be inflated, where .NET 10 reads it.
             </li>
             <li>
-                <b>The Open Report</b> lists what was not carried — merged cells, conditional formatting, notes,
+                <b>The Open Report</b> lists what was not carried — merged cells, data validation, notes,
                 hyperlinks, a split window, font names and sizes and the rest — and the cells whose Formulas name a
                 function ExSheet does not support, which open as <code>#NAME?</code>. ExSheet shows nothing of it; the
                 Example below lists it. Saving again loses what it lists.
@@ -84,6 +84,13 @@
                 the hidden rows under the header are read as left out by it, and the others as hidden. A criterion
                 ExSheet does not hold (by colour, Top 10, dynamic dates, icons) opens as none, and the Open Report says
                 so; so does a sort state the file keeps beside it.
+            </li>
+            <li>
+                <b>Conditional formatting is carried</b>: the rules that colour a cell and the colour scales open as
+                <a href="exsheet/formatting#conditional-formatting">the Sheet's Conditional Formats</a>, in Excel's order
+                of precedence, and are written again. A rule changes no Value, so none refuses the file: one ExSheet has
+                no place for (a data bar, an icon set, an average by standard deviations, a Formula it cannot read), or a
+                part of a rule's look (a pattern fill, a diagonal border), is left out and the Open Report says which.
             </li>
             <li>
                 <b>Tab colours and hidden sheets are carried</b>: a sheet's tab colour, given by RGB or by the theme,

@@ -66,7 +66,8 @@ public sealed partial class Sheet
         HiddenPositions HiddenBefore,
         HiddenPositions HiddenAfter,
         AutoFilterState AutoFilterBefore,
-        AutoFilterState AutoFilterAfter);
+        AutoFilterState AutoFilterAfter,
+        IReadOnlyList<(Sheet Sheet, IReadOnlyList<ConditionalFormat> Rules)> RulesBefore);
 
     /// <summary>Whether <paramref name="edit"/> would be refused, and why; nothing changes either way.</summary>
     internal SheetRefusal? CheckStructural(StructuralEdit edit)
@@ -128,6 +129,7 @@ public sealed partial class Sheet
         var frozenBefore = (FrozenRows, FrozenColumns);
         var hiddenBefore = edit.Axis == Formulas.SheetAxis.Rows ? HiddenRows : HiddenColumns;
         var autoFilterBefore = CurrentAutoFilterState;
+        var rulesBefore = RestructureRules(edit);
         var dropped = new List<(CellAddress, CellState)>();
         var rewritten = new List<(CellAddress, Entry)>();
         var moved = new List<Cell>();
@@ -193,7 +195,7 @@ public sealed partial class Sheet
         var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore))])
             .ReformattingUnnamedRows();
         return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
-            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, autoFilterBefore, autoFilterAfter);
+            [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, autoFilterBefore, autoFilterAfter, rulesBefore);
     }
 
     /// <summary>

@@ -2,7 +2,7 @@
 // CustomFunctionTests ask the same.
 import { describe, expect, it } from 'vitest';
 import {
-    CellAddress, Culture, SheetEdit, Value, Workbook, writeCustomFunctionResults, type CustomArgument, type CustomFunction, type CustomFunctionCall, type CustomFunctionResult,
+    CellAddress, CellRange, ConditionalFormat, ConditionalLook, Culture, SheetEdit, Value, Workbook, writeCustomFunctionResults, type CustomArgument, type CustomFunction, type CustomFunctionCall, type CustomFunctionResult, type WorkbookChange,
 } from '../src/index';
 
 const at = (cell: string): CellAddress => CellAddress.parse(cell);
@@ -33,6 +33,12 @@ const pv = declare('Desk.Pv', [number('amount'), number('rate'), number('years',
     call => call.number(0) / (1 + call.number(1)) ** (call.has(2) ? call.number(2) : 1));
 
 const refused = (f: CustomFunction): (() => Workbook) => () => workbookOf([f], {});
+
+// What a Conditional Format over A1:A3 shows, and whether a change says its rows may look another way.
+const flagged = (workbook: Workbook): string[] => ['A1', 'A2', 'A3'].filter(cell => workbook.shown.getLook(at(cell)).bold === true);
+const moves = (workbook: Workbook, change: WorkbookChange): boolean => change.for(workbook.shown).reformatsUnnamedRows;
+const rule = (formula: string): SheetEdit =>
+    SheetEdit.setConditionalFormats([ConditionalFormat.of([CellRange.parse('A1:A3')], { kind: 'formula', formula }, { look: new ConditionalLook({ bold: true }) })]);
 
 describe('ADR-0843: a Custom Function', () => {
     it('is called by its name in any case, and reads its arguments as Excel\'s functions do', () => {
@@ -145,6 +151,59 @@ describe('ADR-0843: a Custom Function', () => {
         type(workbook, 'A1', '1');
         workbook.setCustomFunctions([pv]);
         expect(shown(workbook, 'A2')).toBe('2');
+    });
+
+    describe('called by a Conditional Format (ADR-0770 section 2)', () => {
+        it('answers for each cell the rule covers, and says the rows may look another way when it is declared or taken away', () => {
+            const over = declare('DESK.OVER', [number('n')], call => call.number(0) > 4);
+            const workbook = workbookOf([], { A1: '3', A2: '5', A3: '9' });
+            workbook.do('Sheet1', rule('=DESK.OVER(A1)'));
+            expect(flagged(workbook)).toEqual([]);
+            expect(moves(workbook, workbook.setCustomFunctions([over]))).toBe(true);
+            expect(flagged(workbook)).toEqual(['A2', 'A3']);
+            expect(moves(workbook, workbook.setCustomFunctions([over]))).toBe(false);
+            expect(moves(workbook, workbook.setCustomFunctions([]))).toBe(true);
+            expect(flagged(workbook)).toEqual([]);
+        });
+
+        it('holds on nothing while it waits for its data, and is judged again when it is named', () => {
+            const limit: { value?: number } = {};
+            const over = declare('DESK.OVER', [number('n')], call => (limit.value === undefined ? call.error('#GETTING_DATA') : call.number(0) > limit.value));
+            const workbook = workbookOf([over], { A1: '3', A2: '5', A3: '9' });
+            workbook.do('Sheet1', rule('=NOT(DESK.OVER(A1))'));
+            expect(flagged(workbook)).toEqual([]);
+            limit.value = 4;
+            expect(moves(workbook, workbook.recalculateFunctions(['desk.over']))).toBe(true);
+            expect(flagged(workbook)).toEqual(['A1']);
+        });
+
+        it('declared volatile is judged at every change, as NOW is', () => {
+            let limit = 4;
+            const over = declare('DESK.OVER', [number('n')], call => call.number(0) > limit, { volatile: true });
+            const workbook = workbookOf([over], { A1: '3', A2: '5', A3: '9' });
+            workbook.do('Sheet1', rule('=DESK.OVER(A1)'));
+            expect(workbook.hasVolatileFormulas).toBe(true);
+            expect(flagged(workbook)).toEqual(['A2', 'A3']);
+            limit = 8;
+            expect(moves(workbook, workbook.recalculateVolatile())).toBe(true);
+            expect(flagged(workbook)).toEqual(['A3']);
+        });
+
+        it('that throws holds on nothing, and is handed on with the cell it was judged for', () => {
+            const workbook = workbookOf([declare('DESK.FAILS', [], () => { throw new Error('no curve today'); })], { A1: '3' });
+            workbook.do('Sheet1', rule('=NOT(IFERROR(DESK.FAILS(),FALSE))'));
+            expect(flagged(workbook)).toEqual([]);
+            expect(workbook.takeFunctionFailures().map(({ name, sheet, cell, error }) => [name, sheet, cell.toString(), String(error)]))
+                .toEqual([['DESK.FAILS', 'Sheet1', 'A1', 'Error: no curve today']]);
+        });
+
+        it('may be a LAMBDA\'s, and a RANDARRAY in a rule is drawn again at every change', () => {
+            const workbook = workbookOf([declare('DESK.OVER', [number('n')], call => call.number(0) > 4)], { A1: '3', A2: '5', A3: '9' });
+            workbook.do('Sheet1', rule('=LAMBDA(x,DESK.OVER(x+1))(A1)'));
+            expect(flagged(workbook)).toEqual(['A2', 'A3']);
+            workbook.do('Sheet1', rule('=RANDARRAY()>2'));
+            expect(moves(workbook, workbook.recalculateVolatile())).toBe(true);
+        });
     });
 
     it('may not change the Workbook that calls it', () => {

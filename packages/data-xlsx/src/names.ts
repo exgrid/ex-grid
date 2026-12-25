@@ -6,6 +6,9 @@ export const relationshipsNamespace = 'http://schemas.openxmlformats.org/officeD
 export const packageRelationshipsNamespace = 'http://schemas.openxmlformats.org/package/2006/relationships';
 export const contentTypesNamespace = 'http://schemas.openxmlformats.org/package/2006/content-types';
 export const drawingNamespace = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+/** What Excel 2010 added to a worksheet, in its extension list, and the Formulas and ranges written there. */
+export const spreadsheet2009Namespace = 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
+export const spreadsheetFormulaNamespace = 'http://schemas.microsoft.com/office/excel/2006/main';
 export const strictPrefix = 'http://purl.oclc.org/ooxml/';
 
 export const officeDocumentType = `${relationshipsNamespace}/officeDocument`;
@@ -29,3 +32,6 @@ export const vbaProjectContent = 'application/vnd.ms-office.vbaProject';
 
 /** The future-metadata extension that marks a dynamic array (Excel 365). */
 export const dynamicArrayExtension = '{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}';
+
+/** The worksheet extension that holds the conditional formats Excel 2007 does not read. */
+export const conditionalFormatsExtension = '{78C0D931-6437-407d-A8EE-F0AAD7539E65}';

@@ -215,6 +215,16 @@ export type XlsxColorKind =
 | 'indexed';
 
 // @public
+export interface XlsxColorScalePoint {
+    readonly color: XlsxColor;
+    readonly type: XlsxColorScalePointType;
+    readonly value?: string;
+}
+
+// @public
+export type XlsxColorScalePointType = 'num' | 'percent' | 'max' | 'min' | 'formula' | 'percentile';
+
+// @public
 export interface XlsxColumn {
     readonly bestFit: boolean;
     readonly customWidth: boolean;
@@ -237,6 +247,71 @@ export interface XlsxColumnInput {
 }
 
 // @public
+export interface XlsxConditionalFormat {
+    readonly aboveAverage?: boolean;
+    readonly bottom?: boolean;
+    readonly colorScale?: readonly XlsxColorScalePoint[];
+    readonly equalAverage?: boolean;
+    readonly format?: XlsxDifferentialFormat;
+    readonly formulas?: readonly string[];
+    readonly isExtension?: boolean;
+    readonly operator?: XlsxConditionalOperator;
+    readonly percent?: boolean;
+    readonly priority: number;
+    readonly rank?: number;
+    readonly reference: string;
+    readonly stdDev?: number;
+    readonly stopIfTrue?: boolean;
+    readonly text?: string;
+    readonly timePeriod?: XlsxTimePeriod;
+    readonly type: XlsxConditionalFormatType;
+}
+
+// @public
+export interface XlsxConditionalFormatsRead {
+    readonly formats: readonly XlsxConditionalFormat[];
+    readonly notRead: readonly string[];
+}
+
+// @public
+export type XlsxConditionalFormatType =
+/** The cell's value against one operand, or two, by `operator`. */
+'cellIs'
+/** A Formula that is true. */
+| 'expression'
+/** A colour between the points of `colorScale`. */
+| 'colorScale'
+/** The top (or `bottom`) `rank` values, or as many `percent` of them. */
+| 'top10'
+/** Above (or not `aboveAverage`) the average, or `stdDev` standard deviations from it. */
+| 'aboveAverage'
+/** A value no other cell of the ranges holds. */
+| 'uniqueValues'
+/** A value another cell of the ranges holds too. */
+| 'duplicateValues'
+/** Text that holds `text`. */
+| 'containsText'
+/** Text that does not hold `text`. */
+| 'notContainsText'
+/** Text that begins with `text`. */
+| 'beginsWith'
+/** Text that ends with `text`. */
+| 'endsWith'
+/** A blank cell, or one of spaces. */
+| 'containsBlanks'
+/** A cell not blank. */
+| 'notContainsBlanks'
+/** An Error Value. */
+| 'containsErrors'
+/** No Error Value. */
+| 'notContainsErrors'
+/** A date in `timePeriod`. */
+| 'timePeriod';
+
+// @public
+export type XlsxConditionalOperator = 'lessThan' | 'lessThanOrEqual' | 'equal' | 'notEqual' | 'greaterThanOrEqual' | 'greaterThan' | 'between' | 'notBetween';
+
+// @public
 export interface XlsxCustomFilter {
     readonly operator: XlsxFilterOperator;
     readonly value: string;
@@ -256,6 +331,23 @@ export interface XlsxDefinedNameInput {
     readonly localSheet?: number | null;
     readonly name: string;
     readonly text: string;
+}
+
+// @public
+export interface XlsxDifferentialFont {
+    readonly bold?: boolean;
+    readonly color?: XlsxColor;
+    readonly italic?: boolean;
+    readonly strike?: boolean;
+    readonly underline?: XlsxUnderline;
+}
+
+// @public
+export interface XlsxDifferentialFormat {
+    readonly border?: XlsxBorder;
+    readonly fill?: XlsxFill;
+    readonly font?: XlsxDifferentialFont;
+    readonly numberFormat?: string;
 }
 
 // @public
@@ -475,6 +567,7 @@ export interface XlsxSheetReader {
     readonly cells: readonly XlsxCell[];
     close(): Promise<void>;
     readonly columns: readonly XlsxColumn[];
+    readonly conditionalFormats: XlsxConditionalFormatsRead;
     readonly customRowHeights: boolean;
     readonly frozenPanes: boolean;
     readonly hiddenRowRuns: readonly XlsxRowRun[];
@@ -496,6 +589,7 @@ export type XlsxSheetVisibility =
 
 // @public
 export interface XlsxSheetWriter {
+    addConditionalFormat(format: XlsxConditionalFormat): void;
     addTable(table: XlsxTable): void;
     autoFilter(filter: XlsxAutoFilter): void;
     flush(): Promise<void>;
@@ -534,6 +628,9 @@ export class XlsxTheme {
     readonly schemeColors: readonly number[];
     slotColor(slot: number): number;
 }
+
+// @public
+export type XlsxTimePeriod = 'today' | 'yesterday' | 'tomorrow' | 'last7Days' | 'thisMonth' | 'lastMonth' | 'nextMonth' | 'thisWeek' | 'lastWeek' | 'nextWeek';
 
 // @public
 export type XlsxUnderline = 'none' | 'single' | 'double' | 'singleAccounting' | 'doubleAccounting';

@@ -145,12 +145,14 @@ internal static partial class WrittenFormula
     /// <param name="entry">A Formula Entry.</param>
     /// <param name="hasSheet">Whether the Workbook written has a Sheet of a name a Reference qualifies, without regard to case; null to take every name.</param>
     /// <param name="problem">Why it cannot be written; <see cref="WrittenFormulaProblem.None"/> when it can.</param>
+    /// <param name="namesSheet">Whether a Reference of it names a Sheet, where it can be written.</param>
     /// <param name="columnsOf">
     /// The columns of the Linked Table of a name, without regard to case, as declared, or null where none is; null to declare
     /// none, so that every structured reference is refused.
     /// </param>
-    public static string Write(Entry entry, Func<string, bool>? hasSheet, out WrittenFormulaProblem problem, Func<string, IReadOnlyList<string>?>? columnsOf = null)
+    public static string Write(Entry entry, Func<string, bool>? hasSheet, out WrittenFormulaProblem problem, out bool namesSheet, Func<string, IReadOnlyList<string>?>? columnsOf = null)
     {
+        namesSheet = false;
         var formula = entry.Formula!;
         var tokens = Split(formula, columnsOf, out problem);
         if (problem != WrittenFormulaProblem.None) return formula[1..];
@@ -201,6 +203,7 @@ internal static partial class WrittenFormula
                     break;
             }
         }
+        namesSheet = tokens.Any(t => t.Sheet is not null);
         return text.ToString();
     }
 

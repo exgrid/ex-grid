@@ -409,7 +409,9 @@ Ticket 44 measured the candidates. Its comment holds the tables. The result file
 - **Fills and colours**: pattern and gradient fills, and theme colours. Theme colours come with
   `.xlsx`.
 - **More Number Format codes**: `[ColorN]`, conditions, `*` padding and fractions.
-- **Conditional formatting**, named Cell Styles, Paste Special and the Format Painter.
+- Named Cell Styles, Paste Special and the Format Painter. *(Conditional formatting was in this list until
+  2026-12-24: [ADR-0770](./0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)
+  paints a rule's look over the Cell Format, which it leaves as recorded.)*
 - **Cell Format across the clipboard beyond today's.** A paste from elsewhere reads no styles.
   `mso-number-format` is still not read. A copy outward still writes only the Number Format
   (ADR-0048).

@@ -32,6 +32,9 @@ export class SheetSource implements GridSource<SheetRow> {
     // The places of the Sheet the Pinned Rows handed last are of: renewed whenever another Sheet is shown or rows are
     // hidden or shown, since a position then names another row.
     #pinnedOf: SheetPlaces | undefined;
+    // Whether a Conditional Format of the Sheet shown sets a Number Format, as the rows handed last were read: a row a
+    // change does not name may then show another text (ADR-0770).
+    #rulesWriteTexts: boolean;
 
     // The Sheet's words as they stand, which say why a Selection Summary is declined over a refused cell.
     readonly #words: () => SheetWords;
@@ -46,6 +49,7 @@ export class SheetSource implements GridSource<SheetRow> {
         this.#places = SheetPlaces.of(sheet);
         this.#words = words;
         this.#step = step;
+        this.#rulesWriteTexts = rulesWriteTexts(sheet);
         this.#state = this.#stateOf([], 0, 0);
     }
 
@@ -171,6 +175,7 @@ export class SheetSource implements GridSource<SheetRow> {
         this.#before = { version: this.#version, sheet: this.#sheet, places: this.#places };
         this.#sheet = sheet;
         this.#places = SheetPlaces.of(sheet);
+        this.#rulesWriteTexts = rulesWriteTexts(sheet);
         this.#version++;
         const { window, windowStart } = this.#state;
         // A Sheet Size made smaller, or rows hidden, leave no row past the last in the Window (ADR-0460, ADR-0731).
@@ -197,6 +202,17 @@ export class SheetSource implements GridSource<SheetRow> {
                 rows ??= [...window];
                 rows[at] = new SheetRow(this.#sheet, sheetRow);
             }
+        }
+        // Rows no change names whose texts a Conditional Format's Number Format has moved (ADR-0770 section 3).
+        const written = this.#rulesWriteTexts;
+        this.#rulesWriteTexts = rulesWriteTexts(this.#sheet);
+        if ((written || this.#rulesWriteTexts) && changes.some(change => change.reformatsUnnamedRows)) {
+            window.forEach((row, at) => {
+                if (!row.showsAnotherText) return;
+                rows ??= [...window];
+                rows[at] = new SheetRow(this.#sheet, row.index);
+            });
+            if (this.#state.pinned?.some(({ row }) => row.showsAnotherText) === true) pinned = true;
         }
         if (rows === undefined && !pinned) return false;
         // A Pinned Row the Window does not hold is made again with the state, so the one a change names is read anew.
@@ -248,4 +264,9 @@ export class SheetSource implements GridSource<SheetRow> {
             filter: undefined,
         });
     }
+}
+
+/** Whether a Conditional Format of the Sheet sets the Number Format a cell's text is written under (ADR-0770). */
+function rulesWriteTexts(sheet: Sheet): boolean {
+    return sheet.conditionalFormats.some(rule => rule.look.numberFormat !== undefined);
 }

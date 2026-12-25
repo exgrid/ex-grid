@@ -27,6 +27,98 @@ ExGrid.Data.Xlsx.XlsxAutoFilterRead.NotRead.init -> void
 ExGrid.Data.Xlsx.XlsxAutoFilterRead.Reference.get -> string?
 ExGrid.Data.Xlsx.XlsxAutoFilterRead.Reference.init -> void
 ExGrid.Data.Xlsx.XlsxAutoFilterRead.XlsxAutoFilterRead(string? Reference, ExGrid.Data.Xlsx.XlsxAutoFilter? Filter, System.Collections.Generic.IReadOnlyList<string!>! NotRead) -> void
+ExGrid.Data.Xlsx.XlsxColorScalePoint
+ExGrid.Data.Xlsx.XlsxColorScalePoint.<Clone>$() -> ExGrid.Data.Xlsx.XlsxColorScalePoint!
+ExGrid.Data.Xlsx.XlsxColorScalePoint.Color.get -> ExGrid.Data.Xlsx.XlsxColor
+ExGrid.Data.Xlsx.XlsxColorScalePoint.Color.init -> void
+ExGrid.Data.Xlsx.XlsxColorScalePoint.Deconstruct(out ExGrid.Data.Xlsx.XlsxColorScalePointType Type, out ExGrid.Data.Xlsx.XlsxColor Color, out string? Value) -> void
+ExGrid.Data.Xlsx.XlsxColorScalePoint.Equals(ExGrid.Data.Xlsx.XlsxColorScalePoint? other) -> bool
+ExGrid.Data.Xlsx.XlsxColorScalePoint.Type.get -> ExGrid.Data.Xlsx.XlsxColorScalePointType
+ExGrid.Data.Xlsx.XlsxColorScalePoint.Type.init -> void
+ExGrid.Data.Xlsx.XlsxColorScalePoint.Value.get -> string?
+ExGrid.Data.Xlsx.XlsxColorScalePoint.Value.init -> void
+ExGrid.Data.Xlsx.XlsxColorScalePoint.XlsxColorScalePoint(ExGrid.Data.Xlsx.XlsxColorScalePointType Type, ExGrid.Data.Xlsx.XlsxColor Color, string? Value = null) -> void
+ExGrid.Data.Xlsx.XlsxColorScalePointType
+ExGrid.Data.Xlsx.XlsxColorScalePointType.Formula = 4 -> ExGrid.Data.Xlsx.XlsxColorScalePointType
+ExGrid.Data.Xlsx.XlsxColorScalePointType.Max = 2 -> ExGrid.Data.Xlsx.XlsxColorScalePointType
+ExGrid.Data.Xlsx.XlsxColorScalePointType.Min = 3 -> ExGrid.Data.Xlsx.XlsxColorScalePointType
+ExGrid.Data.Xlsx.XlsxColorScalePointType.Num = 0 -> ExGrid.Data.Xlsx.XlsxColorScalePointType
+ExGrid.Data.Xlsx.XlsxColorScalePointType.Percent = 1 -> ExGrid.Data.Xlsx.XlsxColorScalePointType
+ExGrid.Data.Xlsx.XlsxColorScalePointType.Percentile = 5 -> ExGrid.Data.Xlsx.XlsxColorScalePointType
+ExGrid.Data.Xlsx.XlsxConditionalFormat
+ExGrid.Data.Xlsx.XlsxConditionalFormat.<Clone>$() -> ExGrid.Data.Xlsx.XlsxConditionalFormat!
+ExGrid.Data.Xlsx.XlsxConditionalFormat.AboveAverage.get -> bool
+ExGrid.Data.Xlsx.XlsxConditionalFormat.AboveAverage.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Bottom.get -> bool
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Bottom.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.ColorScale.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxColorScalePoint!>!
+ExGrid.Data.Xlsx.XlsxConditionalFormat.ColorScale.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Deconstruct(out string! Reference, out ExGrid.Data.Xlsx.XlsxConditionalFormatType Type, out int Priority) -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.EqualAverage.get -> bool
+ExGrid.Data.Xlsx.XlsxConditionalFormat.EqualAverage.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Equals(ExGrid.Data.Xlsx.XlsxConditionalFormat? other) -> bool
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Format.get -> ExGrid.Data.Xlsx.XlsxDifferentialFormat?
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Format.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Formulas.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Formulas.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.IsExtension.get -> bool
+ExGrid.Data.Xlsx.XlsxConditionalFormat.IsExtension.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Operator.get -> ExGrid.Data.Xlsx.XlsxConditionalOperator?
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Operator.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Percent.get -> bool
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Percent.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Priority.get -> int
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Priority.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Rank.get -> int?
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Rank.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Reference.get -> string!
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Reference.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.StdDev.get -> int?
+ExGrid.Data.Xlsx.XlsxConditionalFormat.StdDev.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.StopIfTrue.get -> bool
+ExGrid.Data.Xlsx.XlsxConditionalFormat.StopIfTrue.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Text.get -> string?
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Text.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.TimePeriod.get -> ExGrid.Data.Xlsx.XlsxTimePeriod?
+ExGrid.Data.Xlsx.XlsxConditionalFormat.TimePeriod.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Type.get -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormat.Type.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormat.XlsxConditionalFormat(string! Reference, ExGrid.Data.Xlsx.XlsxConditionalFormatType Type, int Priority) -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormatsRead
+ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.<Clone>$() -> ExGrid.Data.Xlsx.XlsxConditionalFormatsRead!
+ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxConditionalFormat!>! Formats, out System.Collections.Generic.IReadOnlyList<string!>! NotRead) -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.Equals(ExGrid.Data.Xlsx.XlsxConditionalFormatsRead? other) -> bool
+ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.Formats.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxConditionalFormat!>!
+ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.Formats.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.NotRead.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.NotRead.init -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.XlsxConditionalFormatsRead(System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxConditionalFormat!>! Formats, System.Collections.Generic.IReadOnlyList<string!>! NotRead) -> void
+ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.AboveAverage = 4 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.BeginsWith = 9 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.CellIs = 0 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.ColorScale = 2 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.ContainsBlanks = 11 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.ContainsErrors = 13 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.ContainsText = 7 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.DuplicateValues = 6 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.EndsWith = 10 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.Expression = 1 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.NotContainsBlanks = 12 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.NotContainsErrors = 14 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.NotContainsText = 8 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.TimePeriod = 15 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.Top10 = 3 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalFormatType.UniqueValues = 5 -> ExGrid.Data.Xlsx.XlsxConditionalFormatType
+ExGrid.Data.Xlsx.XlsxConditionalOperator
+ExGrid.Data.Xlsx.XlsxConditionalOperator.Between = 6 -> ExGrid.Data.Xlsx.XlsxConditionalOperator
+ExGrid.Data.Xlsx.XlsxConditionalOperator.Equal = 2 -> ExGrid.Data.Xlsx.XlsxConditionalOperator
+ExGrid.Data.Xlsx.XlsxConditionalOperator.GreaterThan = 5 -> ExGrid.Data.Xlsx.XlsxConditionalOperator
+ExGrid.Data.Xlsx.XlsxConditionalOperator.GreaterThanOrEqual = 4 -> ExGrid.Data.Xlsx.XlsxConditionalOperator
+ExGrid.Data.Xlsx.XlsxConditionalOperator.LessThan = 0 -> ExGrid.Data.Xlsx.XlsxConditionalOperator
+ExGrid.Data.Xlsx.XlsxConditionalOperator.LessThanOrEqual = 1 -> ExGrid.Data.Xlsx.XlsxConditionalOperator
+ExGrid.Data.Xlsx.XlsxConditionalOperator.NotBetween = 7 -> ExGrid.Data.Xlsx.XlsxConditionalOperator
+ExGrid.Data.Xlsx.XlsxConditionalOperator.NotEqual = 3 -> ExGrid.Data.Xlsx.XlsxConditionalOperator
 ExGrid.Data.Xlsx.XlsxCustomFilter
 ExGrid.Data.Xlsx.XlsxCustomFilter.<Clone>$() -> ExGrid.Data.Xlsx.XlsxCustomFilter!
 ExGrid.Data.Xlsx.XlsxCustomFilter.Deconstruct(out ExGrid.Data.Xlsx.XlsxFilterOperator Operator, out string! Value) -> void
@@ -44,6 +136,34 @@ ExGrid.Data.Xlsx.XlsxCustomFilters.Conditions.init -> void
 ExGrid.Data.Xlsx.XlsxCustomFilters.Deconstruct(out int Column, out System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxCustomFilter!>! Conditions, out bool And) -> void
 ExGrid.Data.Xlsx.XlsxCustomFilters.Equals(ExGrid.Data.Xlsx.XlsxCustomFilters? other) -> bool
 ExGrid.Data.Xlsx.XlsxCustomFilters.XlsxCustomFilters(int Column, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxCustomFilter!>! Conditions, bool And) -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFont
+ExGrid.Data.Xlsx.XlsxDifferentialFont.<Clone>$() -> ExGrid.Data.Xlsx.XlsxDifferentialFont!
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Bold.get -> bool?
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Bold.init -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Color.get -> ExGrid.Data.Xlsx.XlsxColor?
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Color.init -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Deconstruct(out bool? Bold, out bool? Italic, out ExGrid.Data.Xlsx.XlsxUnderline? Underline, out bool? Strike, out ExGrid.Data.Xlsx.XlsxColor? Color) -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Equals(ExGrid.Data.Xlsx.XlsxDifferentialFont? other) -> bool
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Italic.get -> bool?
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Italic.init -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Strike.get -> bool?
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Strike.init -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Underline.get -> ExGrid.Data.Xlsx.XlsxUnderline?
+ExGrid.Data.Xlsx.XlsxDifferentialFont.Underline.init -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFont.XlsxDifferentialFont(bool? Bold = null, bool? Italic = null, ExGrid.Data.Xlsx.XlsxUnderline? Underline = null, bool? Strike = null, ExGrid.Data.Xlsx.XlsxColor? Color = null) -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFormat
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.<Clone>$() -> ExGrid.Data.Xlsx.XlsxDifferentialFormat!
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.Border.get -> ExGrid.Data.Xlsx.XlsxBorder?
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.Border.init -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.Deconstruct(out string? NumberFormat, out ExGrid.Data.Xlsx.XlsxDifferentialFont? Font, out ExGrid.Data.Xlsx.XlsxFill? Fill, out ExGrid.Data.Xlsx.XlsxBorder? Border) -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.Equals(ExGrid.Data.Xlsx.XlsxDifferentialFormat? other) -> bool
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.Fill.get -> ExGrid.Data.Xlsx.XlsxFill?
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.Fill.init -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.Font.get -> ExGrid.Data.Xlsx.XlsxDifferentialFont?
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.Font.init -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.NumberFormat.get -> string?
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.NumberFormat.init -> void
+ExGrid.Data.Xlsx.XlsxDifferentialFormat.XlsxDifferentialFormat(string? NumberFormat = null, ExGrid.Data.Xlsx.XlsxDifferentialFont? Font = null, ExGrid.Data.Xlsx.XlsxFill? Fill = null, ExGrid.Data.Xlsx.XlsxBorder? Border = null) -> void
 ExGrid.Data.Xlsx.XlsxFilterColumn
 ExGrid.Data.Xlsx.XlsxFilterColumn.Column.get -> int
 ExGrid.Data.Xlsx.XlsxFilterColumn.Column.init -> void
@@ -67,8 +187,21 @@ ExGrid.Data.Xlsx.XlsxRowRun.Last.get -> int
 ExGrid.Data.Xlsx.XlsxRowRun.Last.init -> void
 ExGrid.Data.Xlsx.XlsxRowRun.XlsxRowRun(int First, int Last) -> void
 ExGrid.Data.Xlsx.XlsxSheetReader.AutoFilter.get -> ExGrid.Data.Xlsx.XlsxAutoFilterRead?
+ExGrid.Data.Xlsx.XlsxSheetReader.ConditionalFormats.get -> ExGrid.Data.Xlsx.XlsxConditionalFormatsRead!
 ExGrid.Data.Xlsx.XlsxSheetReader.HiddenRowRuns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>!
+ExGrid.Data.Xlsx.XlsxSheetWriter.AddConditionalFormat(ExGrid.Data.Xlsx.XlsxConditionalFormat! format) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AutoFilter(ExGrid.Data.Xlsx.XlsxAutoFilter! filter) -> void
+ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.Last7Days = 3 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.LastMonth = 5 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.LastWeek = 8 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.NextMonth = 6 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.NextWeek = 9 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.ThisMonth = 4 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.ThisWeek = 7 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.Today = 0 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.Tomorrow = 2 -> ExGrid.Data.Xlsx.XlsxTimePeriod
+ExGrid.Data.Xlsx.XlsxTimePeriod.Yesterday = 1 -> ExGrid.Data.Xlsx.XlsxTimePeriod
 ExGrid.Data.Xlsx.XlsxValueFilter
 ExGrid.Data.Xlsx.XlsxValueFilter.Blanks.get -> bool
 ExGrid.Data.Xlsx.XlsxValueFilter.Blanks.init -> void
@@ -87,6 +220,15 @@ override ExGrid.Data.Xlsx.XlsxAutoFilter.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxAutoFilterRead.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxAutoFilterRead.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxAutoFilterRead.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxColorScalePoint.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxColorScalePoint.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxColorScalePoint.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxConditionalFormat.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxConditionalFormat.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxConditionalFormat.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxCustomFilter.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxCustomFilter.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxCustomFilter.ToString() -> string!
@@ -94,6 +236,12 @@ override ExGrid.Data.Xlsx.XlsxCustomFilters.<Clone>$() -> ExGrid.Data.Xlsx.XlsxC
 override ExGrid.Data.Xlsx.XlsxCustomFilters.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxCustomFilters.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxCustomFilters.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxDifferentialFont.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxDifferentialFont.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxDifferentialFont.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxDifferentialFormat.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxDifferentialFormat.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxDifferentialFormat.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxFilterColumn.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxFilterColumn.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxFilterColumn.ToString() -> string!
@@ -110,10 +258,20 @@ static ExGrid.Data.Xlsx.XlsxAutoFilter.operator !=(ExGrid.Data.Xlsx.XlsxAutoFilt
 static ExGrid.Data.Xlsx.XlsxAutoFilter.operator ==(ExGrid.Data.Xlsx.XlsxAutoFilter? left, ExGrid.Data.Xlsx.XlsxAutoFilter? right) -> bool
 static ExGrid.Data.Xlsx.XlsxAutoFilterRead.operator !=(ExGrid.Data.Xlsx.XlsxAutoFilterRead? left, ExGrid.Data.Xlsx.XlsxAutoFilterRead? right) -> bool
 static ExGrid.Data.Xlsx.XlsxAutoFilterRead.operator ==(ExGrid.Data.Xlsx.XlsxAutoFilterRead? left, ExGrid.Data.Xlsx.XlsxAutoFilterRead? right) -> bool
+static ExGrid.Data.Xlsx.XlsxColorScalePoint.operator !=(ExGrid.Data.Xlsx.XlsxColorScalePoint? left, ExGrid.Data.Xlsx.XlsxColorScalePoint? right) -> bool
+static ExGrid.Data.Xlsx.XlsxColorScalePoint.operator ==(ExGrid.Data.Xlsx.XlsxColorScalePoint? left, ExGrid.Data.Xlsx.XlsxColorScalePoint? right) -> bool
+static ExGrid.Data.Xlsx.XlsxConditionalFormat.operator !=(ExGrid.Data.Xlsx.XlsxConditionalFormat? left, ExGrid.Data.Xlsx.XlsxConditionalFormat? right) -> bool
+static ExGrid.Data.Xlsx.XlsxConditionalFormat.operator ==(ExGrid.Data.Xlsx.XlsxConditionalFormat? left, ExGrid.Data.Xlsx.XlsxConditionalFormat? right) -> bool
+static ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.operator !=(ExGrid.Data.Xlsx.XlsxConditionalFormatsRead? left, ExGrid.Data.Xlsx.XlsxConditionalFormatsRead? right) -> bool
+static ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.operator ==(ExGrid.Data.Xlsx.XlsxConditionalFormatsRead? left, ExGrid.Data.Xlsx.XlsxConditionalFormatsRead? right) -> bool
 static ExGrid.Data.Xlsx.XlsxCustomFilter.operator !=(ExGrid.Data.Xlsx.XlsxCustomFilter? left, ExGrid.Data.Xlsx.XlsxCustomFilter? right) -> bool
 static ExGrid.Data.Xlsx.XlsxCustomFilter.operator ==(ExGrid.Data.Xlsx.XlsxCustomFilter? left, ExGrid.Data.Xlsx.XlsxCustomFilter? right) -> bool
 static ExGrid.Data.Xlsx.XlsxCustomFilters.operator !=(ExGrid.Data.Xlsx.XlsxCustomFilters? left, ExGrid.Data.Xlsx.XlsxCustomFilters? right) -> bool
 static ExGrid.Data.Xlsx.XlsxCustomFilters.operator ==(ExGrid.Data.Xlsx.XlsxCustomFilters? left, ExGrid.Data.Xlsx.XlsxCustomFilters? right) -> bool
+static ExGrid.Data.Xlsx.XlsxDifferentialFont.operator !=(ExGrid.Data.Xlsx.XlsxDifferentialFont? left, ExGrid.Data.Xlsx.XlsxDifferentialFont? right) -> bool
+static ExGrid.Data.Xlsx.XlsxDifferentialFont.operator ==(ExGrid.Data.Xlsx.XlsxDifferentialFont? left, ExGrid.Data.Xlsx.XlsxDifferentialFont? right) -> bool
+static ExGrid.Data.Xlsx.XlsxDifferentialFormat.operator !=(ExGrid.Data.Xlsx.XlsxDifferentialFormat? left, ExGrid.Data.Xlsx.XlsxDifferentialFormat? right) -> bool
+static ExGrid.Data.Xlsx.XlsxDifferentialFormat.operator ==(ExGrid.Data.Xlsx.XlsxDifferentialFormat? left, ExGrid.Data.Xlsx.XlsxDifferentialFormat? right) -> bool
 static ExGrid.Data.Xlsx.XlsxFilterColumn.operator !=(ExGrid.Data.Xlsx.XlsxFilterColumn? left, ExGrid.Data.Xlsx.XlsxFilterColumn? right) -> bool
 static ExGrid.Data.Xlsx.XlsxFilterColumn.operator ==(ExGrid.Data.Xlsx.XlsxFilterColumn? left, ExGrid.Data.Xlsx.XlsxFilterColumn? right) -> bool
 static ExGrid.Data.Xlsx.XlsxRowRun.operator !=(ExGrid.Data.Xlsx.XlsxRowRun? left, ExGrid.Data.Xlsx.XlsxRowRun? right) -> bool

@@ -17,7 +17,7 @@ is read and written by `ExGrid.Data.Xlsx`.
   held, and nothing opens: a Formula the engine cannot read, a reference to a defined name, to
   another workbook or to an Excel Table, a legacy array formula, and every file the file layer
   refuses.
-- **The Open Report** lists what was not carried — merged cells, conditional formatting, notes,
+- **The Open Report** lists what was not carried — merged cells, data validation, notes,
   hyperlinks, row heights, defined names and the rest — and
   the cells whose Formulas name a function ExSheet does not support, which open as `#NAME?`. The
   package shows nothing; the application decides how to tell the user.
@@ -25,6 +25,9 @@ is read and written by `ExGrid.Data.Xlsx`.
 - **Cell Formats cross both ways** at cell, row and column level — Number Formats the engine reads,
   horizontal alignment, the Font's colour and emphasis, solid fills and borders — with column
   widths in Excel's own unit. A theme colour is carried as the RGB value the file's theme gives it.
+- **Conditional formatting crosses both ways**: the rules that colour a cell and the colour scales, in
+  Excel's order. A rule ExSheet has no place for — a data bar, an icon set, a Formula it cannot read —
+  never refuses the file: it is left out, and the Open Report says which.
 - **Saving writes the Workbook as it stands**: every Sheet, each Formula with the Value it shows,
   Excel's prefixes put back, and the workbook marked to be calculated in full when Excel opens it,
   so a program that does not calculate still reads the Values the user saw. Each **Linked Table**

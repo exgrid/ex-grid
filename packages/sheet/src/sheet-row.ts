@@ -10,7 +10,7 @@
 import type { CellAlign, CellAppearance, CellBorder, CellTextMeasure, EditVerdict } from '@ex-grid/core';
 import {
     CellAddress, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet,
-    type BorderLine, type CellColour, type CellDisplay, type HorizontalAlignment, type NumberFormatColour, type Value,
+    type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type Value,
 } from '@ex-grid/sheet-engine';
 import { unreachable } from './must';
 
@@ -79,7 +79,7 @@ export class SheetRow {
     readonly #sheet: Sheet;
     readonly #index: number;
     readonly #cells = new Map<number, SheetCellText | undefined>();
-    readonly #painted = new Map<number, { readonly widthPx: number; readonly metrics: CellTextMeasure; readonly text: string | undefined }>();
+    readonly #painted = new Map<number, { readonly widthPx: number; readonly metrics: CellTextMeasure; readonly text: string | undefined; readonly general: boolean }>();
     #appearances = new Map<number, CellAppearance>();
     #appearancesRead = -1;
 
@@ -97,10 +97,33 @@ export class SheetRow {
     /** What the cell in `column` shows, or undefined for a blank cell. */
     at(column: number): SheetCellText | undefined {
         if (this.#cells.has(column)) return this.#cells.get(column);
-        const address = new CellAddress(this.#index, column);
-        const text = cellTextOf(this.#sheet.getDisplay(address), this.#sheet.getValue(address), this.#sheet.getAlignment(address));
+        const text = this.#read(column);
         this.#cells.set(column, text);
         return text;
+    }
+
+    #read(column: number): SheetCellText | undefined {
+        const address = new CellAddress(this.#index, column);
+        return cellTextOf(this.#sheet.getDisplay(address), this.#sheet.getValue(address), this.#sheet.getAlignment(address));
+    }
+
+    /**
+     * Whether a cell it has answered for would show another text now: a Conditional Format's Number Format come or gone
+     * on a row the change does not name (ADR-0770 section 3).
+     */
+    get showsAnotherText(): boolean {
+        for (const [column, was] of this.#cells) {
+            const now = this.#read(column);
+            if (was?.text !== now?.text || was?.isNumber !== now?.isNumber || was?.align !== now?.align || was?.colour !== now?.colour) return true;
+        }
+        for (const [column, was] of this.#painted) if (was.general !== this.#isGeneral(column)) return true;
+        return false;
+    }
+
+    // Whether the cell's text is written under General, its Conditional Formats' Number Format over its own (ADR-0770).
+    #isGeneral(column: number): boolean {
+        const address = new CellAddress(this.#index, column);
+        return (this.#sheet.getLook(address).numberFormat ?? this.#sheet.getNumberFormat(address)).isGeneral;
     }
 
     /**
@@ -114,13 +137,13 @@ export class SheetRow {
         if (shown?.isNumber !== true || shown.text === unshowable) return undefined;
         const cached = this.#painted.get(column);
         if (cached?.widthPx === contentWidthPx && cached.metrics === metrics) return cached.text;
-        const address = new CellAddress(this.#index, column);
         let painted: string | undefined;
-        if (this.#sheet.getNumberFormat(address).isGeneral) {
-            const text = this.#fittedGeneral(address, contentWidthPx, metrics);
+        const general = this.#isGeneral(column);
+        if (general) {
+            const text = this.#fittedGeneral(new CellAddress(this.#index, column), contentWidthPx, metrics);
             painted = text === shown.text ? undefined : text;
         }
-        this.#painted.set(column, { widthPx: contentWidthPx, metrics, text: painted });
+        this.#painted.set(column, { widthPx: contentWidthPx, metrics, text: painted, general });
         return painted;
     }
 
@@ -138,8 +161,8 @@ export class SheetRow {
     }
 
     /**
-     * The cell's Font, Fill and Borders as the core paints them (ADR-0050 item 15, ADR-0071), for one `reading` of
-     * the Sheet's formatting. Within a reading the answer is kept: a change the engine names retires the row, and
+     * The cell's Font, Fill and Borders as the core paints them (ADR-0050 item 15, ADR-0071), its Conditional Formats'
+     * looks over them (ADR-0770), for one `reading` of the Sheet's formatting. Within a reading the answer is kept: a change the engine names retires the row, and
      * a change that reaches rows the engine does not name starts a new reading.
      */
     appearanceAt(column: number, reading: number): CellAppearance {
@@ -149,15 +172,15 @@ export class SheetRow {
         }
         const cached = this.#appearances.get(column);
         if (cached !== undefined) return cached;
-        const appearance = appearanceOf(this.#sheet, new CellAddress(this.#index, column), this.at(column)?.colour);
+        const appearance = appearanceOf(this.#sheet.getShownFormat(new CellAddress(this.#index, column)), this.at(column)?.colour);
         this.#appearances.set(column, appearance);
         return appearance;
     }
 
     /** The cell's Font and Fill as the Cell Editor takes them: the Font's own colour, never a Number Format's
-     * (ticket 88). */
+     * (ticket 88), and the recorded ones, since what a rule shows is of the Value being replaced (ADR-0770). */
     editorAppearanceAt(column: number): CellAppearance {
-        return appearanceOf(this.#sheet, new CellAddress(this.#index, column), undefined);
+        return appearanceOf(this.#sheet.getCellFormat(new CellAddress(this.#index, column)), undefined);
     }
 
     /** The cell's Entry as the Cell Editor opens on it (ADR-0051). */
@@ -190,15 +213,11 @@ export class SheetRow {
 }
 
 /**
- * The appearance of the cell at `address`: its Font, Fill and Borders as the Sheet shows them, with the colour of
- * the Number Format's section that shows its Value, where it names one, in place of the Font's colour (the
- * eleventh Windows run, case 2). Each side is the edge as shown from both cells, so the core is never left to
- * draw one cell's record of it alone.
+ * The appearance of a cell shown under `format`: its Font, Fill and Borders, with the colour of the Number Format's
+ * section that shows its Value, where it names one, in place of the Font's colour (the eleventh Windows run, case 2).
+ * Each side is the edge as shown from both cells, so the core is never left to draw one cell's record of it alone.
  */
-export function appearanceOf(sheet: Sheet, address: CellAddress, numberFormatColour: NumberFormatColour | undefined): CellAppearance {
-    const font = sheet.getFont(address);
-    const fill = sheet.getFill(address).colour;
-    const borders = sheet.getBorders(address);
+function appearanceOf({ font, fill: { colour: fill }, borders }: CellFormat, numberFormatColour: NumberFormatColour | undefined): CellAppearance {
     const fontColour = numberFormatColour === undefined ? rgbOf(font.colour) : numberFormatColourRgb(numberFormatColour);
     const fillRgb = fill === undefined ? undefined : rgbOf(fill);
     return Object.freeze({

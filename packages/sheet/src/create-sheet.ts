@@ -17,7 +17,7 @@ import {
     type GridCellButton, type GridCellButtonPress,
 } from '@ex-grid/core';
 import {
-    BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, Culture, Entry, NumberFormat, FormulaSyntaxError, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
+    BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, Entry, NumberFormat, FormulaSyntaxError, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
     Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
     type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
 } from '@ex-grid/sheet-engine';
@@ -34,11 +34,13 @@ import { SheetSource } from './sheet-source';
 import { SheetPlaces } from './sheet-places';
 import { readNameBoxPlace } from './name-box-text';
 import { SheetEdges } from './sheet-edges';
-import { SheetWords, type SheetLabel, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
+import { SheetWords, type SheetLabel, type SheetRulePreset, type SheetRulesChoice, type SheetRuleType, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
 import { currentRegion, guessesHeader, sortTargetOf } from './sheet-sort';
 import { SheetFilterPanel } from './sheet-filter-panel';
 import { sheetFilterKeyOf, sheetFilterKeysDeclared } from './sheet-filter-keys';
 import { SheetSortPanel, type SheetSortColumn } from './sheet-sort-panel';
+import { SheetRuleForm, SheetRulesManager } from './sheet-rule-panel';
+import { rangesMeet, readyScales, scaleCondition, SheetRuleDraft } from './sheet-rules';
 import { SheetTabs } from './sheet-tabs';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { SheetToolbar, type SheetToolbarIcon, type SheetToolbarItem, type SheetToolbarPaint } from './sheet-toolbar';
@@ -864,6 +866,8 @@ class SheetView {
     // A Toolbar Item's list while it stands in the grid's popover frame, and the Selection it was opened over.
     #choices: { readonly panel: SheetChoicesPanel; readonly selection: GridSelection; readonly keyTipRow: number | undefined } | undefined;
     // The Sort dialog while it stands in the grid's popover frame, the Sheet and the Selection it was opened over (ADR-0732).
+    // The rule dialog or the Rules Manager while it stands (ADR-0770 section 5), over the Sheet and the Selection it was opened over.
+    #rulesDialog: { readonly panel: SheetRuleForm | SheetRulesManager; readonly selection: GridSelection } | undefined;
     #sortDialog: { readonly panel: SheetSortPanel; readonly sheet: Sheet; readonly selection: GridSelection } | undefined;
     // A column's AutoFilter popover where one stands (ADR-0733 section 4).
     #filterPopover: { readonly panel: SheetFilterPanel; readonly sheet: Sheet } | undefined;
@@ -920,7 +924,7 @@ class SheetView {
         this.#columnMetrics = SheetView.#metricsOf(this.#options, element.ownerDocument);
         this.#columns = new SheetColumns(this.#columnMetrics, error => this.#words.formulaUnreadable(error));
         this.#columns.read(this.#workbook.shown);
-        this.#appearance = appearanceLookup(this.#reading);
+        this.#appearance = this.#appearanceFor(this.#reading);
         // Everything a refusal could come from is asked before the element is touched, so a refused Sheet leaves it as
         // it was.
         const gridOptions = this.#gridOptions();
@@ -2441,6 +2445,7 @@ class SheetView {
         if (this.#formatCells?.selection.equals(selection) === false) this.#endFormatCells();
         if (this.#choices?.selection.equals(selection) === false) this.#endChoices();
         if (this.#sortDialog?.selection.equals(selection) === false) this.#endSortDialog();
+        if (this.#rulesDialog?.selection.equals(selection) === false) this.#endRulesDialog();
         // A Selection the grid dropped, as another Sheet is shown, is no move of the user's: the notice stands.
         if (selection.isEmpty) return;
         // The user moved on: what the notice said is behind them, unless it was told by the gesture that moved.
@@ -2838,6 +2843,10 @@ class SheetView {
             filter: item('filter', undefined, 'filter', {
                 text: words.toolbarItem('filter'), shortcut: 'Ctrl+Shift+L', list: () => this.#filterChoices(),
             }),
+            // Excel's Home tab's Conditional Formatting (ADR-0770 section 5): not in the default row.
+            conditionalFormat: item('conditionalFormat', undefined, undefined, {
+                text: words.toolbarItem('conditionalFormat'), list: () => this.#rulesChoices(),
+            }),
         };
         return toolbarRowsOf(this.#options).map((row, r) => {
             const { label, keyTip, items }: SheetToolbarRowOptions = row === 'default' ? { label: words.toolbarHomeRow, keyTip: 'H', items: defaultToolbarRow } : row;
@@ -2881,10 +2890,130 @@ class SheetView {
     }
 
     // A choice of a Toolbar Item's list that sets a format, as the item's face does.
-    #choice(label: string, choose: () => void, { swatch, selected = false, disabledReason, opensPopover = false }: {
-        readonly swatch?: CellColour; readonly selected?: boolean; readonly disabledReason?: string; readonly opensPopover?: boolean;
+    #choice(label: string, choose: () => void, { swatch, strip, selected = false, disabledReason, opensPopover = false }: {
+        readonly swatch?: CellColour; readonly strip?: readonly CellColour[]; readonly selected?: boolean; readonly disabledReason?: string; readonly opensPopover?: boolean;
     } = {}): SheetToolbarChoice {
-        return { label, swatch: swatch === undefined ? undefined : paintOf(swatch), selected, disabledReason, opensPopover, choose };
+        return { label, swatch: swatch === undefined ? undefined : paintOf(swatch), strip: strip?.map(paintOf), selected, disabledReason, opensPopover, choose };
+    }
+
+    // ---- Conditional Formats (ADR-0770 section 5) ----
+
+    // The Conditional Formatting item's list, Excel's menu: its three submenus open a list in this one's place.
+    #rulesChoices(): SheetToolbarChoice[] {
+        const words = this.#words;
+        const opens = { opensPopover: true } as const;
+        const presets = (title: SheetRulesChoice, offered: readonly SheetRulePreset[]): SheetToolbarChoice => this.#choice(words.rulesChoice(title), () => {
+            this.#openChoices(words.rulesChoice(title), offered.map(preset => this.#choice(words.rulePreset(preset), () => { this.#openRuleDialog(preset); }, opens)), undefined);
+        }, opens);
+        return [
+            presets('highlight', ['greaterThan', 'lessThan', 'between', 'equal', 'textContains', 'dateOccurring', 'duplicate', 'moreRules']),
+            presets('topBottom', ['top10', 'top10Percent', 'bottom10', 'bottom10Percent', 'aboveAverage', 'belowAverage', 'moreRules']),
+            this.#choice(words.rulesChoice('colourScales'), () => {
+                this.#openChoices(words.rulesChoice('colourScales'), [
+                    ...readyScales.map(([name, colours]) => this.#choice(words.colourScaleName(name), () => {
+                        this.#onRules(({ sheet, ranges }) => { this.#setRules(sheet, SheetEdit.addConditionalFormat(ConditionalFormat.of(ranges, scaleCondition(colours)))); });
+                    }, { strip: colours.map(colourFromRgb) })),
+                    this.#choice(words.rulePreset('moreRules'), () => { this.#openRuleDialog('moreRules', 'colourScale'); }, opens),
+                ], undefined);
+            }, opens),
+            this.#choice(words.rulesChoice('newRule'), () => { this.#openRuleDialog('moreRules'); }, opens),
+            this.#choice(words.rulesChoice('clearSelected'), () => {
+                this.#onRules(({ sheet, ranges }) => {
+                    // A Selection no rule reaches is left as it is, and no step is recorded.
+                    const reached = sheet.conditionalFormats.some(rule => rule.ranges.some(range => ranges.some(cut => rangesMeet(range, cut))));
+                    if (reached) this.#setRules(sheet, SheetEdit.clearConditionalFormats(ranges));
+                });
+            }),
+            this.#choice(words.rulesChoice('clearSheet'), () => {
+                this.#onRules(({ sheet }) => { if (sheet.conditionalFormats.length > 0) this.#setRules(sheet, SheetEdit.clearConditionalFormats()); });
+            }),
+            this.#choice(words.rulesChoice('manage'), () => { this.#openRulesManager(); }, opens),
+        ];
+    }
+
+    // What a rule command acts on: the Sheet shown and the Selection as the grid holds it now. Refused while an edit is
+    // open and on a Protected Sheet, the notice saying why, as every change to formats is.
+    #onRules(act: (over: { readonly grid: GridHandle<SheetRow>; readonly sheet: Sheet; readonly selection: GridSelection; readonly ranges: readonly CellRange[] }) => void): void {
+        const grid = this.#grid;
+        const selection = grid?.readView().selection;
+        if (grid === undefined || selection === undefined || selection.isEmpty) return;
+        if (this.#editing) {
+            this.#tell(this.#words.rulesWhileEditing);
+            return;
+        }
+        if (this.#refusedByProtection()) return;
+        act({ grid, sheet: this.#source.sheet, selection, ranges: selection.ranges.map(this.#rangeOf) });
+    }
+
+    // Sets the rules `edit` carries, as one step; the words of a refusal, or `undefined`.
+    #setRules(sheet: Sheet, edit: SheetEdit): string | undefined {
+        if (this.#editing) return this.#words.rulesWhileEditing;
+        const refusal = this.#workbook.check(sheet.name, edit);
+        if (refusal !== undefined) return this.#refusalWords(refusal, sheet);
+        this.#perform(edit, undefined, undefined, sheet);
+        return undefined;
+    }
+
+    // The rule dialog, New Formatting Rule, over the Selection, on the fields the choice names. OK puts the rule first on
+    // the Sheet, or shows why not and stays; a Selection moved or another Sheet shown ends it, as each ends Format Cells.
+    #openRuleDialog(preset: SheetRulePreset, type?: SheetRuleType): void {
+        this.#onRules(({ grid, sheet, selection, ranges }) => {
+            const draft = SheetRuleDraft.of(preset, ranges, sheet.culture);
+            if (type !== undefined) draft.type = type;
+            const panel: SheetRuleForm = new SheetRuleForm(this.#element.ownerDocument, this.#words, draft, {
+                ok: rule => {
+                    if (this.#rulesDialog?.panel !== panel) return undefined;
+                    const refused = this.#setRules(sheet, SheetEdit.addConditionalFormat(rule));
+                    if (refused === undefined) this.#endRulesDialog();
+                    return refused;
+                },
+                cancel: () => { if (this.#rulesDialog?.panel === panel) this.#endRulesDialog(); },
+            });
+            this.#showRulesDialog(grid, selection, panel, this.#words.rule('title.new'), () => panel.element);
+        });
+    }
+
+    // The Rules Manager over the Sheet shown: OK sets the list as one step where anything in it changed.
+    #openRulesManager(): void {
+        this.#onRules(({ grid, sheet, selection, ranges }) => {
+            const { culture, conditionalFormats: rules } = sheet;
+            // The frame's own ear for a rule written in the manager's place, given as it mounts.
+            let writing: ((open: boolean) => void) | undefined;
+            const panel: SheetRulesManager = new SheetRulesManager(this.#element.ownerDocument, this.#words, culture, rules,
+                rule => (rule === undefined ? SheetRuleDraft.of('moreRules', ranges, culture) : SheetRuleDraft.from(rule, culture)), {
+                    ok: list => {
+                        if (this.#rulesDialog?.panel !== panel) return undefined;
+                        const changed = list.length !== rules.length || list.some((rule, at) => rule !== rules[at]);
+                        const refused = changed ? this.#setRules(sheet, SheetEdit.setConditionalFormats(list)) : undefined;
+                        if (refused === undefined) this.#endRulesDialog();
+                        return refused;
+                    },
+                    cancel: () => { if (this.#rulesDialog?.panel === panel) this.#endRulesDialog(); },
+                    writing: open => { writing?.(open); },
+                });
+            this.#showRulesDialog(grid, selection, panel, this.#words.rule('title.manage'), context => {
+                writing = context.innerPopupChanged;
+                return panel.element;
+            });
+        });
+    }
+
+    #showRulesDialog(grid: GridHandle<SheetRow>, selection: GridSelection, panel: SheetRuleForm | SheetRulesManager, title: string,
+        mount: Parameters<GridHandle<SheetRow>['openPopover']>[0]): void {
+        this.#endFormatCells();
+        this.#endChoices();
+        this.#clearNotice();
+        if (!grid.openPopover(mount, title)) return;
+        this.#rulesDialog = { panel, selection };
+        panel.takeKeyboard();
+    }
+
+    // Ends the rule dialog or the Rules Manager where it stands, as the Sort dialog is ended.
+    #endRulesDialog(): void {
+        const standing = this.#rulesDialog;
+        if (standing === undefined) return;
+        this.#rulesDialog = undefined;
+        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
     }
 
     // The Freeze Panes menu, Excel's three choices in its order (ADR-0730 section 4): the first unfreezes where the Sheet
@@ -3104,6 +3233,7 @@ class SheetView {
     // already closed, by Escape or a press elsewhere, has left its frame, and only the record goes.
     #endChoices(): void {
         this.#endSortDialog();
+        this.#endRulesDialog();
         // A list a Chrome draws ends with it.
         this.#toolbar.endLists();
         const standing = this.#choices;
@@ -4271,6 +4401,17 @@ class SheetView {
         if (raiseDocument) this.#raiseDocument();
     }
 
+    // How the cells look in one reading of the formatting. A rule is judged as its cell is painted, so what a Custom
+    // Function of its Formula threw is told from here (ADR-0770 section 3, ADR-0843).
+    #appearanceFor(reading: number): ReturnType<typeof appearanceLookup> {
+        const lookup = appearanceLookup(reading);
+        return (row, column) => {
+            const appearance = lookup(row, column);
+            this.#tellFunctionFailures();
+            return appearance;
+        };
+    }
+
     // What the Custom Functions threw as the change recalculated, told once whatever is under way has ended, so a handler
     // that acts on the Sheet, or a Framework Adapter still making it, finds it whole (ADR-0843).
     #tellFunctionFailures(): void {
@@ -4296,7 +4437,7 @@ class SheetView {
         // A whole row's or column's Cell Format reaches cells that hold nothing, which the engine names no row of:
         // every painted row is read again, and the grid repaints those whose look changed (ADR-0071).
         if (changes.some(change => change.reformatsUnnamedRows)) {
-            this.#appearance = appearanceLookup(++this.#reading);
+            this.#appearance = this.#appearanceFor(++this.#reading);
             options = true;
         }
         // The widths the Sheet records follow the change, its undo and redo included (ADR-0046).
@@ -4328,7 +4469,7 @@ class SheetView {
         this.#resizing = undefined;
         this.#edges = undefined;
         this.#columns.read(sheet);
-        this.#appearance = appearanceLookup(++this.#reading);
+        this.#appearance = this.#appearanceFor(++this.#reading);
         this.#source.show(sheet);
         this.#referencesIn = this.#referencesOnSheetShown();
         // The view it was left with comes with its rows, under the version they are shown with; a Sheet shown for the
@@ -4426,11 +4567,11 @@ class SheetView {
         }, untilTheMinuteTurnsMs(Date.now()));
     }
 
-    // What the clock moved, painted only where it reached a row of the Sheet shown: a RAND or an OFFSET recalculated by
-    // the minute changes nothing there, and the Sheet is left as it stands.
+    // What the clock moved, painted only where it reached a row of the Sheet shown, or what a Conditional Format shows on
+    // one (ADR-0770): a RAND or an OFFSET recalculated by the minute changes nothing there, and the Sheet is left as it stands.
     #changedByTheClock(change: WorkbookChange): void {
         const shown = change.for(this.#source.sheet);
-        if (shown.rows.length > 0 || shown.recalculated.length > 0) this.#changed([change], false, false);
+        if (shown.rows.length > 0 || shown.recalculated.length > 0 || shown.reformatsUnnamedRows) this.#changed([change], false, false);
     }
 
     // ---- The notice ------------------------------------------------------------------------------------------
@@ -4588,6 +4729,8 @@ const toolbarKeyTips: Readonly<Record<SheetToolbarCommand, string>> = {
     sort: 'S',
     // Excel's Data tab's Filter, Alt, A, T (ADR-0733 section 4).
     filter: 'T',
+    // Excel's Home tab's Conditional Formatting, Alt, H, L (ADR-0770 section 5).
+    conditionalFormat: 'L',
 };
 
 // Excel's Borders presets, in its list's order, each relative to every selected range as Format Cells' are (ADR-0100).

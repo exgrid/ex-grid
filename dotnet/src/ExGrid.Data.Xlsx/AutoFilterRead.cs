@@ -16,9 +16,6 @@ namespace ExGrid.Data.Xlsx;
 /// <param name="NotRead">What the file holds that <paramref name="Filter"/> does not, by element name.</param>
 public sealed record XlsxAutoFilterRead(string? Reference, XlsxAutoFilter? Filter, IReadOnlyList<string> NotRead);
 
-/// <summary>An element read whole: its name, its attributes by local name, its child elements.</summary>
-internal sealed record WholeElement(string Name, IReadOnlyDictionary<string, string> Attributes, IReadOnlyList<WholeElement> Children);
-
 /// <summary>
 /// A worksheet's <c>&lt;autoFilter&gt;</c> read whole (ECMA-376 Part 1, §18.3.1.2), as the TypeScript file layer's
 /// auto-filter-read.ts reads it: the value lists and Custom AutoFilters the model holds, and the names of what else the file

@@ -1,0 +1,2259 @@
+{
+  "kind": "sheetXlsx",
+  "note": "A Sheet's Conditional Formats across a file: saved as Excel writes them and opened again, and what of a file's is not carried (ADR-0770 section 6).",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0770 §6 (SH-118): every rule ExSheet has is saved as Excel writes it, in the Rules Manager's order, and opens again as it was",
+      "sheets": [
+        "Trades"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "Desk",
+              "C1": "5",
+              "F1": "20",
+              "A2": "late"
+            }
+          }
+        },
+        {
+          "do": {
+            "setConditionalFormats": [
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "cell",
+                  "operator": "greaterThan",
+                  "first": "=$F$1"
+                },
+                "look": {
+                  "bold": true,
+                  "italic": false,
+                  "format": "#,##0.00"
+                },
+                "stop": true
+              },
+              {
+                "ranges": [
+                  "C2:C9",
+                  "E2"
+                ],
+                "when": {
+                  "kind": "cell",
+                  "operator": "between",
+                  "first": "=10",
+                  "second": "=C$1+20"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "B2:B9"
+                ],
+                "when": {
+                  "kind": "text",
+                  "operator": "contains",
+                  "text": "say \"hi\" & <go>"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "B2:B9"
+                ],
+                "when": {
+                  "kind": "text",
+                  "operator": "notContains",
+                  "text": "late"
+                },
+                "look": {
+                  "strikethrough": true
+                }
+              },
+              {
+                "ranges": [
+                  "B2:B9"
+                ],
+                "when": {
+                  "kind": "text",
+                  "operator": "beginsWith",
+                  "text": "Q1"
+                },
+                "look": {
+                  "underline": true
+                }
+              },
+              {
+                "ranges": [
+                  "B2:B9"
+                ],
+                "when": {
+                  "kind": "text",
+                  "operator": "endsWith",
+                  "text": "x"
+                },
+                "look": {
+                  "borders": {
+                    "top": {
+                      "style": "thin",
+                      "color": "#FF0000"
+                    },
+                    "left": {
+                      "style": "double"
+                    }
+                  }
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "yesterday"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "today"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "tomorrow"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "last7Days"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "lastWeek"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "thisWeek"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "nextWeek"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "lastMonth"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "thisMonth"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "D2:D9"
+                ],
+                "when": {
+                  "kind": "date",
+                  "period": "nextMonth"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "A2:E9"
+                ],
+                "when": {
+                  "kind": "blank"
+                },
+                "stop": true
+              },
+              {
+                "ranges": [
+                  "A2:E9"
+                ],
+                "when": {
+                  "kind": "notBlank"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "A2:E9"
+                ],
+                "when": {
+                  "kind": "error"
+                },
+                "look": {
+                  "color": "#808080"
+                }
+              },
+              {
+                "ranges": [
+                  "A2:E9"
+                ],
+                "when": {
+                  "kind": "notError"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "A2:A9"
+                ],
+                "when": {
+                  "kind": "duplicate"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "A2:A9"
+                ],
+                "when": {
+                  "kind": "unique"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "top",
+                  "rank": 10,
+                  "percent": false,
+                  "bottom": false
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "top",
+                  "rank": 25,
+                  "percent": true,
+                  "bottom": true
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "average",
+                  "below": false,
+                  "orEqual": false
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "average",
+                  "below": true,
+                  "orEqual": true
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "A2:E9"
+                ],
+                "when": {
+                  "kind": "formula",
+                  "formula": "=AND($C2>5,COUNTIF($A$2:$A2,$A2)>1)"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "formula",
+                  "formula": "=TEXTJOIN(\",\",TRUE,$A2:$B2)=\"a,b\""
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "C2:C9"
+                ],
+                "when": {
+                  "kind": "colourScale",
+                  "points": [
+                    {
+                      "at": "min",
+                      "color": "#F8696B"
+                    },
+                    {
+                      "at": "percentile",
+                      "value": 50,
+                      "color": "#FFEB84"
+                    },
+                    {
+                      "at": "max",
+                      "color": "#63BE7B"
+                    }
+                  ]
+                }
+              },
+              {
+                "ranges": [
+                  "E2:E9"
+                ],
+                "when": {
+                  "kind": "colourScale",
+                  "points": [
+                    {
+                      "at": "number",
+                      "value": 0.1,
+                      "color": "#FFFFFF"
+                    },
+                    {
+                      "at": "formula",
+                      "formula": "=MAX($C$2:$C$9)",
+                      "color": "#5A8AC6"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/styles.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"C1\"><v>5</v></c><c r=\"F1\"><v>20</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>1</v></c></row></sheetData><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"1\" stopIfTrue=\"1\" operator=\"greaterThan\"><formula>$F$1</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"C2:C9 E2\"><cfRule type=\"cellIs\" dxfId=\"1\" priority=\"2\" operator=\"between\"><formula>10</formula><formula>C$1+20</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"containsText\" dxfId=\"1\" priority=\"3\" operator=\"containsText\" text=\"say &quot;hi&quot; &amp; &lt;go&gt;\"><formula>NOT(ISERROR(SEARCH(\"say \"\"hi\"\" &amp; &lt;go&gt;\",B2)))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"notContainsText\" dxfId=\"2\" priority=\"4\" operator=\"notContains\" text=\"late\"><formula>ISERROR(SEARCH(\"late\",B2))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"beginsWith\" dxfId=\"3\" priority=\"5\" operator=\"beginsWith\" text=\"Q1\"><formula>LEFT(B2,LEN(\"Q1\"))=\"Q1\"</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"endsWith\" dxfId=\"4\" priority=\"6\" operator=\"endsWith\" text=\"x\"><formula>RIGHT(B2,LEN(\"x\"))=\"x\"</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"7\" timePeriod=\"yesterday\"><formula>FLOOR(D2,1)=TODAY()-1</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"8\" timePeriod=\"today\"><formula>FLOOR(D2,1)=TODAY()</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"9\" timePeriod=\"tomorrow\"><formula>FLOOR(D2,1)=TODAY()+1</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"10\" timePeriod=\"last7Days\"><formula>AND(TODAY()-FLOOR(D2,1)&lt;=6,FLOOR(D2,1)&lt;=TODAY())</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"11\" timePeriod=\"lastWeek\"><formula>AND(TODAY()-ROUNDDOWN(D2,0)&gt;=(WEEKDAY(TODAY())),TODAY()-ROUNDDOWN(D2,0)&lt;(WEEKDAY(TODAY())+7))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"12\" timePeriod=\"thisWeek\"><formula>AND(TODAY()-ROUNDDOWN(D2,0)&lt;=WEEKDAY(TODAY())-1,ROUNDDOWN(D2,0)-TODAY()&lt;=7-WEEKDAY(TODAY()))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"13\" timePeriod=\"nextWeek\"><formula>AND(ROUNDDOWN(D2,0)-TODAY()&gt;(7-WEEKDAY(TODAY())),ROUNDDOWN(D2,0)-TODAY()&lt;(15-WEEKDAY(TODAY())))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"14\" timePeriod=\"lastMonth\"><formula>AND(MONTH(D2)=MONTH(EDATE(TODAY(),0-1)),YEAR(D2)=YEAR(EDATE(TODAY(),0-1)))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"15\" timePeriod=\"thisMonth\"><formula>AND(MONTH(D2)=MONTH(TODAY()),YEAR(D2)=YEAR(TODAY()))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"1\" priority=\"16\" timePeriod=\"nextMonth\"><formula>AND(MONTH(D2)=MONTH(EDATE(TODAY(),0+1)),YEAR(D2)=YEAR(EDATE(TODAY(),0+1)))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A2:E9\"><cfRule type=\"containsBlanks\" priority=\"17\" stopIfTrue=\"1\"><formula>LEN(TRIM(A2))=0</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A2:E9\"><cfRule type=\"notContainsBlanks\" dxfId=\"1\" priority=\"18\"><formula>LEN(TRIM(A2))&gt;0</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A2:E9\"><cfRule type=\"containsErrors\" dxfId=\"5\" priority=\"19\"><formula>ISERROR(A2)</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A2:E9\"><cfRule type=\"notContainsErrors\" dxfId=\"1\" priority=\"20\"><formula>NOT(ISERROR(A2))</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A2:A9\"><cfRule type=\"duplicateValues\" dxfId=\"1\" priority=\"21\" /></conditionalFormatting><conditionalFormatting sqref=\"A2:A9\"><cfRule type=\"uniqueValues\" dxfId=\"1\" priority=\"22\" /></conditionalFormatting><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"top10\" dxfId=\"1\" priority=\"23\" rank=\"10\" /></conditionalFormatting><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"top10\" dxfId=\"1\" priority=\"24\" percent=\"1\" bottom=\"1\" rank=\"25\" /></conditionalFormatting><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"aboveAverage\" dxfId=\"1\" priority=\"25\" /></conditionalFormatting><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"aboveAverage\" dxfId=\"1\" priority=\"26\" aboveAverage=\"0\" equalAverage=\"1\" /></conditionalFormatting><conditionalFormatting sqref=\"A2:E9\"><cfRule type=\"expression\" dxfId=\"1\" priority=\"27\"><formula>AND($C2&gt;5,COUNTIF($A$2:$A2,$A2)&gt;1)</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"expression\" dxfId=\"1\" priority=\"28\"><formula>_xlfn.TEXTJOIN(\",\",TRUE,$A2:$B2)=\"a,b\"</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"colorScale\" priority=\"29\"><colorScale><cfvo type=\"min\" /><cfvo type=\"percentile\" val=\"50\" /><cfvo type=\"max\" /><color rgb=\"FFF8696B\" /><color rgb=\"FFFFEB84\" /><color rgb=\"FF63BE7B\" /></colorScale></cfRule></conditionalFormatting><conditionalFormatting sqref=\"E2:E9\"><cfRule type=\"colorScale\" priority=\"30\"><colorScale><cfvo type=\"num\" val=\"0.1\" /><cfvo type=\"formula\" val=\"MAX($C$2:$C$9)\" /><color rgb=\"FFFFFFFF\" /><color rgb=\"FF5A8AC6\" /></colorScale></cfRule></conditionalFormatting></worksheet>"
+              ],
+              [
+                "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles><dxfs count=\"6\"><dxf><font><b /><i val=\"0\" /></font><numFmt numFmtId=\"164\" formatCode=\"#,##0.00\" /></dxf><dxf><font><color rgb=\"FF9C0006\" /></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\" /></patternFill></fill></dxf><dxf><font><strike /></font></dxf><dxf><font><u /></font></dxf><dxf><border><left style=\"double\"><color auto=\"1\" /></left><top style=\"thin\"><color rgb=\"FFFF0000\" /></top></border></dxf><dxf><font><color rgb=\"FF808080\" /></font></dxf></dxfs></styleSheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "greaterThan",
+                        "first": "=$F$1"
+                      },
+                      "look": {
+                        "format": "#,##0.00",
+                        "bold": true,
+                        "italic": false
+                      },
+                      "stop": true
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9",
+                        "E2"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "between",
+                        "first": "=10",
+                        "second": "=C$1+20"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "text",
+                        "operator": "contains",
+                        "text": "say \"hi\" & <go>"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "text",
+                        "operator": "notContains",
+                        "text": "late"
+                      },
+                      "look": {
+                        "strikethrough": true
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "text",
+                        "operator": "beginsWith",
+                        "text": "Q1"
+                      },
+                      "look": {
+                        "underline": true
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "text",
+                        "operator": "endsWith",
+                        "text": "x"
+                      },
+                      "look": {
+                        "borders": {
+                          "top": {
+                            "style": "thin",
+                            "color": "#FF0000"
+                          },
+                          "left": {
+                            "style": "double"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "yesterday"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "today"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "tomorrow"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "last7Days"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "lastWeek"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "thisWeek"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "nextWeek"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "lastMonth"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "thisMonth"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "nextMonth"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:E9"
+                      ],
+                      "when": {
+                        "kind": "blank"
+                      },
+                      "stop": true
+                    },
+                    {
+                      "ranges": [
+                        "A2:E9"
+                      ],
+                      "when": {
+                        "kind": "notBlank"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:E9"
+                      ],
+                      "when": {
+                        "kind": "error"
+                      },
+                      "look": {
+                        "color": "#808080"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:E9"
+                      ],
+                      "when": {
+                        "kind": "notError"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "duplicate"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "unique"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "top",
+                        "rank": 10,
+                        "percent": false,
+                        "bottom": false
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "top",
+                        "rank": 25,
+                        "percent": true,
+                        "bottom": true
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "average",
+                        "below": false,
+                        "orEqual": false
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "average",
+                        "below": true,
+                        "orEqual": true
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:E9"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=AND($C2>5,COUNTIF($A$2:$A2,$A2)>1)"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=TEXTJOIN(\",\",TRUE,$A2:$B2)=\"a,b\""
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "colourScale",
+                        "points": [
+                          {
+                            "at": "min",
+                            "color": "#F8696B"
+                          },
+                          {
+                            "at": "percentile",
+                            "value": 50,
+                            "color": "#FFEB84"
+                          },
+                          {
+                            "at": "max",
+                            "color": "#63BE7B"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "E2:E9"
+                      ],
+                      "when": {
+                        "kind": "colourScale",
+                        "points": [
+                          {
+                            "at": "number",
+                            "value": 0.1,
+                            "color": "#FFFFFF"
+                          },
+                          {
+                            "at": "formula",
+                            "formula": "=MAX($C$2:$C$9)",
+                            "color": "#5A8AC6"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Desk"
+                    },
+                    {
+                      "at": "C1",
+                      "number": 5
+                    },
+                    {
+                      "at": "F1",
+                      "number": 20
+                    },
+                    {
+                      "at": "A2",
+                      "text": "late"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0770 §6 (SH-118): a rule whose Formula names a Sheet is written in the worksheet's extension list, where Excel writes it, and keeps its place among the others",
+      "sheets": [
+        "Trades",
+        "Limits of day"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "5"
+            }
+          }
+        },
+        {
+          "do": {
+            "setConditionalFormats": [
+              {
+                "ranges": [
+                  "A1:A5"
+                ],
+                "when": {
+                  "kind": "cell",
+                  "operator": "lessThan",
+                  "first": "=1"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "A1:A5"
+                ],
+                "when": {
+                  "kind": "cell",
+                  "operator": "greaterThan",
+                  "first": "='Limits of day'!$B1"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              },
+              {
+                "ranges": [
+                  "A1:A5"
+                ],
+                "when": {
+                  "kind": "colourScale",
+                  "points": [
+                    {
+                      "at": "min",
+                      "color": "#F8696B"
+                    },
+                    {
+                      "at": "formula",
+                      "formula": "='Limits of day'!$B$9",
+                      "color": "#63BE7B"
+                    }
+                  ]
+                }
+              },
+              {
+                "ranges": [
+                  "A1:A5"
+                ],
+                "when": {
+                  "kind": "notBlank"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>5</v></c></row></sheetData><conditionalFormatting sqref=\"A1:A5\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"1\" operator=\"lessThan\"><formula>1</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"A1:A5\"><cfRule type=\"notContainsBlanks\" dxfId=\"0\" priority=\"4\"><formula>LEN(TRIM(A1))&gt;0</formula></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"cellIs\" priority=\"2\" operator=\"greaterThan\" id=\"{00000000-0000-4000-8000-000100000001}\"><xm:f>'Limits of day'!$B1</xm:f><x14:dxf><font><color rgb=\"FF9C0006\" /></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\" /></patternFill></fill></x14:dxf></x14:cfRule><xm:sqref>A1:A5</xm:sqref></x14:conditionalFormatting><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"colorScale\" priority=\"3\" id=\"{00000000-0000-4000-8000-000100000002}\"><x14:colorScale><x14:cfvo type=\"min\" /><x14:cfvo type=\"formula\"><xm:f>'Limits of day'!$B$9</xm:f></x14:cfvo><x14:color rgb=\"FFF8696B\" /><x14:color rgb=\"FF63BE7B\" /></x14:colorScale></x14:cfRule><xm:sqref>A1:A5</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "A1:A5"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "lessThan",
+                        "first": "=1"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A1:A5"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "greaterThan",
+                        "first": "='Limits of day'!$B1"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A1:A5"
+                      ],
+                      "when": {
+                        "kind": "colourScale",
+                        "points": [
+                          {
+                            "at": "min",
+                            "color": "#F8696B"
+                          },
+                          {
+                            "at": "formula",
+                            "formula": "='Limits of day'!$B$9",
+                            "color": "#63BE7B"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A1:A5"
+                      ],
+                      "when": {
+                        "kind": "notBlank"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 5
+                    }
+                  ]
+                },
+                {
+                  "name": "Limits of day",
+                  "cells": []
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0770 §6 (SH-118): a look's built-in date is spelled in the Workbook's culture, and its built-in currency as that culture's",
+      "culture": "de-DE",
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "5"
+            }
+          }
+        },
+        {
+          "do": {
+            "setConditionalFormats": [
+              {
+                "ranges": [
+                  "A1"
+                ],
+                "when": {
+                  "kind": "notBlank"
+                },
+                "look": {
+                  "format": "m/d/yyyy"
+                }
+              },
+              {
+                "ranges": [
+                  "A1"
+                ],
+                "when": {
+                  "kind": "notBlank"
+                },
+                "look": {
+                  "format": "$#,##0.00_);[Red]($#,##0.00)"
+                }
+              },
+              {
+                "ranges": [
+                  "A1"
+                ],
+                "when": {
+                  "kind": "notBlank"
+                },
+                "look": {
+                  "format": "0.0%"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/styles.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles><dxfs count=\"3\"><dxf><numFmt numFmtId=\"164\" formatCode=\"dd.mm.yyyy\" /></dxf><dxf><numFmt numFmtId=\"165\" formatCode=\"#,##0.00 €;[Red]-#,##0.00 €\" /></dxf><dxf><numFmt numFmtId=\"166\" formatCode=\"0.0%\" /></dxf></dxfs></styleSheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "de-DE",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "A1"
+                      ],
+                      "when": {
+                        "kind": "notBlank"
+                      },
+                      "look": {
+                        "format": "dd.mm.yyyy"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A1"
+                      ],
+                      "when": {
+                        "kind": "notBlank"
+                      },
+                      "look": {
+                        "format": "#,##0.00 €;[Red]-#,##0.00 €"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A1"
+                      ],
+                      "when": {
+                        "kind": "notBlank"
+                      },
+                      "look": {
+                        "format": "0.0%"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 5
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0770 §6 (SH-118): the rules of a file Excel saved open as ExSheet's, the lowest priority first, their colours as the file's theme gives them",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A2",
+                    "type": "inlineString",
+                    "text": "late"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "30"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><conditionalFormatting sqref=\"A2:A9\"><cfRule type=\"containsText\" dxfId=\"0\" priority=\"3\" operator=\"containsText\" text=\"late\"><formula>NOT(ISERROR(SEARCH(\"late\",A2)))</formula></cfRule><cfRule type=\"beginsWith\" dxfId=\"1\" priority=\"2\" operator=\"beginsWith\" text=\"la\"><formula>LEFT(A2,LEN(\"la\"))=\"la\"</formula></cfRule><cfRule type=\"endsWith\" dxfId=\"0\" priority=\"9\" operator=\"endsWith\" text=\"te\"><formula>RIGHT(A2,2)=\"te\"</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"C2:C9 E2\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"1\" operator=\"notBetween\" stopIfTrue=\"1\"><formula>10</formula><formula>$F$1</formula></cfRule><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"5\" aboveAverage=\"0\" equalAverage=\"1\"></cfRule><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"6\" stdDev=\"0\"></cfRule><cfRule type=\"top10\" dxfId=\"0\" priority=\"7\" percent=\"1\" bottom=\"1\" rank=\"5\"></cfRule></conditionalFormatting><conditionalFormatting sqref=\"D2:D9\"><cfRule type=\"timePeriod\" dxfId=\"0\" priority=\"4\" timePeriod=\"yesterday\"><formula>FLOOR(D2,1)=TODAY()-1</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"colorScale\" priority=\"8\"><colorScale><cfvo type=\"num\" val=\"0\"/><cfvo type=\"num\" val=\"$F$1\"/><cfvo type=\"percent\" val=\"100\"/><color theme=\"4\" tint=\"0.5\"/><color rgb=\"FFFFEB84\"/><color indexed=\"17\"/></colorScale></cfRule></conditionalFormatting><conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"containsErrors\" dxfId=\"0\" priority=\"10\"><formula>ISERROR(B2)</formula></cfRule><cfRule type=\"notContainsBlanks\" dxfId=\"0\" priority=\"11\"><formula>LEN(TRIM(B2))&gt;0</formula></cfRule><cfRule type=\"duplicateValues\" dxfId=\"0\" priority=\"12\"></cfRule><cfRule type=\"expression\" priority=\"13\"><formula>_xlfn.XLOOKUP($A2,$A$2:$A$9,$C$2:$C$9)&gt;5</formula></cfRule></conditionalFormatting>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/styles.xml",
+                "regex": [
+                  [
+                    "</styleSheet>",
+                    "<dxfs count=\"2\"><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf><dxf><font><b/><i val=\"0\"/><u/><strike/><color theme=\"5\"/></font><numFmt numFmtId=\"170\" formatCode=\"0.0&quot; m&quot;\"/><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF00FF00\"/><bgColor theme=\"0\" tint=\"-0.25\"/></patternFill></fill><border><left style=\"thin\"><color auto=\"1\"/></left><right style=\"medium\"><color rgb=\"FF0000FF\"/></right><vertical/><horizontal/></border></dxf></dxfs></styleSheet>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "C2:C9",
+                        "E2"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "notBetween",
+                        "first": "=10",
+                        "second": "=$F$1"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      },
+                      "stop": true
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "text",
+                        "operator": "beginsWith",
+                        "text": "la"
+                      },
+                      "look": {
+                        "format": "0.0\" m\"",
+                        "color": "#ED7D31",
+                        "bold": true,
+                        "italic": false,
+                        "underline": true,
+                        "strikethrough": true,
+                        "fill": "#BFBFBF",
+                        "borders": {
+                          "left": {
+                            "style": "thin"
+                          },
+                          "right": {
+                            "style": "medium",
+                            "color": "#0000FF"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "text",
+                        "operator": "contains",
+                        "text": "late"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "D2:D9"
+                      ],
+                      "when": {
+                        "kind": "date",
+                        "period": "yesterday"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9",
+                        "E2"
+                      ],
+                      "when": {
+                        "kind": "average",
+                        "below": true,
+                        "orEqual": true
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9",
+                        "E2"
+                      ],
+                      "when": {
+                        "kind": "average",
+                        "below": false,
+                        "orEqual": false
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9",
+                        "E2"
+                      ],
+                      "when": {
+                        "kind": "top",
+                        "rank": 5,
+                        "percent": true,
+                        "bottom": true
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "colourScale",
+                        "points": [
+                          {
+                            "at": "number",
+                            "value": 0,
+                            "color": "#A2B8E2"
+                          },
+                          {
+                            "at": "formula",
+                            "formula": "=$F$1",
+                            "color": "#FFEB84"
+                          },
+                          {
+                            "at": "percent",
+                            "value": 100,
+                            "color": "#008000"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "text",
+                        "operator": "endsWith",
+                        "text": "te"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "error"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "notBlank"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "duplicate"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "B2:B9"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=XLOOKUP($A2,$A$2:$A$9,$C$2:$C$9)>5"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A2",
+                      "text": "late"
+                    },
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C3",
+                      "number": 30
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "themeColours",
+                  "sheet": null,
+                  "detail": null,
+                  "description": "Colours of the workbook name its theme: each is carried as the RGB value the file's theme gives it, and the link to the theme is not, so another theme will not recolour them."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0770 §6 (SH-118): a rule about text whose Formula is not the one its text writes is a rule of its Formula, as Excel judges it",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A2",
+                    "type": "inlineString",
+                    "text": "late"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "30"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><conditionalFormatting sqref=\"A2:A9\"><cfRule type=\"containsText\" dxfId=\"0\" priority=\"1\" operator=\"containsText\" text=\"old\"><formula>NOT(ISERROR(SEARCH($F$1,A2)))</formula></cfRule><cfRule type=\"notContainsText\" dxfId=\"0\" priority=\"2\" operator=\"notContains\"><formula>ISERROR(SEARCH($F$1,A2))</formula></cfRule><cfRule type=\"containsText\" dxfId=\"0\" priority=\"3\" operator=\"containsText\" text=\"late\"><formula>NOT(ISERROR(SEARCH(\"late\",B2)))</formula></cfRule><cfRule type=\"beginsWith\" dxfId=\"0\" priority=\"4\" operator=\"beginsWith\" text=\"x\"><formula>left(a2,len(\"x\"))=\"x\"</formula></cfRule><cfRule type=\"containsText\" dxfId=\"0\" priority=\"5\" operator=\"containsText\" text=\"no formula\"></cfRule><cfRule type=\"containsText\" dxfId=\"0\" priority=\"6\" operator=\"containsText\" text=\"\"><formula>NOT(ISERROR(SEARCH(\"\",A2)))</formula></cfRule></conditionalFormatting>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/styles.xml",
+                "regex": [
+                  [
+                    "</styleSheet>",
+                    "<dxfs count=\"1\"><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf></dxfs></styleSheet>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=NOT(ISERROR(SEARCH($F$1,A2)))"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=ISERROR(SEARCH($F$1,A2))"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=NOT(ISERROR(SEARCH(\"late\",B2)))"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "text",
+                        "operator": "beginsWith",
+                        "text": "x"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "text",
+                        "operator": "contains",
+                        "text": "no formula"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "A2:A9"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=NOT(ISERROR(SEARCH(\"\",A2)))"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A2",
+                      "text": "late"
+                    },
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C3",
+                      "number": 30
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0770 §6 (SH-119): a rule ExSheet has no place for is left out and said once of its Sheet by what it is, the others are carried, and the file is never refused",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A2",
+                    "type": "inlineString",
+                    "text": "late"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "30"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar></cfRule><cfRule type=\"iconSet\" priority=\"2\"><iconSet><cfvo type=\"percent\" val=\"0\"/><cfvo type=\"percent\" val=\"33\"/><cfvo type=\"percent\" val=\"67\"/></iconSet></cfRule><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"3\" stdDev=\"1\"></cfRule><cfRule type=\"aboveAverage\" dxfId=\"0\" priority=\"4\" stdDev=\"2\" aboveAverage=\"0\"></cfRule><cfRule type=\"expression\" dxfId=\"0\" priority=\"5\"><formula>C2&gt;Limit</formula></cfRule><cfRule type=\"expression\" dxfId=\"0\" priority=\"6\"><formula>C2&gt;[1]Sheet1!$A$1</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"7\" operator=\"equal\"><formula>CUBEVALUE(1)</formula></cfRule><cfRule type=\"expression\" dxfId=\"0\" priority=\"8\"><formula>C2&gt;</formula></cfRule><cfRule type=\"top10\" dxfId=\"0\" priority=\"9\" rank=\"2000\"></cfRule><cfRule type=\"top10\" dxfId=\"0\" priority=\"10\" rank=\"101\" percent=\"1\"></cfRule><cfRule type=\"colorScale\" priority=\"11\"><colorScale><cfvo type=\"percent\" val=\"$F$1\"/><cfvo type=\"max\"/><color rgb=\"FFFFFFFF\"/><color rgb=\"FF000000\"/></colorScale></cfRule><cfRule type=\"colorScale\" priority=\"12\"><colorScale><cfvo type=\"min\"/><cfvo type=\"max\"/><color auto=\"1\"/><color rgb=\"FF000000\"/></colorScale></cfRule><cfRule type=\"sparkle\" priority=\"13\"/><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"14\" operator=\"equal\"><formula>30</formula></cfRule></conditionalFormatting>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/styles.xml",
+                "regex": [
+                  [
+                    "</styleSheet>",
+                    "<dxfs count=\"1\"><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf></dxfs></styleSheet>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=30"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A2",
+                      "text": "late"
+                    },
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C3",
+                      "number": 30
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "conditionalFormatting",
+                  "sheet": "Trades",
+                  "detail": "dataBar",
+                  "description": "'Trades' has data bars, which are not carried."
+                },
+                {
+                  "kind": "conditionalFormatting",
+                  "sheet": "Trades",
+                  "detail": "iconSet",
+                  "description": "'Trades' has icon sets, which are not carried."
+                },
+                {
+                  "kind": "conditionalFormatting",
+                  "sheet": "Trades",
+                  "detail": "rule",
+                  "description": "'Trades' has conditional formatting of a kind ExSheet has no place for, which is not carried."
+                },
+                {
+                  "kind": "conditionalFormatting",
+                  "sheet": "Trades",
+                  "detail": "stdDev",
+                  "description": "Conditional formatting of 'Trades' marks cells by standard deviations from the average, which is not carried."
+                },
+                {
+                  "kind": "conditionalFormatting",
+                  "sheet": "Trades",
+                  "detail": "formula",
+                  "description": "Conditional formatting of 'Trades' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0770 §6 (SH-119): a part of a look ExSheet has no place for is left out and said once, and its rule is carried without it",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A2",
+                    "type": "inlineString",
+                    "text": "late"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "30"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"1\" operator=\"equal\"><formula>0</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"1\" priority=\"2\" operator=\"equal\"><formula>1</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"2\" priority=\"3\" operator=\"equal\"><formula>2</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"3\" priority=\"4\" operator=\"equal\"><formula>3</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"4\" priority=\"5\" operator=\"equal\"><formula>4</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"5\" priority=\"6\" operator=\"equal\"><formula>5</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"6\" priority=\"7\" operator=\"equal\"><formula>6</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"7\" priority=\"8\" operator=\"equal\"><formula>7</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"8\" priority=\"9\" operator=\"equal\"><formula>8</formula></cfRule><cfRule type=\"cellIs\" dxfId=\"9\" priority=\"10\" operator=\"equal\"><formula>9</formula></cfRule></conditionalFormatting>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/styles.xml",
+                "regex": [
+                  [
+                    "</styleSheet>",
+                    "<dxfs count=\"10\"><dxf><font><b/></font><fill><patternFill patternType=\"darkUp\"><fgColor rgb=\"FF00FF00\"/><bgColor rgb=\"FFFFFFFF\"/></patternFill></fill></dxf><dxf><fill><gradientFill degree=\"90\"><stop position=\"0\"><color rgb=\"FFFFFFFF\"/></stop><stop position=\"1\"><color rgb=\"FF000000\"/></stop></gradientFill></fill></dxf><dxf><font><color auto=\"1\"/></font></dxf><dxf><font><u val=\"double\"/></font></dxf><dxf><numFmt numFmtId=\"170\" formatCode=\"0&quot;\"/></dxf><dxf><border diagonalUp=\"1\"><left style=\"thin\"><color rgb=\"FF0000FF\"/></left><diagonal style=\"thin\"><color auto=\"1\"/></diagonal></border></dxf><dxf><fill><patternFill patternType=\"none\"/></fill></dxf><dxf><fill><patternFill><bgColor indexed=\"65\"/></patternFill></fill></dxf><dxf><font><color theme=\"15\"/></font></dxf><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf></dxfs></styleSheet>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=0"
+                      },
+                      "look": {
+                        "bold": true
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=1"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=2"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=3"
+                      },
+                      "look": {
+                        "underline": true
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=4"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=5"
+                      },
+                      "look": {
+                        "borders": {
+                          "left": {
+                            "style": "thin",
+                            "color": "#0000FF"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=6"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=7"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=8"
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=9"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A2",
+                      "text": "late"
+                    },
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C3",
+                      "number": 30
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "conditionalFormatting",
+                  "sheet": "Trades",
+                  "detail": "look",
+                  "description": "Conditional formatting of 'Trades' shows a part of its format ExSheet has no place for (a pattern or gradient fill, a diagonal border, a double underline, an automatic colour or the like); its rules are carried without it."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0770 §6 (SH-118): the rules of a worksheet's extension list open among its own by their priority",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "30"
+                  }
+                ]
+              },
+              {
+                "name": "Limits",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "5"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "</sheetData>",
+                    "</sheetData><conditionalFormatting sqref=\"C2:C9\"><cfRule type=\"cellIs\" dxfId=\"0\" priority=\"2\" operator=\"equal\"><formula>30</formula></cfRule></conditionalFormatting><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"cellIs\" priority=\"1\" operator=\"greaterThan\" id=\"{8D4A5DF3-0F5B-4F1D-9B0B-0A8C5D2B7E11}\"><xm:f>Limits!$A$1</xm:f><x14:dxf><font><b/></font></x14:dxf></x14:cfRule><xm:sqref>C2:C9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>"
+                  ]
+                ]
+              },
+              {
+                "part": "xl/styles.xml",
+                "regex": [
+                  [
+                    "</styleSheet>",
+                    "<dxfs count=\"1\"><dxf><font><color rgb=\"FF9C0006\"/></font><fill><patternFill><bgColor rgb=\"FFFFC7CE\"/></patternFill></fill></dxf></dxfs></styleSheet>"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "greaterThan",
+                        "first": "=Limits!$A$1"
+                      },
+                      "look": {
+                        "bold": true
+                      }
+                    },
+                    {
+                      "ranges": [
+                        "C2:C9"
+                      ],
+                      "when": {
+                        "kind": "cell",
+                        "operator": "equal",
+                        "first": "=30"
+                      },
+                      "look": {
+                        "color": "#9C0006",
+                        "fill": "#FFC7CE"
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "C2",
+                      "number": 10
+                    },
+                    {
+                      "at": "C3",
+                      "number": 30
+                    }
+                  ]
+                },
+                {
+                  "name": "Limits",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 5
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0770 §6 (SH-118): a rule whose Formula a file cannot carry refuses the save as a cell's does, named by the rule's corner",
+      "sheets": [
+        "Trades"
+      ],
+      "steps": [
+        {
+          "do": {
+            "enter": {
+              "A1": "5"
+            }
+          }
+        },
+        {
+          "do": {
+            "setConditionalFormats": [
+              {
+                "ranges": [
+                  "B2:B9"
+                ],
+                "when": {
+                  "kind": "formula",
+                  "formula": "=B2>Gone!$A$1"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "expect": {
+            "refused": {
+              "reason": "formula",
+              "sheet": "Trades",
+              "cell": "B2",
+              "held": "=B2>Gone!$A$1",
+              "message": "Sheet 'Trades', cell B2 (=B2>Gone!$A$1): The Formula reads a Sheet the Workbook does not have, which Excel would read as another workbook's."
+            }
+          }
+        },
+        {
+          "do": {
+            "setConditionalFormats": [
+              {
+                "ranges": [
+                  "B2:B9"
+                ],
+                "when": {
+                  "kind": "text",
+                  "operator": "contains",
+                  "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                },
+                "look": {
+                  "color": "#9C0006",
+                  "fill": "#FFC7CE"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "save": {},
+          "expect": {
+            "refused": {
+              "reason": "formula",
+              "sheet": "Trades",
+              "cell": "B2",
+              "held": "=NOT(ISERROR(SEARCH(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",B2)))",
+              "message": "Sheet 'Trades', cell B2 (=NOT(ISERROR(SEARCH(\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",B2)))): The Formula holds a text constant longer than the 255 characters Excel takes in one."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

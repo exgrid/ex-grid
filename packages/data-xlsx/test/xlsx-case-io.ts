@@ -6,6 +6,8 @@ import {
     type XlsxAlignment, type XlsxProtection, type XlsxBorderEdge, type XlsxBorderStyle, type XlsxCell, type XlsxCellInput, type XlsxCellType, type XlsxColor,
     type XlsxColumn, type XlsxColumnInput, type XlsxElement, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxHorizontalAlignment,
     type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
+    type XlsxBorder, type XlsxColorScalePoint, type XlsxColorScalePointType, type XlsxConditionalFormat, type XlsxConditionalFormatsRead, type XlsxConditionalFormatType,
+    type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxFill,
     type XlsxWriteOptions,
 } from '../src/index';
 import { byteSource, dataOffset, readCentralDirectory } from '../src/zip-read';
@@ -75,6 +77,9 @@ export async function read(file: Uint8Array | Blob, holds: readonly string[], op
                     ...(sheet.hiddenRowRuns.length > 0 ? { hiddenRowRuns: sheet.hiddenRowRuns.map(run => [run.first, run.last]) } : {}),
                     // The AutoFilter, only where the sheet has one, for the same reason.
                     ...(sheet.autoFilter === null ? {} : { autoFilter: autoFilterAnswer(sheet.autoFilter) }),
+                    // The conditional formats, only where the sheet has some.
+                    ...(sheet.conditionalFormats.formats.length === 0 && sheet.conditionalFormats.notRead.length === 0 ? {}
+                        : { conditionalFormats: conditionalFormatsAnswer(sheet.conditionalFormats) }),
                 });
                 everyBatch.push(batches);
                 await sheet.close();
@@ -290,6 +295,97 @@ function autoFilterAnswer(given: XlsxAutoFilterRead): Json {
     };
 }
 
+/** A colour in the model's shape: its kind, its value and its tint. */
+function colorAnswer(color: XlsxColor): Json {
+    return {
+        kind: color.kind,
+        ...(color.kind === 'automatic' ? {} : { value: color.kind === 'rgb' ? hex(color.value) : color.value }),
+        ...(color.tint === 0 ? {} : { tint: color.tint }),
+    };
+}
+
+/** A worksheet's conditional formats as read, as a case expects them: the model's shape, what a rule leaves out left out. */
+function conditionalFormatsAnswer({ formats, notRead }: XlsxConditionalFormatsRead): Json {
+    return { formats: formats.map(conditionalFormatAnswer), notRead: [...notRead] };
+}
+
+function conditionalFormatAnswer({ formulas, colorScale, format, ...rest }: XlsxConditionalFormat): Json {
+    return {
+        ...rest,
+        ...(formulas === undefined ? {} : { formulas: [...formulas] }),
+        ...(colorScale === undefined ? {} : { colorScale: colorScale.map(point => ({ ...point, color: colorAnswer(point.color) })) }),
+        ...(format === undefined ? {} : { format: differentialAnswer(format) }),
+    };
+}
+
+function differentialAnswer({ numberFormat, font, fill, border }: XlsxDifferentialFormat): Json {
+    const edge = (e: XlsxBorderEdge): Json => (e.color === null ? { style: e.style } : { style: e.style, color: colorAnswer(e.color) });
+    return {
+        ...(numberFormat === undefined ? {} : { numberFormat }),
+        ...(font === undefined ? {} : { font: fontAnswer(font) }),
+        ...(fill === undefined ? {} : {
+            fill: {
+                pattern: fill.pattern,
+                ...(fill.foreground === null ? {} : { foreground: colorAnswer(fill.foreground) }),
+                ...(fill.background === null ? {} : { background: colorAnswer(fill.background) }),
+                ...(fill.isGradient ? { gradient: true } : {}),
+            },
+        }),
+        ...(border === undefined ? {} : {
+            border: {
+                left: edge(border.left), right: edge(border.right), top: edge(border.top), bottom: edge(border.bottom), diagonal: edge(border.diagonal),
+                ...(border.diagonalUp ? { diagonalUp: true } : {}), ...(border.diagonalDown ? { diagonalDown: true } : {}),
+            },
+        }),
+    };
+}
+
+function fontAnswer({ color, ...parts }: XlsxDifferentialFont): Json {
+    return { ...parts, ...(color === undefined ? {} : { color: colorAnswer(color) }) };
+}
+
+function fontInput({ color, ...parts }: JsonObject): XlsxDifferentialFont {
+    return { ...parts, ...(color === undefined ? {} : { color: colorInput(color) }) };
+}
+
+/** A conditional format as a case writes it, the model's shape as `conditionalFormatAnswer` writes it. */
+export function conditionalFormatInput(value: Json): XlsxConditionalFormat {
+    const rule = object(value);
+    known(rule, 'reference', 'type', 'priority', 'stopIfTrue', 'operator', 'formulas', 'text', 'timePeriod', 'rank', 'percent', 'bottom',
+        'aboveAverage', 'equalAverage', 'stdDev', 'colorScale', 'format', 'isExtension');
+    const { reference, type, priority, formulas, text: sought, colorScale, format, ...rest } = rule;
+    return {
+        ...rest,
+        reference: text(must(reference)), type: string(must(type)) as XlsxConditionalFormatType, priority: number(must(priority)),
+        ...(formulas === undefined ? {} : { formulas: list(formulas).map(text) }),
+        ...(sought === undefined ? {} : { text: text(sought) }),
+        ...(colorScale === undefined ? {} : {
+            colorScale: list(colorScale).map(object).map((point): XlsxColorScalePoint => ({
+                type: string(key(point, 'type')) as XlsxColorScalePointType,
+                ...(point['value'] === undefined ? {} : { value: text(point['value']) }),
+                color: colorInput(key(point, 'color')),
+            })),
+        }),
+        ...(format === undefined ? {} : { format: differentialInput(object(format)) }),
+    };
+}
+
+function must(value: Json | undefined): Json {
+    if (value === undefined) throw new Error('The case names no reference, type or priority.');
+    return value;
+}
+
+function differentialInput(format: JsonObject): XlsxDifferentialFormat {
+    known(format, 'numberFormat', 'font', 'fill', 'border');
+    const { numberFormat, font, fill, border } = format;
+    return {
+        ...(numberFormat === undefined ? {} : { numberFormat: text(numberFormat) }),
+        ...(font === undefined ? {} : { font: fontInput(object(font)) }),
+        ...(fill === undefined ? {} : { fill: fillInput(object(fill)) }),
+        ...(border === undefined ? {} : { border: borderInput(object(border)) }),
+    };
+}
+
 /** An AutoFilter as a case writes it, the model's shape: each column's filter with its `kind`. */
 export function autoFilterInput(value: Json): XlsxAutoFilter {
     const filter = object(value);
@@ -332,17 +428,8 @@ function stylesInput(styles: JsonObject): XlsxStyles {
             strike: optional(f, 'strike', flag, false),
             color: optional<XlsxColor | null>(f, 'color', colorInput, null),
         })), defaultStyles.fonts),
-        fills: optional(styles, 'fills', v => list(v).map(object).map(f => ({
-            pattern: key(f, 'pattern') === null ? null : string(key(f, 'pattern')),
-            foreground: optional<XlsxColor | null>(f, 'foreground', colorInput, null),
-            background: optional<XlsxColor | null>(f, 'background', colorInput, null),
-            isGradient: optional(f, 'gradient', flag, false),
-        })), defaultStyles.fills),
-        borders: optional(styles, 'borders', v => list(v).map(object).map(b => ({
-            left: edgeInput(key(b, 'left')), right: edgeInput(key(b, 'right')), top: edgeInput(key(b, 'top')),
-            bottom: edgeInput(key(b, 'bottom')), diagonal: edgeInput(key(b, 'diagonal')),
-            diagonalUp: optional(b, 'diagonalUp', flag, false), diagonalDown: optional(b, 'diagonalDown', flag, false),
-        })), defaultStyles.borders),
+        fills: optional(styles, 'fills', v => list(v).map(object).map(fillInput), defaultStyles.fills),
+        borders: optional(styles, 'borders', v => list(v).map(object).map(borderInput), defaultStyles.borders),
         cellFormats: optional(styles, 'cellFormats', v => list(v).map(object).map(x => ({
             numberFormatId: optional(x, 'numberFormat', number, 0),
             fontId: optional(x, 'font', number, 0),
@@ -354,6 +441,23 @@ function stylesInput(styles: JsonObject): XlsxStyles {
             }), null),
         })), defaultStyles.cellFormats),
         indexedColors: optional<readonly number[] | null>(styles, 'indexedColors', v => (v === null ? null : list(v).map(parseHex)), defaultStyles.indexedColors),
+    };
+}
+
+function fillInput(f: JsonObject): XlsxFill {
+    return {
+        pattern: key(f, 'pattern') === null ? null : string(key(f, 'pattern')),
+        foreground: optional<XlsxColor | null>(f, 'foreground', colorInput, null),
+        background: optional<XlsxColor | null>(f, 'background', colorInput, null),
+        isGradient: optional(f, 'gradient', flag, false),
+    };
+}
+
+function borderInput(b: JsonObject): XlsxBorder {
+    return {
+        left: edgeInput(key(b, 'left')), right: edgeInput(key(b, 'right')), top: edgeInput(key(b, 'top')),
+        bottom: edgeInput(key(b, 'bottom')), diagonal: edgeInput(key(b, 'diagonal')),
+        diagonalUp: optional(b, 'diagonalUp', flag, false), diagonalDown: optional(b, 'diagonalDown', flag, false),
     };
 }
 

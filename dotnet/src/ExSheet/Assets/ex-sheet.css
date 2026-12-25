@@ -172,6 +172,8 @@
        colours discard: it is outlined (WCAG 2.4.7). */
     .ex-popover .ex-sheet-choice:hover:not([aria-disabled="true"]),
     .ex-popover .ex-sheet-choice:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+    /* The rule the Rules Manager's buttons act on (ADR-0770). */
+    .ex-sheet-rules-row[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
     /* A Sheet Tab's command under the keyboard, and where a dragged tab will land, are told by a
        ground and a shadow: each is outlined instead. */
     .ex-sheet-tab-command-active,
@@ -397,6 +399,105 @@
     color: var(--ex-state-error-color, #b3261e);
 }
 
+/* The rule dialog and the Rules Manager (ADR-0770 section 5), in the grid's popover frame as the Sort dialog is.
+   Their classes are implementation detail (ADR-0029); no length here is one the grid computes with. */
+.ex-sheet-rule,
+.ex-sheet-rules {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 34em;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.ex-sheet-rules { width: 44em; }
+.ex-sheet-rules .ex-sheet-rule { width: 100%; }
+.ex-sheet-rules-title { font-weight: 600; }
+.ex-sheet-rule-condition,
+.ex-sheet-rule-format { display: flex; flex-direction: column; gap: 8px; }
+.ex-sheet-rule-format:empty { display: none; }
+.ex-sheet-rule-field {
+    display: grid;
+    grid-template-columns: 9em minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+}
+.ex-sheet-rule-wide { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ex-sheet-rule-hint { font-size: 0.85em; }
+.ex-sheet-rule-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ex-sheet-rule-controls > select,
+.ex-sheet-rule-controls > input[type="text"] { flex: 1 1 6em; }
+.ex-sheet-rule-parts { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.ex-sheet-rule-coloured { display: inline-flex; align-items: center; gap: 6px; }
+.ex-sheet-rule-check { display: inline-flex; align-items: center; gap: 6px; }
+/* The fields keep a visible edge where a page resets inputs to none (MudBlazor's does), and in GrayText, because a
+   Wrapper may paint the grid's own rules transparent (Mantine's and MUI's do). */
+.ex-sheet-rule input[type="text"],
+.ex-sheet-rule select {
+    font: inherit;
+    min-width: 0;
+    box-sizing: border-box;
+    color: inherit;
+    background: transparent;
+    border: 1px solid GrayText;
+    border-radius: 2px;
+    padding: 2px 4px;
+}
+/* A field the keyboard moves to is scrolled clear of the buttons that stay at the foot. */
+.ex-sheet-rule :is(input, select, button) { scroll-margin-bottom: 4.5em; }
+.ex-sheet-rule input[type="text"]:disabled { opacity: 0.5; }
+.ex-sheet-rule select option { color: CanvasText; background: Canvas; }
+.ex-sheet-rule input[type="color"] { width: 3em; height: 1.8em; padding: 1px; border: 1px solid GrayText; background: transparent; cursor: pointer; }
+/* A look is shown on the Paper and the Ink, as a cell shows it, whatever the frame's own colours are (ADR-0071). */
+.ex-sheet-rule-sample {
+    display: inline-block;
+    white-space: nowrap;
+    padding: 2px 10px;
+    min-width: 7em;
+    box-sizing: border-box;
+    text-align: center;
+    color: var(--ex-sheet-ink, #000);
+    background-color: var(--ex-sheet-paper, #fff);
+}
+.ex-sheet-rule-strip { display: inline-block; flex: 1 1 8em; min-width: 7em; height: 1.4em; border: 1px solid GrayText; box-sizing: border-box; }
+/* What was refused and the buttons stay in view while the fields scroll in a popover too low for them; the popover's
+   own padding, 4px, is covered. */
+.ex-sheet-rule-foot {
+    position: sticky;
+    bottom: -4px;
+    margin: 0 -4px -4px;
+    padding: 4px;
+    background: var(--ex-header-background, Canvas);
+}
+.ex-sheet-rule-refusal:not(:empty) {
+    display: block;
+    font-size: 0.85em;
+    color: var(--ex-state-error-color, #b3261e);
+}
+.ex-sheet-rules-bar { display: flex; flex-wrap: wrap; gap: 4px; }
+.ex-sheet-rules-list {
+    display: flex;
+    flex-direction: column;
+    min-height: 8em;
+    max-height: 16em;
+    overflow: auto;
+    border: 1px solid GrayText;
+}
+.ex-sheet-rules-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) 9.5em minmax(0, 1fr) minmax(0, 0.8fr);
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px;
+    cursor: default;
+}
+.ex-sheet-rules-row[aria-selected="true"] { background: color-mix(in srgb, var(--ex-focus-color, Highlight) 18%, transparent); }
+.ex-sheet-rules-row:focus-visible { outline: 2px solid var(--ex-focus-color, Highlight); outline-offset: -2px; }
+.ex-sheet-rules-says,
+.ex-sheet-rules-ranges { overflow-wrap: anywhere; }
+.ex-sheet-rules-stop { font-size: 0.85em; }
+.ex-sheet-rules-none { padding: 8px; color: GrayText; }
+
 /* A column's AutoFilter popover under the built-in Chrome (ADR-0733 section 4), in the popover a Cell
    Button's press opens (ADR-0734): Excel's Sort and Clear commands above the filter, which is drawn in
    the grid's own filter panel's classes, so the value list and the condition form look as the grid's.
@@ -440,13 +541,14 @@
 .ex-sheet-filter-condition select,
 .ex-sheet-filter-condition input { font: inherit; min-width: 0; }
 /* The fields keep a visible edge where a page resets inputs to none (MudBlazor's does), so an operand's box can be
-   found before anything is typed in it. */
+   found before anything is typed in it, and in GrayText, because a Wrapper may paint the grid's own rules transparent
+   (Mantine's and MUI's do). */
 .ex-sheet-filter input[type="search"],
 .ex-sheet-filter input[type="text"],
 .ex-sheet-filter select {
     color: inherit;
     background: transparent;
-    border: 1px solid var(--ex-column-rule-color, GrayText);
+    border: 1px solid GrayText;
     border-radius: 2px;
     padding: 2px 4px;
 }
@@ -739,6 +841,10 @@
     cursor: pointer;
 }
 .ex-popover .ex-sheet-choice[aria-checked="true"] { font-weight: 600; }
+/* A colour scale's colours, from the highest number's, before its name (ADR-0770 section 5). */
+.ex-popover .ex-sheet-choice-pictured { flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; }
+.ex-sheet-choices:has(> .ex-sheet-choice-pictured) { display: flex; flex-direction: column; align-items: stretch; }
+.ex-sheet-choice-strip { flex: none; width: 5em; height: 1.1em; border: 1px solid GrayText; box-sizing: border-box; }
 .ex-popover .ex-sheet-choice[aria-disabled="true"] { color: GrayText; cursor: default; }
 .ex-popover .ex-sheet-choice:hover:not([aria-disabled="true"]),
 .ex-popover .ex-sheet-choice:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }

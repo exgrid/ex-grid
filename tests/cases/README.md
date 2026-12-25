@@ -1051,7 +1051,7 @@ to the Sheet in the browser, and the Script Core's `readSheetEdit` reads it (ADR
 edit of every case through it, so the corpus holds the writer and the reader together: xUnit writes the edit it read with
 `SheetWire`, reads that text back and requires the same text again, and Vitest reads the case's edit with `readSheetEdit`
 itself. A `block`, written `{"source", "cells"}` with each cell's `entry`, `numberFormat`, `alignment`, `font`, `fill` and
-`borders`, is the wire's form of a copied block and may be pasted as a literal. The verb `doWire` is an edit as `SheetWire`
+`borders`, and the `conditionalFormats` over them where there are any, is the wire's form of a copied block and may be pasted as a literal. The verb `doWire` is an edit as `SheetWire`
 writes it, character for character: xUnit requires its own text to equal it, and Vitest does it as `do` does, so that a
 text the reader takes is one the writer writes. A `cellFormats` reading is held to both sides too: Vitest writes each Cell
 Format with `writeCellFormat`, and xUnit reads the expected one back with `SheetWire.ReadCellFormat`. The `rows` a
@@ -1063,15 +1063,19 @@ An expectation names readings: per cell, `values` (a string is text, a number a 
 Boolean, `null` a Blank, `{"error": "#N/A"}` an Error Value, which compares in full, so that one written without
 `"refused": true` is never a refusal; a Value a case gives written so is a refusal as a Consumer holds one read from a
 refused cell), `displays`, `texts`, `formulas`, `entryTexts`,
-`entries`, `numberFormats`, `alignments`, `fonts`, `fills`, `borders`, `widthOnEntry` and `spilledFrom`; per
+`entries`, `numberFormats`, `alignments`, `fonts`, `fills`, `borders`, `widthOnEntry`, `spilledFrom`, `looks` (the
+Conditional Look its rules show on it, the parts it sets with the rest `null`, or `null` for none; ADR-0770) and
+`shownFormats` (its Cell Format with that look over it, as painted); per
 text being typed, its caret marked `|`, `completions` (the Sheet's completion there, `{start, length, candidates}`, each
 candidate `{name, kind, insertText, description}`, or `null` for none); per text being edited, `references` (the References the Sheet answers in it, each `{start, length, cells, linkedColumn}`, `cells` a range
 and `linkedColumn` a `{table, column}`, the other `null`); per
-range, `cellFormats` (the Cell Formats it shows, each once), `entryAddressesIn` (its cells that hold an Entry, in row order) and `edgeLines` (the lines along each outer edge),
+range, `cellFormats` (the Cell Formats it shows, each once), `looked` (its cells a Conditional Format shows something on), `entryAddressesIn` (its cells that hold an Entry, in row order) and `edgeLines` (the lines along each outer edge),
 each a set written in the ordinal order of its members' JSON text as `JSON.stringify` writes it; `alike`, groups of
 cells whose Values are one another's, a refusal alike only to a refusal, where the fact is that two Formulas answer the same
 and not what they answer; of
-the Sheet, `document`, `documentJson` (its Sheet Document's JSON text, which both engines write alike), `columnWidths`, `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
+the Sheet, `document`, `documentJson` (its Sheet Document's JSON text, which both engines write alike), `conditionalFormats`
+(its rules in their order, as its document records them), `judgedBy` (the Formula each of them is judged by at the corner of its
+ranges, `null` for one that reads them all), `columnWidths`, `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
 `changes` (what a step, an undo or a redo changed on each Sheet it reached, by the Sheet's name), `refusal`
 (a `check`'s), `isUndone`, `ranges`, `stepSheet` (the Sheet a step was done on or made), `changesSheets`, `sheetsReached` (the Sheets a step, an undo, a
 redo or a push reached, in order), `tableColumns` (what `readTable` read, `null` while the table waits), `heldTables` (each snapshot held, as it stands now), and

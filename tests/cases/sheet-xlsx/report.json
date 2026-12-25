@@ -1280,6 +1280,17 @@
                   "autoFilter": {
                     "range": "A1:B2"
                   },
+                  "conditionalFormats": [
+                    {
+                      "ranges": [
+                        "A1"
+                      ],
+                      "when": {
+                        "kind": "formula",
+                        "formula": "=TRUE"
+                      }
+                    }
+                  ],
                   "cells": [
                     {
                       "at": "A1",
@@ -1317,12 +1328,6 @@
                   "sheet": "Trades",
                   "detail": "customSheetViews",
                   "description": "'Trades' holds <customSheetViews>, which is not carried."
-                },
-                {
-                  "kind": "conditionalFormatting",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has conditional formatting, which is not carried."
                 },
                 {
                   "kind": "dataValidation",
@@ -1494,12 +1499,6 @@
                   "sheet": "Trades",
                   "detail": null,
                   "description": "'Trades' has print settings beyond Excel's defaults (margins, a header or footer, page breaks, a print area, a scale or the like), which are not carried."
-                },
-                {
-                  "kind": "conditionalFormatting",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has conditional formatting, which is not carried."
                 }
               ],
               "unsupportedFunctions": []

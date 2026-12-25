@@ -1,6 +1,8 @@
 // The styles part written from XlsxStyles, as ExGrid.Data.Xlsx's StylesWriter writes it: what the styles reader reads,
 // and the one named style (Normal) every styles part carries.
 
+import type { XlsxDifferentialFormat } from './conditional-format';
+import { writeDifferentialFormat } from './conditional-format-write';
 import { hex8, roundTrip } from './invariant';
 import { mainNamespace } from './names';
 import type { XlsxBorder, XlsxBorderEdge, XlsxCellFormat, XlsxColor, XlsxFill, XlsxFont, XlsxStyles } from './styles';
@@ -8,7 +10,9 @@ import { encodeXString } from './x-string';
 import type { XmlTextWriter } from './xml-writer';
 import { unreachable } from './must';
 
-export function writeStyles(w: XmlTextWriter, styles: XlsxStyles): void {
+/** The styles part: the styles a caller gave, and the differential formats the workbook's conditional formats paint with, each
+ * Number Format of theirs under the id `numberFormatId` gives it. */
+export function writeStyles(w: XmlTextWriter, styles: XlsxStyles, differential: readonly XlsxDifferentialFormat[], numberFormatId: (code: string) => number): void {
     w.start('styleSheet', mainNamespace);
     if (styles.numberFormats.size > 0) {
         w.start('numFmts');
@@ -60,6 +64,13 @@ export function writeStyles(w: XmlTextWriter, styles: XlsxStyles): void {
     w.attribute('builtinId', '0');
     w.end();
     w.end();
+
+    if (differential.length > 0) {
+        w.start('dxfs');
+        count(w, differential.length);
+        for (const format of differential) writeDifferentialFormat(w, 'dxf', format, numberFormatId);
+        w.end();
+    }
 
     const indexed = styles.indexedColors;
     if (indexed !== null && indexed.length > 0) {
@@ -133,7 +144,8 @@ function writeBorder(w: XmlTextWriter, border: XlsxBorder): void {
     w.end();
 }
 
-function writeEdge(w: XmlTextWriter, name: string, edge: XlsxBorderEdge): void {
+/** Writes a border's edge as an element named `name`. @internal */
+export function writeEdge(w: XmlTextWriter, name: string, edge: XlsxBorderEdge): void {
     w.start(name);
     if (edge.style !== 'none') w.attribute('style', edge.style);
     if (edge.color !== null) writeColor(w, 'color', edge.color);

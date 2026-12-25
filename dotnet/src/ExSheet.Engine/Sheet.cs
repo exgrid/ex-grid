@@ -94,6 +94,7 @@ public sealed partial class Sheet
         (FrozenRows, FrozenColumns) = (document.FrozenRows, document.FrozenColumns);
         (HiddenRows, HiddenColumns) = (document.HiddenRows, document.HiddenColumns);
         (AutoFilter, FilteredRows) = (document.AutoFilter, document.FilteredRows);
+        _conditionalFormats = [.. document.ConditionalFormats.Select(rule => rule.OpenedIn(Culture))];
         foreach (var run in document.Columns)
         {
             for (var column = run.First; column <= run.Last; column++) _columnFormats[column] = Opened(run.Level);
@@ -157,6 +158,7 @@ public sealed partial class Sheet
             FilteredRows = FilteredRows,
             TabColour = TabColour,
             IsHidden = IsHidden,
+            ConditionalFormats = _conditionalFormats,
             Columns = Runs(_columnFormats),
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),
@@ -205,7 +207,8 @@ public sealed partial class Sheet
     /// What the cell shows at no particular width: its Value formatted by its number format under
     /// the Sheet's culture — a number in General in full, at fifteen significant digits — with
     /// its alignment resolved (ADR-0046/0047). It is the text for a cell's accessible name and for
-    /// a copy; what a column shows is <see cref="GetDisplay(CellAddress, double)"/>.
+    /// a copy; what a column shows is <see cref="GetDisplay(CellAddress, double)"/>. The number format is
+    /// the one its Conditional Formats show, where one sets it (ADR-0770).
     /// </summary>
     public CellDisplay GetDisplay(CellAddress address)
     {
@@ -213,7 +216,7 @@ public sealed partial class Sheet
         {
             return new CellDisplay("", Resolve(GetAlignment(address), null), false, false);
         }
-        var (text, cannotShow, colour) = GetNumberFormat(address).Format(value, Culture);
+        var (text, cannotShow, colour) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, Culture);
         return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour);
     }
 

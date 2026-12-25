@@ -27,6 +27,8 @@ ExSheet.Components.ExSheet.SetTabColourAsync(string? colour, string? sheet = nul
 ExSheet.Components.ExSheet.UnhideColumnsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.UnhideRowsAsync(int start, int count, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.UnhideSheetAsync(string! sheet) -> System.Threading.Tasks.Task<bool>!
+ExSheet.ConditionalFormatItem
+ExSheet.ConditionalFormatItem.ConditionalFormatItem() -> void
 ExSheet.FilterItem
 ExSheet.FilterItem.FilterItem() -> void
 ExSheet.FreezePanesItem

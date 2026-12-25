@@ -51,6 +51,9 @@ public partial class XlsxCaseTests
             case "autoFilter":
                 Last(writer).AutoFilter(AutoFilterInput(argument!.AsObject()));
                 return false;
+            case "conditionalFormat":
+                Last(writer).AddConditionalFormat(ConditionalFormatInput(argument!.AsObject()));
+                return false;
             case "flush":
                 await Last(writer).FlushAsync(Token);
                 return false;
@@ -210,6 +213,140 @@ public partial class XlsxCaseTests
         _ => (XlsxFilterOperator)(-1),
     };
 
+    /// <summary>A colour in the model's shape: its kind, its value and its tint.</summary>
+    private static JsonObject ColorAnswer(XlsxColor color)
+    {
+        var shown = new JsonObject { ["kind"] = Name(color.Kind) };
+        if (color.Kind != XlsxColorKind.Automatic)
+            shown["value"] = color.Kind == XlsxColorKind.Rgb ? Hex(color.Value) : color.Value;
+        if (color.Tint != 0)
+            shown["tint"] = color.Tint;
+        return shown;
+    }
+
+    /// <summary>A worksheet's conditional formats as read, as a case expects them: the model's shape, what a rule leaves at its default left out.</summary>
+    private static JsonObject ConditionalFormatsAnswer(XlsxConditionalFormatsRead read) => new()
+    {
+        ["formats"] = new JsonArray([.. read.Formats.Select(f => (JsonNode)ConditionalFormatAnswer(f))]),
+        ["notRead"] = new JsonArray([.. read.NotRead.Select(name => (JsonNode)name)]),
+    };
+
+    private static JsonObject ConditionalFormatAnswer(XlsxConditionalFormat rule)
+    {
+        var shown = new JsonObject { ["reference"] = rule.Reference, ["type"] = Name(rule.Type), ["priority"] = rule.Priority };
+        if (rule.StopIfTrue) shown["stopIfTrue"] = true;
+        if (rule.Operator is { } op) shown["operator"] = Name(op);
+        if (rule.Formulas.Count > 0) shown["formulas"] = new JsonArray([.. rule.Formulas.Select(f => (JsonNode)f)]);
+        if (rule.Text is { } text) shown["text"] = text;
+        if (rule.TimePeriod is { } period) shown["timePeriod"] = Name(period);
+        if (rule.Rank is { } rank) shown["rank"] = rank;
+        if (rule.Percent) shown["percent"] = true;
+        if (rule.Bottom) shown["bottom"] = true;
+        if (!rule.AboveAverage) shown["aboveAverage"] = false;
+        if (rule.EqualAverage) shown["equalAverage"] = true;
+        if (rule.StdDev is { } deviations) shown["stdDev"] = deviations;
+        if (rule.ColorScale.Count > 0)
+        {
+            shown["colorScale"] = new JsonArray([.. rule.ColorScale.Select(point =>
+            {
+                var stands = new JsonObject { ["type"] = Name(point.Type) };
+                if (point.Value is { } value) stands["value"] = value;
+                stands["color"] = ColorAnswer(point.Color);
+                return (JsonNode)stands;
+            })]);
+        }
+        if (rule.Format is { } format) shown["format"] = DifferentialAnswer(format);
+        if (rule.IsExtension) shown["isExtension"] = true;
+        return shown;
+    }
+
+    private static JsonObject DifferentialAnswer(XlsxDifferentialFormat format)
+    {
+        var shown = new JsonObject();
+        if (format.NumberFormat is { } code) shown["numberFormat"] = code;
+        if (format.Font is { } font)
+        {
+            var parts = new JsonObject();
+            if (font.Bold is { } bold) parts["bold"] = bold;
+            if (font.Italic is { } italic) parts["italic"] = italic;
+            if (font.Underline is { } underline) parts["underline"] = Name(underline);
+            if (font.Strike is { } strike) parts["strike"] = strike;
+            if (font.Color is { } color) parts["color"] = ColorAnswer(color);
+            shown["font"] = parts;
+        }
+        if (format.Fill is { } fill)
+        {
+            var parts = new JsonObject { ["pattern"] = fill.Pattern };
+            if (fill.Foreground is { } foreground) parts["foreground"] = ColorAnswer(foreground);
+            if (fill.Background is { } background) parts["background"] = ColorAnswer(background);
+            if (fill.IsGradient) parts["gradient"] = true;
+            shown["fill"] = parts;
+        }
+        if (format.Border is { } border)
+        {
+            static JsonObject Edge(XlsxBorderEdge edge)
+            {
+                var drawn = new JsonObject { ["style"] = Name(edge.Style) };
+                if (edge.Color is { } color) drawn["color"] = ColorAnswer(color);
+                return drawn;
+            }
+            var parts = new JsonObject
+            {
+                ["left"] = Edge(border.Left), ["right"] = Edge(border.Right), ["top"] = Edge(border.Top), ["bottom"] = Edge(border.Bottom),
+                ["diagonal"] = Edge(border.Diagonal),
+            };
+            if (border.DiagonalUp) parts["diagonalUp"] = true;
+            if (border.DiagonalDown) parts["diagonalDown"] = true;
+            shown["border"] = parts;
+        }
+        return shown;
+    }
+
+    /// <summary>A conditional format as a case writes it, the model's shape as <see cref="ConditionalFormatAnswer"/> writes it.</summary>
+    internal static XlsxConditionalFormat ConditionalFormatInput(JsonObject rule)
+    {
+        Known(rule, "reference", "type", "priority", "stopIfTrue", "operator", "formulas", "text", "timePeriod", "rank", "percent", "bottom",
+            "aboveAverage", "equalAverage", "stdDev", "colorScale", "format", "isExtension");
+        return new XlsxConditionalFormat(Text(Must(rule, "reference")), Enum.Parse<XlsxConditionalFormatType>((string)Must(rule, "type")!, ignoreCase: true), (int)Must(rule, "priority"))
+        {
+            StopIfTrue = (bool?)rule["stopIfTrue"] ?? false,
+            Operator = rule["operator"] is { } op ? Enum.Parse<XlsxConditionalOperator>((string)op!, ignoreCase: true) : null,
+            Formulas = rule["formulas"] is JsonArray formulas ? [.. formulas.Select(f => Text(f!))] : [],
+            Text = OptionalText(rule["text"]),
+            TimePeriod = rule["timePeriod"] is { } period ? Enum.Parse<XlsxTimePeriod>((string)period!, ignoreCase: true) : null,
+            Rank = (int?)rule["rank"],
+            Percent = (bool?)rule["percent"] ?? false,
+            Bottom = (bool?)rule["bottom"] ?? false,
+            AboveAverage = (bool?)rule["aboveAverage"] ?? true,
+            EqualAverage = (bool?)rule["equalAverage"] ?? false,
+            StdDev = (int?)rule["stdDev"],
+            ColorScale = rule["colorScale"] is JsonArray points
+                ? [.. points.Select(p => new XlsxColorScalePoint(Enum.Parse<XlsxColorScalePointType>((string)p!["type"]!, ignoreCase: true), ColorInput(p["color"])!.Value, OptionalText(p["value"])))]
+                : [],
+            Format = rule["format"] is JsonObject format ? DifferentialInput(format) : null,
+            IsExtension = (bool?)rule["isExtension"] ?? false,
+        };
+    }
+
+    private static XlsxDifferentialFormat DifferentialInput(JsonObject format)
+    {
+        Known(format, "numberFormat", "font", "fill", "border");
+        return new XlsxDifferentialFormat(
+            OptionalText(format["numberFormat"]),
+            format["font"] is JsonObject font ? new XlsxDifferentialFont((bool?)font["bold"], (bool?)font["italic"],
+                font["underline"] is { } u ? Enum.Parse<XlsxUnderline>((string)u!, ignoreCase: true) : null, (bool?)font["strike"], ColorInput(font["color"])) : null,
+            format["fill"] is JsonObject fill ? FillInput(fill) : null,
+            format["border"] is JsonObject border ? BorderInput(border) : null);
+    }
+
+    private static XlsxFill FillInput(JsonNode fill) => new(
+        (string?)fill["pattern"], ColorInput(fill["foreground"]), ColorInput(fill["background"]), (bool?)fill["gradient"] ?? false);
+
+    private static XlsxBorder BorderInput(JsonObject border) => new(
+        EdgeInput(Must(border, "left")), EdgeInput(Must(border, "right")), EdgeInput(Must(border, "top")),
+        EdgeInput(Must(border, "bottom")), EdgeInput(Must(border, "diagonal")),
+        (bool?)border["diagonalUp"] ?? false, (bool?)border["diagonalDown"] ?? false);
+
     /// <summary>Styles as a case writes them, a list it leaves out taken from <see cref="XlsxStyles.Default"/>.</summary>
     internal static XlsxStyles StylesInput(JsonObject styles)
     {
@@ -231,15 +368,11 @@ public partial class XlsxCaseTests
                 },
                 "fills" => result with
                 {
-                    Fills = [.. value!.AsArray().Select(f => new XlsxFill(
-                        (string?)f!["pattern"], ColorInput(f["foreground"]), ColorInput(f["background"]), (bool?)f["gradient"] ?? false))],
+                    Fills = [.. value!.AsArray().Select(f => FillInput(f!))],
                 },
                 "borders" => result with
                 {
-                    Borders = [.. value!.AsArray().Select(b => new XlsxBorder(
-                        EdgeInput(Must(b!.AsObject(), "left")), EdgeInput(Must(b.AsObject(), "right")), EdgeInput(Must(b.AsObject(), "top")),
-                        EdgeInput(Must(b.AsObject(), "bottom")), EdgeInput(Must(b.AsObject(), "diagonal")),
-                        (bool?)b["diagonalUp"] ?? false, (bool?)b["diagonalDown"] ?? false))],
+                    Borders = [.. value!.AsArray().Select(b => BorderInput(b!.AsObject()))],
                 },
                 "cellFormats" => result with
                 {
@@ -480,6 +613,9 @@ public partial class XlsxCaseTests
                     // The AutoFilter, only where the sheet has one, for the same reason.
                     if (sheet.AutoFilter is { } autoFilter)
                         shown["autoFilter"] = AutoFilterAnswer(autoFilter);
+                    // The conditional formats, only where the sheet has some.
+                    if (sheet.ConditionalFormats is { } conditional && (conditional.Formats.Count > 0 || conditional.NotRead.Count > 0))
+                        shown["conditionalFormats"] = ConditionalFormatsAnswer(conditional);
                     sheets.Add(shown);
                     everyBatch.Add(batches);
                 }

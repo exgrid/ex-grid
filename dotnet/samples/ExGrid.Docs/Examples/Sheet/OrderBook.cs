@@ -29,6 +29,40 @@ public static class OrderBook
         return workbook.ToDocument(sheet);
     }
 
+    /// <summary>The same orders with three rules on their Sheet, the first one first.</summary>
+    public static SheetDocument RuledDocument()
+    {
+        var workbook = Build();
+        var sheet = workbook.Sheets[0].Name;
+        workbook.Do(sheet, SheetEdit.SetConditionalFormats([
+            // Units of 12 or fewer: Excel's Light Red Fill with Dark Red Text.
+            new ConditionalFormat([CellRange.Parse("D2:D11")], new CellCondition(ConditionOperator.LessThanOrEqual, "=12"), LightRed),
+            // Each Amount in a colour between red, yellow and green, by where it stands among the ten.
+            new ConditionalFormat([AmountCells], new ColourScaleCondition([
+                ColourScalePoint.Min(CellColour.FromRgb(0xF8696B)),
+                ColourScalePoint.Percentile(50, CellColour.FromRgb(0xFFEB84)),
+                ColourScalePoint.Max(CellColour.FromRgb(0x63BE7B)),
+            ])),
+            // A Formula is written for the ranges' first cell, A2, and follows each cell from there: the whole order in bold.
+            new ConditionalFormat([CellRange.Parse("A2:C11")], new FormulaCondition("=$B2=\"North\""), new ConditionalLook { Bold = true }),
+        ]));
+        return workbook.ToDocument(sheet);
+    }
+
+    /// <summary>The Amounts, F2:F11.</summary>
+    public static CellRange AmountCells { get; } = CellRange.Parse("F2:F11");
+
+    /// <summary>Excel's Light Red Fill with Dark Red Text.</summary>
+    public static ConditionalLook LightRed { get; } = new()
+    {
+        Fill = CellFill.Solid(CellColour.FromRgb(0xFFC7CE)), FontColour = CellColour.FromRgb(0x9C0006),
+    };
+
+    /// <summary>Where the Sheet's rules apply, the first one first, as the line above the Sheet says it.</summary>
+    public static string RulesSaid(SheetDocument document) => document.ConditionalFormats.Count == 0
+        ? "No rules."
+        : $"Rules, the first one first: {string.Join("; ", document.ConditionalFormats.Select(rule => string.Join(" ", rule.Ranges)))}.";
+
     private static Workbook Build()
     {
         var workbook = new Workbook(CultureInfo.GetCultureInfo("en-US"));
