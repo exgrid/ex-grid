@@ -159,7 +159,8 @@ nix develop .#browser -c npx playwright test   # layer 3, from tests/browser
   too, which checks the commit, makes the tag and starts `release.yml` on it; ADR-0670), which publishes a prerelease, and refuses a version without a
   suffix unless its Release Notes name a sign-off, made against a release candidate, that the
   workflow can check (ADR-0042, ADR-0205). It refuses that version, and a release candidate
-  (`-rc.N`), while a question to Excel is open or a row checked by hand does not hold on its record
+  (`-rc.N`), while a question to Excel is open (save one the user decided to release unasked, in
+  `verification/released-unasked.json`) or a row checked by hand does not hold on its record
   (ADR-0208). Every public member of a shipped project needs an XML doc comment — a missing one
   fails the build
 - **Every public member of a shipped project is declared in its `PublicAPI.Unshipped.txt`**

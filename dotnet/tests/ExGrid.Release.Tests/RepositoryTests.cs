@@ -82,6 +82,7 @@ public partial class RepositoryTests
     {
         var report = new Report();
         var open = Corpus.Open(Tree, report);
+        Corpus.Unasked(Tree, report);
 
         Assert.True(report.Admitted, string.Join("\n", report.Refusals.Select(r => r.Message)));
         Assert.All(open, c => Assert.StartsWith(Corpus.Directory + "/", c.File));

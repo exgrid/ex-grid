@@ -108,7 +108,9 @@ What this section said before is quoted beside each change.
      - **The corpus.** Any of ExSheet's Excel cases (`tests/ExSheet.Engine.Tests/ExcelCases`) is
        `uncertain` or `documented` without an `oracleSkip` that says why `oracle.ps1` cannot ask it. An
        `oracleSkip` that says "ask by keys" is no such reason, since `oracle.ps1 -Keys` asks the case;
-       nor is `engineDiffersByDecision`, since `oracle.ps1` asks that case too.
+       nor is `engineDiffersByDecision`, since `oracle.ps1` asks that case too. *(2026-12-25, decided with
+       the user: a case named in `verification/released-unasked.json`, released by decision before Excel is
+       asked, refuses no tag; ADR-0208's note of that date.)*
      - **The rows checked by hand.** For any row the Definition of Done checks by hand, at the tagged
        commit:
        - it has no record;

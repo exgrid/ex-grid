@@ -57,6 +57,20 @@ What the run does by hand is two kinds of work, and they age differently:
     names a case `oracle.ps1` asks and compares; both stay open until a run has answered them and a
     person has marked the case `observed`. A release candidate is refused on the same terms as a version
     without a suffix.
+  - *(2026-12-25, decided with the user.)* **A case the user decides to release before Excel is asked refuses no
+    tag.** The user had no Windows PC for a while and the cases of the functions of
+    [ADR-0840](./0840-functions-are-admitted-from-microsofts-documentation-and-refused-where-it-leaves-a-case-open.md) to ADR-0846 were open: "If you are
+    confident, you may release it in the next version even without having compared it with Excel."
+    - Such a case is named by its id in `verification/released-unasked.json`, under the day and the words of the
+      decision. It keeps its `source`: it is still open, `oracle.ps1` asks it as it asks any other, and the run that
+      answers it takes it out of the index. A difference that run finds is a defect, fixed in the version after.
+    - The release check counts these cases in a notice, refuses every open case beside them, and refuses an index
+      that is malformed or names a case the corpus does not hold.
+    - The Docs Site and the version's Release Notes say that these functions have not been compared with Excel.
+    - What "confident" rested on: Microsoft's page gives the answer or the rule for most of the cases, others are
+      refusals, and LibreOffice, asked those of about 1,200 cases it can compute, showed no defect in ExSheet.
+      It is a second opinion and settles nothing about Excel.
+    - The index is for a decision of the user's, never a way round a run that could be made.
 - **The seventeenth run is the one exception**: the questions that piled up before this rule, asked
   together before `0.1.0`.
 

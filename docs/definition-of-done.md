@@ -1204,7 +1204,8 @@ names the paths whose change could change its result. A row's latest record hold
 are unchanged, and the release workflow checks that. The table of rows and paths is written here with
 that check. Every automated command in this step runs in full, every time. A question to Excel is asked
 when its feature is built, never at a release, and the corpus may hold no `uncertain` or `documented`
-case without a written reason.)*
+case without a written reason, or a decision of the user's to release it unasked, in
+`verification/released-unasked.json` (2026-12-25).)*
 
 **The rows CI runs on its own desktops** *(2026-11-02, decided with the user,
 [ADR-0450](adr/0450-the-rows-once-checked-by-hand-run-on-ci-s-own-windows-and-macos-desktops.md): the rows
