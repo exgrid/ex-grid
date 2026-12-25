@@ -203,7 +203,8 @@
             ExSheet and ExPivot take the same <code>Font</code>: see
             <a href="exsheet#a-sheet-in-any-font-size">a sheet in any font size</a> and
             <a href="expivot#a-pivot-in-any-font-size">a pivot in any font size</a>. A Consumer that sized something with
-            the helpers hears a web font arrive with <code>onGridFontLoaded</code>, and asks them again.
+            the helpers hears a web font arrive with <code>onGridFontLoaded</code>, or with <code>onGridCellFontLoaded</code> where it is a
+            cell's own font, and asks them again.
         </p>
         <DocsExample Title="A grid at any size and family" Builtin="typeof(SizedFontGrid)" Mud="typeof(SizedFontGridMud)"
                      Files="@(["Examples/Grid/Position.cs"])" />

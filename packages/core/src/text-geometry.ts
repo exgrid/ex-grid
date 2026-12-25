@@ -7,9 +7,9 @@
 
 import type { CellAppearance, CellTextMeasure } from './cells/cell-appearance';
 import type { CellTextMetrics } from './columns/cell-text-metrics';
-import { checkedGridFont, familyNames, fontKeyText, stylesheetFontFamily, type CellWeight, type FontKey, type GridFont, type MeasuredFont } from './columns/measured-font';
+import { checkedGridFont, familyNames, fontKeyText, stylesheetFontFamily, type CellWeight, type FontKey, type GridFont, type HeardFont, type MeasuredFont } from './columns/measured-font';
 import { isA } from './dom/any-window';
-import { browserReports } from './dom/browser-reports';
+import { browserReports, fontAwaited } from './dom/browser-reports';
 import { ownFontKey } from './dom/cell-widths';
 import { FontLedger } from './dom/font-ledger';
 import { GridMetrics, type GridDensity, type GridHeaderDisplay } from './grid-metrics';
@@ -222,15 +222,36 @@ export function onGridFontLoaded(element: HTMLElement, options: GridTextOptions,
     const font = checkedGridFont(options.font);
     if (font === undefined) throw new TypeError('onGridFontLoaded hears the faces of a font: options give none (ADR-0630).');
     if (typeof loaded !== 'function') throw new TypeError('loaded is a function, called when a face of the font loads (ADR-0630).');
-    const key = gridFontKey(font, densityOf(options), options.presentationDefaults);
+    return hearFont(element, { key: gridFontKey(font, densityOf(options), options.presentationDefaults) }, loaded);
+}
+
+/**
+ * Hears a face that a cell looking like `appearance` is painted in load, in a grid drawn with `options` in `element`'s
+ * document, where one is still to load (ADR-0875 section 3): until it has, {@link gridCellTextMeasure} answers with the widths
+ * of the face painted in its place. Calls `loaded` for each face of that font that loads, once the font has been read again
+ * for it, so a Consumer that sized a column by the text of such a cell sizes it again by asking `gridCellTextMeasure` once
+ * more. Returns the function that stops hearing, or `undefined` where there is nothing to wait for: every face has loaded or
+ * failed, or the cell is charged by no font read, as one in the grid's font is while `options` give no `font` or give Cell
+ * Metrics. Safari does not tell a face that failed from one still to load, so there a failed one is waited for too.
+ */
+export function onGridCellFontLoaded(element: HTMLElement, options: GridTextOptions, appearance: Pick<CellAppearance, 'font' | 'bold'>, loaded: () => void): (() => void) | undefined {
+    if (typeof loaded !== 'function') throw new TypeError('loaded is a function, called when a face of the cell\'s font loads (ADR-0875).');
+    const own = ownFontKey(checkedGridFont(appearance.font), gridPaintedFont(options));
+    if (own === undefined && (options.font === undefined || options.cellMetrics !== undefined)) return undefined;
+    const font: HeardFont = own === undefined ? { key: gridPaintedFont(options) } : { key: own, weight: appearance.bold === true ? 'bold' : 'regular' };
+    return fontAwaited(element, font.key, font.weight) ? hearFont(element, font, loaded) : undefined;
+}
+
+function hearFont(element: HTMLElement, font: HeardFont, loaded: () => void): () => void {
+    const { key, weight } = font;
     const names = familyNames(key.family);
-    return browserReports.observeFontLoading(element, [{ key }], report => {
+    return browserReports.observeFontLoading(element, [font], report => {
         if (report.outcome !== 'loaded' || !report.families.some(family => names.includes(family))) return;
         // The font is read again for this report, once however many grids and helpers hear it, as a grid reads it
         // (ADR-0630 section 4): whichever hears it first reads, and the rest take that reading.
         const doc = element.ownerDocument;
         FontLedger.of(doc).measuredAfter(key, report.cause,
-            () => browserReports.readFont(doc.documentElement, key), () => browserReports.fontSettled(doc.documentElement, key));
+            () => browserReports.readFont(doc.documentElement, key, weight), () => browserReports.fontSettled(doc.documentElement, key, weight), weight);
         loaded();
     });
 }

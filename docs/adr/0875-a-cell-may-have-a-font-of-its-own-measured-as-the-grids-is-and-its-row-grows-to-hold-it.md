@@ -55,6 +55,12 @@ Size to fit and an Auto width count a **bold** cell as bold by the same means: b
   for it in that frame, once *(measured: Consequences)*.
 - **A cell is painted under what its font is read under** (ADR-0630 section 2), as a grid given a font is: a page's letter spacing is off in it, since no width counts it. *(2026-12-25: under MudBlazor a cell with a font of its own kept the page's 0.15px a character, and the last figures of a number stood behind an ellipsis in the column widened for it.)*
 - **A face that loads later** is heard for every font the grid has read, and its cells are judged and its rows fitted again. A face that failed is told through `onFontProblem`, with the Font Key it is of.
+- **A column widened before the face arrived is widened once more when it has** *(2026-12-25)*. The first width is what the number took in the face painted meanwhile, which is all a browser can say of a face it does not have yet (ADR-0630 section 4), and in a wider face the
+  number was `####` until its column was widened by hand. So the Sheet keeps an entry, a format or a Replace All that charged a number by such a face, and judges its cells once more when the face has loaded, by the rule that judged them first: a column only grows, and one the
+  user has sized since stays. **The wider width is part of the same operation**: one undo takes back the entry and both widths, one undone while the face loaded is judged when it is done again, and an undo of a later operation, which puts back a width from before the face loaded, has those before it judged again.
+  `onWorkbookChanged` hears the document, since its width is another. What an ExBoard fitted (ADR-0800) is fitted again, quietly, as it was first. Where rows or columns have been inserted, deleted or sorted since, the operation's cells no longer stand where it named them, so its columns stay and the number says `####`; so they do on a Sheet protected since.
+  The Sheet hears each such face itself, only while one is owed (ADR-0018). A face that holds other signs than a space, which `document.fonts.check` does not ask after, is owed while it loads. **Safari calls a face failed while it paints a fallback for it, and `check` then says that all is loaded** *(measured in WebKit 26.4, 2026-12-25: at once under `font-display: swap`, after three seconds under `auto` and `block`)*,
+  so in Safari a face called failed is owed too: one that never comes is heard until the Sheet goes, and widens nothing.
 - **A Stale or Error cell keeps its font.** Its state takes its colour and emphasis (ADR-0006); its size and typeface are what its widths were judged by.
 
 ### 4. A row grows to hold its largest text
@@ -114,6 +120,6 @@ Built as written above until the next Windows run answers:
 
 - A **Font Key** the grid paints in is no longer one per grid. A font costs what ADR-0630 measured the first time a document needs it: 35 to 75 ms for all three weights in headless Chromium on a 4-core container (2026-12-24), a third of it for a cell's one weight, and 150 ms for the first a page measures at all.
 - **Blazor's `ExGrid`** offers a cell's font (`CellAppearance.Font`), but its cells are laid out by column (ADR-0350), so its rows do not grow for one, and a cell of a Wrapped Column that names one is refused by name: its lines would be counted in the wrong widths. ExSheet for Blazor draws through the Script Core and has all of this.
-- `@ex-grid/core` gains `gridPaintedFont` (the font a grid with these options paints in) and `gridCellTextMeasure` (the widths of a cell of a given appearance), for a source or a Consumer that fits rows or columns itself.
+- `@ex-grid/core` gains `gridPaintedFont` (the font a grid with these options paints in) and `gridCellTextMeasure` (the widths of a cell of a given appearance), for a source or a Consumer that fits rows or columns itself; and `onGridCellFontLoaded` *(2026-12-25)*, which tells it when a face still to load moves those widths.
 - The Sheet Document is version 21: a Font's `"name"` and `"size"`, and the Workbook's `"normalFont"` where it is not Calibri 11.
 - The Definition of Done gains SH-223 to SH-226 and VZ-71 to VZ-73.

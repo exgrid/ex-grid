@@ -4,7 +4,7 @@
 // the grid's pixels as the painted text converts them (ADR-0047, third round).
 
 import type { CellAlign, CellAppearance, CellState, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridCellLayout, GridColumn } from '@ex-grid/core';
-import { CellAddress, Sheet, type CellRange, type HiddenPositions, type SheetAutoFilter } from '@ex-grid/sheet-engine';
+import { CellAddress, Sheet, type CellFont, type CellRange, type HiddenPositions, type SheetAutoFilter } from '@ex-grid/sheet-engine';
 import type { SheetFonts } from './sheet-fonts';
 import { charactersIn, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
@@ -29,6 +29,43 @@ export function pxOf(characters: number, metrics: CellTextMeasure): number {
 export function charactersOfColumn(columnWidthPx: number, metrics: CellTextMeasure): number | undefined {
     const characters = charactersIn(metrics.contentWidthPx(columnWidthPx), metrics);
     return characters > 0 ? Math.min(characters, Sheet.maxColumnWidth) : undefined;
+}
+
+/** What a Sheet's cells ask of its columns. */
+export interface ColumnFit {
+    /** The columns to widen, each with its width in characters, by column. */
+    readonly widths: readonly (readonly [number, number])[];
+    /** The fonts the cells were charged by, each once: a face of one that is still to load moves the answer (ADR-0875). */
+    readonly fonts: readonly CellFont[];
+}
+
+/** The widths one pass over a Sheet's cells charges them, each font asked for once. */
+class FontCharges {
+    readonly #sheet: Sheet;
+    readonly #fonts: SheetFonts;
+    readonly #charged = new Map<string, { readonly font: CellFont; readonly measure: CellTextMeasure }>();
+
+    constructor(sheet: Sheet, fonts: SheetFonts) {
+        this.#sheet = sheet;
+        this.#fonts = fonts;
+    }
+
+    /** The column `text` takes in the cell at `address`: its width in the cell's font, and the cell's padding on both sides. */
+    columnPxOf(address: CellAddress, text: string): number {
+        const font = this.#sheet.getFont(address);
+        const name = `${String(font.bold)} ${String(font.size)} ${String(font.name)}`;
+        let charged = this.#charged.get(name);
+        if (charged === undefined) {
+            charged = { font, measure: this.#fonts.measureOf(font, this.#sheet.workbook.normalFont) };
+            this.#charged.set(name, charged);
+        }
+        const { measure } = charged;
+        return Math.ceil(measure.textWidthPx(text) + 2 * measure.cellHorizontalPaddingPx);
+    }
+
+    get fonts(): readonly CellFont[] {
+        return [...this.#charged.values()].map(({ font }) => font);
+    }
 }
 
 // Each column's index, recorded as the column is made, so a cell's declarations never parse its name again.
@@ -245,20 +282,19 @@ export class SheetColumns {
      * to on entry, in the font `fonts` paint the cell in, where that is wider than the column. A Merged Cell's widens none
      * (ADR-0877 section 6). Answered in characters, widest per column, by column.
      */
-    widenedBy(sheet: Sheet, cells: readonly CellRange[], fonts: SheetFonts): readonly (readonly [number, number])[] {
+    widenedBy(sheet: Sheet, cells: readonly CellRange[], fonts: SheetFonts): ColumnFit {
         const needed = new Map<number, number>();
+        const charges = new FontCharges(sheet, fonts);
         for (const range of cells) {
             for (const address of sheet.entryAddressesIn(range)) {
                 const { column } = address;
                 if (sheet.getColumnWidth(column)?.isSetByUser === true || sheet.mergedCells.at(address) !== undefined) continue;
                 const characters = sheet.getWidthOnEntry(address);
                 if (characters === undefined) continue;
-                const shown = sheet.getDisplay(address, characters);
-                const charged = fonts.measureOf(sheet.getFont(address), sheet.workbook.normalFont);
                 // The column the text takes: its width and the cell's padding on both sides.
-                const px = Math.ceil(charged.textWidthPx(shown.text) + 2 * charged.cellHorizontalPaddingPx);
+                const px = charges.columnPxOf(address, sheet.getDisplay(address, characters).text);
                 const widest = needed.get(column);
-                if (px > this.widthPxOf(column) && (widest === undefined || px > widest)) needed.set(column, px);
+                if (px > this.#widthPx(sheet, column) && (widest === undefined || px > widest)) needed.set(column, px);
             }
         }
         const widths: (readonly [number, number])[] = [];
@@ -266,7 +302,7 @@ export class SheetColumns {
             const width = charactersOfColumn(px, this.#metrics);
             if (width !== undefined) widths.push([column, width]);
         }
-        return widths;
+        return { widths, fonts: charges.fonts };
     }
 
     /**
@@ -275,24 +311,22 @@ export class SheetColumns {
      * as numbers do, whatever stands beside it (ADR-0046), but for text that wraps, whose row grows to show it (ADR-0873),
      * and a Merged Cell's, which its other columns show too (ADR-0877 section 6).
      */
-    fittedTo(sheet: Sheet, fonts: SheetFonts): readonly (readonly [number, number])[] {
+    fittedTo(sheet: Sheet, fonts: SheetFonts): ColumnFit {
         const needed = new Map<number, number>();
+        const charges = new FontCharges(sheet, fonts);
         for (const address of sheet.valueAddresses) {
             const { column } = address;
             if (sheet.getColumnWidth(column)?.isSetByUser === true || sheet.mergedCells.at(address) !== undefined) continue;
             if (sheet.getValue(address)?.kind === 'text' && sheet.getTextPlacement(address).wrap) continue;
-            const shown = sheet.getDisplay(address, widestFitted);
-            const charged = fonts.measureOf(sheet.getFont(address), sheet.workbook.normalFont);
-            const px = Math.ceil(charged.textWidthPx(shown.text) + 2 * charged.cellHorizontalPaddingPx);
+            const px = charges.columnPxOf(address, sheet.getDisplay(address, widestFitted).text);
             const widest = needed.get(column);
             if (widest === undefined || px > widest) needed.set(column, px);
         }
-        return [...needed].toSorted(([a], [b]) => a - b).flatMap(([column, px]) => {
-            const recorded = sheet.getColumnWidth(column);
-            const standing = recorded === undefined ? this.#defaultWidthPx : pxOf(recorded.width, this.#metrics);
-            const width = px > standing ? charactersOfColumn(px, this.#metrics) : undefined;
+        const widths = [...needed].toSorted(([a], [b]) => a - b).flatMap(([column, px]) => {
+            const width = px > this.#widthPx(sheet, column) ? charactersOfColumn(px, this.#metrics) : undefined;
             return width === undefined ? [] : [[column, Math.min(width, widestFitted)] as const];
         });
+        return { widths, fonts: charges.fonts };
     }
 
     #widthPx(sheet: Sheet, index: number): number {
