@@ -244,3 +244,12 @@ rows under `zeroHeight` where more rows are hidden than shown, so a Sheet that h
 million `<row>` elements. Before, each opened shown with a `hiddenRows` or `hiddenColumns` line in the Open Report. Now
 those kinds are said only of a file that hides every row or every column, which a Sheet cannot show, and which opens
 with them shown.
+
+## A `LAMBDA`'s prefixes are carried *(2026-12-24)*
+
+[ADR-0845](./0845-a-lambda-is-a-value-a-formula-calls-and-what-microsofts-pages-leave-open-is-refused.md): beside `_xlpm.`, a
+parameter written `[y]` is stored `_xlop.y`, its uses `_xlpm.y`, and a function named where a `LAMBDA` is asked for
+`_xleta.SUM`. All three are read and written. A call of a bound name was refused in saving, because the engine read it as
+one of an unknown function; it is now saved as `_xlpm.f(2)`. Refused still is a call of a `LET` name inside that name's own
+value, whose stored form has not been seen. `_xlop.` and `_xleta.` are taken from two published accounts of files Excel
+wrote (XlsxWriter's documentation and Collabora's), not from a file of our own yet.

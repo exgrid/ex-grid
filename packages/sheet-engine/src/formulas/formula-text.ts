@@ -132,6 +132,7 @@ function tokenText(formula: string, token: Token, next: Token | undefined): stri
         case 'end':
             return '';
         case 'operator':
+        case 'optionalName':
         case 'leftParenthesis':
         case 'rightParenthesis':
         case 'comma':

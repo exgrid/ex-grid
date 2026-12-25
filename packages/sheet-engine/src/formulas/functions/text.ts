@@ -100,6 +100,8 @@ export function concat(call: FunctionCall): Operand {
                 if (operand.scalar?.isError === true) return operand;
                 joined += evaluator.toText(operand.scalar);
                 break;
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
         if (joined.length > textLimit) return Operand.ofError('#VALUE!');
@@ -220,6 +222,8 @@ function* itemsOf(operand: Operand): Generator<Value | undefined> {
         case 'scalar':
             yield operand.scalar;
             return;
+        case 'lambda':
+            throw new Error('Internal: a LAMBDA is refused before a function reads it.');
         default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
     }
 }

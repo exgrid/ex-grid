@@ -2690,6 +2690,8 @@ export class Sheet {
                 case 'boolean':
                 case 'error':
                 case 'intersection':
+                case 'invoke':
+                case 'lambda':
                 case 'let':
                 case 'missing':
                 case 'name':
@@ -3663,7 +3665,7 @@ function tablesRead(formula: Node): string[] {
     return [...names];
 }
 
-/** The names a Formula holds that no `LET` binds, which a Linked Table's name could be. */
+/** The names a Formula holds that no `LET` or `LAMBDA` binds, which a Linked Table's name could be. */
 function bareNames(node: Node): string[] {
     switch (node.kind) {
         case 'name': return node.binding === undefined ? [node.name] : [];
@@ -3673,6 +3675,8 @@ function bareNames(node: Node): string[] {
         case 'percent': return bareNames(node.operand);
         case 'binary': return [...node.operands()].flatMap(bareNames);
         case 'function': return node.arguments.flatMap(bareNames);
+        case 'lambda': return bareNames(node.calculation);
+        case 'invoke': return [node.callee, ...node.arguments].flatMap(bareNames);
         case 'let': return [...node.bindings.flatMap(b => bareNames(b.value)), ...bareNames(node.calculation)];
         case 'number':
         case 'text':
@@ -3710,6 +3714,8 @@ function simple(node: Node): boolean {
         case 'boolean':
         case 'error':
         case 'intersection':
+        case 'invoke':
+        case 'lambda':
         case 'let':
         case 'missing':
         case 'name':
@@ -3732,6 +3738,8 @@ function isPercentConstant(node: Node): boolean {
         case 'error':
         case 'function':
         case 'intersection':
+        case 'invoke':
+        case 'lambda':
         case 'let':
         case 'missing':
         case 'name':

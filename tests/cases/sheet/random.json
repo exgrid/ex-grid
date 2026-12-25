@@ -129,6 +129,13 @@
       ]
     },
     {
+      "name": "ADR-0180, ADR-0845: each call of a LAMBDA draws its own, and a draw outside it is one",
+      "steps": [
+        {"setSeed": 42},
+        {"enter": {"A1": "=ROWS(UNIQUE(MAKEARRAY(30,1,LAMBDA(r,c,RAND()))))", "B1": "=LET(d,RAND(),ROWS(UNIQUE(MAKEARRAY(30,1,LAMBDA(r,c,d)))))", "C1": "=LET(f,LAMBDA(x,x+RAND()),f(1)=f(1))"}, "expect": {"values": {"A1": 30, "B1": 1, "C1": false}}}
+      ]
+    },
+    {
       "name": "ADR-0180, SH-66: everything that reads a draw in one recalculation reads the same Value, and follows it at each change",
       "steps": [
         {"setSeed": 42},

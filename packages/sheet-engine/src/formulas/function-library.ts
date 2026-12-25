@@ -18,6 +18,7 @@ import * as depreciation from './functions/depreciation';
 import * as distributions from './functions/distributions';
 import * as financial from './functions/financial';
 import * as information from './functions/information';
+import * as lambdas from './functions/lambdas';
 import * as loans from './functions/loans';
 import * as logic from './functions/logic';
 import * as lookup from './functions/lookup';
@@ -689,6 +690,15 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('YIELD', 6, 7, 'settlement, maturity, rate, pr, redemption, frequency, [basis]', 'Returns the yield of a bond.', securities.yieldOf, { threeD: unasked }),
         new FunctionDefinition('YIELDDISC', 4, 5, 'settlement, maturity, pr, redemption, [basis]', 'Returns the yearly yield of a discounted security.', securities.yieldDisc, { threeD: unasked }),
         new FunctionDefinition('YIELDMAT', 5, 6, 'settlement, maturity, issue, rate, pr, [basis]', 'Returns the yearly yield of a security that pays interest at maturity.', securities.yieldMat, { threeD: unasked }),
+        // ADR-0845: LAMBDA, and the functions that call one.
+        new FunctionDefinition('LAMBDA', 1, 254, 'parameter_or_calculation, ...', 'Writes a function, to be called where it stands, by a LET name or by MAP and its kin.', lambdas.lambdaFunction, { threeD: unasked, returnsReference: true }),
+        new FunctionDefinition('MAP', 2, open, 'array1, lambda_or_array2, ...', 'Returns the array a LAMBDA makes of each value.', lambdas.map, { threeD: unasked }),
+        new FunctionDefinition('REDUCE', 3, 3, '[initial_value], array, lambda', 'Reduces an array to one accumulated value by a LAMBDA.', lambdas.reduce, { threeD: unasked, returnsReference: true }),
+        new FunctionDefinition('SCAN', 3, 3, '[initial_value], array, lambda', 'Returns every value REDUCE accumulates on its way.', lambdas.scan, { threeD: unasked }),
+        new FunctionDefinition('BYROW', 2, 2, 'array, lambda', 'Returns what a LAMBDA answers for each row.', lambdas.byRow, { threeD: unasked }),
+        new FunctionDefinition('BYCOL', 2, 2, 'array, lambda', 'Returns what a LAMBDA answers for each column.', lambdas.byCol, { threeD: unasked }),
+        new FunctionDefinition('MAKEARRAY', 3, 3, 'rows, cols, lambda', 'Returns an array of the size asked, each value a LAMBDA\'s.', lambdas.makeArray, { threeD: unasked }),
+        new FunctionDefinition('ISOMITTED', 1, 1, 'argument', 'Checks whether a LAMBDA\'s parameter was left out.', lambdas.isOmitted, { threeD: unasked }),
     ];
 }
 

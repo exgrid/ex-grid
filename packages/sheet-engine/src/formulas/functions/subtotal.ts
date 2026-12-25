@@ -150,6 +150,8 @@ function collect(operand: Operand, arrays: boolean, skipNested: boolean, passOve
         case 'missing':
         case 'threeD':
             break;
+        case 'lambda':
+            throw new Error('Internal: a LAMBDA is refused before a function reads it.');
         default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
     }
     return operand.isError ? operand : Operand.ofError('#VALUE!');

@@ -104,6 +104,14 @@
             <code>#VALUE!</code>, because Microsoft's page counts the days of such a coupon period in two ways, and the
             coupon dates still answer.
         </DocsExample>
+        <DocsExample Title="A calculation of your own, with LAMBDA" Builtin="typeof(Lambdas)" Mud="typeof(LambdasMud)" Files="@(["Examples/Sheet/RegionTargets.cs"])">
+            Each of <code>E2</code>, <code>F2</code>, <code>G2</code> and <code>H2</code> is one Formula for the four regions.
+            <code>BYROW</code> hands its <code>LAMBDA</code> one row at a time, and <code>SUM</code> alone stands for a
+            <code>LAMBDA</code> that sums. <code>H2</code> names a calculation, <code>pay</code>, and calls it twice: with the
+            bonus above the total in <code>B13</code>, and without it below, where <code>ISOMITTED</code> tells that it was left
+            out. Change a figure or a rate, or type a function of your own:
+            <code>=LAMBDA(x,y,x*(1+y))(200,10%)</code>.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Functions of your own">

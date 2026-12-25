@@ -7,7 +7,7 @@ import { Reference } from './reference';
 /** A node of a parsed Formula. */
 export type Node =
     | NumberNode | TextNode | BooleanNode | ErrorNode | MissingNode | ReferenceNode | StructuredReferenceNode | NameNode
-    | LetNode | IntersectionNode | FunctionNode | ParenthesesNode | UnaryNode | PercentNode | BinaryNode;
+    | LetNode | LambdaNode | InvokeNode | IntersectionNode | FunctionNode | ParenthesesNode | UnaryNode | PercentNode | BinaryNode;
 
 /** What every node can say of itself, statically. */
 abstract class NodeBase {
@@ -90,12 +90,12 @@ export class MissingNode extends NodeBase {
     /**
      * Whether an argument is left empty: written empty, or a `LET` name bound to a value left empty, as in
      * `LET(x,,IF(A1,x,1))`. Such a name reads as the empty argument it is bound to would read in its place
-     * (ADR-0181; LET-107, run 17).
+     * (ADR-0181; LET-107, run 17). A `LAMBDA`'s parameter is as `isOmitted` says the call left it (ADR-0845).
      */
-    static isEmpty(argument: Node): boolean {
+    static isEmpty(argument: Node, isOmitted: (parameter: LetBinding) => boolean): boolean {
         if (argument.kind === 'missing') return true;
-        if (argument.kind === 'name' && argument.binding !== undefined) return MissingNode.isEmpty(argument.binding.value);
-        return false;
+        if (argument.kind !== 'name' || argument.binding === undefined) return false;
+        return argument.binding.isParameter ? isOmitted(argument.binding) : MissingNode.isEmpty(argument.binding.value, isOmitted);
     }
 }
 
@@ -130,15 +130,19 @@ export class StructuredReferenceNode extends NodeBase {
     }
 }
 
-/** One name a `LET` binds, and the value it is bound to (ADR-0181). */
+/** One name a `LET` binds, and the value it is bound to (ADR-0181); or a `LAMBDA`'s parameter, whose Value each call gives (ADR-0845). */
 export class LetBinding {
     /** The name as typed; names compare without regard to case. */
     readonly name: string;
     /** The value's syntax, computed when the name is first read, and at most once (ADR-0181); set by the parser once read. */
     value: Node = MissingNode.instance;
 
-    constructor(name: string) {
+    /** Whether it is a `LAMBDA`'s parameter, whose `value` is never read. */
+    readonly isParameter: boolean;
+
+    constructor(name: string, isParameter = false) {
         this.name = name;
+        this.isParameter = isParameter;
     }
 }
 
@@ -151,7 +155,7 @@ export class NameNode extends NodeBase {
     readonly name: string;
     /** Where the name stands in the Formula's text. */
     readonly position: number;
-    /** The `LET` binding the name reads, as the text's scopes resolve it; `undefined` for none (`#NAME?`). */
+    /** The binding of a `LET`, or the parameter of a `LAMBDA`, the name reads, as the text's scopes resolve it; `undefined` for none (`#NAME?`). */
     readonly binding: LetBinding | undefined;
     readonly #depth: number;
 
@@ -201,6 +205,74 @@ export class LetNode extends NodeBase {
 
     override *calls(): Generator<FunctionNode> {
         for (const p of this.#parts) yield* p.calls();
+    }
+
+    override get depth(): number {
+        return this.#depth;
+    }
+}
+
+/**
+ * `LAMBDA(parameter1, [parameter2], …, calculation)` (ADR-0845): a function written in the Formula, its parameters seen by its
+ * calculation alone. Its References, Linked Tables and calls are the calculation's, whether it is called or not.
+ */
+export class LambdaNode extends NodeBase {
+    readonly kind = 'lambda';
+    readonly parameters: readonly LetBinding[];
+    /** How many of them a call must give: those before the first written `[y]`. */
+    readonly required: number;
+    readonly calculation: Node;
+    readonly #depth: number;
+
+    constructor(parameters: readonly LetBinding[], required: number, calculation: Node) {
+        super();
+        this.parameters = parameters;
+        this.required = required;
+        this.calculation = calculation;
+        this.#depth = calculation.depth + 1;
+    }
+
+    override *references(): Generator<Reference> {
+        yield* this.calculation.references();
+    }
+
+    override *structuredReferences(): Generator<StructuredReferenceNode> {
+        yield* this.calculation.structuredReferences();
+    }
+
+    override *calls(): Generator<FunctionNode> {
+        yield* this.calculation.calls();
+    }
+
+    override get depth(): number {
+        return this.#depth;
+    }
+}
+
+/** A `LAMBDA` called where it stands, `LAMBDA(x,x+1)(2)`, or through the name it is bound to, `f(2)` (ADR-0845). */
+export class InvokeNode extends NodeBase {
+    readonly kind = 'invoke';
+    readonly callee: Node;
+    readonly arguments: readonly Node[];
+    readonly #depth: number;
+
+    constructor(callee: Node, args: readonly Node[]) {
+        super();
+        this.callee = callee;
+        this.arguments = args;
+        this.#depth = Math.max(callee.depth, ...args.map(a => a.depth)) + 1;
+    }
+
+    override *references(): Generator<Reference> {
+        for (const p of [this.callee, ...this.arguments]) yield* p.references();
+    }
+
+    override *structuredReferences(): Generator<StructuredReferenceNode> {
+        for (const p of [this.callee, ...this.arguments]) yield* p.structuredReferences();
+    }
+
+    override *calls(): Generator<FunctionNode> {
+        for (const p of [this.callee, ...this.arguments]) yield* p.calls();
     }
 
     override get depth(): number {

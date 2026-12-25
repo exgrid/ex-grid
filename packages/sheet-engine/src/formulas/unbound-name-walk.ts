@@ -1,16 +1,15 @@
 // The names a parsed Formula reads that nothing in it binds (C#'s UnboundNameWalk.cs; `Entry.unboundNames`):
 // every name node of the tree the parser has already built, less those a `LET` binds and those a `LAMBDA` takes as
-// parameters, whether or not the engine declares `LAMBDA`. Today it does not (a call is `#NAME?`), but Excel's
-// workbooks write it, and its parameters are no names a workbook defines (ADR-0330 §4): `LAMBDA(x, y, x+y)` binds
-// `x` and `y` in its last argument, and its other arguments are the parameters themselves.
+// parameters (ADR-0330 §4), and less a function named where a `LAMBDA` is asked for (`BYROW(A1:C2,SUM)`; ADR-0845).
 import { equalsIgnoreCase } from '../dotnet';
+import { lambdaPlace, namedFunction } from './lambda';
 import { firstWide } from './lexer';
 import type { Node } from './nodes';
 
 /** The unbound names of a Formula, in the text's order, each once without regard to case. */
 export function unboundNames(formula: Node): readonly string[] {
     const found: string[] = [];
-    walk(formula, [], found);
+    walk(formula, found);
     return distinctIgnoringCase(found);
 }
 
@@ -21,45 +20,43 @@ export function distinctIgnoringCase(texts: readonly string[]): string[] {
     return kept;
 }
 
-function walk(node: Node, parameters: readonly string[], found: string[]): void {
+function walk(node: Node, found: string[]): void {
     switch (node.kind) {
         case 'name':
-            if (node.binding === undefined && firstWide(node.name) < 0 && !parameters.some(p => equalsIgnoreCase(p, node.name))) found.push(node.name);
+            if (node.binding === undefined && firstWide(node.name) < 0) found.push(node.name);
             return;
         case 'let':
-            for (const binding of node.bindings) walk(binding.value, parameters, found);
-            walk(node.calculation, parameters, found);
+            for (const binding of node.bindings) walk(binding.value, found);
+            walk(node.calculation, found);
+            return;
+        case 'lambda':
+            walk(node.calculation, found);
+            return;
+        case 'invoke':
+            for (const part of [node.callee, ...node.arguments]) walk(part, found);
             return;
         case 'function': {
-            const args = node.arguments;
-            const last = args.at(-1);
-            if (equalsIgnoreCase(node.name, 'LAMBDA') && last !== undefined) {
-                const inner = [...parameters];
-                for (let i = 0; i < args.length - 1; i++) {
-                    const argument = args[i] as Node; // oxlint-disable-line typescript/no-unsafe-type-assertion -- i is within the arguments
-                    if (argument.kind === 'name') inner.push(argument.name);
-                    else walk(argument, parameters, found);
-                }
-                walk(last, inner, found);
-                return;
-            }
-            for (const argument of args) walk(argument, parameters, found);
+            const place = lambdaPlace(node);
+            node.arguments.forEach((argument, i) => {
+                // A function named where a LAMBDA is asked for is Excel's, and no name a workbook defines (ADR-0845).
+                if (i !== place || argument.kind !== 'name' || argument.binding !== undefined || namedFunction(argument.name) === undefined) walk(argument, found);
+            });
             return;
         }
         case 'intersection':
-            walk(node.left, parameters, found);
-            walk(node.right, parameters, found);
+            walk(node.left, found);
+            walk(node.right, found);
             return;
         case 'binary':
             // Along the chain of left operands in a loop: a chain of thousands of operators does not deepen the stack.
-            for (const operand of node.operands()) walk(operand, parameters, found);
+            for (const operand of node.operands()) walk(operand, found);
             return;
         case 'parentheses':
-            walk(node.inner, parameters, found);
+            walk(node.inner, found);
             return;
         case 'unary':
         case 'percent':
-            walk(node.operand, parameters, found);
+            walk(node.operand, found);
             return;
         case 'number':
         case 'text':

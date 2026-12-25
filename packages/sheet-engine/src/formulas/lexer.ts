@@ -9,7 +9,7 @@ import { Reference } from './reference';
 
 /** What a token is. */
 export type TokenKind =
-    | 'number' | 'text' | 'error' | 'reference' | 'name' | 'structuredReference' | 'operator'
+    | 'number' | 'text' | 'error' | 'reference' | 'name' | 'optionalName' | 'structuredReference' | 'operator'
     | 'leftParenthesis' | 'rightParenthesis' | 'comma' | 'end';
 
 /** One token of a Formula. */
@@ -120,14 +120,14 @@ export function tokenize(formula: string, start: number): Token[] {
 }
 
 /**
- * The first name of another script than ASCII among `tokens`, when none of them is `LET`: such a name is a
- * `LET` name or nothing (ADR-0181). `undefined` otherwise.
+ * The first name of another script than ASCII among `tokens`, when none of them is `LET` or `LAMBDA`: such a
+ * name is one they bind or nothing (ADR-0181, ADR-0845). `undefined` otherwise.
  */
 export function wideNameOutsideLet(tokens: readonly Token[]): Token | undefined {
     let wide: Token | undefined;
     for (const t of tokens) {
         if (t.kind !== 'name') continue;
-        if (equalsIgnoreCase(t.text, 'LET')) return undefined;
+        if (equalsIgnoreCase(t.text, 'LET') || equalsIgnoreCase(t.text, 'LAMBDA')) return undefined;
         if (wide === undefined && firstWide(t.text) >= 0) wide = t;
     }
     return wide;
@@ -183,6 +183,14 @@ function read(formula: string, start: number, tokens: Token[]): void {
         if (c === '(' || c === ')' || c === ',') {
             tokens.push(token(c === '(' ? 'leftParenthesis' : c === ')' ? 'rightParenthesis' : 'comma', i, c, afterSpace, { length: 1 }));
             i++;
+            continue;
+        }
+
+        // [y]: a LAMBDA's parameter a call may leave out (ADR-0845). Its text is the name.
+        const optional = c === '[' ? wideNameLength(formula, i + 1) : 0;
+        if (optional > 0 && formula.charAt(i + 1 + optional) === ']') {
+            tokens.push(token('optionalName', i, formula.slice(i + 1, i + 1 + optional), afterSpace, { length: optional + 2 }));
+            i += optional + 2;
             continue;
         }
 

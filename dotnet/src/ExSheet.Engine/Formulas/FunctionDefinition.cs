@@ -135,12 +135,14 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
 
     /// <summary>
     /// What a 3D Reference given as argument <paramref name="index"/> is to the function called, as Excel
-    /// answered (<see cref="FunctionDefinition.ThreeD"/>, ADR-0331 §7); any other operand as it is. Every
+    /// answered (<see cref="FunctionDefinition.ThreeD"/>, ADR-0331 §7); any other operand but a <c>LAMBDA</c> as it is. Every
     /// door an argument comes in by passes through here, so a 3D Reference reaches only a function that
     /// reads it as a range, or hands it on.
     /// </summary>
     private Operand Admitted(int index, Operand operand)
     {
+        // A LAMBDA is handed on by the functions that hand a value on, and no page says what any other makes of one (ADR-0845).
+        if (operand.Kind == OperandKind.Lambda) return ThreeD?.Invoke(index, arguments.Count) == ThreeDArgument.HandOn ? operand : Evaluator.Refuse();
         if (operand.Kind != OperandKind.ThreeD) return operand;
         return (ThreeD?.Invoke(index, arguments.Count) ?? ThreeDArgument.Value) switch
         {
@@ -182,6 +184,9 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// </summary>
     public Operand Measured(int index) => Admitted(index, Evaluator.Operand(arguments[index]));
 
+    /// <summary>Argument <paramref name="index"/> as a function to call with <paramref name="count"/> arguments (<see cref="Evaluator.TryFunction"/>), or the failure (ADR-0845).</summary>
+    public bool TryLambda(int index, int count, out Lambda lambda, out Operand failure) => Evaluator.TryFunction(arguments[index], count, out lambda, out failure);
+
     /// <summary>Whether argument <paramref name="index"/> was given and not left empty (<see cref="MissingNode.IsEmpty"/>).</summary>
-    public bool Has(int index) => index < arguments.Count && !MissingNode.IsEmpty(arguments[index]);
+    public bool Has(int index) => index < arguments.Count && !Evaluator.IsLeftEmpty(arguments[index]);
 }

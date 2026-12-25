@@ -56,5 +56,5 @@ internal static partial class FunctionLibrary
 
     /// <summary>This call's draw, from the cell it is computed in; <see langword="null"/> while the Sheet has no seed.</summary>
     private static ulong? DrawOf(FunctionCall call) =>
-        call.Evaluator.Self is { } self ? call.Evaluator.Cells.Draw(self, call.Place) : null;
+        call.Evaluator.Self is { } self && call.Evaluator.Cells.Draw(self, call.Place) is { } draw ? call.Evaluator.DrawInCall(draw) : null;
 }

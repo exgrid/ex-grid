@@ -2,7 +2,8 @@ import { startsWithIgnoreCase, trimWhiteSpace } from './text-casing';
 
 // A Formula's text as an .xlsx stores it, read into the text ExSheet's engine reads (ADR-0330 §4), as ExSheet.Xlsx's
 // StoredFormula reads it: Excel's stored prefixes taken off — `_xlfn.` before a function newer than Excel 2007, `_xlws.`
-// before a worksheet-only one, and `_xlpm.` before a name a `LET` binds — and `_xlfn.ANCHORARRAY(A1)` written as the Spill
+// before a worksheet-only one, `_xlpm.` before a name a `LET` binds or a `LAMBDA` takes, and `_xleta.` before a function named
+// where a `LAMBDA` is asked for (ADR-0845) — a parameter a call may leave out, `_xlop.y`, written `[y]`, and `_xlfn.ANCHORARRAY(A1)` written as the Spill
 // Range reference `A1#` it stands for (ADR-0125). What the engine cannot reach is refused here, by name, before it would read
 // as a plausible `#REF!` or `#NAME?`: another workbook, an Excel Table, and the implicit intersection operator. Text in
 // quotes, and a Sheet's name in quotes, are never touched.
@@ -19,7 +20,9 @@ export type StoredFormulaProblem =
     /** A Spill Range reference (`_xlfn.ANCHORARRAY`) whose argument is not one cell. */
     | 'spillRange';
 
-const prefixes = ['_xlfn.', '_xlws.', '_xlpm.'];
+const prefixes = ['_xlfn.', '_xlws.', '_xlpm.', '_xleta.'];
+
+const optionalPrefix = '_xlop.';
 
 /** The Formula ExSheet reads, with its `=`, and the problem that refuses it, `none` when nothing does. */
 export function readStoredFormula(stored: string): { readonly read: string; readonly problem: StoredFormulaProblem } {
@@ -29,7 +32,7 @@ export function readStoredFormula(stored: string): { readonly read: string; read
     return { read: `=${anchored.text}`, problem: anchored.read ? 'none' : 'spillRange' };
 }
 
-/** The text with every stored prefix taken off, outside quotes. */
+/** The text with every stored prefix taken off, outside quotes, and a parameter that may be left out written `[y]`. */
 export function stripPrefixes(stored: string): string {
     let text = '';
     let i = 0;
@@ -45,6 +48,13 @@ export function stripPrefixes(stored: string): string {
             const prefix = prefixes.find(p => startsWithIgnoreCase(stored, i, p));
             if (prefix !== undefined) {
                 i += prefix.length;
+                continue;
+            }
+            if (startsWithIgnoreCase(stored, i, optionalPrefix)) {
+                const start = i + optionalPrefix.length;
+                i = start;
+                while (i < stored.length && isNameChar(stored.charAt(i))) i++;
+                text += `[${stored.slice(start, i)}]`;
                 continue;
             }
         }

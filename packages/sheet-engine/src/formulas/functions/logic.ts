@@ -60,6 +60,8 @@ function readLogicals(call: FunctionCall, take: (truth: boolean) => void): Opera
                 if (truth !== undefined) take(truth);
                 break;
             }
+            case 'lambda':
+                throw new Error('Internal: a LAMBDA is refused before a function reads it.');
             default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
     }

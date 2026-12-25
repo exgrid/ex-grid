@@ -27,15 +27,6 @@ public class DocumentFromPartsTests
         Assert.Same(constant, constant.MovedBy(5, 5));
     }
 
-    [Fact] // ADR-0330 §4: a LAMBDA's parameters are bound by its name alone, so declaring LAMBDA one day leaves them bound
-    public void ADR0330_a_declared_LAMBDAs_parameters_are_bound()
-    {
-        var declared = Assert.IsType<FunctionDefinition>(FunctionLibrary.Find("SUM"));
-        var lambda = new FunctionNode("LAMBDA", [new NameNode("v", 0, null), new BinaryNode("*", new NameNode("v", 0, null), new NumberNode(2))], declared);
-
-        Assert.Empty(UnboundNameWalk.Of(lambda));
-    }
-
     [Fact] // ADR-0330 §4: an error cell's text is read by the engine's own table, exactly as written: every Error Value a cell can hold, and nothing else
     public void ADR0330_error_text_is_read_by_the_engines_table()
     {

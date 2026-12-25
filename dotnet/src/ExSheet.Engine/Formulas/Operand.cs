@@ -23,6 +23,9 @@ internal enum OperandKind
     /// Read as one Value it is an Error Value (<see cref="Evaluator.ScalarOf"/>).
     /// </summary>
     ThreeD,
+
+    /// <summary>A function a <c>LAMBDA</c> wrote, to be called (ADR-0845).</summary>
+    Lambda,
 }
 
 /// <summary>
@@ -32,8 +35,9 @@ internal enum OperandKind
 /// </summary>
 internal readonly struct Operand
 {
-    private Operand(OperandKind kind, Value? scalar, Area area, IReadOnlyList<Value?>? column = null, ValueArray? array = null, bool isSpillRange = false, bool keptBlank = false, ICellReader? cells = null, IReadOnlyList<ICellReader>? sheets = null, bool handedOn = false)
+    private Operand(OperandKind kind, Value? scalar, Area area, IReadOnlyList<Value?>? column = null, ValueArray? array = null, bool isSpillRange = false, bool keptBlank = false, ICellReader? cells = null, IReadOnlyList<ICellReader>? sheets = null, bool handedOn = false, Lambda? lambda = null)
     {
+        Lambda = lambda;
         Kind = kind;
         Sheets = sheets;
         HandedOn = handedOn;
@@ -71,6 +75,9 @@ internal readonly struct Operand
 
     /// <summary>For <see cref="OperandKind.Column"/>: the column's Values top to bottom, blank as <see langword="null"/>.</summary>
     public IReadOnlyList<Value?>? Column { get; }
+
+    /// <summary>For <see cref="OperandKind.Lambda"/>: the function (ADR-0845).</summary>
+    public Lambda? Lambda { get; }
 
     /// <summary>For <see cref="OperandKind.Array"/>: the computed Values.</summary>
     public ValueArray? Array { get; }
@@ -122,6 +129,9 @@ internal readonly struct Operand
 
     /// <summary>A rectangle of the Sheet <paramref name="cells"/> reads (ADR-0331).</summary>
     public static Operand Of(Area area, ICellReader cells) => new(OperandKind.Area, null, area, cells: cells);
+
+    /// <summary>A <c>LAMBDA</c>'s function (ADR-0845).</summary>
+    public static Operand Of(Lambda lambda) => new(OperandKind.Lambda, null, default, lambda: lambda);
 
     /// <summary>A 3D Reference's rectangle on each Sheet of its span, <paramref name="sheets"/> in tab order (ADR-0331 §7).</summary>
     public static Operand Of(Area area, IReadOnlyList<ICellReader> sheets) => new(OperandKind.ThreeD, null, area, sheets: sheets);

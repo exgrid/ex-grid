@@ -357,6 +357,14 @@ them:
 | `YIELD` | `settlement, maturity, rate, pr, redemption, frequency, [basis]` |
 | `YIELDDISC` | `settlement, maturity, pr, redemption, [basis]` |
 | `YIELDMAT` | `settlement, maturity, issue, rate, pr, [basis]` |
+| `LAMBDA` | `parameter_or_calculation, ...` |
+| `MAP` | `array1, lambda_or_array2, ...` |
+| `REDUCE` | `[initial_value], array, lambda` |
+| `SCAN` | `[initial_value], array, lambda` |
+| `BYROW` | `array, lambda` |
+| `BYCOL` | `array, lambda` |
+| `MAKEARRAY` | `rows, cols, lambda` |
+| `ISOMITTED` | `argument` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no

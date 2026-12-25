@@ -9,6 +9,8 @@
 // LET's names (ADR-0181), as Excel's keyboard accepts them: a name is seen by the values bound after it and by
 // its own LET's calculation, and an inner LET may bind it again; the parser resolves each name to its binding
 // where it stands, so a name read before its binding, or inside its own value, resolves to none and is #NAME?.
+// LAMBDA's parameters (ADR-0845) are named and scoped the same way, seen by its calculation alone; a "(" straight after a
+// LAMBDA, or after a name bound where no declared function has that name, calls it.
 import { equalsIgnoreCase, ignoreCaseKey, isAsciiDigit, isLetter, toUpperInvariant } from '../dotnet';
 import { FormulaSyntaxError } from '../formula-syntax-error';
 import { elementAt } from '../must';
@@ -16,7 +18,7 @@ import type { FunctionDefinition } from './function-definition';
 import { findFunction } from './function-library';
 import { firstWide, tokenize, wideNameOutsideLet, type Token } from './lexer';
 import {
-    BinaryNode, BooleanNode, ErrorNode, FunctionNode, IntersectionNode, LetBinding, LetNode, MissingNode, NameNode, NumberNode,
+    BinaryNode, BooleanNode, ErrorNode, FunctionNode, IntersectionNode, InvokeNode, LambdaNode, LetBinding, LetNode, MissingNode, NameNode, NumberNode,
     ParenthesesNode, PercentNode, ReferenceNode, StructuredReferenceNode, TextNode, UnaryNode, type Node,
 } from './nodes';
 
@@ -39,7 +41,10 @@ const longestLetName = 249;
 /** The most names one `LET` binds: 126 (LET-029; a 127th is refused, LET-030). */
 const mostLetNames = 126;
 
-/** One `LET` being read: the names bound so far, in scope, and every name it binds, later ones included. */
+/** The most parameters a `LAMBDA` takes, as its page says (ADR-0845). */
+const mostParameters = 253;
+
+/** One `LET` or `LAMBDA` being read: the names bound so far, in scope, and every name it binds, later ones included. */
 interface LetScope {
     readonly bound: LetBinding[];
     /** Every name it binds, as `ignoreCaseKey` keys them. */
@@ -62,7 +67,7 @@ class Parser {
     readonly #formula: string;
     readonly tokens: readonly Token[];
     #at = 0;
-    /** The `LET`s being read, the innermost last: the scopes a name is resolved in (ADR-0181). */
+    /** The `LET`s and `LAMBDA`s being read, the innermost last: the scopes a name is resolved in (ADR-0181). */
     readonly #lets: LetScope[] = [];
     /**
      * The names of another script than ASCII that no scope bound where they stand, with the `LET`s around them.
@@ -207,7 +212,20 @@ class Parser {
         return !equalsIgnoreCase(t.text, 'TRUE') && !equalsIgnoreCase(t.text, 'FALSE');
     }
 
+    /** A primary, and every call written straight after it: `LAMBDA(x,x+1)(2)` (ADR-0845). */
     #parsePrimary(): Node {
+        let node = this.#parseOperand();
+        while (this.#peek().kind === 'leftParenthesis' && !this.#peek().afterSpace && canBeCalled(node)) {
+            const at = this.#peek();
+            this.#enterFunction(at);
+            node = this.#bounded(new InvokeNode(node, this.#argumentList()), at);
+            this.#functions--;
+            this.#nesting--;
+        }
+        return node;
+    }
+
+    #parseOperand(): Node {
         const t = this.#peek();
         switch (t.kind) {
             case 'number':
@@ -245,6 +263,7 @@ class Parser {
                 return name;
             }
             case 'operator':
+            case 'optionalName':
             case 'rightParenthesis':
             case 'comma':
             case 'end':
@@ -255,12 +274,16 @@ class Parser {
     }
 
     #parseCall(name: Token): Node {
-        // A function's name is ASCII: one of another script is refused as it was before LET (ADR-0181).
-        const wide = firstWide(name.text);
-        if (wide >= 0) throw this.#notSyntax(name.position + wide);
         const definition = findFunction(name.text);
+        const binding = definition === undefined ? this.#resolve(name.text) : undefined;
+        // A function's name is ASCII: one of another script is refused as it was before LET (ADR-0181), unless it is bound.
+        const wide = firstWide(name.text);
+        if (wide >= 0 && binding === undefined) throw this.#notSyntax(name.position + wide);
         this.#enterFunction(name);
-        const call = definition?.name === 'LET' ? this.#parseLet(name) : this.#parseArguments(name, definition);
+        const call = binding !== undefined ? new InvokeNode(new NameNode(name.text, name.position, binding), this.#argumentList())
+            : definition?.name === 'LET' ? this.#parseLet(name)
+                : definition?.name === 'LAMBDA' ? this.#parseLambda(name)
+                    : this.#parseArguments(name, definition);
         this.#functions--;
         this.#nesting--;
         return this.#bounded(call, name);
@@ -293,26 +316,27 @@ class Parser {
             { isBeyondLimit: true });
     }
 
-    #parseArguments(name: Token, definition: FunctionDefinition | undefined): FunctionNode {
+    /** The arguments of a call, from its `(` to its `)`: none for `()`. */
+    #argumentList(): Node[] {
         this.#next(); // (
         const args: Node[] = [];
         if (this.#peek().kind === 'rightParenthesis') {
             this.#next();
-        } else {
-            for (;;) {
-                args.push(this.#peek().kind === 'comma' || this.#peek().kind === 'rightParenthesis' ? MissingNode.instance : this.#parseComparison());
-                if (this.#peek().kind === 'comma') {
-                    this.#next();
-                    continue;
-                }
-                if (this.#peek().kind === 'rightParenthesis') {
-                    this.#next();
-                    break;
-                }
-                throw this.#unexpected();
-            }
+            return args;
         }
+        for (;;) {
+            args.push(this.#argumentOrMissing());
+            if (this.#peek().kind !== 'comma' && this.#peek().kind !== 'rightParenthesis') throw this.#unexpected();
+            if (this.#next().kind === 'rightParenthesis') return args;
+        }
+    }
 
+    #argumentOrMissing(): Node {
+        return this.#peek().kind === 'comma' || this.#peek().kind === 'rightParenthesis' ? MissingNode.instance : this.#parseComparison();
+    }
+
+    #parseArguments(name: Token, definition: FunctionDefinition | undefined): FunctionNode {
+        const args = this.#argumentList();
         if (definition === undefined) return new FunctionNode(name.text, args, undefined);
         // Excel refuses a call with too few or too many arguments when the Formula is entered.
         if (args.length < definition.minimumArguments) {
@@ -359,7 +383,7 @@ class Parser {
         if (this.#peek().kind === 'rightParenthesis') throw new FormulaSyntaxError(this.#formula, let_.position, 'LET takes at least 3 argument(s).');
         for (;;) {
             const start = this.#peek();
-            const argument = this.#peek().kind === 'comma' || this.#peek().kind === 'rightParenthesis' ? MissingNode.instance : this.#parseComparison();
+            const argument = this.#argumentOrMissing();
             const index = args.length;
             args.push(argument);
             if (this.#peek().kind === 'rightParenthesis') {
@@ -393,15 +417,51 @@ class Parser {
         return new LetNode(scope.bound, calculation);
     }
 
-    /** The argument as a `LET` name, or a refusal saying why it cannot be one. */
-    #letName(argument: Node, start: Token): string {
+    /**
+     * `LAMBDA(parameter1, [parameter2], …, calculation)` (ADR-0845): the last argument is the calculation, and those before it name
+     * the parameters, under `LET`'s rules for a name. Refused on entry: a name twice, a 254th parameter, a missing
+     * calculation, and a parameter a call must give after one it may leave out.
+     */
+    #parseLambda(lambda: Token): LambdaNode {
+        this.#next(); // (
+        const scope: LetScope = { bound: [], names: new Set() };
+        this.#lets.push(scope);
+        let required: number | undefined;
+        for (;;) {
+            const start = this.#peek();
+            const optional = start.kind === 'optionalName';
+            const argument = optional ? new NameNode(this.#next().text, start.position, undefined) : this.#argumentOrMissing();
+            if (optional && this.#peek().kind !== 'comma') throw this.#unexpected();
+            if (this.#peek().kind === 'rightParenthesis') {
+                this.#next();
+                this.#lets.pop();
+                if (argument.kind === 'missing') throw new FormulaSyntaxError(this.#formula, lambda.position, "LAMBDA's calculation is missing.");
+                return new LambdaNode(scope.bound, required ?? scope.bound.length, argument); // with none written [y], a call gives them all
+            }
+            if (this.#peek().kind !== 'comma') throw this.#unexpected();
+            this.#next();
+            if (scope.names.size === mostParameters) {
+                throw new FormulaSyntaxError(this.#formula, start.position, `a LAMBDA takes at most ${String(mostParameters)} parameters.`);
+            }
+            const name = this.#letName(argument, start, 'LAMBDA parameter');
+            if (optional) required ??= scope.bound.length;
+            else if (required !== undefined) throw new FormulaSyntaxError(this.#formula, start.position, `'${name}' must be given, and stands after a parameter that may be left out.`);
+            const key = ignoreCaseKey(name);
+            if (scope.names.has(key)) throw new FormulaSyntaxError(this.#formula, start.position, `'${name}' is a parameter twice in one LAMBDA.`);
+            scope.names.add(key);
+            scope.bound.push(new LetBinding(name, true));
+        }
+    }
+
+    /** The argument as a `LET` name or a `LAMBDA` parameter's (`what`), or a refusal saying why it cannot be one. */
+    #letName(argument: Node, start: Token, what = 'LET name'): string {
         if (argument.kind !== 'name') {
-            const refusal = argument.kind === 'reference' ? `'${start.text}' reads as a Reference, and cannot be a LET name.`
-                : argument.kind === 'boolean' ? `${toUpperInvariant(start.text)} cannot be a LET name.`
-                    : 'a LET name is expected here.';
+            const refusal = argument.kind === 'reference' ? `'${start.text}' reads as a Reference, and cannot be a ${what}.`
+                : argument.kind === 'boolean' ? `${toUpperInvariant(start.text)} cannot be a ${what}.`
+                    : `a ${what} is expected here.`;
             throw new FormulaSyntaxError(this.#formula, start.position, refusal);
         }
-        const refusal = letNameRefusal(argument.name);
+        const refusal = letNameRefusal(argument.name, what);
         if (refusal !== undefined) throw new FormulaSyntaxError(this.#formula, start.position, refusal);
         // Its own name is no unbound use of one.
         this.#wideNames = this.#wideNames.filter(w => w.name !== argument);
@@ -469,6 +529,8 @@ function neverAReference(argument: Node): boolean {
             return argument.function !== undefined && !argument.function.returnsReference;
         case 'error':
         case 'intersection':
+        case 'invoke':
+        case 'lambda':
         case 'let':
         case 'missing':
         case 'name':
@@ -480,19 +542,24 @@ function neverAReference(argument: Node): boolean {
     }
 }
 
+/** Whether a `(` straight after a node calls it: a `LAMBDA`, what a call or a `LET` gives, or one of those in parentheses (ADR-0845). */
+function canBeCalled(node: Node): boolean {
+    return node.kind === 'lambda' || node.kind === 'invoke' || node.kind === 'let' || (node.kind === 'parentheses' && canBeCalled(node.inner));
+}
+
 /**
- * Why a name cannot be a `LET` name, or `undefined` when it can (ADR-0181): it starts with a letter of any script
+ * Why a name cannot be a `LET` name, nor a `LAMBDA` parameter's, or `undefined` when it can (ADR-0181): it starts with a letter of any script
  * or `_`, goes on with letters, ASCII digits and `_`, and is at most 249 characters.
  */
-function letNameRefusal(name: string): string | undefined {
-    if (name.length > longestLetName) return `a LET name is at most ${String(longestLetName)} characters.`;
+function letNameRefusal(name: string, what: string): string | undefined {
+    if (name.length > longestLetName) return `a ${what} is at most ${String(longestLetName)} characters.`;
     const first = name.charCodeAt(0);
     let valid = isLetter(first) || first === 0x5f;
     for (let i = 1; i < name.length && valid; i++) {
         const c = name.charCodeAt(i);
         valid = isLetter(c) || isAsciiDigit(c) || c === 0x5f;
     }
-    return valid ? undefined : `'${name}' cannot be a LET name: a name begins with a letter or _, and holds only letters, digits and _.`;
+    return valid ? undefined : `'${name}' cannot be a ${what}: a name begins with a letter or _, and holds only letters, digits and _.`;
 }
 
 function pop<T>(stack: T[]): T {

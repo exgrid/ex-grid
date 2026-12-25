@@ -2,13 +2,16 @@ import { CellAddress } from '../cell-address';
 import { parseNumber } from '../constant-parser';
 import type { Culture } from '../culture';
 import { writtenText } from '../number-text';
+import { elementAt } from '../must';
 import { Value, type ErrorValue } from '../value';
 import { approximatelyEqual, finalAdd, power } from './arithmetic';
 import type { CellReader } from './cell-reader';
+import { nthOf } from './draws';
 import { isUndeclaredExcelFunction } from './excel-function-names';
 import { FunctionCall, type ThreeDArgument } from './function-definition';
 import { callCustom } from './functions/custom';
-import type { FunctionNode, LetBinding, LetNode, Node } from './nodes';
+import { namedFunction, type BindingSlot, type Lambda } from './lambda';
+import { FunctionNode, LambdaNode, LetBinding, MissingNode, NameNode, type InvokeNode, type LetNode, type Node } from './nodes';
 import { Operand } from './operand';
 import { compareText } from './text-order';
 import { ValueArray } from './value-array';
@@ -16,10 +19,15 @@ import { ValueArray } from './value-array';
 /** A number, or the Error Value met where one was wanted (C#'s `out ErrorValue? error`). */
 export type NumberOrError = number | ErrorValue;
 
-/** A binding's one Value, once it has been read. */
-interface BindingSlot {
-    value: Operand | undefined;
-}
+/**
+ * How deep calls go inside a `LAMBDA`'s own (ADR-0845): each function, `LET` and `LAMBDA` read inside another. Excel's page
+ * says too deep a recursion fails and gives no depth; deeper than this, one of a function given itself could exhaust the
+ * stack, so the Formula is refused.
+ */
+export const mostLambdaLevels = 256;
+
+/** The most calls of its `LAMBDA`s one Formula makes, past which it is refused rather than run on (ADR-0845): a call for each cell of a whole column. */
+export const mostLambdaCalls = 2 ** 20;
 
 /** A node to compute, or (`operands`) one whose operands are computed and stand on the stack of results. */
 interface Step {
@@ -44,11 +52,23 @@ export class Evaluator {
      */
     #refusal: Value | undefined;
 
-    /** The `LET` bindings in scope while their `LET` is evaluated, each computed when first read (ADR-0181). */
-    readonly #bindings = new Map<LetBinding, BindingSlot>();
+    /**
+     * The `LET` bindings in scope while their `LET` is evaluated, each computed when first read (ADR-0181), and the
+     * parameters of the `LAMBDA` being called: a call's own scope, while it lasts (ADR-0845).
+     */
+    #bindings = new Map<LetBinding, BindingSlot>();
 
     /** The slots of the bindings `#operator` has taken out of scope while their value is computed. */
-    readonly #bindingsOutOfScope = new Map<LetBinding, BindingSlot>();
+    #bindingsOutOfScope = new Map<LetBinding, BindingSlot>();
+
+    /** How many calls of a `LAMBDA` the Formula being evaluated has made (`mostLambdaCalls`). */
+    #lambdaCalls = 0;
+
+    /** Which of them is being computed, from 1; 0 outside every one. A draw in it is its own (`drawInCall`). */
+    #lambdaCall = 0;
+
+    /** How deep the calls go inside it (`mostLambdaLevels`). */
+    #levels = 0;
 
     constructor(cells: CellReader, culture: Culture) {
         this.cells = cells;
@@ -72,13 +92,18 @@ export class Evaluator {
     evaluateResult(node: Node): Operand {
         // A Formula computed on demand while another is evaluated has its own refusal; the outer Formula's is put back after it.
         const outerRefusal = this.#refusal;
+        const [outerCalls, outerCall] = [this.#lambdaCalls, this.#lambdaCall];
         this.#refusal = undefined;
+        this.#lambdaCalls = 0;
+        this.#lambdaCall = 0;
         try {
             const result = this.#result(node);
             const refusal = this.#refusalSoFar();
             return refusal === undefined ? result : Operand.of(refusal);
         } finally {
             this.#refusal = outerRefusal;
+            this.#lambdaCalls = outerCalls;
+            this.#lambdaCall = outerCall;
         }
     }
 
@@ -122,6 +147,8 @@ export class Evaluator {
         }
         const result = this.operand(node);
         if (isMulti(result)) return result;
+        // A LAMBDA in a cell that does not call it, as its page says (ADR-0845).
+        if (result.kind === 'lambda') return Operand.ofError('#CALC!');
         const value = this.scalarOf(result);
         return Operand.of(value === undefined ? Value.fromNumber(0) : value);
     }
@@ -149,6 +176,7 @@ export class Evaluator {
             case 'scalar':
             case 'missing':
             case 'threeD':
+            case 'lambda':
                 return ValueArray.single(this.scalarOf(operand));
             default:
                 throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
@@ -195,9 +223,11 @@ export class Evaluator {
             case 'name':
                 return node.binding === undefined ? this.#leaf(node) : this.#operator(node);
             case 'let':
-                return this.#let(node);
             case 'function':
-                return this.#call(node);
+            case 'invoke':
+                return this.#deeper(node);
+            case 'lambda':
+                return Operand.ofLambda({ node, scope: new Map(this.#bindings) });
             case 'number':
             case 'text':
             case 'boolean':
@@ -210,6 +240,88 @@ export class Evaluator {
             default:
                 return unreachableNode(node);
         }
+    }
+
+    /** A `LET` or a call; inside a `LAMBDA`'s own call one level deeper, and refused past `mostLambdaLevels` (ADR-0845). */
+    #deeper(node: LetNode | FunctionNode | InvokeNode): Operand {
+        if (this.#levels === 0) return this.#within(node);
+        if (this.#levels >= mostLambdaLevels) return this.refuse();
+        this.#levels++;
+        try {
+            return this.#within(node);
+        } finally {
+            this.#levels--;
+        }
+    }
+
+    #within(node: LetNode | FunctionNode | InvokeNode): Operand {
+        return node.kind === 'let' ? this.#let(node) : node.kind === 'function' ? this.#call(node) : this.#invoke(node);
+    }
+
+    /**
+     * A `LAMBDA` called (ADR-0845). Refused, as no page says: what is no `LAMBDA` called, a name of a function Excel has
+     * and ExSheet does not declare, a 3D Reference given, and `()` after one that must be given one.
+     */
+    #invoke(node: InvokeNode): Operand {
+        if (node.callee.kind === 'name' && isUndeclaredExcelFunction(node.callee.name)) return this.refuseName();
+        const callee = this.operand(node.callee).lambda;
+        if (callee === undefined) return this.refuse();
+        if (node.arguments.length === 0 && callee.node.required === 1) return this.refuse();
+        const args = node.arguments.map(argument => this.operand(argument));
+        return args.some(argument => argument.kind === 'threeD') ? this.refuse() : this.apply(callee, args);
+    }
+
+    /**
+     * What `lambda` answers for the arguments, a parameter left out left empty: more of them than its parameters, or
+     * fewer than it asks for, is `#VALUE!`, as its page says. Its calculation reads the names in scope where the `LAMBDA` stands, and its parameters. Once the Formula
+     * is refused no call is made: nothing it could answer would show.
+     */
+    apply(lambda: Lambda, args: readonly Operand[]): Operand {
+        const { parameters, required, calculation } = lambda.node;
+        if (args.length < required || args.length > parameters.length) return Operand.ofError('#VALUE!');
+        if (this.#refusal?.error === '#VALUE!') return Operand.of(this.#refusal);
+        if (++this.#lambdaCalls > mostLambdaCalls || this.#levels >= mostLambdaLevels) return this.refuse();
+        const outer = { bindings: this.#bindings, outOfScope: this.#bindingsOutOfScope, call: this.#lambdaCall };
+        this.#bindings = new Map(lambda.scope);
+        parameters.forEach((parameter, i) => this.#bindings.set(parameter, { value: i < args.length ? elementAt(args, i) : Operand.missing }));
+        this.#bindingsOutOfScope = new Map();
+        this.#lambdaCall = this.#lambdaCalls;
+        this.#levels++;
+        try {
+            return this.operand(calculation);
+        } finally {
+            this.#levels--;
+            this.#bindings = outer.bindings;
+            this.#bindingsOutOfScope = outer.outOfScope;
+            this.#lambdaCall = outer.call;
+        }
+    }
+
+    /**
+     * An argument that asks for a function of `count` arguments (ADR-0845): a `LAMBDA`, of any count, or the name of one
+     * of those `namedFunction` finds, which is the `LAMBDA` that calls it. Anything else is refused, one left empty included.
+     */
+    functionOf(argument: Node, count: number): Lambda | Operand {
+        if (argument.kind === 'name' && argument.binding === undefined) {
+            const definition = namedFunction(argument.name);
+            if (definition === undefined) return this.refuse();
+            if (count < definition.minimumArguments || count > definition.maximumArguments) return Operand.ofError('#VALUE!');
+            const parameters = Array.from({ length: count }, (_, i) => new LetBinding(`_${String(i)}`, true));
+            const call = new FunctionNode(definition.name, parameters.map(p => new NameNode(p.name, argument.position, p)), definition);
+            return { node: new LambdaNode(parameters, count, call), scope: new Map() };
+        }
+        const { lambda } = this.operand(argument);
+        return lambda === undefined ? this.refuse() : lambda;
+    }
+
+    /** Whether an argument is left empty where it is read, a `LAMBDA`'s parameter as its call left it (`MissingNode.isEmpty`). */
+    isLeftEmpty(argument: Node): boolean {
+        return MissingNode.isEmpty(argument, parameter => this.#bindings.get(parameter)?.value?.kind === 'missing');
+    }
+
+    /** A draw as a call of a `LAMBDA` reads it: each call draws its own, the next after the last's (ADR-0845). */
+    drawInCall(draw: bigint): bigint {
+        return this.#lambdaCall === 0 ? draw : nthOf(draw, this.#lambdaCall);
     }
 
     /** A call: the application's code for a Custom Function (ADR-0843), `#NAME?` for any other name outside the declared set, refused where Excel has the function and ExSheet does not. */
@@ -253,6 +365,8 @@ export class Evaluator {
             case 'intersection':
                 return this.#namesLinkedTable(node) ? this.refuseName() : Operand.ofError('#NAME?');
             case 'let':
+            case 'lambda':
+            case 'invoke':
             case 'function':
             case 'parentheses':
             case 'unary':
@@ -296,6 +410,9 @@ export class Evaluator {
                 return Value.fromError(operand.handedOn ? '#VALUE!' : '#REF!');
             case 'missing':
                 return undefined;
+            case 'lambda':
+                // No page says what a LAMBDA read as a Value is (ADR-0845).
+                return this.refused();
             default:
                 throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
         }
@@ -325,6 +442,7 @@ export class Evaluator {
                 return;
             case 'scalar':
             case 'missing':
+            case 'lambda':
                 throw new RangeError('Not a range.');
             default:
                 throw new Error(`Internal: ${String(range.kind)} is no kind of operand.`);
@@ -448,6 +566,8 @@ export class Evaluator {
             case 'reference':
             case 'structuredReference':
             case 'let':
+            case 'lambda':
+            case 'invoke':
             case 'intersection':
             case 'function':
                 done.push(this.operand(node));
@@ -494,6 +614,8 @@ export class Evaluator {
             case 'error':
             case 'function':
             case 'intersection':
+            case 'invoke':
+            case 'lambda':
             case 'let':
             case 'missing':
             case 'number':
@@ -594,6 +716,7 @@ export function isMulti(operand: Operand): boolean {
         case 'scalar':
         case 'missing':
         case 'threeD':
+        case 'lambda':
             return false;
         default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
     }

@@ -36,8 +36,8 @@ internal enum WrittenFormulaProblem
     MissingSheet,
 
     /// <summary>
-    /// A name a <c>LET</c> binds or a <c>LAMBDA</c> takes is called, and the engine declares no function of that name: the
-    /// engine reads the call as one of an unknown function (<c>#NAME?</c>), and Excel calls what the name is bound to.
+    /// A name a <c>LET</c> binds is called inside its own value, before it is bound: how Excel stores such a call has not
+    /// been seen.
     /// </summary>
     BoundCall,
 
@@ -55,7 +55,8 @@ internal enum WrittenFormulaProblem
 /// A Formula as ExSheet holds it, in the engine's invariant syntax (ADR-0047), written as an <c>.xlsx</c> stores it
 /// (ADR-0330 §4), the reverse of <see cref="StoredFormula"/>: <c>_xlfn.</c> put back before each function newer than Excel
 /// 2007, <c>_xlfn._xlws.</c> before <c>FILTER</c> and <c>SORT</c>, <c>_xlpm.</c> before each name a <c>LET</c> binds or a
-/// <c>LAMBDA</c> takes, and the Spill Range reference <c>A1#</c> written <c>_xlfn.ANCHORARRAY(A1)</c>. Without its prefix,
+/// <c>LAMBDA</c> takes, <c>_xlop.</c> before a parameter written <c>[y]</c>, <c>_xleta.</c> before a function named where a
+/// <c>LAMBDA</c> is asked for (ADR-0845), and the Spill Range reference <c>A1#</c> written <c>_xlfn.ANCHORARRAY(A1)</c>. Without its prefix,
 /// Excel reads a newer function as a name it does not know, and shows <c>#NAME?</c>. Text in quotes, a Sheet's name, a
 /// Reference and a number are never touched. A structured reference to a Linked Table, which is written as an Excel Table of
 /// its name (ADR-0330 §6), is written as the engine stores it, which is Excel's own form: single brackets whatever the
@@ -115,6 +116,7 @@ internal static partial class WrittenFormula
         Close,
         Comma,
         Operator,
+        OptionalName,
         StructuredReference,
     }
 
@@ -134,6 +136,9 @@ internal static partial class WrittenFormula
 
         /// <summary>A name a <c>LET</c> binds or a <c>LAMBDA</c> takes, or a use of one where it is bound.</summary>
         public bool Bound { get; set; }
+
+        /// <summary>A function's name that stands for the function, where a <c>LAMBDA</c> is asked for (ADR-0845).</summary>
+        public bool Function { get; set; }
     }
 
     /// <summary>The Formula's text as the file stores it, without its <c>=</c>, or the problem that refuses it.</summary>
@@ -156,7 +161,7 @@ internal static partial class WrittenFormula
         }
         problem = Bind(tokens);
         if (problem != WrittenFormulaProblem.None) return formula[1..];
-        if (columnsOf is not null && tokens.Any(t => t is { Kind: Kind.Name, Called: false, Bound: false } && columnsOf(t.Text) is not null))
+        if (columnsOf is not null && tokens.Any(t => t is { Kind: Kind.Name, Called: false, Bound: false, Function: false } && columnsOf(t.Text) is not null))
         {
             problem = WrittenFormulaProblem.TableName;
             return formula[1..];
@@ -181,6 +186,12 @@ internal static partial class WrittenFormula
                     break;
                 case { Kind: Kind.Name, Bound: true }:
                     text.Append("_xlpm.").Append(token.Text);
+                    break;
+                case { Kind: Kind.Name, Function: true }:
+                    text.Append("_xleta.").Append(token.Text);
+                    break;
+                case { Kind: Kind.OptionalName }:
+                    text.Append("_xlop.").Append(token.Text);
                     break;
                 case { Kind: Kind.Name, Called: true } when Newer.Contains(token.Text):
                     text.Append(WorksheetOnly.Contains(token.Text) ? "_xlfn._xlws." : "_xlfn.").Append(token.Text);
@@ -247,6 +258,13 @@ internal static partial class WrittenFormula
             {
                 tokens.Add(new Token(c == '(' ? Kind.Open : c == ')' ? Kind.Close : Kind.Comma, c.ToString()));
                 i++;
+                continue;
+            }
+            if (c == '[' && NamePattern().Match(formula, i + 1) is { Success: true } optional
+                && i + 1 + optional.Length < formula.Length && formula[i + 1 + optional.Length] == ']')
+            {
+                tokens.Add(new Token(Kind.OptionalName, optional.Value));
+                i += optional.Length + 2;
                 continue;
             }
             if (QualifiedRefError().Match(formula, i) is { Success: true } qualifiedError)
@@ -415,12 +433,12 @@ internal static partial class WrittenFormula
 
     /// <summary>
     /// Marks every name a <c>LET</c> binds or a <c>LAMBDA</c> takes, and each use of one where it is bound; or the problem
-    /// that refuses the Formula: calls nested or argued beyond Excel's limits, or a bound name called.
+    /// that refuses the Formula: calls nested or argued beyond Excel's limits, or a name called before it is bound.
     /// </summary>
     private static WrittenFormulaProblem Bind(List<Token> tokens)
     {
-        // Each binding: the name, and the tokens it is bound over.
-        var bindings = new List<(string Name, int First, int Last)>();
+        // Each binding: the name, the tokens it is bound over, and the first from which a call of it is one of what it is bound to.
+        var bindings = new List<(string Name, int First, int Last, int Called)>();
         var frames = new Stack<Frame>();
         frames.Push(new Frame(null));
         var calls = 0;
@@ -454,30 +472,45 @@ internal static partial class WrittenFormula
         }
         for (var i = 0; i < tokens.Count; i++)
         {
-            if (tokens[i] is not { Kind: Kind.Name } name
-                || !bindings.Any(b => b.First <= i && i <= b.Last && string.Equals(b.Name, name.Text, StringComparison.OrdinalIgnoreCase)))
-                continue;
-            // A call is of a function wherever the engine declares one of its name, bound or not, as the engine's parser
-            // takes it; a bound name called otherwise is a call the engine and Excel read differently.
-            if (!name.Called)
-                name.Bound = true;
-            else if (DeclaredFunction.Find(name.Text) is null)
-                return WrittenFormulaProblem.BoundCall;
+            if (tokens[i] is not { Kind: Kind.Name } name) continue;
+            var over = bindings.FindAll(b => b.First <= i && i <= b.Last && string.Equals(b.Name, name.Text, StringComparison.OrdinalIgnoreCase));
+            // A call is of a function wherever the engine declares one of its name, bound or not, as the engine's parser takes it.
+            if (over.Count == 0 || (name.Called && DeclaredFunction.Find(name.Text) is not null)) continue;
+            if (name.Called && !over.Exists(b => b.Called <= i)) return WrittenFormulaProblem.BoundCall;
+            name.Bound = true;
         }
         return WrittenFormulaProblem.None;
     }
 
-    /// <summary>What a closed <c>LET</c> or <c>LAMBDA</c> call binds: a <c>LET</c>'s names over what follows each in the call, and a <c>LAMBDA</c>'s parameters over its last argument.</summary>
-    private static void Binds(Frame frame, List<Token> tokens, int close, List<(string Name, int First, int Last)> bindings)
+    /// <summary>Where a <c>LAMBDA</c> is asked for, by function, from 0; -1 is the last argument (ADR-0845).</summary>
+    private static readonly Dictionary<string, int> LambdaPlaces = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["BYROW"] = 1, ["BYCOL"] = 1, ["REDUCE"] = 2, ["SCAN"] = 2, ["MAKEARRAY"] = 2, ["MAP"] = -1,
+    };
+
+    /// <summary>The functions the engine takes by name there, as Excel does.</summary>
+    private static readonly HashSet<string> NamedFunctions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "SUM", "PERCENTOF", "AVERAGE", "MEDIAN", "COUNT", "COUNTA", "MAX", "MIN", "PRODUCT", "ARRAYTOTEXT", "CONCAT",
+        "STDEV.S", "STDEV.P", "VAR.S", "VAR.P", "MODE.SNGL",
+    };
+
+    /// <summary>What a closed <c>LET</c> or <c>LAMBDA</c> call binds: a <c>LET</c>'s names over what follows each in the call, and a <c>LAMBDA</c>'s parameters over its last argument. A function named where a <c>LAMBDA</c> is asked for is marked as one.</summary>
+    private static void Binds(Frame frame, List<Token> tokens, int close, List<(string Name, int First, int Last, int Called)> bindings)
     {
         if (frame.Function is not { } function) return;
         var arguments = frame.Arguments;
+        if (LambdaPlaces.TryGetValue(function.Text, out var place) && (place < 0 ? arguments[^1] : arguments.ElementAtOrDefault(place)) is [var asked]
+            && tokens[asked] is { Kind: Kind.Name, Called: false } named && NamedFunctions.Contains(named.Text))
+        {
+            named.Function = true;
+        }
         if (function.Text.Equals("LET", StringComparison.OrdinalIgnoreCase))
         {
             for (var k = 0; k + 1 < arguments.Count; k += 2)
             {
                 if (arguments[k] is [var at] && tokens[at] is { Kind: Kind.Name, Called: false } name)
-                    bindings.Add((name.Text, at, close));
+                    bindings.Add((name.Text, at, close, arguments[k + 2] is [var next, ..] ? next : close));
             }
         }
         else if (function.Text.Equals("LAMBDA", StringComparison.OrdinalIgnoreCase) && arguments.Count > 0 && arguments[^1].Count > 0)
@@ -485,10 +518,10 @@ internal static partial class WrittenFormula
             var body = arguments[^1];
             for (var k = 0; k + 1 < arguments.Count; k++)
             {
-                if (arguments[k] is [var at] && tokens[at] is { Kind: Kind.Name, Called: false } name)
+                if (arguments[k] is [var at] && tokens[at] is { Kind: Kind.Name or Kind.OptionalName, Called: false } name)
                 {
-                    bindings.Add((name.Text, at, at));
-                    bindings.Add((name.Text, body[0], body[^1]));
+                    bindings.Add((name.Text, at, at, at));
+                    bindings.Add((name.Text, body[0], body[^1], body[0]));
                 }
             }
         }
@@ -503,7 +536,7 @@ internal static partial class WrittenFormula
     private static bool SameUnbound(List<Token> tokens, IReadOnlyList<string> engine)
     {
         var unbound = tokens
-            .Where(t => t is { Kind: Kind.Name, Called: false, Bound: false } && !IsBoolean(t.Text) && t.Text.All(char.IsAscii))
+            .Where(t => t is { Kind: Kind.Name, Called: false, Bound: false, Function: false } && !IsBoolean(t.Text) && t.Text.All(char.IsAscii))
             .Select(t => t.Text)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return unbound.SetEquals(engine);

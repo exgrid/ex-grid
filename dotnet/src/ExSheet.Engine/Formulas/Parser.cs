@@ -14,7 +14,8 @@ namespace ExSheet.Engine.Formulas;
 /// argument Excel takes only as a Reference something that can never be one
 /// (<see cref="FunctionDefinition.ReferenceOnly"/>). An intersection with a name in it is read, as
 /// Excel reads <c>- item one</c> typed as the Formula <c>=- item one</c> (ADR-0047, second run):
-/// ExSheet defines no names, so it is <c>#NAME?</c> whatever the other side is.
+/// ExSheet defines no names, so it is <c>#NAME?</c> whatever the other side is. A <c>(</c> straight
+/// after a <c>LAMBDA</c>, or after a name bound where no declared function has that name, calls it (ADR-0845).
 /// </summary>
 internal sealed partial class Parser
 {
@@ -22,7 +23,7 @@ internal sealed partial class Parser
     private readonly List<Token> _tokens;
     private int _at;
 
-    /// <summary>The <c>LET</c>s being read, the innermost on top: the scopes a name is resolved in (ADR-0181).</summary>
+    /// <summary>The <c>LET</c>s and <c>LAMBDA</c>s being read, the innermost on top: the scopes a name is resolved in (ADR-0181).</summary>
     private readonly Stack<LetScope> _lets = new();
 
     /// <summary>
@@ -213,7 +214,22 @@ internal sealed partial class Parser
         return !token.Text.Equals("TRUE", StringComparison.OrdinalIgnoreCase) && !token.Text.Equals("FALSE", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>A primary, and every call written straight after it: <c>LAMBDA(x,x+1)(2)</c> (ADR-0845).</summary>
     private Node ParsePrimary()
+    {
+        var node = ParseOperand();
+        while (Peek is { Kind: TokenKind.LeftParenthesis, AfterSpace: false } && CanBeCalled(node))
+        {
+            var at = Peek;
+            EnterFunction(at);
+            node = Bounded(new InvokeNode(node, ArgumentList()), at);
+            _functions--;
+            _nesting--;
+        }
+        return node;
+    }
+
+    private Node ParseOperand()
     {
         var token = Peek;
         switch (token.Kind)
@@ -254,11 +270,15 @@ internal sealed partial class Parser
 
     private Node ParseCall(Token name)
     {
-        // A function's name is ASCII: one of another script is refused as it was before LET (ADR-0181).
-        if (Lexer.FirstWide(name.Text) is var wide and >= 0) throw NotSyntax(name.Position + wide);
         var function = FunctionLibrary.Find(name.Text);
+        var binding = function is null ? Resolve(name.Text) : null;
+        // A function's name is ASCII: one of another script is refused as it was before LET (ADR-0181), unless it is bound.
+        if (binding is null && Lexer.FirstWide(name.Text) is var wide and >= 0) throw NotSyntax(name.Position + wide);
         EnterFunction(name);
-        Node call = function?.Name == "LET" ? ParseLet(name) : ParseCall(name, function);
+        Node call = binding is not null ? new InvokeNode(new NameNode(name.Text, name.Position, binding), ArgumentList())
+            : function?.Name == "LET" ? ParseLet(name)
+            : function?.Name == "LAMBDA" ? ParseLambda(name)
+            : ParseCall(name, function);
         _functions--;
         _nesting--;
         return Bounded(call, name);
@@ -299,33 +319,29 @@ internal sealed partial class Parser
         new(_formula, position,
             $"the Formula is nested more than {MostNesting} levels deep (parentheses, signs, functions, and operators within operators); ExSheet cannot compute one so deep.") { IsBeyondLimit = true };
 
-    private FunctionNode ParseCall(Token name, FunctionDefinition? function)
+    /// <summary>The arguments of a call, from its <c>(</c> to its <c>)</c>: none for <c>()</c>.</summary>
+    private List<Node> ArgumentList()
     {
         Next(); // (
         var arguments = new List<Node>();
         if (Peek.Kind == TokenKind.RightParenthesis)
         {
             Next();
+            return arguments;
         }
-        else
+        while (true)
         {
-            while (true)
-            {
-                arguments.Add(Peek.Kind is TokenKind.Comma or TokenKind.RightParenthesis ? MissingNode.Instance : ParseComparison());
-                if (Peek.Kind == TokenKind.Comma)
-                {
-                    Next();
-                    continue;
-                }
-                if (Peek.Kind == TokenKind.RightParenthesis)
-                {
-                    Next();
-                    break;
-                }
-                throw Unexpected();
-            }
+            arguments.Add(ArgumentOrMissing());
+            if (Peek.Kind is not (TokenKind.Comma or TokenKind.RightParenthesis)) throw Unexpected();
+            if (Next().Kind == TokenKind.RightParenthesis) return arguments;
         }
+    }
 
+    private Node ArgumentOrMissing() => Peek.Kind is TokenKind.Comma or TokenKind.RightParenthesis ? MissingNode.Instance : ParseComparison();
+
+    private FunctionNode ParseCall(Token name, FunctionDefinition? function)
+    {
+        var arguments = ArgumentList();
         if (function is null) return new FunctionNode(name.Text, arguments, null);
         // Excel refuses a call with too few or too many arguments when the Formula is entered.
         if (arguments.Count < function.MinimumArguments)
