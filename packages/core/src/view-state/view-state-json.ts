@@ -7,6 +7,7 @@ import { JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonM
 import type { JsonObject, JsonValue } from '@ex-grid/data';
 import { filterOperatorsFor, searchWords } from '../query/filter';
 import type { FilterClause, FilterCombinator, FilterOperator, FilterSpec, GridFilter, GridSearch } from '../query/filter';
+import type { FilterPeriod } from '../query/filter-periods';
 import type { QueryColumn } from '../query/columns';
 import type { SortDirection, SortSpec } from '../query/sort';
 import type { GridQuery } from '../source/fetching-source';
@@ -23,10 +24,10 @@ import {
 
 /** The version a document is written as while it holds nothing a later version added (ADR-0207). */
 const version = 1;
-/** The version of a document whose filter holds a Search (ADR-0852), which a release that knows only version 1 then
+/** The version of a document whose filter holds a Search (ADR-0852) or a period (ADR-0854), which a release that knows only version 1 then
  * refuses by its version rather than read without it. */
-const searchVersion = 2;
-const versionsRead = `this reader reads versions ${version} and ${searchVersion}`;
+const laterVersion = 2;
+const versionsRead = `this reader reads versions ${version} and ${laterVersion}`;
 
 /**
  * A View State's or a Query's JSON refused by the reader: text that is not JSON, a document not in the form of
@@ -64,6 +65,13 @@ const operatorNames: Readonly<Record<FilterOperator, string>> = Object.freeze({
 });
 const directionNames: Readonly<Record<SortDirection, string>> = Object.freeze({ ascending: 'Ascending', descending: 'Descending' });
 const combinatorNames: Readonly<Record<FilterCombinator, string>> = Object.freeze({ and: 'And', or: 'Or' });
+
+const periodNames: Readonly<Record<FilterPeriod, string>> = Object.freeze({
+    today: 'Today', yesterday: 'Yesterday', tomorrow: 'Tomorrow', thisWeek: 'ThisWeek', lastWeek: 'LastWeek', nextWeek: 'NextWeek',
+    thisMonth: 'ThisMonth', lastMonth: 'LastMonth', nextMonth: 'NextMonth', thisQuarter: 'ThisQuarter', lastQuarter: 'LastQuarter', nextQuarter: 'NextQuarter',
+    thisYear: 'ThisYear', lastYear: 'LastYear', nextYear: 'NextYear', yearToDate: 'YearToDate', last7Days: 'Last7Days', last30Days: 'Last30Days',
+    last90Days: 'Last90Days', last6Months: 'Last6Months', last12Months: 'Last12Months', last24Months: 'Last24Months',
+});
 
 /** The member of `names` whose name is `name`, or `undefined`. */
 function named<T extends string>(names: Readonly<Record<T, string>>, name: string): T | undefined {
@@ -119,7 +127,7 @@ export function writeGridQueryJson(query: GridQuery): string {
 }
 
 function documentText(members: readonly (readonly [string, string])[], filter: WrittenFilter | undefined): string {
-    return jsonObject([['version', String(filter === undefined || !filter.searches ? version : searchVersion)], ...members, ...(filter === undefined ? [] : [['filter', filter.text] as const])]);
+    return jsonObject([['version', String(filter === undefined || !filter.later ? version : laterVersion)], ...members, ...(filter === undefined ? [] : [['filter', filter.text] as const])]);
 }
 
 function writeSorts(sorts: readonly SortSpec[]): string {
@@ -136,7 +144,7 @@ function writeSorts(sorts: readonly SortSpec[]): string {
 /** A filter's text, and whether it holds what version 2 added. */
 interface WrittenFilter {
     readonly text: string;
-    readonly searches: boolean;
+    readonly later: boolean;
 }
 
 function writeFilter(filter: GridFilter | null | undefined): WrittenFilter | undefined {
@@ -159,11 +167,23 @@ function writeFilter(filter: GridFilter | null | undefined): WrittenFilter | und
         const combinatorName = nameOf(combinatorNames, combinator);
         if (combinatorName === undefined) throw new TypeError(`${capital(on)}: ${shown(combinator)} is not a FilterCombinator this version names.`);
         const clauseTexts = spec.clauses.map((clause: FilterClause | null | undefined, i) => writeClause(clause, `${on}, clause ${i + 1}`));
-        return [name, jsonObject([['combinator', jsonString(combinatorName)], ['clauses', jsonArray(clauseTexts)]])];
+        const members: [string, string][] = [['combinator', jsonString(combinatorName)], ['clauses', jsonArray(clauseTexts)]];
+        const period = presentPeriod(spec);
+        if (period !== undefined) {
+            const periodName = nameOf(periodNames, period);
+            if (periodName === undefined) throw new TypeError(`${capital(on)}: ${shown(period)} is not a FilterPeriod this version names.`);
+            members.push(['period', jsonString(periodName)]);
+        }
+        return [name, jsonObject(members)];
     });
     const { search } = filter;
-    if (search === undefined) return { text: jsonObject([['columns', jsonObject(written)]]), searches: false };
-    return { text: jsonObject([['columns', jsonObject(written)], ['search', writeSearch(search)]]), searches: true };
+    if (search === undefined) return { text: jsonObject([['columns', jsonObject(written)]]), later: Object.values(filter.columns).some(spec => presentPeriod(spec) !== undefined) };
+    return { text: jsonObject([['columns', jsonObject(written)], ['search', writeSearch(search)]]), later: true };
+}
+
+function presentPeriod(spec: FilterSpec): unknown {
+    const period: unknown = spec.period;
+    return period === null ? undefined : period;
 }
 
 function writeSearch(search: GridSearch): string {
@@ -325,12 +345,10 @@ const objectShape = (...members: MemberShape[]): Shape => ({ kind: 'object', mem
 
 const operandShape = objectShape(required('type', textShape), required('value', textShape), optional('kind', textShape));
 const clauseShape = objectShape(required('operator', textShape), optional('value', operandShape), optional('values', { kind: 'array', item: operandShape }));
-const filterColumns = required('columns', {
-    kind: 'dictionary',
-    entry: objectShape(required('combinator', textShape), required('clauses', { kind: 'array', item: clauseShape })),
-});
+const specShape = [required('combinator', textShape), required('clauses', { kind: 'array', item: clauseShape })] as const;
+const filterColumns = (...later: readonly MemberShape[]): MemberShape => required('columns', { kind: 'dictionary', entry: objectShape(...specShape, ...later) });
 const searchShape = objectShape(required('text', textShape), required('columns', { kind: 'array', item: textShape }));
-const filterShape = (read: number): Shape => (read === version ? objectShape(filterColumns) : objectShape(filterColumns, optional('search', searchShape)));
+const filterShape = (read: number): Shape => (read === version ? objectShape(filterColumns()) : objectShape(filterColumns(optional('period', textShape)), optional('search', searchShape)));
 const sortsShape: Shape = { kind: 'array', item: objectShape(required('column', textShape), required('direction', textShape)) };
 const viewStateShape = (read: number): Shape => objectShape(
     required('version', { kind: 'int' }),
@@ -443,7 +461,7 @@ function parse(json: string, what: string, shapeOf: (read: number) => Shape): Js
     const written = jsonMember(root, 'version');
     if (!(written instanceof JsonNumber)) throw refused(`${what} names its version as a number; ${versionsRead} (ADR-0207).`);
     const read = written.int32;
-    if (read !== version && read !== searchVersion) throw refused(`${what} of version ${written.raw} cannot be read; ${versionsRead} (ADR-0207).`);
+    if (read !== version && read !== laterVersion) throw refused(`${what} of version ${written.raw} cannot be read; ${versionsRead} (ADR-0207).`);
     checkShape(root, shapeOf(read), '$', 'the document', { what, version: read });
     return root;
 }
@@ -689,8 +707,13 @@ function readFilter(filter: JsonValue | undefined, known: ReadonlySet<string> | 
         const name = textOf(spec, 'combinator');
         const combinator = named(combinatorNames, name);
         if (combinator === undefined) throw refused(`${capital(where)}: '${name}' is not a combinator; a combinator is And or Or (ADR-0009, ADR-0207).`);
+        const periodText = presentOf(spec, 'period');
+        const period = periodText === undefined ? undefined : named(periodNames, textOf(spec, 'period'));
+        if (periodText !== undefined && period === undefined) {
+            throw refused(`${capital(where)}: '${textOf(spec, 'period')}' is not a period; a period is ${listed(Object.values(periodNames))} (ADR-0854).`);
+        }
         // Defined rather than assigned: a column named __proto__ is a column like any other.
-        Object.defineProperty(read, column, { value: Object.freeze({ clauses: Object.freeze(clauses), combinator }), enumerable: true });
+        Object.defineProperty(read, column, { value: Object.freeze({ clauses: Object.freeze(clauses), combinator, ...(period === undefined ? {} : { period }) }), enumerable: true });
     }
     readColumnOrder.set(read, order);
     const search = presentOf(objectOf(filter), 'search');

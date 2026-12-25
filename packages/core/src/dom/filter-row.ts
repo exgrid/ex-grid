@@ -287,7 +287,7 @@ export class FilterRow {
         if (column === undefined) return;
         this.#mark(field, undefined);
         const text = filterTextOf(spec, column);
-        const summary = spec === undefined ? '' : filterSummaryOf(spec, column, this.#words, textOf);
+        const summary = spec === undefined ? '' : filterSummaryOf(spec, column, textOf);
         if ('options' in control) {
             const choices = [['', ''], ['true', textOf(true)], ['false', textOf(false)]];
             const chosen = text === undefined ? summaryValue : text;

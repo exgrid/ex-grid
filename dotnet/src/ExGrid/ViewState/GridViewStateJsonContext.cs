@@ -75,6 +75,7 @@ internal sealed class FilterSpecDocument
 {
     public required string Combinator { get; init; }
     public required List<ClauseDocument> Clauses { get; init; }
+    public string? Period { get; init; }
 }
 
 /// <summary>One condition: its operator, and the operand or the operands it takes; a null among the

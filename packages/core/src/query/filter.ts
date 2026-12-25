@@ -1,4 +1,5 @@
 import type { ColumnType } from './columns';
+import type { FilterPeriod } from './filter-periods';
 
 // The Filter a Consumer applies (ADR-0009, ADR-0023): per column, clauses joined by And or Or, and the
 // columns joined by And. The grid builds it and hands it over; it never runs it (spine rule 3), except in
@@ -31,6 +32,9 @@ export interface FilterSpec {
     readonly clauses: readonly FilterClause[];
     /** How they combine; And unless given. */
     readonly combinator?: FilterCombinator;
+    /** The period the clauses are the bounds of (ADR-0854), on a Date column: "this month", say. A source evaluates the
+     * clauses alone; the grid shows the name, and writes the clauses again as the day turns. */
+    readonly period?: FilterPeriod;
 }
 
 /** A text looked for over a row's cells (ADR-0852): the words of `text`, parted by white space, each of which some

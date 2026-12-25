@@ -9,7 +9,7 @@ import {
     Button, Checkbox, CircularProgress, FormControlLabel, ListItemButton, NativeSelect, Radio, RadioGroup, TextField, Typography,
 } from '@mui/material';
 import {
-    filterPanelLabelIds, findPanelLabelIds, operatorLabelId, summaryLabelIds, type FilterOperator, type FilterPanelCondition,
+    filterPanelLabelIds, findPanelLabelIds, operatorLabelId, periodLabelId, summaryLabelIds, type FilterOperator, type FilterPanelCondition, type FilterPanelConditions,
     type GridCellEditorSlotContext, type GridCellMessageSlotContext, type GridEditorCompletionSlotContext, type GridFilterPanelSlotContext,
     type GridFindPanelSlotContext, type GridFormulaBarTextSlotContext, type GridLoadingIndicatorSlotContext, type GridMenuSlotContext, type GridNameBoxSlotContext,
     type GridSelectionSummarySlotContext,
@@ -47,6 +47,8 @@ function labelled(key: string, label: string, control: ReactElement, size: MuiEx
 /** One condition of the condition form: its operator, and its value where the operator takes one. */
 function conditionControls(context: GridFilterPanelSlotContext, condition: FilterPanelCondition | undefined, allowed: readonly FilterOperator[],
     second: boolean, size: MuiExGridSize['size'], handles: FilterPanelHandles): ReactElement[] {
+    // A Date column's first control is the choice of its period (ADR-0854).
+    const dated = context.columnType === 'date';
     const choices = allowed.map(operator => createElement('option', { key: operator, value: operator }, context.label(operatorLabelId(operator))));
     const operator = createElement(NativeSelect, {
         key: second ? 'second-operator' : 'operator', size,
@@ -57,7 +59,7 @@ function conditionControls(context: GridFilterPanelSlotContext, condition: Filte
             else if (second) context.setSecond(operatorOf(value, allowed));
             else context.setOperator(operatorOf(value, allowed));
         },
-        ...(second ? {} : { inputRef: handles.first }),
+        ...(second || dated ? {} : { inputRef: handles.first }),
     }, ...(second ? [createElement('option', { key: '', value: '' }, context.label(filterPanelLabelIds.none)), ...choices] : choices));
     if (condition === undefined || !condition.takesOperand) return [operator];
     const operand = createElement(TextField, {
@@ -68,6 +70,22 @@ function conditionControls(context: GridFilterPanelSlotContext, condition: Filte
         ...(second ? {} : { inputRef: handles.search }),
     });
     return [operator, operand];
+}
+
+/** The choice of a period (ADR-0854), "(none)" first: the whole condition while one is chosen. */
+function periodControl(context: GridFilterPanelSlotContext, view: FilterPanelConditions, size: MuiExGridSize['size'], handles: FilterPanelHandles): ReactElement {
+    const none = { value: '', label: `${context.label(filterPanelLabelIds.period)}: ${context.label(filterPanelLabelIds.none)}` };
+    const choose = (value: string): void => {
+        const period = view.periods.find(each => each === value);
+        if (period === undefined && value !== '') throw new RangeError(`'${value}' is not a period this column's filter offers.`);
+        context.setPeriod(period);
+    };
+    return createElement(NativeSelect, {
+        key: 'period', size, inputProps: { 'aria-label': context.label(filterPanelLabelIds.period) }, inputRef: handles.first,
+        value: view.period === undefined ? '' : view.period,
+        onChange: event => { choose(event.target.value); },
+    }, createElement('option', { key: '', value: '' }, none.label),
+    ...view.periods.map(period => createElement('option', { key: period, value: period }, context.label(periodLabelId(period)))));
 }
 
 /** The operator an option names: one the core offered, never one a changed option claims (ADR-0009, FN-18). */
@@ -110,7 +128,8 @@ function MuiFilterPanel({ context }: { readonly context: GridFilterPanelSlotCont
                     size, checked: each.checked, onChange: event => { context.setChecked(each.value, event.target.checked); },
                 }), size))),
         ]
-        : [
+        : view.period !== undefined ? [periodControl(context, view, size, handles)] : [
+            ...(view.periods.length === 0 ? [] : [periodControl(context, view, size, handles)]),
             ...conditionControls(context, view.first, view.allowed, false, size, handles),
             createElement(RadioGroup, {
                 key: 'join', row: true, value: view.combinator,

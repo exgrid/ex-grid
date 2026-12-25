@@ -493,6 +493,11 @@ The grid renders the filter UI and never evaluates a filter.
 | **FL-28** | MUST | A text that reads as no condition is marked with its reason, said on Enter, asks nothing, and gives way to the condition in force as the field is left (ADR-0853) | Layer 2 | `aria-invalid`, the live region, the Filter unchanged |
 | **FL-29** | MUST | A condition set in the menu or by the Consumer shows in the field; one no line can say opens the column's menu on a press and goes on Delete; a boolean's field is a choice (ADR-0853) | Layer 2 | the field's text and state after each |
 | **FL-30** | MUST | Tab goes from field to field, revealing the column, then to the grid; Escape takes back what waits, then leaves; the field that holds the keyboard stays while its column is scrolled away (ADR-0853) | Layer 2; layer 3 for the reveal | the active element after each |
+| **FL-31** | MUST | Each of the 22 periods is the days ADR-0854 says on a given day, its bounds written as the column's date type, an instant's at the browser's offset, and its week the culture's | Layer 1, shared with C# | the first day, and the day after the last |
+| **FL-32** | MUST | A Filter whose period's bounds are another day's is asked for again with today's, however it was set and each time it is (ADR-0854) | Layer 2 | the clauses the source holds, and the row count |
+| **FL-33** | MUST | The bounds follow the day as it turns while the grid is on screen, and a grid taken away asks nothing (ADR-0854) | Layer 2, the clock handed in | the clauses after midnight |
+| **FL-34** | MUST | The panel of a Date column offers the periods first, "(none)" chosen; one chosen is the whole condition, reopens as chosen, and gives way to its bounds as conditions; under every Chrome (ADR-0854) | Layer 2; layer 3 for MudBlazor's, whose choice crosses to .NET | the controls drawn, and the Filter |
+| **FL-35** | MUST | A period's name typed in the Filter Row, in the grid's words and any case, is the period, and the field shows the name (ADR-0854) | Layer 2 | the field's text, and the Filter |
 
 ---
 

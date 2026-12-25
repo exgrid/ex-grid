@@ -27,4 +27,9 @@ public sealed record FilterClause(
 /// <summary>One column's filter: clauses combined with a single combinator (ADR-0009).</summary>
 public sealed record FilterSpec(
     IReadOnlyList<FilterClause> Clauses,
-    FilterCombinator Combinator = FilterCombinator.And);
+    FilterCombinator Combinator = FilterCombinator.And)
+{
+    /// <summary>The period the clauses are the bounds of (ADR-0854), on a Date column: "this month", say. A source
+    /// evaluates the clauses alone; the grid shows the name, and writes the clauses again as the day turns.</summary>
+    public FilterPeriod? Period { get; init; }
+}

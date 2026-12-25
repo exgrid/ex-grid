@@ -1,0 +1,216 @@
+{
+  "about": "What each period a Date column is filtered by is on a day (ADR-0854): its first day, and the day after its last. weekStart is the day a week begins on, 0 for Sunday to 6 for Saturday. A null is a period that runs past the days a calendar has.",
+  "kind": "filterPeriods",
+  "cases": [
+    {
+      "name": "ADR-0854: a Thursday in December, the week from Monday",
+      "today": "2026-12-24",
+      "weekStart": 1,
+      "days": {
+        "today": [
+          "2026-12-24",
+          "2026-12-25"
+        ],
+        "yesterday": [
+          "2026-12-23",
+          "2026-12-24"
+        ],
+        "tomorrow": [
+          "2026-12-25",
+          "2026-12-26"
+        ],
+        "thisWeek": [
+          "2026-12-21",
+          "2026-12-28"
+        ],
+        "lastWeek": [
+          "2026-12-14",
+          "2026-12-21"
+        ],
+        "nextWeek": [
+          "2026-12-28",
+          "2027-01-04"
+        ],
+        "thisMonth": [
+          "2026-12-01",
+          "2027-01-01"
+        ],
+        "lastMonth": [
+          "2026-11-01",
+          "2026-12-01"
+        ],
+        "nextMonth": [
+          "2027-01-01",
+          "2027-02-01"
+        ],
+        "thisQuarter": [
+          "2026-10-01",
+          "2027-01-01"
+        ],
+        "lastQuarter": [
+          "2026-07-01",
+          "2026-10-01"
+        ],
+        "nextQuarter": [
+          "2027-01-01",
+          "2027-04-01"
+        ],
+        "thisYear": [
+          "2026-01-01",
+          "2027-01-01"
+        ],
+        "lastYear": [
+          "2025-01-01",
+          "2026-01-01"
+        ],
+        "nextYear": [
+          "2027-01-01",
+          "2028-01-01"
+        ],
+        "yearToDate": [
+          "2026-01-01",
+          "2026-12-25"
+        ],
+        "last7Days": [
+          "2026-12-18",
+          "2026-12-25"
+        ],
+        "last30Days": [
+          "2026-11-25",
+          "2026-12-25"
+        ],
+        "last90Days": [
+          "2026-09-26",
+          "2026-12-25"
+        ],
+        "last6Months": [
+          "2026-06-25",
+          "2026-12-25"
+        ],
+        "last12Months": [
+          "2025-12-25",
+          "2026-12-25"
+        ],
+        "last24Months": [
+          "2024-12-25",
+          "2026-12-25"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0854: the week from Sunday, on a Sunday and on a Saturday it holds",
+      "today": "2026-12-20",
+      "weekStart": 0,
+      "days": {
+        "thisWeek": [
+          "2026-12-20",
+          "2026-12-27"
+        ],
+        "lastWeek": [
+          "2026-12-13",
+          "2026-12-20"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0854: the last day of a week from Sunday",
+      "today": "2026-12-26",
+      "weekStart": 0,
+      "days": {
+        "thisWeek": [
+          "2026-12-20",
+          "2026-12-27"
+        ],
+        "nextWeek": [
+          "2026-12-27",
+          "2027-01-03"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0854: a week from Saturday",
+      "today": "2026-12-24",
+      "weekStart": 6,
+      "days": {
+        "thisWeek": [
+          "2026-12-19",
+          "2026-12-26"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0854: a month's last day, where the month counted back to has no such date",
+      "today": "2026-08-31",
+      "weekStart": 1,
+      "days": {
+        "last6Months": [
+          "2026-03-01",
+          "2026-09-01"
+        ],
+        "lastMonth": [
+          "2026-07-01",
+          "2026-08-01"
+        ],
+        "nextMonth": [
+          "2026-09-01",
+          "2026-10-01"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0854: February 29",
+      "today": "2028-02-29",
+      "weekStart": 1,
+      "days": {
+        "last12Months": [
+          "2027-03-01",
+          "2028-03-01"
+        ],
+        "last24Months": [
+          "2026-03-01",
+          "2028-03-01"
+        ],
+        "thisMonth": [
+          "2028-02-01",
+          "2028-03-01"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0854: the first day of a year",
+      "today": "2027-01-01",
+      "weekStart": 1,
+      "days": {
+        "yesterday": [
+          "2026-12-31",
+          "2027-01-01"
+        ],
+        "lastQuarter": [
+          "2026-10-01",
+          "2027-01-01"
+        ],
+        "lastYear": [
+          "2026-01-01",
+          "2027-01-01"
+        ],
+        "yearToDate": [
+          "2027-01-01",
+          "2027-01-02"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0854: past the calendar's last day",
+      "today": "9999-12-31",
+      "weekStart": 1,
+      "days": {
+        "yesterday": [
+          "9999-12-30",
+          "9999-12-31"
+        ],
+        "today": null,
+        "nextMonth": null
+      }
+    }
+  ]
+}

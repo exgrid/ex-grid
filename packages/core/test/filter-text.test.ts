@@ -5,14 +5,14 @@ import { gridCulture } from '../src/chrome/grid-culture';
 import { filterSummaryOf, filterTextOf, readFilterText, type FilterTextColumn } from '../src/chrome/filter-text';
 import type { FilterSpec } from '../src/query/filter';
 
+const words = (id: string): string => id;
 const column = (type: FilterTextColumn['type'], locale = 'en-US', dateType?: FilterTextColumn['dateType']): FilterTextColumn =>
-    ({ type, dateType, culture: gridCulture(locale), temporal: Temporal });
+    ({ type, dateType, culture: gridCulture(locale), temporal: Temporal, words });
 
 function read(text: string, of: FilterTextColumn): FilterSpec | string | undefined {
     const reading = readFilterText(text, of);
     return 'spec' in reading ? reading.spec : `refused ${reading.refused.refusal} ${reading.operand}`;
 }
-const words = (id: string): string => id;
 const textOf = (value: unknown): string => `«${String(value)}»`;
 const one = (operator: string, value?: unknown): object => ({ clauses: [value === undefined ? { operator } : { operator, value }] });
 const at = (text: string): Temporal.PlainDateTime => Temporal.PlainDateTime.from(text);
@@ -65,8 +65,8 @@ describe('A condition as text (ADR-0853)', () => {
     });
 
     it('FL-25: says a condition no text can', () => {
-        expect(filterSummaryOf({ clauses: [{ operator: 'in', values: ['Rates', null] }] }, column('text'), words, textOf)).toBe('«Rates», filter-blanks');
-        expect(filterSummaryOf({ clauses: [{ operator: 'greaterThan', value: 5 }, { operator: 'isBlank' }], combinator: 'or' }, column('number'), words, textOf)).toBe('>5 filter-or =');
-        expect(filterSummaryOf({ clauses: [{ operator: 'contains', value: '=x' }] }, column('text'), words, textOf)).toBe('filter-operator-contains =x');
+        expect(filterSummaryOf({ clauses: [{ operator: 'in', values: ['Rates', null] }] }, column('text'), textOf)).toBe('«Rates», filter-blanks');
+        expect(filterSummaryOf({ clauses: [{ operator: 'greaterThan', value: 5 }, { operator: 'isBlank' }], combinator: 'or' }, column('number'), textOf)).toBe('>5 filter-or =');
+        expect(filterSummaryOf({ clauses: [{ operator: 'contains', value: '=x' }] }, column('text'), textOf)).toBe('filter-operator-contains =x');
     });
 });

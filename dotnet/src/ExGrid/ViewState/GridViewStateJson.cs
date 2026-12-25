@@ -71,8 +71,8 @@ public static class GridViewStateJson
 
     // A document whose filter holds a Search, which a release that knows only version 1 refuses by its version
     // rather than read without it.
-    private const int SearchVersion = 2;
-    private static readonly string VersionsRead = $"this reader reads versions {Version} and {SearchVersion}";
+    private const int LaterVersion = 2;
+    private static readonly string VersionsRead = $"this reader reads versions {Version} and {LaterVersion}";
 
     private const string AutoWidth = "Auto";
     private const string DateTimeFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff";
@@ -139,7 +139,8 @@ public static class GridViewStateJson
         return JsonSerializer.Serialize(document, Context.QueryDocument);
     }
 
-    private static int VersionOf(GridFilter? filter) => filter?.Search is null ? Version : SearchVersion;
+    private static int VersionOf(GridFilter? filter) => filter is null || (filter.Search is null && (filter.Columns is null || filter.Columns.Values.All(spec => spec?.Period is null)))
+        ? Version : LaterVersion;
 
     private static JsonElement WidthElement(ColumnWidth width)
     {
@@ -202,6 +203,7 @@ public static class GridViewStateJson
                             : [.. clause.Values.Select((value, j) => value is null ? null : WriteOperand(value, $"{where}, value {j + 1}"))],
                     };
                 })],
+                Period = spec.Period is { } period ? Name(period, on, parameter) : null,
             };
         }
         return new FilterDocument { Columns = columns, Search = WriteSearch(filter.Search, parameter) };
@@ -479,11 +481,20 @@ public static class GridViewStateJson
         // would be refused as unknown under a message that hides the reason (ADR-0207).
         if (!root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number)
             throw Refused($"{what} names its version as a number; {VersionsRead} (ADR-0207).");
-        if (!version.TryGetInt32(out var number) || number is not (Version or SearchVersion))
+        if (!version.TryGetInt32(out var number) || number is not (Version or LaterVersion))
             throw Refused($"{what} of version {version.GetRawText()} cannot be read; {VersionsRead} (ADR-0207).");
         if (number == Version && root.TryGetProperty("filter", out var filter) && filter.ValueKind == JsonValueKind.Object
             && filter.TryGetProperty("search", out _))
             throw Misshapen(what, "$.filter", $"it has no member 'search' in version {Version}");
+        if (number == Version && root.TryGetProperty("filter", out var narrowed) && narrowed.ValueKind == JsonValueKind.Object
+            && narrowed.TryGetProperty("columns", out var filtered) && filtered.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var column in filtered.EnumerateObject())
+            {
+                if (column.Value.ValueKind == JsonValueKind.Object && column.Value.TryGetProperty("period", out _))
+                    throw Misshapen(what, $"$.filter.columns['{column.Name}']", $"it has no member 'period' in version {Version}");
+            }
+        }
         CheckShape(root, typeInfo, "$", "the document", what, number);
         try
         {
@@ -670,7 +681,7 @@ public static class GridViewStateJson
                         ? null
                         : [.. clause.Values.Select((value, j) => value is null ? null : ReadOperand(value, $"{at}, value {j + 1}"))]);
             }
-            columns.Add(column, new FilterSpec(clauses, ParseCombinator(spec.Combinator, where)));
+            columns.Add(column, new FilterSpec(clauses, ParseCombinator(spec.Combinator, where)) { Period = spec.Period is null ? null : ParsePeriod(spec.Period, where) });
         }
         return new GridFilter(columns) { Search = ReadSearch(filter.Search, known) };
     }
@@ -806,6 +817,21 @@ public static class GridViewStateJson
         FilterCombinator.Or => "Or",
         _ => throw new ArgumentException($"{Capital(where)}: {combinator} is not a FilterCombinator this version names.", parameter),
     };
+
+    private static string Name(FilterPeriod period, string where, string parameter) => Enum.IsDefined(period)
+        ? period.ToString()
+        : throw new ArgumentException($"{Capital(where)}: {period} is not a FilterPeriod this version names.", parameter);
+
+    // Compared with the names themselves: Enum.Parse would read a number and a list of names too.
+    private static FilterPeriod ParsePeriod(string name, string where)
+    {
+        foreach (var period in Enum.GetValues<FilterPeriod>())
+        {
+            if (period.ToString() == name)
+                return period;
+        }
+        throw Refused($"{Capital(where)}: '{name}' is not a period; a period is {Listed(Enum.GetNames<FilterPeriod>())} (ADR-0854).");
+    }
 
     private static FilterCombinator ParseCombinator(string name, string where) => name switch
     {

@@ -124,7 +124,12 @@ internal static class RazorSlot
                     "or" => FilterCombinator.Or,
                     var other => throw new InvalidOperationException($"Internal: the script sent '{other}' as the join of two conditions."),
                 },
-                form.GetProperty("second") is { ValueKind: JsonValueKind.Object } second ? ConditionOf(second) : null);
+                form.GetProperty("second") is { ValueKind: JsonValueKind.Object } second ? ConditionOf(second) : null)
+            {
+                Periods = [.. form.GetProperty("periods").EnumerateArray().Select(period => new GridFilterPeriodView(ScriptJson.Text(period, "id"), ScriptJson.Text(period, "label")))],
+                Period = form.GetProperty("period") is { ValueKind: JsonValueKind.String } chosen ? chosen.GetString() : null,
+                PeriodLabel = ScriptJson.Text(form, "periodLabel"),
+            };
         }
         return new GridFilterView(
             ScriptJson.Text(json, "column"),

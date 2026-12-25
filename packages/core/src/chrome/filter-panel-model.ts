@@ -11,8 +11,10 @@ import {
     canApply, ChosenValues, fromConditions, fromSearchedValueList, initialOperand, initialOperator, initialSecond, initiallyChosen,
     matches, offersAddToFilter, stateOfAll, takesOperand, toggleAll, type SelectAllState,
 } from './filter-panel-choices';
+import { filterPeriods, type FilterPeriod } from '../query/filter-periods';
 import type { GridCulture } from './grid-culture';
 import { builtInFilterWord, filterPanelLabelIds } from './filter-panel-words';
+import { periodCondition } from './period-condition';
 import { operandText, readOperand, refusalText, type OperandReading, type TemporalLike } from './operand-reading';
 
 /** What a column's filter panel lays out (ADR-0009): the condition form alone, the safe default, which never
@@ -82,6 +84,11 @@ export interface FilterPanelConditions {
     readonly kind: 'conditions';
     /** The operators the core offers the column, and no other (FN-18). */
     readonly allowed: readonly FilterOperator[];
+    /** The periods the column may be filtered by (ADR-0854), in the order they are offered; empty but for a Date column. */
+    readonly periods: readonly FilterPeriod[];
+    /** The period chosen, or `undefined` for "(none)". It is the whole condition: while one is chosen the operators and
+     * their values are not drawn. */
+    readonly period: FilterPeriod | undefined;
     /** The first condition. */
     readonly first: FilterPanelCondition;
     /** How the two conditions are joined, And or Or. */
@@ -117,6 +124,7 @@ interface Working {
     combinator: FilterCombinator;
     second: FilterOperator | undefined;
     secondOperand: string;
+    period: FilterPeriod | undefined;
 }
 
 /**
@@ -172,6 +180,7 @@ export class FilterPanelModel {
             values: undefined, chosen: undefined, search: '', addToCurrent: false,
             operator, operand: operandText(initialOperand(current), culture),
             combinator: second.combinator, second: second.operator, secondOperand: operandText(second.operand, culture),
+            period: column.type === 'date' ? current?.period : undefined,
         };
         if (column.filterUi !== 'condition') {
             const fetch = new AbortController();
@@ -268,6 +277,14 @@ export class FilterPanelModel {
         this.#changed();
     }
 
+    /** The period the column is filtered by (ADR-0854), one of the view's `periods`, or `undefined` for none. */
+    setPeriod(period: FilterPeriod | undefined): void {
+        if (period !== undefined && !this.#periods().includes(period)) throw new RangeError(`'${period}' is not a period this column's filter offers.`);
+        this.#keep();
+        this.#working.period = period;
+        this.#changed();
+    }
+
     /** The first condition's operator: one the core offers the column (FN-18). */
     setOperator(operator: FilterOperator): void {
         this.#keep();
@@ -311,7 +328,8 @@ export class FilterPanelModel {
     answer(): FilterPanelAnswer {
         const list = this.#list();
         if (list !== undefined) return { reads: true, spec: this.#valueListAnswer(list.domain, list.chosen) };
-        const { operator, operand, combinator, second, secondOperand } = this.#working;
+        const { operator, operand, combinator, second, secondOperand, period } = this.#working;
+        if (period !== undefined) return { reads: true, spec: periodCondition(period, { dateType: this.#column.dateType, culture: this.#culture, temporal: this.#temporal }) };
         const first = this.#operand(operator, operand);
         const other = second === undefined ? { reads: true, value: undefined } : this.#operand(second, secondOperand);
         if (!first.reads || !other.reads) return { reads: false, spec: undefined };
@@ -335,6 +353,10 @@ export class FilterPanelModel {
         }
         this.#changed();
         this.#fetched();
+    }
+
+    #periods(): readonly FilterPeriod[] {
+        return this.#column.type === 'date' ? filterPeriods : [];
     }
 
     #changed(): void {
@@ -421,7 +443,7 @@ export class FilterPanelModel {
             });
         }
         return Object.freeze({
-            kind: 'conditions', allowed: filterOperatorsFor(this.#column.type),
+            kind: 'conditions', allowed: filterOperatorsFor(this.#column.type), periods: this.#periods(), period: working.period,
             first: this.#condition(working.operator, working.operand), combinator: working.combinator,
             second: working.second === undefined ? undefined : this.#condition(working.second, working.secondOperand),
             canApply: true, fetching,

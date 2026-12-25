@@ -221,7 +221,7 @@ export function sameGridQuery(a: GridQuery, b: GridQuery): boolean {
  * {@link ViewStateOperand}s are the same when they are of the same type and equal by that type's own
  * equality, as the filter compares them (ADR-0023): a Decimal 1.50 and 1.5 are the same, a Decimal and a
  * Double of one value are not, a DateTime compares by its ticks whatever its kind, and a DateTimeOffset by
- * its instant. Any other operand, and the Opaque Filter, is the same only as an equal primitive or the same
+ * its instant. Two specs of one period are the same whatever day their bounds are of (ADR-0854). Any other operand, and the Opaque Filter, is the same only as an equal primitive or the same
  * object. `null` and an absent operand are one absence.
  */
 export function sameGridFilter(a: GridFilter | undefined, b: GridFilter | undefined): boolean {
@@ -234,6 +234,8 @@ export function sameGridFilter(a: GridFilter | undefined, b: GridFilter | undefi
 
 function sameSpec(a: FilterSpec | null | undefined, b: FilterSpec | null | undefined): boolean {
     if (isAbsent(a) || isAbsent(b)) return isAbsent(a) && isAbsent(b);
+    // One period is one condition, whatever day its bounds were written on (ADR-0854).
+    if (!isAbsent(a.period) || !isAbsent(b.period)) return a.period === b.period;
     return combinatorOf(a) === combinatorOf(b) && sameList(a.clauses, b.clauses, sameClause);
 }
 

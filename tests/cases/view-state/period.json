@@ -1,0 +1,185 @@
+{
+  "about": "The period a Date column's filter may name (ADR-0854), as a View State's JSON carries it: in version 2, beside the clauses that are its bounds, and compared by its name alone.",
+  "kind": "viewStateJson",
+  "columns": [
+    "TradeDate"
+  ],
+  "cases": [
+    {
+      "name": "ADR-0854: a filter by a period is written as version 2, its bounds beside its name",
+      "write": {
+        "columns": [],
+        "sorts": [],
+        "filter": {
+          "columns": {
+            "TradeDate": {
+              "combinator": "And",
+              "clauses": [
+                {
+                  "operator": "GreaterThanOrEqual",
+                  "value": {
+                    "type": "DateOnly",
+                    "value": "2026-12-01"
+                  }
+                },
+                {
+                  "operator": "LessThan",
+                  "value": {
+                    "type": "DateOnly",
+                    "value": "2027-01-01"
+                  }
+                }
+              ],
+              "period": "ThisMonth"
+            }
+          }
+        }
+      },
+      "writes": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{\"TradeDate\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThanOrEqual\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2026-12-01\"}},{\"operator\":\"LessThan\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2027-01-01\"}}],\"period\":\"ThisMonth\"}}}}"
+    },
+    {
+      "name": "ADR-0854: a period is read back as it was written",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{\"TradeDate\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThanOrEqual\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2026-12-01\"}},{\"operator\":\"LessThan\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2027-01-01\"}}],\"period\":\"Last30Days\"}}}}",
+      "writes": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{\"TradeDate\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThanOrEqual\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2026-12-01\"}},{\"operator\":\"LessThan\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2027-01-01\"}}],\"period\":\"Last30Days\"}}}}"
+    },
+    {
+      "name": "ADR-0854: a period in a document of version 1 is refused",
+      "read": "{\"version\":1,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{\"TradeDate\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThanOrEqual\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2026-12-01\"}},{\"operator\":\"LessThan\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2027-01-01\"}}],\"period\":\"ThisMonth\"}}}}",
+      "refused": {
+        "path": "$.filter.columns['TradeDate']",
+        "saying": "it has no member 'period' in version 1"
+      }
+    },
+    {
+      "name": "ADR-0854: a period nobody declared is refused",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{\"TradeDate\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThanOrEqual\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2026-12-01\"}},{\"operator\":\"LessThan\",\"value\":{\"type\":\"DateOnly\",\"value\":\"2027-01-01\"}}],\"period\":\"thisMonth\"}}}}",
+      "refused": {
+        "path": null,
+        "saying": "'thisMonth' is not a period"
+      }
+    },
+    {
+      "name": "ADR-0854: one period is one condition, whatever day its bounds were written on",
+      "equal": [
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {
+              "TradeDate": {
+                "combinator": "And",
+                "clauses": [
+                  {
+                    "operator": "GreaterThanOrEqual",
+                    "value": {
+                      "type": "DateOnly",
+                      "value": "2026-11-01"
+                    }
+                  },
+                  {
+                    "operator": "LessThan",
+                    "value": {
+                      "type": "DateOnly",
+                      "value": "2026-12-01"
+                    }
+                  }
+                ],
+                "period": "ThisMonth"
+              }
+            }
+          }
+        },
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {
+              "TradeDate": {
+                "combinator": "And",
+                "clauses": [
+                  {
+                    "operator": "GreaterThanOrEqual",
+                    "value": {
+                      "type": "DateOnly",
+                      "value": "2026-12-01"
+                    }
+                  },
+                  {
+                    "operator": "LessThan",
+                    "value": {
+                      "type": "DateOnly",
+                      "value": "2027-01-01"
+                    }
+                  }
+                ],
+                "period": "ThisMonth"
+              }
+            }
+          }
+        }
+      ],
+      "is": true
+    },
+    {
+      "name": "ADR-0854: a period is not its bounds alone",
+      "equal": [
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {
+              "TradeDate": {
+                "combinator": "And",
+                "clauses": [
+                  {
+                    "operator": "GreaterThanOrEqual",
+                    "value": {
+                      "type": "DateOnly",
+                      "value": "2026-12-01"
+                    }
+                  },
+                  {
+                    "operator": "LessThan",
+                    "value": {
+                      "type": "DateOnly",
+                      "value": "2027-01-01"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {
+              "TradeDate": {
+                "combinator": "And",
+                "clauses": [
+                  {
+                    "operator": "GreaterThanOrEqual",
+                    "value": {
+                      "type": "DateOnly",
+                      "value": "2026-12-01"
+                    }
+                  },
+                  {
+                    "operator": "LessThan",
+                    "value": {
+                      "type": "DateOnly",
+                      "value": "2027-01-01"
+                    }
+                  }
+                ],
+                "period": "ThisMonth"
+              }
+            }
+          }
+        }
+      ],
+      "is": false
+    }
+  ]
+}
