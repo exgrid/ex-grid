@@ -8,6 +8,7 @@ import { ColumnWidth, ColumnWidthSpec } from '../columns/column-width';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
 import type { ComputedColumnDefinition } from '../columns/computed-columns';
 import type { QueryColumn } from '../query/columns';
+import { checkedColumnEditor, type ColumnEditor } from './column-editor';
 import type { FilterUi } from './filter-panel';
 import type { GridPopoverContext } from './consumer-popover';
 
@@ -152,6 +153,11 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
      * changes is a new row (ADR-0003), and it is asked of rows beyond the Window too, which a write that reaches
      * them reads from the source first. */
     readonly editable?: boolean | ((row: Row) => boolean);
+    /** How the column's cells are written (ADR-0850): a list of choices under the editor, a number held to its bounds, or a
+     * checkbox in place of the text. Any text unless given. Given, a commit is read and judged by it before `validate`,
+     * and the Edit Intent carries the value read, `read`. For an Editable column alone; a paste, a fill
+     * and a Delete write texts as they do into any column, and theirs are the Consumer's to judge (ADR-0034). */
+    readonly editor?: ColumnEditor<Row>;
     /** The column's tone rule (ADR-0006): what a value means, a gain or a loss, for the theme to paint. The
      * Consumer declares when; the theme's Visual Tokens say what colour, and the bare grid paints none. A null or
      * missing value has no tone and the rule is not asked. It is asked once per painted cell, so it stays a
@@ -214,6 +220,8 @@ export interface ResolvedColumn<Row> {
     /** The row's answer where the column's `editable` asks the row (ADR-0520), checked to be `true` or `false`;
      * `undefined` where the column answers for every row. */
     readonly editableOf: ((row: Row) => boolean) | undefined;
+    /** How its cells are written, where it declares its editor (ADR-0850). */
+    readonly editor: ColumnEditor<Row> | undefined;
     /** What its filter panel lays out (ADR-0009). */
     readonly filterUi: FilterUi;
     /** The actions its cells carry; none for every column but an Action Column (ADR-0020). */
@@ -337,6 +345,7 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
             numeric: hashesWhenOverflowing(type),
             editable: edits,
             editableOf: rowAnswerOf(name, column.editable),
+            editor: checkedColumnEditor(column, edits),
             filterUi: column.filterUi ?? 'condition', // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0009: the condition form is the safe default, which never enumerates
             actions: declaredActions,
             withholds: actionAvailable !== undefined,

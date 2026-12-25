@@ -21,7 +21,7 @@ namespace ExGrid.Cells;
 /// <param name="Column">The column's name.</param>
 /// <param name="Value">The editor's text as committed. The Consumer parses it per its
 /// own column type; refusing an unparseable value is validation, which is the
-/// Consumer's (ADR-0007).</param>
+/// Consumer's (ADR-0007). Where the column declares its editor, <see cref="Read"/> is the value parsed.</param>
 public sealed record GridEditIntent<TRow>(TRow Row, string Column, string Value)
 {
     /// <summary>The text the user saw of the edited cell (ADR-0142, D1): what it painted when the
@@ -36,6 +36,17 @@ public sealed record GridEditIntent<TRow>(TRow Row, string Column, string Value)
     /// covered the cell, and then the grid raises an Overwrite Notice with the same two texts once
     /// the intent is accepted.</summary>
     public string? ReplacedText { get; init; }
+
+    /// <summary>Whether <see cref="Value"/> was read as a value of the column's, which <see cref="Read"/> is then: the
+    /// column declares its <see cref="GridColumn{TRow}.Editor"/> (ADR-0850). False where it declares none, where the text is
+    /// the one the edit opened on and reads as no value, and where a number is one a <see cref="decimal"/> does not
+    /// hold.</summary>
+    public bool IsRead { get; init; }
+
+    /// <summary>What <see cref="Value"/> reads as, where <see cref="IsRead"/>: a <see cref="decimal"/>, a
+    /// <see cref="bool"/>, or a choice's text; null for a Blank. Read in the grid's culture and judged by the column's
+    /// editor already, so the Consumer writes it as it is (ADR-0850).</summary>
+    public object? Read { get; init; }
 
     /// <summary>Cancelled when the user cancels the commit with Escape while the Consumer is answering the intent
     /// (ADR-0380 section 3): the editor stays open with the text, and a handler that writes after the token is

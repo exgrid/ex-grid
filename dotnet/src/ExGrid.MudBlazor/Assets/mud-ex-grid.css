@@ -267,10 +267,14 @@
 .mud-ex-grid .mud-ex-completion-list { padding: 0; }
 .mud-ex-grid .mud-ex-completion-item {
     padding: 0 var(--ex-cell-padding-x, 8px);
-    line-height: var(--ex-row-height);
     white-space: nowrap;
     cursor: pointer;
+    line-height: var(--ex-row-height);
 }
+/* The item is a flex box, so its height is its label's, and the typography's own line height would win. */
+.mud-ex-grid .mud-ex-completion-item > .mud-typography { font-size: inherit; line-height: inherit; }
+/* In the touch editor's frame a choice is a finger's target, as the core's own is (ADR-0850, ADR-0262). */
+.mud-ex-grid .ex-completion-framed .mud-ex-completion-item { line-height: 44px; font-size: max(16px, 1em); }
 /* The chosen candidate, in the primary colour as mud-selected-item paints it: over the Script Core the
    script marks it aria-selected in the browser as the arrows move the choice (ADR-0410). */
 .mud-ex-grid .mud-ex-completion-item[aria-selected="true"] { color: var(--mud-palette-primary); }

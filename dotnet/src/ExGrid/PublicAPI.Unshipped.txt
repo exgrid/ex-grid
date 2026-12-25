@@ -225,6 +225,23 @@ ExGrid.ShapedColumn.Aggregation.get -> ExGrid.ShapedAggregation?
 ExGrid.ShapedColumn.Aggregation.init -> void
 ExGrid.ShapedColumn.Computed.get -> ExGrid.Data.ComputedColumn?
 ExGrid.ShapedColumn.Computed.init -> void
+const ExGrid.Chrome.ColumnEditorLabelIds.AboveMax = "column-editor-above-max" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.BelowMin = "column-editor-below-min" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.CountPlaceholder = "{count}" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.MaxPlaceholder = "{max}" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.MinPlaceholder = "{min}" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.MoreChoices = "column-editor-more-choices" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.NotAChoice = "column-editor-not-a-choice" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.ShownPlaceholder = "{shown}" -> string!
+const ExGrid.Chrome.ColumnEditorLabelIds.TextPlaceholder = "{text}" -> string!
+ExGrid.Cells.GridEditIntent<TRow>.IsRead.get -> bool
+ExGrid.Cells.GridEditIntent<TRow>.IsRead.init -> void
+ExGrid.Cells.GridEditIntent<TRow>.Read.get -> object?
+ExGrid.Cells.GridEditIntent<TRow>.Read.init -> void
+ExGrid.Chrome.ColumnEditorLabelIds
+ExGrid.ColumnEditor<TRow>
+ExGrid.GridColumn<TRow>.Editor.get -> ExGrid.ColumnEditor<TRow>?
+ExGrid.GridColumn<TRow>.Editor.init -> void
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
 ExGrid.ShapedFigure
@@ -316,6 +333,10 @@ static ExGrid.ComputedColumnRemoved.operator !=(ExGrid.ComputedColumnRemoved? le
 static ExGrid.ComputedColumnRemoved.operator ==(ExGrid.ComputedColumnRemoved? left, ExGrid.ComputedColumnRemoved? right) -> bool
 static ExGrid.ComputedColumns.After(System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>! definitions, ExGrid.ComputedColumnChange! change) -> System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>!
 static ExGrid.ComputedColumns.With<TRow>(System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>! columns, System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>! definitions, bool queryable = true, System.Globalization.CultureInfo? culture = null, ExGrid.Columns.ColumnWidthSpec? width = null) -> ExGrid.ColumnsWithComputed<TRow>!
+static ExGrid.ColumnEditor<TRow>.Checkbox.get -> ExGrid.ColumnEditor<TRow>!
+static ExGrid.ColumnEditor<TRow>.Choice(System.Collections.Generic.IReadOnlyList<string!>! choices, bool allowOther = false) -> ExGrid.ColumnEditor<TRow>!
+static ExGrid.ColumnEditor<TRow>.Choice(System.Func<TRow, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>>! choices, bool allowOther = false) -> ExGrid.ColumnEditor<TRow>!
+static ExGrid.ColumnEditor<TRow>.Number(decimal? min = null, decimal? max = null, decimal? step = null) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void

@@ -89,6 +89,13 @@ export class GridEditIntent<Row> {
     readonly seenText: string;
     /** What the edited cell paints as the commit lands: what the commit replaces. */
     readonly replacedText: string;
+    /**
+     * What {@link GridEditIntent.value} reads as, where the column declares its `editor` (ADR-0850): a `number` or a `bigint`,
+     * a boolean, or one of the choices; `null` for a Blank. Read in the grid's culture and judged already, so the
+     * Consumer writes it as it is. `undefined` where the column declares none, and where the text is the one the edit
+     * opened on and reads as no value of the column's.
+     */
+    readonly read: unknown;
     /** Aborted when the user cancels the commit with Escape while `onEdit`'s promise is out (ADR-0380 section 3):
      * nothing is to be written then, and a refusal after it throws, unless the handler
      * {@link GridEditIntent.answersCancel}. The verdict was handed the same signal. */
@@ -98,13 +105,14 @@ export class GridEditIntent<Row> {
     #answersCancel = false;
 
     /** @internal */
-    constructor(row: Row, column: string, value: string, seenText: string, replacedText: string, signal: AbortSignal) {
+    constructor(row: Row, column: string, value: string, seenText: string, replacedText: string, signal: AbortSignal, read?: unknown) {
         this.row = row;
         this.column = column;
         this.value = value;
         this.seenText = seenText;
         this.replacedText = replacedText;
         this.signal = signal;
+        this.read = read;
     }
 
     /** The message the Consumer refused the intent with, or `undefined` while it has not. */

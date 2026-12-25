@@ -142,10 +142,15 @@ import { ConsumerPopoverFrame, type GridPopoverContext, type GridPopoverPlace } 
 import { formulaReads, type ComputedColumnChange, type ComputedColumnDefinition } from '../columns/computed-columns';
 import { ColumnWidthForm } from './column-width-form';
 import { ComputedColumnForm, type ComputedFormColumn } from './computed-column-form';
+import { isThenable } from '../thenable';
+import { columnEditorLabelIds } from '../chrome/column-editor-words';
+import {
+    checkedChoices, choiceNamed, choicesFor, choicesOf, mostChoicesListed, openingEntry, readEntry, steppedText, type EntryContext, type EntryReading,
+} from './column-editor';
 import { checkedCompleteEditorText, checkedCompletion, CompletionBox, completionKey, completionPlace, type CompleteEditorText, type CompletionPlace } from './completion';
 import { checkedRewrite, pointArrowOf, pointOptions, pointStep, type GridEditorRewrite, type GridPointState, type PointOptions } from './point-mode';
 import { GridPointedAt, type GridPointArrow, type GridPointedPress, type GridPointedStep, type PointedAtGrid } from './pointed-at';
-import { acceptCandidate, EditorCompletion, replaceSpan } from '../cells/editor-text';
+import { acceptCandidate, EditorCompletion, EditorHint, replaceSpan } from '../cells/editor-text';
 import { ReferenceOutlines, referenceOutlineOptions, withinExtent, type GridOutlinedColumn, type ReferenceOutlineOptions } from './reference-outlines';
 import { OwnStyleSheet, styledElement, writeStyle } from './own-styles';
 import { ReferenceHighlights, ReferenceTextLayer, type ColouredStretch, type PointedSpan } from './reference-text';
@@ -1128,10 +1133,6 @@ function dropTrigger(trigger: HeldInput | undefined): void {
     if (trigger?.kind === 'turn') trigger.dropped?.();
 }
 
-function isThenable<T>(value: T | PromiseLike<T>): value is PromiseLike<T> {
-    return typeof value === 'object' && value !== null && 'then' in value && typeof value.then === 'function';
-}
-
 /** Whether a Consumer's answer to a Replace All is one: a count, or the cells refused, under a version. */
 function isReplaceResult(value: unknown): value is GridReplaceResult {
     if (typeof value !== 'object' || value === null) return false;
@@ -1564,7 +1565,15 @@ type PressedButton<Row> =
     /** A row's toggle, and the state it asks for: the opposite of the one it was painted in (ADR-0710). */
     | { readonly column: ResolvedColumn<Row>; readonly opens: boolean }
     /** A Cell Button (ADR-0734). */
-    | { readonly column: ResolvedColumn<Row>; readonly cellButton: true };
+    | { readonly column: ResolvedColumn<Row>; readonly cellButton: true }
+    /** A cell's checkbox, and the value it writes: the opposite of the one it was painted in (ADR-0850). */
+    | { readonly column: ResolvedColumn<Row>; readonly checks: boolean };
+
+/** The choices an edit is made among (ADR-0850): the list, or the answer it waits for. */
+interface EditChoices {
+    listed: readonly string[] | undefined;
+    readonly asked: Promise<unknown> | undefined;
+}
 
 /** The rows' toggles as the options declare them (ADR-0710). */
 interface RowToggles<Row> {
@@ -1711,6 +1720,8 @@ interface OpenEdit<Row> {
     /** What Ctrl+Z and Ctrl+Y undo and redo while it is open, over both its surfaces: the grid's, not the field's
      * (ADR-0380 section 3's note of 2026-11-07). */
     readonly history: EditHistory;
+    /** The choices it is made among, where its column declares them (ADR-0850). */
+    readonly choices: EditChoices | undefined;
 }
 
 // A press handed over whose button is still down (ADR-0058): where it was, on a header or not, and where the pointer
@@ -5208,6 +5219,9 @@ export class GridView<Row> {
             this.#focusRequests += 1;
             this.#focusRequest = { cell: focus, number: this.#focusRequests };
             this.#revealOwed = { target: focus, extending: undefined, rowStart: false, stepRows: 0 };
+        } else if (resolved.editor?.kind === 'checkbox') {
+            if (this.#isEditableCell(focus)) this.#pressCheck(pressed, resolved, resolved.column.value(held.row) !== true);
+            else this.#tellEditNotOpened(focus);
         } else if (this.#canEdit) {
             this.#tryOpenEdit('overwrite', ' ');
         }
@@ -5570,10 +5584,40 @@ export class GridView<Row> {
         return this.#cellPaint.cellAppearance?.(row, column).icon === undefined ? 0 : this.#metrics.cellIconRoomPx;
     }
 
+    // A cell's checkbox pressed, or Space in its cell (ADR-0850): the value asked for is written to the row as it is now, by
+    // the commit an edit of the same text would make, so the verdict, a promise and a refusal are met as anywhere. A
+    // Reject leaves the editor open on it, with its message.
+    #pressCheck(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, checks: boolean, left = false): void {
+        if (this.#pointedAtNow()) return;
+        const column = resolved.column.name;
+        this.#source.publishGathered?.();
+        this.#reconcileSelection();
+        const now = pressed.source !== this.#source || left ? { refused: 'rowLeftTheWindow' as const } : this.#pressedRowNow(pressed);
+        const at = this.#columns.findIndex(each => each.column.name === column);
+        const row = 'refused' in now ? undefined : this.#positionOfRow(now.row, pressed.index);
+        if ('refused' in now || at === -1 || row === undefined) {
+            this.#sayRefusal(this.#labelOf(rowCommandRefusalId));
+            this.#onRefused?.({ kind: 'commit', reason: 'refused' in now ? now.refused : 'rowLeftTheWindow', cell: cellPosition(pressed.index, Math.max(at, 0)), column });
+            return;
+        }
+        // As a press on any other part of the cell places it (ADR-0012).
+        const cell = cellPosition(row, at);
+        const focus = this.#held.selection.focus;
+        if (focus === undefined || !sameCell(focus, cell)) this.#apply(Selection.empty.click(cell, this.#extent));
+        if (!this.#isEditableCell(cell)) {
+            this.#tellEditNotOpened(cell);
+            this.#sayRefusal(this.#labelOf(rowCommandRefusalId));
+            return;
+        }
+        this.#startEdit(cell, 'overwrite', String(checks));
+        // The write is all the press means, so it is not taken again once an answer given later lands: it would write back.
+        this.#commitEdit(false);
+    }
+
     // A pointer's press on a painted button, answered. A toggle's puts the Focus in its cell, so it brings the keyboard
     // with it as a press on the cell does (ADR-0710): Space next opens what the press closed. An action's moves nothing.
     #pressAnswered(pressed: PressedRow<Row>, stands: PressedButton<Row>): void {
-        if ('opens' in stands && !this.#pointedAtNow()) this.#takeKeyboard();
+        if (('opens' in stands || 'checks' in stands) && !this.#pointedAtNow()) this.#takeKeyboard();
         this.#pressButton(pressed, stands);
     }
 
@@ -5581,6 +5625,7 @@ export class GridView<Row> {
     #pressButton(pressed: PressedRow<Row>, stands: PressedButton<Row>, left = false): void {
         if ('action' in stands) this.#pressAction(pressed, stands.column, stands.action, left);
         else if ('opens' in stands) this.#pressToggle(pressed, stands.column, stands.opens, left);
+        else if ('checks' in stands) this.#pressCheck(pressed, stands.column, stands.checks, left);
         else this.#pressCellButton(pressed, stands.column, left);
     }
 
@@ -5696,7 +5741,7 @@ export class GridView<Row> {
         const over = this.#actionButtons.get(target);
         const overRow = this.#pressedRowOf(target);
         const same = over !== undefined && ('action' in press ? 'action' in over && over.action.name === press.action.name
-            : 'opens' in press ? 'opens' in over : 'cellButton' in over);
+            : 'opens' in press ? 'opens' in over : 'checks' in press ? 'checks' in over : 'cellButton' in over);
         if (!same || overRow === undefined || over.column.column.name !== press.column.column.name || !this.#sameRowPainted(press.pressed, overRow)) {
             return;
         }
@@ -6144,7 +6189,108 @@ export class GridView<Row> {
         const declared = this.#cellPaint.editorText;
         const held = declared === undefined ? undefined : this.#rowAt(at.row);
         const text = declared === undefined || held === undefined ? undefined : declared(held.row, itemAt(this.#columns, at.column).column);
-        return text ?? this.#entryAt(at);
+        if (text !== undefined) return text;
+        const { editor, column } = itemAt(this.#columns, at.column);
+        const row = editor === undefined ? undefined : this.#rowAt(at.row);
+        const entry = editor === undefined || row === undefined ? undefined : openingEntry(editor, column.value(row.row), this.#culture);
+        return entry ?? this.#entryAt(at);
+    }
+
+    // Whether an edit of the cell is typed: a cell painted as a checkbox opens no editor, and is written by a press on it
+    // or Space (ADR-0850).
+    #typesInto(at: CellPosition): boolean {
+        return itemAt(this.#columns, at.column).editor?.kind !== 'checkbox';
+    }
+
+    // What reading an entry needs of the grid (ADR-0850).
+    #entryContext(choices: readonly string[] | undefined): EntryContext {
+        return { culture: this.#culture, temporal: this.#temporal, words: id => this.#labelOf(id), choices };
+    }
+
+    // What the edit's text reads as, where its column declares its editor (ADR-0850). The text it opened on is never
+    // refused: a cell that held it before is not made wrong by an edit that changed nothing.
+    #entryReading(edit: OpenEdit<Row>, column: ResolvedColumn<Row>, text: string): EntryReading | undefined {
+        if (column.editor === undefined) return undefined;
+        const reading = readEntry(column.editor, column.column, text, this.#entryContext(edit.choices?.listed));
+        return reading.kind === 'refused' && text === edit.untypedText ? { kind: 'read', value: undefined } : reading;
+    }
+
+    // Asks for the choices of the row an edit opens on (ADR-0850), once: answered later, the list is shown as they come.
+    #askChoices(at: CellPosition, row: Row): EditChoices | undefined {
+        const { editor, column } = itemAt(this.#columns, at.column);
+        if (editor?.kind !== 'choice') return undefined;
+        const answer = choicesOf(editor, row, column.name);
+        if (!isThenable(answer)) return { listed: answer, asked: undefined };
+        const choices: EditChoices = {
+            listed: undefined,
+            asked: Promise.resolve(answer).then(later => {
+                choices.listed = checkedChoices(later, column.name);
+                const edit = this.#edit;
+                if (this.#destroyed || edit?.choices !== choices) return;
+                this.#showChoices(edit, this.#editorText(edit));
+                this.#invalidate();
+            }),
+        };
+        return choices;
+    }
+
+    // Shows the choices `text` narrows the list to, and marks the one a commit would write (ADR-0850): the one the text
+    // names, else the first where nothing else may be written. An empty text marks none, so Enter over it writes a
+    // Blank; and the text the edit opened on narrows nothing, so the list opens whole.
+    #showChoices(edit: OpenEdit<Row>, text: string): void {
+        this.#completionSeen = { text, caret: this.#caretOf(edit) };
+        this.#completion = undefined;
+        this.#completionAsked += 1;
+        this.#invalidate();
+        const listed = edit.choices?.listed;
+        const editor = itemAt(this.#columns, edit.cell.column).editor;
+        if (listed === undefined || editor?.kind !== 'choice') return;
+        const opening = text === edit.untypedText;
+        const found = opening ? listed : choicesFor(listed, text);
+        if (found.length === 0) return;
+        const named = text.trim() === '' ? undefined : choiceNamed(found, text);
+        const at = named !== undefined ? found.indexOf(named) : opening || text.trim() === '' || editor.allowOther === true ? -1 : 0;
+        // The list is a run of the choices found that holds the marked one, never more than it can hold at once.
+        const from = at < mostChoicesListed ? 0 : Math.min(at, found.length - mostChoicesListed);
+        const shown = found.slice(from, from + mostChoicesListed);
+        const hint = shown.length === found.length ? undefined : new EditorHint({
+            text: filledWords(this.#labelOf(columnEditorLabelIds.moreChoices), { shown: String(shown.length), count: String(found.length) }),
+        });
+        const candidates = shown.map(choice => ({ label: choice, insert: choice, start: 0, length: text.length }));
+        this.#completion = { answer: new EditorCompletion(hint === undefined ? { candidates } : { candidates, hint }), selected: at === -1 ? -1 : at - from };
+    }
+
+    // Puts the choice a commit writes into the editor (ADR-0850): the one the list marks, or the one the text names but
+    // for its letters' case. False while the choices are still on their way: the commit is pending, and `again` makes it
+    // once they have come.
+    #settleChoice(edit: OpenEdit<Row>, retake: boolean, again: () => boolean): boolean {
+        const { choices } = edit;
+        if (choices === undefined) return true;
+        const name = itemAt(this.#columns, edit.cell.column).column.name;
+        if (choices.listed === undefined) {
+            this.#pend(defined(choices.asked, 'the choices a commit waits for'), {
+                controller: new AbortController(), edit, phase: 'verdict', cancelled: () => { this.#commitCancelled(edit, name); },
+            }, retake, again);
+            return false;
+        }
+        const shown = this.#completionListOpen() ? this.#completion : undefined;
+        const text = this.#editorText(edit);
+        const marked = shown === undefined || shown.selected === -1 ? undefined : itemAt(shown.answer.candidates, shown.selected).insert;
+        const editor = itemAt(this.#columns, edit.cell.column).editor;
+        const chosen = marked ?? (editor?.kind === 'choice' && editor.allowOther !== true ? choiceNamed(choices.listed, text) : undefined);
+        if (chosen !== undefined && chosen !== text) this.#writeEditText(edit, chosen, chosen.length, chosen.length);
+        this.#closeCompletion();
+        return true;
+    }
+
+    // ↑ or ↓ in a number's editor that declares a step (ADR-0850): whether it stepped, or had a step to refuse.
+    #stepNumber(edit: OpenEdit<Row>, up: boolean): boolean {
+        const { editor } = itemAt(this.#columns, edit.cell.column);
+        if (editor?.kind !== 'number' || editor.step === undefined) return false;
+        const text = this.#editorText(edit);
+        const stepped = steppedText(editor, text, up, this.#culture);
+        if (stepped !== undefined && stepped !== text) this.#writeEditText(edit, stepped, stepped.length, stepped.length);
+        return true;
     }
 
     // The entry a cell holds where the Consumer declares none: the painted text, or an unformatted number whole
@@ -6192,6 +6338,7 @@ export class GridView<Row> {
             this.#tellEditNotOpened(focus);
             return false;
         }
+        if (!this.#typesInto(focus)) return false;
         this.#apply(selection);
         if (typed === undefined) this.#startEdit(focus, mode, this.#openingTextAt(focus), 'cell', true);
         else this.#startEdit(focus, mode, typed);
@@ -6230,8 +6377,10 @@ export class GridView<Row> {
             this.#followArmed = { focus, target: at };
         }
         const doc = this.#root.ownerDocument;
-        const declared = this.#chrome?.cellEditor;
-        const column = itemAt(this.#columns, at.column).column;
+        const { column, editor } = itemAt(this.#columns, at.column);
+        // A checkbox's write is typed by nobody: the core's own field stands in for it (ADR-0850).
+        const checks = editor?.kind === 'checkbox';
+        const declared = checks ? undefined : this.#chrome?.cellEditor;
         // A Chrome's cellEditor draws the field in a box of the core's (ADR-0390); it hands the field over once
         // drawn, and the keyboard owed is given then, as to the core's own.
         const slot: SlottedEditor | undefined = declared === undefined ? undefined : new SlottedEditor(doc, declared,
@@ -6257,7 +6406,12 @@ export class GridView<Row> {
             });
         const element = slot?.box ?? doc.createElement('input');
         element.className = 'ex-editor';
-        if (isA(element, 'HTMLInputElement')) element.value = text;
+        if (isA(element, 'HTMLInputElement')) {
+            element.value = text;
+            // The software keyboard of digits where the platform has one. iOS's has no minus sign, so a column that takes a
+            // negative number keeps the whole keyboard (ADR-0850).
+            if (editor?.kind === 'number' && editor.min !== undefined && editor.min >= 0) element.inputMode = 'decimal';
+        }
         // One uncommitted text in two places: what is typed in the cell is shown in the bar (ADR-0051), and a
         // press back into the cell types there again. Heard on the box a Chrome draws in, as its field's events rise.
         element.addEventListener('input', this.#onEditorTyped);
@@ -6284,12 +6438,13 @@ export class GridView<Row> {
             set: this.#rowSet, awayRow: undefined, leftInOrder: true,
             // Opened with the caret at the end of its text, where the editor puts it as it takes the keyboard.
             history: new EditHistory({ text, start: text.length, end: text.length }),
+            choices: this.#askChoices(at, held.row),
         };
         this.#edit = opened;
         // The editor takes the keyboard in the task that opened it, with the caret placed by the core at the end
         // of the opening text: a key typed next lands in it whenever the pass paints, never in the Keyboard
         // Field behind it (the spine's sixth rule). The pass then sets it over its cell.
-        this.#editorFocusOwed = true;
+        this.#editorFocusOwed = !checks;
         const nodes = this.#paintEditor();
         // Over a Pinned Row it is put in the row's band, where the pass holds it (ADR-0600).
         // Ahead of the rows' box, as the pass stands it, and never inside it (ADR-0610).
@@ -6304,7 +6459,7 @@ export class GridView<Row> {
             this.#hearVisualViewport();
         }
         slot?.open();
-        this.#focusEditor();
+        if (!checks) this.#focusEditor();
         this.#tellEditing();
         this.#invalidate();
         // Its References are asked of the opening text now, where an answer refused is refused (ADR-0057).
@@ -6312,7 +6467,9 @@ export class GridView<Row> {
         // A character typed onto the cell is typing, and is asked about; an edit opened on the cell's text is not,
         // until the user types or moves the caret in it (ADR-0051). Opened by a press into the Formula Bar, the caret
         // is where the press put it, not known until the field reports it.
-        if (mode === 'overwrite') {
+        if (opened.choices !== undefined) {
+            this.#showChoices(opened, text);
+        } else if (mode === 'overwrite') {
             this.#requestCompletion(this.#edit, true, text.length);
         } else {
             this.#closeCompletion();
@@ -6415,6 +6572,16 @@ export class GridView<Row> {
         if (step === 'undo' || step === 'redo') {
             this.#taken(event);
             this.#walkHistory(edit, step === 'redo');
+            return;
+        }
+        // Alt+↓ shows a list of choices closed by Escape again, and ↑ and ↓ step a number in Caret (ADR-0850).
+        if (edit.choices !== undefined && canonical === 'Alt+ArrowDown') {
+            this.#taken(event);
+            this.#showChoices(edit, this.#editorText(edit));
+            return;
+        }
+        if (edit.mode === 'caret' && (canonical === 'ArrowUp' || canonical === 'ArrowDown') && this.#stepNumber(edit, canonical === 'ArrowUp')) {
+            this.#taken(event);
             return;
         }
         // A list for another text or caret than the field's is asked again before the key is decided against it.
@@ -6543,7 +6710,14 @@ export class GridView<Row> {
             this.#endEdit('cellNoLongerEditable');
             return true;
         }
+        // The choice the list marks is what is written, and choices still on their way are waited for (ADR-0850).
+        if (!this.#settleChoice(edit, retake, () => this.#edit === edit && this.#commitEdit(retake, judged))) return false;
         const text = this.#committedText(edit);
+        const entry = this.#entryReading(edit, column, text);
+        if (entry?.kind === 'refused') {
+            this.#holdEdit(edit, entry.message);
+            return false;
+        }
         const controller = judged?.controller ?? new AbortController();
         // The Consumer's judgement, at the one moment a veto is still possible (ADR-0034), now or later (ADR-0380).
         const verdict = judged?.verdict ?? this.#verdictOf(column, row, text, controller,
@@ -6567,7 +6741,7 @@ export class GridView<Row> {
         // A row the Consumer replaced with another instance while away is not seen: the grid holds no Window of it.
         const away = this.#away(edit);
         const replaced = away ? textFor(column.column, column.column.value(row)) : this.#paintedTextAt(landing.cell);
-        const intent = new GridEditIntent(row, name, text, edit.seenText, replaced, controller.signal);
+        const intent = new GridEditIntent(row, name, text, edit.seenText, replaced, controller.signal, entry?.value);
         // The user's own write (D1), noted before the Consumer hears it, and taken back if refused.
         const written = this.#noteUserWrite(away ? [] : [fromCorners(landing.cell, landing.cell)]);
         const answer = this.#heardNow(() => heard(intent), failed => { this.#intentAnswered(intent, written, failed); });
@@ -7684,7 +7858,18 @@ export class GridView<Row> {
             }, () => { this.#commitCancelled(edit, name); });
             return;
         }
+        if (!this.#settleChoice(edit, false, () => {
+            if (this.#edit === edit) this.#commitFill(edit, judged, true);
+            return false;
+        })) return;
         const text = this.#committedText(edit);
+        // Read by the column the text was typed in, as the verdict is asked of it (ADR-0850): the other cells are the
+        // Consumer's to read.
+        const entry = this.#entryReading(edit, column, text);
+        if (entry?.kind === 'refused') {
+            this.#holdEdit(edit, entry.message);
+            return;
+        }
         // The verdict judges the value, once, against the row the editor opened on, as the Window holds it now
         // or, gone from it, as it opened: a fill's targets may lie outside the Window, with no row to pass for
         // most of them (ADR-0034's fill carve-out), and a fill is never left unjudged. The other rows are the
@@ -8529,6 +8714,13 @@ export class GridView<Row> {
      * Windows run).
      */
     #requestCompletion(edit: OpenEdit<Row>, listed = true, caret = this.#caretOf(edit)): void {
+        // A column's choices answer the text alone, whatever the caret does in it (ADR-0850).
+        if (edit.choices !== undefined) {
+            const text = this.#editorText(edit);
+            if (this.#completionSeen?.text === text) this.#completionSeen = { text, caret };
+            else this.#showChoices(edit, text);
+            return;
+        }
         if (this.#completion !== undefined) {
             this.#completion = undefined;
             this.#invalidate();
@@ -8578,6 +8770,8 @@ export class GridView<Row> {
         const shown = defined(this.#completion, 'the list a key is typed in');
         const last = shown.answer.candidates.length - 1;
         const action = completionKey(canonical, overPoint);
+        // Over a column's choices Tab commits the marked one and moves, as Enter does (ADR-0850).
+        if (action === 'accept' && this.#edit?.choices !== undefined) return false;
         switch (action) {
             case 'down': shown.selected = Math.min(last, shown.selected + 1); return true;
             case 'up': shown.selected = Math.max(0, shown.selected - 1); return true;
@@ -8599,6 +8793,15 @@ export class GridView<Row> {
         // An accept carries the answer it was made on, and is refused once another has come (the spine's sixth rule).
         const candidate = this.#completionListOpen() && this.#completion?.answer === shown ? shown.candidates[index] : undefined;
         if (edit === undefined || candidate === undefined) return;
+        // A press on a choice writes it, and the Focus stays on its cell (ADR-0850).
+        if (edit.choices !== undefined) {
+            defined(this.#completion, 'the list a choice was pressed in').selected = index;
+            this.#answered += 1;
+            // The press means the choice alone, and is not taken again once an answer given later lands.
+            this.#commitEdit(false);
+            this.#invalidate();
+            return;
+        }
         const [text, caret] = acceptCandidate(this.#editorText(edit), candidate);
         this.#writeEditText(edit, text, caret, caret);
         this.#askReferences();
@@ -8636,21 +8839,28 @@ export class GridView<Row> {
             box.element.remove();
         } else {
             const { leftPx, widths } = popoverAcross(place.leftPx, this.#visibleWidthPx);
-            setAttribute(box.element, 'style', `left: ${leftPx}px; top: ${place.topPx}px; ${place.above ? 'transform: translateY(-100%); ' : ''}`
+            const frame = edit?.choices === undefined ? undefined : edit.dialog;
+            setAttribute(box.element, 'style', frame !== undefined ? undefined : `left: ${leftPx}px; top: ${place.topPx}px; ${place.above ? 'transform: translateY(-100%); ' : ''}`
                 + `${widths}; max-height: ${place.roomPx}px`);
             box.paint(shown.answer, shown.selected, this.#chrome?.editorCompletion);
-            if (box.element.parentNode !== this.#root) this.#scroller.after(box.element);
+            // Choices in the editing dialog stand in it, under its field (ADR-0850): it covers the cell they would hang from.
+            box.element.classList.toggle('ex-completion-framed', frame !== undefined);
+            if (frame !== undefined) {
+                if (box.element.parentNode !== frame.frame) frame.field.after(box.element);
+            } else if (box.element.parentNode !== this.#root) {
+                this.#scroller.after(box.element);
+            }
         }
         const listed = place !== undefined && this.#completionListOpen() ? shown : undefined;
         const typedIn = edit === undefined ? undefined : this.#surfaceOf(edit);
-        const autocomplete = this.#completeEditorText === undefined ? undefined : 'list';
+        const autocomplete = this.#completeEditorText === undefined && edit?.choices === undefined ? undefined : 'list';
         const cellField = edit === undefined ? undefined : this.#editorField(edit);
         for (const surface of [cellField, this.#bar.text]) {
             if (surface === undefined) continue;
             const controls = surface === typedIn ? listed : undefined;
             setAttribute(surface, 'aria-autocomplete', autocomplete);
             setAttribute(surface, 'aria-controls', controls === undefined ? undefined : box.listId);
-            setAttribute(surface, 'aria-activedescendant', controls === undefined ? undefined : box.optionId(controls.selected));
+            setAttribute(surface, 'aria-activedescendant', controls === undefined || controls.selected === -1 ? undefined : box.optionId(controls.selected));
         }
     }
 
@@ -9225,7 +9435,7 @@ export class GridView<Row> {
         this.#reconcileSelection();
         if (this.#discardedAim()) return;
         const focus = this.#held.selection.focus;
-        if (focus === undefined || !this.#isEditableCell(focus) || !this.#bar.editable) return;
+        if (focus === undefined || !this.#isEditableCell(focus) || !this.#typesInto(focus) || !this.#bar.editable) return;
         this.#startEdit(focus, 'caret', this.#openingTextAt(focus), 'bar', true);
     };
 
@@ -9459,7 +9669,7 @@ export class GridView<Row> {
         const read: BarReading<Row> = {
             focus, row: held?.row, declared, cellPaint: this.#cellPaint, columns: this.#columns, commandLabel: this.#commandLabel,
             editHeard: this.#editHeard, placeholder: this.#placeholderMode, text, borrowed, named,
-            editable: focus !== undefined && held !== undefined && !borrowed && this.#isEditableCell(focus),
+            editable: focus !== undefined && held !== undefined && !borrowed && this.#isEditableCell(focus) && this.#typesInto(focus),
             nameBoxLabel: this.#labelOf(gridLabelIds.nameBox),
             textLabel: this.#labelOf(gridLabelIds.formulaBar),
         };
@@ -10064,6 +10274,7 @@ export class GridView<Row> {
         this.#invalidate();
         if (this.#isEditableCell(at)) {
             this.#apply(this.#held.selection.click(at, this.#extent));
+            if (!this.#typesInto(at)) return;
             this.#framedFrom = client;
             try {
                 this.#startEdit(at, 'caret', this.#openingTextAt(at), 'cell', true, true);
@@ -10129,7 +10340,9 @@ export class GridView<Row> {
             const focus = this.#held.selection.focus;
             const editable = focus !== undefined && this.#isEditableCell(focus);
             core.push(coreCommand(gridCommandIds.edit, editable, () => {
-                if (focus !== undefined) this.#touchEdit(focus, client);
+                if (focus === undefined) return;
+                if (this.#typesInto(focus)) this.#touchEdit(focus, client);
+                else this.#engage();
             }));
             if (this.#writes(this.#clearHeard)) core.push(coreCommand(gridCommandIds.clear, canCopy, () => { this.#clear(); }));
         }
@@ -11362,7 +11575,9 @@ export class GridView<Row> {
      * said, and stays the current match. A verdict or an `onEdit` answered later makes the Replace a Pending
      * Commit with no editor (ADR-0380): an Escape cancels it, and it is said as a write refused.
      */
-    #replaceOne(): void {
+    // `given` is the choices of the row the match was on, answered later (ADR-0850): the match is taken again from the start,
+    // and refused if another row stands there by then.
+    #replaceOne(given?: { readonly row: Row; readonly listed: readonly string[] }): void {
         const popover = this.#popover;
         const held = this.#findHeld;
         // While a Replace All is out, its buttons are disabled: a Replace taken now would be judged on rows the
@@ -11404,10 +11619,34 @@ export class GridView<Row> {
             refused(undefined, true);
             return;
         }
+        // Read and judged as an edit's commit of the same text is (ADR-0850).
+        const editor = resolved.editor;
+        if (given !== undefined && given.row !== holding.row) {
+            refused(this.#labelOf(replaceCellChangedId));
+            return;
+        }
         const controller = new AbortController();
         const cancelled = (): void => {
             refused(this.#labelOf(commitCancelledId));
         };
+        let listed = given?.listed;
+        if (listed === undefined && editor?.kind === 'choice') {
+            const answer = choicesOf(editor, holding.row, name);
+            if (isThenable(answer)) {
+                const { row } = holding;
+                this.#pend(answer, { controller, edit: undefined, phase: 'verdict', cancelled }, false, later => {
+                    this.#replaceOne({ row, listed: checkedChoices(later, name) });
+                    return true;
+                });
+                return;
+            }
+            listed = answer;
+        }
+        const entry = editor === undefined ? undefined : readEntry(editor, resolved.column, text, this.#entryContext(listed));
+        if (entry?.kind === 'refused') {
+            refused(entry.message);
+            return;
+        }
         const judged = (verdict: EditVerdict): void => {
             if (verdict.kind === 'reject') {
                 refused(verdict.message);
@@ -11416,7 +11655,7 @@ export class GridView<Row> {
             // Nothing is written, and the match stays the current one (ADR-0774).
             if (verdict.kind === 'discard') return;
             this.#supersedeFill();
-            const intent = new GridEditIntent(holding.row, name, text, painted, painted, controller.signal);
+            const intent = new GridEditIntent(holding.row, name, text, painted, painted, controller.signal, entry?.value);
             // The user's own write (D1), noted before the Consumer hears it, and taken back if refused.
             const written = this.#noteUserWrite([fromCorners(cell, cell)]);
             const replaced = (): void => {
@@ -12634,7 +12873,7 @@ export class GridView<Row> {
         this.#invalidate();
         if (this.#isEditableCell(at)) {
             this.#apply(this.#held.selection.click(at, this.#extent));
-            this.#startEdit(at, 'caret', this.#openingTextAt(at), 'cell', true);
+            if (this.#typesInto(at)) this.#startEdit(at, 'caret', this.#openingTextAt(at), 'cell', true);
             return;
         }
         this.#tellEditNotOpened(at);
@@ -15600,7 +15839,7 @@ export class GridView<Row> {
         // into view as it takes the keyboard, brings the Focus in clear of the band and the Pinned Columns. Not
         // while an edit is open, when the scroller's padding says it: the two together would clear them twice.
         this.#write(this.#keyField, 'keyField', 'style', this.#edit === undefined ? `${box.style}; scroll-margin: ${this.#scrollClearance(over, box.pinned)}` : box.style);
-        this.#write(this.#keyField, 'keyField', 'readonly', focus !== undefined && !this.#isEditableCell(focus) ? '' : undefined);
+        this.#write(this.#keyField, 'keyField', 'readonly', focus !== undefined && !(this.#isEditableCell(focus) && this.#typesInto(focus)) ? '' : undefined);
         return this.#keyFieldLayer;
     }
 
@@ -15658,6 +15897,8 @@ export class GridView<Row> {
                 setAttribute(layer, 'style', box.style);
             }
         }
+        // A checkbox's write shows no field unless it is held: its text is the grid's own words for a boolean (ADR-0850).
+        element.classList.toggle('ex-editor-unseen', edit.error === undefined && !this.#typesInto(edit.cell));
         // A Reject or a refusal is said at the editor's field, which the message describes (ADR-0034). The field is
         // named by the cell it edits, which it stands outside the rows of, and described by its mode (ADR-0580): a
         // Chrome's field as the core's own, the Chrome's words resolved by id.
@@ -16028,6 +16269,13 @@ export class GridView<Row> {
         } else {
             cell.textContent = decision.displayText;
         }
+        const { editor } = itemAt(this.#columns, c);
+        if (editor?.kind === 'checkbox' && paint.kind === 'detail' && (value === null || value === undefined || typeof value === 'boolean')) {
+            // The box stands for the text, which names the cell; a value that is no boolean is painted as its text (ADR-0850).
+            cell.setAttribute('aria-label', text);
+            cell.classList.add('ex-check-cell');
+            cell.replaceChildren(this.#checkBox(itemAt(this.#columns, c), row, value, itemAt(this.#columns, c).header));
+        }
         if (toggles) {
             cell.classList.add('ex-row-toggle-cell');
             if (paint.depth > 0) cell.style.setProperty('--ex-row-depth', String(paint.depth));
@@ -16230,6 +16478,17 @@ export class GridView<Row> {
             if (stands === undefined || row === undefined) continue;
             setAttribute(button, 'aria-expanded', String(this.#cellButtonOpenAt(row, stands.column.column.name)));
         }
+    }
+
+    // A cell's checkbox (ADR-0850), drawn as a row's mark is; its press is an action's (#onActionPress). Where the row takes
+    // no write it is painted disabled, stands for no press, and lets one through to its cell.
+    #checkBox(column: ResolvedColumn<Row>, row: Row, value: boolean | null | undefined, label: string): HTMLElement {
+        const box = rowMarkBox(this.#root.ownerDocument, value === true, label);
+        box.classList.add('ex-check');
+        if (value === null || value === undefined) box.setAttribute('aria-checked', 'mixed');
+        if (column.editable && (column.editableOf === undefined || column.editableOf(row))) this.#actionButtons.set(box, { column, checks: value !== true });
+        else box.disabled = true;
+        return box;
     }
 
     // A row's toggle (ADR-0710): a button of the grid's own as a Header Group's is, with its picture, its words and its

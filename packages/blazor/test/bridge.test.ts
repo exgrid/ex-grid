@@ -898,6 +898,34 @@ describe('answers .NET gives later (ADR-0380 section 5)', () => {
         expect(editorOf(root)?.value).toBe('Delta');
     });
 
+    it('ED-65: a row\'s choices are asked of .NET as its edit opens, and the choice written crosses with what it reads as', async () => {
+        const dotnet = new FakeDotNet();
+        dotnet.answer = (method, args) => (method === 'Choices' ? '["Rates","Repo"]' : isWrite(method, args) ? takenAnswer : null);
+        const { root } = mount({ options: options({ columns: [{ ...book, editor: { kind: 'choice' } }, notional], rowHeight: 24, hears: ['edit'] }) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        type('re');
+        key('Enter');
+        await turns();
+        expect(dotnet.calls.filter(call => call.method === 'Choices').map(call => call.args)).toEqual([[1, 1, 'Book']]);
+        expect(dotnet.heard('edit')).toMatchObject([{ column: 'Book', value: 'Repo', read: { value: 'Repo' } }]);
+        expect(editorOf(root)).toBeNull();
+    });
+
+    it('ADR-0850: a number read crosses as its text, never as a JSON number', async () => {
+        const dotnet = new FakeDotNet();
+        const { root } = mount({
+            options: options({ columns: [book, { ...notional, format: null, editable: true, editor: { kind: 'number' } }], rowHeight: 24, hears: ['edit'] }),
+            state: state(1, [{ i: 1, c: ['Rates', 1500] }]),
+        }, dotnet);
+        await turns();
+        press(root, 130, 5);
+        type('1,300.25');
+        key('Enter');
+        await turns();
+        expect(dotnet.heard('edit')).toMatchObject([{ column: 'Notional', value: '1,300.25', read: { number: '1300.25' } }]);
+    });
+
     it('ED-35: an edit .NET refuses holds the editor with the Consumer\'s sentence, and one it takes ends the edit', async () => {
         const dotnet = new FakeDotNet();
         dotnet.answer = (method, args) => (method === 'Heard' && args[0] === 'edit'

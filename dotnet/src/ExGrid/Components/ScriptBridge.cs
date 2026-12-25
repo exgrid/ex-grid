@@ -28,6 +28,9 @@ internal sealed class ScriptBridge<TRow>(ExGrid<TRow> grid)
     public Task<string?> Message(long row, string column) => Calls.InOrder(() => grid.MessageAsync(row, column));
 
     [JSInvokable]
+    public Task<string?> Choices(int columnsVersion, long row, string column) => Calls.InOrder(() => grid.ChoicesAsync(columnsVersion, row, column));
+
+    [JSInvokable]
     public Task<string?> FindError(long number, int generation, JsonElement request) => Calls.InOrder(() => grid.FindErrorAsync(number, generation, request));
 
     [JSInvokable]

@@ -56,6 +56,53 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Choices, numbers and checkboxes">
+        <p>
+            Say how a column's cells are written and the user stops typing what they could pick. Set <code>Editor</code>
+            on an editable column (<code>editor</code> in ExGrid for React):
+        </p>
+        <ul>
+            <li>
+                <strong><code>ColumnEditor&lt;TRow&gt;.Choice(choices)</code></strong>
+                (<code>{ kind: 'choice', choices }</code>) lists the choices under the editor as it opens. Typing narrows
+                them: those that begin with the text come first, then those that hold it, in either case of letter. <kbd>↑</kbd>
+                and <kbd>↓</kbd> move the mark, and <kbd>Enter</kbd> or <kbd>Tab</kbd> writes the marked choice and moves
+                on; a press on a choice writes it and stays. <kbd>Escape</kbd> closes the list and a second one leaves the
+                edit; <kbd>Alt</kbd>+<kbd>↓</kbd> shows the list again. A text that is none of the choices is held in the
+                editor with the reason, unless you pass <code>allowOther: true</code>: the list then marks nothing until
+                an arrow does, and what was typed is what is written. A list shows at most 200 choices at once and says how
+                many there are. Give a function of the row for choices that differ by row, or that a server
+                holds: it is asked once as the edit opens, and a commit made before the answer waits for it.
+            </li>
+            <li>
+                <strong><code>ColumnEditor&lt;TRow&gt;.Number(min, max, step)</code></strong>
+                (<code>{ kind: 'number', min, max, step }</code>) opens on the number whole, whatever the cell's format
+                rounds or adds, and reads what is typed in the grid's culture. Text that is no number, or lies outside the
+                bounds, is held in the editor with the reason. With a <code>step</code>, <kbd>↑</kbd> and <kbd>↓</kbd> step
+                the number after <kbd>F2</kbd>; while typing over a value they commit and move, as in any cell.
+            </li>
+            <li>
+                <strong><code>ColumnEditor&lt;TRow&gt;.Checkbox</code></strong> (<code>{ kind: 'checkbox' }</code>) paints a
+                checkbox in each cell. A press on it, or <kbd>Space</kbd> on its cell, writes the opposite at once; no
+                editor opens. A Blank is painted as neither, and becomes true. A row whose <code>EditableWhen</code> answers no paints it
+                disabled.
+            </li>
+        </ul>
+        <p>
+            <strong>Your handler parses nothing.</strong> <code>GridEditIntent.Read</code> (<code>intent.read</code>) is the
+            value the text was read as: a <code>decimal</code>, a <code>bool</code>, a choice's text, or null for an
+            emptied cell. The column's own <code>validate</code> still has the last word, and is asked only about text the
+            editor could read. A cell that is emptied is a Blank, which no editor refuses: refuse it there where a value is
+            required. A paste and a fill still arrive as text in <code>OnPaste</code>, for you to judge.
+        </p>
+        <DocsExample Title="An order ticket" Builtin="typeof(ColumnEditors)" Mud="typeof(ColumnEditorsMud)"
+                     Files="@(["Examples/Grid/DeskOrder.cs"])">
+            Press <kbd>F2</kbd> on a side, or type <code>s</code>. Open a venue on two rows: the choices follow the
+            instrument. Type <code>50</code> into a quantity to see a bound refused, and press <kbd>F2</kbd>
+            and <kbd>↑</kbd> on a limit. Order 3 is filled, so its checkbox takes no press.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Validation">
         <p>
             A column's <code>validate</code> delegate judges each commit and answers an <code>EditVerdict</code>:

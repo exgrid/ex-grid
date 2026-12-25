@@ -7,7 +7,7 @@
 
 import {
     actionColumn, markColumn, type CellAlign, type CellAppearance, type CellState, type CellTone, type ColumnType, type ComputedColumnDefinition, type DateType, type EditVerdict, type FilterUi,
-    type GridAction, type GridColumn, type GridColumnWidth, type GridTemplate, type RowKey, type RowKind,
+    type CheckboxEditor, type ChoiceEditor, type ColumnEditor, type GridAction, type GridColumn, type GridColumnWidth, type NumberEditor, type GridTemplate, type RowKey, type RowKind,
 } from '@ex-grid/core';
 import { rowKeyOf, valueKey, valueOf } from './wire-values';
 
@@ -109,6 +109,9 @@ export interface WireColumn {
     /** Whether .NET judges a commit into the column (ADR-0034): the core asks, and the commit is pending until .NET
      * has answered (ADR-0380 section 5). */
     readonly validates?: true;
+    /** How the column's cells are written (ADR-0850): the core's own declaration, except that a list with no `choices` is
+     * one .NET answers for the row an edit opens on. */
+    readonly editor?: NumberEditor | CheckboxEditor | (Omit<ChoiceEditor<BlazorRow>, 'choices'> & { readonly choices?: readonly string[] });
     readonly actions?: readonly GridAction[];
     /** Whether .NET answers which of the column's actions a row carries (ADR-0020's note of 2026-12-10): each row
      * carries the positions of those it withholds, as it carries a cell's state. */
@@ -128,6 +131,9 @@ export interface WireColumn {
 /** .NET's verdict on a commit into `column` of `row`, asked across the wire: `signal` aborts as the user cancels the
  * commit (ADR-0380 section 3). */
 export type VerdictOf = (row: BlazorRow, column: string, text: string, signal: AbortSignal) => Promise<EditVerdict>;
+
+/** .NET's choices for `column` of `row`, asked across the wire as an edit opens there (ADR-0850). */
+export type ChoicesOf = (row: BlazorRow, column: string) => Promise<readonly string[]>;
 
 /** One column's texts, by the value they are the text of. C#'s format is a function of the value alone, so a
  * value is shown one way wherever it stands. A text is kept while a row the grid can still read holds its value,
@@ -224,13 +230,15 @@ export class ColumnSet {
     #version = 0;
     readonly #verdict: VerdictOf | undefined;
     readonly #template: GridTemplate<BlazorRow> | undefined;
+    readonly #choices: ChoicesOf | undefined;
     readonly #valueLists = new Map<string, TextHolding>();
     readonly #awaited: { readonly version: number; readonly reached: () => void }[] = [];
 
     /** `verdict` asks .NET to judge a commit, for the columns it says it validates; `template` mounts a Template cell's
-     * content, which .NET draws, for the columns it says it templates. */
-    constructor(verdict?: VerdictOf, template?: GridTemplate<BlazorRow>) {
+     * content, which .NET draws, for the columns it says it templates; `choices` asks .NET for a row's choices. */
+    constructor(verdict?: VerdictOf, template?: GridTemplate<BlazorRow>, choices?: ChoicesOf) {
         this.#verdict = verdict;
+        this.#choices = choices;
         this.#template = template;
     }
 
@@ -250,7 +258,7 @@ export class ColumnSet {
             const signature = JSON.stringify(wire);
             const kept = before.get(signature);
             if (kept !== undefined && this.#held.indexOf(kept) === index) return kept;
-            return columnOf(wire, index, signature, this.#verdict, this.#template);
+            return columnOf(wire, index, signature, this.#verdict, this.#template, this.#choices);
         }));
         this.#indexes = new Map(this.#held.map((held, index) => [held.column, index]));
         this.#named = new Map(this.#held.map((held, index) => [held.column.name, index]));
@@ -354,6 +362,7 @@ export class ColumnSet {
 
 function columnOf(
     wire: WireColumn, index: number, signature: string, verdict: VerdictOf | undefined, template: GridTemplate<BlazorRow> | undefined,
+    choices: ChoicesOf | undefined,
 ): HeldColumn {
     if (wire.actions !== undefined) {
         const options = { header: wire.header, width: wire.width };
@@ -396,10 +405,20 @@ function columnOf(
         ...(wire.validates === true && verdict !== undefined
             ? { validate: (row: BlazorRow, text: string, signal: AbortSignal) => verdict(row, name, text, signal) }
             : {}),
+        ...(wire.editor === undefined ? {} : { editor: editorOf(wire.editor, name, choices) }),
         ...(wire.template === true && template !== undefined ? { template } : {}),
         ...(wire.computed === undefined ? {} : { computed: wire.computed }),
     });
     return { signature, column, texts, tones };
+}
+
+// The column's editor as the core takes one: a list with no choices of its own asks .NET for the row's (ADR-0850).
+function editorOf(wire: NonNullable<WireColumn['editor']>, column: string, ask: ChoicesOf | undefined): ColumnEditor<BlazorRow> {
+    if (wire.kind !== 'choice') return wire;
+    const { choices } = wire;
+    if (choices !== undefined) return { ...wire, choices };
+    if (ask === undefined) throw new TypeError(`.NET declared column '${column}' answers its choices by row, and nothing here asks it.`);
+    return { ...wire, choices: row => ask(row, column) };
 }
 
 function toneOf(text: string): CellTone {

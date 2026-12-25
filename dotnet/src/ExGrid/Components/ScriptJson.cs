@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using ExGrid.Selection;
 
@@ -90,6 +91,47 @@ internal static class ScriptJson
     /// <summary>A member that may be absent or null.</summary>
     internal static bool Present(JsonElement json, string name, out JsonElement value)
         => json.TryGetProperty(name, out value) && value.ValueKind != JsonValueKind.Null;
+
+    /// <summary>What the browser read an entry as (ADR-0850), or false where it read nothing, or a number a
+    /// <see cref="decimal"/> does not hold whole.</summary>
+    internal static bool EntryRead(JsonElement json, out object? value)
+    {
+        value = null;
+        if (!Present(json, "read", out var read))
+            return false;
+        if (Present(read, "number", out var number))
+        {
+            var text = number.GetString() ?? throw new InvalidOperationException("Internal: the Script Core read a number and sent no text of it.");
+            // The browser reads no more digits than a decimal holds: past its scale alone would a digit go unseen, and then
+            // the number written back is not the one read.
+            if (!decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var held)
+                || !HoldsWhole(text, held))
+                return false;
+            value = held;
+            return true;
+        }
+        var other = read.GetProperty("value");
+        value = other.ValueKind switch
+        {
+            JsonValueKind.Null => null,
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.String => other.GetString(),
+            _ => throw new InvalidOperationException($"Internal: the Script Core read an entry as {other.ValueKind}."),
+        };
+        return true;
+    }
+
+    // Whether a decimal holds the number a text says, digit for digit: a decimal rounds what lies past its 28 places.
+    private static bool HoldsWhole(string text, decimal held)
+    {
+        var exponentAt = text.IndexOf('e', StringComparison.Ordinal);
+        var exponent = exponentAt < 0 ? 0 : int.Parse(text.AsSpan(exponentAt + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+        var digits = exponentAt < 0 ? text : text[..exponentAt];
+        var point = digits.IndexOf('.', StringComparison.Ordinal);
+        var places = (point < 0 ? 0 : digits.Length - point - 1) - exponent;
+        return places <= 28 && (held != 0 || digits.AsSpan().IndexOfAnyInRange('1', '9') < 0);
+    }
 
     /// <summary>A Selection as the bridge writes it: its ranges, its Focus, and which range holds it.</summary>
     internal static GridSelection Selection(JsonElement json)

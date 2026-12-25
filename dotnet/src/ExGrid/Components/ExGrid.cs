@@ -1890,6 +1890,29 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         }), Answers: true, SendsState: false));
     }
 
+    /// <summary>The choices a column's <see cref="GridColumn{TRow}.Editor"/> answers for a row (ADR-0850), asked as an edit
+    /// opens on it, of the column as the browser held it, in its turn among the events, and written as a list of
+    /// texts.</summary>
+    internal Task<string?> ChoicesAsync(int columnsVersion, long row, string column)
+    {
+        var edited = _rows.RowOf(row);
+        if (!_declared.TryGetValue(columnsVersion, out var declared))
+            throw new InvalidOperationException(FormattableString.Invariant($"Internal: the browser asked for choices by columns numbered {columnsVersion}, which .NET no longer holds."));
+        var asked = declared.FirstOrDefault(each => each.Name == column)?.Editor?.ChoicesOf
+            ?? throw new InvalidOperationException($"Internal: the browser asked column '{column}' for a row's choices, which it does not answer.");
+        return InTurnAsync(new Heard(async () =>
+        {
+            var choices = ColumnEditor<TRow>.Checked(await asked(edited));
+            return Json(json =>
+            {
+                json.WriteStartArray();
+                foreach (var choice in choices)
+                    json.WriteStringValue(choice);
+                json.WriteEndArray();
+            });
+        }, Answers: true, SendsState: false));
+    }
+
     /// <summary>The Consumer's completion for the editor's <paramref name="text"/> and <paramref name="caret"/>
     /// (ADR-0051), asked in its turn among the events and written as the browser reads it; null where it answers
     /// nothing, or was taken away since the browser asked. The browser asks one at a time, and only its latest
@@ -2349,9 +2372,13 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         var value = Text(payload, "value");
         var seen = Text(payload, "seenText");
         var replaced = Text(payload, "replacedText");
+        var isRead = ScriptJson.EntryRead(payload, out var read);
         return Answered(payload.GetProperty("answer").GetInt64(), async cancelled =>
         {
-            var intent = new GridEditIntent<TRow>(row, column, value) { SeenText = seen, ReplacedText = replaced, CancellationToken = cancelled };
+            var intent = new GridEditIntent<TRow>(row, column, value)
+            {
+                SeenText = seen, ReplacedText = replaced, IsRead = isRead, Read = read, CancellationToken = cancelled,
+            };
             await OnEdit.InvokeAsync(intent);
             return WriteAnswer(intent.RefusalMessage);
         }, WriteCancelled);
