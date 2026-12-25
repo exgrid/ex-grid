@@ -13,7 +13,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import { MuiSizeContext, refuseThemeWithoutVariables, type MuiExGridSize } from '@ex-grid/mui';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -278,7 +278,23 @@ function MuiItemFilter({ context }: { readonly context: PivotItemFilterSlotConte
         panelActions(context, size, view.canApply));
 }
 
-/** The Pivot Toolbar: the report filter band's anchor on its left; Layout ▾ in the anchor its menu opens in, Refresh
+/** Save Report As… (ADR-0887): the name, which takes the keyboard, whether it replaces a report, and the pivot's refusal. */
+function MuiSaveReport({ context }: { readonly context: PivotSaveReportSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const { size } = useMuiSize();
+    return createElement('div', { className: 'mui-ex-pivot-panel' },
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
+        createElement(TextField, {
+            size, inputRef: first, label: view.nameLabel, value: view.name, fullWidth: true, ...claimsNothing,
+            slotProps: { inputLabel: { shrink: true } },
+            onChange: event => { context.setName(event.target.value); },
+        }),
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary', role: 'status' }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** The Pivot Toolbar: the report filter band's anchor on its left; Reports ▾ where there are Saved Reports, Layout ▾ in the anchor its menu opens in, Refresh
  * where the source can be refreshed, and the Field List's toggle on its right; and the refusal of the user's last
  * change beneath. */
 function MuiPivotToolbar({ context }: { readonly context: PivotToolbarSlotContext }): ReactElement {
@@ -288,6 +304,10 @@ function MuiPivotToolbar({ context }: { readonly context: PivotToolbarSlotContex
         createElement('div', { role: 'toolbar', className: 'mui-ex-pivot-toolbar' },
             createElement('div', { ref: context.anchor('report-filters'), className: 'mui-ex-pivot-toolbar-start' }),
             createElement('div', { className: 'mui-ex-pivot-toolbar-end' },
+                view.reports === undefined ? null : createElement('span', { ref: context.anchor('reports'), className: 'mui-ex-pivot-anchor' }, createElement(Button, {
+                    ref: context.control('reports'), type: 'button', size, variant: view.reports.open ? 'outlined' : 'text', className: 'mui-ex-pivot-button',
+                    endIcon: opens, 'aria-haspopup': 'menu', 'aria-expanded': view.reports.open, onClick: context.toggleReportsMenu, ...claimsClick,
+                }, view.reports.label)),
                 createElement('span', { ref: context.anchor('layout'), className: 'mui-ex-pivot-anchor' }, createElement(Button, {
                     ref: context.control('layout'), type: 'button', size, variant: view.layoutMenu.open ? 'outlined' : 'text', className: 'mui-ex-pivot-button',
                     endIcon: opens, 'aria-haspopup': 'menu', 'aria-expanded': view.layoutMenu.open, onClick: context.toggleLayoutMenu, ...claimsClick,
@@ -480,6 +500,7 @@ export const muiPivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MuiValueFilter, { context }),
     group: (context: PivotGroupSlotContext) => createElement(MuiGroup, { context }),
     emptyCells: (context: PivotEmptyCellsSlotContext) => createElement(MuiEmptyCells, { context }),
+    saveReport: (context: PivotSaveReportSlotContext) => createElement(MuiSaveReport, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MuiValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MuiPivotToolbar, { context }),
     reportFilters: (context: PivotReportFiltersSlotContext) => createElement(MuiReportFilters, { context }),

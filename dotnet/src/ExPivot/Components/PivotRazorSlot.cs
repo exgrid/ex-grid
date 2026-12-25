@@ -29,6 +29,7 @@ internal static class PivotRazorSlot
         (PivotScriptSlots.ValueFilter, "valueFilter"),
         (PivotScriptSlots.Group, "group"),
         (PivotScriptSlots.EmptyCells, "emptyCells"),
+        (PivotScriptSlots.SaveReport, "saveReport"),
         (PivotScriptSlots.FieldList, "fieldList"),
         (PivotScriptSlots.DetailsTabs, "detailsTabs"),
         (PivotScriptSlots.DetailsDialog, "detailsDialog"),
@@ -95,6 +96,7 @@ internal static class PivotRazorSlot
             PivotScriptSlots.ValueFilter => ValueFilterViewOf(json),
             PivotScriptSlots.Group => GroupViewOf(json),
             PivotScriptSlots.EmptyCells => EmptyCellsViewOf(json),
+            PivotScriptSlots.SaveReport => SaveReportViewOf(json),
             PivotScriptSlots.FieldList => FieldListViewOf(json),
             PivotScriptSlots.DetailsTabs => new PivotDetailsTabsView(
                 ScriptJson.Text(json, "name"),
@@ -242,6 +244,20 @@ internal static class PivotRazorSlot
             ScriptJson.Text(words, "cancel"));
     }
 
+    private static PivotSaveReportView SaveReportViewOf(JsonElement json)
+    {
+        var words = json.GetProperty("words");
+        return new PivotSaveReportView(
+            ScriptJson.Text(json, "title"),
+            ScriptJson.Text(json, "nameLabel"),
+            ScriptJson.Text(json, "name"),
+            TextOrNull(json, "note"),
+            TextOrNull(json, "refusal"),
+            ScriptJson.Text(words, "label"),
+            ScriptJson.Text(words, "ok"),
+            ScriptJson.Text(words, "cancel"));
+    }
+
     private static PivotEmptyCellsView EmptyCellsViewOf(JsonElement json)
     {
         var words = json.GetProperty("words");
@@ -322,6 +338,7 @@ internal static class PivotRazorSlot
 
     private static PivotToolbarView ToolbarViewOf(JsonElement json)
     {
+        var reports = json.GetProperty("reports");
         var layout = json.GetProperty("layoutMenu");
         var fieldList = json.GetProperty("fieldList");
         return new PivotToolbarView(
@@ -331,7 +348,11 @@ internal static class PivotRazorSlot
             ScriptJson.Text(fieldList, "label"),
             fieldList.GetProperty("shown").GetBoolean(),
             json.GetProperty("reportFilters").GetBoolean(),
-            json.GetProperty("refusal") is { ValueKind: JsonValueKind.String } refusal ? refusal.GetString() : null);
+            json.GetProperty("refusal") is { ValueKind: JsonValueKind.String } refusal ? refusal.GetString() : null)
+        {
+            ReportsLabel = reports.ValueKind == JsonValueKind.Object ? ScriptJson.Text(reports, "label") : null,
+            ReportsMenuOpen = reports.ValueKind == JsonValueKind.Object && reports.GetProperty("open").GetBoolean(),
+        };
     }
 
     /// <summary>The fragment the Chrome draws for the view of the slot the script names <paramref name="slot"/>: the
@@ -356,6 +377,7 @@ internal static class PivotRazorSlot
             (PivotScriptSlots.ValueFilter, PivotValueFilterView filter) => chrome.ValueFilter(filter),
             (PivotScriptSlots.Group, PivotGroupView group) => chrome.Group(group),
             (PivotScriptSlots.EmptyCells, PivotEmptyCellsView empty) => chrome.EmptyCells(empty),
+            (PivotScriptSlots.SaveReport, PivotSaveReportView save) => chrome.SaveReport(save),
             (PivotScriptSlots.FieldList, PivotFieldListView list) => chrome.FieldList(list),
             (PivotScriptSlots.DetailsTabs, PivotDetailsTabsView tabs) => chrome.DetailsTabs(tabs),
             (PivotScriptSlots.DetailsDialog, PivotDetailsDialogView dialog) => chrome.DetailsDialog(dialog),

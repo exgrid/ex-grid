@@ -48,7 +48,7 @@ public sealed class MudPivotChrome : IPivotChrome
     /// <see cref="MudGridChrome"/>'s.</summary>
     public PivotScriptSlots ScriptSlots => PivotScriptSlots.Menu | PivotScriptSlots.Toolbar | PivotScriptSlots.StaleReport
         | PivotScriptSlots.ReportFilters | PivotScriptSlots.ItemFilter | PivotScriptSlots.FieldSettings | PivotScriptSlots.ValueFieldSettings
-        | PivotScriptSlots.LabelFilter | PivotScriptSlots.ValueFilter | PivotScriptSlots.Group | PivotScriptSlots.EmptyCells | PivotScriptSlots.FieldList
+        | PivotScriptSlots.LabelFilter | PivotScriptSlots.ValueFilter | PivotScriptSlots.Group | PivotScriptSlots.EmptyCells | PivotScriptSlots.SaveReport | PivotScriptSlots.FieldList
         | PivotScriptSlots.DetailsTabs | PivotScriptSlots.DetailsDialog;
 
     /// <summary>A menu when the Script Core draws the pivot (ADR-0410): <c>MudButton</c> items, each marked
@@ -97,6 +97,10 @@ public sealed class MudPivotChrome : IPivotChrome
     /// <summary>Empty Cells… when the Script Core draws the pivot (ADR-0885, ADR-0410): a MudBlazor text field, marked
     /// for the script that hands each change to the pivot in the browser.</summary>
     public RenderFragment? EmptyCells(PivotEmptyCellsView view) => ScriptView<MudPivotScriptEmptyCells, PivotEmptyCellsView>(view, chrome: false);
+
+    /// <summary>Save Report As… when the Script Core draws the pivot (ADR-0887, ADR-0410): a MudBlazor text field, marked
+    /// for the script that hands each change to the pivot in the browser.</summary>
+    public RenderFragment? SaveReport(PivotSaveReportView view) => ScriptView<MudPivotScriptSaveReport, PivotSaveReportView>(view, chrome: false);
 
     /// <summary>The PivotTable Fields pane when the Script Core draws the pivot (ADR-0410): MudBlazor's search,
     /// checkboxes and entry buttons, marked for the script that hands each tick, press and drag to the pivot in the

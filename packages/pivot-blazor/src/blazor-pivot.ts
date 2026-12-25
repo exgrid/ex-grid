@@ -17,7 +17,8 @@ import { RazorPivotSlots, type PivotGrids, type WireRazorSlots } from './razor-p
 
 /** The events .NET listens to: each one the component has a handler for, and no other. The layout is always heard,
  * since the one the pivot raised is the one it is handed back. */
-export type HeardKind = 'layoutChanged' | 'showFieldListChanged' | 'showDetails' | 'selectionChanged' | 'summaryFiguresChanged' | 'selectionSummaryChanged' | 'fontProblem';
+export type HeardKind = 'layoutChanged' | 'showFieldListChanged' | 'showDetails' | 'selectionChanged' | 'summaryFiguresChanged' | 'selectionSummaryChanged' | 'fontProblem'
+    | 'saveReport' | 'deleteReport';
 
 /** Every id the pivot and the grid it draws through have words for: its own, a date part's, and the grid's. .NET
  * cannot hand a function across, so it answers each of them once and sends the words (ADR-0370 section 10). */
@@ -44,6 +45,8 @@ export interface WireOptions extends Partial<Pick<PivotViewOptions, PassedOption
     /** A Wrapper's cascaded defaults (ADR-0030): the widths of the font it sets, its Density, hover band and Row Stripes. */
     readonly presentationDefaults?: WirePresentationDefaults;
     readonly hears: readonly HeardKind[];
+    /** The Consumer's Saved Reports (ADR-0887), each layout in PivotLayoutJson; none where absent. */
+    readonly savedReports?: readonly { readonly name: string; readonly layout: string }[];
     /** Whether the Consumer gave the Field List a place on the page (ADR-0784), whose element .NET hands to
      * {@link BlazorPivot.placeFieldList}. */
     readonly fieldListPlaced?: boolean;
@@ -300,7 +303,7 @@ export function parsed<T>(json: string): T {
 
 type Handlers = Required<Pick<PivotViewOptions,
     'onLayoutChanged' | 'onShowFieldListChanged' | 'onShowDetails' | 'onSelectionChanged' | 'onSummaryFiguresChanged' | 'onSelectionSummaryChanged'
-    | 'onFontProblem'>>;
+    | 'onFontProblem' | 'onSaveReport' | 'onDeleteReport'>>;
 
 // One function per event, made once, so the pivot sees the same handler on every update. The layout raised is kept
 // whether or not .NET listens, since it is the layout on screen.
@@ -316,6 +319,9 @@ function handlers(
         onShowFieldListChanged: event => { void send('showFieldListChanged', event.shown); },
         // A face of the pivot's font that failed to load, which .NET reads back as a GridFontProblem (ADR-0630).
         onFontProblem: problem => { void send('fontProblem', problem); },
+        // What the user asks of the Consumer's Saved Reports, whose list .NET hands back (ADR-0887).
+        onSaveReport: ({ name, layout }) => { void send('saveReport', { name, layout: writePivotLayoutJson(layout) }); },
+        onDeleteReport: ({ name }) => { void send('deleteReport', name); },
         // The figures menu's choice, which the pivot holds; .NET raises it as SummaryFigures.
         onSummaryFiguresChanged: figures => { void send('summaryFiguresChanged', figures); },
         // The Selection Summary as it stands, which .NET reads back as a SelectionSummary.
@@ -427,6 +433,9 @@ function pivotOptions(
         ...(hears.has('selectionChanged') ? { onSelectionChanged: heard.onSelectionChanged } : {}),
         ...(hears.has('summaryFiguresChanged') ? { onSummaryFiguresChanged: heard.onSummaryFiguresChanged } : {}),
         ...(hears.has('selectionSummaryChanged') ? { onSelectionSummaryChanged: heard.onSelectionSummaryChanged } : {}),
+        ...(wire.savedReports === undefined ? {} : { savedReports: wire.savedReports.map(({ name, layout: saved }) => ({ name, layout: readPivotLayoutJson(saved) })) }),
+        ...(hears.has('saveReport') ? { onSaveReport: heard.onSaveReport } : {}),
+        ...(hears.has('deleteReport') ? { onDeleteReport: heard.onDeleteReport } : {}),
         ...(hears.has('fontProblem') ? { onFontProblem: heard.onFontProblem } : {}),
     };
 }

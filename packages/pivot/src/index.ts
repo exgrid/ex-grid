@@ -10,7 +10,7 @@ export { createPivot } from './create-pivot';
 export type {
     PivotChoice, PivotChrome, PivotChromeSlot, PivotChromeStylesheet, PivotDetailsDialogSlotContext, PivotDetailsDialogView, PivotDetailsTabsSlotContext, PivotDetailsTabsView,
     PivotDetailsTabView, PivotDragSubject, PivotFieldListAreaView, PivotFieldListEntryView, PivotFieldListFieldView,
-    PivotFieldListSlotContext, PivotFieldListView, PivotFieldSettingsSlotContext, PivotFieldSettingsView, PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotGroupSlotContext, PivotGroupUnitView, PivotGroupView, PivotItemChoice, PivotItemFilterSlotContext, PivotLabelFilterSlotContext,
+    PivotFieldListSlotContext, PivotFieldListView, PivotFieldSettingsSlotContext, PivotFieldSettingsView, PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupUnitView, PivotGroupView, PivotItemChoice, PivotItemFilterSlotContext, PivotLabelFilterSlotContext,
     PivotLabelFilterView, PivotValueFilterSlotContext, PivotValueFilterView,
     PivotItemFilterView, PivotMenuCommand, PivotMenuSlotContext, PivotMenuView, PivotPanelSlotContext, PivotPartRef, PivotPartSlotContext, PivotReportFilterView,
     PivotReportFiltersSlotContext, PivotReportFiltersView, PivotStaleReportSlotContext, PivotStaleReportView, PivotStandingSlotContext, PivotToolbarSlotContext,
@@ -22,6 +22,7 @@ export type {
     PivotFailedEvent, PivotFieldListShownEvent, PivotLayoutChangedEvent, PivotRefusedEvent, PivotSelectionChangedEvent, PivotViewOptions,
 } from './pivot-view';
 export type { PivotCellItems } from './report-grid';
+export type { PivotDeleteReportEvent, PivotSavedReport } from './saved-reports';
 export { pivotGripClass } from './touch-field-drag';
 export type { PivotPictureOptions } from './report-picture';
 export { PivotPictureError, pivotReportPicture } from './report-picture';

@@ -57,6 +57,9 @@ public enum PivotScriptSlots
 
     /// <summary>Empty Cells…, through <see cref="IPivotChrome.EmptyCells(PivotEmptyCellsView)"/> (ADR-0885).</summary>
     EmptyCells = 8192,
+
+    /// <summary>Save Report As…, through <see cref="IPivotChrome.SaveReport(PivotSaveReportView)"/> (ADR-0887).</summary>
+    SaveReport = 16384,
 }
 
 /// <summary>
@@ -72,27 +75,27 @@ public static class PivotScriptSlotAttributes
     /// first enabled one the keyboard as the menu opens.</summary>
     public const string MenuItem = "data-ex-pivot-menu-item";
 
-    /// <summary>On a button: what a press on it does. The Pivot Toolbar's <c>layout</c> (Layout ▾),
+    /// <summary>On a button: what a press on it does. The Pivot Toolbar's <c>reports</c> (Reports ▾), <c>layout</c> (Layout ▾),
     /// <c>refresh</c> and <c>field-list</c> (the Field List's toggle); the Stale Report's <c>retry</c>; a panel's
     /// <c>ok</c> and <c>cancel</c>; on the report filter band, the field whose Filter… it opens. The script
     /// runs it in the pivot's Input Order (ADR-0240).</summary>
     public const string Press = "data-ex-pivot-press";
 
-    /// <summary>On a control the pivot gives the keyboard to, by its name: the Pivot Toolbar's <c>layout</c>,
+    /// <summary>On a control the pivot gives the keyboard to, by its name: the Pivot Toolbar's <c>reports</c>, <c>layout</c>,
     /// <c>refresh</c> and <c>field-list</c>; the Stale Report's <c>retry</c>; a report filter's button, by its
     /// field. After a menu closes, the keyboard
     /// goes back to the button that opened it.</summary>
     public const string Control = "data-ex-pivot-control";
 
     /// <summary>On an element the pivot places a popup's frame in, by its name: the Pivot Toolbar's
-    /// <c>layout</c>, inside an element positioned around Layout ▾; <c>report-filters</c>, where the report
+    /// <c>reports</c> and <c>layout</c>, each inside an element positioned around its button; <c>report-filters</c>, where the report
     /// filter band stands; and a report filter's field, inside an element positioned around its button. Draw it empty: the pivot's frame stands in it alone, and a Razor child beside the frame
     /// would be moved around it by Blazor's diff.</summary>
     public const string Anchor = "data-ex-pivot-anchor";
 
     /// <summary>On a panel's text field, or an element holding it: Filter…'s <c>search</c>, Value Field
     /// Settings…' <c>caption</c> and <c>number-format</c>, and Group…'s <c>start</c>, <c>end</c>, <c>width</c> and
-    /// <c>days</c>, and Empty Cells…'s <c>text</c>. The script reads its text as it is typed, and writes the
+    /// <c>days</c>, Empty Cells…'s <c>text</c>, and Save Report As…'s <c>name</c>. The script reads its text as it is typed, and writes the
     /// draft into it where the two differ, so draw it with the text its view opens with and no value bound after: a
     /// render arrives a round trip behind the typing.</summary>
     public const string Text = "data-ex-pivot-text";
@@ -172,9 +175,10 @@ public sealed record PivotMenuView(string Name, IReadOnlyList<PivotMenuItemView>
 /// The Pivot Toolbar when the Script Core draws the pivot (ADR-0061, ADR-0410): data only, drawn again at each
 /// change. The Razor draws, on the left, an element marked <see cref="PivotScriptSlotAttributes.Anchor"/>
 /// <c>report-filters</c> where the report filter band stands while <see cref="ReportFilters"/>, and on the right,
-/// in this order, Layout ▾, Refresh where <see cref="RefreshLabel"/> is given, and the Field List's toggle, each
+/// in this order, Reports ▾ where <see cref="ReportsLabel"/> is given, Layout ▾, Refresh where <see cref="RefreshLabel"/> is given, and the Field List's toggle, each
 /// marked with <see cref="PivotScriptSlotAttributes.Press"/> and <see cref="PivotScriptSlotAttributes.Control"/>;
-/// Layout ▾ stands in a positioned element holding the anchor <c>layout</c>, where the Layout menu opens.
+/// Reports ▾ and Layout ▾ each stand in a positioned element holding the anchor <c>reports</c> or <c>layout</c>, where its
+/// menu opens.
 /// </summary>
 /// <param name="LayoutLabel">Layout ▾'s words.</param>
 /// <param name="LayoutMenuOpen">Whether the Layout menu is open.</param>
@@ -192,7 +196,15 @@ public sealed record PivotToolbarView(
     string FieldListLabel,
     bool FieldListShown,
     bool ReportFilters,
-    string? Refusal);
+    string? Refusal)
+{
+    /// <summary>Reports ▾'s words, while the Consumer hands Saved Reports (ADR-0887); null otherwise, and then there is no
+    /// button.</summary>
+    public string? ReportsLabel { get; init; }
+
+    /// <summary>Whether the menu of Saved Reports is open.</summary>
+    public bool ReportsMenuOpen { get; init; }
+}
 
 /// <summary>
 /// The Stale Report's notice when the Script Core draws the pivot (ADR-0067, ADR-0410): data only. The Razor draws
@@ -481,6 +493,30 @@ public sealed record PivotGroupView(
     string DaysLabel,
     string Days,
     bool DaysEnabled,
+    string? Note,
+    string? Refusal,
+    string FrameLabel,
+    string OkLabel,
+    string CancelLabel);
+
+/// <summary>
+/// Save Report As… when the Script Core draws the pivot (ADR-0887, ADR-0410): the draft as data, drawn again at each change.
+/// The Razor draws the name's field, marked <see cref="PivotScriptSlotAttributes.Text"/> <c>name</c> and
+/// <see cref="PivotScriptSlotAttributes.First"/>; the note, in an element of the role <c>status</c> that always stands; the
+/// refusal; and OK and Cancel, marked <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Save Report</c>.</param>
+/// <param name="NameLabel">The name's words: <c>Report name</c>.</param>
+/// <param name="Name">The name its field opens with; the script writes the draft's after.</param>
+/// <param name="Note">That the name is a Saved Report's, which OK replaces, or <see langword="null"/>.</param>
+/// <param name="Refusal">Why OK last refused, in words, or <see langword="null"/>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Save Report As…</c>.</param>
+/// <param name="OkLabel">OK's words.</param>
+/// <param name="CancelLabel">Cancel's words.</param>
+public sealed record PivotSaveReportView(
+    string Title,
+    string NameLabel,
+    string Name,
     string? Note,
     string? Refusal,
     string FrameLabel,

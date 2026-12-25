@@ -642,6 +642,31 @@ public class ScriptPivotTests : BunitContext
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => cut.InvokeAsync(() => cut.Instance.PictureAsync(new() { Scale = 0 })));
     }
 
+    [Fact] // ADR-0887
+    public async Task ADR0887_saved_reports_cross_with_their_layouts_and_what_the_user_asks_comes_back()
+    {
+        var saved = new List<PivotSavedReport>();
+        var deleted = new List<string>();
+        // Changed in place, as a component keeps a list: the next render still tells the browser.
+        var reports = new List<PivotSavedReport> { new("By region", new() { Rows = [new("Region")] }) };
+        var cut = Pivot(SalesData.Bundled(), ps => ps.Add(p => p.SavedReports, reports).Add(p => p.OnSaveReport, saved.Add).Add(p => p.OnDeleteReport, deleted.Add));
+        var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
+        var sent = Assert.Single(options.GetProperty("savedReports").EnumerateArray());
+        Assert.Equal(("By region", PivotLayoutJson.Write(reports[0].Layout)), (sent.GetProperty("name").GetString(), sent.GetProperty("layout").GetString()));
+        Assert.Superset(new HashSet<string?> { "saveReport", "deleteReport" }, options.GetProperty("hears").EnumerateArray().Select(kind => kind.GetString()).ToHashSet());
+
+        var layout = PivotLayoutJson.Write(new PivotLayout { Rows = [new("Country")] });
+        await cut.InvokeAsync(() => Bridge().Value.Heard("saveReport", System.Text.Json.JsonSerializer.SerializeToElement(new { name = "Mine", layout })));
+        await cut.InvokeAsync(() => Bridge().Value.Heard("deleteReport", System.Text.Json.JsonSerializer.SerializeToElement("By region")));
+        cut.WaitForAssertion(() => Assert.Equal("By region", Assert.Single(deleted)));
+        Assert.Equal("Mine", Assert.Single(saved).Name);
+        Assert.Equal(layout, PivotLayoutJson.Write(saved[0].Layout));
+
+        reports.Add(saved[0]);
+        cut.Render();
+        cut.WaitForAssertion(() => Assert.Equal(2, Parsed(_pivot.Invocations["update"][^1].Arguments[0]).GetProperty("options").GetProperty("savedReports").GetArrayLength()));
+    }
+
     private sealed class Png(byte[] bytes) : IJSStreamReference
     {
         public long Length => bytes.Length;

@@ -93,6 +93,11 @@ public interface IPivotChrome
     /// no handler of its own.</summary>
     RenderFragment? EmptyCells(PivotEmptyCellsView view) => null;
 
+    /// <summary>Save Report As… when the Script Core draws the pivot (ADR-0887, ADR-0410), for a Chrome that names
+    /// <see cref="PivotScriptSlots.SaveReport"/>: its controls marked with <see cref="PivotScriptSlotAttributes"/>, and
+    /// no handler of its own.</summary>
+    RenderFragment? SaveReport(PivotSaveReportView view) => null;
+
     /// <summary>The PivotTable Fields pane when the Script Core draws the pivot (ADR-0410), for a Chrome that names
     /// <see cref="PivotScriptSlots.FieldList"/>: its fields, Areas and controls marked with
     /// <see cref="PivotScriptSlotAttributes"/>, and no handler of its own, the drags' included.</summary>

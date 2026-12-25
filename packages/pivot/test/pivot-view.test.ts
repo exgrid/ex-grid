@@ -25,6 +25,7 @@ import { operandNumber } from '../src/panels';
 import { PartElements } from '../src/parts';
 import { stylesheetStamp } from '../src/shipped-stylesheet';
 import { PivotView, type PivotFailedEvent, type PivotSelectionChangedEvent, type PivotViewOptions } from '../src/pivot-view';
+import type { PivotSavedReport } from '../src/saved-reports';
 import { timelinePeriods } from '../src/timeline';
 
 interface Trade {
@@ -3028,6 +3029,108 @@ function visitsSource(): RecordPivotSource<Visit> {
 async function dayLabels(grid: GridStandIn): Promise<readonly (string | undefined)[]> {
     return (await grid.texts()).map(row => row[0]);
 }
+
+function mountUpdated(options: PivotViewOptions): { readonly root: HTMLElement; readonly view: PivotView; readonly update: (more: Partial<PivotViewOptions>, without?: readonly string[]) => void } {
+    const { root, view } = mount(options);
+    let now = options;
+    return {
+        root, view, update: (more, without = []) => {
+            now = Object.fromEntries(Object.entries({ ...now, ...more }).filter(([name]) => !without.includes(name))) as unknown as PivotViewOptions;
+            view.update(now);
+        },
+    };
+}
+
+function reportsButton(root: HTMLElement): HTMLButtonElement {
+    const button = root.querySelector<HTMLButtonElement>('.ex-pivot-reports-button');
+    if (button === null) throw new Error('The toolbar has no Reports.');
+    return button;
+}
+
+// What the open menu offers: each command's words, without the mark painted before them, and whether it is the current one.
+function menuOffers(root: HTMLElement): (string | undefined | null)[][] {
+    return [...root.querySelectorAll('.ex-pivot-popup [role^=menuitem]')].map(each => [each.textContent.replace(/^✓/, ''), each.getAttribute('aria-checked')]);
+}
+
+describe('ExPivot\'s Saved Reports (ADR-0887)', () => {
+    const regions = createPivotLayout({ rows: ['Region'], values: ['Amount'] });
+    const desks = createPivotLayout({ rows: ['Desk'], values: ['Amount'] });
+    const reports = [{ name: 'By region', layout: regions }, { name: 'By desk', layout: desks }];
+
+    it('ADR-0887 (PV-97): Reports lists what the Consumer hands, marks the report on screen by what its layout says, and opens another', async () => {
+        const { root, view, update } = mountUpdated({ source: local(), layout: regions });
+        await settled();
+        expect(root.querySelector('.ex-pivot-reports-button')).toBeNull();
+        update({ savedReports: reports });
+        reportsButton(root).click();
+        expect(menuOffers(root)).toEqual([['By region', 'true'], ['By desk', 'false']]);
+        command(root, 'By desk').click();
+        await settled();
+        expect([view.shownLayout, document.activeElement]).toEqual([desks, reportsButton(root)]);
+        // Changed since, none is the one on screen.
+        update({ layout: createPivotLayout({ rows: ['Desk'], columns: ['Region'], values: ['Amount'] }) });
+        await settled();
+        reportsButton(root).click();
+        expect(menuOffers(root).map(([, checked]) => checked)).toEqual(['false', 'false']);
+        // The list taken away takes its button and its menu with it, and the keyboard stays in the pivot.
+        update({}, ['savedReports']);
+        expect([root.querySelector('.ex-pivot-reports-button'), root.querySelector('.ex-pivot-popup')]).toEqual([null, null]);
+        expect(document.activeElement).toBe(root.querySelector('.ex-pivot-field-list-toggle'));
+    });
+
+    it('ADR-0887 (PV-98): two reports saved before the list comes back are two operations, neither lost, each with the layout on screen', async () => {
+        const saved: PivotSavedReport[] = [];
+        const { root, view } = mountUpdated({ source: local(), layout: regions, savedReports: [], onSaveReport: report => { saved.push(report); } });
+        await settled();
+        for (const name of ['One', '  Two ']) {
+            reportsButton(root).click();
+            expect(menuOffers(root).map(([words]) => words)).toEqual(['No saved reports', 'Save Report As…']);
+            command(root, 'Save Report As…').click();
+            typeInto(panelText(root), name);
+            press(root, 'ex-pivot-ok');
+        }
+        expect(saved).toEqual([{ name: 'One', layout: view.shownLayout }, { name: 'Two', layout: view.shownLayout }]);
+    });
+
+    it('ADR-0887 (PV-98): only the report on screen is offered to delete, and its layout stays there', async () => {
+        const deleted: string[] = [];
+        const { root, view, update } = mountUpdated({ source: local(), layout: desks, savedReports: reports, onDeleteReport: ({ name }) => { deleted.push(name); } });
+        await settled();
+        reportsButton(root).click();
+        command(root, 'Delete “By desk”').click();
+        update({ savedReports: reports.slice(0, 1) });
+        expect([deleted, view.shownLayout]).toEqual([['By desk'], desks]);
+        reportsButton(root).click();
+        expect(menuOffers(root)).toEqual([['By region', 'false']]);
+    });
+
+    it('ADR-0887 (PV-97): a report over a field the data no longer has is said by name and not opened, and names given twice are refused', async () => {
+        const refused: string[] = [];
+        const old = createPivotLayout({ rows: ['Book'], values: ['Amount'] });
+        const { root, view, update } = mountUpdated({ source: local(), layout: regions, savedReports: [{ name: 'Old', layout: old }], onRefused: ({ message }) => { refused.push(message); } });
+        await settled();
+        reportsButton(root).click();
+        command(root, 'Old').click();
+        await settled();
+        expect([refused, view.shownLayout]).toEqual([['“Old” cannot be opened: the data has no field “Book”.'], regions]);
+        expect(root.querySelector('.ex-pivot-refusal-notice')?.textContent).toBe(refused[0]);
+        expect(() => { update({ savedReports: [...reports, elementAt(reports, 0)] }); }).toThrow('Two Saved Reports are named \'By region\'');
+        expect(() => { update({ savedReports: [{ name: ' ', layout: desks }] }); }).toThrow('not blank');
+    });
+
+    it('ADR-0887, ADR-0061: under Defer Layout Update a report opened replaces the pending layout too', async () => {
+        const { root, view } = mountUpdated({ source: local(), layout: regions, savedReports: reports });
+        await settled();
+        deferBox(root).click();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Remove Field').click();
+        reportsButton(root).click();
+        command(root, 'By desk').click();
+        await settled();
+        expect(view.shownLayout).toEqual(desks);
+        expect(entryButton(root, 'rows', 0).textContent).toContain('Desk');
+    });
+});
 
 describe('ExPivot\'s empty cells and Items with no data (ADR-0885)', () => {
     const byDesk = createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'], grandTotalRow: false, grandTotalColumn: false });

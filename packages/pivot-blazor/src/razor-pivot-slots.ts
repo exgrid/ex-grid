@@ -8,7 +8,7 @@ import { drawnVersionAttribute, gridRazorSlotKinds, isGridRazorSlotName, RazorSl
 import type { GridChrome, GridHandle } from '@ex-grid/core';
 import type {
     PivotChoice, PivotChrome, PivotFieldSettingsSlotContext, PivotFieldSettingsView, PivotItemFilterSlotContext, PivotItemFilterView, PivotLabelFilterSlotContext,
-    PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotGroupSlotContext, PivotGroupView, PivotLabelFilterView, PivotMenuSlotContext, PivotValueFilterSlotContext, PivotValueFilterView,
+    PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupView, PivotLabelFilterView, PivotMenuSlotContext, PivotValueFilterSlotContext, PivotValueFilterView,
     PivotMenuView, PivotPanelSlotContext, PivotPartRef, PivotReportFiltersSlotContext, PivotReportFiltersView, PivotStaleReportSlotContext,
     PivotStaleReportView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
     PivotDetailsDialogSlotContext, PivotDetailsDialogView, PivotDetailsTabsSlotContext, PivotDetailsTabsView, PivotFieldListEntryView,
@@ -61,7 +61,7 @@ export const pivotSlotAttributes = Object.freeze({
 });
 
 /** The pivot's slots a Razor Chrome fills, as the pivot names them. */
-export type PivotRazorSlotName = 'menu' | 'toolbar' | 'staleReport' | 'reportFilters' | 'fieldSettings' | 'valueFieldSettings' | 'labelFilter' | 'valueFilter' | 'group' | 'emptyCells'
+export type PivotRazorSlotName = 'menu' | 'toolbar' | 'staleReport' | 'reportFilters' | 'fieldSettings' | 'valueFieldSettings' | 'labelFilter' | 'valueFilter' | 'group' | 'emptyCells' | 'saveReport'
     | 'itemFilter' | 'fieldList' | 'detailsTabs' | 'detailsDialog';
 
 /** A menu's kind: its commands as data, each control taking its command's role and running the command drawn under its
@@ -86,7 +86,7 @@ const menuKind: RazorSlotKind<PivotMenuSlotContext, PivotMenuView> = {
     wire: (contents, menu, answered, drawn) => wireMenu(contents, menu, answered, drawn),
 };
 
-/** The Pivot Toolbar's kind: its view as data; Layout ▾, Refresh and the Field List's toggle pressed in the browser,
+/** The Pivot Toolbar's kind: its view as data; Reports ▾, Layout ▾, Refresh and the Field List's toggle pressed in the browser,
  * each button and the anchors around Layout ▾ and the report filter band handed in by name. */
 const toolbarKind: RazorSlotKind<PivotToolbarSlotContext, PivotToolbarView> = {
     takesKeyboard: false,
@@ -94,6 +94,7 @@ const toolbarKind: RazorSlotKind<PivotToolbarSlotContext, PivotToolbarView> = {
         const view = toolbar.view();
         return {
             json: JSON.stringify({
+                reports: view.reports === undefined ? null : view.reports,
                 layoutMenu: view.layoutMenu,
                 refresh: view.refresh === undefined ? null : view.refresh,
                 fieldList: view.fieldList,
@@ -106,9 +107,9 @@ const toolbarKind: RazorSlotKind<PivotToolbarSlotContext, PivotToolbarView> = {
     },
     subscribe: (toolbar, again) => toolbar.subscribe(again),
     wire: (contents, toolbar, _answered, _drawn, later) => wireStanding(contents, later, {
-        layout: toolbar.toggleLayoutMenu, refresh: toolbar.refresh, 'field-list': toolbar.toggleFieldList,
-    }, name => toolbar.control(namedOf(name, ['layout', 'refresh', 'field-list'], 'toolbar')),
-    name => toolbar.anchor(namedOf(name, ['layout', 'report-filters'], 'toolbar'))),
+        reports: toolbar.toggleReportsMenu, layout: toolbar.toggleLayoutMenu, refresh: toolbar.refresh, 'field-list': toolbar.toggleFieldList,
+    }, name => toolbar.control(namedOf(name, ['reports', 'layout', 'refresh', 'field-list'], 'toolbar')),
+    name => toolbar.anchor(namedOf(name, ['reports', 'layout', 'report-filters'], 'toolbar'))),
 };
 
 /** The Stale Report's notice's kind: its view as data, and Retry pressed in the browser. */
@@ -347,6 +348,32 @@ const emptyCellsKind: RazorSlotKind<PivotEmptyCellsSlotContext, PivotEmptyCellsV
     }),
 };
 
+/** Save Report As…'s kind (ADR-0887): the draft as data; the name typed in the browser. */
+const saveReportKind: RazorSlotKind<PivotSaveReportSlotContext, PivotSaveReportView, PanelOpens> = {
+    takesKeyboard: true,
+    data: (panel, before) => {
+        const view = panel.view();
+        const opens = before ?? { name: view.name };
+        return {
+            json: JSON.stringify({
+                title: view.title, nameLabel: view.nameLabel, name: opens['name'], note: view.note === undefined ? null : view.note,
+                refusal: view.refusal === undefined ? null : view.refusal,
+                words: wordsOf(panel, { label: 'save-report-as', ok: 'ok', cancel: 'cancel' }),
+            }),
+            drawn: view,
+            memo: opens,
+        };
+    },
+    subscribe: (panel, again) => panel.subscribe(again),
+    wire: (contents, panel, answered, _drawn, later) => wirePanel(contents, panel, answered, later, {
+        text: (name, value) => {
+            if (name !== 'name') throw new RangeError(`Save Report As… has no text field '${name}'.`);
+            panel.setName(value);
+        },
+        texts: () => ({ name: panel.view().name }),
+    }),
+};
+
 /** Filter…' kind: the Items as data, the search typed and each Item ticked in the browser, against the Items the
  * contents were drawn with. */
 const itemFilterKind: RazorSlotKind<PivotItemFilterSlotContext, PivotItemFilterView, PanelOpens> = {
@@ -466,7 +493,7 @@ const detailsDialogKind: RazorSlotKind<PivotDetailsDialogSlotContext, PivotDetai
 // Every pivot slot a Razor Chrome fills has its kind: a name added to PivotRazorSlotName without one does not compile.
 const pivotKindsByName = {
     menu: menuKind, toolbar: toolbarKind, staleReport: staleReportKind, reportFilters: reportFiltersKind,
-    fieldSettings: fieldSettingsKind, valueFieldSettings: valueFieldSettingsKind, labelFilter: labelFilterKind, valueFilter: valueFilterKind, group: groupKind, emptyCells: emptyCellsKind,
+    fieldSettings: fieldSettingsKind, valueFieldSettings: valueFieldSettingsKind, labelFilter: labelFilterKind, valueFilter: valueFilterKind, group: groupKind, emptyCells: emptyCellsKind, saveReport: saveReportKind,
     itemFilter: itemFilterKind, fieldList: fieldListKind, detailsTabs: detailsTabsKind, detailsDialog: detailsDialogKind,
 } satisfies Record<PivotRazorSlotName, HostedSlotKind>;
 

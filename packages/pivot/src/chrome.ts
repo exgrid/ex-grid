@@ -298,6 +298,29 @@ export interface PivotEmptyCellsSlotContext extends PivotPanelSlotContext {
     readonly setText: (text: string) => void;
 }
 
+/** What Save Report As… shows now (ADR-0887): a new object at each change, and the same one otherwise. */
+export interface PivotSaveReportView {
+    /** The panel's title: "Save Report". */
+    readonly title: string;
+    /** The words before the name: "Report name". */
+    readonly nameLabel: string;
+    /** The draft's name. */
+    readonly name: string;
+    /** That the name is a Saved Report's, which OK replaces, in words, said politely (`role="status"`); absent otherwise. */
+    readonly note?: string;
+    /** Why OK last refused, in words; absent otherwise. */
+    readonly refusal?: string;
+}
+
+/** What Save Report As…'s contents are handed (ADR-0887): the name the report on screen is saved under. A request for the
+ * keyboard is for the first control, the name. */
+export interface PivotSaveReportSlotContext extends PivotPanelSlotContext {
+    /** What the panel shows now. */
+    readonly view: () => PivotSaveReportView;
+    /** Sets the draft's name as it is typed. */
+    readonly setName: (name: string) => void;
+}
+
 /** A choice a panel offers: its value, its words, and whether it may be chosen. */
 export interface PivotChoice<T> {
     /** The choice. */
@@ -437,6 +460,9 @@ export interface PivotStandingSlotContext<View> {
 
 /** What the Pivot Toolbar shows now (ADR-0061). */
 export interface PivotToolbarView {
+    /** Reports ▾, first on the right (ADR-0887): its words, and whether its menu is open; absent while the Consumer hands
+     * no Saved Reports, and then there is no button. */
+    readonly reports?: { readonly label: string; readonly open: boolean };
     /** Layout ▾: its words, and whether its menu is open. */
     readonly layoutMenu: { readonly label: string; readonly open: boolean };
     /** Refresh, while the source can be refreshed (ADR-0066); absent otherwise, and then there is no button. */
@@ -454,20 +480,22 @@ export interface PivotToolbarView {
 
 /**
  * What the Pivot Toolbar's contents are handed (ADR-0061): the report filter band on its left, and on its right, in
- * this order, Layout ▾, Refresh where the source can be refreshed, and the Field List's toggle. The Layout menu opens
+ * this order, Reports ▾ where the Consumer hands Saved Reports, Layout ▾, Refresh where the source can be refreshed, and the Field List's toggle. The Layout menu opens
  * in the anchor around Layout ▾, over the report, with a backdrop that closes it.
  */
 export interface PivotToolbarSlotContext extends PivotStandingSlotContext<PivotToolbarView> {
+    /** Reports ▾ pressed: opens the menu of the Saved Reports, or closes it when it is open (ADR-0887). */
+    readonly toggleReportsMenu: () => void;
     /** Layout ▾ pressed: opens the Layout menu, or closes it when it is open. */
     readonly toggleLayoutMenu: () => void;
     /** Refresh pressed: asks the source again. */
     readonly refresh: () => void;
     /** The Field List's toggle pressed: shows the list, or hides it. */
     readonly toggleFieldList: () => void;
-    /** Hands in a button: `layout`, `refresh` or `field-list`. */
-    readonly control: (name: 'layout' | 'refresh' | 'field-list') => PivotPartRef;
-    /** Hands in an anchor: `layout`, around Layout ▾, and `report-filters`, where the band stands. */
-    readonly anchor: (name: 'layout' | 'report-filters') => PivotPartRef;
+    /** Hands in a button: `reports`, `layout`, `refresh` or `field-list`. */
+    readonly control: (name: 'reports' | 'layout' | 'refresh' | 'field-list') => PivotPartRef;
+    /** Hands in an anchor: `reports`, around Reports ▾, `layout`, around Layout ▾, and `report-filters`, where the band stands. */
+    readonly anchor: (name: 'reports' | 'layout' | 'report-filters') => PivotPartRef;
 }
 
 /** One report filter (ADR-0061). */
@@ -755,6 +783,8 @@ export interface PivotChrome {
     readonly group?: PivotChromeSlot<PivotGroupSlotContext>;
     /** Empty Cells… of the Layout menu. */
     readonly emptyCells?: PivotChromeSlot<PivotEmptyCellsSlotContext>;
+    /** Save Report As… of the Reports menu. */
+    readonly saveReport?: PivotChromeSlot<PivotSaveReportSlotContext>;
     /** The Pivot Toolbar above the report. */
     readonly toolbar?: PivotChromeSlot<PivotToolbarSlotContext>;
     /** The report filter band, on the Pivot Toolbar's left. */
@@ -770,7 +800,7 @@ export interface PivotChrome {
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
 }
 
-const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'toolbar', 'reportFilters', 'staleReport',
+const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'saveReport', 'toolbar', 'reportFilters', 'staleReport',
     'fieldList', 'detailsTabs', 'detailsDialog'];
 
 /** A pivot's `chrome`, checked as a script may hand it: an object whose slots are each a mount function, and whose

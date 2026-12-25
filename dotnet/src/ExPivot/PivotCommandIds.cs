@@ -94,6 +94,15 @@ public static class PivotCommandIds
     /// <summary>Empty Cells… (ADR-0885), in the Layout menu.</summary>
     public const string EmptyCells = "empty-cells";
 
+    /// <summary>Reports ▾ (ADR-0887), on the Pivot Toolbar.</summary>
+    public const string SavedReports = "saved-reports";
+
+    /// <summary>Save Report As… (ADR-0887), in the menu of Saved Reports.</summary>
+    public const string SaveReportAs = "save-report-as";
+
+    /// <summary>Delete of the Saved Report on screen (ADR-0887), in the menu of Saved Reports.</summary>
+    public const string DeleteReport = "delete-report";
+
     /// <summary>Open Group…: a field's numbers in ranges, or its dates by years, quarters, months, days, hours, minutes
     /// and seconds (ADR-0783).</summary>
     public const string Group = "group";

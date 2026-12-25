@@ -108,6 +108,9 @@ function PlainToolbar({ context }: { readonly context: PivotToolbarSlotContext }
     const view = usePivotPart(context);
     return createElement('div', { role: 'toolbar' },
         view.reportFilters ? createElement('div', { ref: context.anchor('report-filters') }) : null,
+        view.reports === undefined ? null : createElement('span', { ref: context.anchor('reports') }, createElement('button', {
+            ref: context.control('reports'), type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': view.reports.open, onClick: context.toggleReportsMenu,
+        }, view.reports.label)),
         createElement('span', { ref: context.anchor('layout') }, createElement('button', {
             ref: context.control('layout'), type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': view.layoutMenu.open, onClick: context.toggleLayoutMenu,
         }, view.layoutMenu.label)),

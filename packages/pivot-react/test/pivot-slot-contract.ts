@@ -8,7 +8,7 @@ import { createElement, type ComponentType, type ReactNode } from 'react';
 import { act, cleanup, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RecordPivotSource, createPivotLayout, pivotRecordField, type PivotLayout } from '@ex-grid/pivot-engine';
-import { ExPivot } from '../src/ex-pivot';
+import { ExPivot, type ExPivotProps } from '../src/ex-pivot';
 import type { ExPivotChrome } from '../src/chrome';
 
 /** What a Wrapper's contract run needs around the pivot: a provider its components read, as a Consumer's page has. */
@@ -80,11 +80,11 @@ interface Mounted {
 
 const start = createPivotLayout({ rows: ['Region'], values: ['Amount'], filters: ['Desk'] });
 
-async function mounted(chrome: ExPivotChrome, host: PivotContractHost, detailsView: 'tab' | 'dialog' = 'tab'): Promise<Mounted> {
+async function mounted(chrome: ExPivotChrome, host: PivotContractHost, detailsView: 'tab' | 'dialog' = 'tab', more: Partial<ExPivotProps> = {}): Promise<Mounted> {
     const layouts: PivotLayout[] = [];
     const { container } = render(createElement(ExPivot, {
         source: new RecordPivotSource(trades, fields), layout: start, slicing, locale: 'en-US', chrome, viewportWidth: 600, viewportHeight: 320, detailsView,
-        onLayoutChanged: event => { layouts.push(event.layout); },
+        onLayoutChanged: event => { layouts.push(event.layout); }, ...more,
     }), host);
     const root = container.querySelector('.ex-pivot');
     if (!(root instanceof HTMLElement)) throw new Error('The pivot drew no root.');
@@ -242,6 +242,35 @@ export function pivotSlotContract(name: string, chrome: ExPivotChrome, host: Piv
             await typeText(text, '-');
             await press(buttonOf(settings, 'OK'));
             expect([root.querySelector('.ex-pivot-popup'), layouts.at(-1)?.emptyCells, document.activeElement]).toEqual([null, '-', opener]);
+        });
+
+        it('ADR-0887: Reports draws the Saved Reports, the one on screen marked, and Save Report As… the draft in its place, a name replaced and a blank one said', async () => {
+            const saved: string[] = [];
+            const byDesk = createPivotLayout({ rows: ['Desk'], values: ['Amount'] });
+            const { root, layouts } = await mounted(chrome, host, 'tab', {
+                savedReports: [{ name: 'By region', layout: start }, { name: 'By desk', layout: byDesk }], onSaveReport: report => { saved.push(report.name); },
+            });
+            const opener = within(root).getByRole('button', { name: /^Reports/ });
+            await press(opener);
+            const menu = frameOf(root, 'menu');
+            expect(commandsOf(menu).map(command => [command.textContent.trim(), command.getAttribute('aria-checked')])).toEqual([
+                ['By region', 'true'], ['By desk', 'false'], ['Save Report As…', null],
+            ]);
+            await press(commandOf(menu, 'By desk'));
+            expect([root.querySelector('.ex-pivot-popup'), layouts.at(-1)?.rows.map(({ field }) => field), document.activeElement]).toEqual([null, ['Desk'], opener]);
+            await press(opener);
+            await press(commandOf(frameOf(root, 'menu'), 'Save Report As…'));
+            const settings = frameOf(root, 'dialog');
+            const text = within(settings).getByLabelText('Report name');
+            if (!(text instanceof HTMLInputElement)) throw new Error('A report\'s name is a text field.');
+            expect([document.activeElement, text.value, within(settings).getByRole('status').textContent]).toEqual([text, 'By desk', '“By desk” will be replaced.']);
+            await typeText(text, ' ');
+            await press(buttonOf(settings, 'OK'));
+            expect(within(settings).getByRole('alert').textContent).toContain('Type a name for the report.');
+            await typeText(text, 'Mine');
+            expect(within(settings).getByRole('status').textContent).toBe('');
+            await press(buttonOf(settings, 'OK'));
+            expect([root.querySelector('.ex-pivot-popup'), saved, document.activeElement]).toEqual([null, ['Mine'], opener]);
         });
 
         it('ADR-0061: a field\'s menu draws the pivot\'s moves under its entry, each enabled only where it changes something, and Escape in the frame closes it, the keyboard back on the entry', async () => {

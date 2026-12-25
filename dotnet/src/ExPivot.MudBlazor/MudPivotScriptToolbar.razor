@@ -10,7 +10,7 @@
    may change in any version. *@
 @attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 @* The Pivot Toolbar when the Script Core draws the pivot (ADR-0410): the
-   report filter band's anchor on the left and, on the right, Layout ▾ in its positioned wrapper,
+   report filter band's anchor on the left and, on the right, Reports ▾ where there are Saved Reports, Layout ▾ in its positioned wrapper,
    Refresh where the source can be refreshed, and the Field List's toggle, as text MudButtons. Each
    button is marked with what a press does and its name, and each anchor with its name, drawn
    empty, so the pivot places the band and the Layout menu's frame in it alone; the presses, the
@@ -19,6 +19,16 @@
     @* The band's anchor while the band stands, as PivotToolbarView says; the box keeps the toolbar's two ends apart either way. *@
     <div class="mud-ex-pivot-toolbar-start" @attributes="@(View.ReportFilters ? PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Anchor, "report-filters") : NoMarks)"></div>
     <div class="mud-ex-pivot-toolbar-end">
+        @if (View.ReportsLabel is { } reports)
+        {
+            <span class="mud-ex-pivot-toolbar-anchor">
+                <MudButton Variant="Variant.Text" Size="Size.Small" Class="mud-ex-pivot-toolbar-button mud-ex-pivot-reports-button"
+                           StartIcon="@Chrome.IconFor(PivotCommandIds.SavedReports)" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+                           UserAttributes="@(PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, "reports", PivotScriptSlotAttributes.Control, "reports")
+                               .With("aria-haspopup", "menu").With("aria-expanded", View.ReportsMenuOpen ? "true" : "false"))">@reports</MudButton>
+                <span @attributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Anchor, "reports")"></span>
+            </span>
+        }
         <span class="mud-ex-pivot-toolbar-anchor">
             <MudButton Variant="Variant.Text" Size="Size.Small" Class="mud-ex-pivot-toolbar-button mud-ex-pivot-layout-button"
                        StartIcon="@Chrome.IconFor(PivotCommandIds.LayoutMenu)" EndIcon="@Icons.Material.Filled.ArrowDropDown"

@@ -7,7 +7,7 @@ import { drawnVersionAttribute } from '@ex-grid/blazor-shared';
 import { pivotItemKeyId, textItemKey } from '@ex-grid/pivot-engine';
 import type {
     PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldListView, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext, PivotItemFilterView, PivotMenuSlotContext, PivotMenuView, PivotPartRef, PivotReportFiltersSlotContext,
-    PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotGroupSlotContext, PivotGroupView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
+    PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
 } from '@ex-grid/pivot';
 import type { DotNetHandle } from '../src/dotnet-pivot-source';
 import { RazorPivotSlots, type PivotGrids, type PivotRazorSlotName } from '../src/razor-pivot-slots';
@@ -56,7 +56,7 @@ function toolbarOf(pressed: string[], handed: Map<string, HTMLElement | null>): 
     const ref = (name: string): PivotPartRef => element => { handed.set(name, element); };
     return {
         view: () => view, subscribe: () => () => undefined, label: id => id,
-        toggleLayoutMenu: () => { pressed.push('layout'); }, refresh: () => { pressed.push('refresh'); },
+        toggleReportsMenu: () => { pressed.push('reports'); }, toggleLayoutMenu: () => { pressed.push('layout'); }, refresh: () => { pressed.push('refresh'); },
         toggleFieldList: () => { pressed.push('field-list'); },
         control: name => ref(`control:${name}`), anchor: name => ref(`anchor:${name}`),
     };
@@ -118,7 +118,7 @@ describe('ExPivot\'s Razor slots', () => {
         const slots = new RazorPivotSlots(new FakeDotNet(), { pivot: ['toolbar'], grid: [] }, noGrids);
         mountOf(slots, 'toolbar')(slotted(), toolbarOf([], new Map()));
         expect(() => { slots.rendered(1, 1, rendered('<button data-ex-pivot-control="export">Export</button>', 1)); })
-            .toThrow('The toolbar\'s Razor names \'export\', which is none of layout, refresh, field-list.');
+            .toThrow('The toolbar\'s Razor names \'export\', which is none of reports, layout, refresh, field-list.');
         slots.dispose();
     });
 
@@ -377,6 +377,35 @@ describe('ExPivot\'s Razor slots', () => {
         const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
         expect(sent.map(each => [each['text'], each['refusal']])).toEqual([['-', null], ['-', 'One line.']]);
         expect(sent[0]).toMatchObject({ title: 'Empty Cells', textLabel: 'For empty cells show', words: { label: 'empty-cells', ok: 'ok', cancel: 'cancel' } });
+        slots.dispose();
+    });
+
+    it('ADR-0887 (PV-98): Save Report As… crosses with the name it opened with and what the name would replace, and what is typed goes to the pivot in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['saveReport'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const heard: string[] = [];
+        let view: PivotSaveReportView = { title: 'Save Report', nameLabel: 'Report name', name: 'By desk', note: '“By desk” will be replaced.' };
+        const panel: PivotSaveReportSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => { heard.push('apply'); }, cancel: () => undefined, innerPopupChanged: () => undefined,
+            setName: name => {
+                heard.push(name);
+                view = { title: 'Save Report', nameLabel: 'Report name', name };
+                for (const listener of listeners) listener();
+            },
+        };
+        mountOf(slots, 'saveReport')(slotted(), panel);
+        const contents = rendered('<input data-ex-pivot-first data-ex-pivot-text="name" value="By desk"><button data-ex-pivot-press="ok">OK</button>', 1);
+        slots.rendered(1, 1, contents);
+        const box = contents.querySelector('input');
+        if (box === null) throw new Error('No box.');
+        box.value = 'Mine';
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        contents.querySelector<HTMLButtonElement>('[data-ex-pivot-press="ok"]')?.click();
+        expect(heard).toEqual(['Mine', 'apply']);
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
+        expect(sent.map(each => [each['name'], each['note'], each['refusal']])).toEqual([['By desk', '“By desk” will be replaced.', null], ['By desk', null, null]]);
         slots.dispose();
     });
 
