@@ -22,6 +22,7 @@ import { arcOutline } from './arcs';
 import { flowLabelsMarkup, flowNodesMarkup, flowsMarkup } from './flow-drawing';
 import { partLabelsMarkup, partsMarkup } from './part-drawing';
 import { linesMarkup, scaleLabelsMarkup, scalesMarkup } from './profile-drawing';
+import { stageLabelsMarkup, stagesMarkup } from './stage-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 /** One part of the drawing: the key it is kept by between drawings, and its markup. */
@@ -477,9 +478,9 @@ function swatchMarkup({ kind, look, stacked, paired }: { readonly kind: SeriesKi
         const half = lineHeight * 0.3;
         return path('ex-chart-flow', rect(x, mid - half, x + width, mid + half));
     }
-    if (kind === 'amount' || kind === 'part') {
+    if (kind === 'amount' || kind === 'part' || kind === 'stage') {
         const half = lineHeight * 0.3;
-        return path(kind === 'part' ? 'ex-chart-part ex-chart-part-tone-3' : 'ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
+        return path(kind === 'part' ? 'ex-chart-part ex-chart-part-tone-3' : kind === 'stage' ? 'ex-chart-stage-bar' : 'ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
     }
     if (kind === 'span') {
         // It lies: two circles and the line between them, or a bar with a line at each end.
@@ -807,7 +808,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) },
         ]);
     }
-    const { heatMap, profiles, parts: tree, flows } = scene;
+    const { heatMap, profiles, parts: tree, flows, stages } = scene;
     if (profiles !== null) {
         return rowParts(scene, profiles, lineHeight);
     }
@@ -825,6 +826,13 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             // Over what is chosen of the bands, as every kind's text is.
             { key: `labels:${name}`, markup: flowNodesMarkup(flows) },
             { key: `names:${name}`, markup: flowLabelsMarkup(flows) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ]);
+    }
+    if (stages !== null) {
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: stagesMarkup(piece, stages.stages.filter(stage => stage.seriesId === piece.id)) })),
+            { key: `names:${name}`, markup: stageLabelsMarkup(stages) },
             { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
         ]);
     }

@@ -32,7 +32,9 @@ export type SeriesKind =
     /** A quantity that adds up, and its place in a tree of names: a rectangle or an arc as large as its value (ADR-0950). */
     | 'part'
     /** A quantity that adds up and goes from one place to another: a band as wide as its value (ADR-0951). */
-    | 'flow';
+    | 'flow'
+    /** How much of something got as far as its position, of what was at the one before: a bar as wide as its value, in a funnel or a pyramid (ADR-0952). */
+    | 'stage';
 
 /** What a point of a Change is in its walk (ADR-0751): a change; a total handed in, such as an opening or a closing value;
  * or a sum the chart adds up, whose point has no value. */
@@ -96,6 +98,17 @@ export interface ChartPart {
 /** What the Flows of a chart are (ADR-0951). */
 export interface FlowDrawing {
     /** What the values are, which the tooltip, the files and the summary say: `Notional (USD m)`. `Value` by default. */
+    readonly title?: string;
+}
+
+/** The form Stages are drawn in (ADR-0952): the first at the beginning of the way they run, or at its end, a pyramid's foot. */
+export type StageShape = 'funnel' | 'pyramid';
+
+/** How the Stages of a chart are drawn, and what their values are (ADR-0952). They run down the page where the axis does, and across it otherwise. */
+export interface StageDrawing {
+    /** The form; a funnel by default. */
+    readonly as?: StageShape;
+    /** What the values are, which the tooltip and the summary say: `Requests`. `Value` by default. */
     readonly title?: string;
 }
 

@@ -136,6 +136,9 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
         case 'flow':
             // Its flows run between names: `FlowLayout` places them (ADR-0951).
             return seriesDrawing([], []);
+        case 'stage':
+            // Its bars are as wide as their values, on no axis: `StageLayout` places them (ADR-0952).
+            return seriesDrawing([], []);
         case 'distribution':
             return seriesDrawing([], [], { boxes: boxesOf(series) });
         case 'span':

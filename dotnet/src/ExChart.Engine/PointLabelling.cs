@@ -89,6 +89,8 @@ internal static class PointLabelling
             return $"'{s.Name}' asks for Point Labels, but a Part's name and its value are written in it wherever they fit.";
         if (s.Kind == SeriesKind.Flow)
             return $"'{s.Name}' asks for Point Labels, but a Flow is read by pointing at it: the names it runs between and what they come to are written wherever they fit.";
+        if (s.Kind == SeriesKind.Stage)
+            return $"'{s.Name}' asks for Point Labels, but a Stage's value is written in its bar or beside it wherever it fits.";
         if (s.Kind == SeriesKind.Profile)
             return $"'{s.Name}' asks for Point Labels, but each of its rows has a value on every column: the tooltip says each.";
         if (s.Sampler is not null)

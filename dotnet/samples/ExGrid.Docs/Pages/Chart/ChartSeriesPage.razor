@@ -15,6 +15,7 @@
             <li><strong>Change</strong>: what a position adds to the ones before it, as each step of a P&amp;L explain. A bar from where the last one ended. See <a href="exchart/series#waterfall">Waterfall</a> below.</li>
             <li><strong>Part</strong>: a quantity that adds up with the others to one whole, as a holding's value in a book, in a tree of names. A rectangle or an arc as large as its value. See <a href="exchart/series#treemaps-and-sunbursts">Treemaps and sunbursts</a> below.</li>
             <li><strong>Flow</strong>: a quantity that adds up and goes from one place to another, as revenue does into costs and profit. A band as wide as its value between two names. See <a href="exchart/series#sankey-diagrams">Sankey diagrams</a> below.</li>
+            <li><strong>Stage</strong>: how much of something got as far as its position, as requests that were quoted, traded and settled. A bar in the middle of its lane, as wide as its value. See <a href="exchart/series#funnels-and-pyramids">Funnels and pyramids</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
@@ -269,6 +270,29 @@
             them: <code>Fund A → Fund B → Fund A</code>. A name that has no room is left out whole, and the note says how many.
         </p>
         <DocsExample Builtin="typeof(WhereItGoes)" Mud="typeof(WhereItGoesMud)" Files="@(["Examples/Chart/MoneyFlows.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Funnels and pyramids">
+        <p>
+            How many got through, and where were the rest lost? Requests for quotes come in; some are quoted, fewer are traded, and nearly all of those settle. A <strong>Stage</strong> series
+            (ADR-0952) draws how many got as far as each step as a bar <strong>as wide as its value along its whole height</strong>. The pale shape between two bars is what was lost, and the per cent
+            written on it is the share of the step before that got through, as a note under the chart says.
+        </p>
+        <p>
+            The chart's axis is <code>ChartAxis.Categories</code> with the steps in the order they are taken, and <code>ChartSeries.Through</code> takes a <code>ChartPoint</code> for each. Say
+            <code>Down = true</code> on the axis for steps that run down the page. Several series, a client segment each here, stand side by side <strong>on one scale</strong>, so a small one looks small; hide one by
+            its legend entry and the others take its room. <code>Stages</code> on the definition says what the values are, and <code>As = StageShape.Pyramid</code> puts the first step at the foot, with everything else
+            as it was.
+        </p>
+        <p>
+            Point at a bar for its value, its share of the step before and its share of the first. A click chooses it, so your page can show what stopped there, as here.
+        </p>
+        <p>
+            <strong>A step larger than the one before it</strong> is drawn as large as it is, with a share above 100%, and named in a note: it was taken out of order, or counted another way. A step without a value has no bar,
+            and the share after it is not known. The steps are never sorted by size, and never added up: a trade is counted at every step up to its own. For what a whole is made of, use
+            <a href="exchart/series#pies-and-donuts">a pie</a> or <a href="exchart/series#treemaps-and-sunbursts">a treemap</a>.
+        </p>
+        <DocsExample Builtin="typeof(HowFarTheyGot)" Mud="typeof(HowFarTheyGotMud)" Files="@(["Examples/Chart/QuotePipeline.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Histograms">

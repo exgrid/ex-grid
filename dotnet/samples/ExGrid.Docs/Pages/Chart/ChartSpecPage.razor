@@ -158,6 +158,12 @@
             one's names. Rows between the same two names are added up, and the answer says how many were, what comes in at the beginning, what arrives at each end, and the largest flow.
         </p>
         <p>
+            <code>"kind": "stage"</code> (ADR-0952) draws how many got through each step, as a <a href="exchart/series#funnels-and-pyramids">funnel</a>, from a table with a row a step: <code>x</code> names the step and
+            <code>y</code> how many got that far. The steps stand in the order the rows first name them, and with a <code>split</code> each of its values is a funnel of its own beside the others, as the "A funnel" button
+            shows. <code>"stages": "pyramid"</code> at the top of the spec puts the first step at the foot, and <code>"down": false</code> on the axis runs the steps across the page. Two rows at one step of one series are refused rather than added up. The answer
+            says how much got to the last step, its share of the first, and the step that lets the least through.
+        </p>
+        <p>
             <code>"bins"</code> on an axis of numbers makes a <a href="exchart/series#histograms">histogram</a> (ADR-0903): an
             <code>"amount"</code> then names <code>x</code> and no <code>y</code>, and is how many of its rows lie in each bin. The model counts
             nothing and names no edges. It writes <code>"bins": {}</code> for the width the values ask for, or

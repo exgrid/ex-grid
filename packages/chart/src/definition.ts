@@ -11,7 +11,7 @@ import { forecastRefusal } from './forecast';
 import { heldRefusal } from './held';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartFlow, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, HeatMap, PartDrawing, PointLabels, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
+    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartFlow, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, HeatMap, PartDrawing, PointLabels, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget, StageDrawing,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { boxesRefusal } from './price-boxes';
@@ -25,6 +25,7 @@ import { flowDrawing, flowRefusal } from './flows';
 import { partDrawing, partRefusal, writePath } from './parts';
 import { profileDrawing, profileRefusal } from './profiles';
 import { roundRefusal } from './round';
+import { stageDrawing, stageRefusal } from './stages';
 import { partsWritten, writesDate } from './ticks';
 import { spanRefusal } from './spans';
 import { targetRefusal } from './targets';
@@ -33,7 +34,7 @@ import { ownUpdate, updatedSeries } from './updates';
 import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writeObject, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
 
-const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part', 'flow']);
+const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part', 'flow', 'stage']);
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
@@ -376,6 +377,8 @@ export interface ChartDefinitionOptions {
     readonly parts?: PartDrawing;
     /** What the values of its Flows are (ADR-0951). */
     readonly flows?: FlowDrawing;
+    /** How its Stages are drawn, and what their values are (ADR-0952); as a funnel by default. */
+    readonly stages?: StageDrawing;
     /**
      * Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this
      * chart draws a part of, so that what is left of it looks as it did there. None by default.
@@ -407,6 +410,7 @@ export class ChartDefinition {
     readonly #profiles: Required<ProfileDrawing> | undefined;
     readonly #parts: Required<PartDrawing> | undefined;
     readonly #flows: Required<FlowDrawing> | undefined;
+    readonly #stages: Required<StageDrawing> | undefined;
     readonly #firstKeys: readonly AppearanceKeys[];
     readonly #whole: ChartDefinition | undefined;
     // What an update says it was made from, which keeps none of what this chart holds (ADR-0938), and how this one came of others, if it did.
@@ -436,6 +440,11 @@ export class ChartDefinition {
             throw new ChartRefusedError(flowProblem);
         }
         this.#flows = flowDrawing(this.#series, options.flows);
+        const stageProblem = stageRefusal(options.stages, this.#axis, this.#series, { referenceLines, eventMarks, axisBreaks, round: options.round, heatMap: options.heatMap, profiles: options.profiles, parts: options.parts, flows: options.flows });
+        if (stageProblem !== undefined) {
+            throw new ChartRefusedError(stageProblem);
+        }
+        this.#stages = stageDrawing(this.#series, options.stages);
         validatePacked(this.#axis, this.#series);
         const inBoxes = boxesRefusal(this.#axis, this.#series);
         if (inBoxes !== undefined) {
@@ -541,6 +550,11 @@ export class ChartDefinition {
         return this.#flows;
     }
 
+    /** How its Stages are drawn, and what their values are (ADR-0952); `undefined` for a chart that has none. */
+    get stages(): Required<StageDrawing> | undefined {
+        return this.#stages;
+    }
+
     /** The Appearance Keys that take their looks before those of its own series (ADR-0936). */
     get firstKeys(): readonly AppearanceKeys[] {
         return this.#firstKeys;
@@ -602,6 +616,7 @@ export class ChartDefinition {
             ...(this.#profiles === undefined ? {} : { profiles: this.#profiles }),
             ...(this.#parts === undefined ? {} : { parts: this.#parts }),
             ...(this.#flows === undefined ? {} : { flows: this.#flows }),
+            ...(this.#stages === undefined ? {} : { stages: this.#stages }),
             ...(this.#whole === undefined ? {} : { whole: this.#whole }),
         };
     }
@@ -831,6 +846,7 @@ function notLying(s: ChartSeries): string | undefined {
         case 'distribution':
         case 'level':
         case 'span':
+        case 'stage':
             return undefined;
         case 'rateOverInterval':
             return 'is a Rate over an interval, whose steps run across';
@@ -919,7 +935,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         }
         // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750); a
         // Change's walk takes them in the axis' order (ADR-0751).
-        for (let i = 1; i < s.points.length && s.kind !== 'observation' && s.kind !== 'profile' && !standsBeside(s); i++) {
+        for (let i = 1; i < s.points.length && s.kind !== 'observation' && s.kind !== 'profile' && s.kind !== 'stage' && !standsBeside(s); i++) {
             if (!(elementAt(s.points, i - 1).x < elementAt(s.points, i).x)) {
                 throw new ChartRefusedError(`'${s.name}' has its points out of order at position ${roundTrip(elementAt(s.points, i).x)}; a line joins only neighbours, so the order must be the data's.`);
             }

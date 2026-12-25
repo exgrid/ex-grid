@@ -62,6 +62,7 @@ import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { flowGuideMarkup, flowsChosenMarkup } from './flow-drawing';
 import { partGuideMarkup, partsChosenMarkup } from './part-drawing';
 import { rowGuideMarkup } from './profile-drawing';
+import { stageGuideMarkup, stagesChosenMarkup } from './stage-drawing';
 import { rowsChosenMarkup, selectionMarkup } from './selection-drawing';
 import { SketchPad } from './sketch-pad';
 import { updateMarkup } from './update-drawing';
@@ -204,7 +205,8 @@ export interface ChartOptions {
 // The parts written over a panel's marks, before the first of which its chosen points are drawn (ADR-0935).
 const aboveMarks: ReadonlySet<string> = new Set(['event-rings', 'reference-labels', 'labels', 'legend']);
 
-// The parts written over the pointer's own marks as well: a Node's name stands on the bands that leave it, whose outlines would strike it through (ADR-0951).
+// The parts written over the pointer's own marks as well: a Node's name stands on the bands that leave it (ADR-0951), and a value close beside the bar of its stage
+// (ADR-0952), and an outline would strike either through.
 const aboveGuide: ReadonlySet<string> = new Set(['names']);
 const isAboveGuide = ({ key }: DrawingPart): boolean => aboveGuide.has(elementAt(key.split(':'), 0));
 
@@ -965,7 +967,7 @@ export class ChartElement {
 
         const scene = this.#scene;
         if (definitionChanged || !alike(previous.positions, scene.positions) || !alike(previous.marks, scene.marks)
-            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.profiles, scene.profiles) || !alike(previous.parts, scene.parts) || !alike(previous.flows, scene.flows) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
+            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.profiles, scene.profiles) || !alike(previous.parts, scene.parts) || !alike(previous.flows, scene.flows) || !alike(previous.stages, scene.stages) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
             this.#version += 1;
             this.#clearPointer();
             press?.();
@@ -1360,11 +1362,13 @@ export class ChartElement {
             return kept.parts;
         }
         const { devicePixelRatio } = resolveMetrics(this.#metrics);
-        const { profiles, parts: tree, flows, panels: [first] } = this.#scene;
+        const { profiles, parts: tree, flows, stages, panels: [first] } = this.#scene;
         const parts = new Map(points.size === 0 ? [] : tree !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: partsChosenMarkup(tree, first.series, points),
         }] as const] : flows !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: flowsChosenMarkup(flows, first.series, points),
+        }] as const] : stages !== null && first !== undefined ? [[first.name, {
+            key: `selected:${first.name}`, markup: stagesChosenMarkup(stages, first.series, points),
         }] as const] : profiles !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: rowsChosenMarkup(this.#options.definition, this.#scene, profiles, points, this.#lineHeight, devicePixelRatio),
         }] as const] : this.#scene.panels.map((p, i) => [p.name, {
@@ -1941,7 +1945,7 @@ export class ChartElement {
             return cellAt(this.#scene.heatMap, point.x, point.y, this.#press !== null);
         }
         if (isOfPieces(this.#scene)) {
-            return pieceAt(this.#scene, point.x, point.y);
+            return pieceAt(this.#scene, point.x, point.y, this.#lineHeight);
         }
         return this.#scene.scatter ? this.#nearestMark(point) : this.#nearest(this.#laid(point).x);
     }
@@ -2096,7 +2100,7 @@ export class ChartElement {
         // The columns of a chart of Profiles are no range to narrow, so there a plain drag draws a box as well, and narrows the rows chosen (ADR-0949).
         const drawsRows = scene.profiles !== null && event.pointerType !== 'touch';
         this.#narrowsRows = scene.profiles !== null && !event.shiftKey && !event.ctrlKey && !event.metaKey;
-        // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles, Parts or Flows.
+        // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles, Parts, Flows or Stages.
         if (this.#selectable && scene.round === null && !isOfPieces(scene) && (this.#selecting || event.shiftKey || drawsRows) && at.panel >= 0 && at.panel < scene.panels.length) {
             this.#box = { version: this.#version, index, down: at, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel, at: null };
             return;
@@ -3942,12 +3946,15 @@ export class ChartElement {
 
     #guidePart(): DrawingPart {
         const i = this.#pointerIndex;
-        const { round, circles, heatMap, profiles, parts, flows } = this.#scene;
+        const { round, circles, heatMap, profiles, parts, flows, stages } = this.#scene;
         if (parts !== null) {
             return { key: 'guide', markup: i === null ? '' : partGuideMarkup(parts, i) };
         }
         if (flows !== null) {
             return { key: 'guide', markup: i === null ? '' : flowGuideMarkup(flows, i) };
+        }
+        if (stages !== null) {
+            return { key: 'guide', markup: i === null ? '' : stageGuideMarkup(stages, i) };
         }
         if (heatMap !== null) {
             return { key: 'guide', markup: i === null ? '' : cellGuideMarkup(heatMap, i) };

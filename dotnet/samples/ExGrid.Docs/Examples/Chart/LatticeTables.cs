@@ -46,6 +46,7 @@ public static class LatticeTables
         "option-book" => OptionBook.Table,
         "holdings" => BookTree.Table,
         "deals" => MoneyFlows.DealTable,
+        "quotes" => QuotePipeline.Table,
         "desk-risk" => DeskRisk.Table,
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
@@ -476,6 +477,20 @@ public static class LatticeTables
             { "id": "notional", "name": "Notional", "kind": "flow", "data": "deals",
               "levels": [{ "column": "region", "title": "Region" }, { "column": "product", "title": "Product" }, { "column": "desk", "title": "Desk" }],
               "y": "notional", "format": "#,##0" }
+          ]
+        }
+        """;
+
+    /// <summary>A quarter's requests for quotes, a row a step and client segment.</summary>
+    public const string FunnelSpec = """
+        {
+          "version": 1,
+          "title": "What became of the quarter's requests for quotes",
+          "axis": { "values": "labels" },
+          "stages": "funnel",
+          "series": [
+            { "id": "quotes", "name": "Requests", "kind": "stage", "data": "quotes",
+              "x": "step", "y": "requests", "split": "segment", "format": "#,##0" }
           ]
         }
         """;

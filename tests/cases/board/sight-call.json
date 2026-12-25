@@ -91,6 +91,13 @@
       "text": "The Board: 1 view in 1 row. book, by value: 4 rows; notional sums to 800. book is a chart. Sankey diagram. Notional: 4 flows between 4 names, in 2 columns: region, desk. It begins at Japan 500, Europe 300. It ends at Rates 650, Credit 150. The largest flow is Japan → Rates, 400. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- book: Sankey diagram. Notional: 4 flows between 4 names, in 2 columns: region, desk. It begins at Japan 500, Europe 300. It ends at Rates 650, Credit 150. The largest flow is Japan → Rates, 400."
     },
     {
+      "name": "ADR-0892, ADR-0952: a chart of stages says itself which of them lack room, and is asked for nothing beside",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{\"rfq\":{\"columns\":[{\"name\":\"step\",\"type\":\"text\"},{\"name\":\"count\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"rfq\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"labels\"},\"series\":[{\"id\":\"s\",\"name\":\"Requests\",\"kind\":\"stage\",\"data\":\"rfq\",\"x\":\"step\",\"y\":\"count\"}]}}],\"layout\":[{\"views\":[\"rfq\"]}]},\"data\":{\"rfq\":[[\"Asked\",\"1200\"],[\"Quoted\",\"900\"],[\"Traded\",\"300\"],[\"Settled\",\"240\"]]}}",
+      "width": 900,
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. rfq, by value: 4 rows; count sums to 2640. rfq is a chart. Funnel. Requests at 4 stages, Asked to Settled. 1200 at Asked, 240 at Settled, 20% of it. The least got through from Quoted to Traded, 33.3%. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- rfq: Funnel. Requests at 4 stages, Asked to Settled. 1200 at Asked, 240 at Settled, 20% of it. The least got through from Quoted to Traded, 33.3%."
+    },
+    {
       "name": "ADR-0892: a group's figure is wider than its rows, and is what the column must hold",
       "call": "{\"board\":{\"version\":1,\"inputs\":{\"results\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"day\",\"type\":\"date\"}]}},\"views\":[{\"id\":\"rows\",\"grid\":{\"data\":\"results\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"pnl\",\"header\":\"P&L\",\"format\":\"#,##0\",\"width\":62,\"aggregation\":\"sum\"}],\"groupBy\":[\"desk\"],\"grandTotalRow\":true}}],\"layout\":[{\"views\":[\"rows\"]}]},\"data\":{\"results\":[[\"FX\",\"3000\",\"2026-12-01\"],[\"FX\",\"3000\",\"2026-12-02\"],[\"FX\",\"3000\",\"2026-12-03\"],[\"FX\",\"3000\",\"2026-12-04\"],[\"FX\",\"3000\",\"2026-12-05\"],[\"FX\",\"3000\",\"2026-12-06\"],[\"FX\",\"3000\",\"2026-12-07\"],[\"FX\",\"3000\",\"2026-12-08\"]]}}",
       "accepted": true,

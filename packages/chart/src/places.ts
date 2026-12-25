@@ -1,4 +1,4 @@
-// The places of a chart an arrow key goes to (ADR-0930): a position with a series of a panel, a mark, a cell, a slice, a part, a Node or a flow, or a dot
+// The places of a chart an arrow key goes to (ADR-0930): a position with a series of a panel, a mark, a cell, a slice, a part, a Node or a flow, a Stage, or a dot
 // of the strip that names what happened. A place is known two ways: by its index in the scene, which the reading is made
 // from, and by its name in the data's terms, by which it is found again when the chart is drawn anew (ADR-0272).
 import type { ChartDefinition } from './definition';
@@ -8,6 +8,7 @@ import type { PlacedParts } from './part-layout';
 import { linesAt, type ChartReading } from './reading';
 import { pointedSlices } from './round';
 import type { ChartScene } from './scene';
+import type { PlacedStage, PlacedStages } from './stage-layout';
 import { labelName } from './values';
 
 /** The panel a place in the strip above the plots is said to be in, whose dots are counted apart from any panel's positions (ADR-0815). */
@@ -17,7 +18,7 @@ export const stripPanel = -1;
 export interface ReadPlace {
     /** The panel, or {@link stripPanel}. */
     readonly panel: number;
-    /** The position, the mark (the edges after the marks), the cell, the slice, the part or the branch of parts, the Node or, after all of them, the flow, or the strip's dot, as the pointer counts them. */
+    /** The position, the mark (the edges after the marks), the cell, the slice, the part or the branch of parts, the Node or, after all of them, the flow, the Stage, or the strip's dot, as the pointer counts them. */
     readonly index: number;
     /** The series read there, or `null` in the strip, on a Node and on a ring that has no shares. */
     readonly series: string | null;
@@ -46,6 +47,7 @@ export function placesBeside(scene: ChartScene, panel: number): number {
             : scene.heatMap !== null ? scene.heatMap.cells.length
                 : scene.parts !== null ? scene.parts.nodes.length
                 : scene.flows !== null ? scene.flows.nodes.length + scene.flows.flows.length
+                : scene.stages !== null ? scene.stages.stages.length
                 : scene.scatter ? scene.marks.length + scene.edgeMarks.length : scene.positions.length;
 }
 
@@ -62,6 +64,9 @@ export function firstPlace(definition: ChartDefinition, scene: ChartScene): Read
     }
     if (scene.flows !== null) {
         return onFlows(scene.flows, scene.flows.nodes.length);
+    }
+    if (scene.stages !== null) {
+        return onStages(scene.stages, 0);
     }
     if (scene.scatter) {
         const all = marksOf(scene);
@@ -94,6 +99,9 @@ export function stepFrom(definition: ChartDefinition, scene: ChartScene, from: R
     if (scene.flows !== null) {
         return stepOnFlows(scene.flows, from, step);
     }
+    if (scene.stages !== null) {
+        return stepOnStages(scene.stages, from, step);
+    }
     return scene.scatter ? stepOnMarks(scene, from, step) : stepOnPositions(definition, scene, from, step);
 }
 
@@ -121,6 +129,9 @@ export function namePlace(definition: ChartDefinition, scene: ChartScene, { pane
         }
         const { from, to, point } = elementAt(flows, index - nodes.length);
         return { panel: name, x: point, series, mark: null, path: [nameOf(from), nameOf(to)] };
+    }
+    if (scene.stages !== null) {
+        return { panel: name, x: elementAt(scene.stages.stages, index).stage, series, mark: null };
     }
     if (scene.scatter) {
         // An edge has no value of its own to be found again by, so it is known by the place it had.
@@ -169,6 +180,9 @@ export function placeNamed(definition: ChartDefinition, scene: ChartScene, { pan
         const own = between.find(f => f.point === x) ?? between[0];
         return own === undefined ? undefined : onFlows(scene.flows, nodes.length + own.i);
     }
+    if (scene.stages !== null) {
+        return onStages(scene.stages, scene.stages.stages.findIndex(own => own.seriesId === series && own.stage === x));
+    }
     if (scene.scatter) {
         const index = mark === null ? -1 : scene.marks.findIndex(m => {
             const point = elementAt(seriesNamed(definition, m.seriesId).points, m.point);
@@ -193,6 +207,7 @@ export function placeAt(definition: ChartDefinition, scene: ChartScene, panel: n
     const own = scene.round !== null ? sliceAtIndex(scene, index) : scene.heatMap !== null ? cellAtIndex(scene, index)
         : scene.parts !== null ? nodeAtIndex(scene, index)
         : scene.flows !== null ? onFlows(scene.flows, index)
+        : scene.stages !== null ? onStages(scene.stages, index)
         : scene.scatter ? elementAt(marksOf(scene), index).place : undefined;
     if (own !== undefined) {
         return own;
@@ -451,6 +466,28 @@ function stepOnFlows(placed: PlacedFlows, from: ReadPlace, step: ReadStep): Read
     }
     const next = along(step, from.index, nodes.length, true);
     return next === null ? from : to(next);
+}
+
+// ---- On Stages (ADR-0952) ----
+
+function onStages({ stages }: PlacedStages, index: number): ReadPlace | undefined {
+    const own = stages[index];
+    return own === undefined ? undefined : { panel: 0, index, series: own.seriesId };
+}
+
+// From stage to stage as they stand on the page, and to the same stage of the series beside, past one that has no point there.
+function stepOnStages(placed: PlacedStages, from: ReadPlace, step: ReadStep): ReadPlace {
+    const { stages, down, as } = placed;
+    const own = elementAt(stages, from.index);
+    const to = (one: PlacedStage | undefined): ReadPlace => (one === undefined ? from : onStages(placed, stages.indexOf(one)) ?? from);
+    const lane = stages.filter(one => one.seriesId === own.seriesId);
+    const run = as === 'pyramid' ? lane.toReversed() : lane;
+    const next = along(step, run.indexOf(own), run.length, down);
+    if (next !== null) {
+        return to(run[next]);
+    }
+    const beside = stages.filter(one => one.stage === own.stage);
+    return to(beside[beside.indexOf(own) + (step === 'left' || step === 'up' ? -1 : 1)]);
 }
 
 // ---- What the above share ----

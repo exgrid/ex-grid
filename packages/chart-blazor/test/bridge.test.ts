@@ -43,7 +43,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         round: null,
         heatMap: null,
         profiles: null,
-        parts: null, flows: null,
+        parts: null, flows: null, stages: null,
         firstKeys: [],
         notes: [],
         whole: null,
@@ -172,6 +172,14 @@ describe('a definition .NET wrote', () => {
         expect(read.flows).toEqual({ title: 'USD m' });
         expect(readDefinition(definition()).flows).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.flows).toBeUndefined();
+    });
+
+    it('ADR-0952: Stages cross as the points they are, with the form they are drawn in and what their values are', () => {
+        const wire = definition(series({ kind: 'stage', x: [0, 1], y: [12, 5], names: null, rows: ['a', 'b'] }));
+        const read = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Asked', 'Traded'], down: true }, stages: { as: 'pyramid', title: 'Requests' } });
+        expect(read.series[0]?.points).toEqual([{ x: 0, y: 12, row: 'a' }, { x: 1, y: 5, row: 'b' }]);
+        expect(read.stages).toEqual({ as: 'pyramid', title: 'Requests' });
+        expect(readDefinition(definition()).stages).toBeUndefined();
     });
 
     it('ADR-0950: Parts cross as their names, a value and a Row Key, and with the form they are drawn in', () => {

@@ -201,6 +201,8 @@ internal static class PointScales
             return $"'{s.Name}' takes a size from a column, and a Part's size is its value.";
         if (s.Kind == SeriesKind.Flow)
             return $"'{s.Name}' takes a colour or a size from a column, and a Flow's width is its value and its colour its series'.";
+        if (s.Kind == SeriesKind.Stage)
+            return $"'{s.Name}' takes a colour or a size from a column, and a Stage's width is its value and its colour its series'.";
         if (s.Kind is not (SeriesKind.Observation or SeriesKind.Profile or SeriesKind.Part))
             return $"'{s.Name}' takes a colour or a size from a column, which belongs to marks drawn one a row: an observation.";
         if (s.ColourBy is { } c)
