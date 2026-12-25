@@ -6,7 +6,7 @@ import {
     BoardInput, BoardRefusedError, JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText,
     readJsonText, shapeColumn, type DataShape, type JsonObject, type JsonValue,
 } from '@ex-grid/data';
-import { pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
+import { isPivotTimeline, pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
 import { readChartView } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
@@ -547,7 +547,7 @@ function checkLayout(layout: PivotLayout, input: DataShape, path: string): void 
     const held = layout.values.length === 0 ? 'no values' : count(layout.values.length, 'value');
     const placed = new Map<string, string>();
     for (const area of ['filters', 'rows', 'columns'] as const) {
-        layout[area].forEach(({ field, sort, labelFilter, valueFilter, dateFilter }, i) => {
+        layout[area].forEach(({ field, sort, labelFilter, valueFilter, dateFilter, slicer }, i) => {
             const at = `${path}.${area}[${String(i)}]`;
             const other = placed.get(field);
             if (other !== undefined) throw new BoardRefusedError(at, `The pivot places '${field}' in ${other === area ? `${area} twice` : `both ${other} and ${area}`}; a field stands in one place.`);
@@ -564,6 +564,9 @@ function checkLayout(layout: PivotLayout, input: DataShape, path: string): void 
             const dates = shapeColumn(input, field)?.kind === 'date' && layout.groups?.some(group => group.name === field) !== true;
             if (dateFilter !== undefined && !dates) {
                 throw new BoardRefusedError(`${at}.dateFilter`, `Field '${field}' carries a dateFilter, which only a column of dates carries, and not in groups.`);
+            }
+            if (isPivotTimeline(slicer) && !dates) {
+                throw new BoardRefusedError(`${at}.slicer`, `Field '${field}' has a timeline of ${slicer}, which only a column of dates has, and not in groups; "slicer": "buttons" is a button for each item.`);
             }
         });
     }

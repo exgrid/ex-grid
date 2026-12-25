@@ -21,10 +21,10 @@ export { excelFormatCode } from './text/excel-format-code';
 export { PivotFormatError, PivotOrderKeyError, PivotVersionError } from './errors';
 export type {
     PivotAggregation, PivotArea, PivotAxis, PivotColumnRole, PivotDateComparison, PivotDatePart, PivotFieldType, PivotItemKind, PivotLabelComparison, PivotReportForm, PivotRowRole,
-    PivotShowValuesAs, PivotSlicer, PivotSortDirection, PivotTopBasis, PivotValueComparison,
+    PivotShowValuesAs, PivotSlicer, PivotSortDirection, PivotTimeLevel, PivotTopBasis, PivotValueComparison,
 } from './layout/pivot-enums';
 export {
-    aggregationTitle, isPivotPercentage, pivotAggregations, pivotDateComparisons, pivotDateOperands, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTakesBaseField,
+    aggregationTitle, isPivotPercentage, isPivotTimeline, pivotAggregations, pivotDateComparisons, pivotDateOperands, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTakesBaseField, pivotSlicers, pivotTimeLevels,
     pivotTakesBaseItem, pivotTopBases, pivotValueComparisons,
 } from './layout/pivot-enums';
 export type { PivotItemKey } from './items/item-key';
@@ -76,7 +76,7 @@ export {
 export { pivotLeafBound, pivotLeafBoundMost } from './source/leaf-bound';
 export { PivotJson } from './source/pivot-json';
 export { formatPivotDay, pivotReportNumbers, type PivotOptions } from './report/labels';
-export { layoutReadsToday, localToday } from './report/date-filter';
+export { dayPassesDateFilter, layoutReadsToday, localToday } from './report/date-filter';
 export type { PivotValue } from './report/value';
 export type { PivotHeaderSpan, PivotLabelColumn, PivotRowLabel, PivotToggle } from './report/report';
 export { PivotReport, PivotReportColumn, PivotReportRow, PivotRowKey } from './report/report';

@@ -59,6 +59,9 @@ export function dateItemKey(ticks: bigint): PivotItemKey;
 export function datePartField(name: string, column: string, part: PivotDatePart, caption?: string): PivotField;
 
 // @public
+export function dayPassesDateFilter(filter: PivotDateFilter, day: string, today: string): boolean;
+
+// @public
 export function defaultAggregation(field: PivotFieldInfo): PivotAggregation;
 
 // @public
@@ -136,6 +139,9 @@ export function isLevelExpanded(rule: PivotLevelRule, item: PivotItemKey): boole
 
 // @public
 export function isPivotPercentage(showValuesAs: PivotShowValuesAs): boolean;
+
+// @public
+export function isPivotTimeline(slicer: PivotSlicer | undefined): slicer is PivotTimeLevel;
 
 // @public
 export function isValuesPseudoField(entry: PivotEntry): boolean;
@@ -1239,7 +1245,10 @@ export const pivotShowValuesAsList: readonly PivotShowValuesAs[];
 export function pivotShowValuesAsNameId(showValuesAs: PivotShowValuesAs): string;
 
 // @public
-export type PivotSlicer = 'buttons';
+export type PivotSlicer = 'buttons' | PivotTimeLevel;
+
+// @public
+export const pivotSlicers: readonly PivotSlicer[];
 
 // @public
 export interface PivotSlicing {
@@ -1306,6 +1315,12 @@ export function pivotTakesBaseField(showValuesAs: PivotShowValuesAs): boolean;
 
 // @public
 export function pivotTakesBaseItem(showValuesAs: PivotShowValuesAs): boolean;
+
+// @public
+export type PivotTimeLevel = 'years' | 'quarters' | 'months' | 'days';
+
+// @public
+export const pivotTimeLevels: readonly PivotTimeLevel[];
 
 // @public
 export interface PivotToggle {

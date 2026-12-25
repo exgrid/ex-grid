@@ -649,6 +649,14 @@
         "path": "views[0].pivot.layout.rows[0].dateFilter",
         "message": "Field 'day' carries a dateFilter, which only a column of dates carries, and not in groups."
       }
+    },
+    {
+      "name": "ADR-0883: a timeline on a column of text is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"filters\": [{\"field\": \"desk\", \"slicer\": \"months\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"bars\", \"chart\": {\"pivot\": \"byDesk\"}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\"}]}}], \"layout\": [{\"views\": [\"byDesk\", \"bars\"]}, {\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.filters[0].slicer",
+        "message": "Field 'desk' has a timeline of months, which only a column of dates has, and not in groups; \"slicer\": \"buttons\" is a button for each item."
+      }
     }
   ]
 }

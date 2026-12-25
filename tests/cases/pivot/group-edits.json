@@ -615,6 +615,18 @@
       ]
     },
     {
+      "name": "ADR-0883 (PV-86): dates put in groups lose their timeline, and a field put in groups keeps a slicer of buttons",
+      "layout": {"filters": [{"field": "Placed", "slicer": "months"}, {"field": "Age", "slicer": "buttons"}]},
+      "edits": [
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["month"]}},
+        {"setGrouping": "Age", "grouping": {"kind": "range", "width": 10}}
+      ],
+      "expect": [
+        {"layout": {"form": "compact", "valuesAxis": "columns", "subtotalsAtTop": true, "grandTotalRow": true, "grandTotalColumn": true, "repeatItemLabels": false, "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}], "filters": [{"field": "Placed"}, {"field": "Age", "slicer": "buttons"}], "rows": [], "columns": [], "values": []}},
+        {"layout": {"form": "compact", "valuesAxis": "columns", "subtotalsAtTop": true, "grandTotalRow": true, "grandTotalColumn": true, "repeatItemLabels": false, "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}], "filters": [{"field": "Placed", "slicer": "months"}, {"field": "Age", "slicer": "buttons"}], "rows": [], "columns": [], "values": []}}
+      ]
+    },
+    {
       "name": "ADR-0783: a field that stands in Filters or nowhere is grouped too, and placed nowhere else",
       "layout": {
         "filters": [{"field": "Placed"}],

@@ -1634,6 +1634,12 @@ shows it. It is another way to set the one filter the field has, never a second 
 ([ADR-0881](./docs/adr/0881-a-slicer-is-a-placed-fields-filter-drawn-as-buttons.md)).
 _Avoid_: filter bar, chips, quick filter; and slice for it (work done in slices between frames is something else)
 
+**Timeline**:
+The Slicer of a field of dates: a tile for each year, quarter, month or day the data runs over, pressed while the
+report shows its days. It sets the field's Date Filter
+([ADR-0883](./docs/adr/0883-a-timeline-is-a-slicer-of-a-field-of-dates-and-writes-its-date-filter.md)).
+_Avoid_: date slicer, date range picker
+
 **Order Key**:
 A Pivot Field's function from a value to what its Items are ordered by, ascending — a tenor to its
 length. An Item it gives no key comes after the keyed ones. It orders Items and never makes two

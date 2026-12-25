@@ -297,6 +297,21 @@
       "name": "ADR-0882 (PV-84): dates in groups carry no Date Filter",
       "layout": {"rows": [{"field": "Date", "dateFilter": {"comparison": "today"}}], "values": [{"field": "Amount", "aggregation": "sum"}], "groups": [{"name": "Date", "field": "Date", "kind": "date", "unit": "month"}]},
       "throws": {"refusal": "invalidOperation", "saying": "'Date' carries a Date Filter, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0882)."}
+    },
+    {
+      "name": "ADR-0883 (PV-86): a timeline changes no figure: the Date Filter it writes does",
+      "layout": {"filters": [{"field": "Date", "slicer": "months", "dateFilter": {"comparison": "between", "value": "2026-02-01", "value2": "2026-02-28"}}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "expect": {"headers": ["Sum of Amount"], "lines": ["t  || 60"], "spans": []}
+    },
+    {
+      "name": "ADR-0883 (PV-86): a field that holds no dates carries no timeline",
+      "layout": {"rows": [{"field": "Region", "slicer": "months"}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "throws": {"refusal": "invalidOperation", "saying": "'Region' carries a timeline, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0883)."}
+    },
+    {
+      "name": "ADR-0883 (PV-86): dates in groups carry no timeline",
+      "layout": {"rows": [{"field": "Date", "slicer": "days"}], "values": [{"field": "Amount", "aggregation": "sum"}], "groups": [{"name": "Date", "field": "Date", "kind": "date", "unit": "month"}]},
+      "throws": {"refusal": "invalidOperation", "saying": "'Date' carries a timeline, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0883)."}
     }
   ]
 }

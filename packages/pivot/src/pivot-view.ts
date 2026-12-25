@@ -21,9 +21,9 @@ import {
     assembleCopy, builtInCommandLabel, defaultChangeHighlightMs, defaultSummaryFigures, reloadNoticeLabelIds, summaryFigureOrder, systemClock,
 } from '@ex-grid/core';
 import {
-    FetchingPivotSource, LocalPivotReportSource, carriesSeveralFilters, chooseLayout, clearFilters, filtersCarried, formatPivotDay, localToday, pivotDay, layoutReadsToday, setMultipleFilters, type PivotDateFilter, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
+    FetchingPivotSource, LocalPivotReportSource, carriesSeveralFilters, chooseLayout, clearFilters, filtersCarried, formatPivotDay, isPivotTimeline, localToday, pivotDay, setSlicer, layoutReadsToday, setMultipleFilters, type PivotDateFilter, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
     layoutChoiceChanges, pivotFieldsUnder, pivotLayoutChoices, pivotTakesBaseField, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
-    itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotField, type PivotFieldGroup, type PivotFieldPlacement, type PivotItemInfo, type PivotItemKey, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice,
+    itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotField, type PivotFieldGroup, type PivotFieldPlacement, type PivotItemInfo, type PivotItemKey, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice, type PivotTimeLevel,
     type PivotReportCopyCell, type PivotReportRefusal, type PivotReportSettings, type PivotSourceChanged, type PivotReportState, type PivotSlicing, type PivotSource, type PivotToggle,
     pivotReportDetailsQuery, PivotItemPage, itemsOfPage, PivotChangeTimes, type PivotFieldItem,
 } from '@ex-grid/pivot-engine';
@@ -37,6 +37,7 @@ import { entryMenuCommands, entryOfField, groupableField, type EntryMenuCommand,
 import { FieldListView, fieldOf, sameEntry, type FieldListEdit, type FieldListHandlers, type FieldListMove } from './field-list';
 import { entryKey, SlottedFieldList } from './field-list-slot';
 import { SlicerStrip, slicerPressed } from './slicers';
+import { TimelineExtents, timelinePressed, type TimelineModel } from './timeline';
 import { hearTouchGrips } from './touch-field-drag';
 import { itemFilterPanel } from './item-filter';
 import { ItemListings, itemsProblemText, pendingFirst, searchItems, type FieldItems, type ItemsUnder } from './items';
@@ -579,6 +580,8 @@ export class PivotView {
     readonly #bandFilters = new Map<string, BandFilter>();
     // The slicers above the report, while a placed field has one (ADR-0881).
     readonly #slicers: SlicerStrip;
+    // The days the timelines among them run over (ADR-0883).
+    readonly #extents = new TimelineExtents(() => { this.#draw(); });
     readonly #layoutButton: HTMLButtonElement;
     readonly #layoutLabel: HTMLElement;
     readonly #backdrop: HTMLElement;
@@ -750,6 +753,8 @@ export class PivotView {
                     slicerPressed(now, field, items, placement.hiddenItems, key, now.multipleFilters === true || !carriesJudgedFilter(placement) ? how : 'only', from));
             },
             clear: field => { this.#slicerEdit(field, now => clearFilters(now, field)); },
+            period: (field, days) => { this.#slicerEdit(field, now => timelinePressed(now, field, days)); },
+            level: (field, level) => { this.#slicerEdit(field, now => setSlicer(now, field, level)); },
         });
         const end = div('ex-pivot-toolbar-end');
         // Refresh asks the Pivot Source again, offered only by a source that can be asked again (ADR-0066).
@@ -1070,6 +1075,8 @@ export class PivotView {
         this.#slottedFieldList.hide();
         this.#parts.dispose();
         this.#items.dispose();
+        this.#slicers.dispose();
+        this.#extents.dispose();
         this.#details.destroy();
         this.#generation++;
         this.#asked?.controller.abort();
@@ -2677,16 +2684,42 @@ export class PivotView {
         const placed = [...layout.filters, ...layout.columns, ...layout.rows].filter(placement => placement.slicer !== undefined);
         const strip = this.#slicers.element;
         const held = strip.contains(this.#root.ownerDocument.activeElement);
-        this.#slicers.draw(placed.map(placement => Object.freeze({
+        this.#slicers.draw(placed.map(placement => (isPivotTimeline(placement.slicer) ? this.#timelineModel(layout, placement, placement.slicer) : Object.freeze({
+            kind: 'buttons' as const,
             field: placement.field,
             caption: this.#captionOf(layout, placement.field),
             items: this.#itemsOf(placement.field),
             hidden: this.#hiddenOf(layout, placement),
             filtered: filtersCarried(placement) > 0,
-        })), this.#words);
+        }))), this.#words);
         if (placed.length === 0) strip.remove();
         else if (strip.parentNode === null) this.#sheet.before(strip);
         if (held && !strip.contains(this.#root.ownerDocument.activeElement)) this.#parts.focus('field-list');
+    }
+
+    // A timeline (ADR-0883): its days are the ones the data on screen holds, and its tiles are read from the field's Date
+    // Filter alone, which it writes.
+    #timelineModel(layout: PivotLayout, placement: PivotFieldPlacement, level: PivotTimeLevel): TimelineModel {
+        const { field: name, dateFilter } = placement;
+        const { source, today } = this.#options;
+        const items = this.#itemsOf(name);
+        const field = defined(source.fields.find(each => each.name === name), `the field '${name}'`);
+        const { answer } = this.#shown;
+        const carried = filtersCarried(placement);
+        const besides = carried > (dateFilter === undefined ? 0 : 1);
+        return Object.freeze({
+            kind: 'timeline',
+            field: name,
+            caption: this.#captionOf(layout, name),
+            level,
+            days: this.#extents.of(field, items, source, answer === undefined ? '' : answer.metadata.sourceVersion, this.#words),
+            filter: dateFilter,
+            besides,
+            said: carried === 0 ? this.#words.word('all-periods') : besides || dateFilter === undefined ? this.#words.word('multiple-items') : this.#dateFilterSaid(name, dateFilter),
+            filtered: carried > 0,
+            today: today === undefined ? localToday() : today,
+            locale: this.#locale,
+        });
     }
 
     // The Items a field of the report leaves out: its Hidden Items, and those the engine judged its other filters to hide in

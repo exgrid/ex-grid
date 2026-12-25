@@ -79,6 +79,12 @@ public static class PivotCommandIds
     /// <summary>Take the field's slicer away; its filter stays (ADR-0881).</summary>
     public const string RemoveSlicer = "remove-slicer";
 
+    /// <summary>Show a timeline of a field of dates above the report (ADR-0883).</summary>
+    public const string AddTimeline = "add-timeline";
+
+    /// <summary>Take the field's timeline away; its filter stays (ADR-0883).</summary>
+    public const string RemoveTimeline = "remove-timeline";
+
     /// <summary>Open Group…: a field's numbers in ranges, or its dates by years, quarters, months, days, hours, minutes
     /// and seconds (ADR-0783).</summary>
     public const string Group = "group";

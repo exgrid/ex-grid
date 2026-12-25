@@ -270,6 +270,10 @@ public static class PivotEngine
         return new RecordPivotSource<TRecord>(records, fields, PivotSlicing.Default).RecordsBehind(query);
     }
 
+    // Whether a placed field's Items are dates: a field of dates, not a part of one, and in no groups.
+    private static bool HoldsDates(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> declared, string field)
+        => layout.Groups.Named(field) is null && declared.TryGetValue(field, out var meta) && meta.Field is { Type: PivotFieldType.Date, DatePart: null };
+
     private static void Validate(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> declared)
     {
         foreach (var group in layout.Groups)
@@ -304,9 +308,10 @@ public static class PivotEngine
                 }
                 if (!layout.MultipleFilters && placement.FiltersCarried > 1)
                     throw new InvalidOperationException($"'{placement.Field}' carries several filters, and the layout lets a field carry one at a time: say multipleFilters, or keep one (ADR-0641, ADR-0882).");
-                if (placement.DateFilter is not null && (layout.Groups.Named(placement.Field) is not null
-                    || !declared.TryGetValue(placement.Field, out var dates) || dates.Field.Type != PivotFieldType.Date || dates.Field.DatePart is not null))
+                if (placement.DateFilter is not null && !HoldsDates(layout, declared, placement.Field))
                     throw new InvalidOperationException($"'{placement.Field}' carries a Date Filter, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0882).");
+                if (placement.IsTimeline && !HoldsDates(layout, declared, placement.Field))
+                    throw new InvalidOperationException($"'{placement.Field}' carries a timeline, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0883).");
                 if (placement.ValueFilter is { } valueFilter)
                 {
                     if (area == PivotArea.Filters)

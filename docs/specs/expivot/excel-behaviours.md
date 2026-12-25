@@ -245,4 +245,10 @@ cell.
     month. What unticking the box does while a field carries two filters.
 72. **The words** of the Date Filters menu in the Japanese edition: `今四半期`, `次の四半期`, `今年の初めから今日まで`.
 
+## Added by ADR-0883 (Timelines)
+
+73. **A Timeline's tiles** run from the first of the data's first year to the end of its last, or from its first period.
+74. **Shift and Ctrl** on a Timeline: both stretch the run, and from which end. The filter it writes, read in *Date Filters*.
+75. **The words** in the Japanese edition: `タイムラインの挿入`, `すべての期間`, and the four levels.
+
 ## Comments

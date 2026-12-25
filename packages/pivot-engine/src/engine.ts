@@ -11,7 +11,7 @@ import { buildCube, buildCubeSteps, cubeHoldsFields, cubeHoldsWindows, cubeParts
 import { defaultMaxLeaves, placedFields, queryForLayout, type PivotQuery } from './cube/query';
 import { fieldMeta, fieldMetas, numberFormatProblem, type FieldMeta, type PivotField, type PivotRecordField } from './fields/pivot-field';
 import { fromPublicKey, keyIdOf, toPublicKey, type PivotItemKey } from './items/item-key';
-import { pivotAggregations, pivotShowValuesAsList, type PivotArea } from './layout/pivot-enums';
+import { isPivotTimeline, pivotAggregations, pivotShowValuesAsList, type PivotArea } from './layout/pivot-enums';
 import { baseProblem, createPivotFieldPlacement, placementOf, placementsIn, filtersCarried, takenBaseField, type PivotLayout } from './layout/pivot-layout';
 import { defined, elementAt } from './must';
 import { effectiveLayout, failingItems, itemFilteredPlacements, todayOf } from './report/effective-layout';
@@ -85,6 +85,9 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
             }
             if (placement.dateFilter !== undefined && !holdsDates(declared.get(placement.field), groupNamed(groups, placement.field) !== undefined)) {
                 throw new Error(`'${placement.field}' carries a Date Filter, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0882).`);
+            }
+            if (isPivotTimeline(placement.slicer) && !holdsDates(declared.get(placement.field), groupNamed(groups, placement.field) !== undefined)) {
+                throw new Error(`'${placement.field}' carries a timeline, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0883).`);
             }
             const valueFilter = placement.valueFilter;
             if (valueFilter !== undefined) {

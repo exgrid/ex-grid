@@ -1,7 +1,8 @@
 # A Slicer is a placed field's filter, drawn as buttons above the report
 
 *Asked for by the user, 2026-12-24: item 50 of the enhancement list, slicers and a timeline. This ADR is the slicer's; the
-timeline follows with the filters by date it needs.*
+timeline followed with the filters by date it needs, as another kind of `slicer`
+([ADR-0883](./0883-a-timeline-is-a-slicer-of-a-field-of-dates-and-writes-its-date-filter.md)).*
 
 A filter in ExPivot was behind a menu. A reader could not see which regions a report covered without opening one, and
 moving from one region to the next took four presses.

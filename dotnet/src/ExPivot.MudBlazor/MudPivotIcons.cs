@@ -32,6 +32,8 @@ internal static class MudPivotIcons
             PivotCommandIds.ClearFilter => Icons.Material.Filled.FilterAltOff,
             PivotCommandIds.AddSlicer => Icons.Material.Filled.SmartButton,
             PivotCommandIds.RemoveSlicer => Icons.Material.Filled.DisabledByDefault,
+            PivotCommandIds.AddTimeline => Icons.Material.Filled.DateRange,
+            PivotCommandIds.RemoveTimeline => Icons.Material.Filled.DisabledByDefault,
             PivotCommandIds.ValueFilters => Icons.Material.Filled.Rule,
             PivotCommandIds.Top10 => Icons.Material.Filled.Leaderboard,
             PivotCommandIds.Group => Icons.Material.Filled.Workspaces,

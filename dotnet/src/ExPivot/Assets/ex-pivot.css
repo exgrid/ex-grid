@@ -461,8 +461,23 @@
     border-color: var(--ex-pivot-accent-color, Highlight);
     box-shadow: inset 3px 0 0 var(--ex-pivot-accent-color, Highlight);
 }
-.ex-pivot-slicer-button:focus-visible, .ex-pivot-slicer-item:focus-visible { outline: 2px solid var(--ex-focus-outline, CanvasText); outline-offset: -1px; }
+.ex-pivot-slicer-button:focus-visible, .ex-pivot-slicer-item:focus-visible, .ex-pivot-timeline-level:focus-visible { outline: 2px solid var(--ex-focus-outline, CanvasText); outline-offset: -1px; }
 .ex-pivot-slicer-note { padding: 4px 6px; color: var(--ex-pivot-muted-color, GrayText); font-size: 0.9em; }
+
+/* A timeline (ADR-0883): a slicer whose tiles stand side by side under their year or month, and scroll. It opens at the
+   first tile the report shows, where the browser knows how. */
+.ex-pivot-timeline { flex: 1 1 360px; min-width: 220px; }
+.ex-pivot-timeline-said { flex: 0 1 auto; margin-right: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ex-pivot-muted-color, GrayText); }
+.ex-pivot-timeline-level { flex: none; font: inherit; color: inherit; background: var(--ex-pivot-pane-background, Canvas); border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45)); }
+.ex-pivot-timeline-items { flex-direction: row; align-items: end; gap: 6px; max-height: none; user-select: none; }
+.ex-pivot-timeline-group { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.ex-pivot-timeline-heading { position: sticky; left: 0; align-self: flex-start; font-size: 0.9em; color: var(--ex-pivot-muted-color, GrayText); }
+.ex-pivot-timeline-row { display: flex; gap: 2px; }
+.ex-pivot-timeline-tile { min-width: 2.6em; padding: 3px 6px; text-align: center; }
+.ex-pivot-slicer-item.ex-pivot-timeline-tile[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--ex-pivot-accent-color, Highlight); }
+.ex-pivot-timeline-tile[aria-pressed="mixed"] { color: var(--ex-pivot-entry-color, ButtonText); border-style: dashed; border-color: var(--ex-pivot-accent-color, Highlight); }
+.ex-pivot-timeline-dragged { outline: 2px solid var(--ex-pivot-accent-color, Highlight); outline-offset: -2px; }
+.ex-pivot-timeline-first { scroll-initial-target: nearest; }
 
 /* A label cell's own content (ADR-0059): the indent is written inline from C#, and the button
    takes the indent's width, so a child's label starts where its parent's did. The button carries
