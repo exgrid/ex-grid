@@ -229,9 +229,14 @@ public static class XlsxWorkbookWriter
                 // A hidden Sheet is written hidden, and a tab's colour as its RGB (ADR-0735 §1).
                 var visibility = document.IsHidden ? XlsxSheetVisibility.Hidden : XlsxSheetVisibility.Visible;
                 XlsxRowRun[] runs = [.. hidden.Runs.Select(run => new XlsxRowRun(run.First, run.Last))];
-                var added = document.TabColour is { } tab
-                    ? writer.AddSheet(sheet.Name, new XlsxColor(XlsxColorKind.Rgb, 0xFF000000 | uint.Parse(tab.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture)), runs, frozen, plan.Columns, visibility)
-                    : writer.AddSheet(sheet.Name, runs, frozen, plan.Columns, visibility);
+                XlsxColor? tab = document.TabColour is { } colour
+                    ? new XlsxColor(XlsxColorKind.Rgb, 0xFF000000 | uint.Parse(colour.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture))
+                    : null;
+                // A row in a group keeps its level, and a collapsed group its mark (ADR-0820 §2).
+                var outline = new XlsxOutline(
+                    [.. OutlineFile.MarksInFile(document.RowOutline, hidden).Runs.Select(run => new XlsxOutlineRun(run.First, run.Last, run.Level, run.Collapsed))],
+                    document.RowOutline.SummaryBefore, document.ColumnOutline.SummaryBefore);
+                var added = writer.AddSheet(sheet.Name, outline, tab, runs, frozen, plan.Columns, visibility);
                 if (sheet.Document.IsProtected) added.Protect();
                 if (document.AutoFilter is { } autoFilter) added.AutoFilter(AutoFilterFile.ToFile(autoFilter, snapshot.Culture));
                 await WriteSheetAsync(added, sheet, snapshot, plan, recorded, spills, ColumnsOf, pacer).ConfigureAwait(false);

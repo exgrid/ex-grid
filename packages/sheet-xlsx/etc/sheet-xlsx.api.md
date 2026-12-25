@@ -100,7 +100,7 @@ export type NotCarriedKind =
 | 'dataConnections'
 /** Slicers and timelines. */
 | 'slicers'
-/** View settings that change how the Sheet looks: hidden gridlines, headings or zeros, Formulas shown, right to left, a
+/** View settings that change how the Sheet looks: hidden gridlines, headings, zeros or outline symbols, Formulas shown, right to left, a
 * zoom, a page layout. */
 | 'view'
 /** Anything else a worksheet holds; `detail` names its element, as `customSheetViews`. */

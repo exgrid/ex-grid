@@ -78,6 +78,14 @@
                 Sheet shows at least one, and the Open Report says so.
             </li>
             <li>
+                <b>Groups are carried, and not drawn</b>: the groups Excel's Data tab makes of rows and columns, up to
+                seven deep, open with the Sheet and are written again, so a file folded by quarter comes back from a
+                save still folded, with Excel's <code>[+]</code> to open it. ExSheet draws no outline of its own: the
+                rows of a folded group open hidden, and
+                <a href="exsheet/workbook#hidden-rows-and-columns">Unhide</a> shows them. A row inserted inside a group
+                is in it.
+            </li>
+            <li>
                 <b>An AutoFilter is carried</b>: its range opens as <a href="exsheet/workbook#filtering">the Sheet's
                 AutoFilter</a>, with each column's value list or Text and Number Filters, and is written again as Excel
                 writes it. A file cannot tell rows an AutoFilter hid from rows hidden by hand, so where a criterion opens,

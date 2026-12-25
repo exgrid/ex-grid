@@ -86,6 +86,43 @@ function key(name: string, init: KeyboardEventInit = {}): void {
     target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
 }
 
+/** The copy the browser's command makes from the keyboard's element: what the grid wrote on it. */
+function copied(): Map<string, string> {
+    const target = document.activeElement;
+    if (target === null) throw new Error('Nothing holds the keyboard.');
+    const data = new Map<string, string>();
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { setData: (type: string, value: string) => { data.set(type, value); } } });
+    target.dispatchEvent(event);
+    return data;
+}
+
+/** The paste the browser's command makes on the keyboard's element, carrying `text` and no other flavour. */
+function paste(text: string): void {
+    const target = document.activeElement;
+    if (target === null) throw new Error('Nothing holds the keyboard.');
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => (type === 'text/plain' ? text : '') } });
+    target.dispatchEvent(event);
+}
+
+/** The Amounts of the Sheet's rows 2 to 6, those left out among them, as the Sheet holds them. */
+const amountsHeld = (sheet: SheetHandle): (string | undefined)[] => [1, 2, 3, 4, 5].map(row => sheet.workbook.shown.getValue(new CellAddress(row, 1))?.toString());
+
+/** The Sheet filtered to North, its rows 2 and 4, with both their Amounts selected across the row left out between them. */
+async function selectedAcrossLeftOut(): Promise<Mounted> {
+    const mount = await sheetOf({ document: workbookOf() });
+    mount.sheet.setAutoFilter(CellRange.parse('A1:B6'));
+    mount.sheet.filterColumn(0, { kind: 'values', values: ['North'], blanks: false });
+    await vi.waitFor(() => { expect(rowLabels(mount.element, 3)).toEqual(['1', '2', '4']); });
+    press(mount.element, 1, 1);
+    mount.element.querySelector<HTMLElement>('.ex-scroller')?.focus();
+    await mount.selected('1,1 1x1');
+    key('ArrowDown', { shiftKey: true });
+    await mount.selected('1,1 2x1');
+    return mount;
+}
+
 /** The header cells' buttons, by their names. */
 const buttonNames = (element: HTMLElement): (string | null)[] => [...element.querySelectorAll<HTMLElement>('.ex-cell-button')].map(each => each.getAttribute('aria-label'));
 
@@ -158,6 +195,18 @@ describe('turning the AutoFilter on and off (ADR-0733 section 4)', () => {
         await selected('2,4 1x1');
         key('L', { ctrlKey: true, shiftKey: true });
         await vi.waitFor(() => { expect(noticeOf(element)).toMatch(/^Nothing was filtered: select a cell in a table/u); });
+    });
+
+    it('SH-103: an open edit keeps the filter off, and the notice says why', async () => {
+        const { element, sheet, selected } = await sheetOf({ document: workbookOf() });
+        press(element, 1, 0);
+        await selected('1,0 1x1');
+        key('7');
+        await vi.waitFor(() => { expect(sheet.isEditing).toBe(true); });
+        key('L', { ctrlKey: true, shiftKey: true });
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was filtered while a cell is being edited. Press Enter to commit the edit or Escape to cancel it, then try again.'); });
+        expect(sheet.isEditing).toBe(true);
+        expect(buttonNames(element)).toEqual([]);
     });
 
     it('SH-103: a Protected Sheet refuses the filter and says so; from code it throws', async () => {
@@ -239,6 +288,37 @@ describe('what crosses rows the AutoFilter leaves out (ADR-0733 section 5)', () 
         const on = sheet.workbook.shown;
         expect(on.getValue(new CellAddress(2, 1))?.toString()).toBe('25');
         expect(on.getValue(new CellAddress(4, 1))?.toString()).toBe('40');
+    });
+
+    it('SH-104: Ctrl+Enter writes the shown cells only', async () => {
+        const { sheet } = await selectedAcrossLeftOut();
+        key('7');
+        await vi.waitFor(() => { expect(sheet.isEditing).toBe(true); });
+        key('Enter', { ctrlKey: true });
+        await vi.waitFor(() => { expect(amountsHeld(sheet)).toEqual(['7', '25', '7', '40', '15']); });
+        expect(sheet.undo()).toBe(true);
+        expect(amountsHeld(sheet)).toEqual(['10', '25', '5', '40', '15']);
+    });
+
+    it('SH-104: a copy holds the shown rows only', async () => {
+        await selectedAcrossLeftOut();
+        expect(copied().get('text/plain')).toBe('10\r\n5\r\n');
+    });
+
+    it('SH-104: a paste over rows left out is refused, changes nothing and says why', async () => {
+        const { element, sheet } = await selectedAcrossLeftOut();
+        paste('1\r\n2\r\n');
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was pasted: the cells pasted over span rows the filter leaves out, and the paste would write into them too. Paste into the shown rows a run at a time, or clear the filter first.'); });
+        expect(amountsHeld(sheet)).toEqual(['10', '25', '5', '40', '15']);
+        expect(sheet.canUndo).toBe(false);
+    });
+
+    it('SH-104: a fill over rows left out is refused, changes nothing and says why', async () => {
+        const { element, sheet } = await selectedAcrossLeftOut();
+        key('d', { ctrlKey: true });
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe('Nothing was filled: the cells filled span rows the filter leaves out. Fill the shown rows a run at a time, or clear the filter first.'); });
+        expect(amountsHeld(sheet)).toEqual(['10', '25', '5', '40', '15']);
+        expect(sheet.canUndo).toBe(false);
     });
 
     it('SH-103: the handle filters, clears and filters again by code, and Reapply shows a row whose value stopped matching', async () => {

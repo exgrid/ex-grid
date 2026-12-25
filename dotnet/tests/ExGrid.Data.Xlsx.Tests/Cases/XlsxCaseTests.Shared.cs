@@ -20,14 +20,17 @@ public partial class XlsxCaseTests
     /// <summary>Takes one step of a write case; true when the step completed the workbook.</summary>
     internal static async Task<bool> Step(XlsxWriter writer, JsonObject step)
     {
-        var (verb, argument) = step.Single(p => p.Key is not ("columns" or "visibility" or "protected" or "frozen" or "hiddenRows"));
+        var (verb, argument) = step.Single(p => p.Key is not ("columns" or "visibility" or "protected" or "frozen" or "hiddenRows" or "outline"));
         switch (verb)
         {
             case "addSheet":
                 var columns = step["columns"]?.AsArray().Select(c => ColumnInput(c!.AsObject())).ToList();
                 var visibility = step["visibility"] is { } v ? Enum.Parse<XlsxSheetVisibility>((string)v!, ignoreCase: true) : XlsxSheetVisibility.Visible;
                 var frozenPanes = step["frozen"] is JsonArray frozen ? new XlsxFrozenPanes((int)frozen[0]!, (int)frozen[1]!) : null;
-                LastSheet.AddOrUpdate(writer, step["hiddenRows"] is JsonArray hiddenRows
+                LastSheet.AddOrUpdate(writer, step["outline"] is JsonObject outline
+                    ? writer.AddSheet(Text(argument!), OutlineInput(outline), null,
+                        [.. (step["hiddenRows"]?.AsArray() ?? []).Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))], frozenPanes, columns, visibility)
+                    : step["hiddenRows"] is JsonArray hiddenRows
                     ? writer.AddSheet(Text(argument!), [.. hiddenRows.Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))], frozenPanes, columns, visibility)
                     : frozenPanes is not null
                         ? writer.AddSheet(Text(argument!), frozenPanes, columns, visibility)
@@ -138,7 +141,16 @@ public partial class XlsxCaseTests
 
     internal static XlsxColumn ColumnInput(JsonObject column) => new(
         (int)Must(column, "first"), (int)Must(column, "last"), (double?)column["width"],
-        (bool?)column["hidden"] ?? false, (int?)column["style"] ?? 0, (bool?)column["bestFit"] ?? false, (bool?)column["customWidth"] ?? true);
+        (bool?)column["hidden"] ?? false, (int?)column["style"] ?? 0, (bool?)column["bestFit"] ?? false, (bool?)column["customWidth"] ?? true)
+        {
+            OutlineLevel = (int?)column["outlineLevel"] ?? 0,
+            Collapsed = (bool?)column["collapsed"] ?? false,
+        };
+
+    /// <summary>A sheet's outline to write: <c>{"rows": [[first, last, level, collapsed], …], "summaryAbove": true, "summaryLeft": true}</c>.</summary>
+    private static XlsxOutline OutlineInput(JsonObject outline) =>
+        new([.. (outline["rows"]?.AsArray() ?? []).Select(run => new XlsxOutlineRun((int)run![0]!, (int)run[1]!, (int)run[2]!, (bool)run[3]!))],
+            (bool?)outline["summaryAbove"] ?? false, (bool?)outline["summaryLeft"] ?? false);
 
     internal static XlsxTable TableInput(JsonObject table) => new(
         Text(Must(table, "name")), (int)Must(table, "headerRow"), (int)Must(table, "firstColumn"),
@@ -847,6 +859,9 @@ public partial class XlsxCaseTests
                     // The runs of hidden rows, only where a row is hidden, so that the answers of sheets that hide none stay as they were.
                     if (sheet.HiddenRowRuns.Count > 0)
                         shown["hiddenRowRuns"] = new JsonArray([.. sheet.HiddenRowRuns.Select(run => (JsonNode)new JsonArray(run.First, run.Last))]);
+                    // The runs of grouped rows, only where a row is grouped, for the same reason.
+                    if (sheet.RowOutlineRuns.Count > 0)
+                        shown["rowOutlineRuns"] = new JsonArray([.. sheet.RowOutlineRuns.Select(run => (JsonNode)new JsonArray(run.First, run.Last, run.Level, run.Collapsed))]);
                     // The AutoFilter, only where the sheet has one, for the same reason.
                     if (sheet.AutoFilter is { } autoFilter)
                         shown["autoFilter"] = AutoFilterAnswer(autoFilter);
@@ -925,16 +940,25 @@ public partial class XlsxCaseTests
         return shown;
     }
 
-    internal static JsonNode ColumnAnswer(XlsxColumn column) => new JsonObject
+    internal static JsonNode ColumnAnswer(XlsxColumn column)
     {
-        ["first"] = column.First,
-        ["last"] = column.Last,
-        ["width"] = column.Width,
-        ["hidden"] = column.Hidden,
-        ["style"] = column.StyleIndex,
-        ["bestFit"] = column.BestFit,
-        ["customWidth"] = column.CustomWidth,
-    };
+        var shown = new JsonObject
+        {
+            ["first"] = column.First,
+            ["last"] = column.Last,
+            ["width"] = column.Width,
+            ["hidden"] = column.Hidden,
+            ["style"] = column.StyleIndex,
+            ["bestFit"] = column.BestFit,
+            ["customWidth"] = column.CustomWidth,
+        };
+        // How the columns are grouped, only where they are, so that the answers of sheets that group none stay as they were.
+        if (column.OutlineLevel > 0)
+            shown["outlineLevel"] = column.OutlineLevel;
+        if (column.Collapsed)
+            shown["collapsed"] = true;
+        return shown;
+    }
 
     internal static JsonNode ElementAnswer(XlsxElement element)
     {

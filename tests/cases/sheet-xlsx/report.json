@@ -960,7 +960,69 @@
                   "kind": "view",
                   "sheet": "Trades",
                   "detail": null,
-                  "description": "'Trades' has view settings (hidden gridlines, headings or zeros, Formulas shown, right to left, a zoom or a page layout), which are not carried."
+                  "description": "'Trades' has view settings (hidden gridlines, headings, zeros or outline symbols, Formulas shown, right to left, a zoom or a page layout), which are not carried."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0330 §4: a view that hides gridlines or zeros, zooms or runs right to left changes how the Sheet looks, and is said; a selection is not: no outline symbols",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<sheetView ",
+                    "<sheetView showOutlineSymbols=\"0\" "
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "view",
+                  "sheet": "Trades",
+                  "detail": null,
+                  "description": "'Trades' has view settings (hidden gridlines, headings, zeros or outline symbols, Formulas shown, right to left, a zoom or a page layout), which are not carried."
                 }
               ],
               "unsupportedFunctions": []
@@ -1022,7 +1084,7 @@
                   "kind": "view",
                   "sheet": "Trades",
                   "detail": null,
-                  "description": "'Trades' has view settings (hidden gridlines, headings or zeros, Formulas shown, right to left, a zoom or a page layout), which are not carried."
+                  "description": "'Trades' has view settings (hidden gridlines, headings, zeros or outline symbols, Formulas shown, right to left, a zoom or a page layout), which are not carried."
                 }
               ],
               "unsupportedFunctions": []
@@ -1084,7 +1146,7 @@
                   "kind": "view",
                   "sheet": "Trades",
                   "detail": null,
-                  "description": "'Trades' has view settings (hidden gridlines, headings or zeros, Formulas shown, right to left, a zoom or a page layout), which are not carried."
+                  "description": "'Trades' has view settings (hidden gridlines, headings, zeros or outline symbols, Formulas shown, right to left, a zoom or a page layout), which are not carried."
                 }
               ],
               "unsupportedFunctions": []

@@ -11,6 +11,7 @@ import { carries } from './carried-text';
 import { conditionalFormatsToFile } from './conditional-format-file';
 import { annotationsToFile, CommentIdsGiven } from './annotation-file';
 import { dataValidationsToFile } from './data-validation-file';
+import { marksInFile } from './outline-file';
 import { FormatParts } from './format-parts';
 import { grouped, roundTrip } from './invariant';
 import { layoutOf, type LinkedTableLayout } from './linked-table-layout';
@@ -249,9 +250,13 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
             // The rows an AutoFilter leaves out are written hidden, as Excel writes them (ADR-0733 §1).
             // A hidden Sheet is written hidden, and a tab's colour as its RGB (ADR-0735 §1).
             const tab = sheet.document.tabColour;
+            // A row in a group keeps its level, and a collapsed group its mark (ADR-0820 §2).
+            const hidden = hiddenInFile(sheet.document.hiddenRows, sheet.document.filteredRows);
+            const { rowOutline, columnOutline } = sheet.document;
             const added = writer.addSheet(sheet.name, plan.columns, sheet.document.isHidden ? 'hidden' : 'visible',
-                rows > 0 || columns > 0 ? { rows, columns } : undefined, hiddenInFile(sheet.document.hiddenRows, sheet.document.filteredRows).runs,
-                tab === undefined ? undefined : rgbColor((0xFF000000 | Number.parseInt(tab.slice(1), 16)) >>> 0));
+                rows > 0 || columns > 0 ? { rows, columns } : undefined, hidden.runs,
+                tab === undefined ? undefined : rgbColor((0xFF000000 | Number.parseInt(tab.slice(1), 16)) >>> 0),
+                { rows: marksInFile(rowOutline, hidden).runs, summaryAbove: rowOutline.summaryBefore, summaryLeft: columnOutline.summaryBefore });
             if (sheet.document.isProtected) added.protect();
             if (sheet.document.autoFilter !== undefined) added.autoFilter(autoFilterToFile(sheet.document.autoFilter, snapshot.culture));
             const out = new Paced(added, pacer);

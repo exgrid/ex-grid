@@ -24,6 +24,7 @@ public sealed class XlsxSheetReader : IDisposable
     private readonly List<XlsxRow> rows = [];
     private readonly List<XlsxElement> other = [];
     private readonly List<XlsxRowRun> hiddenRuns = [];
+    private readonly List<XlsxOutlineRun> outlineRuns = [];
     private readonly ConditionalFormatRead conditional;
     private readonly DataValidationRead validations = new();
     private bool zeroHeight;
@@ -83,6 +84,13 @@ public sealed class XlsxSheetReader : IDisposable
     /// <see cref="ReadAsync"/> has returned false.
     /// </summary>
     public IReadOnlyList<XlsxRowRun> HiddenRowRuns => hiddenRuns;
+
+    /// <summary>
+    /// The rows read so far that are in a group (<c>outlineLevel</c>) or mark one collapsed (<c>collapsed</c>), as runs in order,
+    /// two that touch differing in one or the other. On which side of a group its summary stands is <c>sheetPr</c>'s
+    /// <c>outlinePr</c>, among <see cref="OtherElements"/>.
+    /// </summary>
+    public IReadOnlyList<XlsxOutlineRun> RowOutlineRuns => outlineRuns;
 
     /// <summary>Whether the sheet's view freezes panes; known once the first <see cref="ReadAsync"/> has returned.</summary>
     public bool FrozenPanes { get; private set; }
@@ -211,6 +219,31 @@ public sealed class XlsxSheetReader : IDisposable
             hiddenRuns.Add(new XlsxRowRun(first, last));
     }
 
+    /// <summary>An outline level as the file writes it, 0 when it writes none: a whole number from 0 to 7 (ECMA-376 Part 1, §18.3.1.73).</summary>
+    private int LevelOf(string? text, string what)
+    {
+        if (text is null)
+            return 0;
+        var level = XlsxReader.Int(text, part, Sheet.Name);
+        if (level is < 0 or > XlsxCellReference.MaxOutlineLevel)
+        {
+            throw new XlsxException(XlsxRefusal.Malformed, string.Create(CultureInfo.InvariantCulture,
+                $"{what} at the outline level {level}, and a worksheet has the levels 0 to {XlsxCellReference.MaxOutlineLevel}."), part, Sheet.Name);
+        }
+        return level;
+    }
+
+    /// <summary>Records how <paramref name="row"/> is grouped, joining the run before where the two touch and are grouped alike.</summary>
+    private void Group(int row, int level, bool collapsed)
+    {
+        if (level == 0 && !collapsed)
+            return;
+        if (outlineRuns.Count > 0 && outlineRuns[^1] is var before && before.Last == row - 1 && before.Level == level && before.Collapsed == collapsed)
+            outlineRuns[^1] = before with { Last = row };
+        else
+            outlineRuns.Add(new XlsxOutlineRun(row, row, level, collapsed));
+    }
+
     /// <summary>Ends the rows: a sheet that hides its rows by default hides those after the last it lists.</summary>
     private void EndRows()
     {
@@ -237,6 +270,7 @@ public sealed class XlsxSheetReader : IDisposable
                     throw new XlsxException(XlsxRefusal.Malformed, $"A column range {min} to {max} lies outside the sheet's columns.", part, Sheet.Name);
                 double? width = xml.GetAttribute("width") is { } w ? XlsxReader.Double(w, part) : null;
                 var hidden = XlsxReader.Bool(xml.GetAttribute("hidden"));
+                var outlineLevel = LevelOf(xml.GetAttribute("outlineLevel"), string.Create(CultureInfo.InvariantCulture, $"The columns {min} to {max} are"));
                 var style = xml.GetAttribute("style") is { } s ? XlsxReader.Int(s, part, Sheet.Name) : 0;
                 if (style < 0 || style >= owner.Styles.CellFormats.Count)
                 {
@@ -244,7 +278,11 @@ public sealed class XlsxSheetReader : IDisposable
                         $"The columns {min} to {max} name the cell format {style}, which the styles do not hold."), part, Sheet.Name);
                 }
                 columns.Add(new XlsxColumn(min - 1, max - 1, width, hidden, style, XlsxReader.Bool(xml.GetAttribute("bestFit")),
-                    width is null || XlsxReader.Bool(xml.GetAttribute("customWidth"))));
+                    width is null || XlsxReader.Bool(xml.GetAttribute("customWidth")))
+                {
+                    OutlineLevel = outlineLevel,
+                    Collapsed = XlsxReader.Bool(xml.GetAttribute("collapsed")),
+                });
             }
             if (xml.NodeType == XmlNodeType.Element)
                 xml.Skip();
@@ -348,6 +386,8 @@ public sealed class XlsxSheetReader : IDisposable
         string? style = null;
         var customFormat = false;
         var hidden = false;
+        string? outlineLevel = null;
+        var collapsed = false;
         if (xml.MoveToFirstAttribute())
         {
             do
@@ -362,6 +402,12 @@ public sealed class XlsxSheetReader : IDisposable
                         break;
                     case "hidden":
                         hidden = XlsxReader.Bool(xml.Value);
+                        break;
+                    case "outlineLevel":
+                        outlineLevel = xml.Value;
+                        break;
+                    case "collapsed":
+                        collapsed = XlsxReader.Bool(xml.Value);
                         break;
                     case "s":
                         style = xml.Value;
@@ -386,6 +432,7 @@ public sealed class XlsxSheetReader : IDisposable
             Hide(row + 1, r - 1);
         if (hidden)
             Hide(r, r);
+        Group(r, LevelOf(outlineLevel, string.Create(CultureInfo.InvariantCulture, $"Row {r + 1} is")), collapsed);
         row = r;
         column = -1;
         if (!customFormat)

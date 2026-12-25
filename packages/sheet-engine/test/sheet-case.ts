@@ -17,6 +17,7 @@ import { Entry } from '../src/entry';
 import { FormatError } from '../src/format-error';
 import { FormulaSyntaxError } from '../src/formula-syntax-error';
 import { NumberFormat } from '../src/number-format';
+import type { OutlineLevels } from '../src/outline-levels';
 import type { Sheet, SheetCopy } from '../src/sheet';
 import { RepeatedKeyError, SheetRefusedError, type SheetChange, type SheetRefusal } from '../src/sheet-change';
 import { SheetDocumentError, type SheetDocumentAxisFormat } from '../src/sheet-document-parts';
@@ -375,6 +376,11 @@ export function compare(where: string, expected: Json | undefined, actual: Json 
 
 export function cultureOf(name: string): Culture {
     return name === 'invariant' ? Culture.invariant : Culture.of(name);
+}
+
+/** The groups of rows or columns as a case reads them: each run as `2:4 level 1`, `5:5 collapsed`, or both. */
+function outlineSaid(levels: OutlineLevels, at: (position: number) => string): Json {
+    return levels.runs.map(run => `${at(run.first)}:${at(run.last)}${run.level > 0 ? ` level ${String(run.level)}` : ''}${run.collapsed ? ' collapsed' : ''}`);
 }
 
 const verbs = new Set([
@@ -982,6 +988,15 @@ export class Run {
                     columns: sheet.hiddenColumns.runs.map(run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`),
                 };
                 break;
+            case 'outline': {
+                // The groups (ADR-0820): {"rows": ["2:4 level 1", "5:5 collapsed"], "columns": [], "summary": ["below", "right"]}.
+                actual = {
+                    rows: outlineSaid(sheet.rowOutline, row => String(row + 1)),
+                    columns: outlineSaid(sheet.columnOutline, column => CellAddress.columnName(column)),
+                    summary: [sheet.rowOutline.summaryBefore ? 'above' : 'below', sheet.columnOutline.summaryBefore ? 'left' : 'right'],
+                };
+                break;
+            }
             case 'autoFilter': {
                 // The AutoFilter (ADR-0733): null, or its range, its criteria by column letter and the rows it leaves out.
                 const filter = sheet.autoFilter;

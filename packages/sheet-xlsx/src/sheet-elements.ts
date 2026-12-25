@@ -61,6 +61,12 @@ export function protectsSheet(elements: readonly XlsxElement[]): boolean {
     return elements.some(e => e.name === 'sheetProtection' && isTrue(e.attributes.get('sheet')));
 }
 
+/** Whether a worksheet's groups have their summary above their rows, and left of their columns (`<sheetPr><outlinePr>`; ADR-0820 §2). */
+export function summariesOf(elements: readonly XlsxElement[]): { readonly above: boolean; readonly left: boolean } {
+    const outline = elements.find(e => e.name === 'sheetPr')?.children.find(c => c.name === 'outlinePr');
+    return { above: isFalse(outline?.attributes.get('summaryBelow')), left: isFalse(outline?.attributes.get('summaryRight')) };
+}
+
 /** The panes a worksheet's view freezes, as ExSheet holds them, and what of the file's panes that leaves behind (ADR-0730 §5). */
 export interface FileFrozenPanes {
     /** The rows frozen from the first: those above the split. */
@@ -195,8 +201,8 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
 }
 
 /**
- * Whether a `<sheetView>` changes how the Sheet looks beyond what is carried: gridlines, headings or zeros hidden, Formulas
- * shown, right to left, a zoom, a page layout. The selection and the scroll position change nothing; panes are carried, and
+ * Whether a `<sheetView>` changes how the Sheet looks beyond what is carried: gridlines, headings, zeros or outline symbols
+ * hidden, Formulas shown, right to left, a zoom, a page layout. The selection and the scroll position change nothing; panes are carried, and
  * what of them is not is said on its own (`frozenPanes`; ADR-0730).
  */
 function viewSetsAnything(view: XlsxElement): boolean {
@@ -204,7 +210,7 @@ function viewSetsAnything(view: XlsxElement): boolean {
     const a = (name: string): string | undefined => view.attributes.get(name);
     const zoom = a('zoomScale');
     const layout = a('view');
-    return isFalse(a('showGridLines')) || isFalse(a('showRowColHeaders')) || isFalse(a('showZeros'))
+    return isFalse(a('showGridLines')) || isFalse(a('showRowColHeaders')) || isFalse(a('showZeros')) || isFalse(a('showOutlineSymbols'))
         || isTrue(a('showFormulas')) || isTrue(a('rightToLeft'))
         || (zoom !== undefined && zoom !== '100')
         || (layout !== undefined && layout !== 'normal');

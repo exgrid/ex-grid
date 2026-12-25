@@ -183,6 +183,7 @@ public sealed class XlsxReader : IDisposable
             reader.FrozenPanes)
         {
             HiddenRowRuns = [.. reader.HiddenRowRuns],
+            RowOutlineRuns = [.. reader.RowOutlineRuns],
         };
     }
 
@@ -687,4 +688,7 @@ public sealed record XlsxWorksheet(
     /// and, where the sheet hides rows by default, those it does not list.
     /// </summary>
     public IReadOnlyList<XlsxRowRun> HiddenRowRuns { get; init; } = [];
+
+    /// <summary>The rows in a group, or that mark one collapsed, as runs in order, as <see cref="XlsxSheetReader.RowOutlineRuns"/> gives them; empty for none.</summary>
+    public IReadOnlyList<XlsxOutlineRun> RowOutlineRuns { get; init; } = [];
 }

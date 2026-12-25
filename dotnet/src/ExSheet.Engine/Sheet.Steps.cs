@@ -84,6 +84,8 @@ public sealed partial class Sheet
         (FrozenRows, FrozenColumns) = frozenNow == outcome.FrozenAfter ? outcome.FrozenBefore : frozenNow;
         // So do the hidden positions, where no Hide or Unhide has changed them since (ADR-0731 section 2).
         SetHidden(edit.Axis, hiddenNow.Equals(outcome.HiddenAfter) ? outcome.HiddenBefore : hiddenNow);
+        // The groups change with the rows and columns alone (ADR-0820 section 3).
+        SetOutline(edit.Axis, outcome.OutlineBefore);
         // And the AutoFilter, where no filtering has changed it since (ADR-0733 section 5).
         SetAutoFilterState(autoFilterNow.Equals(outcome.AutoFilterAfter) ? outcome.AutoFilterBefore : autoFilterNow);
         _rowFormats = new Dictionary<int, AxisFormat>(outcome.RowsBefore);

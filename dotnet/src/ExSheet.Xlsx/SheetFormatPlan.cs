@@ -178,7 +178,7 @@ internal sealed class SheetFormatPlan
 
     private static FormatParts Parts(SheetDocumentAxisFormat run) => new(run.NumberFormat, run.Alignment, run.Font, run.Fill, run.Borders, run.Locked);
 
-    /// <summary>The columns' widths, formats and hiding as ranges: a range wherever all three stay the same (ADR-0731 §1).</summary>
+    /// <summary>The columns' widths, formats, hiding and groups as ranges: a range wherever all of them stay the same (ADR-0731 §1, ADR-0820 §2).</summary>
     private List<XlsxColumn> ColumnRanges(StyleTable styles)
     {
         var widths = new Dictionary<int, SheetDocumentColumnWidth>();
@@ -191,8 +191,13 @@ internal sealed class SheetFormatPlan
         {
             for (var c = run.First; c <= run.Last; c++) hidden.Add(c);
         }
+        var grouped = new Dictionary<int, OutlineRun>();
+        foreach (var run in OutlineFile.MarksInFile(sheet.ColumnOutline, sheet.HiddenColumns).Runs)
+        {
+            for (var c = run.First; c <= run.Last; c++) grouped[c] = run;
+        }
         var ranges = new List<XlsxColumn>();
-        foreach (var column in widths.Keys.Union(columnLevels.Keys).Union(hidden).Order())
+        foreach (var column in widths.Keys.Union(columnLevels.Keys).Union(hidden).Union(grouped.Keys).Order())
         {
             // A column that records a format and no width of its own is written at the default width, not marked as set: a <col>
             // with no width is believed to be read by Excel as a width of 0, which hides the column (ticket 07 asks Excel).
@@ -201,6 +206,7 @@ internal sealed class SheetFormatPlan
             var bestFit = w is { Kind: SheetColumnWidthKind.WidenedByEntry };
             var style = columnLevels.TryGetValue(column, out var level) ? styles.Index(level.Over(CellFormat.Default)) : 0;
             var next = new XlsxColumn(column, column, width, Hidden: hidden.Contains(column), StyleIndex: style, BestFit: bestFit, CustomWidth: custom);
+            if (grouped.TryGetValue(column, out var group)) next = next with { OutlineLevel = group.Level, Collapsed = group.Collapsed };
             if (ranges.Count > 0 && ranges[^1] is var last && last.Last == column - 1 && last with { Last = column } == next with { First = last.First })
                 ranges[^1] = last with { Last = column };
             else
