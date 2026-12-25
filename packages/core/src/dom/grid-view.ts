@@ -18,8 +18,8 @@ import { pasteShape, planCopy, planFill, planPaste, type CopyPlan, type FillPlan
 import { GridClearIntent } from '../clipboard/clear-intent';
 import {
     actionWithheldRefusalId, columnPlaceholder, commitAlreadyLandedId, commitCancelledId, copyRefusalLabelIds, errorStepMovedId,
-    errorStepNoneId, heldInputLostId, pasteAlreadyLandedId, pasteRefusalLabelIds, pasteUnderWayId, replaceCellChangedId,
-    rowCommandRefusalId, typingNotTakenId, rowPlaceholder, shapeMismatchMaySpillLabelId,
+    errorStepNoneId, heldInputLostId, pasteAlreadyLandedId, pasteRefusalLabelIds, pasteUnderWayId, rowCommandRefusalId, typingNotTakenId,
+    rowPlaceholder, shapeMismatchMaySpillLabelId,
 } from '../chrome/refusal-words';
 import { builtInCommandLabel } from '../chrome/command-labels';
 import { summaryLabelIds } from '../chrome/summary-words';
@@ -28,7 +28,6 @@ import { computedColumnLabelIds } from '../chrome/computed-column-words';
 import { rowHeightLabelIds } from '../chrome/row-height-words';
 import { markLabelIds } from '../chrome/mark-words';
 import { selectionLabelIds } from '../chrome/selection-words';
-import { findOutcomeText, findPanelLabelIds, type FindOutcome, type FindPanelRefusedCell } from '../chrome/find-panel-labels';
 import { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from '../chrome/command-ids';
 import { filledWords } from '../chrome/filled-words';
 import { historyLabelIds } from '../chrome/history-words';
@@ -49,17 +48,13 @@ import { entryFor, rawText, textFor } from '../cells/display-text';
 import { checkedVerdict, GridEditIntent, type EditDiscardReason, type EditVerdict } from '../cells/edit-intent';
 import {
     cancelsPending, editsAsTyped, elementDefault, eventAgain, heldEvent, heldEventTypes, heldInputOf, inputDefault, isClipboardKey,
-    keyDefault, selectionOf, typedField, typeText, type HeldInput,
+    keyDefault, selectionOf, typedField, typeText, type HeldInput, type PendingCommit, type GridTurn,
 } from './pending-commit';
 import { HeldTextCommit } from './held-text-commit';
 import { EditHistory, isHistoryInput, type EditState } from './edit-history';
 import type { GridMetrics, GridHeaderDisplay } from '../grid-metrics';
 import type { CellAppearance, FilledText, CellTextMeasure } from '../cells/cell-appearance';
-import { inScope, matcherOf, patternOf, type GridFindPattern, type GridFindRequest, type GridFindResult } from '../finding/find';
-import type { GridFindAllMatch, GridFindAllPage, GridFindAllRequest } from '../finding/find-all';
-import { columnHeaderId, findHeaders, groupHeaderId, matchingHeaders, sameHeaders, type FindHeader } from '../finding/header-find';
-import { headerAfterAnswer, headerBeforeAsking } from '../finding/header-find-walk';
-import { replacedEntry, type GridReplaceRequest, type GridReplaceResult } from '../finding/replace';
+import type { GridFindResult } from '../finding/find';
 import { frozenList } from '../frozen-list';
 import { defined, elementAt, itemAt, unreachable } from '../must';
 import { isThenable } from '../thenable';
@@ -141,17 +136,18 @@ import {
     besideCellStyle, underCellStyle, type CellBoxPx, type MenuKeyTable, type MenuPlace, type VisualRect,
 } from './menu-popover';
 import {
-    columnMenuExtra, ShownSlot, SlottedEditor, SlottedFilterPanel, SlottedFindPanel, SlottedMenu, type CellEditorView,
-    type GridCellMessageSlotContext, type GridChromeSlot, type GridLoadingIndicatorSlotContext, type GridMenuSlotContext,
+    columnMenuExtra, ShownSlot, SlottedEditor, SlottedFilterPanel, SlottedMenu, type CellEditorView, type GridCellMessageSlotContext,
+    type GridChromeSlot, type GridLoadingIndicatorSlotContext, type GridMenuSlotContext,
 } from './grid-chrome';
 import { FilterPanel, type FilterPlace, type FilterUi } from './filter-panel';
-import { FindPanel, type FindHeld, type FindPlace } from './find-panel';
-import { FindAllList, findAllVisibleLines, type GridFindAllLine, type GridFindAllList } from './find-all-list';
+import type { FindPlace } from './find-panel';
 import { GridMarks, rowMarkBox, rowsSelectedIn } from './grid-marks';
 import { copyValues, gatherRows, windowCovers, windowRowAt } from './grid-copy';
 import { exceedsUtf8 } from './grid-paste';
 import type { ActionRefusalReason, GridRefusal } from './grid-refusal';
-import type { GridAction, GridColumn, GridTemplate, GridTemplateCell, HeadingGap, ResolvedColumn } from './grid-column';
+import {
+    headerOf, type GridAction, type GridColumn, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
+} from './grid-column';
 import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
 import {
     selectionLayers, type CellButtonPaint, type FillPaint, type GripPaint, type LayerGrip, type LayerPiece, type PointPaint,
@@ -203,7 +199,11 @@ import { isImeKey } from './ime-key';
 import type { ViewportSize, GridDeclaredKeyPress, GridViewRead, ViewPlace, GridOptions } from './grid-options';
 import { depthOf, toggleNameOf } from './row-toggles';
 import { noPinnedRows, headerRowsOf, bandHeightPxOf, takenOptions, type TakenOptions, type OptionsTaker } from './taken-options';
-import { HeaderBand, headingGapClasses, type HeaderMatches } from './header-band';
+import type { GridHost } from './grid-host';
+import { HeaderBand, headingGapClasses } from './header-band';
+import { FindAndReplace, type MatchMarks } from './find-and-replace';
+import type { UserWrite } from './user-writes';
+import type { OpenEdit, EditChoices, EditCalendar, EditDialog, ClientPoint } from './open-edit';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -375,26 +375,10 @@ function isCommand(value: unknown): value is GridCommand {
     return typeof id === 'string' && typeof enabled === 'boolean' && typeof invoke === 'function';
 }
 
-/** A column as the find panel names it: its header, or its name where the header is blank (ADR-0332 §2). */
-function headerOf<Row>(column: ResolvedColumn<Row>): string {
-    return column.header.trim() === '' ? column.column.name : column.header;
-}
-
 // A commit's gesture that will not be taken again, as its commit did not land: a held row command it was stops being
 // followed (ADR-0240's note of 2026-10-19).
 function dropTrigger(trigger: HeldInput | undefined): void {
     if (trigger?.kind === 'turn') trigger.dropped?.();
-}
-
-/** Whether a Consumer's answer to a Replace All is one: a count, or the cells refused, under a version. */
-function isReplaceResult(value: unknown): value is GridReplaceResult {
-    if (typeof value !== 'object' || value === null) return false;
-    const { kind, count, cells, rowSequenceVersion } = value as {
-        readonly kind?: unknown; readonly count?: unknown; readonly cells?: unknown; readonly rowSequenceVersion?: unknown;
-    };
-    if (typeof rowSequenceVersion !== 'number') return false;
-    return (kind === 'replaced' && typeof count === 'number' && Number.isSafeInteger(count) && count >= 0)
-        || (kind === 'refused' && Array.isArray(cells) && cells.length > 0);
 }
 
 // The words each mode of the Cell Editor is said in (ADR-0580): Excel's status bar's Enter, Edit and Point.
@@ -573,56 +557,6 @@ interface OverhungCell {
     readonly of: number;
 }
 
-/**
- * What the painted cells are judged by while the find panel holds a search (ADR-0332 §4): the rule and the
- * pattern, made once per search and kept while neither changes, so a row whose marks did not move is not
- * painted again (ADR-0003). The reference rule is Find's own over the displayed text.
- */
-class MatchMarks<Row> {
-    readonly rule: ((row: Row, column: GridColumn<Row>, pattern: GridFindPattern) => boolean) | undefined;
-    readonly pattern: GridFindPattern;
-    readonly #judge: (row: Row, column: GridColumn<Row>) => boolean;
-    readonly #matcher: (shown: string) => boolean;
-
-    /** `rule` undefined is the reference rule. */
-    constructor(rule: ((row: Row, column: GridColumn<Row>, pattern: GridFindPattern) => boolean) | undefined, pattern: GridFindPattern) {
-        this.rule = rule;
-        this.pattern = pattern;
-        const matches = matcherOf(pattern);
-        this.#matcher = matches;
-        if (rule === undefined) {
-            this.#judge = (row, column) => matches(textFor(column, column.value(row)));
-        } else {
-            this.#judge = (row, column) => {
-                const answer: unknown = rule(row, column, pattern);
-                if (typeof answer !== 'boolean') {
-                    throw new TypeError(`findMatch answered ${typeof answer} for column '${column.name}': it answers whether the cell matches, true or false (ADR-0332).`);
-                }
-                return answer;
-            };
-        }
-    }
-
-    same(rule: MatchMarks<Row>['rule'], held: FindHeld): boolean {
-        return rule === this.rule && held.text === this.pattern.text && held.matchCase === this.pattern.matchCase
-            && held.wholeCell === this.pattern.wholeCell;
-    }
-
-    /** Whether the cell matches; `shown` is its displayed text where the caller has it already, which the
-     * reference rule judges. */
-    matches(row: Row, column: GridColumn<Row>, shown?: string): boolean {
-        return shown !== undefined && this.rule === undefined ? this.#matcher(shown) : this.#judge(row, column);
-    }
-}
-
-/** What the header band marks (ADR-0333 §1), judged once per search, columns, layout and current header, never per frame. */
-interface JudgedHeaders<Row> extends HeaderMatches {
-    readonly pattern: GridFindPattern;
-    readonly columns: readonly ResolvedColumn<Row>[];
-    readonly layout: HeaderGroupLayout;
-    readonly current: string | undefined;
-}
-
 // The Focus a row's toggle remembers for the rows that answer it (ADR-0710): the row by its key, or by its position, and
 // the state asked for, which tells the answer from rows that moved for another reason.
 interface RowToggleFocus<Row> {
@@ -648,45 +582,6 @@ interface ToggleFocus {
     readonly sequence: number;
     readonly row: number;
     readonly key: RowKey | undefined;
-}
-
-/** How many entries of a Find All's list one page asks for (ADR-0470 §2). */
-const findAllPageSize = 100;
-
-// What a find panel slot's own Find All list must be (ADR-0470 §7): its count, its lines and its choice.
-function isFindAllList(value: unknown): value is GridFindAllList {
-    return typeof value === 'object' && value !== null && 'count' in value && typeof value.count === 'number'
-        && 'line' in value && typeof value.line === 'function' && 'choose' in value && typeof value.choose === 'function';
-}
-
-function isFindAllLine(value: unknown): value is GridFindAllLine {
-    return typeof value === 'object' && value !== null && 'where' in value && typeof value.where === 'string' && 'text' in value && typeof value.text === 'string';
-}
-
-/** The list of a Find All while it stands (ADR-0470): what it was asked under, and what has been read of it. */
-interface FindAllHeld<Row> {
-    readonly source: GridSource<Row>;
-    /** The grid's sequence it was read under: a list whose sequence has moved goes (ADR-0470 §5). */
-    readonly sequence: number;
-    readonly request: Omit<GridFindAllRequest, 'start' | 'count'>;
-    readonly columnCount: number;
-    /** The headers matched, listed before the rows (ADR-0333 §3). */
-    readonly headers: readonly FindHeader[];
-    /** How many rows' cells match, once the first page has answered. */
-    rowTotal: number | undefined;
-    readonly pages: Map<number, readonly GridFindAllMatch[]>;
-    readonly asking: Map<number, AbortController>;
-    /** The line of the current match, chosen or followed. */
-    active: number | undefined;
-    /** The current match `active` was read against: when a step or a write moves it, `active` follows (ADR-0470 §4). */
-    activeFor: object | undefined;
-    /** The lines in view, whose pages are asked one at a time (ADR-0470 §2). */
-    view: { readonly first: number; readonly last: number } | undefined;
-    /** Why the list went, while it shows only that. */
-    gone: 'orderChanged' | 'sourceChanged' | undefined;
-    part: FindAllList | undefined;
-    /** The list a find panel slot's contents hold themselves (ADR-0470 §7), which the grid only draws. */
-    readonly own: GridFindAllList | undefined;
 }
 
 // The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The
@@ -794,22 +689,6 @@ type PressedButton<Row> =
     /** A cell's checkbox, and the value it writes: the opposite of the one it was painted in (ADR-0850). */
     | { readonly column: ResolvedColumn<Row>; readonly checks: boolean };
 
-/** The choices an edit is made among (ADR-0850): the list, or the answer it waits for. */
-interface EditChoices {
-    listed: readonly string[] | undefined;
-    readonly asked: Promise<unknown> | undefined;
-}
-
-/** The calendar under a date's editor (ADR-0851): whether it stands, the month its buttons turned to, else the month of the
- * day the text reads as, and while a day is being chosen by key, the text the choosing began on. */
-interface EditCalendar {
-    open: boolean;
-    month: CalendarMonth | undefined;
-    choosing: { readonly from: string } | undefined;
-    /** The browser's day as the edit opened, marked, and where a Blank's choosing begins. */
-    readonly today: IsoDay;
-}
-
 /** What a row being painted is told and gathers (ADR-0037, ADR-0020): its key, the chosen action of an
  * Interactive cell in it, the Template slots this pass has painted so far, and the ones it paints. */
 interface RowPaint<Row> {
@@ -882,97 +761,11 @@ interface OwnWrite<Row> {
     ended: boolean;
 }
 
-/**
- * A write the grid raised for one of the user's own gestures (ADR-0142, D1) — an Edit Intent, a paste or fill
- * intent, a Clear Intent — until it settles: the source, the order and the columns its positions are written
- * in, and the cells of it the Window held when it was raised. Positions only, never a row or a string
- * (ADR-0160).
- */
-interface UserWrite {
-    readonly source: unknown;
-    readonly sequence: number;
-    /** The columns its positions are written among, by name: other columns name other cells. */
-    readonly columnNames: readonly string[];
-    /** Its cells, by row and then column. */
-    readonly cells: Map<number, Set<number>>;
-    /** How many cells it follows. */
-    cellCount: number;
-    /** Whether its intent's handler has returned, and did not refuse it. */
-    answered: boolean;
-    /** Whether a new Window has been taken in since it was raised. */
-    windowTakenIn: boolean;
-}
-
 // The bounds on what D1 follows, for a Consumer that never hands over a new Window: cells per write, the
 // painted rows first, and writes kept. Beyond them a cell is not followed, and an editor opened on it tells
 // the user's own write arriving under it as a change, erring towards a notice (ADR-0142).
 const userWriteCellsFollowed = 1024;
 const userWritesKept = 64;
-
-/** An edit open in the Cell Editor (ADR-0010, ADR-0142). Its text is the editor's own field: nothing the grid
- * holds writes it back while the user types (the bind trap the C# core names, SRV-7). */
-interface OpenEdit<Row> {
-    /** Where the editor stands: the cell it opened on, followed through an order move where a Row Key is in
-     * force (ADR-0011's note of 2026-10-07). */
-    cell: CellPosition;
-    /** Overwrite, Excel's Enter mode, where the arrows commit and move; Caret, where they are the field's; or Point,
-     * where they move the pointing outline (ADR-0051). */
-    mode: 'overwrite' | 'caret' | 'point';
-    /** The editor's box over the cell: the core's own field, or the box a Chrome's cellEditor slot draws its field in
-     * (ADR-0390). Another field of the core's own from the moment the text takes its first line break (ADR-0873). */
-    element: HTMLElement;
-    /** The Chrome's contents, where its cellEditor slot draws the field. */
-    readonly slot: SlottedEditor | undefined;
-    /** Whether its text stands on lines, in a text area as wide as its cell (ADR-0879). */
-    lines: boolean;
-    /** Opened by touch: the editing dialog the field stands in, placed against the visual viewport instead of over the
-     * cell, with its OK and Cancel, for the whole of the edit (ADR-0045 Q11, ADR-0700 section 9). */
-    readonly dialog?: EditDialog | undefined;
-    /** The source, the columns and the Row Sequence Version it opened under. */
-    readonly source: GridSource<Row>;
-    readonly columnNames: readonly string[];
-    /** Taken again as it comes back among its own rows from another set's (ADR-0331 §5). */
-    sequence: number;
-    /** The Row Key of the row it opened on, where one is in force: the third holding ADR-0160 names. */
-    readonly key: RowKey | undefined;
-    /** What the user saw of the cell (ADR-0142, D1): what it painted as the editor opened, or, once a write
-     * of the user's own to it that had not settled then has settled, what it painted at that moment. The
-     * intent's seen text. */
-    seenText: string;
-    /** The user's own writes over its cell, unsettled, when it opened (D1). */
-    readonly awaits: Set<UserWrite>;
-    /** One of them settled or went as a Window was taken in: the seen text is read again once the editor has
-     * followed its row. */
-    rebaseOwed: boolean;
-    /** The row instance it opened on: what a fill is judged against once the Window no longer holds its row. */
-    readonly openedOn: Row;
-    /** Whether it was opened in the Formula Bar on a row scrolled out of the Window, which the source names beyond it
-     * (ADR-0051's section of 2026-12-25). */
-    readonly openedBeyond: boolean;
-    /** The sentence a Reject or a refusal holds it with (ADR-0034), shown at it while it stands. */
-    error: string | undefined;
-    /** Where the text is typed: the Cell Editor over the cell, or the Formula Bar, its second surface (ADR-0051). */
-    surface: 'cell' | 'bar';
-    /** The committed text it opened on, where it opened on the cell's own text, by F2, a double click or a press into
-     * the Formula Bar; none where a typed character opened it, which is never untyped (ADR-0007's note of 2026-10-11). */
-    readonly untypedText: string | undefined;
-    /** The set of rows it opened among (ADR-0331 §5): while another is shown it is away, open with its editor holding
-     * the keyboard unseen, pointing at the rows shown, and its commit landing on `awayRow`. */
-    readonly set: number;
-    /** The row it opened on as the grid last held it, read from the Window as another set replaced it: what its
-     * commit lands on while it is away; none where that Window no longer held the row (ED-21). */
-    awayRow: Row | undefined;
-    /** Whether it left its own rows under the order it was opened under: without a Row Key, only then does its
-     * position name its row again when they come back (ADR-0142, LV-20). */
-    leftInOrder: boolean;
-    /** What Ctrl+Z and Ctrl+Y undo and redo while it is open, over both its surfaces: the grid's, not the field's
-     * (ADR-0380 section 3's note of 2026-11-07). */
-    readonly history: EditHistory;
-    /** The choices it is made among, where its column declares them (ADR-0850). */
-    readonly choices: EditChoices | undefined;
-    /** The calendar it is made with, where its column's editor is a date's (ADR-0851). */
-    readonly calendar: EditCalendar | undefined;
-}
 
 // A press handed over whose button is still down (ADR-0058): where it was, on a header or not, and where the pointer
 // stood, to place a header drag by its client delta.
@@ -1064,58 +857,6 @@ interface PointBefore {
     readonly fromOutside: boolean;
 }
 
-/** A commit whose answer is out (ADR-0380 section 3): a verdict, or the Consumer's to an intent, answered as a
- * promise. */
-interface PendingCommit<Row> {
-    /** What the root's `data-ex-pending-commit` says while it stands. */
-    readonly stamp: number;
-    /** Handed to the answer as its signal, and aborted when the user cancels. */
-    readonly controller: AbortController;
-    /** The editor standing read-only with the text, or none: a paste's, or a fill's once its editor is down. */
-    readonly edit: OpenEdit<Row> | undefined;
-    /** The verdict's answer, before any intent was raised, or the Consumer's to one. The rows or columns handed over
-     * under the latter are the commit's own doing, as they are while a handler runs (ADR-0142), so they do not take
-     * its editor away. `rows` is a write waiting for the rows of its target that the Window does not hold, to ask
-     * them whether their cells are Editable (ADR-0520 section 4): no intent is raised yet. */
-    readonly phase: 'verdict' | 'intent' | 'work' | 'step' | 'rows';
-    /** The input whose handler made the commit, taken again once it lands: its gesture keeps its meaning. */
-    readonly trigger: HeldInput | undefined;
-    /** The inputs made meanwhile, in the order they were made. */
-    readonly held: HeldInput[];
-    /** What a cancel says, and what it takes back. */
-    readonly cancelled: () => void;
-    /** Whether the Consumer's handler answers a cancel ({@link GridEditIntent.answersCancel}, ED-34), asked as the
-     * Escape comes: an Escape then aborts the signal and the commit stays pending until the handler says whether the
-     * cancel came in time. */
-    readonly answersCancel?: () => boolean;
-    /** Says that a cancel the handler answered came after the write was made: `landed` where it stands, false where
-     * the handler refused it, which its refusal says. */
-    readonly answeredBeforeCancel?: (landed: boolean) => void;
-    /** An Escape aborted the signal of a handler that answers a cancel, and its answer is awaited. */
-    cancelling?: true;
-    /** A paste's or a fill's intent, which has no editor to say it is pending: the root says it is under way, as a paste
-     * read over a circuit did (ADR-0240 section 12). */
-    readonly underWay?: true;
-    /** The text field that held the keyboard, read-only while the answer is out, where it is not the editor. */
-    readonly stilled: HTMLInputElement | HTMLTextAreaElement | undefined;
-}
-
-/**
- * The turn of work placed in the Input Order, handed to that work (ADR-0240 section 6). Work placed through it runs at
- * once, inside that turn, rather than after the inputs held behind it: the inputs made meanwhile wait behind both. It
- * is how work whose turn is held while it asks something else — an adapter's handler running in another runtime —
- * places what that handler asks for as part of it, where placing it in the order would wait for the turn it belongs
- * to.
- */
-export interface GridTurn {
-    /** Runs `handling` at once, inside this turn, as the grid's `inOrder` runs work in its own turn.
-     * @throws Error This turn's work has ended. */
-    inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void>;
-    /** Runs `handling` at once, inside this turn, cancellable by Escape as the grid's `cancellableInOrder` makes it.
-     * @throws Error This turn's work has ended, or cancellable work's handling is being called. */
-    cancellableInOrder(handling: (signal: AbortSignal) => void | PromiseLike<void>, cancelledTooLate: (landed: boolean) => void): Promise<boolean>;
-}
-
 // Work of the Consumer's in the Input Order (ADR-0240 sections 6 and 12, ADR-0330 section 10), from the place it took
 // until it ends.
 interface PlacedWork {
@@ -1182,42 +923,6 @@ interface TouchFill<Row> {
     readonly apply: HTMLButtonElement;
     outline: SelectionRange | undefined;
     reached: CellPosition | undefined;
-}
-
-// The editing dialog's elements (ADR-0700 section 9): the frame, the place the field stands in, and where a message
-// about the edit is said.
-interface EditDialog {
-    readonly frame: HTMLElement;
-    readonly field: HTMLElement;
-    readonly said: HTMLElement;
-    readonly title: HTMLElement;
-    // The dialog's name, said again once a stage of choosing a Reference ends.
-    readonly name: string;
-    readonly actions: HTMLElement;
-    // Select cells, where the grid points (ADR-0700 section 12); its buttons, and the stage's.
-    readonly point: HTMLButtonElement | undefined;
-    readonly ordinary: readonly HTMLElement[];
-    readonly staged: readonly HTMLElement[];
-    // The stage of choosing a Reference by touch, while it stands.
-    stage: ReferenceStage | undefined;
-    // Where the double tap that opened the edit was made, in the layout viewport: the edited cell as the user saw it.
-    readonly openedFrom: ClientPoint | undefined;
-}
-
-// A stage of choosing a Reference by touch (ADR-0045 Q14/Q21, ADR-0700 section 12): the edit as it stood when the stage
-// began, which its Cancel puts back, and the field's own `inputmode`, which the stage set aside so that the software
-// keyboard goes down while the cells are chosen.
-interface ReferenceStage {
-    readonly entry: EditState;
-    readonly mode: 'overwrite' | 'caret' | 'point';
-    readonly surface: HTMLElement;
-    readonly inputMode: string | null;
-}
-
-// A point in the layout viewport's coordinates, as a pointer event's clientX and clientY give it.
-interface ClientPoint {
-    readonly x: number;
-    readonly y: number;
 }
 
 // A press on the editing dialog's button keeps the keyboard in the field, and the software keyboard up (ADR-0700).
@@ -1298,6 +1003,13 @@ interface Follow {
     readonly focus: CellPosition;
     readonly target: CellPosition;
     readonly rowsKept?: boolean;
+}
+
+/** A run of columns brought into view across only, the rows left where they are: a header Find found (ADR-0333 §1), or a
+ * column named from outside (ADR-0058). */
+interface ColumnsReveal {
+    readonly first: number;
+    readonly last: number;
 }
 
 /** Whether two lists hold the same ranges, in order. */
@@ -1384,6 +1096,7 @@ export function joinInputRoot(inputRoot: HTMLElement, surface: HTMLElement): () 
  * holds it.
  */
 export class GridView<Row> {
+    readonly #host: GridHost<Row> = GridView.#hostOf(this);
     readonly #root: HTMLElement;
     // The Input Root (ADR-0240 ticket 04): the product's box around the grid that marks itself `data-ex-input-root`,
     // whose surfaces outside the grid — the Sheet's toolbar and tabs — wait behind what the grid holds for; the grid's
@@ -1640,7 +1353,7 @@ export class GridView<Row> {
     #tabReleased = false;
     // The inputs answered, written on the stamp by the pass that paints the answer (ADR-0220).
     #answered = 0;
-    #revealOwed: KeyReveal | undefined;
+    #revealOwed: KeyReveal | ColumnsReveal | undefined;
     #revealToken = 0;
     #repaint: Repaint | undefined;
     #followArmed: Follow | undefined;
@@ -1809,15 +1522,6 @@ export class GridView<Row> {
     #rowMarkRuns: RowHeadingMarks | undefined;
     // Which Headings a Heading drag runs along (ADR-0050, item 1).
     #headingAxis: 'columns' | 'rows' = 'columns';
-    // Find and Replace (ADR-0055, ADR-0332, ADR-0333). What the panel holds outlives it, as Excel's dialog's
-    // does. A step out with the source is cancelled by the next, or by the panel closing; its answer is
-    // somebody else's then.
-    readonly #findHeld: FindHeld = { text: '', matchCase: false, wholeCell: false, replaceText: '' };
-    #findOutcome: FindOutcome = { kind: 'none' };
-    #findStepping: AbortController | undefined;
-    // The list of the last Find All while it stands (ADR-0470).
-    #findAll: FindAllHeld<Row> | undefined;
-    #replacing = 0;
     // A Pending Commit (ADR-0380 section 3), and the stamps given so far. `#input` is the last input the root heard
     // ahead of everything in it: while its dispatch is under way, it is the gesture a commit made in its handler
     // waits with. `#retaking` carries that gesture from a verdict answered to the intent it raises.
@@ -1844,13 +1548,6 @@ export class GridView<Row> {
     #pressFocusing: LetThroughPress | undefined;
     // Those whose turn has not come, in their order.
     readonly #pressesWaiting: LetThroughPress[] = [];
-    #findCurrent: { readonly cell: CellPosition; readonly version: number } | undefined;
-    #findCurrentHeader: {
-        readonly id: string; readonly selection: Selection; readonly columns: readonly ResolvedColumn<Row>[]; readonly layout: HeaderGroupLayout;
-    } | undefined;
-    #revealHeaderOwed: { readonly first: number; readonly last: number } | undefined;
-    #matchMarks: MatchMarks<Row> | undefined;
-    #headerMatches: JudgedHeaders<Row> | undefined;
     // The edge band (ADR-0008): where the pointer stands in the Viewport's readable box and the step each
     // tick takes, and an offset a step moved that the next pass writes.
     #edge: { readonly x: number; readonly y: number; readonly rows: number; readonly stepXPx: number } | undefined;
@@ -1947,6 +1644,56 @@ export class GridView<Row> {
     // What waits for every slot's contents to stand, called once no hold is left, or as the grid goes.
     readonly #heldDrawn: (() => void)[] = [];
     #destroyed = false;
+
+    // What the grid's parts ask of it.
+    static #hostOf<Row>(view: GridView<Row>): GridHost<Row> {
+        return {
+            get root() { return view.#root; },
+            get destroyed() { return view.#destroyed; },
+            get options() { return view.#options; },
+            get source() { return view.#source; },
+            get state() { return view.#state; },
+            sequence: () => view.#sequence(),
+            get totalRows() { return view.#totalRows; },
+            get extent() { return view.#extent; },
+            rowAt: row => view.#rowAt(row),
+            rowNumberOf: index => view.#rowNumberOf(index),
+            rowNumbered: index => view.#rowNumbered(index),
+            get selection() { return view.#held.selection; },
+            reconcileSelection: () => { view.#reconcileSelection(); },
+            apply: next => view.#apply(next),
+            revealAndFollow: focus => { view.#revealAndFollow(focus); },
+            revealColumns: (first, last) => { view.#revealColumns(first, last); },
+            labelOf: id => view.#labelOf(id),
+            sayRefusal: words => { view.#sayRefusal(words); },
+            invalidate: () => { view.#invalidate(); },
+            askSummaryAgain: () => { view.#askSummaryAgain(); },
+            get findPlace() { return view.#findPlace; },
+            standFindPlace: panel => { view.#standFindPlace(panel); },
+            closePopover: giveBack => { view.#closePopover(giveBack); },
+            takeChromeFocus: (control, preventScroll, owed) => { view.#takeChromeFocus(control, preventScroll, owed); },
+            get slotsOwed() { return view.#settledHolds > 0; },
+            slotsDrawn: () => view.#slotsDrawn(),
+            get answer() { return view.#answer; },
+            get answerInput() { return view.#answerInput; },
+            stepInTurn: step => view.#stepInTurn(step),
+            pendStep: (landed, stepping, cancelled) => { view.#pendStep(landed, stepping, cancelled); },
+            pend: (answer, pending, retake, answered, failed) => { view.#pend(answer, pending, retake, answered, failed); },
+            inOrder: handling => view.inOrder(handling),
+            paintedTextAt: at => view.#paintedTextAt(at),
+            openingTextAt: at => view.#openingTextAt(at),
+            entryContext: choices => view.#entryContext(choices),
+            verdictOf: (column, row, text, controller, pending, retake, again) => view.#verdictOf(column, row, text, controller, pending, retake, again),
+            supersedeFill: () => { view.#supersedeFill(); },
+            noteUserWrite: targets => view.#noteUserWrite(targets),
+            heardNow: (hear, answered) => view.#heardNow(hear, answered),
+            intentAnswered: (intent, written, failed) => { view.#intentAnswered(intent, written, failed); },
+            asOneStep: write => view.#asOneStep(write),
+        };
+    }
+
+    // Find and Replace (ADR-0055, ADR-0332, ADR-0333).
+    readonly #find = new FindAndReplace<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -2473,8 +2220,7 @@ export class GridView<Row> {
         // Revealed in the Viewport; the page is not moved for it, as a Consumer's placement is no move the grid made
         // (ADR-0204): a Name Box's Go To scrolls the grid, never the page under it.
         if (this.#apply(placed)) {
-            this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0 };
-            this.#revealHeaderOwed = undefined;
+            this.#reveal(target);
         }
         return true;
     }
@@ -2501,19 +2247,7 @@ export class GridView<Row> {
             this.#options.onRefused?.({ kind: 'placement', reason: 'orderMoved' });
             return false;
         }
-        // Landed as a step's own answer lands: the find panel stays open with the keyboard where it is. A step still
-        // out is answered by it, so what that step's source says afterwards, a give-up included, changes nothing.
-        this.#findStepping?.abort();
-        this.#findStepping = undefined;
-        this.#reconcileSelection();
-        const found = cellPosition(cell.row, cell.column);
-        this.#findCurrent = { cell: found, version: this.#sequence() };
-        this.#findCurrentHeader = undefined;
-        this.#setFindOutcome({ kind: 'found' });
-        this.#apply(this.#held.selection.click(found, this.#extent));
-        this.#revealOwed = { target: found, extending: undefined, rowStart: false, stepRows: 0 };
-        this.#revealHeaderOwed = undefined;
-        this.#followArmed = { focus: found, target: found };
+        this.#find.place(cellPosition(cell.row, cell.column));
         this.#answered += 1;
         this.#invalidate();
         return true;
@@ -2540,8 +2274,7 @@ export class GridView<Row> {
         this.#fill?.abort();
         this.#errorStepping?.abort();
         this.#errorStepping = undefined;
-        this.#findStepping?.abort();
-        this.#findStepping = undefined;
+        this.#find.giveUpStep();
         // A commit pending as the grid goes is cancelled: nothing is to be written, and its held inputs go with it.
         this.#pending?.controller.abort();
         this.#pending = undefined;
@@ -2793,16 +2526,7 @@ export class GridView<Row> {
         this.#pointStateOwed = pointed !== undefined;
         if (taken.completeEditorText === undefined && was?.completeEditorText !== undefined) this.#closeCompletion();
         this.#bindPointedAt(taken.pointedAt);
-        // A panel over a source that no longer finds closes, as a Cancel: nothing could answer its steps
-        // (ADR-0055). One offering Replace where none can land any more offers Find alone (ADR-0332 §2).
-        const popover = this.#popover;
-        if (popover?.kind === 'find' && !this.#canFind) {
-            this.#closePopover(true);
-        } else if (popover?.kind === 'find' && popover.panel.replaceShown && !this.#canReplace) {
-            const held = popover.element.contains(this.#root.ownerDocument.activeElement);
-            popover.panel.showReplace(false);
-            if (held) popover.panel.focusField();
-        }
+        this.#find.reviewPanel();
         // A Column Panel answers for the columns it was opened on: over others it closes, as a Cancel (ADR-0856).
         const columnPanel = this.#standingColumnPanel;
         if (columnPanel !== undefined && columnPanel.on !== this.#columnPanelSubject()) this.#closePopover(true);
@@ -3080,7 +2804,7 @@ export class GridView<Row> {
             && this.#clipboardWrites === 0 && this.#viewportReport !== undefined && this.#ceilingPx !== undefined
             && !this.#ceilingUnpainted
             && !(this.#popover?.kind === 'column' && this.#popover.panel?.fetching === true)
-            && this.#findStepping === undefined && this.#errorStepping === undefined && !this.#errorCount.asking && this.#replacing === 0 && this.#pending === undefined
+            && !this.#find.out && this.#errorStepping === undefined && !this.#errorCount.asking && this.#pending === undefined
             && this.#settledMessage?.awaited !== true && this.#settledHolds === 0);
     }
 
@@ -3523,8 +3247,7 @@ export class GridView<Row> {
             const kept = this.#focusAfterToggle(toggled, names);
             if (kept !== undefined) {
                 this.#held = HeldSelection.of(version, Selection.empty.click(kept, this.#extent));
-                this.#revealOwed = { target: kept, extending: undefined, rowStart: false, stepRows: 0 };
-                this.#revealHeaderOwed = undefined;
+                this.#reveal(kept);
             }
         }
         if (!columnsMoved) this.#keepToggledRow(version);
@@ -3544,8 +3267,7 @@ export class GridView<Row> {
                 } else if (fits(shown.range)) {
                     this.#held = HeldSelection.of(version, Selection.empty.place(shown.range, shown.focus, extent));
                     // A place handed with the rows is gone to, as a placement among the rows shown reveals its Focus.
-                    this.#revealOwed = { target: shown.focus, extending: undefined, rowStart: false, stepRows: 0 };
-                    this.#revealHeaderOwed = undefined;
+                    this.#reveal(shown.focus);
                 }
             }
             // The offsets come back either way: the browser keeps them inside the rows shown.
@@ -3645,8 +3367,7 @@ export class GridView<Row> {
         // Pressed where it was held under the header, its rows scrolled past: closed, it stands where the page has left
         // it, so the page goes to it (ADR-0711).
         if (toggled.held) {
-            this.#revealOwed = { target: cellPosition(at, column), extending: undefined, rowStart: false, stepRows: 0 };
-            this.#revealHeaderOwed = undefined;
+            this.#reveal(cellPosition(at, column));
         }
         if (stands && !held.isEmpty) return;
         this.#held = HeldSelection.of(version, Selection.empty.click(cellPosition(at, column), this.#extent));
@@ -3865,8 +3586,7 @@ export class GridView<Row> {
             if (this.#popover?.kind === 'context') this.#closePopover(true);
             this.#apply(placed);
             // Brought into view though the Selection is the one that stood: the user may have scrolled away from it.
-            this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0 };
-            this.#revealHeaderOwed = undefined;
+            this.#reveal(target);
         }
         const { wentFrom } = restored;
         // Rows that went leave nothing to select, and the keyboard is not left nowhere: the row in their place has it (ADR-0858).
@@ -4015,7 +3735,7 @@ export class GridView<Row> {
                 this.#taken(event);
                 // A Consumer's popover holds work of the Consumer's, as Format Cells holds a draft: the find panel does
                 // not take its place, and the browser's find stays shut too.
-                if (!(inPopover && popover.kind === 'consumer')) this.#openFind(kind === 'replace');
+                if (!(inPopover && popover.kind === 'consumer')) this.#find.open(kind === 'replace');
                 return;
             }
         }
@@ -4337,13 +4057,13 @@ export class GridView<Row> {
             // The keyboard stays on the root: what changes is which action the row paints as chosen, and what
             // aria-activedescendant names. A chosen button nobody can see is no choice, so the Focus is revealed.
             this.#interactive = { cell: focus, action: first };
-            this.#revealOwed = { target: focus, extending: undefined, rowStart: false, stepRows: 0 };
+            this.#reveal(focus);
         } else if (template !== undefined) {
             // Asked, never reached into: the pass that paints the cell hands the request to its content, which
             // focuses its own control (ADR-0037), so the cell has to be painted for it.
             this.#focusRequests += 1;
             this.#focusRequest = { cell: focus, number: this.#focusRequests };
-            this.#revealOwed = { target: focus, extending: undefined, rowStart: false, stepRows: 0 };
+            this.#reveal(focus);
         } else if (resolved.editor?.kind === 'checkbox') {
             if (this.#isEditableCell(focus)) this.#pressCheck(pressed, resolved, resolved.column.value(held.row) !== true);
             else this.#tellEditNotOpened(focus);
@@ -5713,9 +5433,7 @@ export class GridView<Row> {
 
     // The cell typed on brought whole into the Viewport, and followed by the page (ADR-0204).
     #revealTyped(at: CellPosition): void {
-        this.#revealOwed = { target: at, extending: undefined, rowStart: false, stepRows: 0, toEdit: true };
-        this.#revealHeaderOwed = undefined;
-        this.#followArmed = { focus: at, target: at };
+        this.#revealAndFollow(at, true);
     }
 
     // Typing aimed at a Selection the rows or the source took away since it was painted is thrown away, never
@@ -7511,8 +7229,7 @@ export class GridView<Row> {
     #revealEditedCell(edit: OpenEdit<Row>): void {
         const visible = this.#visible;
         if (visible === undefined || this.#editorAway(edit.cell, visible)) return;
-        this.#revealOwed = { target: edit.cell, extending: undefined, rowStart: false, stepRows: 0, toEdit: true };
-        this.#revealHeaderOwed = undefined;
+        this.#reveal(edit.cell, true);
         this.#invalidate();
     }
 
@@ -8673,8 +8390,7 @@ export class GridView<Row> {
         const c = this.#columnNamed(column);
         const row = this.#destroyed || c === undefined ? undefined : this.#pointedRowOf(isRow);
         if (c === undefined || row === undefined) return false;
-        this.#revealOwed = { target: cellPosition(row, c), extending: undefined, rowStart: false, stepRows: 0 };
-        this.#revealHeaderOwed = undefined;
+        this.#reveal(cellPosition(row, c));
         this.#invalidate();
         return true;
     }
@@ -8684,8 +8400,7 @@ export class GridView<Row> {
     #revealPointedColumn(column: string): boolean {
         const c = this.#destroyed ? undefined : this.#columnNamed(column);
         if (c === undefined) return false;
-        this.#revealOwed = undefined;
-        this.#revealHeaderOwed = { first: c, last: c };
+        this.#revealColumns(c, c);
         this.#invalidate();
         return true;
     }
@@ -9158,8 +8873,7 @@ export class GridView<Row> {
         if (to >= this.#options.columns.length) {
             this.#takeKeyboard();
         } else {
-            this.#revealOwed = undefined;
-            this.#revealHeaderOwed = { first: to, last: to };
+            this.#revealColumns(to, to);
             this.#filterFieldOwed = itemAt(this.#options.columns, to).column.name;
         }
         this.#invalidate();
@@ -9668,8 +9382,7 @@ export class GridView<Row> {
     // One cell selected and brought into view, where the rows it was found among have just been taken in.
     #focusAt(target: CellPosition): void {
         this.#held = HeldSelection.of(this.#sequence(), Selection.empty.click(target, this.#extent));
-        this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0 };
-        this.#revealHeaderOwed = undefined;
+        this.#reveal(target);
     }
 
     // Ctrl+D and Ctrl+R (ADR-0035): the source row or column read in its raw, locale-free form, never the
@@ -10360,12 +10073,7 @@ export class GridView<Row> {
     #popoverGone(popover: OpenPopover, held: boolean, giveBack: boolean): void {
         const doc = this.#root.ownerDocument;
         if (popover.kind === 'consumer' && popover.under !== undefined) this.#markCellButtonsOpen();
-        // A step still out is nobody's once the panel is gone (ADR-0055).
-        if (popover.kind === 'find') {
-            this.#findStepping?.abort();
-            this.#findStepping = undefined;
-            this.#dropFindAll();
-        }
+        if (popover.kind === 'find') this.#find.panelGone();
         const active = doc.activeElement;
         const ours = active === null || active === doc.body || active === doc.documentElement || this.#root.contains(active);
         popover.element.remove();
@@ -10988,165 +10696,16 @@ export class GridView<Row> {
 
     // ---- Find and Replace (ADR-0055, ADR-0332, ADR-0333) ---------------------------------------------------
 
-    // Whether anything can answer a Find: a source that has `find` (ADR-0055, ADR-0350 section 16).
-    get #canFind(): boolean {
-        return this.#source.find !== undefined;
+    // The find panel, while it is the popover that stands.
+    get #findPlace(): FindPlace | undefined {
+        return this.#popover?.kind === 'find' ? this.#popover.panel : undefined;
     }
 
-    // Whether a Replace can land (ADR-0332 §2): someone handles the Replace Request, a column is Editable, and a
-    // Find is wired, which Replace's next match is.
-    get #canReplace(): boolean {
-        return this.#options.onReplace !== undefined && this.#options.columns.some(({ editable }) => editable) && this.#canFind;
-    }
-
-    // Ctrl+F, and Ctrl+H with `replace` (ADR-0055, ADR-0332 §2): the find panel in the place of whatever popover
-    // stood, taking the keyboard as every popover does (ADR-0039); or, where nothing can search or no Replace
-    // can land, a refusal and nothing opened, because the browser's own find would look complete and see only
-    // the painted rows. The panel already open stays, only what it shows changing: Ctrl+F turns it back into Find
-    // alone, and Ctrl+H shows Replace. Either way its field takes the keyboard with its text selected.
-    #openFind(replace: boolean): void {
-        if (!this.#canFind || (replace && !this.#canReplace)) {
-            this.#options.onRefused?.({ kind: 'find', reason: replace ? 'replaceUnavailable' : 'unavailable' });
-            return;
-        }
-        this.#findCurrent = undefined;
-        this.#findCurrentHeader = undefined;
-        let popover = this.#popover;
-        if (popover?.kind !== 'find') {
-            this.#closePopover(false);
-            const panel = this.#findPanel();
-            // A Replace All still out with the Consumer holds a panel opened again too (ADR-0332 §3).
-            panel.waitForReplace(this.#replacing > 0);
-            popover = { kind: 'find', element: panel.element, panel };
-            this.#popover = popover;
-            this.#placePopover();
-            this.#scroller.after(panel.element);
-        }
-        popover.panel.showReplace(replace);
-        this.#setFindOutcome({ kind: 'none' });
-        popover.panel.focusField();
-    }
-
-    // The find panel for one opening: the built-in one, or the Chrome's findPanel slot (ADR-0390).
-    #findPanel(): FindPlace {
-        const doc = this.#root.ownerDocument;
-        const label = (id: string): string => this.#labelOf(id);
-        const answers = {
-            step: (backward: boolean) => { this.#findStep(backward); },
-            replaceOne: () => { this.#replaceOne(); },
-            replaceAll: () => { this.#replaceAll(); },
-            findAll: () => { this.#findAllStart(); },
-            listFindAll: (list: () => GridFindAllList) => { this.#findAllOwn(list); },
-            dropFindAll: () => { this.#dropFindAll(); },
-            heldChanged: () => {
-                this.#findAllHeldChanged();
-                this.#invalidate();
-            },
-            answered: this.#answer,
-        };
-        const slot = this.#options.chrome?.findPanel;
-        if (slot === undefined) return new FindPanel(doc, this.#findHeld, label, answers);
-        return new SlottedFindPanel(doc, slot, this.#findHeld, label,
-            {
-                ...answers, answered: this.#answerInput, close: () => { this.#closePopover(true); },
-                inTurn: input => { if (!this.#stepInTurn(input)) input(); },
-            },
-            (control, preventScroll, owed) => { this.#takeChromeFocus(control, preventScroll, owed); });
-    }
-
-    // What the panel holds, as a step and a mark judge by it.
-    #findPattern(): GridFindPattern {
-        const { text, matchCase, wholeCell } = this.#findHeld;
-        return Object.freeze({ text, matchCase, wholeCell });
-    }
-
-    // What the last step or Replace came to, said in the panel's outcome line (ADR-0033): a step that moves
-    // nothing is otherwise a key that did nothing and said nothing.
-    #setFindOutcome(outcome: FindOutcome): void {
-        this.#findOutcome = outcome;
-        const popover = this.#popover;
-        if (popover?.kind === 'find') popover.panel.say(findOutcomeText(outcome, id => this.#labelOf(id)));
-        this.#invalidate();
-    }
-
-    // A step that moved nothing (ADR-0055): the panel says why, and the Consumer is told.
-    #refuseFind(reason: 'notFound' | 'orderChanged' | 'sourceChanged'): void {
-        this.#setFindOutcome({ kind: reason });
-        this.#options.onRefused?.({ kind: 'find', reason });
-    }
-
-    /**
-     * One Find step (ADR-0055): asked of the source with the Focus to start from, the Selection as the scope
-     * when it is more than one cell, the columns in their current order and the source's version they were read
-     * in. The headers come first in the walk where they are searched (ADR-0333 §3), and the grid holds them, so
-     * a header the step reaches before any row is landed on without asking. An answer under another version, or
-     * from a source since replaced, moves nothing (ADR-0011, ADR-0142); a found cell becomes the Focus and is
-     * revealed. The inputs made while its answer is out wait for it (ADR-0451 section 3); the panel closing makes it
-     * nobody's, and an Escape cancels it.
-     */
-    #findStep(backward: boolean): void {
-        if (this.#stepInTurn(() => { this.#findStep(backward); })) return;
-        const source = this.#source;
-        if (this.#popover?.kind !== 'find' || this.#findHeld.text === '' || source.find === undefined) return;
-        this.#findStepping?.abort();
-        this.#findStepping = undefined;
-        this.#reconcileSelection();
-        const selection = this.#held.selection;
-        const scope = !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined;
-        // The headers this step may stop on, read now and carried with it; a Selection as the scope searches
-        // none. The header it starts from, when the current match is one.
-        const headers = scope === undefined ? this.#findHeaders() : [];
-        const fromHeader = this.#currentHeaderIn(headers);
-        const pattern = this.#findPattern();
-        // No match is current until this step finds one (ADR-0332 §4).
-        this.#findCurrent = undefined;
-        this.#findCurrentHeader = undefined;
-        const before = headerBeforeAsking(matchingHeaders(headers, pattern), fromHeader, !selection.isEmpty, backward);
-        if (before !== undefined) {
-            this.#landOnHeader(itemAt(headers, before));
-            return;
-        }
-        // The version is the source's own, which its answer is read against: the grid's goes on past a change
-        // of source, which the source's identity tells apart.
-        const request: GridFindRequest = Object.freeze({
-            ...pattern, backward,
-            // From a header the rows are searched from their start (their end, backward): the header rows lie
-            // before the first data row (ADR-0333 §3).
-            from: selection.isEmpty || fromHeader !== undefined ? undefined : selection.focus,
-            scope, columns: frozenList(this.#options.columns.map(({ column }) => column.name)),
-            rowSequenceVersion: this.#state.rowSequenceVersion,
-        });
-        const stepping = new AbortController();
-        this.#findStepping = stepping;
-        this.#invalidate();
-        // oxlint-disable-next-line ex-grid/no-catch -- a step given up by whoever answers moves nothing and says so; any other failure is rethrown
-        const landed = source.find(request, stepping.signal).then(answer => {
-            if (this.#destroyed || this.#findStepping !== stepping) return;
-            this.#findStepping = undefined;
-            // The grid stands settled again whatever the answer comes to, a defect named included.
-            this.#invalidate();
-            this.#findAnswered(request, answer, source, selection, headers);
-        }, (error: unknown) => {
-            if (this.#destroyed || this.#findStepping !== stepping) return;
-            this.#findStepping = undefined;
-            // Given up by a source since replaced: whatever stopped it, it was about rows the grid no longer shows,
-            // which the panel says as any answer from such a source (ADR-0142).
-            if (source !== this.#source && isA(error, 'DOMException') && error.name === 'AbortError') {
-                this.#refuseFind('sourceChanged');
-                return;
-            }
-            this.#setFindOutcome({ kind: 'none' });
-            // Given up by whoever answers, who says why itself: nothing moves, and no "No match" is claimed for
-            // cells nobody read (ADR-0055, ADR-0025).
-            if (isA(error, 'DOMException') && error.name === 'AbortError') return;
-            throw error;
-        });
-        // Cancelled by an Escape: nothing moves, and no "No match" is claimed, as for a step given up.
-        this.#pendStep(landed, stepping, () => {
-            if (this.#findStepping !== stepping) return;
-            this.#findStepping = undefined;
-            this.#setFindOutcome({ kind: 'none' });
-        });
+    // Stands a find panel as the popover, where none stands.
+    #standFindPlace(panel: FindPlace): void {
+        this.#popover = { kind: 'find', element: panel.element, panel };
+        this.#placePopover();
+        this.#scroller.after(panel.element);
     }
 
     // An input that reaches the grid as a call while an answer is out — a step a Chrome slot's contents asked for, or
@@ -11261,838 +10820,8 @@ export class GridView<Row> {
         this.#reconcileSelection();
         const found = cellPosition(answer.row, column);
         this.#apply(this.#held.selection.click(found, this.#extent));
-        this.#revealOwed = { target: found, extending: undefined, rowStart: false, stepRows: 0 };
-        this.#revealHeaderOwed = undefined;
-        this.#followArmed = { focus: found, target: found };
+        this.#revealAndFollow(found);
         this.#invalidate();
-    }
-
-    // A step's answer, judged against what it was asked under (ADR-0055, ADR-0333 §3).
-    #findAnswered(request: GridFindRequest, answer: GridFindResult, source: GridSource<Row>, selection: Selection,
-        headers: readonly FindHeader[]): void {
-        // Another source was handed over while the question was out: the answer, found or not, is about the
-        // rows of a source the grid no longer shows (ADR-0011, ADR-0142).
-        if (source !== this.#source) {
-            this.#refuseFind('sourceChanged');
-            return;
-        }
-        // The order moved while the question was out: the answer is about positions that no longer stand.
-        if (request.rowSequenceVersion !== this.#state.rowSequenceVersion) {
-            this.#refuseFind('orderChanged');
-            return;
-        }
-        // An answer outside the question is the source's defect, named rather than reworded as a reorder: a
-        // column it was not asked about, or a row the result does not have.
-        const given: unknown = answer;
-        if (typeof given !== 'object' || given === null || typeof (given as { readonly found?: unknown }).found !== 'boolean') {
-            throw new TypeError('The source\'s find answered something other than a Find result: { found: true, row, column } or '
-                + '{ found: false } (ADR-0055).');
-        }
-        const total = this.#totalRows;
-        if (answer.found && (!request.columns.includes(answer.column) || !Number.isInteger(answer.row) || answer.row < 0 || answer.row >= total)) {
-            throw new RangeError(`The Find answer (row ${answer.row}, column '${answer.column}') is outside the request: it asked about `
-                + `the columns [${request.columns.join(', ')}] of a result of ${total} rows (ADR-0055).`);
-        }
-        // Whether the walk passes the header rows before it reaches the answer: it wrapped, or there was none.
-        // The headers are read again as they stand now, and must stand where they stood when the step was
-        // taken; headers that moved meanwhile are the columns having moved, the order changed's other half.
-        const answered = answer.found ? cellPosition(answer.row, request.columns.indexOf(answer.column)) : undefined;
-        const headersNow = headers.length === 0 ? headers : this.#findHeaders();
-        const after = headerAfterAnswer(matchingHeaders(headersNow, patternOf(request)), request.from, answered, request.backward);
-        if (after !== undefined) {
-            if (!sameHeaders(headers, headersNow)) {
-                this.#refuseFind('orderChanged');
-                return;
-            }
-            this.#landOnHeader(itemAt(headersNow, after));
-            return;
-        }
-        if (!answer.found) {
-            this.#refuseFind('notFound');
-            return;
-        }
-        // A column the request named that has since left the grid: the columns moved while the step was out.
-        const column = this.#options.columns.findIndex(({ column: declared }) => declared.name === answer.column);
-        if (column < 0) {
-            this.#refuseFind('orderChanged');
-            return;
-        }
-        this.#reconcileSelection();
-        const found = cellPosition(answer.row, column);
-        this.#findCurrent = { cell: found, version: this.#sequence() };
-        this.#setFindOutcome({ kind: 'found' });
-        // With a scope the Selection stands and only the Focus moves inside it, so the next step searches the
-        // same ranges; without one it collapses onto the match. A scope is kept only while it is the Selection
-        // the step was asked under: one the columns moved has been dropped (ADR-0011), and one the user replaced
-        // is theirs, and either way the match is clicked onto.
-        const held = this.#held.selection;
-        this.#apply(request.scope !== undefined && held === selection && held.contains(found) ? held.focusOn(found, this.#extent) : held.click(found, this.#extent));
-        this.#revealOwed = { target: found, extending: undefined, rowStart: false, stepRows: 0 };
-        this.#revealHeaderOwed = undefined;
-        this.#followArmed = { focus: found, target: found };
-    }
-
-    // The headers a step may stop on, in walk order (ADR-0333 §3); none while they are not searched.
-    #findHeaders(): readonly FindHeader[] {
-        if (!this.#options.findsHeaders) return [];
-        return findHeaders(this.#options.columns.map(({ column, header }) => ({ name: column.name, header })), this.#options.headerLayout);
-    }
-
-    // The current header's index among `headers`, wherever the columns have moved it, or none: none is current,
-    // the Selection it was found under has been replaced, or it is not among them, and then it is forgotten.
-    #currentHeaderIn(headers: readonly FindHeader[]): number | undefined {
-        this.#forgetCurrentHeaderOffSelection();
-        const current = this.#findCurrentHeader;
-        if (current === undefined) return undefined;
-        const index = headers.findIndex(header => header.id === current.id);
-        if (index >= 0) return index;
-        this.#dropCurrentHeader();
-        return undefined;
-    }
-
-    // A header found is the current match only under the Selection it was found under: the user has moved,
-    // and the next step starts from where they moved to (ADR-0333).
-    #forgetCurrentHeaderOffSelection(): void {
-        const current = this.#findCurrentHeader;
-        if (current !== undefined && current.selection !== this.#held.selection) this.#dropCurrentHeader();
-    }
-
-    // No header is current any more, and the panel no longer says one was found: it would name a header that
-    // is not the current match.
-    #dropCurrentHeader(): void {
-        if (this.#findCurrentHeader === undefined) return;
-        this.#findCurrentHeader = undefined;
-        if (this.#findOutcome.kind === 'foundInHeader') this.#setFindOutcome({ kind: 'none' });
-    }
-
-    // A step's header becomes the current match (ADR-0333 §1): the current Match Mark on it, the columns under
-    // it scrolled into view across, the panel naming it. The Focus and the Selection stay where they are.
-    #landOnHeader(header: FindHeader): void {
-        this.#findCurrent = undefined;
-        this.#findCurrentHeader = { id: header.id, selection: this.#held.selection, columns: this.#options.columns, layout: this.#options.headerLayout };
-        this.#setFindOutcome({ kind: 'foundInHeader', header: header.text });
-        this.#revealOwed = undefined;
-        this.#revealHeaderOwed = { first: header.firstColumn, last: header.lastColumn };
-    }
-
-    // The current match is the Focus a found step moved to only while the Focus stays there, in the order it
-    // was found in: once either moves it is forgotten, not merely hidden, so coming back to that position, or
-    // another row arriving there, is not taken for it (ADR-0332 §4). A header found goes with its Selection,
-    // and with its header no longer shown.
-    #forgetCurrentMatchOffFocus(): void {
-        this.#forgetCurrentHeaderOffSelection();
-        // Looked for again only once the columns or the Header Groups have changed, not on every pass.
-        const header = this.#findCurrentHeader;
-        if (header !== undefined && (header.columns !== this.#options.columns || header.layout !== this.#options.headerLayout)) {
-            if (this.#findHeaders().some(({ id }) => id === header.id)) {
-                this.#findCurrentHeader = { ...header, columns: this.#options.columns, layout: this.#options.headerLayout };
-            } else {
-                this.#dropCurrentHeader();
-            }
-        }
-        const current = this.#findCurrent;
-        if (current === undefined) return;
-        const focus = this.#held.selection.focus;
-        if (focus === undefined || !sameCell(focus, current.cell) || current.version !== this.#sequence()) this.#findCurrent = undefined;
-    }
-
-    // What the painted cells are judged by in this pass (ADR-0332 §4), or none while the panel is closed, holds
-    // no text, or nobody can judge: the Consumer's rule, else the reference rule where `GridSource.from`'s
-    // source answers Find by it. The same instance while nothing it holds changed.
-    #matchMarksNow(): MatchMarks<Row> | undefined {
-        const held = this.#findHeld;
-        const rule = this.#options.findMatch;
-        if (this.#popover?.kind !== 'find' || held.text === '' || (rule === undefined && !(this.#source instanceof InMemoryGridSource))) {
-            this.#matchMarks = undefined;
-            return undefined;
-        }
-        const marks = this.#matchMarks;
-        if (marks?.same(rule, held) === true) return marks;
-        this.#matchMarks = new MatchMarks(rule, this.#findPattern());
-        return this.#matchMarks;
-    }
-
-    // What the header band marks in this pass (ADR-0333 §1), or none while the panel is closed, holds no text,
-    // or the headers are not searched. Judged by the reference rule over the text the header shows, whoever
-    // answers Find: the grid holds that text. The same instance while nothing it holds changed.
-    #headerMatchesNow(): HeaderMatches | undefined {
-        const held = this.#findHeld;
-        if (this.#popover?.kind !== 'find' || held.text === '' || !this.#options.findsHeaders) {
-            this.#headerMatches = undefined;
-            return undefined;
-        }
-        const current = this.#findCurrentHeader?.id;
-        const was = this.#headerMatches;
-        if (was !== undefined && was.columns === this.#options.columns && was.layout === this.#options.headerLayout && was.current === current
-            && was.pattern.text === held.text && was.pattern.matchCase === held.matchCase && was.pattern.wholeCell === held.wholeCell) {
-            return was;
-        }
-        const pattern = this.#findPattern();
-        const matches = matcherOf(pattern);
-        const mark = (text: string, id: string): MatchMark => (!matches(text) ? 'none' : id === current ? 'current' : 'match');
-        const groups = new Map(this.#options.headerLayout.groups.map(group => [groupHeaderId(group), mark(group.label, groupHeaderId(group))] as const));
-        this.#headerMatches = {
-            pattern, columns: this.#options.columns, layout: this.#options.headerLayout, current, groups,
-            leaves: this.#options.columns.map(({ column, header }) => mark(header, columnHeaderId(column.name))),
-        };
-        return this.#headerMatches;
-    }
-
-    /**
-     * Replace (ADR-0332 §2): the current match written with the replacement, as one Edit Intent with its Edit
-     * Verdict, and then the next match found. With no current match, this finds the next one, so the user sees
-     * what the next press writes; a current match whose entry no longer matches is passed over to the next. One
-     * that cannot be written, its column not Editable, a Reject or the Consumer's refusal, writes nothing and is
-     * said, and stays the current match. A verdict or an `onEdit` answered later makes the Replace a Pending
-     * Commit with no editor (ADR-0380): an Escape cancels it, and it is said as a write refused. `given` is the
-     * choices of the row the match was on, answered later (ADR-0850): the match is taken again from the start, and
-     * refused if another row stands there by then.
-     */
-    #replaceOne(given?: { readonly row: Row; readonly listed: readonly string[] }): void {
-        const popover = this.#popover;
-        const held = this.#findHeld;
-        // While a Replace All is out, its buttons are disabled: a Replace taken now would be judged on rows the
-        // Consumer is still writing.
-        if (popover?.kind !== 'find' || !popover.panel.replaceShown || !this.#canReplace || held.text === '' || this.#replacing > 0) return;
-        // Made on the newest rows the source holds, as every write is (ADR-0142 D5).
-        this.#source.publishGathered?.();
-        this.#reconcileSelection();
-        this.#forgetCurrentMatchOffFocus();
-        const current = this.#findCurrent;
-        const holding = current === undefined ? undefined : this.#rowAt(current.cell.row);
-        if (current === undefined || holding === undefined) {
-            this.#findStep(false);
-            return;
-        }
-        const { cell } = current;
-        // The replacement is written into what the editor would open with, a Sheet's Entry where it declares one, so
-        // a Formula stays a Formula (ADR-0332 §2); what the cell paints is what the user sees as they press, and what
-        // the write is told it replaces (ADR-0142).
-        const painted = this.#paintedTextAt(cell);
-        const text = replacedEntry(this.#openingTextAt(cell), this.#findPattern(), held.replaceText);
-        if (text === undefined) {
-            this.#findStep(false);
-            return;
-        }
-        const resolved = itemAt(this.#options.columns, cell.column);
-        const name = resolved.column.name;
-        const refused = (reason: string | undefined, byRow = false): void => {
-            this.#refuseReplace([{ rowNumber: this.#rowNumberOf(cell.row), column: headerOf(resolved), reason, byRow }]);
-        };
-        // With nobody hearing the write, it is refused and said, never a step that looks like it wrote.
-        const heard = this.#options.onEdit;
-        if (!resolved.editable || heard === undefined) {
-            refused(undefined);
-            return;
-        }
-        // A cell whose row answers no takes no write, and is said as the cell (ADR-0520 section 5).
-        if (resolved.editableOf !== undefined && !resolved.editableOf(holding.row)) {
-            refused(undefined, true);
-            return;
-        }
-        // Read and judged as an edit's commit of the same text is (ADR-0850).
-        const editor = resolved.editor;
-        if (given !== undefined && given.row !== holding.row) {
-            refused(this.#labelOf(replaceCellChangedId));
-            return;
-        }
-        const controller = new AbortController();
-        const cancelled = (): void => {
-            refused(this.#labelOf(commitCancelledId));
-        };
-        let listed = given?.listed;
-        if (listed === undefined && editor?.kind === 'choice') {
-            const answer = choicesOf(editor, holding.row, name);
-            if (isThenable(answer)) {
-                const { row } = holding;
-                this.#pend(answer, { controller, edit: undefined, phase: 'verdict', cancelled }, false, later => {
-                    this.#replaceOne({ row, listed: checkedChoices(later, name) });
-                    return true;
-                });
-                return;
-            }
-            listed = answer;
-        }
-        const entry = editor === undefined ? undefined : readEntry(editor, resolved.column, text, this.#entryContext(listed));
-        if (entry?.kind === 'refused') {
-            refused(entry.message);
-            return;
-        }
-        const judged = (verdict: EditVerdict): void => {
-            if (verdict.kind === 'reject') {
-                refused(verdict.message);
-                return;
-            }
-            // Nothing is written, and the match stays the current one (ADR-0774).
-            if (verdict.kind === 'discard') return;
-            this.#supersedeFill();
-            const intent = new GridEditIntent(holding.row, name, text, painted, painted, controller.signal, entry?.value);
-            // The user's own write (D1), noted before the Consumer hears it, and taken back if refused.
-            const written = this.#noteUserWrite([fromCorners(cell, cell)]);
-            const replaced = (): void => {
-                const refusal = intent.refusalMessage;
-                if (refusal !== undefined) refused(refusal);
-                else this.#findStep(false);
-            };
-            const answer = this.#heardNow(() => heard(intent), failed => { this.#intentAnswered(intent, written, failed); });
-            if (answer === undefined) {
-                replaced();
-                return;
-            }
-            this.#pend(answer, {
-                controller, edit: undefined, phase: 'intent',
-                cancelled: () => {
-                    this.#intentAnswered(intent, written, true);
-                    cancelled();
-                },
-                answersCancel: () => intent.answeringCancel,
-                answeredBeforeCancel: () => { if (!intent.refused) this.#sayRefusal(this.#labelOf(commitAlreadyLandedId)); },
-            }, false, () => {
-                this.#intentAnswered(intent, written, false);
-                replaced();
-                return true;
-            }, () => { this.#intentAnswered(intent, written, true); });
-        };
-        // The Consumer's judgement, as at a commit (ADR-0034): a Reject writes nothing. Answered later, it is taken
-        // against the rows as they stand then: a source replaced or an order moved meanwhile makes the match another
-        // row's, and the Replace is refused as a Replace All's answer is (ADR-0011); a cell whose row or entry changed
-        // would be written with text made from what it held before, and is refused aloud.
-        const source = this.#source;
-        const sequence = this.#sequence();
-        const opening = this.#openingTextAt(cell);
-        const verdict = this.#verdictOf(resolved, holding.row, text, controller, { edit: undefined, cancelled }, false, answered => {
-            this.#source.publishGathered?.();
-            if (this.#source !== source) this.#refuseFind('sourceChanged');
-            else if (this.#sequence() !== sequence) this.#refuseFind('orderChanged');
-            else if (this.#rowAt(cell.row)?.row !== holding.row || this.#openingTextAt(cell) !== opening) refused(this.#labelOf(replaceCellChangedId));
-            else judged(answered);
-            return true;
-        });
-        if (verdict !== undefined) judged(verdict);
-    }
-
-    /**
-     * Replace All (ADR-0332 §3): one Replace Request, raised under the source's version the positions in it were
-     * read in, which the Consumer performs and answers, now or later. The grid writes nothing: it says the
-     * count, or names the cells the Consumer could not write, and refuses an answer under another version than
-     * the request's, or from a source since replaced, as the order having moved (ADR-0011).
-     */
-    #replaceAll(): void {
-        const popover = this.#popover;
-        const held = this.#findHeld;
-        const replace = this.#options.onReplace;
-        if (popover?.kind !== 'find' || !popover.panel.replaceShown || !this.#canReplace || held.text === '' || replace === undefined
-            || this.#replacing > 0) {
-            return;
-        }
-        this.#source.publishGathered?.();
-        this.#reconcileSelection();
-        // The write moves the Focus nowhere, and no match is current after it (ADR-0332 §4).
-        this.#findCurrent = undefined;
-        this.#dropCurrentHeader();
-        const selection = this.#held.selection;
-        const request: GridReplaceRequest = Object.freeze({
-            ...this.#findPattern(), replacement: held.replaceText,
-            scope: !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined,
-            columns: frozenList(this.#options.columns.map(({ column }) => column.name)),
-            editableColumns: frozenList(this.#options.columns.filter(({ editable }) => editable).map(({ column }) => column.name)),
-            rowEditableColumns: frozenList(this.#options.columns.filter(({ editableOf }) => editableOf !== undefined).map(({ column }) => column.name)),
-            rowSequenceVersion: this.#state.rowSequenceVersion,
-        });
-        const source = this.#source;
-        const answer = this.#asOneStep(() => replace(request));
-        if (!isThenable(answer)) {
-            this.#replaceAnswered(request, answer, source);
-            return;
-        }
-        // Answered later: until then a second Replace All, raised under the same version over rows the first is
-        // still writing, would be performed or not as the answer's timing fell, so the buttons wait for it
-        // (the spine's sixth rule).
-        this.#replacing += 1;
-        // A button that waits disabled drops the keyboard to the page, where no key reaches the panel, Escape
-        // included: a Replace button pressed hands it to the find field meanwhile, and has it back once it can be
-        // pressed again, where nothing has moved it since, so a second Enter presses it again.
-        const doc = this.#root.ownerDocument;
-        const pressed = doc.activeElement;
-        let lentTo: Element | null = null;
-        if (isA(pressed, 'HTMLButtonElement') && popover.element.contains(pressed)) {
-            popover.panel.focusField();
-            lentTo = doc.activeElement;
-        }
-        popover.panel.waitForReplace(true);
-        this.#invalidate();
-        const giveBack = (): void => {
-            if (!this.#destroyed && lentTo !== null && doc.activeElement === lentTo && isA(pressed, 'HTMLButtonElement') && pressed.isConnected
-                && !pressed.disabled) {
-                pressed.focus();
-            }
-        };
-        const answered = (): void => {
-            this.#replacing -= 1;
-            const standing = this.#popover;
-            if (standing?.kind === 'find') standing.panel.waitForReplace(false);
-            // A Framework Adapter's slot draws the buttons a round trip away, and may not yet show them waiting at all:
-            // given back now, the keyboard would be on a button a drawing still owed disables, which drops it to the
-            // page. Where the panel is a slot and a drawing is owed, it is given back once what is owed stands, and the
-            // inputs made meanwhile wait for it, so a key lands where it would had the drawing come at once (spine rule
-            // 6). What is owed is the grid's whole, which may wait on more than the panel: later, never elsewhere.
-            if (lentTo !== null && standing?.kind === 'find' && standing.panel instanceof SlottedFindPanel && this.#settledHolds > 0 && !this.#destroyed) {
-                void this.inOrder(async () => { await this.#slotsDrawn(); giveBack(); });
-            } else {
-                giveBack();
-            }
-            this.#invalidate();
-        };
-        // oxlint-disable-next-line ex-grid/no-catch -- the grid stops waiting on a Replace All the Consumer failed, and rethrows the failure
-        answer.then(result => {
-            answered();
-            if (!this.#destroyed) this.#replaceAnswered(request, result, source);
-        }, (error: unknown) => {
-            answered();
-            // Given up by whoever answers, who says why itself (ADR-0240 section 11).
-            if (isA(error, 'DOMException') && error.name === 'AbortError') return;
-            throw error;
-        });
-    }
-
-    // A Replace All's answer (ADR-0332 §3).
-    #replaceAnswered(request: GridReplaceRequest, result: GridReplaceResult, source: GridSource<Row>): void {
-        // The source puts out what the write gathered before the next gesture (D5).
-        this.#source.publishGathered?.();
-        if (!isReplaceResult(result)) {
-            throw new TypeError('onReplace answered something other than a Replace result: it answers replacedCells(count, version) '
-                + 'or refusedCells(cells, version), as GridSource.from\'s replace does (ADR-0332).');
-        }
-        if (result.rowSequenceVersion !== request.rowSequenceVersion || source !== this.#source) {
-            this.#refuseFind('orderChanged');
-            return;
-        }
-        if (result.kind === 'refused') {
-            this.#refuseReplace(result.cells.map(cell => {
-                const index = request.columns.indexOf(cell.column);
-                if (index < 0 || !Number.isInteger(cell.row) || cell.row < 0 || cell.row >= this.#totalRows) {
-                    throw new RangeError(`The Replace answer names row ${cell.row}, column '${cell.column}', outside the request: it asked `
-                        + `about the columns [${request.columns.join(', ')}] of a result of ${this.#totalRows} rows (ADR-0332).`);
-                }
-                const now = index < this.#options.columns.length ? itemAt(this.#options.columns, index) : undefined;
-                return {
-                    rowNumber: this.#rowNumberOf(cell.row), column: now?.column.name === cell.column ? headerOf(now) : cell.column, reason: cell.message,
-                    // Refused with no words in a column that asks the row: it is the cell that takes no write (ADR-0520).
-                    byRow: cell.message === undefined && request.rowEditableColumns?.includes(cell.column) === true,
-                };
-            }));
-            return;
-        }
-        if (result.count === 0) {
-            this.#refuseFind('notFound');
-            return;
-        }
-        this.#askSummaryAgain();
-        // Its writes may move what matches: a list read before them goes (ADR-0470 §6).
-        this.#dropFindAll();
-        this.#setFindOutcome({ kind: 'replaced', count: result.count });
-    }
-
-    // A Replace that wrote nothing (ADR-0332 §2): the panel names the cells and why, and the Consumer is told.
-    #refuseReplace(cells: readonly FindPanelRefusedCell[]): void {
-        this.#setFindOutcome({ kind: 'replaceRefused', cells });
-        this.#options.onRefused?.({ kind: 'find', reason: 'replaceRefused' });
-    }
-
-    // ---- Find All (ADR-0470) -----------------------------------------------------------------------------------
-
-    // Whether Find All can be asked (ADR-0470 §1): the source lists every match beside finding the next.
-    get #canFindAll(): boolean {
-        return this.#source.find !== undefined && this.#source.findAll !== undefined;
-    }
-
-    /**
-     * Find All (ADR-0470): the list of every match, asked of the source a page at a time under the version its
-     * positions are read in, with the headers the grid searches itself listed first (ADR-0333). Its first page is an
-     * answer out, as a step's is: the inputs made meanwhile wait for it, and an Escape cancels it (ADR-0451 section 3).
-     * The Focus does not move: the list is the whole set, and a line chosen from it moves the Focus there.
-     */
-    #findAllStart(): void {
-        if (this.#stepInTurn(() => { this.#findAllStart(); })) return;
-        const popover = this.#popover;
-        const source = this.#source;
-        if (popover?.kind !== 'find' || this.#findHeld.text === '' || !this.#canFindAll) return;
-        this.#dropFindAll();
-        this.#reconcileSelection();
-        const selection = this.#held.selection;
-        const scope = !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined;
-        const pattern = this.#findPattern();
-        // A Selection as the scope searches no header, as a step's does (ADR-0333 §3).
-        const headers = scope === undefined ? this.#findHeaders() : [];
-        const request: Omit<GridFindAllRequest, 'start' | 'count'> = Object.freeze({
-            ...pattern, scope, columns: frozenList(this.#options.columns.map(({ column }) => column.name)),
-            rowSequenceVersion: this.#state.rowSequenceVersion,
-        });
-        const list: FindAllHeld<Row> = {
-            source, sequence: this.#sequence(), request, columnCount: request.columns.length,
-            headers: matchingHeaders(headers, pattern).map(index => itemAt(headers, index)),
-            rowTotal: undefined, pages: new Map(), asking: new Map(), active: undefined, activeFor: undefined, view: undefined, gone: undefined,
-            part: undefined, own: undefined,
-        };
-        this.#showFindAll(popover.panel, list);
-        this.#askFindAllPage(list, 0, 'first');
-    }
-
-    /**
-     * Find All with a list the find panel slot's contents hold themselves (ADR-0470 §7), as ExSheet's over its
-     * Workbook: asked in its turn, drawn as the grid's own list is, its count and lines the contents', a choice taken in
-     * its turn and handed back to them. It goes when the text or an option changes or the panel closes, never with the
-     * order: what the contents list is theirs to drop.
-     */
-    #findAllOwn(made: () => GridFindAllList): void {
-        if (this.#stepInTurn(() => { this.#findAllOwn(made); })) return;
-        const popover = this.#popover;
-        if (popover?.kind !== 'find' || this.#findHeld.text === '') return;
-        this.#dropFindAll();
-        const listed: unknown = made();
-        if (!isFindAllList(listed)) throw new TypeError('listFindAll\'s function answers a list: { count, line, choose } (ADR-0470 §7).');
-        if (!Number.isInteger(listed.count) || listed.count < 0) {
-            throw new RangeError(`listFindAll's list holds ${String(listed.count)} lines: a count is a whole number from 0 (ADR-0470 §7).`);
-        }
-        const request: Omit<GridFindAllRequest, 'start' | 'count'> = Object.freeze({
-            ...this.#findPattern(), columns: frozenList(this.#options.columns.map(({ column }) => column.name)),
-            rowSequenceVersion: this.#state.rowSequenceVersion,
-        });
-        const list: FindAllHeld<Row> = {
-            source: this.#source, sequence: this.#sequence(), request, columnCount: request.columns.length, headers: [],
-            rowTotal: listed.count, pages: new Map(), asking: new Map(), active: undefined, activeFor: undefined, view: undefined, gone: undefined,
-            part: undefined, own: listed,
-        };
-        this.#showFindAll(popover.panel, list);
-        this.#invalidate();
-    }
-
-    // The list's part, made and placed under the panel's contents.
-    #showFindAll(panel: FindPlace, list: FindAllHeld<Row>): void {
-        this.#findAll = list;
-        const part = new FindAllList(this.#root.ownerDocument, {
-            count: () => this.#findAllCount(list),
-            line: index => this.#findAllLine(list, index),
-            active: () => list.active,
-            inView: (first, last) => { this.#findAllInView(list, first, last); },
-            choose: index => { this.#findAllChoose(list, index); },
-            answered: this.#answer,
-            label: this.#labelOf(findPanelLabelIds.findAllList),
-        }, this.#options.metrics.rowHeightPx);
-        list.part = part;
-        panel.showFindAll(part.element);
-        this.#sayFindAll(list);
-    }
-
-    // The lines the list holds: the headers matched and every row's match, none once it has gone, or `undefined`
-    // while the first page is out.
-    #findAllCount(list: FindAllHeld<Row>): number | undefined {
-        if (list.gone !== undefined) return 0;
-        if (list.own !== undefined) return list.own.count;
-        return list.rowTotal === undefined ? undefined : list.headers.length + list.rowTotal;
-    }
-
-    // Line `index` in the grid's words (ADR-0470 §3), or `undefined` while its page is not read.
-    #findAllLine(list: FindAllHeld<Row>, index: number): GridFindAllLine | undefined {
-        if (list.own !== undefined) {
-            const line: unknown = list.own.line(index);
-            if (!isFindAllLine(line)) throw new TypeError(`listFindAll's list answered line ${String(index)} as something other than { where, text } (ADR-0470 §7).`);
-            return line;
-        }
-        const header = list.headers[index];
-        if (header !== undefined) {
-            return { where: filledWords(this.#labelOf(findPanelLabelIds.findAllInHeader), { column: header.text }), text: header.text };
-        }
-        const match = this.#findAllMatchAt(list, index - list.headers.length);
-        if (match === undefined) return undefined;
-        const resolved = this.#options.columns.find(({ column }) => column.name === match.column);
-        const column = resolved === undefined ? match.column : headerOf(resolved);
-        const where = match.rowLabel === undefined
-            ? filledWords(this.#labelOf(findPanelLabelIds.findAllInRow), { row: this.#rowNumbered(match.row), column })
-            : filledWords(this.#labelOf(findPanelLabelIds.findAllInLabelledRow), { row: match.rowLabel, column });
-        return { where, text: match.text };
-    }
-
-    // The row match at `at` among the rows' matches, where its page has been read.
-    #findAllMatchAt(list: FindAllHeld<Row>, at: number): GridFindAllMatch | undefined {
-        if (at < 0) return undefined;
-        return list.pages.get(Math.floor(at / findAllPageSize))?.[at % findAllPageSize];
-    }
-
-    // What the count line says (ADR-0470 §3, §5).
-    #sayFindAll(list: FindAllHeld<Row>): void {
-        const count = this.#findAllCount(list);
-        const text = list.gone !== undefined ? this.#labelOf(list.gone === 'orderChanged' ? findPanelLabelIds.orderChanged : findPanelLabelIds.sourceChanged)
-            : count === undefined ? ''
-                : count === 0 ? this.#labelOf(findPanelLabelIds.findAllNone)
-                    : count === 1 ? this.#labelOf(findPanelLabelIds.findAllFoundOne)
-                        : filledWords(this.#labelOf(findPanelLabelIds.findAllFound), { count: String(count) });
-        list.part?.say(text);
-    }
-
-    // The list's lines from `first` to `last` are in view: their pages are asked, and the next one ahead, one at a time
-    // (ADR-0470 §2): a page asked while another is out waits for it.
-    #findAllInView(list: FindAllHeld<Row>, first: number, last: number): void {
-        list.view = { first, last };
-        if (this.#findAll !== list || list.own !== undefined || list.gone !== undefined || list.rowTotal === undefined || list.asking.size > 0) return;
-        const rows = list.rowTotal;
-        const from = Math.max(0, first - list.headers.length);
-        const to = Math.min(rows - 1, last - list.headers.length + findAllVisibleLines);
-        for (let page = Math.floor(from / findAllPageSize); page <= Math.floor(to / findAllPageSize); page++) {
-            if (!list.pages.has(page)) {
-                this.#askFindAllPage(list, page, undefined);
-                return;
-            }
-        }
-    }
-
-    /**
-     * One page of the list asked of the source. The first, and one a choice waits on, is an answer out in the Input
-     * Order (ADR-0451 section 3): the inputs made meanwhile wait for it, and an Escape cancels it. `then` runs once it
-     * has landed, before those inputs.
-     */
-    #askFindAllPage(list: FindAllHeld<Row>, page: number, pended: 'first' | 'choice' | undefined, then?: () => void): void {
-        const { source } = list;
-        const controller = new AbortController();
-        list.asking.set(page, controller);
-        const request: GridFindAllRequest = Object.freeze({ ...list.request, start: page * findAllPageSize, count: findAllPageSize });
-        if (pended !== undefined) this.#invalidate();
-        const asked = Promise.resolve().then(() => {
-            if (source.findAll === undefined) throw new Error('Internal: a Find All page asked of a source that lists nothing.');
-            return source.findAll(request, controller.signal);
-        });
-        // The next page in view is asked once this one is in, while the list stands.
-        const next = (): void => {
-            const { view } = list;
-            if (this.#findAll === list && list.gone === undefined && view !== undefined) this.#findAllInView(list, view.first, view.last);
-        };
-        // oxlint-disable-next-line ex-grid/no-catch -- a page given up by whoever answers lists nothing and says nothing; any other failure is rethrown
-        const landed = asked.then(answer => {
-            if (this.#destroyed || list.asking.get(page) !== controller) return;
-            list.asking.delete(page);
-            if (pended !== undefined) this.#invalidate();
-            if (this.#findAll === list && list.gone === undefined) this.#findAllAnswered(list, page, request, answer);
-            then?.();
-            next();
-        }, (error: unknown) => {
-            if (this.#destroyed || list.asking.get(page) !== controller) return;
-            list.asking.delete(page);
-            if (pended !== undefined) this.#invalidate();
-            // Given up by whoever answers, who says why itself: the list claims nothing about cells nobody read.
-            if (isA(error, 'DOMException') && error.name === 'AbortError') {
-                if (pended === 'first' && this.#findAll === list) this.#dropFindAll();
-                else next();
-                return;
-            }
-            throw error;
-        });
-        if (pended === undefined) return;
-        // Cancelled by an Escape: no list is shown for a first page, and a choice waiting on its page moves nothing.
-        this.#pendStep(landed, controller, () => {
-            if (list.asking.get(page) !== controller) return;
-            list.asking.delete(page);
-            if (pended === 'first' && this.#findAll === list) this.#dropFindAll();
-            this.#invalidate();
-        });
-    }
-
-    // A page's answer, judged against what it was asked under (ADR-0470 §2).
-    #findAllAnswered(list: FindAllHeld<Row>, page: number, request: GridFindAllRequest, answer: GridFindAllPage): void {
-        // The shape first: a Consumer's defect is the same defect whether or not the rows moved meanwhile.
-        const given: unknown = answer;
-        if (typeof given !== 'object' || given === null || !Array.isArray((given as { readonly matches?: unknown }).matches)
-            || typeof (given as { readonly total?: unknown }).total !== 'number'
-            || typeof (given as { readonly rowSequenceVersion?: unknown }).rowSequenceVersion !== 'number') {
-            throw new TypeError('The source\'s findAll answered something other than a Find All page: { total, matches, rowSequenceVersion }, '
-                + 'as findAllPage makes one (ADR-0470).');
-        }
-        if (list.source !== this.#source) {
-            this.#findAllGone(list, 'sourceChanged');
-            return;
-        }
-        if (answer.rowSequenceVersion !== request.rowSequenceVersion || list.sequence !== this.#sequence()) {
-            this.#findAllGone(list, 'orderChanged');
-            return;
-        }
-        const { total, matches } = answer;
-        if (!Number.isInteger(total) || total < 0) throw new RangeError(`The Find All answer counts ${total} matches: a count is a whole number from 0 (ADR-0470).`);
-        // The count moved between two pages of one list: the matches changed under it, and its lines no longer agree.
-        if (list.rowTotal !== undefined && total !== list.rowTotal) {
-            this.#findAllGone(list, 'orderChanged');
-            return;
-        }
-        const owed = Math.max(0, Math.min(request.count, total - request.start));
-        if (matches.length !== owed) {
-            throw new RangeError(`The Find All answer holds ${matches.length} matches for the entries ${request.start} on of a list of ${total}: `
-                + `it owes ${owed} (ADR-0470 §2).`);
-        }
-        let before = -1;
-        for (const match of matches) {
-            const column = request.columns.indexOf(match.column);
-            const ordinal = match.row * list.columnCount + column;
-            if (column < 0 || !Number.isInteger(match.row) || match.row < 0 || match.row >= this.#totalRows || typeof match.text !== 'string'
-                || (match.rowLabel !== undefined && typeof match.rowLabel !== 'string')
-                || (request.scope !== undefined && !inScope(request.scope, match.row, column)) || ordinal <= before) {
-                throw new RangeError(`The Find All answer names row ${match.row}, column '${match.column}', outside the request or out of its order: `
-                    + `it asked about the columns [${request.columns.join(', ')}] of a result of ${this.#totalRows} rows, by rows (ADR-0470 §2).`);
-            }
-            before = ordinal;
-        }
-        list.rowTotal = total;
-        list.pages.set(page, matches);
-        this.#sayFindAll(list);
-        list.part?.refresh();
-    }
-
-    /**
-     * A line chosen from the list (ADR-0470 §4): the Focus moves to its cell and reveals it, as a step that found it
-     * does, or a header becomes the current match. Taken in its turn, against what the list was read under: under
-     * another version or source, the list goes and says so, and nothing moves. A line whose page is not yet read, as
-     * End's in a long list, waits for its page as an answer out, and is chosen once it is in.
-     */
-    #findAllChoose(list: FindAllHeld<Row>, index: number): void {
-        if (this.#stepInTurn(() => { this.#findAllChoose(list, index); })) return;
-        this.#findAllChooseNow(list, index, true);
-    }
-
-    #findAllChooseNow(list: FindAllHeld<Row>, index: number, mayAsk: boolean): void {
-        if (this.#findAll !== list || list.gone !== undefined) return;
-        if (list.own !== undefined) {
-            if (index < 0 || index >= list.own.count) return;
-            const moved: unknown = list.own.choose(index);
-            if (typeof moved !== 'boolean') throw new TypeError(`listFindAll's choose answers whether it moved, not ${typeof moved} (ADR-0470 §7).`);
-            // The contents may have taken the list away as they chose.
-            if (moved && this.#findAll === list) {
-                list.active = index;
-                list.activeFor = this.#findCurrent ?? this.#findCurrentHeader;
-            }
-            if (this.#findAll === list) list.part?.refresh();
-            this.#invalidate();
-            return;
-        }
-        if (list.source !== this.#source) {
-            this.#findAllGone(list, 'sourceChanged');
-            return;
-        }
-        if (list.sequence !== this.#sequence()) {
-            this.#findAllGone(list, 'orderChanged');
-            return;
-        }
-        const header = list.headers[index];
-        const match = header === undefined ? this.#findAllMatchAt(list, index - list.headers.length) : undefined;
-        if (header === undefined && match === undefined) {
-            const count = this.#findAllCount(list);
-            if (!mayAsk || count === undefined || index < list.headers.length || index >= count) return;
-            // The page is asked alone: a read-ahead still out is called off, and asked again once this one is in.
-            for (const controller of list.asking.values()) controller.abort();
-            list.asking.clear();
-            this.#askFindAllPage(list, Math.floor((index - list.headers.length) / findAllPageSize), 'choice', () => { this.#findAllChooseNow(list, index, false); });
-            return;
-        }
-        this.#findStepping?.abort();
-        this.#findStepping = undefined;
-        this.#reconcileSelection();
-        if (header !== undefined) {
-            const now = this.#findHeaders().find(({ id }) => id === header.id);
-            if (now === undefined) {
-                this.#findAllGone(list, 'orderChanged');
-                return;
-            }
-            list.active = index;
-            this.#landOnHeader(now);
-            list.activeFor = this.#findCurrentHeader;
-        } else if (match !== undefined) {
-            const column = this.#options.columns.findIndex(({ column: declared }) => declared.name === match.column);
-            if (column < 0) {
-                this.#findAllGone(list, 'orderChanged');
-                return;
-            }
-            list.active = index;
-            const found = cellPosition(match.row, column);
-            this.#findCurrent = { cell: found, version: this.#sequence() };
-            list.activeFor = this.#findCurrent;
-            this.#findCurrentHeader = undefined;
-            this.#setFindOutcome({ kind: 'found' });
-            // Within a selected scope the Selection stands and the Focus moves inside it, as a step's does.
-            const held = this.#held.selection;
-            this.#apply(list.request.scope !== undefined && !held.isOneCell && held.contains(found) ? held.focusOn(found, this.#extent) : held.click(found, this.#extent));
-            this.#revealOwed = { target: found, extending: undefined, rowStart: false, stepRows: 0 };
-            this.#revealHeaderOwed = undefined;
-            this.#followArmed = { focus: found, target: found };
-        }
-        list.part?.refresh();
-        this.#invalidate();
-    }
-
-    // In each pass: the list's current line follows the current match, which a step, a Replace or a placed match may
-    // have moved since the line was chosen (ADR-0470 §4): the line of the new one where its page is read, else none.
-    // A list of the Chrome's own keeps the line it chose: what its contents' current match is, the contents know.
-    #findAllFollowCurrent(): void {
-        const list = this.#findAll;
-        if (list === undefined || list.own !== undefined || list.gone !== undefined) return;
-        const current = this.#findCurrent ?? this.#findCurrentHeader;
-        if (current === list.activeFor) return;
-        list.activeFor = current;
-        list.active = this.#findAllLineOf(list);
-        list.part?.refresh();
-    }
-
-    // The line the current match stands on among what the list has read, or none.
-    #findAllLineOf(list: FindAllHeld<Row>): number | undefined {
-        const header = this.#findCurrentHeader;
-        if (header !== undefined) {
-            const at = list.headers.findIndex(({ id }) => id === header.id);
-            return at < 0 ? undefined : at;
-        }
-        const current = this.#findCurrent;
-        if (current === undefined || current.version !== list.sequence) return undefined;
-        const column = this.#options.columns[current.cell.column]?.column.name;
-        for (const [page, matches] of list.pages) {
-            const at = matches.findIndex(match => match.row === current.cell.row && match.column === column);
-            if (at >= 0) return list.headers.length + (page * findAllPageSize) + at;
-        }
-        return undefined;
-    }
-
-    // The list read under another order or from another source (ADR-0470 §5): its lines go, the count line says why,
-    // and nothing is asked again.
-    #findAllGone(list: FindAllHeld<Row>, reason: 'orderChanged' | 'sourceChanged'): void {
-        if (list.gone !== undefined) return;
-        list.gone = reason;
-        for (const controller of list.asking.values()) controller.abort();
-        list.asking.clear();
-        list.pages.clear();
-        list.active = undefined;
-        this.#sayFindAll(list);
-        list.part?.refresh();
-    }
-
-    // The list taken away (ADR-0470 §5): a new Find All, a new search, the panel closed, a Replace All.
-    #dropFindAll(): void {
-        const list = this.#findAll;
-        if (list === undefined) return;
-        this.#findAll = undefined;
-        for (const controller of list.asking.values()) controller.abort();
-        list.asking.clear();
-        const popover = this.#popover;
-        if (popover?.kind === 'find') popover.panel.showFindAll(undefined);
-        else list.part?.element.remove();
-    }
-
-    // In each pass: a list whose order or source has moved since it was read goes (ADR-0470 §5).
-    #forgetFindAllOffSequence(): void {
-        const list = this.#findAll;
-        if (list === undefined || list.own !== undefined || list.gone !== undefined) return;
-        if (list.source !== this.#source) this.#findAllGone(list, 'sourceChanged');
-        else if (list.sequence !== this.#sequence()) this.#findAllGone(list, 'orderChanged');
-    }
-
-    // The search the panel holds changed: a list of another search goes, so it never lists what the field no longer asks.
-    #findAllHeldChanged(): void {
-        const list = this.#findAll;
-        if (list === undefined) return;
-        const { text, matchCase, wholeCell } = this.#findHeld;
-        if (list.request.text !== text || list.request.matchCase !== matchCase || list.request.wholeCell !== wholeCell) this.#dropFindAll();
     }
 
     // ---- The clipboard (ADR-0005) ------------------------------------------------------------------------
@@ -12686,8 +11415,7 @@ export class GridView<Row> {
         // (ADR-0204's section of 2026-12-12). A Focus wholly in view moves nothing.
         const focus = this.#held.selection.focus;
         if (focus !== undefined) {
-            this.#revealOwed = { target: focus, extending: undefined, rowStart: false, stepRows: 0 };
-            this.#revealHeaderOwed = undefined;
+            this.#reveal(focus);
         }
         // A Selection the reconcile just dropped is painted gone while the composition lasts.
         this.#invalidate();
@@ -13907,6 +12635,23 @@ export class GridView<Row> {
         return undefined;
     }
 
+    // The next pass brings a cell into view, in place of what it was to bring there before (ADR-0012); `toEdit` where the
+    // cell is shown to be edited (ADR-0877).
+    #reveal(target: CellPosition, toEdit = false): void {
+        this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0, ...(toEdit ? { toEdit } : {}) };
+    }
+
+    // The next pass brings a run of columns into view across only, the rows left where they are.
+    #revealColumns(first: number, last: number): void {
+        this.#revealOwed = { first, last };
+    }
+
+    // A cell the Focus stands on is brought into view, and the page follows it (ADR-0204).
+    #revealAndFollow(focus: CellPosition, toEdit = false): void {
+        this.#reveal(focus, toEdit);
+        this.#followArmed = { focus, target: focus };
+    }
+
     // Moves the model to where a key's reveal is going, and resolves the slice there, so the pass paints
     // the rows at the offset it then writes (ADR-0012, 2026-09-29). Whether there is an offset to write.
     #stageReveal(): boolean {
@@ -13915,18 +12660,16 @@ export class GridView<Row> {
         if (this.#geometry === undefined) return false;
         const reveal = this.#revealOwed;
         this.#revealOwed = undefined;
-        const across = this.#revealHeaderOwed;
-        this.#revealHeaderOwed = undefined;
+        if (reveal === undefined) return false;
         const columns = this.#styles.geometry;
-        // A header Find found is scrolled into view across only (ADR-0333 §1): its last column, then its first,
-        // so a header wider than the Viewport shows its start. A pinned header is in view already.
-        if (reveal === undefined && across !== undefined) {
+        if ('first' in reveal) {
+            // Its last column, then its first, so a run wider than the Viewport shows its start. A pinned column is in
+            // view already.
             let left = this.#scrollLeftPx;
-            if (across.last < columns.count) left = columns.scrollLeftToReveal(across.last, left);
-            if (across.first < columns.count) left = columns.scrollLeftToReveal(across.first, left);
+            if (reveal.last < columns.count) left = columns.scrollLeftToReveal(reveal.last, left);
+            if (reveal.first < columns.count) left = columns.scrollLeftToReveal(reveal.first, left);
             return this.#revealAt(this.#scrollTopPx, left);
         }
-        if (reveal === undefined) return false;
         const { target } = reveal;
         if (target.row >= this.#totalRows || target.column >= columns.count) return false;
         // While extending, an axis the range spans end to end is not scrolled for (ADR-0052, 2026-09-29).
@@ -14660,11 +13403,7 @@ export class GridView<Row> {
         // against the Layout Ceiling (ADR-0053, ADR-0590).
         this.#write(this.#spacer, 'spacer', 'style',
             `width: ${geometry.totalWidthPx}px; --ex-spacer-height: ${this.#bandHeightPx + scrollHeightPx}px; height: var(--ex-spacer-height)`);
-        // A current match the user has moved off is no longer marked as one (ADR-0332 §4).
-        this.#forgetCurrentMatchOffFocus();
-        this.#forgetFindAllOffSequence();
-        this.#findAllFollowCurrent();
-        if (this.#popover?.kind === 'find') this.#popover.panel.offerFindAll(this.#canFindAll);
+        this.#find.followFocus();
         this.#paintHeader();
         this.#paintFilterRow();
         this.#paintViewport();
@@ -15035,8 +13774,7 @@ export class GridView<Row> {
     readonly #onGoToSelection = (): void => {
         const focus = this.#held.selection.focus;
         if (this.#destroyed || focus === undefined) return;
-        this.#revealOwed = { target: focus, extending: undefined, rowStart: false, stepRows: 0 };
-        this.#revealHeaderOwed = undefined;
+        this.#reveal(focus);
         this.#takeKeyboard();
         this.#invalidate();
     };
@@ -15157,7 +13895,7 @@ export class GridView<Row> {
         if (this.#header.element.parentNode !== this.#spacer) this.#spacer.prepend(this.#header.element);
         this.#header.paint({
             options: this.#options, styles: this.#styles, scrollable: this.#scrollable, sorts: this.#state.sorts, filtered: this.#filteredColumns(),
-            cornerStyle: this.#rowHeadingStyle, selection: this.#held.selection, extent: this.#extent, matches: this.#headerMatchesNow(),
+            cornerStyle: this.#rowHeadingStyle, selection: this.#held.selection, extent: this.#extent, matches: this.#find.headerMatches(),
         });
     }
 
@@ -15244,8 +13982,8 @@ export class GridView<Row> {
         if (visible !== undefined || topRows !== undefined || bottomRows !== undefined) {
             const { window, windowStart } = this.#state;
             const rowKey = this.#source.rowKey;
-            const marks = this.#matchMarksNow();
-            const found = this.#findCurrent;
+            const marks = this.#find.marks();
+            const found = this.#find.currentCell;
             const paint = this.#options.cellPaint;
             const lookup = paint.cellAppearance;
             const scrollableNow = this.#placeholderMode ? undefined : this.#scrollable;
@@ -15310,7 +14048,7 @@ export class GridView<Row> {
                     return;
                 }
                 const scrollable = this.#placeholderMode ? undefined : this.#scrollable;
-                const foundSpan = marks === undefined || found === undefined ? undefined : this.#spanOf(found.cell);
+                const foundSpan = marks === undefined || found === undefined ? undefined : this.#spanOf(found);
                 const current = foundSpan === undefined || index < foundSpan.topRow || index > bottomRow(foundSpan) ? -1 : foundSpan.leftColumn;
                 const appearance = lookup === undefined ? undefined : this.#appearances.at(index, row, rowIn(index - 1), rowIn(index + 1));
                 const merged = mergedRowOf(this.#state.mergedCells, index, scrollable, this.#styles.geometry, placement);
@@ -15570,8 +14308,7 @@ export class GridView<Row> {
         if (this.#rowAt(focus.row) !== undefined) {
             void this.inOrder(() => new Promise<void>(resolve => { this.#rowPanelFocusOwed = { row: focus.row, entered: resolve }; }));
         }
-        this.#revealOwed = { target: focus, extending: undefined, rowStart: false, stepRows: 0 };
-        this.#revealHeaderOwed = undefined;
+        this.#reveal(focus);
         return true;
     }
 
@@ -15615,7 +14352,7 @@ export class GridView<Row> {
         }
         this.#interactive = undefined;
         const target = this.#held.selection.focus;
-        if (target !== undefined) this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0 };
+        if (target !== undefined) this.#reveal(target);
         this.#takeKeyboard();
     }
 

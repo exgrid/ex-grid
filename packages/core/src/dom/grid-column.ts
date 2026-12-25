@@ -550,3 +550,8 @@ function specOf<Row>(column: GridColumn<Row>): ColumnWidthSpec {
     }
     return spec;
 }
+
+/** A column as the find panel names it: its header, or its name where the header is blank (ADR-0332 §2). */
+export function headerOf<Row>(column: ResolvedColumn<Row>): string {
+    return column.header.trim() === '' ? column.column.name : column.header;
+}

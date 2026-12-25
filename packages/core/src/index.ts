@@ -10,7 +10,7 @@ export type { GridSelection } from './selection/selection';
 export { createGrid } from './dom/create-grid';
 export type { GridHandle } from './dom/create-grid';
 export type { GridPopoverContext, GridPopoverPlace } from './dom/consumer-popover';
-export type { GridTurn } from './dom/grid-view';
+export type { GridTurn } from './dom/pending-commit';
 export type { FontProblem, GridDeclaredKeyPress, GridHeaderGroup, GridOptions, GridViewRead, ViewPlace, ViewportSize } from './dom/grid-options';
 export { gridInputRoot, joinInputRoot } from './dom/grid-view';
 export type { HeaderGroupToggle, HiddenMark } from './columns/header-groups';

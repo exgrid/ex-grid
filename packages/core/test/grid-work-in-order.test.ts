@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { EditVerdict } from '../src/cells/edit-intent';
 import type { GridSelection } from '../src/selection/selection';
-import type { GridTurn, GridView } from '../src/dom/grid-view';
+import type { GridView } from '../src/dom/grid-view';
+import type { GridTurn } from '../src/dom/pending-commit';
 import { mount, painted, q, trades, unmountAll, type Trade } from './grid-harness';
 
 afterEach(unmountAll);
