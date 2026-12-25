@@ -1,0 +1,8 @@
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<ExSheet @bind-Document="_document" ViewportHeight="480" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private SheetDocument _document = ContactEntries.Document();
+}

@@ -1,0 +1,29 @@
+{
+  "area": "splitting",
+  "about": "TEXTSPLIT (ADR-0842): Microsoft's examples and the edges.",
+  "cases": [
+    {"id": "SPLITTING-001", "source": "documented", "description": "A name split at its spaces", "cells": {"ZZ1000": "=TEXTJOIN(\"|\",FALSE,TEXTSPLIT(\"Dakota Lennon Sanchez\",\" \"))"}, "check": "ZZ1000", "expect": {"value2": "Dakota|Lennon|Sanchez"}},
+    {"id": "SPLITTING-002", "source": "documented", "description": "Microsoft's example: rows and columns", "cells": {"ZZ1000": "=INDEX(TEXTSPLIT(\"1,2,3;4,5,6\",\",\",\";\"),2,3)"}, "check": "ZZ1000", "expect": {"value2": "6"}},
+    {"id": "SPLITTING-003", "source": "documented", "description": "Microsoft's example", "cells": {"ZZ1000": "=TEXTJOIN(\"|\",FALSE,TEXTSPLIT(\"1,2,3;4,5,6\",\",\",\";\"))"}, "check": "ZZ1000", "expect": {"value2": "1|2|3|4|5|6"}},
+    {"id": "SPLITTING-004", "source": "documented", "description": "Microsoft's example", "cells": {"A2": "Do. Or do not. There is no try. -Anonymous", "E1": ".", "E2": "-", "ZZ1000": "=TEXTJOIN(\"|\",FALSE,TEXTSPLIT(A2,\".\"))"}, "check": "ZZ1000", "expect": {"value2": "Do| Or do not| There is no try| -Anonymous"}},
+    {"id": "SPLITTING-005", "source": "documented", "description": "Microsoft's example, its delimiters in cells", "cells": {"A2": "Do. Or do not. There is no try. -Anonymous", "E1": ".", "E2": "-", "ZZ1000": "=TEXTJOIN(\"|\",FALSE,TEXTSPLIT(A2,E1:E2))"}, "check": "ZZ1000", "expect": {"value2": "Do| Or do not| There is no try| |Anonymous"}},
+    {"id": "SPLITTING-006", "source": "documented", "description": "Microsoft's example", "cells": {"A2": "Do. Or do not. There is no try. -Anonymous", "E1": ".", "E2": "-", "ZZ1000": "=ROWS(TEXTSPLIT(A2,,\".\"))"}, "check": "ZZ1000", "expect": {"value2": 4}},
+    {"id": "SPLITTING-007", "source": "documented", "description": "Microsoft's example, its delimiters in cells", "cells": {"A2": "Do. Or do not. There is no try. -Anonymous", "E1": ".", "E2": "-", "ZZ1000": "=ROWS(TEXTSPLIT(A2,,E1:E2))"}, "check": "ZZ1000", "expect": {"value2": 5}},
+    {"id": "SPLITTING-008", "source": "documented", "description": "Microsoft's example, its delimiters in cells", "cells": {"A2": "Do. Or do not. There is no try. -Anonymous", "E1": ".", "E2": "-", "ZZ1000": "=ROWS(TEXTSPLIT(A2,,E1:E2,TRUE))"}, "check": "ZZ1000", "expect": {"value2": 5}},
+    {"id": "SPLITTING-009", "source": "documented", "description": "Microsoft's example", "cells": {"A2": "Do. Or do not. There is no try. -Anonymous", "E1": ".", "E2": "-", "ZZ1000": "=INDEX(TEXTSPLIT(A2,\" \",\".\",TRUE),1,2)"}, "check": "ZZ1000", "expect": {"value2": "#N/A"}},
+    {"id": "SPLITTING-010", "source": "documented", "description": "pad_with", "cells": {"A2": "Do. Or do not. There is no try. -Anonymous", "E1": ".", "E2": "-", "ZZ1000": "=INDEX(TEXTSPLIT(A2,\" \",\".\",TRUE,,\"-\"),1,2)"}, "check": "ZZ1000", "expect": {"value2": "-"}},
+    {"id": "SPLITTING-011", "source": "documented", "description": "Microsoft's example", "cells": {"A2": "Do. Or do not. There is no try. -Anonymous", "E1": ".", "E2": "-", "ZZ1000": "=INDEX(TEXTSPLIT(A2,\" \",\".\",TRUE),3,4)"}, "check": "ZZ1000", "expect": {"value2": "try"}},
+    {"id": "SPLITTING-012", "source": "uncertain", "description": "No delimiter in the text", "cells": {"ZZ1000": "=TEXTSPLIT(\"apple orange\",\".\")"}, "check": "ZZ1000", "expect": {"value2": "apple orange"}},
+    {"id": "SPLITTING-013", "source": "uncertain", "description": "Two delimiters together leave an empty text", "cells": {"ZZ1000": "=TEXTJOIN(\"|\",FALSE,TEXTSPLIT(\"Red,,Green\",\",\"))"}, "check": "ZZ1000", "expect": {"value2": "Red||Green"}},
+    {"id": "SPLITTING-014", "source": "uncertain", "description": "Left out with ignore_empty", "cells": {"ZZ1000": "=TEXTJOIN(\"|\",FALSE,TEXTSPLIT(\"Red,,Green\",\",\",,TRUE))"}, "check": "ZZ1000", "expect": {"value2": "Red|Green"}},
+    {"id": "SPLITTING-015", "source": "uncertain", "description": "Without regard to case", "cells": {"ZZ1000": "=TEXTJOIN(\"|\",FALSE,TEXTSPLIT(\"1 x 2 X 3\",\" x \",,,1))"}, "check": "ZZ1000", "expect": {"value2": "1|2|3"}},
+    {"id": "SPLITTING-016", "source": "uncertain", "description": "A delimiter at the end leaves an empty text", "cells": {"ZZ1000": "=TEXTJOIN(\"|\",FALSE,TEXTSPLIT(\"a,b,\",\",\"))"}, "check": "ZZ1000", "expect": {"value2": "a|b|"}},
+    {"id": "SPLITTING-017", "source": "uncertain", "description": "The answers are texts", "cells": {"ZZ1000": "=ISTEXT(INDEX(TEXTSPLIT(\"1,2\",\",\"),1))"}, "check": "ZZ1000", "expect": {"value2": true}},
+    {"id": "SPLITTING-018", "source": "uncertain", "description": "The delimiter found from the start", "cells": {"ZZ1000": "=TEXTJOIN(\"|\",FALSE,TEXTSPLIT(\"a---b\",\"--\"))"}, "check": "ZZ1000", "expect": {"value2": "a|-b"}},
+    {"id": "SPLITTING-019", "source": "uncertain", "description": "An empty delimiter", "cells": {"ZZ1000": "=TEXTSPLIT(\"abc\",\"\")"}, "check": "ZZ1000", "expect": {"value2": "#VALUE!"}},
+    {"id": "SPLITTING-020", "source": "uncertain", "description": "An empty text", "cells": {"ZZ1000": "=TEXTSPLIT(\"\",\",\")"}, "check": "ZZ1000", "expect": {"value2": "#VALUE!"}},
+    {"id": "SPLITTING-021", "source": "uncertain", "description": "One delimiter for rows and for columns", "cells": {"ZZ1000": "=TEXTSPLIT(\"a,b\",\",\",\",\")"}, "check": "ZZ1000", "expect": {"value2": "#VALUE!"}},
+    {"id": "SPLITTING-022", "source": "uncertain", "description": "A row of which nothing is left", "cells": {"ZZ1000": "=TEXTSPLIT(\"a.,.b\",\",\",\".\",TRUE)"}, "check": "ZZ1000", "expect": {"value2": "#VALUE!"}},
+    {"id": "SPLITTING-023", "source": "uncertain", "description": "No delimiter given", "cells": {"ZZ1000": "=TEXTSPLIT(\"abc\",)"}, "check": "ZZ1000", "expect": {"value2": "#VALUE!"}}
+  ]
+}

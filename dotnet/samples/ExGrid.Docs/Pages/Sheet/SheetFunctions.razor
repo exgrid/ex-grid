@@ -83,6 +83,13 @@
             other, and the functions that follow take what it gives: <code>CHOOSECOLS</code> the columns,
             <code>TAKE</code> the last rows. A result that needs more cells spills into them.
         </DocsExample>
+        <DocsExample Title="Texts taken apart" Builtin="typeof(SplittingTexts)" Mud="typeof(SplittingTextsMud)" Files="@(["Examples/Sheet/ContactEntries.cs"])">
+            Change an entry. <code>TEXTSPLIT</code> cuts it at each delimiter, <code>TEXTBEFORE</code> and
+            <code>TEXTAFTER</code> keep one side, and <code>REGEXEXTRACT</code> finds the phone number by its shape.
+            The patterns are PCRE2's, as Excel's are. One that ExSheet does not read, and an accented letter under
+            <code>\w</code>, whose answer depends on a setting Excel does not publish, are refused with
+            <code>#VALUE!</code>.
+        </DocsExample>
     </DocsSection>
 
     @if (FunctionCatalogue.Pending.Count > 0)

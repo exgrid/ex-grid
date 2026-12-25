@@ -574,6 +574,13 @@ internal static partial class FunctionLibrary
         new("TRIMRANGE", 1, 3, "range, [trim_rows], [trim_cols]", "Returns a range without the blank rows and columns at its edges.", TrimRange) { ReturnsReference = true, ThreeD = Unasked },
         new("RANDARRAY", 0, 5, "[rows], [columns], [min], [max], [integer]", "Returns an array of random numbers.", RandArray) { ThreeD = Unasked },
         new("PERCENTOF", 2, 2, "data_subset, data_all", "Returns the sum of a subset as a part of the sum of all the data.", PercentOf) { ThreeD = Unasked },
+        // ADR-0842: texts taken apart.
+        new("TEXTSPLIT", 2, 6, "text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with]", "Splits a text into columns and rows by delimiters.", TextSplit) { ThreeD = Unasked },
+        new("TEXTBEFORE", 2, 6, "text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]", "Returns the text before a delimiter.", TextBefore) { ThreeD = Unasked },
+        new("TEXTAFTER", 2, 6, "text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found]", "Returns the text after a delimiter.", TextAfter) { ThreeD = Unasked },
+        new("REGEXTEST", 2, 3, "text, pattern, [case_sensitivity]", "Tests whether any part of a text matches a regular expression.", RegexTest) { ThreeD = Unasked },
+        new("REGEXEXTRACT", 2, 4, "text, pattern, [return_mode], [case_sensitivity]", "Returns what matches a regular expression in a text.", RegexExtract) { ThreeD = Unasked },
+        new("REGEXREPLACE", 3, 5, "text, pattern, replacement, [occurrence], [case_sensitivity]", "Replaces what matches a regular expression in a text.", RegexReplace) { ThreeD = Unasked },
     ];
 
     // ---- Aggregates: SUM, AVERAGE, MIN, MAX ----------------------------------------------
