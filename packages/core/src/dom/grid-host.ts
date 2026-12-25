@@ -93,14 +93,29 @@ export interface GridHost<Row> {
     readonly header: HeaderBand<Row>;
     /** How tall its cells' part is: the Filter Row stands under it (ADR-0853). */
     readonly headerPx: number;
+    /** How tall the header band is with its Filter Row. */
+    readonly bandHeightPx: number;
     /** The columns' geometry, and what places a cell by it. */
     readonly styles: ColumnStyles;
     /** The Formula Bar's band and its fields (ADR-0051). */
     readonly bar: FormulaBar;
+    /** How tall the bands above the header are together: the Formula Bar's, the Search Box's and the Group Panel's. */
+    readonly barPx: number;
+    /** How tall the Formula Bar's is, or nothing while it is off. */
+    readonly formulaBarPx: number;
+    /** Where a cell's left edge is in the Viewport's readable box: a Pinned Column's stands still, any other's moves
+     * with the scroll. */
+    cellLeftPx(column: number): number;
     /** Where the rows stand, or none before the first pass. */
     readonly geometry: ViewportGeometry | undefined;
     /** How far the grid is scrolled across. */
     readonly scrollLeftPx: number;
+    /** How far it is scrolled down, in the content's own coordinates. */
+    readonly scrollTopPx: number;
+    /** How wide the Viewport shows its content, what a scrollbar takes left out. */
+    readonly visibleWidthPx: number;
+    /** How tall the Viewport shows its content, the header band counted in. */
+    readonly visibleHeightPx: number;
     /** The cell under a pointer on the rows, by arithmetic on its offsets (ADR-0012), or none. */
     cellUnder(event: MouseEvent): CellPosition | undefined;
     /** Where a pointer on the rows is in the content's coordinates, or none. */
@@ -174,10 +189,15 @@ export interface GridHost<Row> {
     afterTyping(edit: OpenEdit<Row>): void;
     /** The References are asked again of the edit's text as it now stands, where it changed (ADR-0057). */
     askReferences(): void;
+    /** Shows or hides the coloured text over the surface the edit is typed in, as its text now stands (ADR-0057). */
+    gateReferenceTexts(): void;
     /** Hands the edit's text and caret to the Consumer for its list and its hint (ADR-0051). */
     requestCompletion(edit: OpenEdit<Row>, listed?: boolean, caret?: number): void;
     /** Takes the list and the hint down, and any answer still on its way with them. */
     closeCompletion(): void;
+    /** Holds the editor open (ADR-0034, ADR-0142): the typing and the keyboard stay in it, and the Consumer's sentence,
+     * where there is one, is shown at it and said. */
+    holdEdit(edit: OpenEdit<Row>, message: string | undefined): void;
     /** The find panel, while it is the popover that stands. */
     readonly findPlace: FindPlace | undefined;
     /** Stands a find panel as the popover, where none stands. */
@@ -220,6 +240,12 @@ export interface GridHost<Row> {
     /** Runs work of the grid's own in its place in the Input Order: at once where nothing is pending, else after the
      * inputs held so far. */
     placeWork(work: () => void | PromiseLike<void>): void;
+    /** Commits the open edit (ADR-0007). True once no edit stands; `retake` is false where no gesture of the user's is
+     * to be taken again as the commit lands. */
+    commitEdit(retake?: boolean, judged?: { readonly verdict: EditVerdict; readonly controller: AbortController }): boolean;
+    /** A commit the user cancelled while its answer was out (ADR-0380 section 3): the editor stays, and the cancel is
+     * said and raised. */
+    commitCancelled(edit: OpenEdit<Row>, column: string): void;
 
     // What a write goes through, whichever gesture makes it.
 

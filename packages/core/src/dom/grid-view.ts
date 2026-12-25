@@ -50,7 +50,7 @@ import { EditHistory, isHistoryInput } from './edit-history';
 import type { GridMetrics, GridHeaderDisplay } from '../grid-metrics';
 import type { CellAppearance, FilledText, CellTextMeasure } from '../cells/cell-appearance';
 import { frozenList } from '../frozen-list';
-import { defined, itemAt, unreachable } from '../must';
+import { defined, itemAt } from '../must';
 import { isThenable } from '../thenable';
 import { editingKeysByMode } from '../keys/editing-keys';
 import {
@@ -153,18 +153,9 @@ import { ConsumerPopoverFrame, type GridPopoverContext, type GridPopoverPlace } 
 import { formulaReads, type ComputedColumnDefinition } from '../columns/computed-columns';
 import { SizeForm } from './size-form';
 import { ComputedColumnForm, type ComputedFormColumn } from './computed-column-form';
-import { columnEditorLabelIds } from '../chrome/column-editor-words';
-import {
-    checkedChoices, choiceNamed, choicesFor, choicesOf, dayOfEntry, entryOfDay, mostChoicesListed, openingEntry, readEntry, steppedText,
-    type EntryContext, type EntryReading,
-} from './column-editor';
-import type { IsoDay } from '../query/dates';
-import { calendarCulture, CalendarBox, dayAllowed, dayByKey, dayWithin } from './day-calendar';
-import { monthAfter, type CalendarMonth } from '../query/iso-days';
+import { openingEntry, readEntry, type EntryContext, type EntryReading } from './column-editor';
 import { isBlank } from '../query/query-engine';
 import { browserDay, periodCondition } from '../chrome/period-condition';
-import { checkedCompletion, CompletionBox, completionKey, completionPlace, type CompletionPlace } from './completion';
-import { acceptCandidate, EditorCompletion, EditorHint } from '../cells/editor-text';
 import { ReferenceOutlines, withinExtent } from './reference-outlines';
 import { OwnStyleSheet, writeStyle, writeAttribute } from './own-styles';
 import { ReferenceHighlights, ReferenceTextLayer, type ColouredStretch } from './reference-text';
@@ -177,7 +168,7 @@ import type { GridHost } from './grid-host';
 import { HeaderBand, headingGapClasses } from './header-band';
 import { FindAndReplace, type MatchMarks } from './find-and-replace';
 import { UserWrites, type UserWrite } from './user-writes';
-import { editorModeLabelIds, type OpenEdit, type EditChoices, type EditCalendar, type EditDialog, type ClientPoint } from './open-edit';
+import { editorModeLabelIds, type OpenEdit, type EditDialog, type ClientPoint } from './open-edit';
 import { OutsidePointing } from './outside-pointing';
 import { RowEdits } from './row-edits';
 import { WriteGate } from './write-gate';
@@ -191,6 +182,7 @@ import { LiveRegion } from './live-region';
 import { EditText } from './edit-text';
 import { Pointing } from './pointing';
 import { ReferenceDrag } from './reference-drag';
+import { EntryHelp } from './entry-help';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -1342,14 +1334,6 @@ export class GridView<Row> {
     #layerInputs: Readonly<Record<string, unknown>> | undefined;
     // The References coloured and outlined (ADR-0057): the colouring, the columns and the key colours.
     readonly #referenceOutlines = new ReferenceOutlines();
-    // Completion (ADR-0051): the answer shown and the candidate chosen in it, the number of the last question asked (an
-    // answer to any other is stale and dropped, DC-18), and the text and caret the core last saw, so a caret the field
-    // reports moved asks again and one that stayed does not. The caret is -1 while not known.
-    #completion: { readonly answer: EditorCompletion; selected: number } | undefined;
-    #completionAsked = 0;
-    #completionSeen: { readonly text: string; readonly caret: number } | undefined;
-    readonly #completionBox: CompletionBox;
-    readonly #calendarBox: CalendarBox;
     // The coloured text (ADR-0057): the grid's highlights and their stylesheet, and the layers beneath the Cell Editor
     // and the Formula Bar's field, made the first time a References function is declared.
     #referenceText: ReferenceTextLayers | undefined;
@@ -1432,8 +1416,8 @@ export class GridView<Row> {
             askSummaryAgain: () => { view.#askSummaryAgain(); },
             afterTyping: edit => { view.#afterTyping(edit); },
             askReferences: () => { view.#askReferences(); },
-            requestCompletion: (edit, listed, caret) => { view.#requestCompletion(edit, listed, caret); },
-            closeCompletion: () => { view.#closeCompletion(); },
+            requestCompletion: (edit, listed, caret) => { view.#help.ask(edit, listed, caret); },
+            closeCompletion: () => { view.#help.close(); },
             get findPlace() { return view.#findPlace; },
             standFindPlace: panel => { view.#standFindPlace(panel); },
             closePopover: giveBack => { view.#closePopover(giveBack); },
@@ -1466,6 +1450,17 @@ export class GridView<Row> {
             intentAnswered: (intent, written, failed) => { view.#gate.answered(intent, written, failed); },
             asOneStep: write => view.#gate.asOneStep(write),
             raiseWrite: (intent, controller, targets, hear, landed) => { view.#gate.raise(intent, controller, targets, hear, landed); },
+            commitCancelled: (edit, column) => { view.#commitCancelled(edit, column); },
+            holdEdit: (edit, message) => { view.#holdEdit(edit, message); },
+            commitEdit: (retake, judged) => view.#commitEdit(retake, judged),
+            gateReferenceTexts: () => { view.#gateReferenceTexts(); },
+            get formulaBarPx() { return view.#formulaBarPx; },
+            get barPx() { return view.#barPx; },
+            get bandHeightPx() { return view.#bandHeightPx; },
+            get visibleHeightPx() { return view.#visibleHeightPx; },
+            cellLeftPx: column => view.#cellLeftPx(column),
+            get scrollTopPx() { return view.#scrollTopPx; },
+            get visibleWidthPx() { return view.#visibleWidthPx; },
         };
     }
 
@@ -1497,6 +1492,8 @@ export class GridView<Row> {
     readonly #point = new Pointing<Row>(this.#host);
     // A Reference dragged by its outline (ADR-0480).
     readonly #referenceDrag = new ReferenceDrag<Row>(this.#host);
+    // What stands under an editor while its text is typed: completion, choices, a calendar (ADR-0051, ADR-0850, ADR-0851).
+    readonly #help: EntryHelp<Row>;
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1593,8 +1590,7 @@ export class GridView<Row> {
         this.#messageSlot = new ShownSlot('cellMessage', element('span', {}));
         this.#loadingSlot = new ShownSlot('loadingIndicator', element('div', { class: 'ex-loading-indicator' }));
         // The completion list and hint, beneath the surface typed in, outside the scroller as the message is (ADR-0051).
-        this.#completionBox = new CompletionBox(doc, this.#ids, (index, answer) => { this.#acceptCandidate(index, answer); });
-        this.#calendarBox = new CalendarBox(doc, this.#ids, day => { this.#chooseDay(day); }, months => { this.#turnCalendar(months); });
+        this.#help = new EntryHelp<Row>(this.#host);
         this.#rowPanels = new RowPanelSlots(doc);
         // The status line sits where the C# core's holds it (ADR-0014, ADR-0043, ADR-0130): after the rows, outside
         // the scroller.
@@ -2126,7 +2122,7 @@ export class GridView<Row> {
         this.#errorCount.destroy();
         this.#errorCountBox.destroy();
         this.#summaryBox.hide();
-        this.#completionBox.hide();
+        this.#help.dispose();
         this.#messageSlot.hide();
         this.#loadingSlot.hide();
         this.#bar.dispose();
@@ -2311,7 +2307,7 @@ export class GridView<Row> {
         if (taken.rowHeadings !== was?.rowHeadings || taken.rowHeadingGaps !== was?.rowHeadingGaps) this.#placeholders = new Map();
         if (taken.summaryFigures !== was?.summaryFigures) this.#summaryChoice = undefined;
         this.#point.review();
-        if (taken.completeEditorText === undefined && was?.completeEditorText !== undefined) this.#closeCompletion();
+        if (taken.completeEditorText === undefined && was?.completeEditorText !== undefined) this.#help.close();
         this.#pointed.bind(taken.pointedAt);
         this.#find.reviewPanel();
         // A Column Panel answers for the columns it was opened on: over others it closes, as a Cancel (ADR-0856).
@@ -4863,180 +4859,6 @@ export class GridView<Row> {
         return reading.kind === 'refused' && text === edit.untypedText ? { kind: 'read', value: undefined } : reading;
     }
 
-    // Asks for the choices of the row an edit opens on (ADR-0850), once: answered later, the list is shown as they come.
-    #askChoices(at: CellPosition, row: Row): EditChoices | undefined {
-        const { editor, column } = itemAt(this.#options.columns, at.column);
-        if (editor?.kind !== 'choice') return undefined;
-        const answer = choicesOf(editor, row, column.name);
-        if (!isThenable(answer)) return { listed: answer, asked: undefined };
-        const choices: EditChoices = {
-            listed: undefined,
-            asked: Promise.resolve(answer).then(later => {
-                choices.listed = checkedChoices(later, column.name);
-                const edit = this.#edit;
-                if (this.#destroyed || edit?.choices !== choices) return;
-                this.#showChoices(edit, this.#editText.of(edit));
-                this.#invalidate();
-            }),
-        };
-        return choices;
-    }
-
-    // Shows the choices `text` narrows the list to, and marks the one a commit would write (ADR-0850): the one the text
-    // names, else the first where nothing else may be written. An empty text marks none, so Enter over it writes a
-    // Blank; and the text the edit opened on narrows nothing, so the list opens whole.
-    #showChoices(edit: OpenEdit<Row>, text: string): void {
-        this.#completionSeen = { text, caret: this.#editText.caret(edit) };
-        this.#completion = undefined;
-        this.#completionAsked += 1;
-        this.#invalidate();
-        const listed = edit.choices?.listed;
-        const editor = itemAt(this.#options.columns, edit.cell.column).editor;
-        if (listed === undefined || editor?.kind !== 'choice') return;
-        const opening = text === edit.untypedText;
-        const found = opening ? listed : choicesFor(listed, text);
-        if (found.length === 0) return;
-        const named = text.trim() === '' ? undefined : choiceNamed(found, text);
-        const at = named !== undefined ? found.indexOf(named) : opening || text.trim() === '' || editor.allowOther === true ? -1 : 0;
-        // The list is a run of the choices found that holds the marked one, never more than it can hold at once.
-        const from = at < mostChoicesListed ? 0 : Math.min(at, found.length - mostChoicesListed);
-        const shown = found.slice(from, from + mostChoicesListed);
-        const hint = shown.length === found.length ? undefined : new EditorHint({
-            text: filledWords(this.#labelOf(columnEditorLabelIds.moreChoices), { shown: String(shown.length), count: String(found.length) }),
-        });
-        const candidates = shown.map(choice => ({ label: choice, insert: choice, start: 0, length: text.length }));
-        this.#completion = { answer: new EditorCompletion(hint === undefined ? { candidates } : { candidates, hint }), selected: at === -1 ? -1 : at - from };
-    }
-
-    // Puts the choice a commit writes into the editor (ADR-0850): the one the list marks, or the one the text names but
-    // for its letters' case. False while the choices are still on their way: the commit is pending, and `again` makes it
-    // once they have come.
-    #settleChoice(edit: OpenEdit<Row>, retake: boolean, again: () => boolean): boolean {
-        const { choices } = edit;
-        if (choices === undefined) return true;
-        const name = itemAt(this.#options.columns, edit.cell.column).column.name;
-        if (choices.listed === undefined) {
-            this.#pend(defined(choices.asked, 'the choices a commit waits for'), {
-                controller: new AbortController(), edit, phase: 'verdict', cancelled: () => { this.#commitCancelled(edit, name); },
-            }, retake, again, () => {
-                // Nothing can judge the text, so it is held with the reason; a new edit asks again (ADR-0850 section 3).
-                if (this.#edit === edit) this.#holdEdit(edit, this.#labelOf(columnEditorLabelIds.choicesNotArrived));
-            });
-            return false;
-        }
-        const shown = this.#completionListOpen() ? this.#completion : undefined;
-        const text = this.#editText.of(edit);
-        const marked = shown === undefined || shown.selected === -1 ? undefined : itemAt(shown.answer.candidates, shown.selected).insert;
-        const editor = itemAt(this.#options.columns, edit.cell.column).editor;
-        const chosen = marked ?? (editor?.kind === 'choice' && editor.allowOther !== true ? choiceNamed(choices.listed, text) : undefined);
-        if (chosen !== undefined && chosen !== text) this.#editText.write(edit, chosen, chosen.length, chosen.length);
-        this.#closeCompletion();
-        return true;
-    }
-
-    // ↑ or ↓ in a number's editor that declares a step (ADR-0850): whether it stepped, or had a step to refuse.
-    #stepNumber(edit: OpenEdit<Row>, up: boolean): boolean {
-        const { editor } = itemAt(this.#options.columns, edit.cell.column);
-        if (editor?.kind !== 'number' || editor.step === undefined) return false;
-        const text = this.#editText.of(edit);
-        const stepped = steppedText(editor, text, up, this.#options.culture);
-        if (stepped !== undefined && stepped !== text) this.#editText.write(edit, stepped, stepped.length, stepped.length);
-        return true;
-    }
-
-    // ---- The calendar under a date's editor (ADR-0851) ------------------------------------------------------
-
-    // A key while a date is edited: Alt+↓ chooses from the calendar, opened again if it was closed, and the arrows and
-    // their kin then move the day, which is written to the field as they go; Escape ends it, giving back the text it
-    // began on. Every other key ends the choosing and is the editor's own. Whether the key was the calendar's.
-    #calendarKey(edit: OpenEdit<Row>, canonical: string): boolean {
-        const { calendar } = edit;
-        const { editor, column } = itemAt(this.#options.columns, edit.cell.column);
-        if (calendar === undefined || editor?.kind !== 'date') return false;
-        const text = this.#editText.of(edit);
-        const context = this.#entryContext(undefined);
-        const read = dayOfEntry(column, text, context);
-        if (canonical === 'Alt+ArrowDown') {
-            calendar.open = true;
-            calendar.month = undefined;
-            calendar.choosing ??= { from: text };
-            this.#writeDay(edit, dayWithin(read ?? calendar.today, editor));
-            return true;
-        }
-        if (canonical === 'Escape' && calendar.open) {
-            const { choosing } = calendar;
-            calendar.open = false;
-            calendar.choosing = undefined;
-            if (choosing !== undefined && choosing.from !== text) this.#editText.write(edit, choosing.from, choosing.from.length, choosing.from.length);
-            this.#invalidate();
-            return true;
-        }
-        const to = calendar.choosing === undefined || read === undefined ? undefined : dayByKey(canonical, read, calendarCulture(this.#options.culture.name).weekStart, editor);
-        if (to === undefined) return false;
-        calendar.month = undefined;
-        this.#writeDay(edit, to);
-        return true;
-    }
-
-    // Writes a day into the editor, the time its text held kept.
-    #writeDay(edit: OpenEdit<Row>, day: IsoDay): void {
-        const { column } = itemAt(this.#options.columns, edit.cell.column);
-        const text = this.#editText.of(edit);
-        const next = entryOfDay(column, text, day, this.#entryContext(undefined));
-        if (next !== text) this.#editText.write(edit, next, next.length, next.length);
-        this.#completionSeen = { text: next, caret: next.length };
-        this.#invalidate();
-    }
-
-    // A day pressed: written, as a press on a choice writes it, the Focus staying on its cell.
-    #chooseDay(day: IsoDay): void {
-        const edit = this.#edit;
-        if (edit?.calendar === undefined || this.#pending !== undefined) return;
-        this.#answered += 1;
-        this.#writeDay(edit, day);
-        this.#commitEdit(false);
-        this.#invalidate();
-    }
-
-    // A press on the calendar's button to another month: what is shown, and nothing of the edit.
-    #turnCalendar(months: number): void {
-        const edit = this.#edit;
-        if (edit?.calendar === undefined) return;
-        const to = monthAfter(this.#calendarMonth(edit, edit.calendar), months);
-        if (to === undefined) return;
-        edit.calendar.month = to;
-        this.#invalidate();
-    }
-
-    #calendarMonth(edit: OpenEdit<Row>, calendar: EditCalendar): CalendarMonth {
-        const { year, month } = calendar.month ?? dayOfEntry(itemAt(this.#options.columns, edit.cell.column).column, this.#editText.of(edit), this.#entryContext(undefined)) ?? calendar.today;
-        return { year, month };
-    }
-
-    // The calendar, where the completion list would stand: the two never do together, a date's editor completing nothing.
-    #paintCalendar(): void {
-        const edit = this.#edit;
-        const box = this.#calendarBox;
-        const { editor, column } = edit === undefined ? { editor: undefined, column: undefined } : itemAt(this.#options.columns, edit.cell.column);
-        const place = edit?.calendar?.open === true ? this.#completionPlaceOf(edit) : undefined;
-        if (edit?.calendar === undefined || editor?.kind !== 'date' || column === undefined || place === undefined) {
-            box.element.remove();
-            return;
-        }
-        const chosen = dayOfEntry(column, this.#editText.of(edit), this.#entryContext(undefined));
-        const { min, max } = editor;
-        box.paint({
-            month: this.#calendarMonth(edit, edit.calendar), chosen: chosen !== undefined && dayAllowed(chosen, editor) ? chosen : undefined, today: edit.calendar.today,
-            bounds: { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) }, culture: calendarCulture(this.#options.culture.name),
-            previousLabel: this.#labelOf(columnEditorLabelIds.previousMonth), nextLabel: this.#labelOf(columnEditorLabelIds.nextMonth),
-        });
-        this.#standUnderEditor(box.element, edit, place);
-        const field = this.#editText.surface(edit);
-        if (field === undefined) return;
-        writeAttribute(field, 'aria-controls', box.gridId);
-        if (edit.calendar.choosing !== undefined && chosen !== undefined) writeAttribute(field, 'aria-activedescendant', box.dayId(chosen));
-    }
-
     // The entry a cell holds where the Consumer declares none: the painted text, or an unformatted number whole
     // (ADR-0006, note of 2026-10-26).
     #entryAt(at: CellPosition): string {
@@ -5226,7 +5048,7 @@ export class GridView<Row> {
             set: this.#rowSet, awayRow: undefined, leftInOrder: true,
             // Opened with the caret at the end of its text, where the editor puts it as it takes the keyboard.
             history: new EditHistory({ text, start: text.length, end: text.length }),
-            choices: this.#askChoices(at, held.row),
+            choices: this.#help.choicesAt(at, held.row),
             calendar: itemAt(this.#options.columns, at.column).editor?.kind === 'date' ? { open: true, month: undefined, choosing: undefined, today: browserDay() } : undefined,
         };
         this.#edit = opened;
@@ -5253,17 +5075,7 @@ export class GridView<Row> {
         this.#invalidate();
         // Its References are asked of the opening text now, where an answer refused is refused (ADR-0057).
         this.#colouring();
-        // A character typed onto the cell is typing, and is asked about; an edit opened on the cell's text is not,
-        // until the user types or moves the caret in it (ADR-0051). Opened by a press into the Formula Bar, the caret
-        // is where the press put it, not known until the field reports it.
-        if (opened.choices !== undefined) {
-            this.#showChoices(opened, text);
-        } else if (mode === 'overwrite') {
-            this.#requestCompletion(this.#edit, true, text.length);
-        } else {
-            this.#closeCompletion();
-            this.#completionSeen = { text, caret: surface === 'bar' ? -1 : text.length };
-        }
+        this.#help.opened(opened, text, mode === 'overwrite');
         this.#point.tell();
     }
 
@@ -5414,21 +5226,21 @@ export class GridView<Row> {
         // Alt+↓ shows a list of choices closed by Escape again, and ↑ and ↓ step a number in Caret (ADR-0850).
         if (edit.choices !== undefined && canonical === 'Alt+ArrowDown') {
             this.#taken(event);
-            this.#showChoices(edit, this.#editText.of(edit));
+            this.#help.showChoices(edit, this.#editText.of(edit));
             return;
         }
-        if (this.#calendarKey(edit, canonical)) {
+        if (this.#help.calendarKey(edit, canonical)) {
             this.#taken(event);
             return;
         }
-        if (edit.mode === 'caret' && (canonical === 'ArrowUp' || canonical === 'ArrowDown') && this.#stepNumber(edit, canonical === 'ArrowUp')) {
+        if (edit.mode === 'caret' && (canonical === 'ArrowUp' || canonical === 'ArrowDown') && this.#help.stepNumber(edit, canonical === 'ArrowUp')) {
             this.#taken(event);
             return;
         }
         // A list for another text or caret than the field's is asked again before the key is decided against it.
-        if (this.#completionListOpen() && this.#completionMoved(edit)) this.#requestCompletion(edit);
-        const listed = this.#completionListOpen();
-        const overPoint = listed && this.#completionOverPoint(edit);
+        if (this.#help.listOpen() && this.#help.moved(edit)) this.#help.ask(edit);
+        const listed = this.#help.listOpen();
+        const overPoint = listed && this.#help.overPoint(edit);
         // Alt+Enter breaks the line, as in Excel; in the editing dialog, whose OK commits and whose software keyboard has
         // no Alt, Enter does (ADR-0879).
         if ((canonical === 'Alt+Enter' && (this.#options.breaksLines || (edit.lines && isA(event.target, 'HTMLTextAreaElement'))))
@@ -5443,7 +5255,7 @@ export class GridView<Row> {
             this.#scrollingKeyInField(event, canonical);
             return;
         }
-        if (listed && this.#completionKey(canonical, overPoint)) {
+        if (listed && this.#help.listKey(canonical, overPoint)) {
             this.#taken(event);
             this.#invalidate();
             return;
@@ -5557,7 +5369,7 @@ export class GridView<Row> {
             return true;
         }
         // The choice the list marks is what is written, and choices still on their way are waited for (ADR-0850).
-        if (!this.#settleChoice(edit, retake, () => this.#edit === edit && this.#commitEdit(retake, judged))) return false;
+        if (!this.#help.settleChoice(edit, retake, () => this.#edit === edit && this.#commitEdit(retake, judged))) return false;
         // The calendar has said its day, and a reason the commit is held for stands where it stood (ADR-0851).
         if (edit.calendar !== undefined) {
             edit.calendar.open = false;
@@ -6583,7 +6395,7 @@ export class GridView<Row> {
             }, () => { this.#commitCancelled(edit, name); });
             return;
         }
-        if (!this.#settleChoice(edit, false, () => {
+        if (!this.#help.settleChoice(edit, false, () => {
             if (this.#edit === edit) this.#commitFill(edit, judged, true);
             return false;
         })) return;
@@ -6654,12 +6466,9 @@ export class GridView<Row> {
         const edit = this.#edit;
         if (edit === undefined) return;
         this.#edit = undefined;
-        this.#calendarBox.element.remove();
         this.#live.editEnded();
         if (this.#point.end() || this.#referenceDrag.dragging) this.#setDragging(false);
-        // The list and the hint answer the edit, and go with it, as the outline does (ADR-0051).
-        this.#closeCompletion();
-        this.#completionSeen = undefined;
+        this.#help.ended();
         this.#point.tell();
         // An editor taken away under its verdict's answer, its rows or columns gone (ADR-0011): nothing is to be
         // written, the answer is not taken, and the inputs held behind it are taken once the end has been told, the
@@ -6730,7 +6539,7 @@ export class GridView<Row> {
         edit.history.moved(this.#editText.state(edit, event.target));
         this.#point.settleCaret(edit);
         // Completion acts at the caret where it now stands (ADR-0051's second round).
-        if (this.#options.completeEditorText !== undefined && this.#completionMoved(edit)) this.#requestCompletion(edit);
+        if (this.#options.completeEditorText !== undefined && this.#help.moved(edit)) this.#help.ask(edit);
         this.#point.tell();
     };
 
@@ -6751,7 +6560,7 @@ export class GridView<Row> {
         dialog.frame.setAttribute('data-ex-stage', 'point');
         dialog.title.textContent = this.#labelOf(gridLabelIds.editDialogPointing);
         dialog.actions.replaceChildren(...dialog.staged);
-        this.#closeCompletion();
+        this.#help.close();
         this.#placeEditDialog();
         this.#invalidate();
     }
@@ -6795,205 +6604,6 @@ export class GridView<Row> {
     /** Takes back the text `writePointedText` wrote last, while it still stands (ADR-0058). See the handle's. */
     takeBackPointedText(): boolean {
         return this.#point.takeBackFromOutside();
-    }
-
-    // ---- Completion (ADR-0051) --------------------------------------------------------------------------------
-
-    // Whether a list of candidates is showing, the state in which ↑, ↓, Tab and Escape are the list's. A hint alone
-    // takes no key.
-    #completionListOpen(): boolean {
-        const shown = this.#completion;
-        return this.#edit !== undefined && shown !== undefined && shown.answer.candidates.length > 0;
-    }
-
-    // Whether the list is open over Point (ADR-0058, "What the tenth Windows run settled"): the caret stands where the
-    // Consumer says a Reference can go, outside Caret, whose arrows are the editor's. ←, →, Home, End and the
-    // Shift+arrows then point, as they would without the list, where in a list of names they are the editor's.
-    #completionOverPoint(edit: OpenEdit<Row>): boolean {
-        return edit.mode !== 'caret' && this.#point.canPoint(edit);
-    }
-
-    // Whether the field's text or caret is not the one the core last saw.
-    #completionMoved(edit: OpenEdit<Row>): boolean {
-        const seen = this.#completionSeen;
-        return seen === undefined || seen.text !== this.#editText.of(edit) || seen.caret !== this.#editText.caret(edit);
-    }
-
-    /**
-     * Hands the edit's text and caret to the Consumer (ADR-0051). What is showing is taken down first, and every
-     * earlier question is made stale: nothing answers the new text until its own answer comes. An answer given now is
-     * shown in the pass already on its way. `listed` false shows the answer's hint alone: for the text Tab wrote, the
-     * name just accepted as a rule, whose list would come back on it and keep Tab from moving on (ADR-0058, the tenth
-     * Windows run).
-     */
-    #requestCompletion(edit: OpenEdit<Row>, listed = true, caret = this.#editText.caret(edit)): void {
-        // A date typed is followed by its calendar, and ends the choosing by key (ADR-0851); a caret moved is not typing.
-        if (edit.calendar !== undefined) {
-            const text = this.#editText.of(edit);
-            if (this.#completionSeen?.text !== text) {
-                edit.calendar.open = true;
-                edit.calendar.month = undefined;
-                edit.calendar.choosing = undefined;
-                this.#invalidate();
-            }
-            this.#completionSeen = { text, caret };
-            return;
-        }
-        // A column's choices answer the text alone, whatever the caret does in it (ADR-0850).
-        if (edit.choices !== undefined) {
-            const text = this.#editText.of(edit);
-            if (this.#completionSeen?.text === text) this.#completionSeen = { text, caret };
-            else this.#showChoices(edit, text);
-            return;
-        }
-        if (this.#completion !== undefined) {
-            this.#completion = undefined;
-            this.#invalidate();
-        }
-        this.#completionAsked += 1;
-        const asked = this.#completionAsked;
-        const text = this.#editText.of(edit);
-        this.#completionSeen = { text, caret };
-        const complete = this.#options.completeEditorText;
-        // A caret not known is waited for, never guessed: a list for the wrong caret would replace the wrong span.
-        if (complete === undefined || caret < 0 || caret > text.length) return;
-        const answer: unknown = complete(text, caret);
-        if (isThenable(answer)) {
-            // A failure of the Consumer's reaches the page as its unhandled rejection, as a source's does (ADR-0025).
-            void Promise.resolve(answer).then(later => { this.#showCompletion(asked, text, later, listed); });
-            return;
-        }
-        this.#showCompletion(asked, text, answer, listed);
-    }
-
-    // Shows an answer, unless it is stale: asked before a later question, for text that is no longer the editor's,
-    // or after the edit closed (ADR-0051, DC-18). Its hint alone where it was asked for without a list.
-    #showCompletion(asked: number, text: string, given: unknown, listed: boolean): void {
-        const checked = checkedCompletion(given);
-        const edit = this.#edit;
-        if (this.#destroyed || asked !== this.#completionAsked || edit === undefined || this.#editText.of(edit) !== text || checked === undefined) return;
-        const answer = listed || checked.candidates.length === 0 ? checked
-            : checked.hint === undefined ? EditorCompletion.none : new EditorCompletion({ candidates: [], hint: checked.hint });
-        if (answer.isEmpty) return;
-        this.#completion = { answer, selected: 0 };
-        this.#invalidate();
-    }
-
-    // Takes the list and the hint down, and makes any answer still on its way stale. The text and caret it leaves
-    // are seen: a caret that stays where it is asks nothing again.
-    #closeCompletion(): void {
-        if (this.#completion !== undefined) this.#invalidate();
-        this.#completion = undefined;
-        this.#completionAsked += 1;
-        const edit = this.#edit;
-        if (edit !== undefined) this.#completionSeen = { text: this.#editText.of(edit), caret: this.#editText.caret(edit) };
-    }
-
-    // A key typed while a list is open (ADR-0051): whether it was the list's. Closed over Point by ←, →, Home, End
-    // or a Shift+arrow, the list lets the key point. Tab is the edit's as well where a candidate is the whole entry.
-    #completionKey(canonical: string, overPoint: boolean): boolean {
-        const shown = defined(this.#completion, 'the list a key is typed in');
-        const last = shown.answer.candidates.length - 1;
-        const action = completionKey(canonical, overPoint);
-        // Over a column's choices Tab commits the marked one and moves, as Enter does (ADR-0850).
-        if (action === 'accept' && this.#edit?.choices !== undefined) return false;
-        switch (action) {
-            case 'down': shown.selected = Math.min(last, shown.selected + 1); return true;
-            case 'up': shown.selected = Math.max(0, shown.selected - 1); return true;
-            case 'accept': this.#acceptCandidate(shown.selected, shown.answer); return !shown.answer.endsEntry;
-            case 'close': this.#closeCompletion(); return true;
-            case 'closeAndPoint': this.#closeCompletion(); return false;
-            case undefined: return false;
-            default: return unreachable(action);
-        }
-    }
-
-    /**
-     * Accepts a candidate (ADR-0051), by Tab or a press on it: its span of the text is replaced by what it writes, in
-     * both surfaces, and the caret stands after it. The list closes (ADR-0058, the tenth Windows run), and the new
-     * text is asked about for its hint alone, so the hint for what was just accepted can follow.
-     */
-    #acceptCandidate(index: number, shown: EditorCompletion): void {
-        const edit = this.#edit;
-        // An accept carries the answer it was made on, and is refused once another has come (the spine's sixth rule).
-        const candidate = this.#completionListOpen() && this.#completion?.answer === shown ? shown.candidates[index] : undefined;
-        if (edit === undefined || candidate === undefined) return;
-        // A press on a choice writes it, and the Focus stays on its cell (ADR-0850).
-        if (edit.choices !== undefined) {
-            defined(this.#completion, 'the list a choice was pressed in').selected = index;
-            this.#answered += 1;
-            // The press means the choice alone, and is not taken again once an answer given later lands.
-            this.#commitEdit(false);
-            this.#invalidate();
-            return;
-        }
-        const [text, caret] = acceptCandidate(this.#editText.of(edit), candidate);
-        this.#editText.write(edit, text, caret, caret);
-        this.#askReferences();
-        this.#gateReferenceTexts();
-        this.#point.tell();
-        this.#invalidate();
-        // Last: a Consumer's completion that throws leaves the References asked and the Point state told.
-        this.#requestCompletion(edit, false, caret);
-    }
-
-    // Where the box stands: beneath the surface typed in (ADR-0040). None before the grid has its geometry.
-    #completionPlaceOf(edit: OpenEdit<Row>): CompletionPlace | undefined {
-        const metrics = this.#options.metrics;
-        const inBar = edit.surface === 'bar' && this.#options.formulaBar.shown;
-        const geometry = this.#geometry;
-        if (!inBar && geometry === undefined) return undefined;
-        return completionPlace({
-            inBar, barPx: inBar ? this.#formulaBarPx : this.#barPx, nameBoxWidthPx: metrics.nameBoxWidthPx, bandHeightPx: this.#bandHeightPx,
-            rowHeightPx: metrics.rowHeightPx, visibleHeightPx: this.#visibleHeightPx,
-            cellLeftPx: inBar ? 0 : this.#cellLeftPx(edit.cell.column),
-            cellTopPx: inBar || geometry === undefined ? 0 : geometry.viewportTopPxOf(edit.cell.row, this.#scrollTopPx),
-            cellHeightPx: inBar || geometry === undefined ? metrics.rowHeightPx : geometry.heightPxOf(edit.cell.row),
-        });
-    }
-
-    // Stands a box beneath the surface typed in. A column's own, its choices or its calendar, stands in the editing
-    // dialog where there is one, under its field (ADR-0850): the dialog covers the cell it would hang from.
-    #standUnderEditor(element: HTMLElement, edit: OpenEdit<Row>, place: CompletionPlace): void {
-        const { leftPx, widths } = popoverAcross(place.leftPx, this.#visibleWidthPx);
-        const frame = edit.choices === undefined && edit.calendar === undefined ? undefined : edit.dialog;
-        writeAttribute(element, 'style', frame !== undefined ? undefined : `left: ${leftPx}px; top: ${place.topPx}px; ${place.above ? 'transform: translateY(-100%); ' : ''}`
-            + `${widths}; max-height: ${place.roomPx}px`);
-        element.classList.toggle('ex-completion-framed', frame !== undefined);
-        if (frame !== undefined) {
-            if (element.parentNode !== frame.frame) frame.field.after(element);
-        } else if (element.parentNode !== this.#root) {
-            this.#scroller.after(element);
-        }
-    }
-
-    // The list and the hint, and what the editor surfaces say of them to assistive technology: `aria-autocomplete`
-    // where completion is declared, and while a list is shown, the list it controls and the chosen candidate on the
-    // surface typed in.
-    #paintCompletion(): void {
-        const edit = this.#edit;
-        const shown = this.#completion;
-        const box = this.#completionBox;
-        const place = edit === undefined || shown === undefined ? undefined : this.#completionPlaceOf(edit);
-        if (place === undefined || shown === undefined) {
-            box.hide();
-            box.element.remove();
-        } else {
-            box.paint(shown.answer, shown.selected, this.#options.chrome?.editorCompletion);
-            this.#standUnderEditor(box.element, defined(edit, 'the edit a list stands under'), place);
-        }
-        const listed = place !== undefined && this.#completionListOpen() ? shown : undefined;
-        const typedIn = edit === undefined ? undefined : this.#editText.surface(edit);
-        const autocomplete = this.#options.completeEditorText === undefined && edit?.choices === undefined ? undefined : 'list';
-        const cellField = edit === undefined ? undefined : this.#editText.field(edit);
-        for (const surface of [cellField, this.#bar.text]) {
-            if (surface === undefined) continue;
-            const controls = surface === typedIn ? listed : undefined;
-            writeAttribute(surface, 'aria-autocomplete', autocomplete);
-            writeAttribute(surface, 'aria-controls', controls === undefined ? undefined : box.listId);
-            writeAttribute(surface, 'aria-activedescendant', controls === undefined || controls.selected === -1 ? undefined : box.optionId(controls.selected));
-        }
-        this.#paintCalendar();
     }
 
     // ---- The coloured text (ADR-0057) -----------------------------------------------------------------------
@@ -7329,7 +6939,7 @@ export class GridView<Row> {
         this.#askReferences();
         this.#gateReferenceTexts();
         // Last: a Consumer's completion that throws leaves the References asked and the gate told.
-        this.#requestCompletion(edit);
+        this.#help.ask(edit);
     }
 
     // Typed in the cell: shown in the bar as well (ADR-0051).
@@ -10988,7 +10598,7 @@ export class GridView<Row> {
         this.#paintGroupPanel();
         this.#paintSearchBox();
         this.#paintFilterBuilder();
-        this.#paintCompletion();
+        this.#help.paint();
         this.#placePopover();
         this.#placeColumnHandle();
     }
