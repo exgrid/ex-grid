@@ -1,5 +1,5 @@
 // What the package knows is there, said by throwing where it is not (packages/shared, CONVENTIONS.md's "No quiet fallback").
-export { defined, elementAt, unreachable } from '../../shared/src/must';
+export { defined, elementAt, messageOf, unreachable } from '../../shared/src/must';
 
 /** The smallest 64-bit integer, as C#'s long holds it. */
 export const int64Min = -(1n << 63n);

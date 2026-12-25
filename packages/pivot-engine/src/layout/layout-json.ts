@@ -8,6 +8,7 @@ import { PivotFormatError, PivotVersionError } from '../errors';
 import { pivotConditionalFormat, type PivotConditionalFormat, type PivotConditionalFormatInput } from './conditional-format';
 import { isObject, JsonNumber, member, readJson, type Json, type JsonObject } from '../json/json-text';
 import { pivotItemKey, type PivotItemKey } from '../items/item-key';
+import { messageOf } from '../must';
 import { pivotFieldGroups } from './field-group';
 import { fieldGroupJson, readFieldGroup } from './field-group-json';
 import {
@@ -199,7 +200,7 @@ export function readPivotLayoutJson(json: string): PivotLayout {
     try {
         pivotFieldGroups(groups);
     } catch (error) {
-        throw new PivotFormatError(`A Pivot Layout's 'groups' cannot be: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        throw new PivotFormatError(`A Pivot Layout's 'groups' cannot be: ${messageOf(error)}`, { cause: error });
     }
     return createPivotLayout({
         groups,
@@ -285,7 +286,7 @@ function readDateFilter(element: JsonObject): PivotDateFilter | undefined {
     try {
         return pivotDateFilter(known, optionalString(json, 'value'), optionalString(json, 'value2'));
     } catch (error) {
-        throw new PivotFormatError(`A 'dateFilter' that cannot be: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        throw new PivotFormatError(`A 'dateFilter' that cannot be: ${messageOf(error)}`, { cause: error });
     }
 }
 
@@ -318,7 +319,7 @@ function readValueFilter(element: JsonObject): PivotValueFilter | undefined {
     try {
         return pivotValueFilter({ value, comparison: known, operand, ...(operand2 === undefined ? {} : { operand2 }), ...(basis === undefined ? {} : { basis }) });
     } catch (error) {
-        throw new PivotFormatError(`A 'valueFilter' that cannot be: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        throw new PivotFormatError(`A 'valueFilter' that cannot be: ${messageOf(error)}`, { cause: error });
     }
 }
 
@@ -378,7 +379,7 @@ function readCustomAggregation(element: JsonObject): PivotCustomAggregation | un
         return pivotCustomAggregation({ name: string(value, 'name'), expression: plain(member(value, 'expression')) as PivotExpression });
     } catch (error) {
         if (error instanceof PivotFormatError) throw error;
-        throw new PivotFormatError(`A 'customAggregation' cannot be: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        throw new PivotFormatError(`A 'customAggregation' cannot be: ${messageOf(error)}`, { cause: error });
     }
 }
 
@@ -388,7 +389,7 @@ function readConditionalFormat(value: Json): PivotConditionalFormat {
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked whole by pivotConditionalFormat, which refuses what is no rule
         return pivotConditionalFormat(plain(value) as PivotConditionalFormatInput);
     } catch (error) {
-        throw new PivotFormatError(`'conditionalFormats' cannot be: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+        throw new PivotFormatError(`'conditionalFormats' cannot be: ${messageOf(error)}`, { cause: error });
     }
 }
 
