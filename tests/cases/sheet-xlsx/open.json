@@ -3809,6 +3809,112 @@
           }
         }
       ]
+    },
+    {
+      "name": "ADR-0831, ADR-0330 §4: a Formula naming a Sheet in letters of any script, as Excel writes it without quotes, opens with what it reads",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "集計",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "5",
+                    "formula": {
+                      "text": "売上!B2*2+SUM(売上:在庫!B2)"
+                    }
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "1",
+                    "formula": {
+                      "text": "COUNTIF(売上!$B:$B,\">0\")"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "売上",
+                "cells": [
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              },
+              {
+                "name": "在庫",
+                "cells": [
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "2"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "集計",
+              "sheets": [
+                {
+                  "name": "集計",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "formula": "='売上'!B2*2+SUM('売上:在庫'!B2)"
+                    },
+                    {
+                      "at": "A2",
+                      "formula": "=COUNTIF('売上'!$B:$B,\">0\")"
+                    }
+                  ]
+                },
+                {
+                  "name": "売上",
+                  "cells": [
+                    {
+                      "at": "B2",
+                      "number": 1
+                    }
+                  ]
+                },
+                {
+                  "name": "在庫",
+                  "cells": [
+                    {
+                      "at": "B2",
+                      "number": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "values": {
+              "A1": 5,
+              "A2": 1
+            }
+          }
+        }
+      ]
     }
   ]
 }

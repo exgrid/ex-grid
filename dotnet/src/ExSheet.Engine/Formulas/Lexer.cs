@@ -49,13 +49,13 @@ internal static partial class Lexer
 {
     [GeneratedRegex(
         """
-        \G(?:(?<sheet>'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?
+        \G(?:(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!)?
         (?:
             (?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?
           | (?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})
           | (?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7})
         )
-        (?![A-Za-z0-9_.(\[!:$])
+        (?![\p{L}0-9_.(\[!:$])
         """,
         RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
     private static partial Regex ReferencePattern();
@@ -66,12 +66,12 @@ internal static partial class Lexer
     /// inside the quotes is the span's.
     /// </summary>
     [GeneratedRegex(
-        @"\G(?:'(?<first>(?:[^':]|'')+):(?<last>(?:[^':]|'')+)'|(?<first>[A-Za-z_][A-Za-z0-9_.]*):(?<last>[A-Za-z_][A-Za-z0-9_.]*))!",
+        @"\G(?:'(?<first>(?:[^':]|'')+):(?<last>(?:[^':]|'')+)'|(?<first>[\p{L}_][\p{L}0-9_.]*):(?<last>[\p{L}_][\p{L}0-9_.]*))!",
         RegexOptions.CultureInvariant)]
     private static partial Regex SheetSpanPattern();
 
     /// <summary><c>Sheet1!#REF!</c>: a qualified Reference whose cells were deleted, as Excel writes it.</summary>
-    [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!#REF!", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!#REF!", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QualifiedRefErrorPattern();
 
     [GeneratedRegex(@"\G(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", RegexOptions.CultureInvariant)]
@@ -81,15 +81,13 @@ internal static partial class Lexer
     private static partial Regex NamePattern();
 
     /// <summary>
-    /// A name that may hold a letter of any script, as a <c>LET</c> name may (<c>名前</c>, <c>é</c>;
-    /// ADR-0181). The parser takes one only where a <c>LET</c> binds it, and refuses it elsewhere as
-    /// it refused it before <c>LET</c> was admitted.
+    /// A name, which may hold a letter of any script (<c>名前</c>, <c>é</c>; ADR-0181, ADR-0831).
     /// </summary>
     [GeneratedRegex(@"\G[\p{L}_\\][\p{L}0-9_.]*", RegexOptions.CultureInvariant)]
     private static partial Regex WideNamePattern();
 
     /// <summary>Where the first character outside ASCII stands in <paramref name="text"/>, or −1.</summary>
-    public static int FirstWide(string text)
+    private static int FirstWide(string text)
     {
         for (var i = 0; i < text.Length; i++)
         {
@@ -114,39 +112,6 @@ internal static partial class Lexer
     public static List<Token> Tokenize(string formula, int start)
     {
         var tokens = new List<Token>();
-        try
-        {
-            Read(formula, start, tokens);
-            return tokens;
-        }
-        catch (FormulaSyntaxException) when (WideNameOutsideLet(tokens) is { } wide)
-        {
-            // Before LET was admitted (ADR-0181) the lexer refused a name of another script where it
-            // stood, before anything after it; outside a LET it still does.
-            var at = wide.Position + FirstWide(wide.Text);
-            throw new FormulaSyntaxException(formula, at, $"'{formula[at]}' is not part of the formula syntax ExSheet reads.");
-        }
-    }
-
-    /// <summary>
-    /// The first name of another script than ASCII among <paramref name="tokens"/>, when none of them
-    /// is <c>LET</c> or <c>LAMBDA</c>: such a name is one they bind or nothing (ADR-0181, ADR-0845). <see langword="null"/>
-    /// otherwise.
-    /// </summary>
-    public static Token? WideNameOutsideLet(IReadOnlyList<Token> tokens)
-    {
-        Token? wide = null;
-        foreach (var token in tokens)
-        {
-            if (token.Kind != TokenKind.Name) continue;
-            if (token.Text.Equals("LET", StringComparison.OrdinalIgnoreCase) || token.Text.Equals("LAMBDA", StringComparison.OrdinalIgnoreCase)) return null;
-            if (wide is null && FirstWide(token.Text) >= 0) wide = token;
-        }
-        return wide;
-    }
-
-    private static void Read(string formula, int start, List<Token> tokens)
-    {
         var i = start;
         while (true)
         {
@@ -163,7 +128,7 @@ internal static partial class Lexer
             if (i >= formula.Length)
             {
                 tokens.Add(new Token(TokenKind.End, i, "", afterSpace));
-                return;
+                return tokens;
             }
 
             var c = formula[i];

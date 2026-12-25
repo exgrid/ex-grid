@@ -3,7 +3,6 @@
 // parameters (ADR-0330 §4), and less a function named where a `LAMBDA` is asked for (`BYROW(A1:C2,SUM)`; ADR-0845).
 import { equalsIgnoreCase } from '../dotnet';
 import { mayNameFunction, namedFunction } from './lambda';
-import { firstWide } from './lexer';
 import type { Node } from './nodes';
 
 /** The unbound names of a Formula, in the text's order, each once without regard to case. */
@@ -23,7 +22,7 @@ export function distinctIgnoringCase(texts: readonly string[]): string[] {
 function walk(node: Node, found: string[]): void {
     switch (node.kind) {
         case 'name':
-            if (node.binding === undefined && firstWide(node.name) < 0) found.push(node.name);
+            if (node.binding === undefined) found.push(node.name);
             return;
         case 'let':
             for (const binding of node.bindings) walk(binding.value, found);

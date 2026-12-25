@@ -487,75 +487,75 @@
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: a name of another script is a LET name or nothing; outside a LET that binds it, it is refused on entry, as before: =名前",
+      "name": "ADR-0831: a name of any script that nothing defines is #NAME?, as one in ASCII is and as Excel's is: =名前",
       "steps": [
-        {"enter": {"A1": "=名前"}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+        {"enter": {"C1": "=名前"}, "expect": {"values": {"C1": {"error": "#NAME?"}}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: a name of another script is a LET name or nothing; outside a LET that binds it, it is refused on entry, as before: =LET(x,1,名前)",
+      "name": "ADR-0831: a name of any script that nothing defines is #NAME?, as one in ASCII is and as Excel's is: =LET(x,1,名前)",
       "steps": [
-        {"enter": {"A1": "=LET(x,1,名前)"}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+        {"enter": {"C1": "=LET(x,1,名前)"}, "expect": {"values": {"C1": {"error": "#NAME?"}}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: a name of another script is a LET name or nothing; outside a LET that binds it, it is refused on entry, as before: =LET(x,1,x)+é",
+      "name": "ADR-0831: a name of any script that nothing defines is #NAME?, as one in ASCII is and as Excel's is: =LET(x,1,x)+é",
       "steps": [
-        {"enter": {"A1": "=LET(x,1,x)+é"}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
+        {"enter": {"C1": "=LET(x,1,x)+é"}, "expect": {"values": {"C1": {"error": "#NAME?"}}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: outside a LET, a name of another script is refused at its first such character and with the same words as before LET was admitted: =A1é",
+      "name": "ADR-0831: a name of any script that nothing defines is #NAME?, as one in ASCII is and as Excel's is: =A1é",
       "steps": [
-        {"enter": {"A1": "=A1é"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "'é' is not part of the formula syntax ExSheet reads.", "saying": "The Formula '=A1é' cannot be read at position 3: 'é' is not part of the formula syntax ExSheet reads."}}}
+        {"enter": {"C1": "=A1é"}, "expect": {"values": {"C1": {"error": "#NAME?"}}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: outside a LET, a name of another script is refused at its first such character and with the same words as before LET was admitted: =1é",
+      "name": "ADR-0831: a name of any script that nothing defines is #NAME?, as one in ASCII is and as Excel's is: =Aé",
       "steps": [
-        {"enter": {"A1": "=1é"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "'é' is not part of the formula syntax ExSheet reads.", "saying": "The Formula '=1é' cannot be read at position 2: 'é' is not part of the formula syntax ExSheet reads."}}}
+        {"enter": {"C1": "=Aé"}, "expect": {"values": {"C1": {"error": "#NAME?"}}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: outside a LET, a name of another script is refused at its first such character and with the same words as before LET was admitted: =é!A1",
+      "name": "ADR-0831: a name of any script that nothing defines is #NAME?, as one in ASCII is and as Excel's is: =名前(1)",
       "steps": [
-        {"enter": {"A1": "=é!A1"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "'é' is not part of the formula syntax ExSheet reads.", "saying": "The Formula '=é!A1' cannot be read at position 1: 'é' is not part of the formula syntax ExSheet reads."}}}
+        {"enter": {"C1": "=名前(1)"}, "expect": {"values": {"C1": {"error": "#NAME?"}}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: outside a LET, a name of another script is refused at its first such character and with the same words as before LET was admitted: =1+é)",
+      "name": "ADR-0831: a Formula refused for another reason says that reason, whichever script its names are in: =1é",
       "steps": [
-        {"enter": {"A1": "=1+é)"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "'é' is not part of the formula syntax ExSheet reads.", "saying": "The Formula '=1+é)' cannot be read at position 3: 'é' is not part of the formula syntax ExSheet reads."}}}
+        {"enter": {"A1": "=1é"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "'é' is not expected here.", "saying": "The Formula '=1é' cannot be read at position 2: 'é' is not expected here."}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: outside a LET, a name of another script is refused at its first such character and with the same words as before LET was admitted: =SUM(A1,é",
+      "name": "ADR-0831: a Formula refused for another reason says that reason, whichever script its names are in: =1+é)",
       "steps": [
-        {"enter": {"A1": "=SUM(A1,é"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "'é' is not part of the formula syntax ExSheet reads.", "saying": "The Formula '=SUM(A1,é' cannot be read at position 8: 'é' is not part of the formula syntax ExSheet reads."}}}
+        {"enter": {"A1": "=1+é)"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "')' is not expected here.", "saying": "The Formula '=1+é)' cannot be read at position 4: ')' is not expected here."}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: outside a LET, a name of another script is refused at its first such character and with the same words as before LET was admitted: =é+\"x",
+      "name": "ADR-0831: a Formula refused for another reason says that reason, whichever script its names are in: =SUM(A1,é",
       "steps": [
-        {"enter": {"A1": "=é+\"x"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "'é' is not part of the formula syntax ExSheet reads.", "saying": "The Formula '=é+\"x' cannot be read at position 1: 'é' is not part of the formula syntax ExSheet reads."}}}
+        {"enter": {"A1": "=SUM(A1,é"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "the Formula ends too early.", "saying": "The Formula '=SUM(A1,é' cannot be read at position 9: the Formula ends too early."}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: outside a LET, a name of another script is refused at its first such character and with the same words as before LET was admitted: =Aé",
+      "name": "ADR-0831: a Formula refused for another reason says that reason, whichever script its names are in: =é+\"x",
       "steps": [
-        {"enter": {"A1": "=Aé"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "'é' is not part of the formula syntax ExSheet reads.", "saying": "The Formula '=Aé' cannot be read at position 2: 'é' is not part of the formula syntax ExSheet reads."}}}
+        {"enter": {"A1": "=é+\"x"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "the text has no closing quotation mark.", "saying": "The Formula '=é+\"x' cannot be read at position 3: the text has no closing quotation mark."}}}
       ]
     },
     {
-      "name": "ADR-0047, ADR-0181: outside a LET, a name of another script is refused at its first such character and with the same words as before LET was admitted: =1+名前+",
+      "name": "ADR-0831: a Formula refused for another reason says that reason, whichever script its names are in: =1+名前+",
       "steps": [
-        {"enter": {"A1": "=1+名前+"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "'名' is not part of the formula syntax ExSheet reads.", "saying": "The Formula '=1+名前+' cannot be read at position 3: '名' is not part of the formula syntax ExSheet reads."}}}
+        {"enter": {"A1": "=1+名前+"}, "expect": {"throws": {"refusal": "formulaSyntax", "reason": "the Formula ends too early.", "saying": "The Formula '=1+名前+' cannot be read at position 6: the Formula ends too early."}}}
       ]
     },
     {
-      "name": "ADR-0048: text typed with a leading minus that does not read as a Formula is still text",
+      "name": "ADR-0048, ADR-0831: text typed with a leading minus reads as the Formula it spells whichever script it is in, as Excel's cell editor reads it",
       "steps": [
-        {"enter": {"A1": "-été"}, "expect": {"values": {"A1": "-été"}}}
+        {"enter": {"A1": "-été"}, "expect": {"values": {"A1": {"error": "#NAME?"}}, "entryTexts": {"A1": "=-été"}}}
       ]
     },
     {

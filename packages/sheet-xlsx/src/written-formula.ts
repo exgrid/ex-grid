@@ -186,23 +186,25 @@ function count(text: string, of: string): number {
 // The engine's own grammar (ExSheet.Engine's Lexer), which the invariant text it holds follows. Each is sticky: it matches at
 // `lastIndex` alone, as .NET's \G does.
 
+// \p{L} of one UTF-16 code unit, as .NET matches it: a letter outside the Basic Multilingual Plane is two code units, neither a
+// letter, so it is kept out here too.
+const bareSheet = String.raw`(?=[\0-\uFFFF])[\p{L}_](?:(?=[\0-\uFFFF])[\p{L}0-9_.])*`;
+
 const referencePattern = new RegExp(
-    String.raw`(?:(?<sheet>'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!)?`
+    String.raw`(?:(?<sheet>'(?:[^']|'')+'|${bareSheet})!)?`
     + String.raw`(?:(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?`
     + String.raw`|(?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})`
     + String.raw`|(?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7}))`
-    + String.raw`(?![A-Za-z0-9_.(\[!:$])`,
-    'y');
+    + String.raw`(?!(?=[\0-\uFFFF])[\p{L}0-9_.(\[!:$])`,
+    'uy');
 
-const qualifiedRefError = /(?<sheet>'(?:[^']|'')+'|[A-Za-z_][A-Za-z0-9_.]*)!#REF!/iy;
+const qualifiedRefError = new RegExp(String.raw`(?<sheet>'(?:[^']|'')+'|${bareSheet})!#REF!`, 'iuy');
 
 /** A 3D Reference's span before its `!`, as the engine's lexer reads one: `Sheet1:Sheet3!`, `'Q1 Sales:Sheet3'!`. */
-const sheetSpanPattern = /(?:'(?<quotedFirst>(?:[^':]|'')+):(?<quotedLast>(?:[^':]|'')+)'|(?<first>[A-Za-z_][A-Za-z0-9_.]*):(?<last>[A-Za-z_][A-Za-z0-9_.]*))!/y;
+const sheetSpanPattern = new RegExp(String.raw`(?:'(?<quotedFirst>(?:[^':]|'')+):(?<quotedLast>(?:[^':]|'')+)'|(?<first>${bareSheet}):(?<last>${bareSheet}))!`, 'uy');
 
 const numberPattern = /(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
 
-// \p{L} of one UTF-16 code unit, as .NET matches it: a letter outside the Basic Multilingual Plane is two code units, neither a
-// letter, so it is kept out here too.
 const namePattern = /(?=[\0-￿])[\p{L}_\\](?:(?=[\0-￿])[\p{L}0-9_.])*/uy;
 
 function matchAt(pattern: RegExp, text: string, at: number): RegExpExecArray | null {
