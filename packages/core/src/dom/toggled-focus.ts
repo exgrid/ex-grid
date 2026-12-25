@@ -12,7 +12,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Focus a toggle remembers asks of the grid. */
 export type ToggledFocusHost<Row> = Pick<GridHost<Row>,
-    'heldRows' | 'options' | 'positionOfKey' | 'reveals' | 'rowAt' | 'selection' | 'sequence' | 'source' | 'totalRows'>;
+    'bands' | 'options' | 'positionOfKey' | 'reveals' | 'rowAt' | 'selection' | 'sequence' | 'source' | 'totalRows'>;
 
 // The Focus a row's toggle remembers for the rows that answer it (ADR-0710): the row by its key, or by its position, and
 // the state asked for, which tells the answer from rows that moved for another reason.
@@ -97,7 +97,7 @@ export class ToggledFocus<Row> {
         const rowKey = this.#grid.source.rowKey;
         this.#row = toggled === undefined ? undefined : {
             column: toggled.column, row: toggled.index, open: toggled.open, selection: this.#grid.selection, source: this.#grid.source,
-            held: this.#grid.heldRows.includes(toggled.index), key: rowKey === undefined ? undefined : keyOf(rowKey, toggled.row, 'The row a toggle was pressed on'),
+            held: this.#grid.bands.heldRows.includes(toggled.index), key: rowKey === undefined ? undefined : keyOf(rowKey, toggled.row, 'The row a toggle was pressed on'),
         };
     }
 

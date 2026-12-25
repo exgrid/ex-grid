@@ -9,7 +9,6 @@
 // microtask, so a burst of changes in one task paints once.
 
 import { isA } from './any-window';
-import { touchParameters } from './touch-gestures';
 import { showCaret } from './caret-shown';
 import { AutoWidth } from '../columns/auto-width';
 import { fieldCopyFlavours } from '../clipboard/clipboard-data';
@@ -46,15 +45,12 @@ import {
     type KeyPress,
 } from '../keys/grid-keys';
 import { cellClasses, type CellTone, type MatchMark } from '../paint/cell-classes';
-import { rowMarkStyles } from '../paint/heading-mark-styles';
 import { rowClasses, type RowKind } from '../paint/row-classes';
 import { cell as cellPosition, sameCell, type CellPosition, type GridExtent } from '../selection/cell';
-import { markedRows, wholeRowRuns, runsHold } from '../selection/heading-marks';
+import { runsHold } from '../selection/heading-marks';
 import { HeldSelection } from '../selection/held';
 import type { MergedRanges } from '../selection/merged-ranges';
 import { bottomRow, fromCorners, rangeCellCount, rangeContains, rightColumn, selectionRange, type SelectionRange } from '../selection/range';
-import type { FillHandleCorner } from '../selection/fill-rules';
-import { selectionHandleAt, touchFillHandleAt, type SelectionHandleCorner } from '../selection/selection-handle';
 import type { ReadableEdge } from '../paint/selection-styles';
 import { Selection } from '../selection/selection';
 import { nextSort } from '../query/sort';
@@ -88,7 +84,6 @@ import { ShownSlot, SlottedEditor, type CellEditorView, type GridLoadingIndicato
 import { GridMarks, rowMarkBox } from './grid-marks';
 import { headerOf, searchedColumnsOf, type GridColumn, type HeadingGap, type ResolvedColumn } from './grid-column';
 import { moveByKey, movingKinds } from './key-moves';
-import { selectionLayers, type CellButtonPaint, type FillPaint, type LayerPiece, type SelectionLayers } from './selection-layers';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { barElements, iconElement, markElement } from './cell-drawing';
 import { indentWithin, type CellPaint, type CellLayout, type GridCellButton } from './cell-paint';
@@ -102,7 +97,7 @@ import type { GridPopoverContext, GridPopoverPlace } from './consumer-popover';
 import { openingEntry, readEntry, type EntryContext, type EntryReading } from './column-editor';
 import { isBlank } from '../query/query-engine';
 import { browserDay, periodCondition } from '../chrome/period-condition';
-import { ReferenceOutlines, withinExtent } from './reference-outlines';
+import { ReferenceOutlines } from './reference-outlines';
 import { OwnStyleSheet, writeStyle, writeAttribute } from './own-styles';
 import type { ReferenceColouring } from '../cells/reference-colouring';
 import { isImeKey } from './ime-key';
@@ -152,7 +147,7 @@ import { BarEditing } from './bar-editing';
 import { FilterBands } from './filter-bands';
 import { Grouping } from './grouping';
 import { ChosenColumns } from './chosen-columns';
-import { rowsBoxOf, rowBandOf, type RowBand } from './row-band';
+import { rowsBoxOf, RowBands, type RowBand } from './row-bands';
 import { keyboardTargetIn } from './keyboard-target';
 import { HoverBand } from './hover-band';
 import { Reveals } from './reveals';
@@ -161,9 +156,7 @@ import { EditorPlace } from './editor-place';
 import { KeyboardField } from './keyboard-field';
 import { TemplateCells, type MountedTemplate, type TemplatePass } from './template-cells';
 import { RowPanelKeyboard } from './row-panel-keyboard';
-
-/** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
-type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
+import { SelectionPainter } from './selection-painter';
 
 // The source's state, its Window checked for a row that stands twice, a null row or a null key, unless the source
 // vouches that it holds none (ADR-0141): a new Window is walked whole, once, and a Window the grid already checked is not.
@@ -416,14 +409,6 @@ function toneOf<Row>(column: GridColumn<Row>, value: unknown): CellTone {
     return tone;
 }
 
-/** The rows the Heading Mark marks over the Row Headings, and the Selection and extent they were made for. */
-interface RowHeadingMarks {
-    readonly selection: Selection;
-    readonly extent: GridExtent;
-    readonly rows: readonly RowRange[];
-    readonly whole: readonly RowRange[];
-}
-
 /** The stretch half of the root's style (ADR-0028, "Which element takes the box"). */
 function stretchRootStyle(width: ViewportSize, height: ViewportSize): string {
     if (height !== 'stretch') return width === 'stretch' ? '; min-width: 0' : '';
@@ -495,16 +480,6 @@ export class GridView<Row> {
     readonly #viewport: HTMLElement;
     /** The Viewport's rows, apart from its layers, the Keyboard Field and the Cell Editor (ADR-0610). */
     readonly #rows: HTMLElement;
-    // The bands of Pinned Rows, and the element that stands for the rows between them in the scroll content's flow,
-    // so the bottom band's place in the flow is the end of the rows, where its sticky offset holds it (ADR-0600).
-    readonly #bandTop: RowBand;
-    readonly #bandBottom: RowBand;
-    readonly #bandFiller: HTMLElement;
-    // The bands of the group rows held under the header, outermost first, made as they are needed (ADR-0711): each holds
-    // one row, since the rows held are not next to each other in the result.
-    readonly #heldBands: RowBand[] = [];
-    // The rows of the result they hold now, and the room each leaves among the scrolling rows while it stands there too.
-    #heldRows: readonly number[] = [];
     readonly #rowRooms: HTMLElement[] = [];
     // The heights the geometry was resolved from: other ones keep the row at the top edge where it is (ADR-0870).
     #geometryHeights: RowHeights | undefined;
@@ -517,10 +492,6 @@ export class GridView<Row> {
     // The notices of the stylesheets the Chrome brings, beside the grid's own, and what they were drawn from.
     #chromeNotices: readonly HTMLElement[] = [];
     #chromeNoticesDrawn = '';
-    readonly #shadeLayer: HTMLElement;
-    readonly #pinnedLayer: HTMLElement;
-    readonly #selectionLayer: HTMLElement;
-    readonly #rowMarkLayer: HTMLElement;
     readonly #metaIsPrimary: boolean;
     readonly #stops: (() => void)[] = [];
 
@@ -638,8 +609,6 @@ export class GridView<Row> {
     #layoutId = 0;
     #paintId = 0;
     #layoutStyles: ColumnStyles | undefined;
-    #paintedLayers: string | undefined;
-    #paintedRowMarks: readonly string[] = [];
     #visibleWidthPx = 0;
     #visibleHeightPx = 0;
     #gestureConsumedClick = false;
@@ -686,7 +655,6 @@ export class GridView<Row> {
     // a row (ADR-0008); the marked rows' runs, made once per Selection.
     #headingStates = new Map<number, HTMLElement>();
     readonly #headingStateElements = new WeakSet<ChildNode>();
-    #rowMarkRuns: RowHeadingMarks | undefined;
     // A Pending Commit (ADR-0380 section 3), and the stamps given so far. `#input` is the last input the root heard
     // ahead of everything in it: while its dispatch is under way, it is the gesture a commit made in its handler
     // waits with. `#retaking` carries that gesture from a verdict answered to the intent it raises.
@@ -740,10 +708,8 @@ export class GridView<Row> {
     #movedOverCeiling = false;
     #landedUntoldPx: number | undefined;
     #scrolledFrom: { readonly topPx: number; readonly geometry: ViewportGeometry } | undefined;
-    #layerInputs: Readonly<Record<string, unknown>> | undefined;
     // The References coloured and outlined (ADR-0057): the colouring, the columns and the key colours.
     readonly #referenceOutlines = new ReferenceOutlines();
-    #shadeHolds = false;
 
     // The Settled Mark (ADR-0220).
     #passOwed = false;
@@ -776,7 +742,6 @@ export class GridView<Row> {
             get extent() { return view.#extent; },
             get columnNames() { return view.#columnNames; },
             get visible() { return view.#visible; },
-            get heldRows() { return view.#heldRows; },
             get placeholderMode() { return view.#placeholderMode; },
             get scrollable() { return view.#scrollable; },
             get editing() { return view.#edit !== undefined; },
@@ -793,6 +758,7 @@ export class GridView<Row> {
             away: edit => view.#away(edit),
             get editText() { return view.#editText; },
             get colouredText() { return view.#colouredText; },
+            colouring: () => view.#colouring(),
             editedOnLines: (row, given, text) => view.#editedOnLines(row, given, text),
             get point() { return view.#point; },
             get referenceOutlines() { return view.#referenceOutlines; },
@@ -824,8 +790,8 @@ export class GridView<Row> {
             get header() { return view.#header; },
             get headerPx() { return view.#headerPx; },
             get bandHeightPx() { return view.#bandHeightPx; },
-            bandOf: row => view.#bandOf(row),
-            bandRows: band => view.#bandRows(band),
+            get bands() { return view.#bands; },
+            get layers() { return view.#layers; },
             get styles() { return view.#styles; },
             get appearances() { return view.#appearances; },
             get widths() { return view.#widths; },
@@ -841,6 +807,7 @@ export class GridView<Row> {
             cellBoxPx: (row, column) => view.#cellBoxPx(row, column),
             get geometry() { return view.#geometry; },
             get placement() { return view.#placement; },
+            rowHeightsNow: () => view.#rowHeightsNow(),
             get scrollLeftPx() { return view.#scrollLeftPx; },
             get scrollTopPx() { return view.#scrollTopPx; },
             readScroll: () => { view.#onScroll(); },
@@ -852,12 +819,12 @@ export class GridView<Row> {
             pointOf: event => view.#pointOf(event),
             viewportYOf: event => view.#viewportYOf(event),
             readableEdge: (visible, geometry) => view.#readableEdge(visible, geometry),
-            bandRowAt: (band, px) => view.#bandRowAt(band, px),
             inRowHeadings: event => view.#inRowHeadings(event),
             columnUnderHeader: event => view.#columnUnderHeader(event),
             headerColumnAt: event => view.#headerColumnAt(event),
             get headings() { return view.#headings; },
             get columnDrag() { return view.#columnDrag; },
+            listenOnBand: band => { view.#listenOnBand(band); },
             get grouping() { return view.#grouping; },
             get rowResize() { return view.#rowResize; },
             consumeClick: () => { view.#consumeClick(); },
@@ -878,7 +845,6 @@ export class GridView<Row> {
             get touch() { return view.#touch; },
             get draggedFrom() { return view.#draggedFrom; },
             get edgeScroll() { return view.#edgeScroll; },
-            selectionHandle: () => view.#selectionHandle(),
             get visualViewport() { return view.#visualViewport; },
             hearVisualViewport: () => { view.#hearVisualViewport(); },
             releaseVisualViewport: () => { view.#releaseVisualViewport(); },
@@ -951,6 +917,7 @@ export class GridView<Row> {
             columnTakes: (column, heard) => view.#gate.columnTakes(column, heard),
             hasTaker: heard => view.#gate.hasTaker(heard),
             pasteCommand: () => view.#pastes.command(),
+            get copies() { return view.#copies; },
             clearSelected: () => { view.#writeKeys.clear(); },
             insertRows: side => { view.#rowEdits.insert(side); },
             deleteRows: () => { view.#rowEdits.delete(); },
@@ -963,6 +930,7 @@ export class GridView<Row> {
             intentAnswered: (intent, written, failed) => { view.#gate.answered(intent, written, failed); },
             asOneStep: write => view.#gate.asOneStep(write),
             raiseWrite: (intent, controller, targets, hear, landed) => { view.#gate.raise(intent, controller, targets, hear, landed); },
+            get pointed() { return view.#pointed; },
         };
     }
 
@@ -1052,6 +1020,10 @@ export class GridView<Row> {
     readonly #templateCells = new TemplateCells<Row>(this.#host);
     // The keyboard's way into a Row Panel and back (ADR-0876 section 6).
     readonly #panelKeyboard = new RowPanelKeyboard<Row>(this.#host);
+    // The bands of Pinned Rows, and of the group rows held under the header (ADR-0600, ADR-0711).
+    readonly #bands: RowBands<Row>;
+    // The Selection as painted over the rows, and what else the selection layers carry (ADR-0008, ADR-0206).
+    readonly #layers: SelectionPainter<Row>;
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1116,15 +1088,9 @@ export class GridView<Row> {
         });
         this.#viewport = element('div', { class: 'ex-viewport', 'data-ex-claims': 'contextmenu' });
         this.#rows = rowsBoxOf(doc, `${this.#ids}rows`);
-        // The selection layers (ADR-0008, ADR-0206): paint, not content, so hidden from the accessibility
-        // tree, and the Viewport's first children, so they ride its translation and pass under the pinned
-        // cells. The pinned shade layer stands only while it holds a tint.
-        this.#shadeLayer = element('div', { class: 'ex-shade-pinned', 'aria-hidden': 'true' });
-        this.#pinnedLayer = element('div', { class: 'ex-selection-pinned', 'aria-hidden': 'true' });
-        this.#selectionLayer = element('div', { class: 'ex-selection', 'aria-hidden': 'true' });
-        // The Heading Mark's layer over the Row Headings (ADR-0008, 2026-10-13): a zero-size sticky layer at the
-        // Viewport's left edge, as the Row Headings are, and above them. It stands only while it holds a mark.
-        this.#rowMarkLayer = element('div', { class: 'ex-heading-marks-rows', 'aria-hidden': 'true' });
+        // The selection layers (ADR-0008, ADR-0206) are the Viewport's first children, so they ride its translation and
+        // pass under the pinned cells.
+        this.#layers = new SelectionPainter<Row>(this.#host);
         // The Keyboard Field (ADR-0080): a text field of the grid's own, the Viewport's first child while some
         // column edits, so an IME has somewhere to start on a selected cell. Unseen; its value is the core's.
         this.#keyFieldLayer = element('div', { class: 'ex-key-field-layer' });
@@ -1137,9 +1103,7 @@ export class GridView<Row> {
         this.#keyField = keyField;
         this.#keyFieldLayer.append(keyField);
         this.#editorPlace = new EditorPlace<Row>(this.#host);
-        this.#bandTop = rowBandOf(doc, 'top', `${this.#ids}rows-top`);
-        this.#bandBottom = rowBandOf(doc, 'bottom', `${this.#ids}rows-bottom`);
-        this.#bandFiller = element('div', { class: 'ex-pinned-rows-filler', 'aria-hidden': 'true' });
+        this.#bands = new RowBands<Row>(this.#host);
         // The message a Reject or a refusal holds the editor with (ADR-0034): a tooltip outside the scroller,
         // which the editor is described by. Not a live region: the root's says it once.
         this.#message = new CellMessage<Row>(this.#host);
@@ -1210,7 +1174,7 @@ export class GridView<Row> {
             this.#viewport.addEventListener('dblclick', this.#onDoubleClick);
             this.#viewport.addEventListener('contextmenu', this.#contextMenu.onContextMenu);
             this.#touch.attach();
-            for (const band of [this.#bandTop.element, this.#bandBottom.element]) this.#listenOnBand(band);
+            for (const band of this.#bands.all) this.#listenOnBand(band.element);
             root.addEventListener('mousedown', this.#onRootPress, true);
             root.addEventListener('mouseup', this.#onRootRelease, true);
             root.addEventListener('focus', this.#onFocused, true);
@@ -1976,7 +1940,7 @@ export class GridView<Row> {
                     + 'Declare a Viewport tall enough to hold its own scrollbar (ADR-0013).');
             }
             this.#visible = undefined;
-            this.#heldRows = [];
+            this.#bands.hold([]);
             this.#scrollable = undefined;
             this.#geometry = undefined;
             this.#resolveColumnGeometry(visibleWidthPx);
@@ -2024,7 +1988,7 @@ export class GridView<Row> {
         this.#viewScrollUnclamped = false;
         if (clampView) this.#scrollTopPx = Math.min(Math.max(this.#scrollTopPx, 0), geometry.maxScrollTopPx);
         this.#visible = geometry.sliceAt(this.#scrollTopPx);
-        this.#heldRows = geometry.heldGroupRowsAt(this.#scrollTopPx);
+        this.#bands.hold(geometry.heldGroupRowsAt(this.#scrollTopPx));
         this.#observeAutoWidths();
         this.#resolveColumnGeometry(visibleWidthPx);
         if (clampView) this.#scrollLeftPx = Math.min(Math.max(this.#scrollLeftPx, 0), this.#styles.geometry.maxScrollLeftPx);
@@ -3177,7 +3141,7 @@ export class GridView<Row> {
             const column = this.#options.columns[target.header];
             return column !== undefined && this.#headerNeedPx(target.header) > this.#styles.geometry.declaredWidthPxOf(target.header) ? column.header : undefined;
         }
-        const row = this.#placeholderMode && this.#bandOf(target.row) === undefined ? undefined : this.#rowAt(target.row)?.row;
+        const row = this.#placeholderMode && this.#bands.bandOf(target.row) === undefined ? undefined : this.#rowAt(target.row)?.row;
         const column = this.#options.columns[target.column];
         const geometry = this.#geometry;
         if (row === undefined || column === undefined || geometry === undefined || !column.paintsValue || column.editor?.kind === 'checkbox') return undefined;
@@ -3219,7 +3183,7 @@ export class GridView<Row> {
 
     // The row an edit on a cell would be of: none while the rows fly past, but for a Pinned Row's (ADR-0004, ADR-0600).
     #rowInHand(at: CellPosition): { readonly row: Row } | undefined {
-        return this.#placeholderMode && this.#bandOf(at.row) === undefined ? undefined : this.#rowOf(at);
+        return this.#placeholderMode && this.#bands.bandOf(at.row) === undefined ? undefined : this.#rowOf(at);
     }
 
     // Whether what is typed on a cell waits for its row (ADR-0204's section of 2026-12-25): its column is Editable, and the
@@ -5586,36 +5550,6 @@ export class GridView<Row> {
         return !event.shiftKey && (event.ctrlKey || (event.metaKey && this.#metaIsPrimary));
     }
 
-    // What the layers paint of the fill: the handle where it stands, and a running drag's outline.
-    #fillPaint(handle: { readonly range: SelectionRange; readonly corner: FillHandleCorner } | undefined, readable: ReadableEdge | undefined): FillPaint {
-        const selectionHandle = this.#selectionHandle();
-        return {
-            outline: this.#fillHandle.outline,
-            handle: handle === undefined || readable === undefined ? undefined : { ...handle, sizePx: this.#options.metrics.fillHandleSizePx, readable },
-            selectionHandle: selectionHandle === undefined || readable === undefined ? undefined : {
-                ...selectionHandle, grabPx: touchParameters.selectionHandleGrabPx, dotPx: touchParameters.selectionHandleDotPx, readable,
-            },
-            // The actions button stands beside the Selection's own handle only, not a Fill's or a Reference's (ADR-0700 s14).
-            selectionActions: selectionHandle === undefined || readable === undefined || this.#fillHandle.preview !== undefined || this.#edit !== undefined
-                ? undefined : { ...selectionHandle, grabPx: touchParameters.selectionHandleGrabPx, readable },
-        };
-    }
-
-    // The Selection Handle where it is painted (ADR-0045 Q6/Q17, ADR-0700): while touch is the presentation, with no edit
-    // open, on a Selection of one range that is not every cell.
-    #selectionHandle(): { readonly range: SelectionRange; readonly corner: SelectionHandleCorner } | undefined {
-        // A Fill by touch stands its handle on the preview's far corner instead (ADR-0700 section 11).
-        const fill = this.#fillHandle.preview;
-        if (fill !== undefined) return this.#edit === undefined ? touchFillHandleAt(fill.source, fill.outline, this.#extent) : undefined;
-        // While cells are chosen for a Reference, on the outline pointed, which it extends (ADR-0700 section 12).
-        const edit = this.#edit;
-        if (edit?.dialog?.stage !== undefined) {
-            const pointer = this.#point.outline;
-            return pointer === undefined || !this.#point.continues(edit) ? undefined : selectionHandleAt(pointer, this.#extent);
-        }
-        return !this.#touch.handles || this.#edit !== undefined ? undefined : selectionHandleAt(this.#held.selection, this.#extent);
-    }
-
     // Where the readable area begins over the painted rows, for a handle held at its edge: its top below the first
     // painted row's top, and its left in the content's coordinates.
     #readableEdge(visible: RowRange, geometry: ViewportGeometry): ReadableEdge {
@@ -5920,7 +5854,7 @@ export class GridView<Row> {
     // Whether a row is among those painted now, its data in hand: the first half of `#cellIsPainted`.
     #rowIsPainted(row: number): boolean {
         // A Pinned Row is painted in its band whenever it is in hand (ADR-0600).
-        if (this.#bandOf(row) !== undefined) return this.#rowAt(row) !== undefined;
+        if (this.#bands.bandOf(row) !== undefined) return this.#rowAt(row) !== undefined;
         const visible = this.#visible;
         if (visible === undefined || row < visible.start || row >= visible.start + visible.count) return false;
         const slice = row - this.#state.windowStart;
@@ -5995,240 +5929,9 @@ export class GridView<Row> {
         }
     }
 
-    // The selection layers' rectangles over the painted rows, written only when they changed. The layers
-    // the Viewport holds first, in order.
-    #paintLayers(): readonly HTMLElement[] {
-        const visible = this.#visible;
-        const geometry = this.#geometry;
-        // What lies above the layer at its edges (ADR-0008, 2026-10-01): the first row whose top edge is below
-        // the readable area's top, and the offset that takes a column under the pinned block. Under a band of Pinned
-        // Rows the edge is the band's (ADR-0600).
-        const firstOpenRow = visible === undefined || geometry === undefined ? -1 : this.#firstOpenRow(visible, geometry);
-        // The fill handle, and where the readable area it is held at the edge of begins (ADR-0050, item 5).
-        const handle = this.#fillHandle.stands();
-        const readable = (handle === undefined && this.#selectionHandle() === undefined) || visible === undefined || geometry === undefined
-            ? undefined : this.#readableEdge(visible, geometry);
-        // Under a band the header's Heading Mark lies a band away, so it replaces no side here (ADR-0008, D2).
-        const underHeader = geometry === undefined || (geometry.leadingBandPx === 0 && this.#heldRows.length === 0);
-        const inputs = this.#layerInputsNow(visible, firstOpenRow, underHeader, handle, readable);
-        const was = this.#layerInputs;
-        // A pass that moved none of them, every scroll frame along an axis the layers ignore, writes nothing.
-        if (was === undefined || Object.entries(inputs).some(([name, value]) => was[name] !== value)) {
-            this.#layerInputs = inputs;
-            const pieces = visible === undefined || geometry === undefined
-                ? { shade: undefined, pinned: [], scrollable: [] }
-                : this.#selectionPieces(visible, firstOpenRow, underHeader, handle, readable);
-            const signature = JSON.stringify(pieces);
-            if (signature !== this.#paintedLayers) {
-                this.#paintedLayers = signature;
-                this.#fillLayers(pieces, this.#shadeLayer, this.#pinnedLayer, this.#selectionLayer);
-                this.#shadeHolds = pieces.shade !== undefined;
-            }
-        }
-        this.#buttons.noteBesideFocus(this.#pinnedLayer, this.#selectionLayer);
-        return this.#shadeHolds ? [this.#shadeLayer, this.#pinnedLayer, this.#selectionLayer] : [this.#pinnedLayer, this.#selectionLayer];
-    }
-
-    // The first row among the scrolling ones whose top edge nothing covers (ADR-0008, 2026-10-01): below the
-    // readable area's top, or with a band of leading Pinned Rows below the band, whose edge covers a top side as the
-    // header's does (ADR-0600).
-    #firstOpenRow(visible: RowRange, geometry: ViewportGeometry): number {
-        const band = geometry.leadingBandPx + geometry.heldGroupRowsPx(this.#heldRows);
-        if (band > 0) {
-            const under = geometry.rowAtReadable(band, this.#scrollTopPx);
-            return under === undefined ? visible.start : under + 1;
-        }
-        return geometry.scrolledTopPxOf(visible.start, this.#scrollTopPx) > 0.01 ? visible.start : visible.start + 1;
-    }
-
-    // What the selection layers are painted from, each held, so a pass that moved none of them writes nothing.
-    #layerInputsNow(visible: RowRange | undefined, firstOpenRow: number, underHeader: boolean, handle: FillHandleAt | undefined,
-        readable: ReadableEdge | undefined): Readonly<Record<string, unknown>> {
-        const button = this.#buttons.besideFocus();
-        return {
-            selection: this.#held.selection, merged: this.#state.mergedCells, copied: this.#copies.outline, start: visible?.start, count: visible?.count, styles: this.#styles,
-            rowHeightPx: this.#options.metrics.rowHeightPx, rowHeights: this.#rowHeightsNow(), panelHeights: this.#rowPanelHeightsNow(), scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
-            handleRange: handle?.range, handleCorner: handle?.corner, handleSizePx: this.#options.metrics.fillHandleSizePx,
-            readableTopPx: readable?.topPx, readableLeftPx: readable?.leftPx, fillOutline: this.#fillHandle.outline,
-            // The Selection Handle's presentation, and an edit that takes it away (ADR-0700).
-            touchHandles: this.#touch.handles, editing: this.#edit !== undefined, touchFill: this.#fillHandle.preview !== undefined,
-            // A row the source has since taken away has no band; the next movement finds the row there now.
-            hoverRow: this.#hover.row !== undefined && this.#hover.row < this.#totalRows ? this.#hover.row : undefined,
-            focusRow: this.#options.highlightFocusRow,
-            focusColumn: this.#options.highlightFocusColumn,
-            // Each held, so a pass that changed neither text nor columns finds them the same.
-            colouring: this.#colouring(), extentRows: this.#totalRows, extentColumns: this.#options.columns.length,
-            pointer: this.#point.outline,
-            outlinedColumns: this.#referenceOutlines.columns(this.#pointed.outlinedColumns(), this.#columnNames, this.#totalRows),
-            pointDashes: this.#pointed.dashes(),
-            // The grips (ADR-0480): drawn while a Reference can be dragged, held at the edges of what covers them.
-            grips: this.#referenceDrag.gripsShown(), pinnedWidthPx: this.#styles.geometry.pinnedWidthPx, leadWidthPx: this.#styles.geometry.leadWidthPx,
-            // The Cell Button beside the Focus (ADR-0774): the row and what it declares; the Focus is the Selection's.
-            buttonRow: button?.row, buttonLabel: button?.declared.label, buttonFiltered: button?.declared.filtered, buttonSorted: button?.declared.sorted,
-            buttonSizePx: this.#options.metrics.menuButtonWidthPx,
-        };
-    }
-
-    // The rectangles the selection layers hold over the rows `painted`: the scrolling rows, or a band's (ADR-0600).
-    // `underHeader` is whether the rows begin at the header, whose Heading Mark then replaces a covered top side.
-    #selectionPieces(painted: RowRange, firstOpenRow: number, underHeader: boolean, handle: FillHandleAt | undefined,
-        readable: ReadableEdge | undefined): SelectionLayers {
-        const extentRows = this.#totalRows;
-        const extentColumns = this.#options.columns.length;
-        const colouring = this.#colouring();
-        const hoverRow = this.#hover.row !== undefined && this.#hover.row < extentRows ? this.#hover.row : undefined;
-        const copied = this.#copies.outline;
-        return selectionLayers(this.#held.selection, copied === undefined ? [] : copied.rectangles, this.#styles.geometry, this.#placement, painted,
-            { firstOpenRow, scrollLeftPx: this.#scrollLeftPx, hasHeader: underHeader },
-            { hoverRow, focusRow: this.#options.highlightFocusRow, focusColumn: this.#options.highlightFocusColumn, rowCount: extentRows },
-            this.#fillPaint(handle, readable), {
-                references: colouring.outlines.flatMap(([range, colour]) => {
-                    const drawn = withinExtent(range, { rowCount: extentRows, columnCount: extentColumns });
-                    return drawn === undefined ? [] : [[drawn, colour] as const];
-                }),
-                columns: this.#referenceOutlines.columns(this.#pointed.outlinedColumns(), this.#columnNames, extentRows),
-                point: this.#point.paint(colouring),
-                pointDashes: this.#pointed.dashes(),
-                grips: this.#referenceDrag.gripsShown() ? this.#referenceDrag.paint(colouring, extentRows, extentColumns) : undefined,
-            }, this.#cellButtonPaint());
-    }
-
-    #cellButtonPaint(): CellButtonPaint | undefined {
-        const button = this.#buttons.besideFocus();
-        if (button === undefined) return undefined;
-        const { geometry } = this.#styles;
-        const { focus } = this.#held.selection;
-        // The trailing Pinned Columns stand over the readable area's right end (ADR-0857).
-        const readablePx = geometry.viewportWidthPx - geometry.pinnedTrailingWidthPx;
-        return {
-            declared: button.declared, sizePx: this.#options.metrics.menuButtonWidthPx, pinnedRightPx: focus !== undefined && geometry.bandOf(focus.column) === 'trailing' ? geometry.viewportWidthPx : readablePx,
-            scrollableRightPx: Math.min(Math.max(this.#scrollLeftPx, 0), geometry.maxScrollLeftPx) + readablePx,
-        };
-    }
-
-    // Writes a layer set's rectangles into its three layers, a grip noted with the layer it stands in (ADR-0480).
-    #fillLayers(pieces: SelectionLayers, shade: HTMLElement, pinnedLayer: HTMLElement, scrollableLayer: HTMLElement, band?: RowRange): void {
-        const fill = (layer: HTMLElement, held: readonly LayerPiece[]): void => {
-            const pinned = layer !== scrollableLayer;
-            layer.replaceChildren(...held.map(({ className, style, grip, selectionHandle, selectionActions, cellButton }) => {
-                const made = cellButton === undefined ? this.#root.ownerDocument.createElement('div') : this.#buttons.besideFocusElement(cellButton);
-                made.className = className;
-                writeStyle(made, style);
-                if (grip !== undefined) {
-                    made.setAttribute('data-ex-grip', grip.kind);
-                    this.#referenceDrag.noteDrawn(made, band === undefined ? { grip, pinned } : { grip, pinned, band });
-                }
-                if (selectionHandle !== undefined) {
-                    this.#touch.noteHandle(made, band === undefined ? { ...selectionHandle, pinned } : { ...selectionHandle, pinned, band });
-                }
-                if (selectionActions === true) {
-                    made.setAttribute('aria-hidden', 'true');
-                    this.#touch.noteActions(made);
-                }
-                return made;
-            }));
-        };
-        if (pieces.shade !== undefined) fill(shade, pieces.shade);
-        fill(pinnedLayer, pieces.pinned);
-        fill(scrollableLayer, pieces.scrollable);
-    }
-
-    // A band's selection layers (ADR-0600): the same rectangles over the rows it holds, cut to them by the band. Its
-    // first row's top edge meets the header as the first row's does at the top of the result, a held row's under
-    // another band meets that band (ADR-0711), and a bottom band's meets nothing.
-    #paintBandLayers(band: RowBand, held: RowRange): readonly HTMLElement[] {
-        const visible = this.#visible;
-        const geometry = this.#geometry;
-        const handle = this.#fillHandle.stands();
-        const readable = (handle === undefined && this.#selectionHandle() === undefined) || visible === undefined || geometry === undefined
-            ? undefined : this.#readableEdge(visible, geometry);
-        const underHeader = band.edge === 'top'
-            || (band.edge === 'held' && this.#heldBands[0] === band && (geometry === undefined || geometry.leadingBandPx === 0));
-        // Under the held row just before it in the result, whose band draws this row's top side at its own edge.
-        const followsHeld = band.edge === 'held' && this.#heldRows[this.#heldBands.indexOf(band) - 1] === held.start - 1;
-        const pieces = this.#selectionPieces(held, band.edge === 'bottom' || followsHeld ? held.start : held.start + 1, underHeader, handle, readable);
-        const signature = JSON.stringify(pieces);
-        if (signature !== band.painted) {
-            band.painted = signature;
-            this.#fillLayers(pieces, band.shadeLayer, band.pinnedLayer, band.selectionLayer, held);
-            band.shadeHolds = pieces.shade !== undefined;
-        }
-        this.#buttons.noteBesideFocus(band.pinnedLayer, band.selectionLayer);
-        if (!band.shadeHolds) band.shadeLayer.remove();
-        return band.shadeHolds ? [band.shadeLayer, band.pinnedLayer, band.selectionLayer] : [band.pinnedLayer, band.selectionLayer];
-    }
-
-    // The runs of marked rows cut after each painted row a panel is open under: the mark is the Row Headings', and none stands
-    // beside a panel (ADR-0876).
-    #withoutPanels(runs: readonly RowRange[], painted: RowRange): readonly RowRange[] {
-        const panels = this.#rowPanelHeightsNow();
-        if (panels === undefined) return runs;
-        const open: number[] = [];
-        for (let row = painted.start; row < painted.start + painted.count; row++) if (panels.heightOf(row) !== undefined) open.push(row);
-        return runs.flatMap(run => {
-            const cut: RowRange[] = [];
-            let { start } = run;
-            for (const row of open) {
-                if (row < start || row >= run.start + run.count - 1) continue;
-                cut.push(rowRange(start, row + 1 - start));
-                start = row + 1;
-            }
-            return [...cut, rowRange(start, run.start + run.count - start)];
-        });
-    }
-
-    // A band's Heading Mark over its Row Headings, as #paintRowMarks paints the scrolling rows' (ADR-0600).
-    #paintBandRowMarks(band: RowBand, held: RowRange): readonly HTMLElement[] {
-        const runs = this.#rowHeadingMarks();
-        const styles = runs === undefined ? []
-            : rowMarkStyles(this.#withoutPanels(runs.rows, held), held, this.#placement, this.#styles.geometry.leadWidthPx);
-        if (!sameItems(band.paintedRowMarks, styles)) {
-            band.paintedRowMarks = styles;
-            const doc = this.#root.ownerDocument;
-            band.rowMarkLayer.replaceChildren(...styles.map(style => {
-                const made = doc.createElement('div');
-                made.className = 'ex-heading-mark ex-heading-mark-row';
-                writeStyle(made, style);
-                return made;
-            }));
-        }
-        if (styles.length === 0) band.rowMarkLayer.remove();
-        return styles.length === 0 ? [] : [band.rowMarkLayer];
-    }
-
-    // The row at `px` down from the top of a band holding `band`, or none past its rows (ADR-0600).
-    #bandRowAt(band: RowRange, px: number): number | undefined {
-        if (px < 0) return undefined;
-        const placement = this.#placement;
-        // A band holds a handful of rows, each at a height that may be its own (ADR-0870).
-        for (let row = band.start; row < band.start + band.count; row++) if (px < placement.spanPx(band.start, row + 1)) return row;
-        return undefined;
-    }
-
     // How far apart the rows stand (ADR-0870): every one at the grid's row height while no geometry is resolved.
     get #placement(): RowPlacement {
         return this.#geometry?.rows ?? new EvenRows(this.#options.metrics.rowHeightPx);
-    }
-
-    // The rows a band holds now, or none (ADR-0600).
-    #bandRows(band: RowBand): RowRange | undefined {
-        const geometry = this.#geometry;
-        if (geometry === undefined) return undefined;
-        if (band.edge === 'held') {
-            const row = this.#heldRows[this.#heldBands.indexOf(band)];
-            return row === undefined ? undefined : rowRange(row, 1);
-        }
-        if (band.edge === 'top') return geometry.leadingPinnedCount === 0 ? undefined : rowRange(0, geometry.leadingPinnedCount);
-        return geometry.trailingPinnedCount === 0 ? undefined : rowRange(geometry.firstTrailingRow, geometry.trailingPinnedCount);
-    }
-
-    // The band a row is held in, or none for a row that scrolls (ADR-0600).
-    #bandOf(row: number): RowBand | undefined {
-        const geometry = this.#geometry;
-        const place = this.#heldRows.indexOf(row);
-        if (place !== -1) return this.#heldBand(place);
-        if (geometry === undefined || !geometry.isPinnedRow(row)) return undefined;
-        return row < geometry.leadingPinnedCount ? this.#bandTop : this.#bandBottom;
     }
 
     // A band of Pinned Rows lets every press through to the rows' layer beneath it, but an action's button or a row's
@@ -6254,89 +5957,6 @@ export class GridView<Row> {
             band.removeEventListener('click', this.#markPresses.onClick);
             band.removeEventListener('mouseup', this.#onRelease);
         });
-    }
-
-    // The band of the group row held in a place, counted from the outermost (ADR-0711).
-    #heldBand(place: number): RowBand {
-        for (let at = this.#heldBands.length; at <= place; at++) {
-            const band = rowBandOf(this.#root.ownerDocument, 'held', `${this.#ids}rows-held-${at}`);
-            this.#heldBands.push(band);
-            this.#listenOnBand(band.element);
-        }
-        return itemAt(this.#heldBands, place);
-    }
-
-    // The bands that hold a row now, the group rows' among them.
-    get #heldBandsNow(): readonly RowBand[] {
-        return this.#heldRows.map((_, place) => this.#heldBand(place));
-    }
-
-    // The bands in the scroll content's flow (ADR-0600): the top one after the header, where its sticky offset holds it
-    // under the header; the bottom one after a filler as tall as the rows between, so its place in the flow is the
-    // rows' end and its sticky offset holds it at the Viewport's bottom edge until the end is reached. Neither adds to
-    // the content's height, which the spacer states.
-    #placeBands(top: RowRange | undefined, bottom: RowRange | undefined): void {
-        const spacer = this.#spacer;
-        const viewport = this.#viewport;
-        const placement = this.#placement;
-        const heightOf = (rows: RowRange): number => placement.spanPx(rows.start, rows.start + rows.count);
-        const topPx = top === undefined ? 0 : heightOf(top);
-        const topBand = this.#bandTop.element;
-        if (top === undefined) {
-            topBand.remove();
-        } else {
-            if (topBand.parentNode !== spacer || topBand.nextSibling !== viewport) spacer.insertBefore(topBand, viewport);
-            this.#write(topBand, 'bandTop', 'style', `top: ${this.#bandHeightPx}px; height: ${topPx}px`);
-        }
-        // The group rows held stand each in its place under it, and scroll with nothing: which rows they are is the pass's
-        // to say, from the offset it paints at (ADR-0711).
-        const heldNow = this.#heldBandsNow;
-        let heldPx = 0;
-        for (const [place, { element: held }] of heldNow.entries()) {
-            const row = itemAt(this.#heldRows, place);
-            const rowPx = placement.throughPx(row, row);
-            const after = place === 0 ? (top === undefined ? undefined : topBand) : itemAt(heldNow, place - 1).element;
-            if (held.parentNode !== spacer || (after !== undefined && after.nextSibling !== held)) spacer.insertBefore(held, viewport);
-            writeAttribute(held, 'class', place === heldNow.length - 1 ? 'ex-pinned-rows ex-group-row-held ex-pinned-rows-top' : 'ex-pinned-rows ex-group-row-held');
-            writeAttribute(held, 'style', `top: ${this.#bandHeightPx + topPx + heldPx}px; height: ${rowPx}px`);
-            heldPx += rowPx;
-        }
-        for (const band of this.#heldBands.slice(heldNow.length)) band.element.remove();
-        const filler = this.#bandFiller;
-        const bottomBand = this.#bandBottom.element;
-        if (bottom === undefined) {
-            filler.remove();
-            bottomBand.remove();
-            return;
-        }
-        if (viewport.nextSibling !== filler) viewport.after(filler);
-        if (filler.nextSibling !== bottomBand) filler.after(bottomBand);
-        const scrollHeightPx = this.#geometry?.scrollHeightPx ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- a bottom band stands only with a geometry
-        const between = Math.max(0, scrollHeightPx - topPx - heldPx - heightOf(bottom));
-        this.#write(filler, 'bandFiller', 'style', `height: ${between}px`);
-        this.#write(bottomBand, 'bandBottom', 'style', `height: ${heightOf(bottom)}px`);
-    }
-
-    // The Heading Mark over the Row Headings (ADR-0008, 2026-10-13): one rectangle per run of marked rows, cut to
-    // the painted rows, on whose right edge the stylesheet draws the line. Over the Headings, as the header's part
-    // is over the header cells, so no row learns the Selection and every row still skips its render (ADR-0003).
-    // The layer is in the DOM only while it holds a rectangle.
-    #paintRowMarks(): readonly HTMLElement[] {
-        const runs = this.#rowHeadingMarks();
-        const visible = this.#visible;
-        const styles = runs === undefined || visible === undefined ? []
-            : rowMarkStyles(this.#withoutPanels(runs.rows, visible), visible, this.#placement, this.#styles.geometry.leadWidthPx);
-        if (!sameItems(this.#paintedRowMarks, styles)) {
-            this.#paintedRowMarks = styles;
-            const doc = this.#root.ownerDocument;
-            this.#rowMarkLayer.replaceChildren(...styles.map(style => {
-                const made = doc.createElement('div');
-                made.className = 'ex-heading-mark ex-heading-mark-row';
-                writeStyle(made, style);
-                return made;
-            }));
-        }
-        return styles.length === 0 ? [] : [this.#rowMarkLayer];
     }
 
     // ---- Painting -------------------------------------------------------------------------------------
@@ -6529,7 +6149,7 @@ export class GridView<Row> {
         const { pinnedCount, pinnedTrailingCount, firstTrailing } = this.#styles.geometry;
         const scrollable = this.#scrollable;
         // The rows of the bands of Pinned Rows are painted wherever the others stand (ADR-0600).
-        const painted = [visible, this.#bandRows(this.#bandTop), this.#bandRows(this.#bandBottom), ...this.#heldRows.map(row => rowRange(row, 1))].flatMap(rows => (rows === undefined ? [] : [rows]));
+        const painted = [visible, this.#bands.rowsOf(this.#bands.top), this.#bands.rowsOf(this.#bands.bottom), ...this.#bands.heldRows.map(row => rowRange(row, 1))].flatMap(rows => (rows === undefined ? [] : [rows]));
         return ranges.some(range => painted.some(rows => range.topRow < rows.start + rows.count && bottomRow(range) >= rows.start)
             && (range.leftColumn < pinnedCount || (pinnedTrailingCount > 0 && rightColumn(range) >= firstTrailing)
                 || (scrollable !== undefined && range.leftColumn < scrollable.start + scrollable.count && rightColumn(range) >= scrollable.start)));
@@ -6569,7 +6189,7 @@ export class GridView<Row> {
     // and its bottom, and nothing is declared for a cell held in a band, for the same reason (ADR-0600).
     #scrollClearance(at: CellPosition | undefined, pinnedColumn: boolean): string {
         const geometry = this.#geometry;
-        const held = at !== undefined && this.#bandOf(at.row) !== undefined;
+        const held = at !== undefined && this.#bands.bandOf(at.row) !== undefined;
         const top = this.#bandHeightPx + (held || geometry === undefined ? 0
             : geometry.leadingBandPx + (at === undefined ? 0 : geometry.groupRowsClearancePx(at.row)));
         const bottom = held || geometry === undefined ? 0 : geometry.trailingBandPx;
@@ -6613,8 +6233,8 @@ export class GridView<Row> {
         const transform = `transform: translateY(round(nearest, ${topPx}px, var(--ex-dp, 1px)))`;
         // The rows a band holds are painted there and not here, and keep their room in the slice, so the rows' layer
         // still spans the readable area and every press on it is read where it was made (ADR-0600).
-        const topRows = this.#bandRows(this.#bandTop);
-        const bottomRows = this.#bandRows(this.#bandBottom);
+        const topRows = this.#bands.rowsOf(this.#bands.top);
+        const bottomRows = this.#bands.rowsOf(this.#bands.bottom);
         const placement = this.#placement;
         const sliceEnd = visible === undefined ? 0 : visible.start + visible.count;
         const keptAbove = visible === undefined || topRows === undefined ? 0 : Math.max(0, Math.min(topRows.count, sliceEnd) - visible.start);
@@ -6628,12 +6248,12 @@ export class GridView<Row> {
         this.#write(viewport, 'viewport', 'style', (this.#options.headerLayout.tierCount === 0 && !this.#options.hideHeader && !this.#options.showFilterRow
             ? transform : `top: ${this.#bandHeightPx}px; ${transform}`) + room);
         this.#write(this.#rows, 'rows', 'style', keptAbove === 0 || visible === undefined ? undefined : `margin-top: ${placement.spanPx(visible.start, visible.start + keptAbove)}px`);
-        this.#placeBands(topRows, bottomRows);
+        this.#bands.place(topRows, bottomRows);
         this.#write(viewport, 'viewport', 'data-ex-first-row', visible === undefined ? undefined : String(visible.start));
         this.#write(viewport, 'viewport', 'data-ex-sequence', String(this.#handedVersion()));
         this.#write(viewport, 'viewport', 'data-ex-layout', String(this.#layoutId));
 
-        const layers = this.#paintLayers();
+        const layers = this.#layers.paint();
         // The Keyboard Field first, then the selection layers, then the Cell Editor, then the rows, as the C#
         // core's markup stands them (ADR-0080, ADR-0010). The field and the editor stand in the band of a Pinned Row
         // they are over, and so does each band's own selection layers and Heading Mark (ADR-0600).
@@ -6642,18 +6262,18 @@ export class GridView<Row> {
         const fieldBand = this.#typing.band;
         const editorBand = this.#editorPlace.band;
         // The Row Headings' Heading Mark stands above them and below the editor, as the C# core stands it.
-        const rowMarks = this.#paintRowMarks();
+        const rowMarks = this.#layers.paintRowMarks();
         // Each container holds its layers and then its rows' box, which holds the rows and nothing else: the grid element
         // owns the boxes, and so none of what stands beside the rows (ADR-0610).
         const viewportChildren: HTMLElement[] = [...(fieldBand === undefined ? field : []), ...layers, ...rowMarks, ...(editorBand === undefined ? editor : []), this.#rows];
         const bandChildren = (band: RowBand, held: RowRange | undefined): HTMLElement[] => held === undefined ? [] : [
-            ...(fieldBand === band ? field : []), ...this.#paintBandLayers(band, held), ...this.#paintBandRowMarks(band, held),
+            ...(fieldBand === band ? field : []), ...this.#layers.paintBand(band, held), ...this.#layers.paintBandRowMarks(band, held),
             ...(editorBand === band ? editor : []), band.rows,
         ];
-        const topChildren = bandChildren(this.#bandTop, topRows);
-        const bottomChildren = bandChildren(this.#bandBottom, bottomRows);
-        const heldBands = this.#heldBandsNow.map((band, place) => {
-            const row = itemAt(this.#heldRows, place);
+        const topChildren = bandChildren(this.#bands.top, topRows);
+        const bottomChildren = bandChildren(this.#bands.bottom, bottomRows);
+        const heldBands = this.#bands.heldNow.map((band, place) => {
+            const row = itemAt(this.#bands.heldRows, place);
             return { band, row, children: bandChildren(band, rowRange(row, 1)), rows: new Array<HTMLElement>() };
         });
         const rows: HTMLElement[] = [];
@@ -6673,8 +6293,7 @@ export class GridView<Row> {
         const active = doc.activeElement;
         const edit = this.#edit;
         const slotHeld = isA(active, 'HTMLElement') && active !== this.#keyField && (edit === undefined || !this.#editText.holds(edit, active))
-            && (viewport.contains(active) || this.#bandTop.element.contains(active) || this.#bandBottom.element.contains(active)
-                || this.#heldBands.some(band => band.element.contains(active))) ? active : undefined;
+            && (viewport.contains(active) || this.#bands.all.some(band => band.element.contains(active))) ? active : undefined;
         // The Template slots this pass paints; every other is taken away after it (ADR-0020).
         const used = new Set<MountedTemplate<Row>>();
         const choice = this.#buttons.choice();
@@ -6700,7 +6319,7 @@ export class GridView<Row> {
             // A hidden marker after every painted row while the Row Headings stand, which the stylesheet paints that
             // row's heading from (ADR-0008, 2026-10-13): no row learns the Selection, and the markers' count never
             // moves with its size (ADR-0003).
-            const runs = this.#rowHeadingMarks();
+            const runs = this.#layers.headingMarks();
             const headingState = (index: number, into: HTMLElement[]): void => {
                 if (runs === undefined) return;
                 let marker = this.#headingStates.get(index);
@@ -6838,7 +6457,7 @@ export class GridView<Row> {
                 for (let index = visible.start; index < sliceEnd; index++) {
                     // A group row held that has not left the slice yet leaves its room there, so the rows after it stand
                     // where they were (ADR-0711).
-                    const place = this.#heldRows.indexOf(index);
+                    const place = this.#bands.heldRows.indexOf(index);
                     if (place !== -1) {
                         rows.push(this.#rowRoom(place, placement.throughPx(index, index)));
                         panelAt(index, rows, false);
@@ -6875,15 +6494,8 @@ export class GridView<Row> {
         // In order, moving only what is out of place, so a row that stays is not touched (ADR-0003). A
         // selection layer coming or going paints no cell.
         const isLayer = (node: ChildNode): boolean =>
-            node === this.#shadeLayer || node === this.#pinnedLayer || node === this.#selectionLayer || node === this.#keyFieldLayer
-            || node === this.#rowMarkLayer || node === this.#editorPlace.pinned || node === this.#edit?.element || this.#colouredText.isLayer(node)
-            || node === this.#rows || this.#headingStateElements.has(node) || [this.#bandTop, this.#bandBottom, ...this.#heldBands].some(band => node === band.shadeLayer
-                || node === band.pinnedLayer || node === band.selectionLayer || node === band.rowMarkLayer || node === band.editorPinned
-                || node === band.rows);
-        // The shade layer gone is taken out first, or every row after it would be moved past it.
-        if (!layers.includes(this.#shadeLayer)) this.#shadeLayer.remove();
-        // The Heading Mark's layer likewise: a Selection cleared would otherwise move every row past it.
-        if (rowMarks.length === 0) this.#rowMarkLayer.remove();
+            this.#layers.isLayer(node) || node === this.#keyFieldLayer || node === this.#editorPlace.pinned || node === this.#edit?.element || this.#colouredText.isLayer(node)
+            || node === this.#rows || this.#headingStateElements.has(node) || this.#bands.all.some(band => node === band.editorPinned || node === band.rows);
         if (field.length === 0) {
             // A grid that stopped editing hands the keyboard to its grid element as the field goes, or DOM focus would
             // fall to the page (ADR-0080, ADR-0610). Taken once the field is gone, which the element's focus would hand on.
@@ -6898,7 +6510,7 @@ export class GridView<Row> {
         const editorHeld = editing !== undefined && isA(doc.activeElement, 'HTMLElement') && this.#editText.holds(editing, doc.activeElement)
             ? doc.activeElement : undefined;
         if (!editor.includes(this.#editorPlace.pinned)) this.#editorPlace.pinned.remove();
-        for (const band of [this.#bandTop, this.#bandBottom, ...this.#heldBands]) if (!editor.includes(band.editorPinned)) band.editorPinned.remove();
+        for (const band of this.#bands.all) if (!editor.includes(band.editorPinned)) band.editorPinned.remove();
         // The Keyboard Field moved into or out of a band keeps the keyboard, as the editor does (ADR-0600, ADR-0080).
         const fieldHeld = doc.activeElement === this.#keyField;
         // Takes a node out of its container, and answers what followed it.
@@ -6927,17 +6539,17 @@ export class GridView<Row> {
         };
         // A row leaving a band for the scrolling rows, or the other way, is taken out of the one before it is put in
         // the other, so each container is arranged once.
-        arrange(this.#bandTop.rows, topHeld);
-        arrange(this.#bandBottom.rows, bottomHeld);
+        arrange(this.#bands.top.rows, topHeld);
+        arrange(this.#bands.bottom.rows, bottomHeld);
         for (const held of heldBands) arrange(held.band.rows, held.rows);
         arrange(this.#rows, rows);
-        arrange(this.#bandTop.element, topChildren);
-        arrange(this.#bandBottom.element, bottomChildren);
+        arrange(this.#bands.top.element, topChildren);
+        arrange(this.#bands.bottom.element, bottomChildren);
         for (const held of heldBands) arrange(held.band.element, held.children);
         arrange(viewport, viewportChildren);
         // What the grid element owns, in the order the rows are read: the header, then each box that stands (ADR-0610).
         // Only elements in the DOM are named, so the reference never points at a missing id (ADR-0033).
-        const owned = [this.#header.element, this.#filterBands.rowElement, this.#bandTop.rows, ...heldBands.map(held => held.band.rows), this.#rows, this.#bandBottom.rows].filter(box => box.isConnected && this.#spacer.contains(box));
+        const owned = [this.#header.element, this.#filterBands.rowElement, this.#bands.top.rows, ...heldBands.map(held => held.band.rows), this.#rows, this.#bands.bottom.rows].filter(box => box.isConnected && this.#spacer.contains(box));
         this.#write(this.#table, 'table', 'aria-owns', owned.map(box => box.id).join(' '));
         if (fieldHeld && field.length > 0 && doc.activeElement !== this.#keyField) this.#keyField.focus({ preventScroll: true });
         if (editorHeld !== undefined && doc.activeElement !== editorHeld) editorHeld.focus({ preventScroll: true });
@@ -7155,21 +6767,6 @@ export class GridView<Row> {
         return marker;
     }
 
-    // The rows the Heading Mark marks, made once per Selection and extent, or none while no Row Headings stand
-    // (ADR-0008, 2026-10-13).
-    #rowHeadingMarks(): RowHeadingMarks | undefined {
-        if (this.#rowHeadingStyle === undefined) return undefined;
-        const selection = this.#held.selection;
-        const extent = this.#extent;
-        let marks = this.#rowMarkRuns;
-        if (marks === undefined || marks.selection !== selection
-            || marks.extent.rowCount !== extent.rowCount || marks.extent.columnCount !== extent.columnCount) {
-            marks = { selection, extent, rows: markedRows(selection), whole: wholeRowRuns(selection, extent) };
-            this.#rowMarkRuns = marks;
-        }
-        return marks;
-    }
-
     // The generated stylesheet of a per-cell appearance (ADR-0050, item 15; ADR-0071): one rule per Font, per Fill
     // colour and per line on each side, added the first time a cell asks for one. A stylesheet the root's document
     // adopts, not a `<style>` a Content Security Policy refuses, and after the document's own stylesheets as a `<style>`
@@ -7280,7 +6877,7 @@ export class GridView<Row> {
         const geometry = this.#geometry;
         const visible = this.#visible;
         if (geometry === undefined || visible === undefined) return 0;
-        const whollyPastPx = geometry.leadingBandPx + geometry.heldGroupRowsPx(this.#heldRows) - (this.#options.metrics.rowHeightPx / 4);
+        const whollyPastPx = geometry.leadingBandPx + geometry.heldGroupRowsPx(this.#bands.heldRows) - (this.#options.metrics.rowHeightPx / 4);
         let row = visible.start;
         while (row < visible.start + visible.count - 1 && geometry.scrolledTopPxOf(row, this.#scrollTopPx) < whollyPastPx) row += 1;
         return row;

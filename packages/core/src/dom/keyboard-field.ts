@@ -8,14 +8,14 @@ import { bottomRow } from '../selection/range';
 import { keyFieldBox } from './cell-editing';
 import type { GridHost } from './grid-host';
 import type { TypingAim } from './dropped-aim';
-import type { RowBand } from './row-band';
+import type { RowBand } from './row-bands';
 
 /** What the Keyboard Field asks of the grid. */
 export type KeyboardFieldHost<Row> = Pick<GridHost<Row>,
-    'aimNow' | 'bandOf' | 'bandRows' | 'canEdit' | 'destroyed' | 'editorPlace' | 'editorTyped' | 'editText'
-    | 'firstVisibleCell' | 'focusEditor' | 'invalidate' | 'keyField' | 'keyFieldLayer' | 'openEdit' | 'options'
-    | 'placement' | 'reconcileSelection' | 'reveals' | 'root' | 'rowAt' | 'scrollClearance' | 'selection' | 'styles'
-    | 'takesTyping' | 'typeAimed' | 'visible' | 'write'>;
+    'aimNow' | 'bands' | 'canEdit' | 'destroyed' | 'editorPlace' | 'editorTyped' | 'editText' | 'firstVisibleCell'
+    | 'focusEditor' | 'invalidate' | 'keyField' | 'keyFieldLayer' | 'openEdit' | 'options' | 'placement'
+    | 'reconcileSelection' | 'reveals' | 'root' | 'rowAt' | 'scrollClearance' | 'selection' | 'styles' | 'takesTyping'
+    | 'typeAimed' | 'visible' | 'write'>;
 
 /** Stands the Keyboard Field over the Focus, and carries what an IME composes in it into the edit it opens. */
 export class KeyboardField<Row> {
@@ -165,9 +165,9 @@ export class KeyboardField<Row> {
         const over = focus ?? this.#grid.firstVisibleCell();
         const span = over === undefined ? undefined : this.#grid.editorPlace.spanUnder(over);
         // Over a Pinned Row the field stands in its band, laid out against the rows the band holds (ADR-0600).
-        const band = over === undefined ? undefined : this.#grid.bandOf(over.row);
+        const band = over === undefined ? undefined : this.#grid.bands.bandOf(over.row);
         this.#band = band;
-        const box = keyFieldBox(span, this.#grid.styles.geometry, this.#grid.placement, band === undefined ? this.#grid.visible : this.#grid.bandRows(band));
+        const box = keyFieldBox(span, this.#grid.styles.geometry, this.#grid.placement, band === undefined ? this.#grid.visible : this.#grid.bands.rowsOf(band));
         this.#grid.write(this.#grid.keyFieldLayer, 'keyFieldLayer', 'class', box.pinned ? 'ex-key-field-layer ex-key-field-held' : 'ex-key-field-layer');
         // Its scroll margin is what covers the scroller's box (scrollClearance): the browser, scrolling the field
         // into view as it takes the keyboard, brings the Focus in clear of the band and the Pinned Columns. Not

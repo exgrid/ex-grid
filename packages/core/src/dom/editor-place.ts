@@ -20,14 +20,13 @@ import { checkedAppearance } from '../paint/row-appearances';
 import { writeAttribute } from './own-styles';
 import type { GridHost } from './grid-host';
 import { editorModeLabelIds, type OpenEdit } from './open-edit';
-import type { RowBand } from './row-band';
+import type { RowBand } from './row-bands';
 
 /** What placing the Cell Editor asks of the grid. */
 export type EditorPlaceHost<Row> = Pick<GridHost<Row>,
-    'appearances' | 'autoWidths' | 'away' | 'bandHeightPx' | 'bandOf' | 'bandRows' | 'colouredText' | 'editText'
-    | 'geometry' | 'labelOf' | 'message' | 'openEdit' | 'options' | 'pager' | 'placement' | 'root' | 'rowAt'
-    | 'rowNumbered' | 'scrollTopPx' | 'spanOf' | 'state' | 'styles' | 'typesInto' | 'visible' | 'visibleHeightPx'
-    | 'widths'>;
+    'appearances' | 'autoWidths' | 'away' | 'bandHeightPx' | 'bands' | 'colouredText' | 'editText' | 'geometry'
+    | 'labelOf' | 'message' | 'openEdit' | 'options' | 'pager' | 'placement' | 'root' | 'rowAt' | 'rowNumbered'
+    | 'scrollTopPx' | 'spanOf' | 'state' | 'styles' | 'typesInto' | 'visible' | 'visibleHeightPx' | 'widths'>;
 
 /** Lays the Cell Editor over its cell: its box, its text's place in it, its look, and what it is called. */
 export class EditorPlace<Row> {
@@ -73,9 +72,9 @@ export class EditorPlace<Row> {
         const { element } = edit;
         const layer = this.#grid.colouredText.layerUnder(edit);
         // Over a Pinned Row the editor stands in its band, laid out against the rows the band holds (ADR-0600).
-        const band = edit.dialog !== undefined || this.#grid.away(edit) ? undefined : this.#grid.bandOf(edit.cell.row);
+        const band = edit.dialog !== undefined || this.#grid.away(edit) ? undefined : this.#grid.bands.bandOf(edit.cell.row);
         this.#band = band;
-        const visible = band === undefined ? this.#grid.visible : this.#grid.bandRows(band);
+        const visible = band === undefined ? this.#grid.visible : this.#grid.bands.rowsOf(band);
         if (edit.dialog !== undefined) {
             // In the editing dialog the field takes the dialog's width, wherever its cell has scrolled (ADR-0700 section 9).
             const look = this.#lookOf(edit);
@@ -178,8 +177,8 @@ export class EditorPlace<Row> {
     // Rows is covered in their band alone, which clips the field, so that what is typed never scrolls away from it.
     spanUnder(at: CellPosition): SelectionRange {
         const span = this.#grid.spanOf(at);
-        const band = this.#grid.bandOf(at.row);
-        const rows = band === undefined ? undefined : this.#grid.bandRows(band);
+        const band = this.#grid.bands.bandOf(at.row);
+        const rows = band === undefined ? undefined : this.#grid.bands.rowsOf(band);
         if (rows === undefined) return span;
         const rowCount = Math.min(span.rowCount, rows.start + rows.count - span.topRow);
         return rowCount === span.rowCount ? span : { ...span, rowCount };
@@ -231,7 +230,7 @@ export class EditorPlace<Row> {
         const edit = this.#grid.openEdit;
         if (edit !== undefined && this.#grid.away(edit)) return true;
         // A Pinned Row stands in its band wherever the rows have scrolled (ADR-0600).
-        if (this.#grid.bandOf(at.row) !== undefined) return false;
+        if (this.#grid.bands.bandOf(at.row) !== undefined) return false;
         const page = this.#grid.pager.rows();
         return editorAway(at, painted) || (page !== undefined && (at.row < page.start || at.row >= page.start + page.count));
     }

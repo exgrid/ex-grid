@@ -12,12 +12,12 @@ import type { ClientPoint } from './open-edit';
 
 /** What touch asks of the grid. */
 export type TouchInputHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'apply' | 'bandRowAt' | 'cellLeftPx' | 'cellUnder' | 'commitEdit' | 'contactAt' | 'destroyed'
-    | 'draggedFrom' | 'dragging' | 'edgeScroll' | 'extent' | 'fillHandle' | 'geometry' | 'invalidate' | 'isEditableCell'
-    | 'keepTab' | 'keyField' | 'openContextMenu' | 'openEdit' | 'openingTextAt' | 'options' | 'point'
+    'answer' | 'apply' | 'bands' | 'cellLeftPx' | 'cellUnder' | 'commitEdit' | 'contactAt' | 'destroyed' | 'draggedFrom'
+    | 'dragging' | 'edgeScroll' | 'extent' | 'fillHandle' | 'geometry' | 'invalidate' | 'isEditableCell' | 'keepTab'
+    | 'keyField' | 'layers' | 'openContextMenu' | 'openEdit' | 'openingTextAt' | 'options' | 'point'
     | 'reconcileSelection' | 'reports' | 'root' | 'rowPanels' | 'scrollLeftPx' | 'scrollTopPx' | 'selection'
-    | 'selectionHandle' | 'sequence' | 'setDragging' | 'spacer' | 'startEdit' | 'stepInTurn' | 'styles'
-    | 'tellEditNotOpened' | 'tookPress' | 'typesInto' | 'viewport' | 'viewportYOf' | 'visible'>;
+    | 'sequence' | 'setDragging' | 'spacer' | 'startEdit' | 'stepInTurn' | 'styles' | 'tellEditNotOpened' | 'tookPress'
+    | 'typesInto' | 'viewport' | 'viewportYOf' | 'visible'>;
 
 // The Selection Handle as its layer drew it (ADR-0700): its box's top-left in the layer, and the layer.
 interface DrawnSelectionHandle {
@@ -345,7 +345,7 @@ export class TouchInput<Row> {
     // the layers paint meanwhile. The handle's box takes `touch-action: pinch-zoom`, so the finger pans nothing, and a
     // second finger still pinches (ADR-0260). Its lift's compatibility events are the grid's to stop.
     #startDrag(event: PointerEvent, drawn: DrawnSelectionHandle): void {
-        const handle = this.#grid.selectionHandle();
+        const handle = this.#grid.layers.selectionHandle();
         if (handle === undefined) return;
         this.#taken = true;
         const half = touchParameters.selectionHandleGrabPx / 2;
@@ -374,7 +374,7 @@ export class TouchInput<Row> {
         const visible = this.#grid.visible;
         if (geometry === undefined || visible === undefined) return undefined;
         const band = drawn.band;
-        const row = band === undefined ? geometry.rowAt(y + geometry.offsetPxOf(visible.start)) : this.#grid.bandRowAt(band, y);
+        const row = band === undefined ? geometry.rowAt(y + geometry.offsetPxOf(visible.start)) : this.#grid.bands.rowAt(band, y);
         const column = this.#grid.styles.geometry.columnAt(x + (drawn.pinned ? this.#grid.scrollLeftPx : 0), this.#grid.scrollLeftPx);
         return row === undefined || column === undefined ? undefined : cellPosition(row, column);
     }

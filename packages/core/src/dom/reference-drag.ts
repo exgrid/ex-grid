@@ -18,7 +18,7 @@ import type { PointedText } from './pointing';
 
 /** What dragging a Reference Outline asks of the grid. */
 export type ReferenceDragHost<Row> = Pick<GridHost<Row>,
-    'answerOut' | 'askReferences' | 'bandRowAt' | 'closeCompletion' | 'editText' | 'extent' | 'geometry' | 'invalidate'
+    'answerOut' | 'askReferences' | 'bands' | 'closeCompletion' | 'editText' | 'extent' | 'geometry' | 'invalidate'
     | 'openEdit' | 'options' | 'point' | 'readableEdge' | 'referenceOutlines' | 'root' | 'scrollLeftPx' | 'setDragging'
     | 'styles' | 'visible'>;
 
@@ -140,7 +140,7 @@ export class ReferenceDrag<Row> {
         const band = drawn.band;
         const row = band === undefined
             ? geometry.rowAt(drawn.grip.topPx + event.offsetY + geometry.offsetPxOf(visible.start))
-            : this.#grid.bandRowAt(band, drawn.grip.topPx + event.offsetY);
+            : this.#grid.bands.rowAt(band, drawn.grip.topPx + event.offsetY);
         const column = this.#grid.styles.geometry.columnAt(x, this.#grid.scrollLeftPx);
         const { kind } = drawn.grip;
         if (along && (kind === 'left' || kind === 'right')) return row === undefined ? undefined : cellPosition(row, 0);

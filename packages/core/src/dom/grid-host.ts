@@ -10,7 +10,6 @@ import type { HeldInput, PendingCommit, GridTurn } from './pending-commit';
 import type { CellPosition, GridExtent } from '../selection/cell';
 import type { HeldSelection } from '../selection/held';
 import type { SelectionRange } from '../selection/range';
-import type { SelectionHandleCorner } from '../selection/selection-handle';
 import type { ReadableEdge } from '../paint/selection-styles';
 import type { Selection } from '../selection/selection';
 import type { GridSource, GridSourceState } from '../source/grid-source';
@@ -29,11 +28,14 @@ import type { FormulaBar } from './formula-bar';
 import type { RowAppearances } from '../paint/row-appearances';
 import type { EntryContext } from './column-editor';
 import type { ReferenceOutlines } from './reference-outlines';
+import type { ReferenceColouring } from '../cells/reference-colouring';
 import type { TakenOptions } from './taken-options';
 import type { HeaderBand } from './header-band';
 import type { UserWrite } from './user-writes';
 import type { OpenEdit, ClientPoint } from './open-edit';
+import type { OutsidePointing } from './outside-pointing';
 import type { FillHandle } from './fill-handle';
+import type { Copies } from './copies';
 import type { EditText } from './edit-text';
 import type { Pointing } from './pointing';
 import type { ReferenceDrag } from './reference-drag';
@@ -54,12 +56,13 @@ import type { ToggledFocus } from './toggled-focus';
 import type { HeadingDrag } from './heading-drag';
 import type { EdgeScroll } from './edge-scroll';
 import type { Grouping } from './grouping';
-import type { RowBand } from './row-band';
+import type { RowBands } from './row-bands';
 import type { HoverBand } from './hover-band';
 import type { Reveals } from './reveals';
 import type { EditorPlace } from './editor-place';
 import type { WordedRefusal } from './grid-refusal';
 import type { GridFillIntent } from '../selection/fill-intent';
+import type { SelectionPainter } from './selection-painter';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
 export type PendingDetails<Row> =
@@ -106,8 +109,6 @@ export interface GridHost<Row> {
     readonly columnNames: readonly string[];
     /** The rows the last pass resolved to paint, or none before the first. */
     readonly visible: RowRange | undefined;
-    /** The rows of the result held over the scrolling rows now: the group rows under the header (ADR-0711). */
-    readonly heldRows: readonly number[];
     /** Whether the rows are painted as Placeholders, during a fling (ADR-0004). */
     readonly placeholderMode: boolean;
     /** The columns painted between the pinned ones, or none where nothing is painted. */
@@ -146,6 +147,9 @@ export interface GridHost<Row> {
     /** The text of the open edit in the colours of its References (ADR-0057): the layers beneath the Cell Editor and
      * the Formula Bar's field. */
     readonly colouredText: ColouredText<Row>;
+    /** The colours of the References in the open edit's text (ADR-0057), asked of the Consumer only when the text or
+     * the function changed since it was last asked; none while no edit is open. */
+    colouring(): ReferenceColouring;
     /** Whether a cell's text, opened as `text`, is edited on lines (ADR-0879). */
     editedOnLines(row: Row, given: ResolvedColumn<Row>, text: string): boolean;
     /** Point (ADR-0051): the outline an open edit's Reference is written by. */
@@ -214,10 +218,10 @@ export interface GridHost<Row> {
     readonly headerPx: number;
     /** How tall the header band is with its Filter Row. */
     readonly bandHeightPx: number;
-    /** The band a row is held in, or none for a row that scrolls (ADR-0600). */
-    bandOf(row: number): RowBand | undefined;
-    /** The rows a band holds now, or none (ADR-0600). */
-    bandRows(band: RowBand): RowRange | undefined;
+    /** The bands of Pinned Rows, and of the group rows held under the header (ADR-0600, ADR-0711). */
+    readonly bands: RowBands<Row>;
+    /** The Selection as painted over the rows, and what else the selection layers carry (ADR-0008, ADR-0206). */
+    readonly layers: SelectionPainter<Row>;
     /** The columns' geometry, and what places a cell by it. */
     readonly styles: ColumnStyles;
     /** The Cell Appearances the Consumer declared, resolved to the classes a cell wears (ADR-0050). */
@@ -252,6 +256,9 @@ export interface GridHost<Row> {
     readonly geometry: ViewportGeometry | undefined;
     /** How far apart the rows stand (ADR-0870): every one at the grid's row height while no geometry is resolved. */
     readonly placement: RowPlacement;
+    /** The heights the source names, kept to what a grid can scroll where they were counted from its text (ADR-0872,
+     * ADR-0870). */
+    rowHeightsNow(): RowHeights | undefined;
     /** How far the grid is scrolled across. */
     readonly scrollLeftPx: number;
     /** How far it is scrolled down, in the content's own coordinates. */
@@ -275,8 +282,6 @@ export interface GridHost<Row> {
     viewportYOf(event: MouseEvent): number | undefined;
     /** Where the readable area begins over the painted rows, for a handle held at its edge. */
     readableEdge(visible: RowRange, geometry: ViewportGeometry): ReadableEdge;
-    /** The row at `px` down from the top of a band of Pinned Rows, or none past its rows (ADR-0600). */
-    bandRowAt(band: RowRange, px: number): number | undefined;
     /** Whether a pointer on the rows or the header is over the Row Headings' strip, which names no column (ADR-0050). */
     inRowHeadings(at: { readonly offsetX: number }): boolean;
     /** The column under a pointer on the header, whatever tier it is in: none in the corner, or past the last column. */
@@ -287,6 +292,9 @@ export interface GridHost<Row> {
     readonly headings: HeadingDrag<Row>;
     /** A column's width or place, dragged. */
     readonly columnDrag: ColumnDrag<Row>;
+    /** A band of held rows hears the presses of what stands in it, as the rows' layer beneath it does (ADR-0600,
+     * ADR-0020, ADR-0043). */
+    listenOnBand(band: HTMLElement): void;
     /** The Group Panel, and the columns the rows are grouped by (ADR-0862). */
     readonly grouping: Grouping<Row>;
     /** A row's height, dragged or typed (ADR-0871). */
@@ -336,8 +344,6 @@ export interface GridHost<Row> {
     readonly draggedFrom: number | undefined;
     /** The page scrolled while a drag's pointer rests at the grid's edge (ADR-0008). */
     readonly edgeScroll: EdgeScroll<Row>;
-    /** The Selection Handle where it is painted: the range it stands on, and the corner (ADR-0045, ADR-0700). */
-    selectionHandle(): { readonly range: SelectionRange; readonly corner: SelectionHandleCorner } | undefined;
     /** The visual viewport, while something stands against it (ADR-0262). */
     readonly visualViewport: VisualRect | undefined;
     /** Something placed against the visual viewport stands: its moves are heard from here on. */
@@ -517,6 +523,8 @@ export interface GridHost<Row> {
     hasTaker(heard: ((intent: never) => unknown) | undefined): boolean;
     /** The Context Menu's Paste (ADR-0700 section 5). */
     pasteCommand(): Promise<void>;
+    /** The copies made from the grid (ADR-0005), and the one outlined (ADR-0170). */
+    readonly copies: Copies<Row>;
     /** Delete's clear, for a phone that has no key for it (ADR-0700 section 14). */
     clearSelected(): void;
     /** Asks for as many rows as the Selection covers, above it or below. */
@@ -547,4 +555,6 @@ export interface GridHost<Row> {
     /** Raises a paste's or a fill's intent, which `hear` hands to the Consumer: a write of the user's own over
      * `targets`. `landed` runs once the Consumer has answered, now or later, refused or not. */
     raiseWrite(intent: GridPasteIntent | GridFillIntent, controller: AbortController, targets: readonly SelectionRange[], hear: () => unknown, landed: () => void): void;
+    /** Pointed at from outside (ADR-0058). */
+    readonly pointed: OutsidePointing<Row>;
 }
