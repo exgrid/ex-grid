@@ -14,6 +14,12 @@ const ExSheet.SheetCommandIds.UnhideColumns = "exsheet.unhide-columns" -> string
 const ExSheet.SheetCommandIds.UnhideRows = "exsheet.unhide-rows" -> string!
 ExSheet.CommentsItem
 ExSheet.CommentsItem.CommentsItem() -> void
+ExSheet.AlignBottomItem
+ExSheet.AlignBottomItem.AlignBottomItem() -> void
+ExSheet.AlignMiddleItem
+ExSheet.AlignMiddleItem.AlignMiddleItem() -> void
+ExSheet.AlignTopItem
+ExSheet.AlignTopItem.AlignTopItem() -> void
 ExSheet.Components.ExSheet.ClearAutoFilterAsync(string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.CommentAuthor.get -> ExSheet.Engine.CommentAuthor?
 ExSheet.Components.ExSheet.CommentAuthor.set -> void
@@ -41,6 +47,8 @@ ExSheet.ConditionalFormatItem
 ExSheet.ConditionalFormatItem.ConditionalFormatItem() -> void
 ExSheet.DataValidationItem
 ExSheet.DataValidationItem.DataValidationItem() -> void
+ExSheet.DecreaseIndentItem
+ExSheet.DecreaseIndentItem.DecreaseIndentItem() -> void
 ExSheet.FilterItem
 ExSheet.FilterItem.FilterItem() -> void
 ExSheet.FreezePanesItem
@@ -75,6 +83,20 @@ ExSheet.SheetFunctionFailure.Name.init -> void
 ExSheet.SheetFunctionFailure.Sheet.get -> string!
 ExSheet.SheetFunctionFailure.Sheet.init -> void
 ExSheet.SheetFunctionFailure.SheetFunctionFailure(string! Name, string! Sheet, ExSheet.Engine.CellAddress Cell, string! Message) -> void
+ExSheet.IncreaseIndentItem
+ExSheet.IncreaseIndentItem.IncreaseIndentItem() -> void
+ExSheet.SheetFormatCellsLabels.Indent.get -> string!
+ExSheet.SheetFormatCellsLabels.Indent.init -> void
+ExSheet.SheetFormatCellsLabels.Vertical.get -> string!
+ExSheet.SheetFormatCellsLabels.Vertical.init -> void
+ExSheet.SheetFormatCellsLabels.Wrap.get -> string!
+ExSheet.SheetFormatCellsLabels.Wrap.init -> void
+ExSheet.SheetFormatCellsView.Indent.get -> int
+ExSheet.SheetFormatCellsView.Indent.init -> void
+ExSheet.SheetFormatCellsView.VerticalAlignments.get -> System.Collections.Generic.IReadOnlyList<ExSheet.SheetFormatCellsChoice!>!
+ExSheet.SheetFormatCellsView.VerticalAlignments.init -> void
+ExSheet.SheetFormatCellsView.Wrap.get -> bool?
+ExSheet.SheetFormatCellsView.Wrap.init -> void
 ExSheet.SortItem
 ExSheet.SortItem.SortItem() -> void
 override ExSheet.SheetFunction.Equals(object? obj) -> bool
@@ -87,3 +109,11 @@ static ExSheet.SheetFunction.operator !=(ExSheet.SheetFunction? left, ExSheet.Sh
 static ExSheet.SheetFunction.operator ==(ExSheet.SheetFunction? left, ExSheet.SheetFunction? right) -> bool
 static ExSheet.SheetFunctionFailure.operator !=(ExSheet.SheetFunctionFailure? left, ExSheet.SheetFunctionFailure? right) -> bool
 static ExSheet.SheetFunctionFailure.operator ==(ExSheet.SheetFunctionFailure? left, ExSheet.SheetFunctionFailure? right) -> bool
+ExSheet.ToolbarIcon.AlignBottom = 16 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.AlignMiddle = 15 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.AlignTop = 14 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.DecreaseIndent = 17 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.IncreaseIndent = 18 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.WrapText = 19 -> ExSheet.ToolbarIcon
+ExSheet.WrapTextItem
+ExSheet.WrapTextItem.WrapTextItem() -> void

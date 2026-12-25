@@ -260,6 +260,10 @@
    its last one on, where the ellipsis cuts it. */
 .ex-cell.ex-wrapped { white-space: pre; line-height: var(--ex-line-pitch); padding-top: var(--ex-lines-top); }
 .ex-wrapped > .ex-row-toggle { margin-top: calc(-1 * var(--ex-lines-top)); }
+/* A text placed in the middle or at the bottom of a row taller than the others (ADR-0873): how far below its place in
+   a row of the grid's height its line stands, written on the cell by the core. Lines are placed by their own top. */
+.ex-cell.ex-placed:not(.ex-wrapped) { padding-top: var(--ex-cell-shift); }
+.ex-wrapped.ex-placed > .ex-row-toggle { margin-top: calc(var(--ex-cell-shift) - var(--ex-lines-top)); }
 /* The header is the delegated click target the way .ex-viewport is for the rows: its
    cells and gap spacer are transparent to the mouse, so the sort click's offsets are
    measured from the header's own left edge and the column is read from the geometry
@@ -307,12 +311,21 @@
    room at its end. Text is not given it: an ellipsis is its decided overflow, and the pixel would
    only move where. --ex-number-dp is what a cell gives: a Device Pixel on a number's, nothing on any
    other, set on every cell so that a grid inside a cell inherits none. A right border's rule gives
-   its width back out of what is left (AppearanceStyles). */
-.ex-cell { --ex-number-dp: 0px; }
+   its width back out of what is left (AppearanceStyles).
+   What else stands beside the text is added to the same two paddings, each nothing unless the cell has it: its
+   indent, on the side its text is aligned to, written on the cell by the core (ADR-0873), and a Cell Button's band
+   (ADR-0734). */
+.ex-cell {
+    --ex-number-dp: 0px;
+    --ex-indent-left: 0px;
+    --ex-indent-right: 0px;
+    --ex-button-room: 0px;
+    padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-indent-left));
+    padding-right: calc(var(--ex-cell-padding-x, 8px) - var(--ex-number-dp) + var(--ex-indent-right) + var(--ex-button-room));
+}
 /* A number keeps the spaces its format gives it, which line up the digits of a column: the room of a closing bracket, a
    fraction's empty places (ADR-0830). They were already charged to its width (ADR-0016). */
-.ex-cell-numeric { white-space: pre; }
-.ex-cell-numeric { --ex-number-dp: var(--ex-dp); padding-right: calc(var(--ex-cell-padding-x, 8px) - var(--ex-number-dp)); }
+.ex-cell-numeric { --ex-number-dp: var(--ex-dp); white-space: pre; }
 /* A Header Group's rectangle (ADR-0032): a caption over its members, centred, on the
    header's own ground. Absolutely positioned from the geometry, so it stands whether
    or not its leaves are in the DOM; cost is per rectangle (ADR-0008's economy). Its
@@ -376,7 +389,7 @@
    charges the column for, and the button stands in it, floated so that text aligned to the
    right still leaves it at the left. */
 /* One toggle's width further in for each level the row stands in (ADR-0860), the room the core charges it. */
-.ex-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0))); }
+.ex-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0)) + var(--ex-indent-left)); }
 .ex-row-toggle {
     position: relative;
     float: left;
@@ -397,10 +410,7 @@
    ▾, the funnel while what it opens filters, an arrow while its column is sorted, both side by side
    for both: told by shape, never by colour alone. Its look is three Visual Tokens. */
 :where(.ex-cell.ex-cell-button-cell) { position: relative; }
-.ex-cell.ex-cell-button-cell { padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px)); }
-.ex-cell.ex-cell-numeric.ex-cell-button-cell {
-    padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px) - var(--ex-number-dp));
-}
+.ex-cell.ex-cell-button-cell { --ex-button-room: calc(var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px)); }
 /* A Cell Bar and a Cell Icon (ADR-0771): what the Consumer has drawn beside a cell's text. The bar
    lies over the cell's whole ground, its Fill, its tints and its lines, and beneath the text, as the
    Match Mark's ::before does, which it lies beneath in turn: an element and not one more image, which
@@ -431,12 +441,14 @@
 /* The icon stands in the cell's left padding, widened by the room the core charges the cell's text
    for, after a row's toggle where its cell has one. Beside no text it stands where the text would. */
 :where(.ex-cell.ex-cell-icon-cell) { position: relative; }
-.ex-cell.ex-cell-icon-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-cell-icon-room, 20px)); }
-.ex-cell.ex-cell-icon-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) + var(--ex-cell-icon-room, 20px)); }
+.ex-cell.ex-cell-icon-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-cell-icon-room, 20px) + var(--ex-indent-left)); }
+.ex-cell.ex-cell-icon-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0)) + var(--ex-cell-icon-room, 20px) + var(--ex-indent-left)); }
 .ex-cell-icon { width: var(--ex-cell-icon-size, 16px); height: var(--ex-cell-icon-size, 16px); pointer-events: none; }
-/* On the row's first line, where the text beside it is, however tall the row (ADR-0870). */
+/* On the first line of the text beside it, however tall the row (ADR-0870), and wherever that text is placed in it
+   (ADR-0873). */
 .ex-cell-icon-cell > .ex-cell-icon { position: absolute; top: calc(var(--ex-row-height) / 2); left: var(--ex-cell-padding-x, 8px); transform: translateY(-50%); }
-.ex-cell-icon-cell.ex-row-toggle-cell > .ex-cell-icon { left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px)); }
+.ex-cell-icon-cell.ex-placed > .ex-cell-icon { top: calc(var(--ex-row-height) / 2 + var(--ex-cell-shift)); }
+.ex-cell-icon-cell.ex-row-toggle-cell > .ex-cell-icon { left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0))); }
 .ex-cell-icon-alone { text-align: left; }
 /* On the text's line, its middle where the text's middle is, and no taller to the line than nothing. */
 .ex-cell-icon-alone > .ex-cell-icon { position: relative; top: calc(var(--ex-cell-icon-size, 16px) / 2 - 0.5ex); margin-top: calc(-1 * var(--ex-cell-icon-size, 16px)); }
@@ -473,6 +485,8 @@
 /* One that stands beside the Focus (ADR-0774) is a piece of the selection layers: its place arrives inline, and it
    takes its press for itself out of a layer that takes none. */
 .ex-cell-button.ex-cell-button-at-focus { right: auto; transform: none; }
+/* It stays beside its text where that stands lower in a taller row (ADR-0873). */
+.ex-placed > .ex-cell-button { top: calc(var(--ex-row-height) / 2 + var(--ex-cell-shift)); }
 .ex-cell-button::after {
     content: "";
     position: absolute;
@@ -1943,6 +1957,18 @@ select.ex-filter-field { padding: 0; }
     outline: var(--ex-editor-outline, 2px solid Highlight);
     outline-offset: -1px;
 }
+/* Text on lines is painted as the font its lines were counted by was read, whatever the page around it sets (ADR-0872,
+   ADR-0630): a spacing, a stretch or a case the reading did not have would paint a line wider than it was charged. */
+.ex-cell.ex-wrapped, .ex-editor-lines, textarea.ex-editor, .ex-reference-text-lines {
+    letter-spacing: normal;
+    word-spacing: normal;
+    font-stretch: normal;
+    font-feature-settings: normal;
+    font-variation-settings: normal;
+    font-kerning: normal;
+    text-transform: none;
+    text-autospace: no-autospace;
+}
 /* An editor whose text stands on lines (ADR-0879): a text area, whose lines stand where a wrapped cell's do and
    break in its cell's width. Its height is written inline, counted by the core; past the room there is it scrolls,
    without a scrollbar, which would take a strip of the width its lines were counted in. */
@@ -2038,6 +2064,13 @@ textarea.ex-editor, .ex-editor textarea {
 }
 .ex-reference-text-line { height: 100%; overflow: hidden; }
 .ex-reference-text-line::after { content: ""; display: inline-block; width: 100%; }
+/* Beneath a text area (ADR-0879) the coloured text breaks where the field breaks it and scrolls down with it: the same
+   rules as textarea.ex-editor's above, the padding inside what scrolls as a text area's is. A text that ends in a line
+   break has a last line with nothing on it. */
+.ex-reference-text.ex-reference-text-lines { white-space: pre-wrap; overflow-wrap: anywhere; text-autospace: no-autospace; }
+.ex-reference-text.ex-reference-text-cell.ex-reference-text-lines { line-height: var(--ex-line-pitch); padding-top: 0; }
+.ex-reference-text-cell.ex-reference-text-lines > .ex-reference-text-line { box-sizing: border-box; padding-top: var(--ex-lines-top); }
+.ex-reference-text-lines > .ex-reference-text-line::after { content: "\200b"; display: inline; width: auto; }
 /* The colours of the layer's References (ADR-0057, note of 2026-10-01). The editor listener colours
    them with the CSS Custom Highlight API, over the layer's one run: one highlight per colour, per
    pointed shade and for the pointed ground, each named for its grid, and the grid's own generated

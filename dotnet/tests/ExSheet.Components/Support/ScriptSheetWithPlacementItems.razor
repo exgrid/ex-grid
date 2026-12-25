@@ -1,0 +1,18 @@
+@* A Consumer's Toolbar Row of the items that place a cell's text (ADR-0873): its vertical alignment, its indent and
+   whether it wraps. *@
+@* A namespace outside ExSheet.Components, where ExSheet names the product's namespace and not the Razor component. *@
+@namespace ScriptSheetSupport
+@using global::ExSheet
+
+<ExSheet.Components.ExSheet ShowToolbar="true">
+    <ToolbarContent>
+        <ToolbarRow Label="Alignment">
+            <AlignTopItem />
+            <AlignMiddleItem />
+            <AlignBottomItem />
+            <DecreaseIndentItem />
+            <IncreaseIndentItem />
+            <WrapTextItem />
+        </ToolbarRow>
+    </ToolbarContent>
+</ExSheet.Components.ExSheet>

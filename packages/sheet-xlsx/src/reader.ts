@@ -1,11 +1,11 @@
 import {
-    CellAddress, CellBorders, CellFill, CellFont, CellRange, Culture, Entry, FormulaSyntaxError, HiddenPositions, NumberFormat, Sheet,
-    SheetDocument, SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetSize, UnreadFormula, Value, WorkbookDocument, type UnreadReason,
+    CellAddress, CellBorders, CellFill, CellFont, CellRange, Culture, Entry, FormulaSyntaxError, HiddenPositions, maxRowHeight, NumberFormat, Sheet,
+    SheetDocument, SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetRowHeights, SheetSize, TextPlacement, UnreadFormula, Value, WorkbookDocument, maxIndent, type UnreadReason,
 } from '@ex-grid/sheet-engine';
 import {
     openXlsx, parseCell, formatCell, XlsxError,
     type XlsxCell, type XlsxColumn, type XlsxDefinedName, type XlsxFormula, type XlsxReader, type XlsxReadOptions, type XlsxRow, type XlsxSheetInfo,
-    type XlsxElement, type XlsxRowRun, type XlsxSheetReader,
+    type XlsxElement, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetReader,
 } from '@ex-grid/data-xlsx';
 import { FileNames, isFilterDatabase } from './defined-names';
 import { autoFilterFromFile, splitHidden, type FileAutoFilter } from './auto-filter-file';
@@ -315,16 +315,17 @@ class Mapping {
                     const rowLevel = rowLevels.get(cell.row);
                     const own = this.#readCell(name, cell, at, columns, rowLevel === undefined ? FormatParts.empty : rowLevel, formats);
                     if (entry !== undefined || !own.isEmpty) {
-                        cells.push(new SheetDocumentCell(address, entry, own.numberFormat, own.alignment, own.font, own.fill, own.borders, own.locked));
+                        cells.push(new SheetDocumentCell(address, entry, own.numberFormat, own.alignment, own.font, own.fill, own.borders, own.locked, own.placement));
                     }
                 }
             }
             for (const { at, entry } of unread) {
                 const c = elementAt(cells, at);
-                cells[at] = new SheetDocumentCell(c.address, entry(), c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked);
+                cells[at] = new SheetDocumentCell(c.address, entry(), c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked, c.placement);
             }
             columns ??= this.#readColumns(name, sheet.columns, formats);
-            const hiddenLines = hiddenOf(sheet.hiddenRowRuns, sheet.columns);
+            const heights = heightsOf(sheet.rowHeights);
+            const hiddenLines = hiddenOf([...sheet.hiddenRowRuns, ...heights.none], sheet.columns);
             this.#tables.judgeHeaders(index, cells);
             const tables = this.#tables.on(index);
             const carried = tables.filter(t => t.whyNot === undefined);
@@ -334,7 +335,7 @@ class Mapping {
             this.#namesTheme ||= conditional.namesTheme;
             const validations = dataValidationsFromFile(sheet.dataValidations, this.#reader.date1904, entry => this.#reads(entry, name));
             const { annotations, notCarried: comments } = annotationsFromFile(await this.#reader.readComments(index));
-            this.#sheetElements(name, sheet, hiddenLines, autoFilter, conditional, validations.notCarried, comments, richCells, firstRich, printNames, formats);
+            this.#sheetElements(name, sheet, hiddenLines, heights, autoFilter, conditional, validations.notCarried, comments, richCells, firstRich, printNames, formats);
             this.#tablesNotCarried(name, tables, chosen.others);
             const frozen = frozenPanesOf(sheet.otherElements);
             const rows = splitHidden(hiddenLines.rows, autoFilter.filter);
@@ -346,6 +347,7 @@ class Mapping {
                 rowOutline: outlineOfRows(sheet.rowOutlineRuns, summaries.above), columnOutline: outlineOfColumns(sheet.columns, summaries.left),
                 autoFilter: autoFilter.filter, filteredRows: rows.filtered, tabColour: tab, isHidden: hidden, tables: carried.map(t => t.table),
                 conditionalFormats: conditional.formats, dataValidations: validations.validations, annotations,
+                rowHeights: heights.set,
             });
         } finally {
             await sheet.close();
@@ -418,7 +420,8 @@ class Mapping {
             runs.some(r => r.font !== undefined) ? CellFont.default : undefined,
             runs.some(r => r.fill !== undefined) ? CellFill.none : undefined,
             runs.some(r => r.borders !== undefined) ? CellBorders.none : undefined,
-            runs.some(r => r.locked !== undefined) ? true : undefined);
+            runs.some(r => r.locked !== undefined) ? true : undefined,
+            runs.some(r => r.placement !== undefined) ? TextPlacement.default : undefined);
         return { byColumn, runs, recorded };
     }
 
@@ -437,7 +440,8 @@ class Mapping {
             differing.font ?? (recorded.font === undefined ? undefined : format.font),
             differing.fill ?? (recorded.fill === undefined ? undefined : format.fill),
             differing.borders ?? (recorded.borders === undefined ? undefined : format.borders),
-            differing.locked ?? (recorded.locked === undefined ? undefined : format.locked));
+            differing.locked ?? (recorded.locked === undefined ? undefined : format.locked),
+            differing.placement ?? (recorded.placement === undefined ? undefined : format.placement));
     }
 
     /** A cell's own level: the parts of its format that differ from what its row and column give it. In the file a cell's format stands alone. */
@@ -665,12 +669,13 @@ class Mapping {
     }
 
     /** What else a worksheet held, as the file layer reports it, said once per Sheet and kind. */
-    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, autoFilter: FileAutoFilter, conditional: FileConditionalFormats, validations: readonly DataValidationNotCarried[], comments: readonly AnnotationNotCarried[], richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
+    #sheetElements(sheet: string, read: XlsxSheetReader, hidden: FileHidden, heights: FileRowHeights, autoFilter: FileAutoFilter, conditional: FileConditionalFormats, validations: readonly DataValidationNotCarried[], comments: readonly AnnotationNotCarried[], richCells: number, firstRich: string | undefined, printNames: boolean, formats: readonly FormatNotCarried[]): void {
         const kinds: { readonly kind: NotCarriedKind; readonly detail: string | undefined }[] = [];
         const add = (kind: NotCarriedKind, detail?: string): void => {
             if (!kinds.some(k => k.kind === kind && k.detail === detail)) kinds.push({ kind, detail });
         };
-        if (read.customRowHeights) add('rowHeights');
+        // Row heights are carried (ADR-0873 §6); one no row of Excel's can have is not as it was.
+        if (heights.outside !== undefined) add('rowHeights', heights.outside);
         // Hidden rows and columns are carried (ADR-0731 §1); a file that hides every one of them opens with them shown.
         if (hidden.everyRow) add('hiddenRows');
         if (hidden.everyColumn) add('hiddenColumns');
@@ -724,7 +729,7 @@ function byFirst(columns: readonly XlsxColumn[]): XlsxColumn[] {
 }
 
 function axisFormat(first: number, last: number, level: FormatParts): SheetDocumentAxisFormat {
-    return new SheetDocumentAxisFormat(first, last, level.numberFormat, level.alignment, level.font, level.fill, level.borders, level.locked);
+    return new SheetDocumentAxisFormat(first, last, level.numberFormat, level.alignment, level.font, level.fill, level.borders, level.locked, level.placement);
 }
 
 /** Adds a formatted row to the runs, joining the run before it when it is the next row, formatted alike. */
@@ -738,7 +743,29 @@ function addRun(runs: SheetDocumentAxisFormat[], row: number, level: FormatParts
     }
 }
 
-/** The columns' widths in the engine's unit, a run wherever adjacent columns share one; a width fitted to an entry (`bestFit`) is one an entry widened. */
+/** The heights set by hand on a worksheet's rows (ADR-0873 §6), as a Sheet Document takes them. */
+interface FileRowHeights {
+    /** The heights carried. */
+    readonly set: SheetRowHeights;
+    /** The rows given no height, which Excel hides. */
+    readonly none: readonly XlsxRowRun[];
+    /** The first row given a height no row can have, as `5:5`, or `undefined` for none. */
+    readonly outside: string | undefined;
+}
+
+/**
+ * The heights set by hand as the file layer reads them. A row of no height is a hidden one, as a column of no width is
+ * (ADR-0731 §1). One taller than a row can be is given the most, and one that is no height at all leaves its row to its text.
+ */
+function heightsOf(runs: readonly XlsxRowHeightRun[]): FileRowHeights {
+    const outside = runs.find(run => !(run.height >= 0 && run.height <= maxRowHeight));
+    return {
+        set: SheetRowHeights.of(runs.filter(run => run.height > 0).map(run => ({ ...run, height: Math.min(run.height, maxRowHeight) }))),
+        none: runs.filter(run => run.height === 0),
+        outside: outside === undefined ? undefined : `${String(outside.first + 1)}:${String(outside.first + 1)}`,
+    };
+}
+
 /** The rows and columns a worksheet hides, as a Sheet Document takes them, and whether it hid every one of either. */
 interface FileHidden {
     readonly rows: HiddenPositions;
@@ -765,6 +792,7 @@ function hiddenOf(rowRuns: readonly XlsxRowRun[], columns: readonly XlsxColumn[]
     };
 }
 
+/** The columns' widths in the engine's unit, a run wherever adjacent columns share one; a width fitted to an entry (`bestFit`) is one an entry widened. */
 function widths(columns: readonly XlsxColumn[]): SheetDocumentColumnWidth[] {
     const runs: SheetDocumentColumnWidth[] = [];
     for (const range of byFirst(columns)) {
@@ -851,7 +879,9 @@ function criterionName(detail: string | undefined): string {
 function describe(kind: NotCarriedKind, sheet: string, detail: string | undefined, richCells: number): string {
     const at = detail === undefined ? '' : detail;
     switch (kind) {
-        case 'rowHeights': return `Rows of '${sheet}' have heights of their own, which are not carried.`;
+        case 'rowHeights':
+            // Row heights are carried (ADR-0873 §6); what is said is those that cannot be.
+            return `Rows of '${sheet}', the first ${at}, have a height no row can have (more than 0 and at most ${String(maxRowHeight)} points); they open as tall as a row can be, or fitted to their text.`;
         // Hidden rows and columns are carried (ADR-0731 §1); what is said is that every one was hidden.
         case 'hiddenRows': return `Every row of '${sheet}' is hidden in the file; a Sheet shows at least one, so its rows open shown.`;
         case 'hiddenColumns': return `Every column of '${sheet}' is hidden in the file; a Sheet shows at least one, so its columns open shown.`;
@@ -893,10 +923,12 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
             return `'${sheet}' has a default column width of its own, which is not carried; its columns without a width of their own open at the default width.`;
         case 'fontNamesAndSizes':
             return `Cells of '${sheet}', the first at ${at}, use a typeface or a size other than the workbook's own, which is not carried; they open in the Sheet's font.`;
-        case 'verticalAlignment': return `Cells of '${sheet}', the first at ${at}, are aligned vertically, which is not carried.`;
-        case 'textLayout': return `Cells of '${sheet}', the first at ${at}, wrap, indent, rotate or shrink their text, which is not carried.`;
+        case 'verticalAlignment':
+            return `Cells of '${sheet}', the first at ${at}, are justified or distributed over their row's height, which is not carried; they open wrapped, at the bottom.`;
+        case 'textLayout':
+            return `Cells of '${sheet}', the first at ${at}, rotate or shrink their text, or indent it by more than ${String(maxIndent)} steps, which is not carried.`;
         case 'horizontalAlignment':
-            return `Cells of '${sheet}', the first at ${at}, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General.`;
+            return `Cells of '${sheet}', the first at ${at}, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed.`;
         case 'underline': return `Cells of '${sheet}', the first at ${at}, are underlined twice or for accounting; they open with a single underline.`;
         case 'patternFills':
             return `Cells of '${sheet}', the first at ${at}, have a pattern or gradient fill, or a solid fill of no colour, which is not carried; they open with no Fill.`;

@@ -1,4 +1,4 @@
-// The question a grid with wrapped columns asks its source (ADR-0872): how tall each row of the result stands to show
+// The question a grid whose text wraps asks its source (ADR-0872): how tall each row of the result stands to show
 // its text whole. The grid knows the widths, the font and the columns; the source knows the rows. So the question
 // travels to the source as a Sort and a Filter do, and the answer is the heights it names in its state (ADR-0870).
 
@@ -25,7 +25,7 @@ export interface GridRowFitTerms {
     readonly linePitchPx: number;
     /** How many lines a row of the grid's height holds. */
     readonly linesInRow: number;
-    /** The columns whose text wraps. */
+    /** The columns whose text wraps by their own word. A cell the grid's `cellLayout` wraps is known to `heightOf` alone. */
     readonly columns: readonly GridRowFitColumn[];
     /** What each character of the text is charged. */
     readonly text: GridTextGeometry;
@@ -37,8 +37,10 @@ export interface GridRowFitTerms {
  * `GridSource.setRowFit`, a new object whenever an answer may have changed. */
 export interface GridRowFit<Row> {
     /** The height the row's own text asks for, in CSS pixels, or `undefined` for one that needs no more than the grid's
-     * row height. It is counted from the text and reads no layout, so any row of the result is asked, painted or not. */
-    readonly heightOf: (row: Row) => number | undefined;
+     * row height. It is counted from the text and reads no layout, so any row of the result is asked, painted or not.
+     * Given `columns`, only the cells of those are counted: a source that knows which of a row's cells wrap (ADR-0873)
+     * names them, so that no other is asked. */
+    readonly heightOf: (row: Row, columns?: Iterable<string>) => number | undefined;
     /** What it is counted from. */
     readonly terms: GridRowFitTerms;
 }

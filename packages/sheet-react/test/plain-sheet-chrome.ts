@@ -1,10 +1,11 @@
 // A Chrome of plain controls for the Sheet's own slots, as a Wrapper draws its design system's (ADR-0390 section 7):
 // the contract every Wrapper keeps runs against it here, and against each Wrapper in its own package.
 import {
-    createElement, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactElement,
+    createElement, useLayoutEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent,
+    type ReactElement,
 } from 'react';
 import {
-    formatCellsOffer, type FormatCellsDraft, type SheetFormatCellsSlotContext, type SheetTabSlotContext, type SheetToolbarItemChoice,
+    formatCellsOffer, formatCellsWholeNumber, type FormatCellsDraft, type SheetFormatCellsSlotContext, type SheetTabSlotContext, type SheetToolbarItemChoice,
     type SheetToolbarItemSlotContext,
 } from '@ex-grid/sheet';
 import { useFormatCells } from '../src/format-cells';
@@ -79,6 +80,30 @@ function PlainFormatCells({ context }: { readonly context: SheetFormatCellsSlotC
     const { draft, words } = context;
     const radio = (label: string, checked: boolean, choose: (each: FormatCellsDraft) => void): ReactElement => createElement('label', { key: label },
         createElement('input', { type: 'radio', checked, onChange: () => { set(choose); } }), label);
+    const list = <T extends string>(label: string, value: T, offered: readonly T[], nameOf: (one: T) => string, choose: (each: FormatCellsDraft, one: T) => void): ReactElement =>
+        createElement('label', { key: label }, label, createElement('select', {
+            value,
+            onChange: (event: ChangeEvent<HTMLSelectElement>) => {
+                const { value: text } = event.currentTarget;
+                const chosen = offered.find(one => one === text);
+                if (chosen !== undefined) set(each => { choose(each, chosen); });
+            },
+        }, ...offered.map(one => createElement('option', { key: one, value: one }, nameOf(one)))));
+    const alignment = (): ReactElement[] => [
+        list(words.formatCellsLabel('horizontal'), draft.alignment, formatCellsOffer.alignments, one => words.alignmentName(one), (each, one) => { each.setAlignment(one); }),
+        list(words.formatCellsLabel('vertical'), draft.verticalAlignment, formatCellsOffer.verticalAlignments, one => words.verticalAlignmentName(one),
+            (each, one) => { each.setVerticalAlignment(one); }),
+        createElement('label', { key: 'indent' }, words.formatCellsLabel('indent'), createElement('input', {
+            type: 'number', value: draft.indent,
+            onChange: event => {
+                const value = formatCellsWholeNumber(event.target.value, 250);
+                if (value !== undefined) set(each => { each.setIndent(value); });
+            },
+        })),
+        createElement('label', { key: 'wrap' }, createElement('input', {
+            type: 'checkbox', checked: draft.wrap === true, onChange: event => { const { checked } = event.target; set(each => { each.setWrap(checked); }); },
+        }), words.formatCellsLabel('wrap')),
+    ];
     const panel = tab === 'number'
         ? [
             ...formatCellsOffer.categories.map(({ category }) => radio(words.categoryName(category), draft.category === category, each => { each.selectCategory(category); })),
@@ -87,7 +112,7 @@ function PlainFormatCells({ context }: { readonly context: SheetFormatCellsSlotC
         ]
         : tab === 'font'
             ? formatCellsOffer.fontStyles.map(style => radio(words.fontStyleName(style), draft.fontStyle === style, each => { each.setFontStyle(style); }))
-            : [];
+            : tab === 'alignment' ? alignment() : [];
     return createElement('div', null,
         createElement('div', { role: 'tablist' }, ...formatCellsOffer.tabs.map(each => createElement('button', {
             key: each, type: 'button', role: 'tab', 'aria-selected': each === tab, ...(each === tab ? { ref: tabControl } : {}),

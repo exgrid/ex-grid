@@ -7,9 +7,9 @@
 // safe because an instance is retired the moment the Sheet reports a change on its row: while it is current,
 // what it would read has not changed since it was made.
 
-import type { CellAlign, CellAppearance, CellBar, CellBorder, CellState, CellTextMeasure, EditVerdict, FilledText } from '@ex-grid/core';
+import type { CellAlign, CellAppearance, CellBar, CellBorder, CellState, CellTextMeasure, EditVerdict, FilledText, GridCellLayout } from '@ex-grid/core';
 import {
-    CellAddress, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet,
+    CellAddress, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet, TextPlacement,
     type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type NumberFormatFill, type ShownDataBar, type UnreadMark, type Value,
 } from '@ex-grid/sheet-engine';
 import { unreachable } from './must';
@@ -77,6 +77,9 @@ export function charactersIn(contentWidthPx: number, metrics: CellTextMeasure): 
 
 /** The words a refused Formula is rejected with in the editor (ADR-0034). */
 export type FormulaUnreadableWords = (error: FormulaSyntaxError) => string;
+
+// A cell whose Text Placement nothing records, which is nearly every cell: Excel's bottom, on one line (ADR-0873).
+const plainLayout: GridCellLayout = Object.freeze({ verticalAlign: 'bottom', wrap: false });
 
 /** One row of a Sheet. */
 export class SheetRow {
@@ -210,6 +213,16 @@ export class SheetRow {
      * (ticket 88), and the recorded ones, since what a rule shows is of the Value being replaced (ADR-0770). */
     editorAppearanceAt(column: number): CellAppearance {
         return appearanceOf(this.#sheet.getCellFormat(new CellAddress(this.#index, column)), undefined);
+    }
+
+    /** Where the cell's text stands in its row (ADR-0873): under General and Center an indent moves nothing. */
+    layoutAt(column: number, indentStepPx: number): GridCellLayout {
+        const address = new CellAddress(this.#index, column);
+        const placement = this.#sheet.getTextPlacement(address);
+        if (placement === TextPlacement.default) return plainLayout;
+        const { verticalAlignment, wrap, indent } = placement;
+        const alignment = this.#sheet.getAlignment(address);
+        return { verticalAlign: verticalAlignment, wrap, indentPx: alignment === 'left' || alignment === 'right' ? indent * indentStepPx : 0 };
     }
 
     /** The cell's Entry as the Cell Editor opens on it (ADR-0051). */

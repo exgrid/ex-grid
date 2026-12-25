@@ -144,10 +144,12 @@ public static class BuiltInCommandLabels
         GridCommandIds.FitRowHeight => "Fit row height",
         RowHeightLabelIds.Title => "Row height, " + RowHeightLabelIds.RowPlaceholder,
         RowHeightLabelIds.Field => "Height in pixels",
+        RowHeightLabelIds.FieldInPoints => "Height in points",
         RowHeightLabelIds.Apply => "OK",
         RowHeightLabelIds.Cancel => "Cancel",
         RowHeightLabelIds.OutOfRange =>
             "Enter a whole number from " + RowHeightLabelIds.MinPlaceholder + " to " + RowHeightLabelIds.MaxPlaceholder + ".",
+        RowHeightLabelIds.OutOfRangeInPoints => "Enter a number from " + RowHeightLabelIds.MinPlaceholder + " to " + RowHeightLabelIds.MaxPlaceholder + ".",
         GridLabelIds.FillBar => "Drag the handle over the cells to fill",
         GridLabelIds.FillApply => "Apply",
         GridLabelIds.FillCancel => "Cancel",

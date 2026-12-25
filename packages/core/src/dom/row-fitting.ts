@@ -1,24 +1,74 @@
-// The lines of a grid's wrapped columns (ADR-0872): counted for a row nobody has painted, and broken for the cell that is
+// The lines of a grid's wrapped cells (ADR-0872): counted for a row nobody has painted, and broken for the cell that is
 // painted, by the same arithmetic over the same widths, so a row its source fits is exactly as tall as what it paints.
+// A cell wraps by its column's word, or by its own where the Consumer lays cells out one by one (ADR-0873): a Sheet's
+// column A holds cells that wrap and cells that do not.
 
 import type { CellTextMetrics } from '../columns/cell-text-metrics';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
 import { lineCount, paintedLines, type PaintedLines, WrapGeometry } from '../columns/wrapped-text';
 import { textOf } from '../cells/display-text';
-import { defined } from '../must';
 import type { GridRowFit, GridRowFitTerms } from '../source/row-fit';
 import { textGeometryOf } from '../text-geometry';
-import type { CellPaint } from './cell-paint';
+import type { CellPaint, GridVerticalAlign } from './cell-paint';
 import type { GridColumn, ResolvedColumn } from './grid-column';
 
-/** What a grid's wrapped columns are laid out by. */
+/**
+ * The widths wrapped text is broken by, measured when the first cell that wraps is asked about: a grid whose cells may each
+ * wrap (ADR-0873), as every Sheet's may, measures no font while none does.
+ */
+export class LineMetrics {
+    readonly #of: string | undefined;
+    readonly #read: () => CellTextMetrics;
+    #value: CellTextMetrics | undefined;
+
+    private constructor(of: string | undefined, read: () => CellTextMetrics, value: CellTextMetrics | undefined) {
+        this.#of = of;
+        this.#read = read;
+        this.#value = value;
+    }
+
+    /** Widths there are already. */
+    static known(metrics: CellTextMetrics): LineMetrics {
+        return new LineMetrics(undefined, () => metrics, metrics);
+    }
+
+    /** Widths `read` measures; `of` names everything they are measured by. */
+    static measured(of: string, read: () => CellTextMetrics): LineMetrics {
+        return new LineMetrics(of, read, undefined);
+    }
+
+    get value(): CellTextMetrics {
+        return this.read();
+    }
+
+    /** Reads them now, which a font that cannot be read by refuses. */
+    read(): CellTextMetrics {
+        this.#value ??= this.#read();
+        return this.#value;
+    }
+
+    /** Whether any cell was laid out by these, so that their font has been read. */
+    get isRead(): boolean {
+        return this.#value !== undefined;
+    }
+
+    /** Whether whatever was laid out by these is laid out the same by `next`: where nothing was, whether it will be. */
+    answersAs(next: LineMetrics): boolean {
+        const read = this.#value;
+        return read === undefined ? next.#value === undefined && next.#of === this.#of : read.equals(next.value);
+    }
+}
+
+/** What a grid's wrapped cells are laid out by. */
 export interface RowFittingTerms<Row> {
     readonly rowHeightPx: number;
     readonly fontSizePx: number;
+    /** The widths of the grid's cells, whose padding a column's text is laid out inside: known before any font is read. */
+    readonly cellMetrics: CellTextMetrics;
     /** The widths its text is broken by, with every glyph at its own width where the font was measured. */
-    readonly metrics: CellTextMetrics;
-    /** The grid's columns, each with the width it declares. */
-    readonly columns: readonly { readonly resolved: ResolvedColumn<Row>; readonly widthPx: number }[];
+    readonly metrics: LineMetrics;
+    /** The grid's columns: the same list while none of them moved. */
+    readonly columns: readonly ResolvedColumn<Row>[];
     /** What a row's toggle takes of the column it stands in (ADR-0710), more the deeper its row stands (ADR-0860). */
     readonly toggle: RowToggleRoom<Row> | undefined;
     readonly cellPaint: CellPaint<Row>;
@@ -40,29 +90,48 @@ export interface RowToggleRoom<Row> {
 
 interface WrappedColumn<Row> {
     readonly column: GridColumn<Row>;
+    /** The width its lines are broken in; NaN for an Auto column, which has none until its texts are read. */
     readonly roomPx: number;
     readonly maxLines: number | undefined;
+    /** Whether the column's own word is that its text wraps. */
+    readonly wraps: boolean;
 }
+
+/** A cell that wraps. One that shows nothing is one line of nothing, and asks for no width: a Sheet whose empty column wraps
+ * reads no font. */
+type WrappedCell = { readonly vertical: GridVerticalAlign } & (
+    | { readonly text: ''; readonly metrics: undefined }
+    | { readonly text: string; readonly roomPx: number; readonly metrics: CellTextMetrics });
+
+const nothingShown: PaintedLines = Object.freeze({ lines: Object.freeze(['']), cut: false });
 
 // A column's edges are put on Device Pixels, so it may be painted up to one narrower than it declares (ADR-0090): its
 // lines are broken a pixel short of it, and no line is ever wider than the cell it stands in.
 export const edgePx = 1;
 
-/** The wrapped columns of one grid under one set of widths: immutable, and the same object while none of them moved. */
+/** The wrapped cells of one grid under one set of widths: immutable, and the same object while none of them moved. */
 export class RowFitting<Row> implements GridRowFit<Row> {
     readonly terms: GridRowFitTerms;
+    readonly #given: RowFittingTerms<Row>;
     readonly #geometry: WrapGeometry;
-    readonly #metrics: CellTextMetrics;
-    readonly #wrapped: ReadonlyMap<string, WrappedColumn<Row>>;
+    readonly #metrics: LineMetrics;
+    // The columns whose own word is that they wrap, in the grid's order.
+    readonly #wrapped: readonly WrappedColumn<Row>[];
+    // Those and, where cells are laid out one by one, any other column once a cell of it is asked about.
+    readonly #byName: Map<string, WrappedColumn<Row>>;
+    // Every column by its name, read once a cell of one that does not wrap by its own word is asked about.
+    #resolved: ReadonlyMap<string, ResolvedColumn<Row>> | undefined;
     readonly #cellPaint: CellPaint<Row>;
     readonly #buttonPx: number;
     readonly #iconPx: number;
     readonly #toggle: RowToggleRoom<Row> | undefined;
 
     private constructor(terms: RowFittingTerms<Row>, wrapped: readonly WrappedColumn<Row>[]) {
+        this.#given = terms;
         this.#geometry = new WrapGeometry(terms.rowHeightPx, terms.fontSizePx);
         this.#metrics = terms.metrics;
-        this.#wrapped = new Map(wrapped.map(each => [each.column.name, each]));
+        this.#wrapped = wrapped;
+        this.#byName = new Map(wrapped.map(each => [each.column.name, each]));
         this.#cellPaint = terms.cellPaint;
         this.#buttonPx = terms.buttonPx;
         this.#iconPx = terms.iconPx;
@@ -71,25 +140,32 @@ export class RowFitting<Row> implements GridRowFit<Row> {
             rowHeightPx: terms.rowHeightPx, linePitchPx: this.#geometry.linePitchPx, linesInRow: this.#geometry.linesInRow,
             columns: Object.freeze(wrapped.map(({ column, roomPx, maxLines }) =>
                 Object.freeze({ column: column.name, roomPx: roomPx - (terms.toggle?.column === column.name ? terms.toggle.levelPx : 0), ...(maxLines === undefined ? {} : { maxLines }) }))),
-            text: textGeometryOf(terms.metrics), boldText: textGeometryOf(terms.metrics.bold),
+            get text() { return textGeometryOf(terms.metrics.value); },
+            get boldText() { return textGeometryOf(terms.metrics.value.bold); },
         });
     }
 
-    /** The wrapped columns among `terms`, `undefined` where none wraps, and `previous` again where nothing it answers by
+    /** The wrapped cells under `terms`, `undefined` where none can wrap, and `previous` again where nothing it answers by
      * moved: its identity is what a source and a painted row go by. */
     static of<Row>(terms: RowFittingTerms<Row>, previous: RowFitting<Row> | undefined): RowFitting<Row> | undefined {
-        const wrapped = terms.columns.flatMap(({ resolved: { column, wrap }, widthPx }): readonly WrappedColumn<Row>[] =>
-            (wrap === undefined ? [] : [{ column, roomPx: terms.metrics.contentWidthPx(widthPx) - edgePx, maxLines: wrap.maxLines }]));
-        if (wrapped.length === 0) return undefined;
+        const wrapped: WrappedColumn<Row>[] = [];
+        for (const resolved of terms.columns) {
+            if (resolved.wrap !== undefined) wrapped.push(wrappedColumn(terms, resolved));
+        }
+        if (wrapped.length === 0 && terms.cellPaint.cellLayout === undefined) return undefined;
         return previous?.answersFor(terms, wrapped) === true ? previous : new RowFitting(terms, wrapped);
     }
 
     private answersFor(terms: RowFittingTerms<Row>, wrapped: readonly WrappedColumn<Row>[]): boolean {
-        const held = [...this.#wrapped.values()];
-        return this.terms.rowHeightPx === terms.rowHeightPx && this.#geometry.linePitchPx === new WrapGeometry(terms.rowHeightPx, terms.fontSizePx).linePitchPx
+        const given = this.#given;
+        const held = this.#wrapped;
+        return given.rowHeightPx === terms.rowHeightPx && this.#geometry.linePitchPx === new WrapGeometry(terms.rowHeightPx, terms.fontSizePx).linePitchPx
             && this.#cellPaint === terms.cellPaint && this.#buttonPx === terms.buttonPx && this.#iconPx === terms.iconPx
             && this.#toggle?.column === terms.toggle?.column && this.#toggle?.levelPx === terms.toggle?.levelPx && this.#toggle?.from === terms.toggle?.from
-            && this.#metrics.equals(terms.metrics)
+            && this.#metrics.answersAs(terms.metrics)
+            // Where any cell may wrap by its own word, any column's width counts. The lists are not walked: a Sheet's is
+            // thousands long, and it asks at every update.
+            && (terms.cellPaint.cellLayout === undefined || given.columns === terms.columns)
             && held.length === wrapped.length && wrapped.every(({ column, roomPx, maxLines }, i) => {
                 const was = held[i];
                 return was !== undefined && was.column.name === column.name && was.column.value === column.value && was.column.format === column.format
@@ -104,62 +180,110 @@ export class RowFitting<Row> implements GridRowFit<Row> {
 
     /** The tallest a row that shows whole lines stands within `heightPx`; the grid's height where that is all there is. */
     heightPxWithin(heightPx: number): number {
-        return this.#geometry.heightPxFor(this.#geometry.linesIn(Math.max(heightPx, this.terms.rowHeightPx)));
+        // A row holds a line a 64th of a pixel short of it, and rows this tall may not be that much taller all together.
+        const lines = this.#geometry.linesIn(Math.max(heightPx - (1 / 64), this.terms.rowHeightPx));
+        return this.#geometry.heightPxFor(lines);
     }
 
-    /** Whether the column's text wraps. */
-    wraps(column: string): boolean {
-        return this.#wrapped.has(column);
-    }
-
-    readonly heightOf = (row: Row): number | undefined => {
+    readonly heightOf = (row: Row, columns?: Iterable<string>): number | undefined => {
         let lines = 1;
-        for (const { column, roomPx, maxLines = Number.POSITIVE_INFINITY } of this.#wrapped.values()) {
-            const cell = this.#cellOf(row, column, roomPx);
-            if (cell !== undefined) lines = Math.max(lines, Math.min(maxLines, lineCount(cell.text, cell.roomPx, cell.metrics, maxLines)));
+        for (const wrapped of this.#asked(columns)) {
+            const { maxLines = Number.POSITIVE_INFINITY } = wrapped;
+            const cell = this.#cellOf(row, wrapped);
+            if (cell?.metrics !== undefined) lines = Math.max(lines, Math.min(maxLines, lineCount(cell.text, cell.roomPx, cell.metrics, maxLines)));
         }
         return lines <= this.#geometry.linesInRow ? undefined : this.#geometry.heightPxFor(lines);
     };
 
-    /** The width a row's text needs to stand on the lines it breaks into by itself, without what stands beside it, for Size
-     * to fit (ADR-0016); 0 for a cell that does not wrap. */
-    widthPxFor(row: Row, column: string): number {
-        const { column: wrapped, roomPx } = defined(this.#wrapped.get(column), 'the wrapped column fitted');
-        const cell = this.#cellOf(row, wrapped, roomPx);
-        if (cell === undefined) return 0;
+    /** The width a cell that wraps needs to show its text on the lines the text itself breaks into, for Size to fit
+     * (ADR-0016), what stands beside the text not counted; `undefined` for a cell that does not wrap. */
+    widthPxFor(row: Row, column: string): number | undefined {
+        const wrapped = this.#column(column);
+        const cell = wrapped === undefined ? undefined : this.#cellOf(row, wrapped);
+        if (cell === undefined) return undefined;
         const { metrics } = cell;
+        if (metrics === undefined) return edgePx;
         return cell.text.split(/\r\n|\r|\n/u).reduce((widest, line) => Math.max(widest, metrics.estimatePx(line)), 0) + edgePx;
     }
 
-    /** The lines a cell of a wrapped column paints in a row of `heightPx`, and how far down they start; `undefined` for a
-     * cell that does not wrap: a number among text, which is shown whole or as `####` (ADR-0016). */
-    linesOf(row: Row, column: string, heightPx: number): (PaintedLines & { readonly topPx: number }) | undefined {
-        const wrapped = this.#wrapped.get(column);
+    /** The lines a cell that wraps paints in a row of `heightPx`, how far down they start, and how much of that is by the
+     * cell's own word (ADR-0873); `undefined` for a cell that does not wrap: a number among text is shown whole or as
+     * `####` (ADR-0016). */
+    linesOf(row: Row, column: string, heightPx: number): (PaintedLines & { readonly topPx: number; readonly shiftPx: number }) | undefined {
         // A row lower than the grid's is lower by its user's or its source's word, and shows one line as its other cells do.
-        const cell = wrapped === undefined || heightPx < this.terms.rowHeightPx ? undefined : this.#cellOf(row, wrapped.column, wrapped.roomPx);
+        if (heightPx < this.terms.rowHeightPx) return undefined;
+        const wrapped = this.#column(column);
+        const cell = wrapped === undefined ? undefined : this.#cellOf(row, wrapped);
         if (cell === undefined) return undefined;
-        const painted = paintedLines(cell.text, cell.roomPx, cell.metrics, this.#geometry.linesIn(heightPx));
-        return { ...painted, topPx: this.#geometry.topPxFor(painted.lines.length) };
+        const painted = cell.metrics === undefined ? nothingShown : paintedLines(cell.text, cell.roomPx, cell.metrics, this.#geometry.linesIn(heightPx));
+        // A text cut short is read from its first line, wherever a text with room stands (ADR-0873).
+        const count = painted.lines.length;
+        const topPx = this.#geometry.topPxFor(count, heightPx, painted.cut ? 'top' : cell.vertical);
+        return { ...painted, topPx, shiftPx: topPx - this.#geometry.topPxFor(count) };
     }
 
-    /** Whether the row's cell of `column` wraps: every cell of a wrapped column but a number among text. */
+    /** Whether the row's cell of `column` wraps. */
     wrapsCell(row: Row, column: string): boolean {
-        const wrapped = this.#wrapped.get(column);
-        return wrapped !== undefined && this.#cellOf(row, wrapped.column, wrapped.roomPx) !== undefined;
+        const wrapped = this.#column(column);
+        return wrapped !== undefined && this.#cellOf(row, wrapped) !== undefined;
     }
 
-    #cellOf(row: Row, column: GridColumn<Row>, columnRoomPx: number): { readonly text: string; readonly roomPx: number; readonly metrics: CellTextMetrics } | undefined {
+    // The columns a row's height is asked for: those named, or every one a cell of which may wrap.
+    #asked(columns: Iterable<string> | undefined): readonly WrappedColumn<Row>[] {
+        if (columns === undefined && this.#cellPaint.cellLayout === undefined) return this.#wrapped;
+        const names = columns ?? this.#given.columns.filter(({ paintsValue }) => paintsValue).map(({ column }) => column.name);
+        return Array.from(names, name => this.#column(name)).filter(column => column !== undefined);
+    }
+
+    // The column a cell of which may wrap, `undefined` where none of its cells can.
+    #column(name: string): WrappedColumn<Row> | undefined {
+        const known = this.#byName.get(name);
+        if (known !== undefined || this.#cellPaint.cellLayout === undefined) return known;
+        this.#resolved ??= new Map(this.#given.columns.map(resolved => [resolved.column.name, resolved]));
+        const resolved = this.#resolved.get(name);
+        if (resolved?.paintsValue !== true) return undefined;
+        const made = wrappedColumn(this.#given, resolved);
+        this.#byName.set(name, made);
+        return made;
+    }
+
+    #cellOf(row: Row, { column, roomPx: columnRoomPx, wraps }: WrappedColumn<Row>): WrappedCell | undefined {
         const { cellType, cellAppearance, cellButton, paintedText } = this.#cellPaint;
-        if (cellType !== undefined && hashesWhenOverflowing(cellType(row, column))) return undefined;
+        const layout = this.#cellPaint.layoutOf(row, column);
+        if (!(layout.wrap ?? wraps)) return undefined;
+        if (Number.isNaN(columnRoomPx)) {
+            throw new TypeError(`cellLayout answers that a cell of column '${column.name}' wraps, and the column declares no width: an Auto width is taken from the text, `
+                + 'which leaves nothing to wrap at. Give it a width in pixels (ADR-0872, ADR-0873).');
+        }
+        if (cellType === undefined ? hashesWhenOverflowing(column.type) : hashesWhenOverflowing(cellType(row, column))) return undefined;
+        const { vertical } = layout;
+        const plain = textOf(column, row);
+        if (plain === '') return { text: '', metrics: undefined, vertical };
+        const { value } = this.#metrics;
         const appearance = cellAppearance?.(row, column);
-        const metrics = appearance?.bold === true ? this.#metrics.bold : this.#metrics;
+        const metrics = appearance?.bold === true ? value.bold : value;
         const button = cellButton?.(row, column);
         const togglePx = this.#toggle?.column === column.name ? this.#toggle.levelPx * (1 + this.#toggle.depthOf(row)) : 0;
         // A Cell Button beside its cell takes no room of it (ADR-0774).
         const roomPx = columnRoomPx - togglePx - (button === undefined || button.atFocus === true ? 0 : this.#buttonPx)
-            - (appearance?.icon === undefined ? 0 : this.#iconPx);
+            - (appearance?.icon === undefined ? 0 : this.#iconPx) - this.#cellPaint.indentPxOf(row, column, layout);
+        const text = paintedText?.(row, column, roomPx, metrics) ?? plain;
         // A text that fills its cell from edge to edge is one line (ADR-0830).
-        const text = paintedText?.(row, column, roomPx, metrics) ?? textOf(column, row);
-        return typeof text === 'string' ? { text, roomPx, metrics } : undefined;
+        return typeof text === 'string' ? { text, roomPx, metrics, vertical } : undefined;
     }
+}
+
+function wrappedColumn<Row>(terms: RowFittingTerms<Row>, { column, spec, wrap }: ResolvedColumn<Row>): WrappedColumn<Row> {
+    const { width } = spec;
+    return {
+        column, roomPx: width.isAuto ? Number.NaN : terms.cellMetrics.contentWidthPx(width.fixedPx) - edgePx,
+        maxLines: wrap?.maxLines, wraps: wrap !== undefined,
+    };
+}
+
+/** How far below its place in a row of `rowHeightPx` the one line of a cell stands in a row of `heightPx` (ADR-0873):
+ * nothing at the top, nor in a row no taller. */
+export function textShiftPx(vertical: GridVerticalAlign, heightPx: number, rowHeightPx: number): number {
+    const roomPx = Math.max(0, heightPx - rowHeightPx);
+    return vertical === 'top' ? 0 : vertical === 'bottom' ? roomPx : roomPx / 2;
 }

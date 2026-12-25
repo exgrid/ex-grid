@@ -68,9 +68,73 @@ export class CellColour {
 /** A cell's horizontal alignment, settable per cell as in Excel (ADR-0046). `general` is Excel's default: numbers to the right, text to the left, booleans and Error Values centred. */
 export type HorizontalAlignment = 'general' | 'left' | 'center' | 'right';
 
+/** Where a cell's text stands in the height of its row (ADR-0873), as Excel names it: `bottom` where no level records one. */
+export type VerticalAlignment = 'top' | 'center' | 'bottom';
+
+/** The most steps a cell's text is indented by, Excel's own (ADR-0873). */
+export const maxIndent = 250;
+
+/** The parts of a Text Placement, each its default unless given. */
+export interface TextPlacementParts {
+    /** Where the text stands in the height of its row; `bottom` unless given. */
+    readonly verticalAlignment?: VerticalAlignment | undefined;
+    /** Whether text too long for its column goes on over more lines; not unless `true`. */
+    readonly wrap?: boolean | undefined;
+    /** How many steps the text stands in from the side it is aligned to, 0 to 250; none unless given. */
+    readonly indent?: number | undefined;
+}
+
+const verticalAlignments: readonly VerticalAlignment[] = ['top', 'center', 'bottom'];
+
 /**
- * A cell's Font (CONTEXT.md; ADR-0071): the colour and emphasis of its text. Not its size or typeface: every row
- * has one height, and one digit width decides what fits.
+ * A cell's Text Placement (CONTEXT.md; ADR-0873): where its text stands in the height of its row, whether it wraps, and
+ * how far it is indented. Text wraps; a number, a date, a boolean and an Error Value never do. An indent moves text
+ * aligned left or right, and nothing else.
+ */
+export class TextPlacement {
+    /** Where the text stands in the height of its row. */
+    readonly verticalAlignment: VerticalAlignment;
+    /** Whether text too long for its column goes on over more lines. */
+    readonly wrap: boolean;
+    /** How many steps the text stands in from the side it is aligned to: a step is three spaces of the font, as in Excel's file. */
+    readonly indent: number;
+
+    /** Throws a RangeError for a vertical alignment that is not one, or an indent that is not a whole number from 0 to 250. */
+    constructor(parts: TextPlacementParts = {}) {
+        const { verticalAlignment = 'bottom', wrap = false, indent = 0 } = parts;
+        if (!verticalAlignments.includes(verticalAlignment)) throw new RangeError(`Not a vertical alignment: ${verticalAlignment}.`);
+        if (!Number.isInteger(indent) || indent < 0 || indent > maxIndent) throw new RangeError(`An indent is a whole number from 0 to ${String(maxIndent)}, not ${String(indent)}.`);
+        this.verticalAlignment = verticalAlignment;
+        this.wrap = wrap;
+        this.indent = indent;
+    }
+
+    /** Where a cell's text stands where no level records it: at the bottom, on one line, not indented. */
+    static readonly default = new TextPlacement();
+
+    /** This placement with the parts given replaced. */
+    with(parts: TextPlacementParts): TextPlacement {
+        return new TextPlacement({
+            verticalAlignment: parts.verticalAlignment ?? this.verticalAlignment,
+            wrap: parts.wrap ?? this.wrap,
+            indent: parts.indent ?? this.indent,
+        });
+    }
+
+    /** A value equal ones share, to key a map by. @internal */
+    get key(): string {
+        return `${this.verticalAlignment}${this.wrap ? 'w' : ''}${String(this.indent)}`;
+    }
+
+    /** Whether `other` is the same placement. */
+    equals(other: TextPlacement): boolean {
+        return this.verticalAlignment === other.verticalAlignment && this.wrap === other.wrap && this.indent === other.indent;
+    }
+}
+
+/**
+ * A cell's Font (CONTEXT.md; ADR-0071): the colour and emphasis of its text. Not its size or typeface: one digit
+ * width decides what fits.
  */
 export class CellFont {
     /** The text's colour; Automatic is the Ink. */
@@ -283,6 +347,8 @@ export class CellFormat {
      * where no level records it, as in Excel. It changes nothing while the Sheet is not protected.
      */
     readonly locked: boolean;
+    /** Where the cell's text stands in its row's height, whether it wraps, and its indent (ADR-0873). */
+    readonly placement: TextPlacement;
 
     constructor(
         numberFormat: NumberFormat,
@@ -291,6 +357,7 @@ export class CellFormat {
         fill: CellFill,
         borders: CellBorders,
         locked = true,
+        placement: TextPlacement = TextPlacement.default,
     ) {
         this.numberFormat = numberFormat;
         this.alignment = alignment;
@@ -298,17 +365,19 @@ export class CellFormat {
         this.fill = fill;
         this.borders = borders;
         this.locked = locked;
+        this.placement = placement;
     }
 
     /** A value equal ones share, to key a map by. @internal */
     get key(): string {
-        return `${this.numberFormat.code}\u0000${this.alignment}\u0000${this.font.key}\u0000${String(this.fill.key)}\u0000${this.borders.key}\u0000${this.locked ? 'l' : 'u'}`;
+        return `${this.numberFormat.code}\u0000${this.alignment}\u0000${this.font.key}\u0000${String(this.fill.key)}\u0000${this.borders.key}\u0000${this.locked ? 'l' : 'u'}\u0000${this.placement.key}`;
     }
 
     /** Whether `other` is the same Cell Format. */
     equals(other: CellFormat): boolean {
         return this.numberFormat.equals(other.numberFormat) && this.alignment === other.alignment && this.font.equals(other.font)
-            && this.fill.equals(other.fill) && this.borders.equals(other.borders) && this.locked === other.locked;
+            && this.fill.equals(other.fill) && this.borders.equals(other.borders) && this.locked === other.locked
+            && this.placement.equals(other.placement);
     }
 }
 

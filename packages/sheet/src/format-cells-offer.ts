@@ -3,7 +3,7 @@
 // each offer is called is a word (sheet-words.ts), resolved from its name as ADR-0370 section 10 has it, so a
 // Chrome in another language names the same offers.
 
-import type { BorderLineStyle, CellColour, HorizontalAlignment } from '@ex-grid/sheet-engine';
+import type { BorderLineStyle, CellColour, HorizontalAlignment, VerticalAlignment } from '@ex-grid/sheet-engine';
 import { colourFromRgb } from './cell-colour';
 
 /** Format Cells' tabs, in Excel's order: five of Excel's six, Protection left out (ADR-0071). */
@@ -71,6 +71,16 @@ export interface NumberFormatCategoryOffer {
     readonly enabled: boolean;
 }
 
+/**
+ * The whole number a field of Format Cells holds, such as the decimal places (up to 30) or the indent (up to 250), or
+ * `undefined` while its text is none from 0 to `most`. A Chrome sets only a number, and leaves the field as typed
+ * otherwise, which OK refuses rather than set the one the field no longer shows.
+ */
+export function formatCellsWholeNumber(typed: string, most: number): number | undefined {
+    const value = Number(typed);
+    return typed.trim() !== '' && Number.isInteger(value) && value >= 0 && value <= most ? value : undefined;
+}
+
 /** Whether a category is one Format Cells shows disabled. */
 export function isDisabledCategory(category: NumberFormatCategory): category is DisabledNumberFormatCategory {
     return category === 'special';
@@ -129,6 +139,8 @@ export const formatCellsOffer = Object.freeze({
     ).map((category): NumberFormatCategoryOffer => Object.freeze({ category, enabled: !isDisabledCategory(category) }))),
     /** The Alignment tab's horizontal alignments, as Excel lists them. */
     alignments: Object.freeze<HorizontalAlignment[]>(['general', 'left', 'center', 'right']),
+    /** The Alignment tab's vertical alignments, in Excel's order (ADR-0873). */
+    verticalAlignments: Object.freeze<VerticalAlignment[]>(['top', 'center', 'bottom']),
     /** The Font tab's styles, as Excel lists them. */
     fontStyles: Object.freeze<FontStyle[]>(['regular', 'italic', 'bold', 'boldItalic']),
     /**

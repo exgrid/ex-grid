@@ -304,6 +304,33 @@ public abstract class SheetEdit
             json.WriteEndObject();
         });
 
+    /// <summary>
+    /// A height set by hand on every row <paramref name="rows"/> spans, in points (ADR-0873): <see langword="null"/> makes them
+    /// automatic again, as tall as what they show. Undoing the step puts back every row's height exactly.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The height is not more than 0 and at most <see cref="SheetRowHeights.MaxHeight"/>.</exception>
+    public static SheetEdit SetRowHeight(CellRange rows, double? height) => SetRowHeights([rows], height);
+
+    /// <summary>
+    /// A height set by hand on every row of several runs, in one step, as <see cref="SetRowHeight"/> sets it on one (ADR-0873).
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no run.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The height is not more than 0 and at most <see cref="SheetRowHeights.MaxHeight"/>.</exception>
+    public static SheetEdit SetRowHeights(IEnumerable<CellRange> rows, double? height)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var list = rows.ToList();
+        if (list.Count == 0) throw new ArgumentException("A height is set on at least one row.", nameof(rows));
+        return Wired(new RowHeightEdit(list, SheetRowHeights.CheckHeight(height)), json =>
+        {
+            json.WriteStartObject("setRowHeight");
+            SheetWire.WriteRanges(json, "rows", list);
+            if (height is { } given) json.WriteNumber("height", given);
+            else json.WriteNull("height");
+            json.WriteEndObject();
+        });
+    }
+
     /// <summary>Rows inserted (<see cref="Sheet.InsertRows"/>).</summary>
     public static SheetEdit InsertRows(int row, int count = 1) =>
         Wired(new StructureEdit(new StructuralEdit(SheetAxis.Rows, row, count, true)), json => SheetWire.WritePlaceAndCount(json, "insertRows", row, count));
@@ -1001,6 +1028,22 @@ public abstract class SheetEdit
             var (change, before) = sheet.ApplyColumnWidth(columns, width);
             var after = sheet.ColumnWidthsNow();
             return new SheetStep(sheet, change, s => s.RestoreColumnWidths(before), s => s.RestoreColumnWidths(after));
+        }
+    }
+
+    /// <summary>Heights set by hand on rows: undone by every row's height put back (ADR-0873).</summary>
+    internal sealed class RowHeightEdit(IReadOnlyList<CellRange> rows, double? height) : SheetEdit
+    {
+        internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
+
+        internal override IReadOnlyList<CellRange> Ranges => rows;
+
+        internal override SheetStep Apply(Sheet sheet)
+        {
+            var before = sheet.RowHeights;
+            var change = SheetChange.Merge(rows.Select(r => sheet.SetRowHeight(r, height)));
+            var after = sheet.RowHeights;
+            return new SheetStep(sheet, change, s => s.PutRowHeights(before), s => s.PutRowHeights(after));
         }
     }
 

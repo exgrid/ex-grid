@@ -8,8 +8,8 @@
  */
 export { CellAddress, columnCount, rowCount } from './cell-address';
 export {
-    BorderLine, CellBorders, CellColour, CellFill, CellFont, CellFormat,
-    type BorderLineStyle, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines,
+    BorderLine, CellBorders, CellColour, CellFill, CellFont, CellFormat, maxIndent, TextPlacement,
+    type BorderLineStyle, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines, type TextPlacementParts, type VerticalAlignment,
 } from './cell-format';
 export { BorderChange, CellFormatChange, type BorderChangeParts, type CellFormatChangeParts } from './cell-format-change';
 export { CellRange } from './cell-range';
@@ -55,6 +55,7 @@ export type { SheetDay, SheetMoment } from './formulas/cell-reader';
 export { whyNotADefinedName, whyNotStoodFor } from './formulas/defined-name';
 export type { ArgumentValue } from './formulas/function-definition';
 export { NumberFormat, numberFormatColourRgb, type NumberFormatColour, type NumberFormatFill, type NumberFormatReading } from './number-format';
+export { maxRowHeight, SheetRowHeights, type SheetRowHeightRun } from './row-heights';
 export { LinkedTable, Sheet, SheetBlock, SheetCopy, SheetStep, type EntryOfCell, type FillDirection, type TypedCell, type ValidationChoice } from './sheet';
 export {
     RepeatedKeyError, SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError,

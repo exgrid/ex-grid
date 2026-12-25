@@ -4,11 +4,12 @@
 // since that is the only time a position comes to mean another row (ADR-0011).
 
 import {
-    GridSummaryCells, type BeyondRow, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridSource, type GridSourceState,
+    GridSummaryCells, RowHeights, type BeyondRow, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridRowFit, type GridSource, type GridSourceState,
     type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowRange, type SortSpec,
 } from '@ex-grid/core';
 import { Sheet, type SheetChange } from '@ex-grid/sheet-engine';
 import { sheetFindAll, sheetFindStep } from './sheet-find';
+import { pastWhatScrolls, SheetHeights } from './sheet-heights';
 import { SheetPlaces } from './sheet-places';
 import { SheetRow } from './sheet-row';
 import { sheetSummaryDeclined, walkSheetSummary } from './sheet-summary';
@@ -35,6 +36,11 @@ export class SheetSource implements GridSource<SheetRow> {
     // Whether a Conditional Format of the Sheet shown sets a Number Format, as the rows handed last were read: a row a
     // change does not name may then show another text (ADR-0770).
     #rulesWriteTexts: boolean;
+    // How tall the rows stand (ADR-0873): what the grid fits a row's text by, and the heights worked out by it.
+    #fit: GridRowFit<SheetRow> | undefined;
+    readonly #heights = new SheetHeights();
+    // The heights of the rows the grid shows, by its rows, as last worked out.
+    #rowHeights = RowHeights.none;
 
     // The Sheet's words as they stand, which say why a Selection Summary is declined over a refused cell.
     readonly #words: () => SheetWords;
@@ -50,6 +56,7 @@ export class SheetSource implements GridSource<SheetRow> {
         this.#words = words;
         this.#step = step;
         this.#rulesWriteTexts = rulesWriteTexts(sheet);
+        this.#readHeights();
         this.#state = this.#stateOf([], 0, 0);
     }
 
@@ -79,6 +86,18 @@ export class SheetSource implements GridSource<SheetRow> {
         this.#state = this.#stateOf(window, windowStart, rowSequenceVersion);
         // Heard after the grid's pass that told the counts, never inside it.
         void Promise.resolve().then(() => { this.#publish(); });
+    }
+
+    /** What the grid fits a row's wrapped text by (ADR-0872, ADR-0873): every row that holds some is counted again, now
+     * that a column's width, the font or the Sheet's formatting may have moved. */
+    setRowFit(fit: GridRowFit<SheetRow> | undefined): void {
+        if (fit === this.#fit) return;
+        this.#fit = fit;
+        this.#heights.fitAll(this.#sheet, fit);
+        if (!this.#readHeights()) return;
+        const { window, windowStart } = this.#state;
+        this.#state = this.#stateOf(window, windowStart, this.#version);
+        this.#publish();
     }
 
     setColumns(_columns: readonly QueryColumn<SheetRow>[]): void {
@@ -177,6 +196,8 @@ export class SheetSource implements GridSource<SheetRow> {
         this.#places = SheetPlaces.of(sheet);
         this.#rulesWriteTexts = rulesWriteTexts(sheet);
         this.#version++;
+        this.#heights.fitAll(sheet, this.#fit);
+        this.#readHeights();
         const { window, windowStart } = this.#state;
         // A Sheet Size made smaller, or rows hidden, leave no row past the last in the Window (ADR-0460, ADR-0731).
         const rows = window.slice(0, Math.max(0, this.#rowCount - windowStart)).map((_, i) => new SheetRow(sheet, this.#places.sheetRow(windowStart + i)));
@@ -186,9 +207,12 @@ export class SheetSource implements GridSource<SheetRow> {
 
     /** Takes what the Sheet shown changed: a new instance for every row the changes name, the same instance for
      * every other row, so only the changed rows are painted again (ADR-0003, SH-4). Answers whether any row in
-     * the Window was renewed. */
+     * the Window was renewed, or stands at another height: the rows named are fitted to their text again (ADR-0873). A
+     * change that reaches rows it does not name comes with a new `cellAppearance`, for which the grid hands a new fit. */
     changed(changes: readonly SheetChange[]): boolean {
         const { window, windowStart } = this.#state;
+        const fitted = this.#heights.fitRows(this.#sheet, this.#fit, new Set(changes.flatMap(change => change.rows)));
+        const moved = (fitted || changes.some(change => change.resizesRows)) && this.#readHeights();
         let rows: SheetRow[] | undefined;
         let pinned = false;
         for (const change of changes) {
@@ -215,7 +239,7 @@ export class SheetSource implements GridSource<SheetRow> {
             });
             if (this.#state.pinned?.some(({ row }) => row.showsAnotherText) === true) pinned = true;
         }
-        if (rows === undefined && !pinned) return false;
+        if (rows === undefined && !pinned && !moved) return false;
         // A Pinned Row the Window does not hold is made again with the state, so the one a change names is read anew.
         this.#state = this.#stateOf(rows ?? window, windowStart, this.#version, pinned);
         this.#publish();
@@ -231,6 +255,12 @@ export class SheetSource implements GridSource<SheetRow> {
         this.#publish();
     }
 
+    /** Whether the rows the grid shows would be more than it can scroll with `rows` of them `heightPx` tall (ADR-0870). */
+    pastWhatScrollsWith(rows: readonly RowRange[], heightPx: number): boolean {
+        const fit = this.#fit;
+        return fit !== undefined && pastWhatScrolls(this.#rowHeights, rows, heightPx, this.#rowCount, fit.terms.rowHeightPx);
+    }
+
     #publish(): void {
         // A listener may stop hearing as it hears.
         for (const listener of Array.from(this.#listeners)) listener();
@@ -239,6 +269,13 @@ export class SheetSource implements GridSource<SheetRow> {
     // The rows the grid shows: Excel's, or the Workbook's size (ADR-0460), less those the Sheet hides (ADR-0731).
     get #rowCount(): number {
         return this.#places.rowCount;
+    }
+
+    // The heights as the Sheet and the fit now say them; whether any moved.
+    #readHeights(): boolean {
+        const before = this.#rowHeights;
+        this.#rowHeights = this.#heights.shownIn(this.#sheet, this.#places, before);
+        return this.#rowHeights !== before;
     }
 
     // The state over `window`. The Pinned Rows the Window does not hold are handed beside it, each the one handed before
@@ -254,8 +291,10 @@ export class SheetSource implements GridSource<SheetRow> {
             if (at >= 0 && at < window.length) continue;
             pinned.push(Object.freeze({ position, row: kept.get(position) ?? new SheetRow(this.#sheet, this.#places.sheetRow(position)) }));
         }
+        const rowHeights = this.#rowHeights;
         return Object.freeze({
             ...(pinned.length === 0 ? {} : { pinned: Object.freeze(pinned) }),
+            ...(rowHeights === RowHeights.none ? {} : { rowHeights }),
             window: Object.freeze(window),
             windowStart,
             totalCount: this.#rowCount,

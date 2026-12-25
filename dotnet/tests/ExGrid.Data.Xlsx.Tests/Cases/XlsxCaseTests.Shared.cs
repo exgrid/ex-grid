@@ -20,18 +20,21 @@ public partial class XlsxCaseTests
     /// <summary>Takes one step of a write case; true when the step completed the workbook.</summary>
     internal static async Task<bool> Step(XlsxWriter writer, JsonObject step)
     {
-        var (verb, argument) = step.Single(p => p.Key is not ("columns" or "visibility" or "protected" or "frozen" or "hiddenRows" or "outline"));
+        var (verb, argument) = step.Single(p => p.Key is not ("columns" or "visibility" or "protected" or "frozen" or "hiddenRows" or "rowHeights" or "outline"));
         switch (verb)
         {
             case "addSheet":
                 var columns = step["columns"]?.AsArray().Select(c => ColumnInput(c!.AsObject())).ToList();
                 var visibility = step["visibility"] is { } v ? Enum.Parse<XlsxSheetVisibility>((string)v!, ignoreCase: true) : XlsxSheetVisibility.Visible;
                 var frozenPanes = step["frozen"] is JsonArray frozen ? new XlsxFrozenPanes((int)frozen[0]!, (int)frozen[1]!) : null;
-                LastSheet.AddOrUpdate(writer, step["outline"] is JsonObject outline
-                    ? writer.AddSheet(Text(argument!), OutlineInput(outline), null,
-                        [.. (step["hiddenRows"]?.AsArray() ?? []).Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))], frozenPanes, columns, visibility)
-                    : step["hiddenRows"] is JsonArray hiddenRows
-                    ? writer.AddSheet(Text(argument!), [.. hiddenRows.Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))], frozenPanes, columns, visibility)
+                XlsxRowRun[]? hiddenRows = step["hiddenRows"] is JsonArray runs ? [.. runs.Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))] : null;
+                var outlined = step["outline"] is JsonObject outline ? OutlineInput(outline) : null;
+                LastSheet.AddOrUpdate(writer, step["rowHeights"] is JsonArray heights
+                    ? writer.AddSheet(Text(argument!), [.. heights.Select(r => new XlsxRowHeightRun((int)r![0]!, (int)r[1]!, (double)r[2]!))], null, hiddenRows, frozenPanes, columns, visibility, outlined)
+                    : outlined is not null
+                    ? writer.AddSheet(Text(argument!), outlined, null, hiddenRows, frozenPanes, columns, visibility)
+                    : hiddenRows is not null
+                    ? writer.AddSheet(Text(argument!), hiddenRows, frozenPanes, columns, visibility)
                     : frozenPanes is not null
                         ? writer.AddSheet(Text(argument!), frozenPanes, columns, visibility)
                         : writer.AddSheet(Text(argument!), columns, visibility));
@@ -860,6 +863,8 @@ public partial class XlsxCaseTests
                         ["frozenPanes"] = sheet.FrozenPanes,
                     };
                     // The runs of hidden rows, only where a row is hidden, so that the answers of sheets that hide none stay as they were.
+                    if (sheet.RowHeights.Count > 0)
+                        shown["rowHeights"] = new JsonArray([.. sheet.RowHeights.Select(run => (JsonNode)new JsonArray(run.First, run.Last, run.Height))]);
                     if (sheet.HiddenRowRuns.Count > 0)
                         shown["hiddenRowRuns"] = new JsonArray([.. sheet.HiddenRowRuns.Select(run => (JsonNode)new JsonArray(run.First, run.Last))]);
                     // The runs of grouped rows, only where a row is grouped, for the same reason.

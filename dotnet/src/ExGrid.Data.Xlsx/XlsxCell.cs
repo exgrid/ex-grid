@@ -130,6 +130,12 @@ public sealed record XlsxOutlineRun(int First, int Last, int Level, bool Collaps
 /// <param name="SummaryLeft">Whether the column that summarises a group stands left of it (<c>summaryRight="0"</c>); right of it otherwise.</param>
 public sealed record XlsxOutline(IReadOnlyList<XlsxOutlineRun> Rows, bool SummaryAbove = false, bool SummaryLeft = false);
 
+/// <summary>A run of rows of one height set by hand, from <paramref name="First"/> to <paramref name="Last"/>, both from zero and both inside it.</summary>
+/// <param name="First">The run's first row, from zero (row 1 is 0).</param>
+/// <param name="Last">The run's last row, from zero, not before <paramref name="First"/>.</param>
+/// <param name="Height">The height, in points (<c>ht</c>, beside <c>customHeight</c>).</param>
+public sealed record XlsxRowHeightRun(int First, int Last, double Height);
+
 /// <summary>A Custom AutoFilter's comparison (ECMA-376 Part 1, §18.18.31, ST_FilterOperator); <see cref="Equal"/> when the file names none.</summary>
 public enum XlsxFilterOperator
 {

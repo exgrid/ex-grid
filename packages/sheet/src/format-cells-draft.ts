@@ -6,9 +6,9 @@
 // Chrome reads it after each call. What it hands out — the change OK sets, the lists it offers — is frozen.
 
 import {
-    BorderChange, BorderLine, CellAddress, CellFill, CellFormatChange, CellRange, NumberFormat,
+    BorderChange, BorderLine, CellAddress, CellFill, CellFormatChange, CellRange, NumberFormat, maxIndent,
     type BorderLineStyle, type CellColour, type CellFont, type CellFormat, type Culture, type HorizontalAlignment,
-    type NumberFormatReading, type Sheet,
+    type NumberFormatReading, type Sheet, type VerticalAlignment,
 } from '@ex-grid/sheet-engine';
 import { automaticColour, colourFromRgb } from './cell-colour';
 import { currencySymbolOf } from './culture-facts';
@@ -38,6 +38,8 @@ interface FormatCellsSpread {
     readonly fillDiffers: boolean;
     /** Whether Locked differs across the Selection (ADR-0650 section 9). */
     readonly lockedDiffers: boolean;
+    /** Whether Wrap text differs across the Selection (ADR-0873 section 5). */
+    readonly wrapDiffers: boolean;
     readonly edges: Readonly<EdgeLines>;
     readonly insideHorizontal: boolean;
     readonly insideVertical: boolean;
@@ -86,6 +88,7 @@ function spreadOf(sheet: Sheet, ranges: readonly CellRange[]): FormatCellsSpread
         fontStyleDiffers: new Set(shown.map(format => `${format.font.bold}|${format.font.italic}`)).size > 1,
         fillDiffers: distinct(shown.map(format => format.fill)).length > 1,
         lockedDiffers: new Set(shown.map(format => format.locked)).size > 1,
+        wrapDiffers: new Set(shown.map(format => format.placement.wrap)).size > 1,
         edges: {
             top: edgeLine('top'), insideHorizontal: edgeLine('insideHorizontal'), bottom: edgeLine('bottom'),
             left: edgeLine('left'), insideVertical: edgeLine('insideVertical'), right: edgeLine('right'),
@@ -154,6 +157,9 @@ export class FormatCellsDraft {
 
     #numberTouched = false;
     #alignmentTouched = false;
+    #verticalTouched = false;
+    #wrapTouched = false;
+    #indentTouched = false;
     #fontStyleTouched = false;
     #underlineTouched = false;
     #strikethroughTouched = false;
@@ -167,6 +173,9 @@ export class FormatCellsDraft {
     #negativeNumber = 0;
     #typeCode = '';
     #alignment: HorizontalAlignment;
+    #verticalAlignment: VerticalAlignment;
+    #wrap: boolean | undefined;
+    #indent: number;
     #fontStyle: FontStyle | undefined;
     #underline: boolean;
     #strikethrough: boolean;
@@ -191,6 +200,9 @@ export class FormatCellsDraft {
         this.#openingNumber = recogniseNumberFormat(opening.numberFormat, culture);
         this.#restoreNumber(this.#openingNumber);
         this.#alignment = opening.alignment;
+        this.#verticalAlignment = opening.placement.verticalAlignment;
+        this.#wrap = spread.wrapDiffers ? undefined : opening.placement.wrap;
+        this.#indent = opening.placement.indent;
         this.#fontStyle = spread.fontStyleDiffers ? undefined : styleOf(opening.font);
         this.#underline = opening.font.underline;
         this.#strikethrough = opening.font.strikethrough;
@@ -391,6 +403,44 @@ export class FormatCellsDraft {
         if (!formatCellsOffer.alignments.includes(alignment)) throw new TypeError(`'${alignment}' is not an alignment.`);
         this.#alignmentTouched = true;
         this.#alignment = alignment;
+    }
+
+    /** The vertical alignment (ADR-0873): the Focus cell's, until the user sets it. */
+    get verticalAlignment(): VerticalAlignment {
+        return this.#verticalAlignment;
+    }
+
+    /** Sets the vertical alignment. */
+    setVerticalAlignment(alignment: VerticalAlignment): void {
+        if (!formatCellsOffer.verticalAlignments.includes(alignment)) throw new TypeError(`'${alignment}' is not a vertical alignment.`);
+        this.#verticalTouched = true;
+        this.#verticalAlignment = alignment;
+    }
+
+    /** Whether the text wraps (ADR-0873): the Selection's, until the user sets it; `undefined`, shown as a mixed checkbox,
+     * while it differs across the Selection. */
+    get wrap(): boolean | undefined {
+        return this.#wrap;
+    }
+
+    /** Sets wrapping on or off. */
+    setWrap(wrap: boolean): void {
+        this.#wrapTouched = true;
+        this.#wrap = wrap;
+    }
+
+    /** The indent (ADR-0873): the Focus cell's, until the user sets it. */
+    get indent(): number {
+        return this.#indent;
+    }
+
+    /** Sets the indent, a whole number from 0 to 250. One above 0 sets Left with it where the alignment is neither Left
+     * nor Right, as Excel's dialog does: under General and Centre an indent moves nothing. */
+    setIndent(indent: number): void {
+        if (!Number.isInteger(indent) || indent < 0 || indent > maxIndent) throw new RangeError(`An indent is a whole number from 0 to ${String(maxIndent)}, not ${String(indent)}.`);
+        this.#indentTouched = true;
+        this.#indent = indent;
+        if (indent > 0 && this.#alignment !== 'left' && this.#alignment !== 'right') this.setAlignment('left');
     }
 
     // ---- Font ----
@@ -668,6 +718,9 @@ export class FormatCellsDraft {
         return new CellFormatChange({
             numberFormat: read !== undefined && 'format' in read ? read.format : undefined,
             alignment: this.#alignmentTouched ? this.#alignment : undefined,
+            verticalAlignment: this.#verticalTouched ? this.#verticalAlignment : undefined,
+            wrap: this.#wrapTouched ? this.#wrap : undefined,
+            indent: this.#indentTouched ? this.#indent : undefined,
             bold: emphasis?.bold,
             italic: emphasis?.italic,
             underline: this.#underlineTouched ? this.#underline : undefined,

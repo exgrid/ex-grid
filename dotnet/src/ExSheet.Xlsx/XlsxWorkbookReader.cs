@@ -306,12 +306,13 @@ public static class XlsxWorkbookReader
                     }
                     var own = ReadCell(name, cell, columns, rowLevels.TryGetValue(cell.Row, out var rowLevel) ? rowLevel : default, formats);
                     if (entry is not null || !own.IsEmpty)
-                        cells.Add(new SheetDocumentCell(new CellAddress(cell.Row, cell.Column), entry, own.NumberFormat, own.Alignment, own.Font, own.Fill, own.Borders) { Locked = own.Locked });
+                        cells.Add(new SheetDocumentCell(new CellAddress(cell.Row, cell.Column), entry, own.NumberFormat, own.Alignment, own.Font, own.Fill, own.Borders) { Locked = own.Locked, Placement = own.Placement });
                 }
             }
             foreach (var (at, entry) in unread) cells[at] = cells[at] with { Entry = entry() };
             columns ??= ReadColumns(name, sheet.Columns, formats);
-            var hidden = HiddenOf(sheet.HiddenRowRuns, sheet.Columns);
+            var heights = HeightsOf(sheet.RowHeights);
+            var hidden = HiddenOf([.. sheet.HiddenRowRuns, .. heights.Without], sheet.Columns);
             fileTables.JudgeHeaders(index, cells);
             var tables = fileTables.On(index);
             var carriedTables = tables.Where(t => t.WhyNot is null).ToList();
@@ -320,7 +321,7 @@ public static class XlsxWorkbookReader
             namesTheme |= conditional.NamesTheme;
             var validations = DataValidationFile.FromFile(sheet.DataValidations, reader.Date1904, entry => Reads(entry, name));
             var annotations = AnnotationFile.FromFile(reader.ReadComments(index));
-            SheetElements(name, sheet, hidden, autoFilter, conditional, validations, annotations, richCells, firstRich, printNames, formats);
+            SheetElements(name, sheet, hidden, heights, autoFilter, conditional, validations, annotations, richCells, firstRich, printNames, formats);
             TablesNotCarried(name, tables, unfiltered);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
             var rows = AutoFilterFile.SplitHidden(hidden.Rows, autoFilter.Filter);
@@ -333,6 +334,7 @@ public static class XlsxWorkbookReader
                 AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered, TabColour = TabColour(name, sheet.OtherElements), IsHidden = isHidden,
                 ConditionalFormats = conditional.Formats, DataValidations = validations.Validations, Annotations = annotations.Annotations,
                 Tables = [.. carriedTables.Select(t => t.Table)],
+                RowHeights = heights.Set,
             };
         }
 
@@ -410,7 +412,7 @@ public static class XlsxWorkbookReader
                 if (runs.Count > 0 && runs[^1] is var last && last.Last == range.First - 1 && Parts(last) == level)
                     runs[^1] = last with { Last = range.Last };
                 else
-                    runs.Add(new SheetDocumentAxisFormat(range.First, range.Last, level.NumberFormat, level.Alignment, level.Font, level.Fill, level.Borders) { Locked = level.Locked });
+                    runs.Add(new SheetDocumentAxisFormat(range.First, range.Last, level.NumberFormat, level.Alignment, level.Font, level.Fill, level.Borders) { Locked = level.Locked, Placement = level.Placement });
             }
             var recorded = new FormatParts(
                 runs.Any(r => r.NumberFormat is not null) ? NumberFormat.General : null,
@@ -418,7 +420,8 @@ public static class XlsxWorkbookReader
                 runs.Any(r => r.Font is not null) ? CellFont.Default : null,
                 runs.Any(r => r.Fill is not null) ? CellFill.None : null,
                 runs.Any(r => r.Borders is not null) ? CellBorders.None : null,
-                runs.Any(r => r.Locked is not null) ? true : null);
+                runs.Any(r => r.Locked is not null) ? true : null,
+                runs.Any(r => r.Placement is not null) ? TextPlacement.Default : null);
             return new ColumnLevels(byColumn, runs, recorded);
         }
 
@@ -438,7 +441,8 @@ public static class XlsxWorkbookReader
                 differing.Font ?? (recorded.Font is null ? null : format.Font),
                 differing.Fill ?? (recorded.Fill is null ? null : format.Fill),
                 differing.Borders ?? (recorded.Borders is null ? null : format.Borders),
-                differing.Locked ?? (recorded.Locked is null ? null : format.Locked));
+                differing.Locked ?? (recorded.Locked is null ? null : format.Locked),
+                differing.Placement ?? (recorded.Placement is null ? null : format.Placement));
         }
 
         /// <summary>A cell's own level: the parts of its format that differ from what its row and column give it. In the file a cell's format stands alone.</summary>
@@ -449,7 +453,7 @@ public static class XlsxWorkbookReader
             return FormatParts.Differing(format, row.Over(column.Over(CellFormat.Default)));
         }
 
-        private static FormatParts Parts(SheetDocumentAxisFormat run) => new(run.NumberFormat, run.Alignment, run.Font, run.Fill, run.Borders, run.Locked);
+        private static FormatParts Parts(SheetDocumentAxisFormat run) => new(run.NumberFormat, run.Alignment, run.Font, run.Fill, run.Borders, run.Locked, run.Placement);
 
         /// <summary>Adds a formatted row to the runs, joining the run before it when it is the next row, formatted alike.</summary>
         private static void AddRun(List<SheetDocumentAxisFormat> runs, int row, FormatParts level)
@@ -458,10 +462,25 @@ public static class XlsxWorkbookReader
             if (runs.Count > 0 && runs[^1] is var last && last.Last == row - 1 && Parts(last) == level)
                 runs[^1] = last with { Last = row };
             else
-                runs.Add(new SheetDocumentAxisFormat(row, row, level.NumberFormat, level.Alignment, level.Font, level.Fill, level.Borders) { Locked = level.Locked });
+                runs.Add(new SheetDocumentAxisFormat(row, row, level.NumberFormat, level.Alignment, level.Font, level.Fill, level.Borders) { Locked = level.Locked, Placement = level.Placement });
         }
 
-        /// <summary>The columns' widths in the engine's unit (<see cref="ColumnWidthUnit"/>), a run wherever adjacent columns share one; a width fitted to an entry (<c>bestFit</c>) is one an entry widened.</summary>
+        /// <summary>The heights set by hand on a worksheet's rows (ADR-0873 §6), as a Sheet Document takes them.</summary>
+        /// <param name="Set">The heights carried.</param>
+        /// <param name="Without">The rows given no height, which Excel hides.</param>
+        /// <param name="Outside">The first row given a height no row can have, as <c>5:5</c>, or null for none.</param>
+        private sealed record FileRowHeights(SheetRowHeights Set, IReadOnlyList<XlsxRowRun> Without, string? Outside);
+
+        /// <summary>
+        /// The heights set by hand as the file layer reads them. A row of no height is a hidden one, as a column of no width is
+        /// (ADR-0731 §1). One taller than a row can be is given the most, and one that is no height at all leaves its row to its text.
+        /// </summary>
+        private static FileRowHeights HeightsOf(IReadOnlyList<XlsxRowHeightRun> runs) => new(
+            SheetRowHeights.Of(runs.Where(run => run.Height > 0).Select(run => new SheetRowHeightRun(run.First, run.Last, Math.Min(run.Height, SheetRowHeights.MaxHeight)))),
+            [.. runs.Where(run => run.Height == 0).Select(run => new XlsxRowRun(run.First, run.Last))],
+            runs.FirstOrDefault(run => !(run.Height >= 0 && run.Height <= SheetRowHeights.MaxHeight)) is { } outside
+                ? string.Create(CultureInfo.InvariantCulture, $"{outside.First + 1}:{outside.First + 1}") : null);
+
         /// <summary>The rows and columns a worksheet hides, as a Sheet Document takes them, and whether it hid every one of either.</summary>
         private sealed record FileHidden(HiddenPositions Rows, HiddenPositions Columns, bool EveryRow, bool EveryColumn);
 
@@ -479,6 +498,7 @@ public static class XlsxWorkbookReader
             return new FileHidden(everyRow ? HiddenPositions.None : rows, everyColumn ? HiddenPositions.None : hiddenColumns, everyRow, everyColumn);
         }
 
+        /// <summary>The columns' widths in the engine's unit (<see cref="ColumnWidthUnit"/>), a run wherever adjacent columns share one; a width fitted to an entry (<c>bestFit</c>) is one an entry widened.</summary>
         private static List<SheetDocumentColumnWidth> Widths(IReadOnlyList<XlsxColumn> columns)
         {
             var runs = new List<SheetDocumentColumnWidth>();
@@ -730,14 +750,15 @@ public static class XlsxWorkbookReader
         }
 
         /// <summary>What else a worksheet held, as the file layer reports it, said once per Sheet and kind.</summary>
-        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, DataValidationFile.FileDataValidations validations, AnnotationFile.FileAnnotations annotations, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
+        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, FileRowHeights heights, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, DataValidationFile.FileDataValidations validations, AnnotationFile.FileAnnotations annotations, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var kinds = new List<(NotCarriedKind Kind, string? Detail)>();
             void Add(NotCarriedKind kind, string? detail = null)
             {
                 if (!kinds.Any(k => k.Kind == kind && k.Detail == detail)) kinds.Add((kind, detail));
             }
-            if (read.CustomRowHeights) Add(NotCarriedKind.RowHeights);
+            // Row heights are carried (ADR-0873 §6); one no row of Excel's can have is not as it was.
+            if (heights.Outside is { } outside) Add(NotCarriedKind.RowHeights, outside);
             // Hidden rows and columns are carried (ADR-0731 §1); a file that hides every one of them opens with them shown.
             if (hidden.EveryRow) Add(NotCarriedKind.HiddenRows);
             if (hidden.EveryColumn) Add(NotCarriedKind.HiddenColumns);
@@ -809,7 +830,9 @@ public static class XlsxWorkbookReader
 
         private static string Describe(NotCarriedKind kind, string sheet, string? detail, int richCells) => kind switch
         {
-            NotCarriedKind.RowHeights => $"Rows of '{sheet}' have heights of their own, which are not carried.",
+            // Row heights are carried (ADR-0873 §6); what is said is those that cannot be.
+            NotCarriedKind.RowHeights => string.Create(CultureInfo.InvariantCulture,
+                $"Rows of '{sheet}', the first {detail}, have a height no row can have (more than 0 and at most {SheetRowHeights.MaxHeight} points); they open as tall as a row can be, or fitted to their text."),
             // Hidden rows and columns are carried (ADR-0731 §1); what is said is that every one was hidden.
             NotCarriedKind.HiddenRows => $"Every row of '{sheet}' is hidden in the file; a Sheet shows at least one, so its rows open shown.",
             NotCarriedKind.HiddenColumns => $"Every column of '{sheet}' is hidden in the file; a Sheet shows at least one, so its columns open shown.",
@@ -848,9 +871,10 @@ public static class XlsxWorkbookReader
                 $"{richCells} cell(s) of '{sheet}', the first {detail}, hold rich text: the text is carried, the runs' own formatting is not."),
             NotCarriedKind.DefaultColumnWidth => $"'{sheet}' has a default column width of its own, which is not carried; its columns without a width of their own open at the default width.",
             NotCarriedKind.FontNamesAndSizes => $"Cells of '{sheet}', the first at {detail}, use a typeface or a size other than the workbook's own, which is not carried; they open in the Sheet's font.",
-            NotCarriedKind.VerticalAlignment => $"Cells of '{sheet}', the first at {detail}, are aligned vertically, which is not carried.",
-            NotCarriedKind.TextLayout => $"Cells of '{sheet}', the first at {detail}, wrap, indent, rotate or shrink their text, which is not carried.",
-            NotCarriedKind.HorizontalAlignment => $"Cells of '{sheet}', the first at {detail}, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General.",
+            NotCarriedKind.VerticalAlignment => $"Cells of '{sheet}', the first at {detail}, are justified or distributed over their row's height, which is not carried; they open wrapped, at the bottom.",
+            NotCarriedKind.TextLayout => string.Create(CultureInfo.InvariantCulture,
+                $"Cells of '{sheet}', the first at {detail}, rotate or shrink their text, or indent it by more than {TextPlacement.MaxIndent} steps, which is not carried."),
+            NotCarriedKind.HorizontalAlignment => $"Cells of '{sheet}', the first at {detail}, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed.",
             NotCarriedKind.Underline => $"Cells of '{sheet}', the first at {detail}, are underlined twice or for accounting; they open with a single underline.",
             NotCarriedKind.PatternFills => $"Cells of '{sheet}', the first at {detail}, have a pattern or gradient fill, or a solid fill of no colour, which is not carried; they open with no Fill.",
             NotCarriedKind.DiagonalBorders => $"Cells of '{sheet}', the first at {detail}, have diagonal borders, which are not carried; their four sides are.",

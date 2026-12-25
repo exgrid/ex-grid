@@ -474,6 +474,12 @@ it in a row of its own whose KeyTip is the View tab's, W, where its own is F, so
 opens Excel's. In a row beside Font Colour, whose KeyTip FC begins with F, the toolbar is refused by name,
 as any two colliding KeyTips are.
 
+### The Alignment group's other items *(2026-12-24)*
+
+[ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) adds six items of Excel's Alignment group: `alignTop`, `alignMiddle`, `alignBottom`, `decreaseIndent`, `increaseIndent` and `wrapText` (`AlignTopItem` and the rest in Blazor), with Excel's KeyTips
+AT, AM, AB, 5, 6 and W. They are on the Home tab, and still **not in the default row**: with them it is 790 px wide under MudBlazor, and a Toolbar Row clips what it has no room for, so a Sheet narrower than that would
+lose Comma and Format Cells. A Consumer places them, in a second row or in a wide Sheet's first. Format Cells reaches all of it either way.
+
 ## Considered options
 
 - **A DemoHost sample only** (ADR-0071 as first written). Rejected. Its reasons are answered above.

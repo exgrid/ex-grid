@@ -257,6 +257,24 @@ describe('A row\'s height without a drag (ADR-0871)', () => {
         expect(changes).toEqual([]);
     });
 
+    it('ADR-0873: counted in points, the form takes a part of one, and says the pixels it comes to', async () => {
+        const { root, changes } = heard({ rowHeightUnit: 'pt', source: GridSource.from(trades(1000), { rowHeightOf: row => row.book === 'Book-2' ? 51 : undefined }) });
+        await painted();
+        openMenu(root, 2);
+        item(root, 'Row height…').click();
+        const input = field(root);
+        expect([input.value, input.step, input.labels?.[0]?.textContent]).toEqual(['38.25', 'any', 'Height in points']);
+        for (const typed of ['0', '409.6', '-3', '']) {
+            input.value = typed;
+            input.form?.requestSubmit();
+            expect([input.getAttribute('aria-invalid'), q(root, '.ex-width-form-message').textContent]).toEqual(['true', 'Enter a number from 0.75 to 409.5.']);
+        }
+        input.value = '22.5';
+        input.form?.requestSubmit();
+        expect(changes).toEqual([{ rows: [{ start: 2, count: 1 }], heightPx: 30, rowSequenceVersion: 0 }]);
+        expect(() => heard({ rowHeightUnit: 'em' as unknown as 'px' })).toThrow("rowHeightUnit is 'px' or 'pt' (ADR-0873).");
+    });
+
     it('ADR-0871 / ADR-0011: the form goes with the order it was opened under, since it names its row by position', async () => {
         const source = GridSource.from(trades(1000));
         const { root, changes } = heard({ source });

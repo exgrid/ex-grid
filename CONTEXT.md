@@ -1410,7 +1410,8 @@ _Avoid_: frozen, sticky, locked (those name the mechanism or Excel's wording, no
 **Row Height**:
 How tall a row stands, in CSS pixels. Every row stands at the grid's, one number the Consumer sets or the
 **Density** gives, but for those the source names a height of their own for. It is declared and never
-measured from what a row holds
+measured from what a row holds. A Sheet's is **automatic**, the Sheet's own or as tall as the wrapped text of the row, counted
+and recorded nowhere, or **set by hand**, recorded in points as Excel's is
 ([ADR-0013](./docs/adr/0013-fixed-row-height.md),
 [ADR-0870](./docs/adr/0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)).
 _Avoid_: line height (a line of text's), auto height, dynamic height
@@ -2145,7 +2146,7 @@ _Avoid_: drill-through, drill-down (Excel's older name), underlying data
 
 **Cell Format**:
 How a Sheet's cell is shown, recorded apart from its Entry: its **Number Format**, **Alignment**,
-**Font**, **Fill**, **Border** and **Locked**. It is recorded at three levels, cell over row over column, so
+**Font**, **Fill**, **Border**, **Locked** and **Text Placement**. It is recorded at three levels, cell over row over column, so
 formatting a whole column records one thing, and a cell may hold a Cell Format and no Entry. It is
 document data, recorded in the Sheet Document: a colour in it is the user's choice and is painted
 as recorded. Not ExGrid's Column `Format`, which turns a value into the text shown for it
@@ -2251,13 +2252,20 @@ _Avoid_: Padding, leader, justified text
 
 **Alignment**:
 Where a cell's text sits across its width: General (Excel's: numbers right, text left, booleans
-and Error Values centred), left, centre or right. Horizontal only — every row has one height, so
-there is nothing to align vertically.
+and Error Values centred), left, centre or right. Horizontal only: where text sits down its row is its
+**Text Placement**.
 _Avoid_: justification, text-align
+
+**Text Placement**:
+How a Sheet's cell places its text in the height and the width it has: at the top, the centre or the bottom,
+on one line or wrapped onto as many as it takes, and indented by a number of steps from the side it is aligned
+to. One part of a **Cell Format**, Excel's bottom, unwrapped and unindented unless recorded otherwise. Only text wraps
+([ADR-0873](./docs/adr/0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md)).
+_Avoid_: layout, vertical Alignment (Alignment is horizontal here), word wrap
 
 **Font**:
 The colour and emphasis of a cell's text: its colour, bold, italic, underline and strikethrough.
-Not its size or typeface: every row has one height, and one digit width decides what fits. An
+Not its size or typeface: one digit width decides what fits. An
 **Automatic** colour is the **Ink**, not a recorded colour ([ADR-0071](./docs/adr/0071-a-sheets-cell-format-is-document-data-painted-on-white-paper.md)).
 _Avoid_: text style, typeface
 

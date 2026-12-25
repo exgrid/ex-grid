@@ -1,4 +1,4 @@
-import type { BorderLine, CellColour, CellFormat, Culture } from '@ex-grid/sheet-engine';
+import { TextPlacement, type BorderLine, type CellColour, type CellFormat, type Culture } from '@ex-grid/sheet-engine';
 import {
     defaultAlignment, firstCustomNumberFormat, gray125Fill, noBorder, noBorderEdge, noFill, rgbColor, solidFill,
     type XlsxAlignment, type XlsxBorder, type XlsxBorderEdge, type XlsxCellFormat, type XlsxColor, type XlsxFill, type XlsxFont, type XlsxStyles,
@@ -51,19 +51,10 @@ export class StyleTable {
         const border = this.#border({
             left: edge(b.left), right: edge(b.right), top: edge(b.top), bottom: edge(b.bottom), diagonal: noBorderEdge, diagonalUp: false, diagonalDown: false,
         });
-        let alignment: XlsxAlignment | null;
-        switch (format.alignment) {
-            case 'left':
-            case 'center':
-            case 'right':
-                alignment = { ...defaultAlignment, horizontal: format.alignment };
-                break;
-            case 'general':
-                alignment = null;
-                break;
-            default:
-                return unreachableAlignment(format.alignment);
-        }
+        // A cell aligned as Excel aligns one nobody has touched writes no alignment.
+        const { placement } = format;
+        const alignment: XlsxAlignment | null = format.alignment === 'general' && placement.equals(TextPlacement.default) ? null
+            : { ...defaultAlignment, horizontal: format.alignment, vertical: placement.verticalAlignment, wrapText: placement.wrap, indent: placement.indent };
         const index = this.#cellFormats.length;
         // A Locked cell writes no protection, as Excel's own default format writes none; one that is not writes it (ADR-0650).
         this.#cellFormats.push({ numberFormatId: numberFormat, fontId: font, fillId: fill, borderId: border, alignment, protection: format.locked ? null : { locked: false, hidden: false } });
@@ -136,6 +127,3 @@ function edge(line: BorderLine): XlsxBorderEdge {
     return line.isNone ? noBorderEdge : { style: fileLineStyle(line.style), color: color(line.colour) };
 }
 
-function unreachableAlignment(value: never): never {
-    throw new Error(`Internal: ${String(value)} is not a horizontal alignment.`);
-}

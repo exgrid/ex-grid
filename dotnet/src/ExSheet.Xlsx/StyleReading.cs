@@ -8,13 +8,17 @@ namespace ExSheet.Xlsx;
 /// The parts of a Cell Format one level records — a cell, a row or a column (ADR-0047, ADR-0071) — each null where the level
 /// takes it from the level beneath.
 /// </summary>
-internal readonly record struct FormatParts(NumberFormat? NumberFormat, HorizontalAlignment? Alignment, CellFont? Font, CellFill? Fill, CellBorders? Borders, bool? Locked)
+internal readonly record struct FormatParts(NumberFormat? NumberFormat, HorizontalAlignment? Alignment, CellFont? Font, CellFill? Fill, CellBorders? Borders, bool? Locked, TextPlacement? Placement)
 {
-    public bool IsEmpty => NumberFormat is null && Alignment is null && Font is null && Fill is null && Borders is null && Locked is null;
+    public bool IsEmpty => NumberFormat is null && Alignment is null && Font is null && Fill is null && Borders is null && Locked is null && Placement is null;
 
     /// <summary>This level over <paramref name="under"/>, part by part.</summary>
     public CellFormat Over(CellFormat under) => new(
-        NumberFormat ?? under.NumberFormat, Alignment ?? under.Alignment, Font ?? under.Font, Fill ?? under.Fill, Borders ?? under.Borders) { Locked = Locked ?? under.Locked };
+        NumberFormat ?? under.NumberFormat, Alignment ?? under.Alignment, Font ?? under.Font, Fill ?? under.Fill, Borders ?? under.Borders)
+    {
+        Locked = Locked ?? under.Locked,
+        Placement = Placement ?? under.Placement,
+    };
 
     /// <summary>The parts of <paramref name="format"/> that differ from <paramref name="under"/>: what a level records so that it shows <paramref name="format"/> over it.</summary>
     public static FormatParts Differing(CellFormat format, CellFormat under) => new(
@@ -23,7 +27,8 @@ internal readonly record struct FormatParts(NumberFormat? NumberFormat, Horizont
         format.Font == under.Font ? null : format.Font,
         format.Fill == under.Fill ? null : format.Fill,
         format.Borders == under.Borders ? null : format.Borders,
-        format.Locked == under.Locked ? null : format.Locked);
+        format.Locked == under.Locked ? null : format.Locked,
+        format.Placement == under.Placement ? null : format.Placement);
 }
 
 /// <summary>A cell format of the file read into the engine's Cell Format: what crosses, what cannot, and what is not carried.</summary>
@@ -37,11 +42,12 @@ internal sealed record ReadFormat(CellFormat Format, string? Refusal, string? He
 /// <summary>
 /// Reads the styles part's cell formats into the engine's Cell Formats (ADR-0330 §4, §8, ADR-0071), each once. Carried: the
 /// Number Format, horizontal alignment (General, left, centre, right), the Font's colour, bold, italic, underline and
-/// strikethrough, a solid Fill, and the four sides' borders in Excel's thirteen line styles. A colour is the RGB the file's
-/// theme or palette gives it; the default font's own colour, where it is black, is Automatic, the Ink, as a plain Excel
-/// workbook shows its text. Not carried, and said: another typeface or size than the workbook's own, vertical alignment,
-/// wrapping, indent, rotation and shrinking, the other horizontal alignments, double and accounting underlines (a single one
-/// is carried), pattern and gradient fills, and diagonal borders.
+/// strikethrough, a solid Fill, the four sides' borders in Excel's thirteen line styles, and the Text Placement: top, centre
+/// or bottom, wrapping and the indent (ADR-0873). A colour is the RGB the file's theme or palette gives it; the default font's
+/// own colour, where it is black, is Automatic, the Ink, as a plain Excel workbook shows its text. Not carried, and said:
+/// another typeface or size than the workbook's own, rotation and shrinking, the other horizontal and vertical alignments (a
+/// justified or distributed text opens wrapped, as those show it), double and accounting underlines (a single one is
+/// carried), pattern and gradient fills, and diagonal borders.
 /// </summary>
 internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
 {
@@ -107,8 +113,19 @@ internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
             _ => (HorizontalAlignment?)null,
         };
         if (alignment is null) Note(NotCarriedKind.HorizontalAlignment);
-        if (a.Vertical != XlsxVerticalAlignment.Bottom) Note(NotCarriedKind.VerticalAlignment);
-        if (a.WrapText || a.Indent != 0 || a.TextRotation != 0 || a.ShrinkToFit) Note(NotCarriedKind.TextLayout);
+        var vertical = a.Vertical switch
+        {
+            XlsxVerticalAlignment.Top => VerticalAlignment.Top,
+            XlsxVerticalAlignment.Center => VerticalAlignment.Center,
+            XlsxVerticalAlignment.Bottom => VerticalAlignment.Bottom,
+            _ => (VerticalAlignment?)null,
+        };
+        if (vertical is null) Note(NotCarriedKind.VerticalAlignment);
+        // Justified and distributed text goes on over lines whether or not wrapText says so.
+        var wrap = a.WrapText || vertical is null || a.Horizontal is XlsxHorizontalAlignment.Justify or XlsxHorizontalAlignment.Distributed;
+        var indent = Math.Clamp(a.Indent, 0, TextPlacement.MaxIndent);
+        if (a.TextRotation != 0 || a.ShrinkToFit || indent != a.Indent) Note(NotCarriedKind.TextLayout);
+        var placement = new TextPlacement(vertical ?? VerticalAlignment.Bottom, wrap, indent);
 
         var f = styles.Fonts[xf.FontId];
         if (!SameFace(f, workbookFont)) Note(NotCarriedKind.FontNamesAndSizes);
@@ -138,7 +155,7 @@ internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
         var locked = xf.Protection is not { Locked: false };
         if (xf.Protection is { Hidden: true }) Note(NotCarriedKind.HiddenFormulas);
 
-        return new ReadFormat(new CellFormat(numberFormat, alignment ?? HorizontalAlignment.General, font, fill, borders) { Locked = locked }, refusal, held, notCarried, namesTheme);
+        return new ReadFormat(new CellFormat(numberFormat, alignment ?? HorizontalAlignment.General, font, fill, borders) { Locked = locked, Placement = placement }, refusal, held, notCarried, namesTheme);
     }
 
     /// <summary>

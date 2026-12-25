@@ -33,6 +33,11 @@ export class RowHeights {
         rowOffsetsOf = (heights, first, total, baseRowHeightPx) => heights.#resolve(first, total, baseRowHeightPx);
     }
 
+    /** The most the rows of one result may add up to, in CSS pixels, for a grid to scroll them (ADR-0870), its header
+     * band counted with them: four times the tallest scroll a browser has. A Consumer that records the heights its user
+     * sets refuses one that takes its rows past it. */
+    static readonly maxResultHeightPx = 4 * 33_554_428;
+
     /** No row has a height of its own. */
     static readonly none = new RowHeights(new Uint32Array(0), new Float64Array(0), 0);
 

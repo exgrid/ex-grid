@@ -921,6 +921,13 @@
                 2,
                 2
               ]
+            ],
+            "rowHeights": [
+              [
+                0,
+                0,
+                30
+              ]
             ]
           }
         ]
@@ -3689,6 +3696,104 @@
             "threads": [],
             "notRead": [
               "relationships"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0873 §6: a row's ht beside customHeight is a height set by hand, and adjacent rows of one height are one run; an ht alone is one the writing application fitted, and is not",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"2\" ht=\"22.5\" customHeight=\"1\"/><row r=\"3\" ht=\"22.5\" customHeight=\"1\"/><row r=\"4\" ht=\"48\"/><row r=\"5\" customHeight=\"1\"/><row r=\"6\"/><row r=\"9\" ht=\"0\" customHeight=\"1\"/>",
+          "head": "<sheetFormatPr defaultRowHeight=\"18.75\"/>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [],
+            "otherElements": [
+              {
+                "name": "sheetFormatPr",
+                "attributes": {
+                  "defaultRowHeight": "18.75"
+                }
+              }
+            ],
+            "customRowHeights": true,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "rowHeights": [
+              [
+                1,
+                2,
+                22.5
+              ],
+              [
+                8,
+                8,
+                0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0873 §6: a height the sheet gives every row (sheetFormatPr's customHeight) is that of each row that says none of its own, listed or not",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"2\" ht=\"22.5\" customHeight=\"1\"/><row r=\"3\" ht=\"22.5\" customHeight=\"1\"/><row r=\"4\" ht=\"48\"/><row r=\"5\" customHeight=\"1\"/><row r=\"6\"/><row r=\"9\" ht=\"0\" customHeight=\"1\"/>",
+          "head": "<sheetFormatPr defaultRowHeight=\"33\" customHeight=\"1\"/>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [],
+            "otherElements": [
+              {
+                "name": "sheetFormatPr",
+                "attributes": {
+                  "defaultRowHeight": "33",
+                  "customHeight": "1"
+                }
+              }
+            ],
+            "customRowHeights": true,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "rowHeights": [
+              [
+                0,
+                0,
+                33
+              ],
+              [
+                1,
+                2,
+                22.5
+              ],
+              [
+                4,
+                7,
+                33
+              ],
+              [
+                8,
+                8,
+                0
+              ],
+              [
+                9,
+                1048575,
+                33
+              ]
             ]
           }
         ]

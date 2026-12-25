@@ -142,7 +142,8 @@ public static class SheetWire
                     JsonValueKind.True => true,
                     JsonValueKind.False => false,
                     _ => throw new FormatException("'reformatsUnnamedRows' is a Boolean."),
-                }));
+                },
+                Bool(Member(change, "resizesRows"))));
     }
 
     internal static void WriteAddresses(Utf8JsonWriter json, string name, IEnumerable<CellAddress> addresses)
@@ -211,6 +212,10 @@ public static class SheetWire
             json.WriteEndObject();
         }
         if (change.Locked is { } locked) json.WriteBoolean("locked", locked);
+        if (change.VerticalAlignment is { } vertical) json.WriteString("verticalAlignment", Camel(vertical));
+        if (change.Wrap is { } wrap) json.WriteBoolean("wrap", wrap);
+        if (change.Indent is { } indent) json.WriteNumber("indent", indent);
+        if (change.IndentBy is { } steps) json.WriteNumber("indentBy", steps);
         json.WriteEndObject();
     }
 
@@ -255,6 +260,14 @@ public static class SheetWire
                     json.WriteEndObject();
                 }
                 if (state.Locked is { } locked) json.WriteBoolean("locked", locked);
+                if (state.Placement is { } placement)
+                {
+                    json.WriteStartObject("placement");
+                    json.WriteString("verticalAlignment", Camel(placement.VerticalAlignment));
+                    json.WriteBoolean("wrap", placement.Wrap);
+                    json.WriteNumber("indent", placement.Indent);
+                    json.WriteEndObject();
+                }
                 json.WriteEndObject();
             }
             json.WriteEndArray();
@@ -390,6 +403,7 @@ public static class SheetWire
         var format = Object(element, "a Cell Format");
         var font = Object(Member(format, "font"), "a Font");
         var borders = Object(Member(format, "borders"), "the Borders");
+        var placement = Object(Member(format, "placement"), "a Text Placement");
         return new CellFormat(
             Member(format, "numberFormat") is { ValueKind: JsonValueKind.Object } unread ? NumberFormat.Unread(String(Member(unread, "unread"))) : NumberFormat.Parse(String(Member(format, "numberFormat"))),
             EnumOf<HorizontalAlignment>(Member(format, "alignment")),
@@ -407,6 +421,7 @@ public static class SheetWire
                 LineOf(Member(borders, "right"))))
         {
             Locked = Bool(Member(format, "locked")),
+            Placement = new TextPlacement(EnumOf<VerticalAlignment>(Member(placement, "verticalAlignment")), Bool(Member(placement, "wrap")), Int(Member(placement, "indent"))),
         };
     }
 

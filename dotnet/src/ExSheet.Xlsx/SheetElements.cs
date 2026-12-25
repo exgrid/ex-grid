@@ -105,8 +105,8 @@ internal static class SheetElements
             case "dimension" or "phoneticPr" or "ignoredErrors" or "sheetCalcPr" or "conditionalFormattings" or "dataValidations" or "legacyDrawing":
                 break;
             case "sheetFormatPr":
-                // Rows hidden by default (zeroHeight) are carried as hidden rows, read by the file layer (ADR-0731 §1).
-                if (True(element.Attribute("customHeight"))) yield return (NotCarriedKind.RowHeights, null);
+                // Rows hidden by default (zeroHeight), and rows all given a height (customHeight), are carried as those
+                // rows', read by the file layer (ADR-0731 §1, ADR-0873 §6).
                 // Excel's own base width is 8 characters, which the default 8.43 is; any other default is the Sheet's own.
                 if (element.Attribute("defaultColWidth") is not null || element.Attribute("baseColWidth") is { } b && b != "8")
                     yield return (NotCarriedKind.DefaultColumnWidth, null);

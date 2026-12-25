@@ -703,6 +703,11 @@ export interface XlsxRow {
 }
 
 // @public
+export interface XlsxRowHeightRun extends XlsxRowRun {
+    readonly height: number;
+}
+
+// @public
 export interface XlsxRowRun {
     readonly first: number;
     readonly last: number;
@@ -747,6 +752,7 @@ export interface XlsxSheetReader {
     readonly hiddenRows: boolean;
     readonly otherElements: readonly XlsxElement[];
     read(): Promise<boolean>;
+    readonly rowHeights: readonly XlsxRowHeightRun[];
     readonly rowOutlineRuns: readonly XlsxOutlineRun[];
     readonly rows: readonly XlsxRow[];
     readonly sheet: XlsxSheetInfo;
@@ -874,6 +880,7 @@ export interface XlsxWorksheet {
     readonly hiddenRowRuns: readonly XlsxRowRun[];
     readonly hiddenRows: boolean;
     readonly otherElements: readonly XlsxElement[];
+    readonly rowHeights: readonly XlsxRowHeightRun[];
     readonly rowOutlineRuns: readonly XlsxOutlineRun[];
     readonly rows: readonly XlsxRow[];
     readonly sheet: XlsxSheetInfo;
@@ -892,7 +899,7 @@ export interface XlsxWriteOptions {
 // @public
 export interface XlsxWriter {
     abandon(): Promise<void>;
-    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes, hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline): XlsxSheetWriter;
+    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes, hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline, rowHeights?: readonly XlsxRowHeightRun[]): XlsxSheetWriter;
     complete(): Promise<Blob>;
 }
 

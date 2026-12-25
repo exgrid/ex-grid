@@ -52,6 +52,8 @@ Font, Fill and Border (`CONTEXT.md`). The code's word for the first two, "style"
     ([ADR-0013](./0013-fixed-row-height.md), ADR-0046). Excel grows a row for a larger font or
     wrapped text. A Sheet cannot, so these would cut text.
   - Text of one size in a row of one height has nothing to align vertically.
+  - *(2026-12-24: wrapped text and vertical alignment are in, with an indent, as the Cell Format's seventh part, the Text Placement, since a Sheet's rows
+    now have heights of their own: [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md). Font size and typeface stay out until ADR-0875; rotation stays out.)*
   - A typeface changes the widths that the `####` decision rests on
     ([ADR-0016](./0016-column-width-and-overflow.md)).
 - **Diagonal borders.** They are rare, and they cross the cell where the Focus and the Selection are
@@ -407,7 +409,7 @@ Ticket 44 measured the candidates. Its comment holds the tables. The result file
 ## Not in it
 
 - **The Font and Border exclusions above**: font size, typeface, wrapped text, vertical alignment,
-  rotation, diagonal borders and rich text.
+  rotation, diagonal borders and rich text. *(2026-12-24: wrapped text and vertical alignment are ADR-0873's.)*
 - **Fills and colours**: pattern and gradient fills, and theme colours. Theme colours come with
   `.xlsx`.
 - **More Number Format codes**: `[ColorN]`, conditions, `*` padding and fractions. *(2026-12-24: all but

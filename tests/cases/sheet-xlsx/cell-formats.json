@@ -4,7 +4,7 @@
   "culture": "en-US",
   "cases": [
     {
-      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General and are listed: general",
+      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General, wrapped where they were justified or distributed (ADR-0873), and are listed: general",
       "steps": [
         {
           "open": {
@@ -138,7 +138,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General and are listed: left",
+      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General, wrapped where they were justified or distributed (ADR-0873), and are listed: left",
       "steps": [
         {
           "open": {
@@ -273,7 +273,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General and are listed: center",
+      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General, wrapped where they were justified or distributed (ADR-0873), and are listed: center",
       "steps": [
         {
           "open": {
@@ -408,7 +408,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General and are listed: right",
+      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General, wrapped where they were justified or distributed (ADR-0873), and are listed: right",
       "steps": [
         {
           "open": {
@@ -543,7 +543,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General and are listed: fill",
+      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General, wrapped where they were justified or distributed (ADR-0873), and are listed: fill",
       "steps": [
         {
           "open": {
@@ -666,7 +666,7 @@
                   "kind": "horizontalAlignment",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General."
+                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
                 }
               ],
               "unsupportedFunctions": []
@@ -684,7 +684,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General and are listed: justify",
+      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General, wrapped where they were justified or distributed (ADR-0873), and are listed: justify",
       "steps": [
         {
           "open": {
@@ -794,7 +794,10 @@
                   "cells": [
                     {
                       "at": "B7",
-                      "number": 1
+                      "number": 1,
+                      "placement": {
+                        "wrap": true
+                      }
                     }
                   ]
                 }
@@ -807,7 +810,7 @@
                   "kind": "horizontalAlignment",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General."
+                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
                 }
               ],
               "unsupportedFunctions": []
@@ -825,7 +828,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General and are listed: centerContinuous",
+      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General, wrapped where they were justified or distributed (ADR-0873), and are listed: centerContinuous",
       "steps": [
         {
           "open": {
@@ -948,7 +951,7 @@
                   "kind": "horizontalAlignment",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General."
+                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
                 }
               ],
               "unsupportedFunctions": []
@@ -966,7 +969,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General and are listed: distributed",
+      "name": "ADR-0330 §4: horizontal alignment crosses where a Sheet has it; the others open as General, wrapped where they were justified or distributed (ADR-0873), and are listed: distributed",
       "steps": [
         {
           "open": {
@@ -1076,7 +1079,10 @@
                   "cells": [
                     {
                       "at": "B7",
-                      "number": 1
+                      "number": 1,
+                      "placement": {
+                        "wrap": true
+                      }
                     }
                   ]
                 }
@@ -1089,7 +1095,7 @@
                   "kind": "horizontalAlignment",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General."
+                  "description": "Cells of 'Trades', the first at B7, are aligned to fill, justify, distribute or centre across the selection, which is not carried; they open aligned as General, wrapped where they were justified or distributed."
                 }
               ],
               "unsupportedFunctions": []
@@ -1107,7 +1113,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: vertical alignment, wrapping, indent, rotation and shrinking are not carried, and are listed: vertical alignment top",
+      "name": "ADR-0873 §6: top and centre, wrapping and an indent cross, and nothing of them is listed: vertical alignment top",
       "steps": [
         {
           "open": {
@@ -1219,22 +1225,18 @@
                     {
                       "at": "B7",
                       "number": 1,
-                      "align": "right"
+                      "align": "right",
+                      "placement": {
+                        "vertical": "top"
+                      }
                     }
                   ]
                 }
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "verticalAlignment",
-                  "sheet": "Trades",
-                  "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned vertically, which is not carried."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }
@@ -1250,7 +1252,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: vertical alignment, wrapping, indent, rotation and shrinking are not carried, and are listed: vertical alignment center",
+      "name": "ADR-0873 §6: top and centre, wrapping and an indent cross, and nothing of them is listed: vertical alignment center",
       "steps": [
         {
           "open": {
@@ -1362,22 +1364,18 @@
                     {
                       "at": "B7",
                       "number": 1,
-                      "align": "right"
+                      "align": "right",
+                      "placement": {
+                        "vertical": "center"
+                      }
                     }
                   ]
                 }
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "verticalAlignment",
-                  "sheet": "Trades",
-                  "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, are aligned vertically, which is not carried."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }
@@ -1393,7 +1391,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: vertical alignment, wrapping, indent, rotation and shrinking are not carried, and are listed: wrapped text",
+      "name": "ADR-0873 §6: top and centre, wrapping and an indent cross, and nothing of them is listed: wrapped text",
       "steps": [
         {
           "open": {
@@ -1505,22 +1503,18 @@
                     {
                       "at": "B7",
                       "number": 1,
-                      "align": "right"
+                      "align": "right",
+                      "placement": {
+                        "wrap": true
+                      }
                     }
                   ]
                 }
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "textLayout",
-                  "sheet": "Trades",
-                  "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, wrap, indent, rotate or shrink their text, which is not carried."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }
@@ -1536,7 +1530,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: vertical alignment, wrapping, indent, rotation and shrinking are not carried, and are listed: an indent",
+      "name": "ADR-0873 §6: top and centre, wrapping and an indent cross, and nothing of them is listed: an indent",
       "steps": [
         {
           "open": {
@@ -1648,22 +1642,18 @@
                     {
                       "at": "B7",
                       "number": 1,
-                      "align": "right"
+                      "align": "right",
+                      "placement": {
+                        "indent": 2
+                      }
                     }
                   ]
                 }
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "textLayout",
-                  "sheet": "Trades",
-                  "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, wrap, indent, rotate or shrink their text, which is not carried."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }
@@ -1679,7 +1669,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: vertical alignment, wrapping, indent, rotation and shrinking are not carried, and are listed: a rotation",
+      "name": "ADR-0330 §4: rotation and shrinking are not carried, and are listed: a rotation",
       "steps": [
         {
           "open": {
@@ -1804,7 +1794,7 @@
                   "kind": "textLayout",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, wrap, indent, rotate or shrink their text, which is not carried."
+                  "description": "Cells of 'Trades', the first at B7, rotate or shrink their text, or indent it by more than 250 steps, which is not carried."
                 }
               ],
               "unsupportedFunctions": []
@@ -1822,7 +1812,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: vertical alignment, wrapping, indent, rotation and shrinking are not carried, and are listed: stacked text",
+      "name": "ADR-0330 §4: rotation and shrinking are not carried, and are listed: stacked text",
       "steps": [
         {
           "open": {
@@ -1947,7 +1937,7 @@
                   "kind": "textLayout",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, wrap, indent, rotate or shrink their text, which is not carried."
+                  "description": "Cells of 'Trades', the first at B7, rotate or shrink their text, or indent it by more than 250 steps, which is not carried."
                 }
               ],
               "unsupportedFunctions": []
@@ -1965,7 +1955,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: vertical alignment, wrapping, indent, rotation and shrinking are not carried, and are listed: shrinking to fit",
+      "name": "ADR-0330 §4: rotation and shrinking are not carried, and are listed: shrinking to fit",
       "steps": [
         {
           "open": {
@@ -2090,7 +2080,7 @@
                   "kind": "textLayout",
                   "sheet": "Trades",
                   "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, wrap, indent, rotate or shrink their text, which is not carried."
+                  "description": "Cells of 'Trades', the first at B7, rotate or shrink their text, or indent it by more than 250 steps, which is not carried."
                 }
               ],
               "unsupportedFunctions": []
@@ -2102,6 +2092,440 @@
           "expect": {
             "alignments": {
               "B7": "right"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0873 §6: text justified or distributed over its row's height opens wrapped, at the bottom, and is listed: justify",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1,
+                    "alignment": {
+                      "vertical": "justify"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "placement": {
+                        "wrap": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "verticalAlignment",
+                  "sheet": "Trades",
+                  "detail": "B7",
+                  "description": "Cells of 'Trades', the first at B7, are justified or distributed over their row's height, which is not carried; they open wrapped, at the bottom."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "alignments": {
+              "B7": "general"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0873 §6: text justified or distributed over its row's height opens wrapped, at the bottom, and is listed: distributed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1,
+                    "alignment": {
+                      "vertical": "distributed"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "placement": {
+                        "wrap": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "verticalAlignment",
+                  "sheet": "Trades",
+                  "detail": "B7",
+                  "description": "Cells of 'Trades', the first at B7, are justified or distributed over their row's height, which is not carried; they open wrapped, at the bottom."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "alignments": {
+              "B7": "general"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0873 §6: an indent past the most Excel gives opens at the most, and is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1,
+                    "alignment": {
+                      "horizontal": "left",
+                      "indent": 251
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "align": "left",
+                      "placement": {
+                        "indent": 250
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "textLayout",
+                  "sheet": "Trades",
+                  "detail": "B7",
+                  "description": "Cells of 'Trades', the first at B7, rotate or shrink their text, or indent it by more than 250 steps, which is not carried."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "alignments": {
+              "B7": "left"
             }
           }
         }

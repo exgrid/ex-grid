@@ -33,6 +33,31 @@ export interface GridCellButton {
     readonly atFocus?: boolean;
 }
 
+/** Where a cell's text is placed in it (ADR-0873), in place of what its column and its row's height say. */
+export interface GridCellLayout {
+    /** Whether the cell's text wraps (ADR-0872), in place of its column's `wrap`. A Number or Date never does: it is shown
+     * whole or as `####` (ADR-0016). */
+    readonly wrap?: boolean;
+    /** Where the text stands in a row taller than the grid's row height: `'top'`, level with where it stands in a row of
+     * that height, unless given. In a row of the grid's height all three are one picture. */
+    readonly verticalAlign?: GridVerticalAlign;
+    /** The room kept clear beside the text, in CSS pixels, on the side it is aligned to; a centred text has none. It
+     * narrows what the text is wrapped, cut and judged `####` by. */
+    readonly indentPx?: number;
+}
+
+/** Where a text stands between the top and the bottom of its cell (ADR-0873). */
+export type GridVerticalAlign = 'top' | 'center' | 'bottom';
+
+/** A cell's layout as the grid takes it: `wrap` is `undefined` where the cell leaves it to its column. */
+export interface CellLayout {
+    readonly wrap: boolean | undefined;
+    readonly vertical: GridVerticalAlign;
+    readonly indentPx: number;
+}
+
+const plainLayout: CellLayout = Object.freeze({ wrap: undefined, vertical: 'top', indentPx: 0 });
+
 /** The per-cell declarations of a grid's options. */
 export interface CellPaintOptions<Row> {
     /**
@@ -48,6 +73,11 @@ export interface CellPaintOptions<Row> {
     readonly cellType?: (row: Row, column: GridColumn<Row>) => ColumnType;
     /** A cell's alignment (ADR-0050, item 7), in place of its column's. */
     readonly cellAlign?: (row: Row, column: GridColumn<Row>) => CellAlign;
+    /** Where a cell's text is placed in it (ADR-0873): whether it wraps, where it stands in a row taller than the
+     * others, and how far it is indented; `undefined` for a cell that leaves all three to its column. Asked for each
+     * painted value cell as `cellAlign` is. A row grows to the lines of the cells that wrap where the grid's source fits
+     * its rows, as it does for a wrapped column (ADR-0872). Its identity is the change signal, as `cellState`'s is. */
+    readonly cellLayout?: (row: Row, column: GridColumn<Row>) => GridCellLayout | undefined;
     /**
      * A cell's painted text (ADR-0050, item 11), or `undefined` for the value's own: asked with the column's
      * content width and the metrics the grid judges `####` by, so the Consumer can fit its text as Excel fits
@@ -106,6 +136,7 @@ export class CellPaint<Row> {
     readonly cellState: CellPaintOptions<Row>['cellState'];
     readonly cellType: CellPaintOptions<Row>['cellType'];
     readonly cellAlign: CellPaintOptions<Row>['cellAlign'];
+    readonly cellLayout: CellPaintOptions<Row>['cellLayout'];
     readonly paintedText: CellPaintOptions<Row>['paintedText'];
     readonly cellAppearance: CellPaintOptions<Row>['cellAppearance'];
     readonly edgeBorder: EdgeBorderOf | undefined;
@@ -119,6 +150,7 @@ export class CellPaint<Row> {
         this.cellState = options.cellState;
         this.cellType = options.cellType;
         this.cellAlign = options.cellAlign;
+        this.cellLayout = options.cellLayout;
         this.paintedText = options.paintedText;
         this.cellAppearance = options.cellAppearance;
         this.edgeBorder = options.edgeBorder;
@@ -133,15 +165,15 @@ export class CellPaint<Row> {
      * one is the same function, so nothing is painted again for a render that changed none of them. */
     static take<Row>(options: CellPaintOptions<Row>, previous: CellPaint<Row>): CellPaint<Row> {
         // Checked as an untyped caller may hand them, where they arrive (CONVENTIONS.md).
-        const { cellState, cellType, cellAlign, paintedText, cellAppearance, edgeBorder, editorAppearance, editorText, cellChangedAt, changeHighlightDuration, cellButton }: {
-            readonly cellState?: unknown; readonly cellType?: unknown; readonly cellAlign?: unknown; readonly paintedText?: unknown; readonly cellAppearance?: unknown;
+        const { cellState, cellType, cellAlign, cellLayout, paintedText, cellAppearance, edgeBorder, editorAppearance, editorText, cellChangedAt, changeHighlightDuration, cellButton }: {
+            readonly cellState?: unknown; readonly cellType?: unknown; readonly cellAlign?: unknown; readonly cellLayout?: unknown; readonly paintedText?: unknown; readonly cellAppearance?: unknown;
             readonly edgeBorder?: unknown; readonly editorAppearance?: unknown; readonly editorText?: unknown; readonly cellChangedAt?: unknown;
             readonly changeHighlightDuration?: unknown; readonly cellButton?: unknown;
         } = options;
-        const given = { cellState, cellType, cellAlign, paintedText, cellAppearance, edgeBorder, editorAppearance, editorText, cellChangedAt, cellButton };
+        const given = { cellState, cellType, cellAlign, cellLayout, paintedText, cellAppearance, edgeBorder, editorAppearance, editorText, cellChangedAt, cellButton };
         for (const [name, value] of Object.entries(given)) {
             if (value !== undefined && typeof value !== 'function') {
-                throw new TypeError(`${name} is a function (${name === 'cellState' ? 'ADR-0006' : name === 'cellChangedAt' ? 'ADR-0068' : name === 'cellButton' ? 'ADR-0734' : 'ADR-0050'}).`);
+                throw new TypeError(`${name} is a function (${name === 'cellState' ? 'ADR-0006' : name === 'cellChangedAt' ? 'ADR-0068' : name === 'cellButton' ? 'ADR-0734' : name === 'cellLayout' ? 'ADR-0873' : 'ADR-0050'}).`);
             }
         }
         if (changeHighlightDuration !== undefined && (typeof changeHighlightDuration !== 'number' || !Number.isFinite(changeHighlightDuration) || changeHighlightDuration < 0)) {
@@ -149,7 +181,7 @@ export class CellPaint<Row> {
                 + `marks, and one that never ends would hide every later change (ADR-0068), not ${typeof changeHighlightDuration === 'number' ? String(changeHighlightDuration) : typeof changeHighlightDuration}.`);
         }
         const duration = changeHighlightDuration ?? defaultChangeHighlightMs;
-        return previous.cellState === cellState && previous.cellType === cellType && previous.cellAlign === cellAlign && previous.paintedText === paintedText
+        return previous.cellState === cellState && previous.cellType === cellType && previous.cellAlign === cellAlign && previous.cellLayout === cellLayout && previous.paintedText === paintedText
             && previous.cellAppearance === cellAppearance && previous.edgeBorder === edgeBorder
             && previous.editorAppearance === editorAppearance && previous.editorText === editorText
             && previous.cellChangedAt === cellChangedAt && previous.changeHighlightDuration === duration
@@ -162,9 +194,39 @@ export class CellPaint<Row> {
      * a new `editorText` or `editorAppearance` paints no row again (ADR-0003). */
     paintsRowsAs(other: CellPaint<Row>): boolean {
         return other === this || (other.cellState === this.cellState && other.cellType === this.cellType && other.cellAlign === this.cellAlign
+            && other.cellLayout === this.cellLayout
             && other.paintedText === this.paintedText && other.cellAppearance === this.cellAppearance && other.edgeBorder === this.edgeBorder
             && other.cellChangedAt === this.cellChangedAt && other.cellButton === this.cellButton
             && (this.cellChangedAt === undefined || other.changeHighlightDuration === this.changeHighlightDuration));
+    }
+
+    /** Where the cell's text is placed, checked as an untyped caller may answer it. */
+    layoutOf(row: Row, column: GridColumn<Row>): CellLayout {
+        const declared: unknown = this.cellLayout?.(row, column);
+        if (declared === undefined) return plainLayout;
+        if (typeof declared !== 'object' || declared === null) {
+            throw new TypeError(`cellLayout answers an object of wrap, verticalAlign and indentPx, or undefined, not ${JSON.stringify(declared)} for column "${column.name}" (ADR-0873).`);
+        }
+        const { wrap, verticalAlign, indentPx }: { readonly wrap?: unknown; readonly verticalAlign?: unknown; readonly indentPx?: unknown } = declared;
+        if (wrap !== undefined && typeof wrap !== 'boolean') throw new TypeError(`cellLayout answers wrap as true or false (column "${column.name}", ADR-0873).`);
+        if (verticalAlign !== undefined && verticalAlign !== 'top' && verticalAlign !== 'center' && verticalAlign !== 'bottom') {
+            throw new TypeError(`cellLayout answers verticalAlign as 'top', 'center' or 'bottom' (column "${column.name}", ADR-0873).`);
+        }
+        if (indentPx !== undefined && (typeof indentPx !== 'number' || !Number.isFinite(indentPx) || indentPx < 0)) {
+            throw new RangeError(`cellLayout answers indentPx as a finite number of zero or more pixels (column "${column.name}", ADR-0873).`);
+        }
+        return { wrap, vertical: verticalAlign ?? plainLayout.vertical, indentPx: indentPx ?? plainLayout.indentPx };
+    }
+
+    /** What the indent of `layout` takes of the cell's width: nothing where the text is centred, which no indent moves
+     * (ADR-0873). */
+    indentPxOf(row: Row, column: GridColumn<Row>, layout: CellLayout): number {
+        return layout.indentPx === 0 || this.alignOf(row, column) === 'center' ? 0 : layout.indentPx;
+    }
+
+    /** The cell's alignment as it is declared: its own, else its column's, `'auto'` where neither says. */
+    alignOf(row: Row, column: GridColumn<Row>): CellAlign {
+        return this.cellAlign === undefined ? column.align ?? 'auto' : this.cellAlign(row, column); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0006: a column that declares no alignment aligns by its type
     }
 
     /** Whether any cell is asked for an appearance. */

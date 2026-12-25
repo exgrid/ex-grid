@@ -134,8 +134,8 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
         case 'legacyDrawing':
             break;
         case 'sheetFormatPr': {
-            // Rows hidden by default (zeroHeight) are carried as hidden rows, read by the file layer (ADR-0731 §1).
-            if (isTrue(attribute('customHeight'))) add('rowHeights');
+            // Rows hidden by default (zeroHeight), and rows all given a height (customHeight), are carried as those rows',
+            // read by the file layer (ADR-0731 §1, ADR-0873 §6).
             // Excel's own base width is 8 characters, which the default 8.43 is; any other default is the Sheet's own.
             const base = attribute('baseColWidth');
             if (attribute('defaultColWidth') !== undefined || (base !== undefined && base !== '8')) add('defaultColumnWidth');

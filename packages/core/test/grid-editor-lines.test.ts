@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Layer 2 (ADR-0350 section 13): a text of lines edited (ADR-0879). It opens in a text area, in the Cell Editor and in the
 // Formula Bar, which keep its line breaks; Alt+Enter adds one; the editor stands as tall as its text by the core's own
-// count; and a Chrome that draws an input loses no break nobody typed over.
+// count; and a Chrome that draws an input loses no break.
 // Every character is 10px wide here and the padding 8px, so a column of 117px holds ten characters; a line is 20px.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridEditIntent } from '../src/cells/edit-intent';
@@ -205,7 +205,7 @@ describe('A text of lines, edited (ADR-0879)', () => {
         expect(edits.map(edit => edit.value)).toEqual(['short\n']);
     });
 
-    it('ADR-0879 / ADR-0390: a Chrome\'s input shows the lines in one, and commits them untouched while nothing is typed', async () => {
+    it('ADR-0879 / ADR-0390: a Chrome\'s input shows the lines in one, and commits them as they are, typed in or not', async () => {
         const { root, edits, focusOn } = grid({ chrome: { cellEditor: inputEditor, formulaBarText: barOf('input') } });
         focusOn(0, 1);
         await painted();
@@ -217,10 +217,11 @@ describe('A text of lines, edited (ADR-0879)', () => {
         key('Enter');
         focusOn(0, 1);
         key('F2');
-        // Typed over, what it shows is what is written.
+        // Typed in, the break it shows as a space is still a break.
         type(q(root, '.ex-viewport .ex-editor > input') as HTMLInputElement, 'one two!');
+        type(q(root, '.ex-viewport .ex-editor > input') as HTMLInputElement, 'One two!');
         key('Enter');
-        expect(edits.map(edit => edit.value)).toEqual(['one\ntwo', 'one two!']);
+        expect(edits.map(edit => edit.value)).toEqual(['one\ntwo', 'One\ntwo!']);
     });
 
     it('ADR-0879: lines pasted into a Chrome\'s text area in the bar are one line where the cell takes one', async () => {
@@ -268,5 +269,109 @@ describe('A text of lines, edited (ADR-0879)', () => {
         };
         expect([reached(5, 'Home'), reached(5, 'End'), reached(4, 'Home'), reached(9, 'End'), reached(0, 'Home')]).toEqual([4, 7, 4, 13, 0]);
         expect([reached(5, 'Home', { ctrlKey: true }), reached(5, 'End', { ctrlKey: true })]).toEqual([0, 13]);
+    });
+
+    describe('Alt+Enter where the Consumer wraps the cell that takes a break (ADR-0873)', () => {
+        it('ADR-0873: the editor of one line becomes one of lines, with the caret after the break and the keyboard still in it', async () => {
+            const { root, edits, focusOn } = grid({ breaksLines: true });
+            focusOn(1, 1);
+            key('F2');
+            await painted();
+            const input = editor(root) as HTMLInputElement;
+            input.setSelectionRange(2, 3);
+            expect(key('Enter', { altKey: true }).defaultPrevented).toBe(true);
+            const field = area(root);
+            expect([field.value, field.classList.contains('ex-editor-lines'), document.activeElement === field, input.isConnected]).toEqual(['sh\nrt', true, true, false]);
+            expect(root.querySelectorAll('.ex-viewport .ex-editor')).toHaveLength(1);
+            expect(bar(root).value).toBe('sh\nrt');
+            await painted();
+            // Two lines of 20px in a row of 28: the editor is a pitch taller than its cell.
+            expect(field.style.height).toBe('48px');
+            type(field, 'sh\nrt!');
+            await painted();
+            expect(area(root)).toBe(field);
+            key('Enter');
+            expect(edits.map(edit => edit.value)).toEqual(['sh\nrt!']);
+        });
+
+        it('ADR-0873 / ADR-0380: the break is undone as one step, in the editor of lines', async () => {
+            const { root, focusOn } = grid({ breaksLines: true });
+            focusOn(1, 1);
+            key('F2');
+            key('Enter', { altKey: true });
+            key('Enter', { altKey: true });
+            expect(area(root).value).toBe('short\n\n');
+            key('z', { ctrlKey: true });
+            key('z', { ctrlKey: true });
+            await painted();
+            expect(area(root).value).toBe('short');
+        });
+
+        it('ADR-0873 / ADR-0051: typed in the Formula Bar, the bar\'s own field takes the break and keeps the keyboard', async () => {
+            const { root, edits, focusOn } = grid({ breaksLines: true });
+            focusOn(1, 1);
+            await painted();
+            const input = bar(root);
+            input.focus();
+            input.setSelectionRange(5, 5);
+            key('Enter', { altKey: true });
+            const field = bar(root);
+            expect([field.tagName, field.value, document.activeElement === field, input.isConnected]).toEqual(['TEXTAREA', 'short\n', true, false]);
+            expect(area(root).value).toBe('short\n');
+            await painted();
+            expect(bar(root)).toBe(field);
+            key('Enter');
+            expect(edits.map(edit => edit.value)).toEqual(['short\n']);
+        });
+
+        it('ADR-0873 / ADR-0390: a Chrome is told in the turn of the key, and its text area goes on where its input stood', async () => {
+            let drawn = 0;
+            const either: GridChromeSlot<GridCellEditorSlotContext> = (slot, context) => {
+                let field: HTMLInputElement | HTMLTextAreaElement | undefined;
+                const draw = (): void => {
+                    const made = document.createElement(context.view().lines ? 'textarea' : 'input');
+                    if (made.tagName === field?.tagName) return;
+                    drawn += 1;
+                    if (field === undefined) slot.append(made);
+                    else field.replaceWith(made);
+                    field = made;
+                    context.takeFocus(made);
+                };
+                draw();
+                return context.subscribe(draw);
+            };
+            const { root, edits, focusOn } = grid({ breaksLines: true, chrome: { cellEditor: either } });
+            focusOn(1, 1);
+            key('F2');
+            await painted();
+            (q(root, '.ex-viewport .ex-editor > input') as HTMLInputElement).setSelectionRange(2, 2);
+            key('Enter', { altKey: true });
+            const field = q(root, '.ex-viewport .ex-editor > textarea') as HTMLTextAreaElement;
+            expect([drawn, field.value, field.selectionStart, document.activeElement === field]).toEqual([2, 'sh\nort', 3, true]);
+            key('Enter');
+            expect(edits.map(edit => edit.value)).toEqual(['sh\nort']);
+        });
+
+        it('ADR-0873, the spine\'s sixth rule: what is typed before a Chrome has drawn its text area keeps the break', () => {
+            const { root, edits, focusOn } = grid({ breaksLines: true, chrome: { cellEditor: inputEditor } });
+            focusOn(1, 1);
+            key('F2');
+            key('Enter', { altKey: true });
+            const field = q(root, '.ex-viewport .ex-editor > input') as HTMLInputElement;
+            expect(field.value).toBe('short ');
+            type(field, 'short x');
+            key('Enter');
+            expect(edits.map(edit => edit.value)).toEqual(['short\nx']);
+        });
+
+        it('ADR-0873: a grid that does not say so takes nothing from the key, and one that says anything else is refused', async () => {
+            const { root, focusOn } = grid();
+            focusOn(1, 1);
+            key('F2');
+            await painted();
+            key('Enter', { altKey: true });
+            expect((editor(root) as HTMLInputElement).value).toBe('short');
+            expect(() => grid({ breaksLines: 'yes' as unknown as boolean })).toThrow('breaksLines is true or false (ADR-0873).');
+        });
     });
 });

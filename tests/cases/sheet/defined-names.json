@@ -235,7 +235,7 @@
       "steps": [
         {"do": {"enter": {"B1": "3", "A1": "=Rate*2"}}},
         {"do": {"defineName": {"name": "Rate", "refersTo": "=$B$1"}}},
-        {"read": true, "expect": {"documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=Sheet1!$B$1\"}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Rate*2\"},{\"at\":\"B1\",\"number\":3}]}"}},
+        {"read": true, "expect": {"documentJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=Sheet1!$B$1\"}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Rate*2\"},{\"at\":\"B1\",\"number\":3}]}"}},
         {"reopen": "json", "expect": {"values": {"A1": 6}, "names": [{"name": "Rate", "refersTo": "=Sheet1!$B$1"}]}}
       ]
     },
@@ -271,7 +271,7 @@
     {
       "name": "ADR-0832 §5 (SH-137): a hidden name is read as any other, kept hidden, and defined again shown",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=3\",\"hidden\":true}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Rate\"}]}"}, "expect": {"values": {"A1": 3}, "names": [{"name": "Rate", "refersTo": "=3", "hidden": true}], "documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=3\",\"hidden\":true}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Rate\"}]}"}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=3\",\"hidden\":true}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Rate\"}]}"}, "expect": {"values": {"A1": 3}, "names": [{"name": "Rate", "refersTo": "=3", "hidden": true}], "documentJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"names\":[{\"name\":\"Rate\",\"refersTo\":\"=3\",\"hidden\":true}],\"cells\":[{\"at\":\"A1\",\"formula\":\"=Rate\"}]}"}},
         {"do": {"defineName": {"name": "Rate", "refersTo": "=4"}}, "expect": {"values": {"A1": 4}, "names": [{"name": "Rate", "refersTo": "=4"}]}}
       ]
     },

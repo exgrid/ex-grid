@@ -767,8 +767,8 @@ Its `expect` is `{"refused": {reason, part, sheet, cell, message}}`, each missin
 `sharedStrings`, each `[text, rich]`; `styles` (`numberFormats` by id, `fonts`, `fills`, `borders`, `cellFormats`,
 `indexedColors`), where a key at its default is left out and a colour is `{kind, value, tint, resolved}`, `resolved` being what
 the workbook's theme and palette paint it; `theme`, the scheme's twelve colours; `sheets`, each `null` for a sheet that holds no
-cells or its `columns`, `rows` (each `[row, style]`), `cells`, `otherElements`, `customRowHeights`, `hiddenRows` and
-`frozenPanes`; `batches`, each sheet's `[cells, rows]` per batch; and `comments`, what each sheet says about its cells (ADR-0776):
+cells or its `columns`, `rows` (each `[row, style]`), `cells`, `otherElements`, `customRowHeights`, `hiddenRows`,
+`frozenPanes` and, where any row has a height set by hand, `rowHeights` (each `[first, last, points]`); `batches`, each sheet's `[cells, rows]` per batch; and `comments`, what each sheet says about its cells (ADR-0776):
 `notes`, `threads` and `notRead`, each cell by its `at`. A cell is `{at, type, value}` with `text`, `formula`
 (`{text}` with any of `kind`, `ref`, `si`, `dynamic`), `style` and `rich` where they are not their default; an element is
 `{name}` with `attributes`, `children`, `text` and `cut` where it has them.
@@ -776,7 +776,8 @@ cells or its `columns`, `rows` (each `[row, style]`), `cells`, `otherElements`, 
 **`xlsxWrite`.** A case gives `steps`, taken in order on a writer made with its `options` (`styles`, as `styles` above with a
 list left out taken from the default styles, `activeSheet`, `date1904`, `fullCalculationOnLoad`, `definedNames`,
 `maxUncompressedBytes`); and may ask for `"parts": true`, the parts written, and `read`, the aspects of reading them back. A
-step is `{"addSheet": name}` with any of `columns`, `visibility` and `frozen` (`[rows, columns]`, the panes its view freezes), `{"write": cell}`, `{"writeAll": [cells]}`, `{"writeRow":
+step is `{"addSheet": name}` with any of `columns`, `visibility`, `frozen` (`[rows, columns]`, the panes its view freezes) and `rowHeights`
+(each `[first, last, points]`), `{"write": cell}`, `{"writeAll": [cells]}`, `{"writeRow":
 [row, style]}`, `{"addTable": table}`, `{"addPivotTable": {definition, cache}}` (each the text of its part's element, ADR-0889), `{"note": note}` or `{"commentThread": thread}` (as `comments` answers one, on the cell `at`, or at `[row, column]` for a place no sheet has), `{"flush": true}` or `{"complete": true}`; each writes to the sheet added last, and a
 cell is written as an answer's is. Its `expect` is `create` (`null`, or how creating the writer threw, when nothing else
 follows), `outcomes`, one per step, `null` or how it threw, as `{kind, message}` with `kind` one of the refusals above or
@@ -1195,7 +1196,7 @@ An expectation names readings: per cell, `values` (a string is text, a number a 
 Boolean, `null` a Blank, `{"error": "#N/A"}` an Error Value, which compares in full, so that one written without
 `"refused": true` is never a refusal; a Value a case gives written so is a refusal as a Consumer holds one read from a
 refused cell), `displays`, `texts`, `formulas`, `entryTexts`,
-`entries`, `numberFormats`, `alignments`, `fonts`, `fills`, `borders`, `widthOnEntry`, `unreadMarks` (each `{kind, reason, anchor, code}`
+`entries`, `numberFormats`, `alignments`, `fonts`, `fills`, `borders`, `placements` (its `verticalAlignment`, `wrap` and `indent`, ADR-0873), `widthOnEntry`, `unreadMarks` (each `{kind, reason, anchor, code}`
 of what it has, or `null`), `spilledFrom`, `looks` (the
 Conditional Look its rules show on it, the parts it sets with the rest `null`, or `null` for none; ADR-0770) and
 `shownFormats` (its Cell Format with that look over it, as painted), `choices` (what its Data Validation's drop-down offers, each
@@ -1211,7 +1212,7 @@ and not what they answer; of
 the Sheet, `document`, `documentJson` (its Sheet Document's JSON text, which both engines write alike), `conditionalFormats`
 (its rules in their order, as its document records them), `judgedBy` (the Formula each of them is judged by at the corner of its
 ranges, `null` for one that reads them all), `annotations` (its Annotations, as its document records them, `[]` for none; ADR-0776), `dataValidations` (its Data Validations, as its document records them), `validatedBy`
-(the Formula each of those is judged by at the corner of its ranges, `null` for a list and for any value; ADR-0773), `columnWidths`, `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
+(the Formula each of those is judged by at the corner of its ranges, `null` for a list and for any value; ADR-0773), `columnWidths`, `rowHeights` (the heights set by hand as runs, `{"3:5": 30}`), `wrappedTexts` (every cell that wraps and holds text, by address), `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
 `changes` (what a step, an undo or a redo changed on each Sheet it reached, by the Sheet's name), `refusal`
 (a `check`'s), `isUndone`, `ranges`, `stepSheet` (the Sheet a step was done on or made), `changesSheets`, `sheetsReached` (the Sheets a step, an undo, a
 redo or a push reached, in order), `tableColumns` (what `readTable` read, `null` while the table waits), `heldTables` (each snapshot held, as it stands now), and

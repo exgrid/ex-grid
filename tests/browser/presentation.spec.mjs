@@ -726,6 +726,8 @@ const INTERNAL_CLASSES = [
     'ex-heading-gap-before', 'ex-heading-gap-after',
     // The edge between two Row Headings that sets a height (ADR-0871, entered in ADR-0029).
     'ex-row-resize-grip', 'ex-row-resize-guide',
+    // A cell with a vertical alignment, and the Reference Text of an editor of lines (ADR-0873, entered in ADR-0029).
+    'ex-placed', 'ex-reference-text-lines',
 ];
 
 /** The same section's prefixes: every popover part not named above, and every part of Find. */

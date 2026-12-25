@@ -101,6 +101,9 @@ internal static class SheetRazorSlot
             {
                 Locked = ScriptJson.Text(labels, "locked"),
                 LockedHint = ScriptJson.Text(labels, "lockedHint"),
+                Vertical = ScriptJson.Text(labels, "vertical"),
+                Indent = ScriptJson.Text(labels, "indent"),
+                Wrap = ScriptJson.Text(labels, "wrap"),
             },
             [.. json.GetProperty("tabs").EnumerateArray().Select(tab => new SheetFormatCellsChoice(
                 ScriptJson.Text(tab, "value"), ScriptJson.Text(tab, "label"), false, true, null))],
@@ -139,6 +142,9 @@ internal static class SheetRazorSlot
             Palette(json.GetProperty("fill"), swatches))
         {
             Locked = json.GetProperty("locked") is { ValueKind: not JsonValueKind.Null } locked ? locked.GetBoolean() : null,
+            VerticalAlignments = Choices(json.GetProperty("verticalAlignments")),
+            Indent = json.GetProperty("indent").GetInt32(),
+            Wrap = json.GetProperty("wrap") is { ValueKind: not JsonValueKind.Null } wrap ? wrap.GetBoolean() : null,
         };
     }
 

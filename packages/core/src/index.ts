@@ -14,7 +14,7 @@ export type { FontProblem, GridDeclaredKeyPress, GridHeaderGroup, GridOptions, G
 export { gridInputRoot, joinInputRoot } from './dom/grid-view';
 export type { HeaderGroupToggle, HiddenMark } from './columns/header-groups';
 export type { GridHeaderBox, GridHeaderButton, GridHeaderButtonPress, GridHeaderPlace } from './dom/header-button';
-export { cellTextMeasure, type CellPaintOptions, type GridCellButton } from './dom/cell-paint';
+export { cellTextMeasure, type CellPaintOptions, type GridCellButton, type GridCellLayout, type GridVerticalAlign } from './dom/cell-paint';
 export { formulaBarHeight, type FormulaBarOptions } from './dom/formula-bar';
 export type { GroupPanelOptions } from './dom/group-panel';
 export { referenceColour, referencePaletteLength, type GridEditorReference, type ReferenceColour, type ReferenceKeyColour } from './cells/reference-colouring';

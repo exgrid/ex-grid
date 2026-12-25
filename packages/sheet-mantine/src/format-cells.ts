@@ -11,11 +11,11 @@ import { createElement, useContext, useState, type ReactElement, type ReactNode 
 import { Button, Checkbox, Fieldset, NativeSelect, Radio, Tabs, Text, TextInput, type MantineSize } from '@mantine/core';
 import { MantineSizeContext } from '@ex-grid/mantine';
 import {
-    formatCellsLineStroke, formatCellsOffer, isDisabledCategory, type ColourTarget, type FormatCellsDraft, type FormatCellsTab, type PaletteSwatch,
+    formatCellsLineStroke, formatCellsOffer, formatCellsWholeNumber, isDisabledCategory, type ColourTarget, type FormatCellsDraft, type FormatCellsTab, type PaletteSwatch,
     type SheetFormatCellsSlotContext, type SheetWords,
 } from '@ex-grid/sheet';
 import { useFormatCells } from '@ex-grid/sheet-react';
-import type { BorderLineStyle, CellColour } from '@ex-grid/sheet-engine';
+import { maxIndent, type BorderLineStyle, type CellColour } from '@ex-grid/sheet-engine';
 
 /** What every tab is drawn with. */
 interface TabProps {
@@ -70,9 +70,8 @@ function NumberTab({ draft, words, size, set, id }: TabProps & { readonly id: st
             key: `places-${category}`, label: words.formatCellsLabel('decimalPlaces'), size, type: 'number', min: 0, max: 30, required: true,
             className: 'mantine-ex-sheet-format-cells-places', value: () => String(draft.decimalPlaces),
             typed: (text: string) => {
-                const value = Number(text);
-                // Only a whole number of places Excel takes is set; anything else leaves the field invalid, which OK refuses.
-                if (text.trim() !== '' && Number.isInteger(value) && value >= 0 && value <= 30) set(each => { each.setDecimalPlaces(value); });
+                const value = formatCellsWholeNumber(text, 30);
+                if (value !== undefined) set(each => { each.setDecimalPlaces(value); });
             },
         }));
     }
@@ -113,17 +112,39 @@ function NumberTab({ draft, words, size, set, id }: TabProps & { readonly id: st
         createElement('div', { className: 'mantine-ex-sheet-format-cells-options' }, ...options));
 }
 
-function AlignmentTab({ draft, words, size, set }: TabProps): ReactElement {
+/** A list to choose one of what Format Cells offers from. */
+function dropdown<T extends string>(label: string, size: MantineSize, value: T, offered: readonly { readonly value: T; readonly label: string }[],
+    choose: (value: T) => void): ReactElement {
     return createElement(NativeSelect, {
-        label: words.formatCellsLabel('horizontal'), size, className: 'mantine-ex-sheet-format-cells-dropdown', value: draft.alignment,
-        data: formatCellsOffer.alignments.map(alignment => ({ value: alignment, label: words.alignmentName(alignment) })),
+        label, size, className: 'mantine-ex-sheet-format-cells-dropdown', value, data: offered,
         onChange: event => {
-            const { value } = event.currentTarget;
-            const alignment = formatCellsOffer.alignments.find(each => each === value);
-            if (alignment === undefined) throw new RangeError(`'${value}' is not an alignment Format Cells offers (ADR-0071).`);
-            set(each => { each.setAlignment(alignment); });
+            const { value: text } = event.currentTarget;
+            const chosen = offered.find(each => each.value === text);
+            if (chosen === undefined) throw new RangeError(`'${text}' is not one of what Format Cells offers under ${label} (ADR-0071).`);
+            choose(chosen.value);
         },
     });
+}
+
+// The Alignment tab: the horizontal alignment, and the cell's Text Placement (ADR-0873).
+function AlignmentTab({ draft, words, size, set }: TabProps): ReactElement {
+    return createElement('div', { className: 'mantine-ex-sheet-format-cells-options' },
+        dropdown(words.formatCellsLabel('horizontal'), size, draft.alignment,
+            formatCellsOffer.alignments.map(value => ({ value, label: words.alignmentName(value) })), value => { set(each => { each.setAlignment(value); }); }),
+        dropdown(words.formatCellsLabel('vertical'), size, draft.verticalAlignment,
+            formatCellsOffer.verticalAlignments.map(value => ({ value, label: words.verticalAlignmentName(value) })), value => { set(each => { each.setVerticalAlignment(value); }); }),
+        createElement(DraftField, {
+            label: words.formatCellsLabel('indent'), size, type: 'number', min: 0, max: maxIndent, required: true,
+            className: 'mantine-ex-sheet-format-cells-indent', value: () => String(draft.indent),
+            typed: (text: string) => {
+                const value = formatCellsWholeNumber(text, maxIndent);
+                if (value !== undefined) set(each => { each.setIndent(value); });
+            },
+        }),
+        createElement(Checkbox, {
+            size, label: words.formatCellsLabel('wrap'), checked: draft.wrap === true, indeterminate: draft.wrap === undefined,
+            onChange: event => { const { checked } = event.currentTarget; set(each => { each.setWrap(checked); }); },
+        }));
 }
 
 /** Case 23's palette as one group of radio buttons: Automatic or No Colour first, the theme's sixty and the ten

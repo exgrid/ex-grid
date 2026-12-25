@@ -55,7 +55,10 @@ public enum NotCarriedKind
     /// </summary>
     DefinedName,
 
-    /// <summary>Rows given heights of their own.</summary>
+    /// <summary>
+    /// A row's height outside what Excel gives one, more than 0 and at most 409.5 points: the row opens as tall as a row can
+    /// be, or fitted to its text. Row heights themselves are carried (ADR-0873). The detail is the first of them, as <c>5:5</c>.
+    /// </summary>
     RowHeights,
 
     /// <summary>Every row hidden: a Sheet shows at least one, so they open shown. Hidden rows themselves are carried (ADR-0731).</summary>
@@ -160,10 +163,13 @@ public enum NotCarriedKind
     /// <summary>A typeface or a size other than the workbook's own font's: the cells open in the Sheet's one font (ADR-0071).</summary>
     FontNamesAndSizes,
 
-    /// <summary>Vertical alignment other than bottom.</summary>
+    /// <summary>
+    /// Text justified or distributed over its row's height: the cells open wrapped, at the bottom. Top, centre and bottom are
+    /// carried (ADR-0873).
+    /// </summary>
     VerticalAlignment,
 
-    /// <summary>Wrapped, indented, rotated or shrunk text.</summary>
+    /// <summary>Rotated or shrunk text, or an indent past the most Excel gives. Wrapping and indents are carried (ADR-0873).</summary>
     TextLayout,
 
     /// <summary>A horizontal alignment a Sheet does not have — fill, justify, distributed, centred across the selection: the cells open aligned as General.</summary>

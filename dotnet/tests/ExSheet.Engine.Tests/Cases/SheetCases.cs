@@ -249,6 +249,15 @@ internal static class SheetCases
         ["fill"] = Fill(format.Fill),
         ["borders"] = Borders(format.Borders),
         ["locked"] = format.Locked,
+        ["placement"] = Placement(format.Placement),
+    };
+
+    /// <summary>A Text Placement as both runners write one (ADR-0873).</summary>
+    internal static JsonObject Placement(TextPlacement placement) => new()
+    {
+        ["verticalAlignment"] = Camel(placement.VerticalAlignment),
+        ["wrap"] = placement.Wrap,
+        ["indent"] = placement.Indent,
     };
 
     /// <summary>Nodes in the ordinal order of their JSON's text, so that a set reads the same from both runners.</summary>
@@ -309,7 +318,8 @@ internal static class SheetCases
         var parts = node.AsObject();
         foreach (var (key, _) in parts)
         {
-            if (key is not ("numberFormat" or "alignment" or "fontColour" or "bold" or "italic" or "underline" or "strikethrough" or "fill" or "borders" or "locked"))
+            if (key is not ("numberFormat" or "alignment" or "fontColour" or "bold" or "italic" or "underline" or "strikethrough" or "fill" or "borders" or "locked"
+                or "verticalAlignment" or "wrap" or "indent" or "indentBy"))
                 throw new InvalidDataException($"'{key}' is no part of a Cell Format change.");
         }
         return new CellFormatChange
@@ -330,6 +340,10 @@ internal static class SheetCases
             Fill = parts["fill"] is { } fill ? FillOf(fill) : null,
             Borders = parts["borders"] is { } borders ? BorderChangeOf(borders) : null,
             Locked = (bool?)parts["locked"],
+            VerticalAlignment = parts["verticalAlignment"] is { } vertical ? Enum<VerticalAlignment>(vertical) : null,
+            Wrap = (bool?)parts["wrap"],
+            Indent = (int?)parts["indent"],
+            IndentBy = (int?)parts["indentBy"],
         };
     }
 
@@ -601,6 +615,7 @@ internal sealed class Run(CultureInfo culture)
         ["rows"] = SheetCases.Numbers(change.Rows),
         ["columns"] = SheetCases.Numbers(change.Columns),
         ["reformatsUnnamedRows"] = change.ReformatsUnnamedRows,
+        ["resizesRows"] = change.ResizesRows,
     };
 
     /// <summary>
@@ -1011,6 +1026,8 @@ internal sealed class Run(CultureInfo culture)
                 return SheetEdit.SetColumnWidth(CellRange.Parse((string)argument["columns"]!), argument["width"] is { } width ? SheetCases.Number(width) : null);
             case "setAutomaticColumnWidth":
                 return SheetEdit.SetAutomaticColumnWidth(CellRange.Parse((string)argument["columns"]!), SheetCases.Number(argument["width"]!));
+            case "setRowHeight":
+                return SheetEdit.SetRowHeights(argument["rows"]!.AsArray().Select(r => CellRange.Parse((string)r!)), argument["height"] is { } height ? SheetCases.Number(height) : null);
             case "fill":
             case "fillCopy":
             {
@@ -1148,7 +1165,10 @@ internal sealed class Run(CultureInfo culture)
             cell["borders"] is JsonObject sides
                 ? new CellBorders(SheetCases.LineOf(sides["top"]!), SheetCases.LineOf(sides["bottom"]!), SheetCases.LineOf(sides["left"]!), SheetCases.LineOf(sides["right"]!))
                 : null,
-            (bool?)cell["locked"]))], new SheetRules(
+            (bool?)cell["locked"],
+            cell["placement"] is JsonObject placement
+                ? new TextPlacement(SheetCases.Enum<VerticalAlignment>(placement["verticalAlignment"]!), (bool)placement["wrap"]!, (int)placement["indent"]!)
+                : null))], new SheetRules(
             node["conditionalFormats"] is { } rules ? Rules(rules) : [], node["dataValidations"] is { } validations ? Validations(validations) : [],
             Annotations.Of(node["annotations"] is { } annotations ? AnnotatedCells(annotations) : [])));
     }
@@ -1384,6 +1404,23 @@ internal sealed class Run(CultureInfo culture)
                 break;
             case "locked":
                 actual = PerCell(expected, a => sheet.GetLocked(a));
+                break;
+            case "placements":
+                // Each cell's Text Placement (ADR-0873).
+                actual = PerCell(expected, a => SheetCases.Placement(sheet.GetTextPlacement(a)));
+                break;
+            case "wrappedTexts":
+            {
+                // The cells that wrap and the text of each, all of them (ADR-0873), read whole and row by row.
+                var whole = sheet.WrappedTexts().OrderBy(p => p.Key).ToList();
+                var byRow = whole.Select(p => p.Key.Row).Distinct().SelectMany(row => sheet.WrappedTexts(new HashSet<int> { row })).OrderBy(p => p.Key);
+                if (!byRow.SequenceEqual(whole)) throw new InvalidDataException($"{where}: the wrapped texts read row by row are not those read whole.");
+                actual = new JsonObject(whole.Select(p => KeyValuePair.Create(p.Key.ToString(), (JsonNode?)p.Value)));
+                break;
+            }
+            case "rowHeights":
+                // The heights set by hand as runs (ADR-0873): {"5:6": 30}.
+                actual = new JsonObject(sheet.RowHeights.Runs.Select(run => KeyValuePair.Create($"{run.First + 1}:{run.Last + 1}", (JsonNode?)run.Height)));
                 break;
             case "firstLocked":
                 actual = PerRange(expected, r => sheet.FirstLockedIn(r)?.ToString());

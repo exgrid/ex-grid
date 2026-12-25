@@ -54,13 +54,23 @@ internal sealed class StyleTable
         var fill = format.Fill.Colour is { } colour ? Fill(XlsxFill.Solid(Color(colour)!.Value)) : 0;
         var b = format.Borders;
         var border = Border(new XlsxBorder(Edge(b.Left), Edge(b.Right), Edge(b.Top), Edge(b.Bottom), XlsxBorderEdge.None));
-        XlsxAlignment? alignment = format.Alignment switch
-        {
-            HorizontalAlignment.Left => new XlsxAlignment(XlsxHorizontalAlignment.Left),
-            HorizontalAlignment.Center => new XlsxAlignment(XlsxHorizontalAlignment.Center),
-            HorizontalAlignment.Right => new XlsxAlignment(XlsxHorizontalAlignment.Right),
-            _ => null,
-        };
+        var placement = format.Placement;
+        // A cell aligned as Excel aligns one nobody has touched writes no alignment.
+        var alignment = format.Alignment == HorizontalAlignment.General && placement == TextPlacement.Default ? null : new XlsxAlignment(
+            format.Alignment switch
+            {
+                HorizontalAlignment.Left => XlsxHorizontalAlignment.Left,
+                HorizontalAlignment.Center => XlsxHorizontalAlignment.Center,
+                HorizontalAlignment.Right => XlsxHorizontalAlignment.Right,
+                _ => XlsxHorizontalAlignment.General,
+            },
+            placement.VerticalAlignment switch
+            {
+                VerticalAlignment.Top => XlsxVerticalAlignment.Top,
+                VerticalAlignment.Center => XlsxVerticalAlignment.Center,
+                _ => XlsxVerticalAlignment.Bottom,
+            },
+            placement.Wrap, placement.Indent);
         index = cellFormats.Count;
         // A Locked cell writes no protection, as Excel's own default format writes none; one that is not writes it (ADR-0650).
         cellFormats.Add(new XlsxCellFormat(numberFormat, font, fill, border, alignment) { Protection = format.Locked ? null : new XlsxProtection(Locked: false) });

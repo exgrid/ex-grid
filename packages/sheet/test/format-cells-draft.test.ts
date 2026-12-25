@@ -469,6 +469,32 @@ function fontOf(change: CellFormatChange): readonly unknown[] {
     return [change.bold, change.italic, change.underline, change.strikethrough, change.fontColour?.isAutomatic];
 }
 
+describe('the Alignment tab (ADR-0873 section 5)', () => {
+    it('ADR-0873: it opens on the Focus cell, Wrap text mixed where it differs, and OK sets only what was touched', () => {
+        const draft = open(sheet => {
+            format(sheet, 'A1', new CellFormatChange({ alignment: 'right', verticalAlignment: 'top', indent: 2 }));
+            format(sheet, 'A2', new CellFormatChange({ wrap: true }));
+        }, 'A1', 'A1:A2');
+        expect([draft.alignment, draft.verticalAlignment, draft.indent, draft.wrap]).toEqual(['right', 'top', 2, undefined]);
+        expect(draft.change.isEmpty).toBe(true);
+        draft.setWrap(true);
+        expect(draft.change).toEqual(new CellFormatChange({ wrap: true }));
+        draft.setVerticalAlignment('center');
+        draft.setIndent(3);
+        expect(draft.change).toEqual(new CellFormatChange({ wrap: true, verticalAlignment: 'center', indent: 3 }));
+    });
+
+    it('ADR-0873: an indent set where the alignment is neither Left nor Right sets Left with it, as Excel\'s dialog does; none leaves it', () => {
+        const draft = open(undefined, 'A1', 'A1');
+        draft.setIndent(0);
+        expect([draft.alignment, draft.change.alignment, draft.change.indent]).toEqual(['general', undefined, 0]);
+        draft.setIndent(1);
+        expect([draft.alignment, draft.change.alignment, draft.change.indent]).toEqual(['left', 'left', 1]);
+        expect(() => { draft.setIndent(251); }).toThrow(RangeError);
+        expect(() => { draft.setIndent(0.5); }).toThrow(RangeError);
+    });
+});
+
 describe('Normal font (ADR-0071, 2026-10-02; Part C, case 24)', () => {
     it('SH-55: the box shows checked exactly while every part of the Font is the default', () => {
         expect.hasAssertions();

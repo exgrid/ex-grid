@@ -216,9 +216,10 @@ public sealed record GridNameBoxView;
 /// <param name="IsPending">Whether the commit is pending (ADR-0380 section 3): the core has made the field read only.</param>
 public sealed record GridCellEditorView(string Column, ColumnType Type, string InitialText, CellEditMode Mode, string? Error, bool IsPending)
 {
-    /// <summary>Whether the text stands on lines (ADR-0879): its column wraps, or it has a line break of its own. Draw a
-    /// <c>textarea</c> then, and an <c>input</c> otherwise: an <c>input</c> drops line breaks, so it shows the text in one
-    /// line, and loses its breaks once the user types.</summary>
+    /// <summary>Whether the text stands on lines (ADR-0879): its cell wraps, or it has a line break of its own. It turns
+    /// true in the middle of an edit where Alt+Enter breaks a text of one line (ADR-0873), and never false. Draw a
+    /// <c>textarea</c> then, and an <c>input</c> otherwise: an <c>input</c> holds no line break, so it shows the text in
+    /// one line, a space for each, and what is typed over one of them replaces the break.</summary>
     public bool Lines { get; init; }
 }
 

@@ -13,7 +13,8 @@ public sealed partial class Sheet
     /// moves with its own four sides, so the first new row's top shows the line the row above
     /// records on its bottom, and a line on the top of the row that moved down moves with it (the
     /// twelfth Windows run, cases 10 to 12). Rows inserted at the top take nothing. A Cell Format
-    /// recorded on a row moves with it, and one pushed off the bottom edge is dropped. A Reference
+    /// recorded on a row moves with it, and one pushed off the bottom edge is dropped; so does a height
+    /// set by hand on one, and the new rows take that of the row above them (ADR-0873). A Reference
     /// whose cells are pushed off the bottom edge is cut at it, or becomes <c>#REF!</c> when none of
     /// its cells remain, as in Excel.
     /// </summary>
@@ -60,6 +61,7 @@ public sealed partial class Sheet
         Dictionary<int, AxisFormat> RowsBefore,
         Dictionary<int, AxisFormat> ColumnsBefore,
         Dictionary<int, SheetColumnWidth> WidthsBefore,
+        SheetRowHeights HeightsBefore,
         IReadOnlyList<(Sheet Sheet, CellAddress Address, Entry Entry)> RewrittenElsewhere,
         (int Rows, int Columns) FrozenBefore,
         (int Rows, int Columns) FrozenAfter,
@@ -141,6 +143,7 @@ public sealed partial class Sheet
         var rowsBefore = new Dictionary<int, AxisFormat>(_rowFormats);
         var columnsBefore = new Dictionary<int, AxisFormat>(_columnFormats);
         var widthsBefore = ColumnWidthsNow();
+        var heightsBefore = RowHeights;
         var frozenBefore = (FrozenRows, FrozenColumns);
         var hiddenBefore = edit.Axis == Formulas.SheetAxis.Rows ? HiddenRows : HiddenColumns;
         var outlineBefore = edit.Axis == Formulas.SheetAxis.Rows ? RowOutline : ColumnOutline;
@@ -198,6 +201,7 @@ public sealed partial class Sheet
         if (edit.IsInsert && formatInserted && edit.Start > 0) FormatInserted(edit, moved);
         ShiftAxisFormats(edit, formatInserted);
         ShiftColumnWidths(edit, formatInserted);
+        var resized = PutRowHeights(HeightsAfter(edit, formatInserted));
         var frozenAfter = FrozenAfter(edit);
         (FrozenRows, FrozenColumns) = frozenAfter;
         var hiddenAfter = HiddenAfter(edit);
@@ -216,9 +220,9 @@ public sealed partial class Sheet
         // The Formulas rewritten on another Sheet changed there, whatever their Values did.
         foreach (var (other, snapshot) in elsewhereBefore) Workbook.Collect(other, other.Diff(snapshot, []));
         // Rows and columns moved: two cells' sides meet on a new edge, from cells that may hold nothing.
-        var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore))])
+        var change = SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore)), resized])
             .ReformattingUnnamedRows();
-        return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
+        return new StructuralOutcome(change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore, heightsBefore,
             [.. elsewhere.Rewritten.Select(r => (r.Sheet, r.Address, r.Before))], frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore, namesBefore);
     }
 

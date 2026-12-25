@@ -60,6 +60,31 @@ public sealed class AlignCenterItem : ToolbarItemBase;
 public sealed class AlignRightItem : ToolbarItemBase;
 
 /// <summary>
+/// Top alignment (ADR-0873), KeyTip AT, pressed while the Focus cell has it. Pressing it where the Focus cell has it goes
+/// back to the bottom, the default. It is not in <see cref="DefaultToolbarRow"/>, nor are the five items below that set
+/// where a cell's text lies; a Consumer places them.
+/// </summary>
+public sealed class AlignTopItem : ToolbarItemBase;
+
+/// <summary>Middle alignment (ADR-0873), KeyTip AM, as <see cref="AlignTopItem"/> is.</summary>
+public sealed class AlignMiddleItem : ToolbarItemBase;
+
+/// <summary>Bottom alignment (ADR-0873), KeyTip AB, pressed while the Focus cell has it, as a cell nobody has aligned does.</summary>
+public sealed class AlignBottomItem : ToolbarItemBase;
+
+/// <summary>Decrease Indent (ADR-0873), KeyTip 5: every selected cell's indent, one step less, never under none.</summary>
+public sealed class DecreaseIndentItem : ToolbarItemBase;
+
+/// <summary>
+/// Increase Indent (ADR-0873), KeyTip 6: every selected cell's indent, one step more. A cell aligned neither left nor right is
+/// aligned left with it, as in Excel.
+/// </summary>
+public sealed class IncreaseIndentItem : ToolbarItemBase;
+
+/// <summary>Wrap Text (ADR-0873), KeyTip W: a toggle, pressed while the Focus cell's text wraps.</summary>
+public sealed class WrapTextItem : ToolbarItemBase;
+
+/// <summary>
 /// The Number Format (ADR-0100): Excel's Number Format box, KeyTip N, showing the Focus cell's category and listing
 /// Excel's categories in Excel's order. Each sets what Format Cells' Number tab sets when the category is chosen;
 /// More Number Formats… opens Format Cells.

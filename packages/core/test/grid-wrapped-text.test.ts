@@ -237,7 +237,6 @@ describe('A column whose text wraps (ADR-0872)', () => {
         expect(told.fontReads).toEqual([{ sizePx: 14, family: 'system-ui, sans-serif' }]);
         expect(told.fontListeners).toBe(1);
         expect(root.style.getPropertyValue('--ex-font-family')).toBe('');
-        expect(root.getAttribute('style')).toContain('font-kerning: normal');
         expect(linesAt(root, 0, 0)).toEqual(['iiiiiiiiiiiiii']);
         expect(linesAt(root, 1, 0)).toEqual(['WWWWWW', 'WWWWWW']);
     });

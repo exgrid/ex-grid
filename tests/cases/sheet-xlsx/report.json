@@ -1342,6 +1342,12 @@
                   "autoFilter": {
                     "range": "A1:B2"
                   },
+                  "rowHeights": [
+                    {
+                      "at": "3:3",
+                      "height": 30
+                    }
+                  ],
                   "conditionalFormats": [
                     {
                       "ranges": [
@@ -1390,12 +1396,6 @@
             "report": {
               "isEmpty": false,
               "notCarried": [
-                {
-                  "kind": "rowHeights",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "Rows of 'Trades' have heights of their own, which are not carried."
-                },
                 {
                   "kind": "mergedCells",
                   "sheet": "Trades",

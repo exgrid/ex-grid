@@ -7,7 +7,7 @@ import { grouped, parseHex32 } from './invariant';
 import { formatCell } from './cell-reference';
 import type { XlsxCommentsRead } from './comments';
 import { readComments } from './comments-read';
-import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxOutlineRun, XlsxRow, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility, XlsxTableRead } from './model';
+import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxOutlineRun, XlsxRow, XlsxRowHeightRun, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility, XlsxTableRead } from './model';
 import {
     binaryContent, drawingNamespace, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, tableType, templateContent,
     themeType, vbaProjectContent, workbookContent, worksheetType,
@@ -53,6 +53,9 @@ export interface XlsxWorksheet {
     readonly hiddenRowRuns: readonly XlsxRowRun[];
     /** The rows in a group, or that mark one collapsed, as runs in order; empty for none. */
     readonly rowOutlineRuns: readonly XlsxOutlineRun[];
+    /** The runs of rows whose height is set by hand, in order, each with its height in points: those that set one, and, where
+     * the sheet gives every row a height by default, those that say none of their own. */
+    readonly rowHeights: readonly XlsxRowHeightRun[];
     /** Whether the sheet's view freezes panes. */
     readonly frozenPanes: boolean;
 }
@@ -280,6 +283,7 @@ class WorkbookReader implements XlsxReader {
                 hiddenRows: reader.hiddenRows,
                 hiddenRowRuns: Object.freeze([...reader.hiddenRowRuns]),
                 rowOutlineRuns: Object.freeze([...reader.rowOutlineRuns]),
+                rowHeights: Object.freeze([...reader.rowHeights]),
                 frozenPanes: reader.frozenPanes,
             });
         } finally {

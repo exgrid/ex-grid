@@ -86,6 +86,10 @@ does not, and this is a known difference from Excel**, not an omission. Heights 
 rewriting ADR-0013: a prefix sum over a million rows, and every piece of geometry that relies on
 the multiplication. A Consumer who asks for this is the trigger to reopen it, with measurements.
 
+*(2026-12-24, asked for by the user: reopened, with measurements, by [ADR-0870](./0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)
+for ExGrid and [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md) for a Sheet. A row may have a height of its own, set by hand in points or as tall as its wrapped text, and the known difference is gone. The paragraph
+above is kept as it was written. What the next one says of the full extent holds, a Sheet's heights now being summed.)*
+
 **A Sheet shows Excel's full extent: 1,048,576 rows × 16,384 columns**, held sparsely. The browser
 can scroll 2^25 px, and ExGrid refuses a result taller than that by name rather than clipping it
 (VZ-8). 1,048,576 rows fit at any row height up to 31 px; the default is 28 px. **A row height at

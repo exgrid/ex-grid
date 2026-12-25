@@ -1,0 +1,505 @@
+{
+  "kind": "sheetXlsx",
+  "note": "The heights set by hand on a Sheet's rows, and its cells' Text Placement, across a file (ADR-0873 §6, SH-211): a row's ht beside customHeight, and a height the sheet gives every row, are carried both ways; a height the file only fitted is not one. The inputs are files as the standard describes them; no case here is a claim about what Excel answers.",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0873 §6: a row's height beside customHeight opens as one set by hand, one the file only fitted leaves the row automatic, and nothing of either is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<row r=\"1\">",
+                    "<row r=\"1\" ht=\"30\" customHeight=\"1\">"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "rowHeights": [
+                    {
+                      "at": "1:1",
+                      "height": 30
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "rowHeights": {
+              "1:1": 30
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0873 §6: a height the file gives every row is every row's that says none of its own",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<row r=\"1\">",
+                    "<row r=\"1\" ht=\"48\">"
+                  ],
+                  [
+                    "<sheetFormatPr defaultRowHeight=\"15\" />",
+                    "<sheetFormatPr defaultRowHeight=\"24.75\" customHeight=\"1\" />"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "rowHeights": [
+                    {
+                      "at": "2:1048576",
+                      "height": 24.75
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "rowHeights": {
+              "2:1048576": 24.75
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0873 §6, ADR-0731 §1: a row of no height opens hidden, one taller than a row can be opens at the most and is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  }
+                ]
+              }
+            ],
+            "edits": [
+              {
+                "part": "xl/worksheets/sheet1.xml",
+                "replace": [
+                  [
+                    "<row r=\"1\">",
+                    "<row r=\"1\" ht=\"0\" customHeight=\"1\">"
+                  ],
+                  [
+                    "<row r=\"2\">",
+                    "<row r=\"2\" ht=\"410\" customHeight=\"1\">"
+                  ]
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "1:1"
+                    ]
+                  },
+                  "rowHeights": [
+                    {
+                      "at": "2:2",
+                      "height": 409.5
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "rowHeights",
+                  "sheet": "Trades",
+                  "detail": "2:2",
+                  "description": "Rows of 'Trades', the first 2:2, have a height no row can have (more than 0 and at most 409.5 points); they open as tall as a row can be, or fitted to their text."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "rowHeights": {
+              "2:2": 409.5
+            },
+            "hidden": {
+              "rows": [
+                "1:1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0873 §6: heights set by hand and Text Placements are saved as Excel writes them, and come back; an automatic row's height is not written, and a hidden row keeps its own",
+      "sheets": [
+        "Trades",
+        "Every"
+      ],
+      "steps": [
+        {
+          "on": "Trades",
+          "do": {
+            "enter": {
+              "A1": "A long note about the trades of the day",
+              "A2": "2",
+              "A3": "3",
+              "B4": "4"
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "do": {
+            "setRowHeight": {
+              "rows": [
+                "2:3",
+                "6:6"
+              ],
+              "height": 30.75
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "hideRows": "3:3"
+        },
+        {
+          "on": "Trades",
+          "do": {
+            "setCellFormat": {
+              "ranges": [
+                "A1"
+              ],
+              "change": {
+                "wrap": true,
+                "verticalAlignment": "top"
+              }
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "do": {
+            "setCellFormat": {
+              "ranges": [
+                "B:B"
+              ],
+              "change": {
+                "verticalAlignment": "center"
+              }
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "do": {
+            "setCellFormat": {
+              "ranges": [
+                "4:4"
+              ],
+              "change": {
+                "indent": 2,
+                "alignment": "left"
+              }
+            }
+          }
+        },
+        {
+          "on": "Every",
+          "do": {
+            "setRowHeight": {
+              "rows": [
+                "1:1048576"
+              ],
+              "height": 24
+            }
+          }
+        },
+        {
+          "on": "Every",
+          "do": {
+            "setRowHeight": {
+              "rows": [
+                "2:2"
+              ],
+              "height": null
+            }
+          }
+        },
+        {
+          "on": "Every",
+          "do": {
+            "setRowHeight": {
+              "rows": [
+                "4:4"
+              ],
+              "height": 60
+            }
+          }
+        },
+        {
+          "on": "Every",
+          "do": {
+            "enter": {
+              "A1": "1"
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml",
+            "xl/styles.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/worksheets/sheet2.xml",
+              "xl/sharedStrings.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"2\" max=\"2\" width=\"9.140625\" style=\"2\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"3\" t=\"s\"><v>0</v></c></row><row r=\"2\" ht=\"30.75\" customHeight=\"1\"><c r=\"A2\"><v>2</v></c></row><row r=\"3\" hidden=\"1\" ht=\"30.75\" customHeight=\"1\"><c r=\"A3\"><v>3</v></c></row><row r=\"4\" s=\"1\" customFormat=\"1\"><c r=\"B4\" s=\"4\"><v>4</v></c></row><row r=\"6\" ht=\"30.75\" customHeight=\"1\" /></sheetData></worksheet>"
+              ],
+              [
+                "xl/worksheets/sheet2.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"24\" customHeight=\"1\" /><sheetData><row r=\"1\" ht=\"24\" customHeight=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\" ht=\"15\" /><row r=\"4\" ht=\"60\" customHeight=\"1\" /></sheetData></worksheet>"
+              ],
+              [
+                "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"5\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"left\" indent=\"2\" /></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment vertical=\"center\" /></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\" /></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"left\" vertical=\"center\" indent=\"2\" /></xf></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "hidden": {
+                    "rows": [
+                      "3:3"
+                    ]
+                  },
+                  "columns": [
+                    {
+                      "at": "B:B",
+                      "placement": {
+                        "vertical": "center"
+                      }
+                    }
+                  ],
+                  "rows": [
+                    {
+                      "at": "4:4",
+                      "align": "left",
+                      "placement": {
+                        "indent": 2
+                      }
+                    }
+                  ],
+                  "rowHeights": [
+                    {
+                      "at": "2:3",
+                      "height": 30.75
+                    },
+                    {
+                      "at": "6:6",
+                      "height": 30.75
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "A long note about the trades of the day",
+                      "placement": {
+                        "vertical": "top",
+                        "wrap": true
+                      }
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B4",
+                      "number": 4,
+                      "placement": {
+                        "vertical": "center",
+                        "indent": 2
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Every",
+                  "rowHeights": [
+                    {
+                      "at": "1:1",
+                      "height": 24
+                    },
+                    {
+                      "at": "3:3",
+                      "height": 24
+                    },
+                    {
+                      "at": "4:4",
+                      "height": 60
+                    },
+                    {
+                      "at": "5:1048576",
+                      "height": 24
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

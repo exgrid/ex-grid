@@ -38,9 +38,56 @@ public sealed record CellFormatChange
     /// <summary>Locked set on, or off (ADR-0650). A Protected Sheet refuses it, as it refuses every other part.</summary>
     public bool? Locked { get; init; }
 
+    /// <summary>The vertical alignment to set; <see cref="VerticalAlignment.Bottom"/> sets the default (ADR-0873).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to a value that is no vertical alignment.</exception>
+    public VerticalAlignment? VerticalAlignment
+    {
+        get;
+        init => field = value is { } vertical ? TextPlacement.CheckVertical(vertical) : null;
+    }
+
+    /// <summary>Wrapping set on, or off (ADR-0873).</summary>
+    public bool? Wrap { get; init; }
+
+    /// <summary>
+    /// The indent to set, 0 to <see cref="TextPlacement.MaxIndent"/> (ADR-0873). Above 0 it also sets
+    /// <see cref="HorizontalAlignment.Left"/> where a cell is aligned neither left nor right, under which it would move
+    /// nothing, unless <see cref="Alignment"/> is set.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to less than 0 or more than <see cref="TextPlacement.MaxIndent"/>.</exception>
+    public int? Indent
+    {
+        get;
+        init => field = value is not { } indent ? null
+            : IndentBy is null ? TextPlacement.CheckIndent(indent)
+            : throw new ArgumentException(IndentOrStep, nameof(Indent));
+    }
+
+    /// <summary>
+    /// Steps each cell's own indent by this many, never under 0 or over <see cref="TextPlacement.MaxIndent"/>, as Excel's Increase
+    /// and Decrease Indent do (ADR-0873): cells of different indents keep their difference. A step up also sets
+    /// <see cref="HorizontalAlignment.Left"/> where a cell is aligned neither left nor right, unless <see cref="Alignment"/> is
+    /// set. Never set with <see cref="Indent"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to more than <see cref="TextPlacement.MaxIndent"/> steps either way.</exception>
+    /// <exception cref="ArgumentException">Set with <see cref="Indent"/>.</exception>
+    public int? IndentBy
+    {
+        get;
+        init => field = value switch
+        {
+            null => null,
+            < -TextPlacement.MaxIndent or > TextPlacement.MaxIndent => throw new ArgumentOutOfRangeException(
+                nameof(IndentBy), value, $"An indent is stepped by a whole number from -{TextPlacement.MaxIndent} to {TextPlacement.MaxIndent}."),
+            _ => Indent is null ? value : throw new ArgumentException(IndentOrStep, nameof(IndentBy)),
+        };
+    }
+
+    private const string IndentOrStep = "A change sets an indent or steps it, never both.";
+
     /// <summary>Whether the change sets no part at all.</summary>
     public bool IsEmpty =>
-        NumberFormat is null && Alignment is null && !SetsFont && Fill is null && !SetsBorders && Locked is null;
+        NumberFormat is null && !SetsAlignment && !SetsFont && Fill is null && !SetsBorders && Locked is null && !SetsPlacement;
 
     /// <summary>Whether the change sets any part of the Font.</summary>
     internal bool SetsFont => FontColour is not null || Bold is not null || Italic is not null || Underline is not null || Strikethrough is not null;
@@ -48,25 +95,46 @@ public sealed record CellFormatChange
     /// <summary>Whether the change sets any side.</summary>
     internal bool SetsBorders => Borders is { IsEmpty: false };
 
+    /// <summary>Whether the change sets any part of the Text Placement.</summary>
+    internal bool SetsPlacement => VerticalAlignment is not null || Wrap is not null || Indent is not null || IndentBy is not null;
+
+    /// <summary>Whether the change sets Left on a cell aligned neither left nor right, under which the indent it sets or steps up would move nothing.</summary>
+    internal bool TurnsLeft => Alignment is null && (Indent ?? IndentBy) > 0;
+
+    /// <summary>Whether the change may set the horizontal alignment.</summary>
+    internal bool SetsAlignment => Alignment is not null || TurnsLeft;
+
     /// <summary>Whether the change sets a part that <paramref name="level"/> records.</summary>
     internal bool Touches(AxisFormat level) =>
         (NumberFormat is not null && level.NumberFormat is not null)
-        || (Alignment is not null && level.Alignment is not null)
+        || (SetsAlignment && level.Alignment is not null)
         || (SetsFont && level.Font is not null)
         || (Fill is not null && level.Fill is not null)
         || (SetsBorders && level.Borders is not null)
-        || (Locked is not null && level.Locked is not null);
+        || (Locked is not null && level.Locked is not null)
+        || (SetsPlacement && level.Placement is not null);
 
     /// <summary>What a cell that showed <paramref name="shown"/> shows once the change is set on it, at <paramref name="place"/> in its range.</summary>
     internal CellFormat ApplyTo(CellFormat shown, PlaceInRange place) => new(
         NumberFormat ?? shown.NumberFormat,
-        Alignment ?? shown.Alignment,
+        ApplyTo(shown.Alignment),
         ApplyTo(shown.Font),
         Fill ?? shown.Fill,
         Borders is { } borders ? borders.ApplyTo(shown.Borders, place) : shown.Borders)
     {
         Locked = Locked ?? shown.Locked,
+        Placement = ApplyTo(shown.Placement),
     };
+
+    /// <summary><paramref name="placement"/> with the parts the change sets.</summary>
+    internal TextPlacement ApplyTo(TextPlacement placement) => new(
+        VerticalAlignment ?? placement.VerticalAlignment,
+        Wrap ?? placement.Wrap,
+        Indent ?? Math.Clamp(placement.Indent + (IndentBy ?? 0), 0, TextPlacement.MaxIndent));
+
+    /// <summary><paramref name="alignment"/> with what the change sets.</summary>
+    internal HorizontalAlignment ApplyTo(HorizontalAlignment alignment) =>
+        Alignment ?? (TurnsLeft && alignment != HorizontalAlignment.Right ? HorizontalAlignment.Left : alignment);
 
     /// <summary><paramref name="font"/> with the emphases and the colour the change sets.</summary>
     internal CellFont ApplyTo(CellFont font) => new(

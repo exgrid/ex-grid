@@ -42,8 +42,9 @@ computes, ExGrid paints, selects, navigates and reports.
   discarded, and said, rather than entered into the new document; handing back the one it raised
   changes nothing.
 - **`Culture`** is the declared culture of a Sheet started empty; a document carries its own.
-- **`PinnedColumnCount`** freezes leading columns. Every row has the same height, and a
-  `RowHeight` at which the full extent would pass the browser's scroll ceiling is refused by name.
+- **`PinnedColumnCount`** freezes leading columns.
+- **`RowHeight`** is the height of a row that has none of its own and holds no taller wrapped text (ADR-0873). One at
+  which the full extent would pass the browser's scroll ceiling is refused by name.
 - **`ShowRowHeadings`, `ShowColumnHeadings` and `ShowFormulaBar`** hide either Heading or the
   Formula Bar. The cells are still addressed `A1`.
 - **`AllowCopyWithHeaders`** puts ExGrid's copy with headers back in the Context Menu. It is off
@@ -314,7 +315,7 @@ strikethrough, its one solid Fill, and a line in each of Excel's thirteen styles
 the cells that hold nothing as well when a whole row or column records them. A line is drawn as
 Excel draws it, centred on the gridline in the screen's own pixels, a thick one reaching into both
 cells, over the Fills and under the Selection; where both cells record a line on one edge, the
-upper or left cell's is drawn. Every row keeps its one height, where Excel would raise a row for a
+upper or left cell's is drawn. A row keeps its height, where Excel would raise one for a
 medium or a thick line. A Number Format's colour (`[Red]` and the seven others) is painted in Excel's
 colour for that name, in place of the Font's. A bold number is judged by the bold widths, so one that
 does not fit shows `####` rather than being cut. A cell keeps its Fill and Font while it is edited,
@@ -335,8 +336,8 @@ A recorded colour is the user's choice, so a Paper you darken can make some of t
 
 ## Format Cells
 
-Format Cells sets a Cell Format as Excel's dialog does (ADR-0071): five tabs — Number, Alignment,
-Font, Border and Fill — in Excel's order, opened on the Focus cell's Cell Format, with what differs
+Format Cells sets a Cell Format as Excel's dialog does (ADR-0071): six tabs — Number, Alignment,
+Font, Border, Fill and Protection — in Excel's order, opened on the Focus cell's Cell Format, with what differs
 across the selection shown as Excel shows it. A code typed under Custom is read as the Sheet's
 culture spells codes: under ja-JP `dd-mmm-yy` is the date key's built-in and shows `05-1-26`, while
 `d-mmm-yy` is a code of its own and shows `5-1-26`, as in Excel. OK sets only the parts the user

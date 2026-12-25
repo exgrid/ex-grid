@@ -415,6 +415,7 @@ describe('edits, Cell Formats and Linked Tables across the bridge (ADR-0370 sect
                 fill: 'none',
                 borders: { top: 'none', bottom: 'none', left: 'none', right: 'none' },
                 locked: true,
+                placement: { verticalAlignment: 'bottom', wrap: false, indent: 0 },
             }),
         });
         expect(sheet.cellFormatAt('Nowhere', 'B2')).toMatchObject({ thrown: { kind: 'outOfRange' } });
@@ -459,7 +460,7 @@ describe('edits, Cell Formats and Linked Tables across the bridge (ADR-0370 sect
         if (!('thrown' in refused) || refused.thrown.kind !== 'repeatedKey') throw new Error(`The snapshot was not refused: ${JSON.stringify(refused)}`);
         expect(JSON.parse(refused.thrown.repeatedKey)).toMatchObject({
             table: 'Rates', keyColumns: ['Code'], keys: ['USD'], repeats: ['usd'], firstRow: 0, secondRow: 1,
-            change: { valueChanges: [], recalculated: [], rows: [], columns: [], reformatsUnnamedRows: false },
+            change: { valueChanges: [], recalculated: [], rows: [], columns: [], reformatsUnnamedRows: false, resizesRows: false },
         });
         expect(sheet.linkedTables()).toMatchObject([{ isWaiting: true }]);
         expect(sheet.pushLinkedTable('Nothing', '[]')).toMatchObject({ thrown: { kind: 'invalidOperation' } });
@@ -884,14 +885,16 @@ function panel(tab: string, inside: string): string {
 }
 
 /** What a Razor Chrome draws for Format Cells: every tab in one form, a category's radios, the places field, the Fill's
- * swatches and its More Colours field, OK and Cancel. */
+ * swatches and its More Colours field, the Alignment tab's Text Placement, OK and Cancel. */
 function formatCellsContents(view: WireFormatCells): HTMLElement {
     const contents = document.createElement('div');
     const tabs = view.tabs.map(tab => `<button type="button" data-ex-format-tab="${tab.value}">${tab.label}</button>`).join('');
     const categories = view.number.categories.map(each => `<input type="radio" name="category" data-ex-format-set="category" data-ex-format-value="${each.value}">`).join('');
     const places = view.number.takesDecimalPlaces ? '<input type="number" min="0" max="30" required data-ex-format-set="places">' : '';
     const swatches = view.swatches.flat().map(swatch => `<input type="radio" name="fill" aria-label="${swatch.name}" data-ex-format-set="colour" data-ex-format-value="fill:${String(swatch.index)}">`).join('');
-    contents.innerHTML = `<form novalidate data-ex-format-form>${tabs}${panel('number', categories + places)}${panel('alignment', '')}${panel('font', '')}`
+    const placement = '<select data-ex-format-set="verticalAlignment"><option value="top"></option><option value="center"></option><option value="bottom"></option></select>'
+        + '<input type="number" min="0" max="250" required data-ex-format-set="indent"><input type="checkbox" data-ex-format-set="wrap">';
+    contents.innerHTML = `<form novalidate data-ex-format-form>${tabs}${panel('number', categories + places)}${panel('alignment', placement)}${panel('font', '')}`
         + `${panel('border', '')}${panel('fill', `${swatches}<input type="text" data-ex-format-set="colourText" data-ex-format-value="fill">`)}`
         + panel('protection', '<input type="checkbox" data-ex-format-set="locked">')
         + `${view.refusal === null ? '' : `<p class="refusal">${view.refusal}</p>`}<button type="submit">OK</button><button type="button" data-ex-format-cancel>Cancel</button></form>`;
@@ -938,10 +941,23 @@ describe('Format Cells filled with Razor (ADR-0410, ADR-0071)', () => {
         const locked = control('[data-ex-format-set="locked"]');
         expect(locked.checked).toBe(true);
         locked.click();
+        // The Alignment tab's Text Placement (ADR-0873): each control drawn empty, and set from the draft.
+        const vertical = contents.querySelector<HTMLSelectElement>('[data-ex-format-set="verticalAlignment"]');
+        if (vertical === null) throw new Error('Format Cells drew no vertical alignment.');
+        const indent = control('[data-ex-format-set="indent"]');
+        const wrap = control('[data-ex-format-set="wrap"]');
+        expect([vertical.value, indent.value, wrap.checked, wrap.indeterminate]).toEqual(['bottom', '0', false, false]);
+        vertical.value = 'top';
+        vertical.dispatchEvent(new Event('change', { bubbles: true }));
+        indent.value = '2';
+        indent.dispatchEvent(new Event('input', { bubbles: true }));
+        wrap.click();
         contents.querySelector<HTMLElement>('button[type="submit"]')?.click();
         const format = sheet.cellFormatAt('Sheet1', 'B2');
         if (!('done' in format)) throw new Error(`The Cell Format was not read: ${JSON.stringify(format)}`);
-        expect(JSON.parse(format.done)).toMatchObject({ numberFormat: '0.000', fill: '#FF0000', locked: false });
+        expect(JSON.parse(format.done)).toMatchObject({
+            numberFormat: '0.000', fill: '#FF0000', locked: false, alignment: 'left', placement: { verticalAlignment: 'top', wrap: true, indent: 2 },
+        });
     });
 
     it('takes an OK made on contents .NET patched before it said it rendered them, once they are wired, with the fields they added set from the draft (SH-45)', async () => {

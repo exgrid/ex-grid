@@ -291,7 +291,7 @@ describe('Hide and Unhide (ADR-0731 section 5)', () => {
         const locked = await sheetOf({ document: workbookOf(() => undefined, true) });
         press(locked.element, 0, 0);
         key('9', { ctrlKey: true });
-        expect(noticeOf(locked.element)).toBe('Nothing was changed: Sheet1 is protected, so its formats and rules, its notes and comments, its column widths and its rows and columns stay as they are.');
+        expect(noticeOf(locked.element)).toBe('Nothing was changed: Sheet1 is protected, so its formats and rules, its notes and comments, its column widths, its row heights and its rows and columns stay as they are.');
         expect(() => locked.sheet.hideRows(0, 1)).toThrow(SheetRefusedError);
         expect(locked.sheet.workbook.shown.hiddenRows.isEmpty).toBe(true);
     });

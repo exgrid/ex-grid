@@ -216,6 +216,7 @@ public sealed class XlsxReader : IDisposable
         {
             HiddenRowRuns = [.. reader.HiddenRowRuns],
             RowOutlineRuns = [.. reader.RowOutlineRuns],
+            RowHeights = [.. reader.RowHeights],
         };
     }
 
@@ -723,4 +724,10 @@ public sealed record XlsxWorksheet(
 
     /// <summary>The rows in a group, or that mark one collapsed, as runs in order, as <see cref="XlsxSheetReader.RowOutlineRuns"/> gives them; empty for none.</summary>
     public IReadOnlyList<XlsxOutlineRun> RowOutlineRuns { get; init; } = [];
+
+    /// <summary>
+    /// The runs of rows whose height is set by hand, in order, as <see cref="XlsxSheetReader.RowHeights"/> gives them: those
+    /// that set one, and, where the sheet gives every row a height by default, those that say none of their own.
+    /// </summary>
+    public IReadOnlyList<XlsxRowHeightRun> RowHeights { get; init; } = [];
 }

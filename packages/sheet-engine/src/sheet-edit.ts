@@ -17,6 +17,7 @@ import { Sheet, type AddressedState, type EntryOfCell, type FillDirection, type 
 import { SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import type { SheetDocument } from './sheet-document';
 import { SheetSize } from './sheet-size';
+import { checkRowHeight } from './row-heights';
 import type { SortLevel, SortOptions } from './sort-order';
 import { namedByHeader, type HeldTable, type SheetTableStyle } from './sheet-table';
 import type { HeldNames, Workbook } from './workbook';
@@ -107,6 +108,22 @@ export abstract class SheetEdit {
         const checked = Sheet.checkColumnWidth(width);
         if (checked === undefined) throw new Error('Internal: a width checked is a width.');
         return new ColumnWidthEdit(columns, new SheetColumnWidth(checked, 'widenedByEntry'));
+    }
+
+    /**
+     * A height set by hand on every row `rows` spans, in points (ADR-0873): `undefined` makes them automatic again, as tall
+     * as what they show. Undoing the step puts back every row's height exactly. Throws a RangeError for a height that is not
+     * more than 0 and at most 409.5.
+     */
+    static setRowHeight(rows: CellRange, height: number | undefined): SheetEdit {
+        return new RowHeightEdit([rows], checkRowHeight(height));
+    }
+
+    /** A height set by hand on every row of several runs, in one step, as `setRowHeight` sets it on one; throws a RangeError where there is no run. */
+    static setRowHeights(rows: Iterable<CellRange>, height: number | undefined): SheetEdit {
+        const list = [...rows];
+        if (list.length === 0) throw new RangeError('A height is set on at least one row.');
+        return new RowHeightEdit(list, checkRowHeight(height));
     }
 
     /** Rows inserted (`Sheet.insertRows`). */
@@ -991,6 +1008,34 @@ class ReviseEdit extends SheetEdit {
 
     apply(sheet: Sheet): SheetStep {
         return sheet.revise(this.#document);
+    }
+}
+
+/** Heights set by hand on rows: undone by every row's height put back (ADR-0873). */
+class RowHeightEdit extends SheetEdit {
+    readonly rows: readonly CellRange[];
+
+    readonly height: number | undefined;
+
+    constructor(rows: readonly CellRange[], height: number | undefined) {
+        super();
+        this.rows = rows;
+        this.height = height;
+    }
+
+    override get ranges(): readonly CellRange[] {
+        return this.rows;
+    }
+
+    override checkProtected(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.protectedRefusal();
+    }
+
+    apply(sheet: Sheet): SheetStep {
+        const before = sheet.rowHeights;
+        const change = SheetChange.merge(this.rows.map(rows => sheet.setRowHeight(rows, this.height)));
+        const after = sheet.rowHeights;
+        return new SheetStep(sheet, change, s => s.putRowHeights(before), s => s.putRowHeights(after));
     }
 }
 

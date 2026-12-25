@@ -7,7 +7,7 @@
 // Tables, the name, the format a Formula gives on entry, column widths, insertion and deletion, steps, the
 // clipboard and the fill.
 import { CellAddress, columnCount, rowCount } from './cell-address';
-import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines } from './cell-format';
+import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, TextPlacement, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines } from './cell-format';
 import { AxisFormat, CellFormatChange, CellState, defaultCellFormat, own, PlaceInRange, samePart } from './cell-format-change';
 import { CellRange } from './cell-range';
 import { ConditionalLook, readsBeyondItsRow, type ConditionalFormat } from './conditional-format';
@@ -49,6 +49,7 @@ import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, S
 import type { SheetEdit } from './sheet-edit';
 import { HiddenPositions } from './hidden-positions';
 import { OutlineLevels } from './outline-levels';
+import { SheetRowHeights } from './row-heights';
 import { SheetAutoFilter, type AutoFilterCell } from './auto-filter';
 import { parseNumber } from './constant-parser';
 import type { SheetDocument } from './sheet-document';
@@ -202,6 +203,8 @@ export class Cell {
     borders: CellBorders | undefined;
     /** The cell's own record of Locked; `undefined` when it takes its row's or column's (ADR-0650). */
     locked: boolean | undefined;
+    /** The cell's own Text Placement; `undefined` when it takes its row's or column's (ADR-0873). */
+    placement: TextPlacement | undefined;
     /** For an Anchor, the array its Formula computed (ADR-0125); `undefined` for a result of one Value. */
     array: ValueArray | undefined;
     /** For an Anchor: whether the last layout found its Spill Range in the way, so that it shows `#SPILL!`. */
@@ -220,7 +223,7 @@ export class Cell {
     /** Whether the cell records any part of a Cell Format of its own. */
     get isFormatted(): boolean {
         return this.numberFormat !== undefined || this.alignment !== undefined || this.font !== undefined || this.fill !== undefined || this.borders !== undefined
-            || this.locked !== undefined;
+            || this.locked !== undefined || this.placement !== undefined;
     }
 
     get isEmpty(): boolean {
@@ -230,7 +233,7 @@ export class Cell {
     /** What the cell shows over `inherited`: each part its own, else the level's. */
     over(inherited: CellFormat): CellFormat {
         return new CellFormat(this.numberFormat ?? inherited.numberFormat, this.alignment ?? inherited.alignment, this.font ?? inherited.font,
-            this.fill ?? inherited.fill, this.borders ?? inherited.borders, this.locked ?? inherited.locked);
+            this.fill ?? inherited.fill, this.borders ?? inherited.borders, this.locked ?? inherited.locked, this.placement ?? inherited.placement);
     }
 
     /** Records the Cell Format `other` records of its own, and nothing else of it. */
@@ -241,17 +244,19 @@ export class Cell {
         this.fill = other.fill;
         this.borders = other.borders;
         this.locked = other.locked;
+        this.placement = other.placement;
     }
 
     /** Records each part `change` sets as `shown` has it, and nothing where `inherited` gives the same; whether anything changed. */
     take(change: CellFormatChange, shown: CellFormat, inherited: CellFormat): boolean {
-        const was = new CellState(undefined, undefined, this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked);
+        const was = new CellState(undefined, undefined, this.numberFormat, this.alignment, this.font, this.fill, this.borders, this.locked, this.placement);
         if (change.numberFormat !== undefined) this.numberFormat = own(shown.numberFormat, inherited.numberFormat);
-        if (change.alignment !== undefined) this.alignment = own(shown.alignment, inherited.alignment);
+        if (change.setsAlignment) this.alignment = own(shown.alignment, inherited.alignment);
         if (change.setsFont) this.font = own(shown.font, inherited.font);
         if (change.fill !== undefined) this.fill = own(shown.fill, inherited.fill);
         if (change.setsBorders) this.borders = own(shown.borders, inherited.borders);
         if (change.locked !== undefined) this.locked = own(shown.locked, inherited.locked);
+        if (change.setsPlacement) this.placement = own(shown.placement, inherited.placement);
         return !was.sameFormat(this);
     }
 }
@@ -278,6 +283,8 @@ export interface StructuralOutcome {
     readonly rowsBefore: ReadonlyMap<number, AxisFormat>;
     readonly columnsBefore: ReadonlyMap<number, AxisFormat>;
     readonly widthsBefore: ReadonlyMap<number, SheetColumnWidth>;
+    /** The heights set by hand before the edit (ADR-0873). */
+    readonly heightsBefore: SheetRowHeights;
     readonly rewrittenElsewhere: readonly RewrittenEntry[];
     /** The Frozen Panes before the edit and after it, as rows then columns (ADR-0730 section 2). */
     readonly frozenBefore: readonly [number, number];
@@ -721,6 +728,9 @@ export class Sheet {
     /** The widths recorded on columns, and the kind of each, by column (ADR-0046). */
     #columnWidths = new Map<number, SheetColumnWidth>();
 
+    /** The heights set by hand on rows (ADR-0873). */
+    #rowHeights = SheetRowHeights.none;
+
     /** The Formula cells that call a volatile function. */
     readonly #volatileFormulas = new Set<number>();
 
@@ -810,6 +820,7 @@ export class Sheet {
         this.#conditionalFormats = document.conditionalFormats.map(rule => rule.openedIn(this.culture));
         this.#dataValidations = document.dataValidations;
         this.#annotations = Annotations.of(document.annotations);
+        this.#rowHeights = document.rowHeights;
         for (const run of document.columns) {
             for (let column = run.first; column <= run.last; column++) this.#columnFormats.set(column, this.#opened(run.level));
         }
@@ -822,7 +833,7 @@ export class Sheet {
         for (const cell of document.cells) {
             if (cell.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
             if (cell.numberFormat === undefined && cell.alignment === undefined && cell.font === undefined && cell.fill === undefined && cell.borders === undefined
-                && cell.locked === undefined) continue;
+                && cell.locked === undefined && cell.placement === undefined) continue;
             const held = new Cell(cell.address);
             held.numberFormat = cell.numberFormat?.openedIn(this.culture);
             held.alignment = cell.alignment;
@@ -830,6 +841,7 @@ export class Sheet {
             held.fill = cell.fill;
             held.borders = cell.borders;
             held.locked = cell.locked;
+            held.placement = cell.placement;
             this.#cells.set(cell.address.key, held);
         }
     }
@@ -852,7 +864,7 @@ export class Sheet {
         const cells = [...this.#cells.values()]
             .filter(c => c.entry !== undefined || c.isFormatted)
             .toSorted((a, b) => a.address.compareTo(b.address))
-            .map(c => new SheetDocumentCell(c.address, c.entry, c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked));
+            .map(c => new SheetDocumentCell(c.address, c.entry, c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked, c.placement));
         return { cells, columns: runs(this.#columnFormats), rows: runs(this.#rowFormats), columnWidths: this.#widthRuns() };
     }
 
@@ -1366,7 +1378,7 @@ export class Sheet {
     /** The cell's Cell Format as it shows: each part the cell's own, else its row's, else its column's, else the part's default (ADR-0047, ADR-0071, SH-38). */
     getCellFormat(address: CellAddress): CellFormat {
         const recorded = this.#ownFormat(address);
-        return new CellFormat(recorded.numberFormat, recorded.alignment, recorded.font, recorded.fill, this.getBorders(address), recorded.locked);
+        return new CellFormat(recorded.numberFormat, recorded.alignment, recorded.font, recorded.fill, this.getBorders(address), recorded.locked, recorded.placement);
     }
 
     /** The cell's Cell Format as it records it, cell over row over column, its Borders its own four sides. */
@@ -1405,6 +1417,33 @@ export class Sheet {
     getLocked(address: CellAddress): boolean {
         // oxlint-disable-next-line ex-grid/no-stand-in-default -- no level recording it is Locked, Excel's default (ADR-0650)
         return this.#cells.get(address.key)?.locked ?? this.#rowFormats.get(address.row)?.locked ?? this.#columnFormats.get(address.column)?.locked ?? true;
+    }
+
+    /** The cell's Text Placement, as it takes effect: cell over row over column (ADR-0873). */
+    getTextPlacement(address: CellAddress): TextPlacement {
+        return this.#cells.get(address.key)?.placement ?? this.#rowFormats.get(address.row)?.placement ?? this.#columnFormats.get(address.column)?.placement
+            ?? TextPlacement.default;
+    }
+
+    /**
+     * The cells that wrap and hold text (ADR-0873), in no particular order: what an automatic row is as tall as. With
+     * `rows`, only those of the rows it holds.
+     */
+    *wrappedTexts(rows?: ReadonlySet<number>): Generator<{ readonly address: CellAddress; readonly text: string }> {
+        for (const address of this.#addressesIn(rows)) {
+            if (this.#cells.get(address.key)?.value?.kind !== 'text' || !this.getTextPlacement(address).wrap) continue;
+            const { text } = this.getDisplay(address);
+            if (text !== '') yield { address, text };
+        }
+    }
+
+    // The cells held, or those of `rows`: a few rows are read row by row, so an edit does not walk every cell the Sheet holds.
+    *#addressesIn(rows: ReadonlySet<number> | undefined): Generator<CellAddress> {
+        if (rows !== undefined && rows.size * columnCount < this.#cells.size) {
+            for (const row of rows) yield* this.cellsIn(new Area(row, 0, row, columnCount - 1));
+            return;
+        }
+        for (const { address } of this.#cells.values()) if (rows?.has(address.row) !== false) yield address;
     }
 
     /** Locked as the whole row records it, or `undefined` when it records none (ADR-0650). */
@@ -1473,7 +1512,7 @@ export class Sheet {
                 top: above ?? look.top ?? borders.top, bottom: look.bottom ?? below ?? borders.bottom,
                 left: before ?? look.left ?? borders.left, right: look.right ?? after ?? borders.right,
             }),
-            recorded.locked);
+            recorded.locked, recorded.placement);
     }
 
     /** Puts `rules` in place of the Sheet's: whether any was another. What they show may change on any row. @internal */
@@ -2048,7 +2087,7 @@ export class Sheet {
 
     /** The refusal of a change to a format, a width, or the rows and columns of this Protected Sheet (ADR-0650). @internal */
     protectedRefusal(): SheetRefusal {
-        return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its formats and rules, its notes and comments, its column widths and its rows and columns stay as they are.`);
+        return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its formats and rules, its notes and comments, its column widths, its row heights and its rows and columns stay as they are.`);
     }
 
     /** Why a Protected Sheet refuses a sort, which Excel's refuses on a protected sheet unless it allows sorting (ADR-0732). @internal */
@@ -2206,7 +2245,7 @@ export class Sheet {
             // General, General alignment or no Fill on a row is recorded only where a column's would otherwise show through.
             const columnLevels = [...this.#columnFormats.values()];
             const formatted = change.numberFormat !== undefined && columnLevels.some(f => f.numberFormat !== undefined);
-            const aligned = change.alignment !== undefined && columnLevels.some(f => f.alignment !== undefined);
+            const aligned = change.setsAlignment && columnLevels.some(f => f.alignment !== undefined);
             const filled = change.fill !== undefined && columnLevels.some(f => f.fill !== undefined);
             const locks = change.locked !== undefined && columnLevels.some(f => f.locked !== undefined);
             for (let row = range.first.row; row <= range.last.row; row++) {
@@ -2219,7 +2258,8 @@ export class Sheet {
                     recorded.font,
                     filled ? next.fill : recorded.fill,
                     recorded.borders,
-                    locks ? next.locked : recorded.locked));
+                    locks ? next.locked : recorded.locked,
+                    recorded.placement));
             }
         }
         return this.#formatCells(touched, change, range, shownBefore, { rows: rowsBefore, columns: columnsBefore });
@@ -2239,7 +2279,8 @@ export class Sheet {
         } else {
             for (const cell of this.#cells.values()) if (cell.address.row >= range.first.row && cell.address.row <= range.last.row) touched.push(cell.address);
             for (const [column, level] of this.#columnFormats) {
-                if (!(change.setsFont && level.font !== undefined) && !(borders !== undefined && level.borders !== undefined)) continue;
+                if (!(change.setsFont && level.font !== undefined) && !(borders !== undefined && level.borders !== undefined)
+                    && !(change.setsPlacement && level.placement !== undefined) && !(change.turnsLeft && level.alignment !== undefined)) continue;
                 for (let row = range.first.row; row <= range.last.row; row++) touched.push(new CellAddress(row, column));
             }
             if (borders !== undefined && !samePart(borders.left, borders.insideVertical)) {
@@ -3499,6 +3540,32 @@ export class Sheet {
             .filter(address => this.#cells.get(address.key)?.entry !== undefined);
     }
 
+    // ---- Row heights (Sheet.RowHeight.cs; ADR-0873) ----
+
+    /** The heights set by hand on the Sheet's rows, in points (ADR-0873); a row in none is automatic, as tall as what it shows. */
+    get rowHeights(): SheetRowHeights {
+        return this.#rowHeights;
+    }
+
+    /** Sets the height of every row `rows` spans, in points; `undefined` makes them automatic again. @internal */
+    setRowHeight(rows: CellRange, height: number | undefined): SheetChange {
+        return this.putRowHeights(this.#rowHeights.set(rows.first.row, rows.last.row, height));
+    }
+
+    /** Puts every row's height to `heights`, and says whether that changed one. @internal */
+    putRowHeights(heights: SheetRowHeights): SheetChange {
+        if (this.#rowHeights.equals(heights)) return SheetChange.none;
+        this.#rowHeights = heights;
+        return SheetChange.rowsResized;
+    }
+
+    // The heights after an insertion or deletion of rows, as the columns' widths go with theirs (ADR-0046).
+    #heightsAfter(edit: StructuralEdit, formatInserted: boolean): SheetRowHeights {
+        const now = this.#rowHeights;
+        if (edit.axis !== 'rows') return now;
+        return edit.isInsert ? now.inserted(edit.start, edit.count, formatInserted).within(rowCount - 1) : now.deleted(edit.start, edit.count);
+    }
+
     // ---- Insertion and deletion (Sheet.Structure.cs) ----
 
     /** Inserts `count` rows at `row` (ADR-0046/0047). @internal */
@@ -3574,6 +3641,7 @@ export class Sheet {
         const rowsBefore = new Map(this.#rowFormats);
         const columnsBefore = new Map(this.#columnFormats);
         const widthsBefore = this.columnWidthsNow();
+        const heightsBefore = this.#rowHeights;
         const frozenBefore = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenBefore = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         const outlineBefore = edit.axis === 'rows' ? this.#rowOutline : this.#columnOutline;
@@ -3630,6 +3698,7 @@ export class Sheet {
         if (edit.isInsert && formatInserted && edit.start > 0) this.#formatInserted(edit, moved);
         this.#shiftAxisFormats(edit, formatInserted);
         this.#shiftColumnWidths(edit, formatInserted);
+        const resized = this.putRowHeights(this.#heightsAfter(edit, formatInserted));
         const frozenAfter = this.#frozenAfter(edit);
         [this.#frozenRows, this.#frozenColumns] = frozenAfter;
         const hiddenAfter = this.#hiddenAfter(edit);
@@ -3647,10 +3716,10 @@ export class Sheet {
         // The Formulas rewritten on another Sheet changed there, whatever their Values did.
         for (const [other, snapshot] of elsewhereBefore) this.workbook.collect(other, other.diff(snapshot, []));
         // Rows and columns moved: two cells' sides meet on a new edge, from cells that may hold nothing.
-        const change = SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore))])
+        const change = SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore)), resized])
             .reformattingUnnamedRows();
         return {
-            change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
+            change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore, heightsBefore,
             rewrittenElsewhere: elsewhere.rewritten.map(r => ({ sheet: r.sheet, address: r.address, entry: r.before })),
             frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore, namesBefore,
         };
@@ -3763,6 +3832,7 @@ export class Sheet {
             cell.fill = state.fill;
             cell.borders = state.borders;
             cell.locked = state.locked;
+            cell.placement = state.placement;
             rows.add(address.row);
             if (!existing) this.#cells.set(address.key, cell);
             else if (cell.isEmpty && cell.value === undefined) this.#cells.delete(address.key);
@@ -3783,6 +3853,7 @@ export class Sheet {
         const before = this.snapshot();
         const shownBefore = this.#shownSnapshot();
         const widthsBefore = this.columnWidthsNow();
+        const heightsBefore = this.#rowHeights;
         const frozenNow = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenNow = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         const autoFilterNow = this.autoFilterState;
@@ -3801,6 +3872,7 @@ export class Sheet {
         this.#rowFormats = new Map(outcome.rowsBefore);
         this.#columnFormats = new Map(outcome.columnsBefore);
         this.#columnWidths = new Map(outcome.widthsBefore);
+        this.#rowHeights = outcome.heightsBefore;
         const states: AddressedState[] = [];
         for (const { address, entry } of outcome.rewritten) states.push({ address, state: this.#stateAt(address).recorded.withEntry(entry) });
         for (const d of outcome.dropped) states.push({ address: d.address, state: d.state.recorded });
@@ -3809,7 +3881,8 @@ export class Sheet {
         // The lists the edit rewrote as they were, and every other as it stood: the inverse alone grows a rule that ends above the rows put back.
         for (const { sheet, rules } of [...rulesNow, ...outcome.rulesBefore]) this.workbook.collect(sheet, sheet.putRules(rules));
         recalculated.push(...this.workbook.setNames(this, outcome.namesBefore).recalculated);
-        return SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore))])
+        return SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore)),
+            this.#rowHeights.equals(heightsBefore) ? SheetChange.none : SheetChange.rowsResized])
             .reformattingUnnamedRows();
     }
 
@@ -4080,7 +4153,7 @@ export class Sheet {
         const states: AddressedState[] = [];
         for (const cell of document.cells) {
             held.delete(cell.address.key);
-            const state = new CellState(cell.entry, undefined, cell.numberFormat?.openedIn(this.culture), cell.alignment, cell.font, cell.fill, cell.borders, cell.locked);
+            const state = new CellState(cell.entry, undefined, cell.numberFormat?.openedIn(this.culture), cell.alignment, cell.font, cell.fill, cell.borders, cell.locked, cell.placement);
             if (!state.sameRecord(this.#stateAt(cell.address).recorded)) states.push({ address: cell.address, state });
         }
         // What is left the document does not hold.
@@ -4224,7 +4297,7 @@ export class Sheet {
 const directlyAskedCells = 4096;
 
 function stateOf(c: Cell): CellState {
-    return new CellState(c.entry, c.value, c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked);
+    return new CellState(c.entry, c.value, c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked, c.placement);
 }
 
 function settled(state: CellState, inherited: CellFormat): CellState {
@@ -4235,6 +4308,7 @@ function settled(state: CellState, inherited: CellFormat): CellState {
         fill: state.fill !== undefined && state.fill.equals(inherited.fill) ? undefined : state.fill,
         borders: state.borders !== undefined && state.borders.equals(inherited.borders) ? undefined : state.borders,
         locked: state.locked !== undefined && state.locked === inherited.locked ? undefined : state.locked,
+        placement: state.placement?.equals(inherited.placement) === true ? undefined : state.placement,
     });
 }
 
@@ -4299,11 +4373,12 @@ function combined(parts: readonly CellFormatOutcome[]): CellFormatOutcome {
 function underWholeSheet(level: AxisFormat, change: CellFormatChange): AxisFormat {
     return new AxisFormat(
         change.numberFormat === undefined ? level.numberFormat : undefined,
-        change.alignment === undefined ? level.alignment : undefined,
+        change.alignment !== undefined || level.alignment === undefined ? undefined : change.applyToAlignment(level.alignment),
         change.setsFont && level.font !== undefined ? change.applyToFont(level.font) : level.font,
         change.fill === undefined ? level.fill : undefined,
         change.setsBorders && level.borders !== undefined ? defined(change.borders, 'the Borders set').applyTo(level.borders, PlaceInRange.inside) : level.borders,
-        change.locked === undefined ? level.locked : undefined);
+        change.locked === undefined ? level.locked : undefined,
+        change.setsPlacement && level.placement !== undefined ? change.applyToPlacement(level.placement) : level.placement);
 }
 
 function setAxis(levels: Map<number, AxisFormat>, index: number, level: AxisFormat): void {
@@ -4341,7 +4416,7 @@ function runs(levels: ReadonlyMap<number, AxisFormat>): SheetDocumentAxisFormat[
         if (last !== undefined && last.last === index - 1 && last.level.equals(level)) last.last = index;
         else list.push({ first: index, last: index, level });
     }
-    return list.map(r => new SheetDocumentAxisFormat(r.first, r.last, r.level.numberFormat, r.level.alignment, r.level.font, r.level.fill, r.level.borders, r.level.locked));
+    return list.map(r => new SheetDocumentAxisFormat(r.first, r.last, r.level.numberFormat, r.level.alignment, r.level.font, r.level.fill, r.level.borders, r.level.locked, r.level.placement));
 }
 
 /** The levels recorded on the rows or columns `first` to `last`, each with how many of them record it; those recording nothing are counted under the empty level. */

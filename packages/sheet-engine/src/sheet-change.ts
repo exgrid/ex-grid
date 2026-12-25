@@ -63,23 +63,29 @@ export class SheetChange {
      * Cell Format then reads again what each row it paints shows.
      */
     readonly reformatsUnnamedRows: boolean;
+    /** Whether a height set by hand changed on any row (ADR-0873): set, taken away, or moved by an insertion or deletion. */
+    readonly resizesRows: boolean;
 
     /** @internal */
     constructor(valueChanges: readonly CellAddress[], recalculated: readonly CellAddress[], rows: readonly number[],
-        columns: readonly number[] = [], reformatsUnnamedRows = false) {
+        columns: readonly number[] = [], reformatsUnnamedRows = false, resizesRows = false) {
         this.valueChanges = valueChanges;
         this.recalculated = recalculated;
         this.rows = rows;
         this.columns = columns;
         this.reformatsUnnamedRows = reformatsUnnamedRows;
+        this.resizesRows = resizesRows;
     }
 
     /** A change that changed nothing. @internal */
     static readonly none = new SheetChange([], [], []);
 
+    /** A change of nothing but heights set by hand (ADR-0873). @internal */
+    static readonly rowsResized = new SheetChange([], [], [], [], false, true);
+
     /** This change, also reporting that it may have reformatted rows it does not name. @internal */
     reformattingUnnamedRows(): SheetChange {
-        return this.reformatsUnnamedRows ? this : new SheetChange(this.valueChanges, this.recalculated, this.rows, this.columns, true);
+        return this.reformatsUnnamedRows ? this : new SheetChange(this.valueChanges, this.recalculated, this.rows, this.columns, true, this.resizesRows);
     }
 
     /** Several changes made as one, such as the parts of one step. @internal */
@@ -90,9 +96,10 @@ export class SheetChange {
         const rows = distinctNumbers(list.flatMap(c => c.rows));
         const columns = distinctNumbers(list.flatMap(c => c.columns));
         const reformats = list.some(c => c.reformatsUnnamedRows);
-        return valueChanges.length === 0 && recalculated.length === 0 && rows.length === 0 && columns.length === 0 && !reformats
+        const resizes = list.some(c => c.resizesRows);
+        return valueChanges.length === 0 && recalculated.length === 0 && rows.length === 0 && columns.length === 0 && !reformats && !resizes
             ? SheetChange.none
-            : new SheetChange(valueChanges, recalculated, rows, columns, reformats);
+            : new SheetChange(valueChanges, recalculated, rows, columns, reformats, resizes);
     }
 }
 
@@ -127,7 +134,7 @@ export function distinctNumbers(numbers: Iterable<number>): number[] {
  *   (ADR-0100).
  * - `cellLocked`: a write that covers a Locked cell of a Protected Sheet (ADR-0650). The refusal carries the first
  *   such cell.
- * - `sheetProtected`: a Cell Format, a column's width, or rows or columns inserted or deleted, on a Protected Sheet
+ * - `sheetProtected`: a Cell Format, a column's width, a row's height, or rows or columns inserted or deleted, on a Protected Sheet
  *   (ADR-0650); a sort on a Protected Sheet (ADR-0732).
  * - `sortRangeEmpty`: a sort of a range that holds nothing below its header (ADR-0732).
  * - `sortCutsArray`: a sort of a range that holds a cell of a Spill Range (ADR-0732).

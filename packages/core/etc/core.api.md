@@ -170,6 +170,7 @@ export interface CellPaintOptions<Row> {
     readonly cellAppearance?: (row: Row, column: GridColumn<Row>) => CellAppearance;
     readonly cellButton?: (row: Row, column: GridColumn<Row>) => GridCellButton | undefined;
     readonly cellChangedAt?: CellChangedAt<Row>;
+    readonly cellLayout?: (row: Row, column: GridColumn<Row>) => GridCellLayout | undefined;
     readonly cellState?: (row: Row, column: GridColumn<Row>) => CellState;
     readonly cellType?: (row: Row, column: GridColumn<Row>) => ColumnType;
     readonly changeHighlightDuration?: number;
@@ -1108,6 +1109,13 @@ export interface GridCellEditorSlotContext {
 }
 
 // @public
+export interface GridCellLayout {
+    readonly indentPx?: number;
+    readonly verticalAlign?: GridVerticalAlign;
+    readonly wrap?: boolean;
+}
+
+// @public
 export interface GridCellMessageSlotContext {
     readonly cellState: CellState;
     readonly close: () => void;
@@ -1787,6 +1795,7 @@ export function gridNumberOf(value: SnapshotDecimal): number;
 // @public
 export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions, FilterBuilderOptions, ColumnPanelOptions {
     readonly ariaLabel?: string;
+    readonly breaksLines?: boolean;
     readonly cellMessage?: (row: Row, column: GridColumn<Row>) => string | undefined | PromiseLike<string | undefined>;
     readonly cellMetrics?: CellTextMetrics;
     readonly chrome?: GridChrome<Row>;
@@ -1879,6 +1888,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rowHeadings?: (row: number) => string;
     readonly rowHeadingWidth?: number;
     readonly rowHeight?: number;
+    readonly rowHeightUnit?: 'px' | 'pt';
     readonly rowKind?: (row: Row) => RowKind;
     readonly rowNumber?: (row: number) => number;
     readonly rowOpen?: (row: Row) => boolean | undefined;
@@ -2225,7 +2235,7 @@ export interface GridRestoredRun {
 
 // @public
 export interface GridRowFit<Row> {
-    readonly heightOf: (row: Row) => number | undefined;
+    readonly heightOf: (row: Row, columns?: Iterable<string>) => number | undefined;
     readonly terms: GridRowFitTerms;
 }
 
@@ -2538,6 +2548,9 @@ export interface GridUndoStep {
     redo(): GridStepRefusal | void | PromiseLike<GridStepRefusal | void>;
     undo(): GridStepRefusal | void | PromiseLike<GridStepRefusal | void>;
 }
+
+// @public
+export type GridVerticalAlign = 'top' | 'center' | 'bottom';
 
 // @public
 export interface GridViewRead {
@@ -2941,9 +2954,11 @@ export interface RowGroups<Row> {
 export const rowHeightLabelIds: Readonly<{
     readonly title: 'row-height-title';
     readonly field: 'row-height-field';
+    readonly fieldInPoints: 'row-height-field-in-points';
     readonly apply: 'row-height-apply';
     readonly cancel: 'row-height-cancel';
     readonly outOfRange: 'row-height-out-of-range';
+    readonly outOfRangeInPoints: 'row-height-out-of-range-in-points';
 }>;
 
 // @public
@@ -2960,6 +2975,7 @@ export class RowHeights {
     readonly end: number;
     equals(other: RowHeights): boolean;
     heightOf(row: number): number | undefined;
+    static readonly maxResultHeightPx: number;
     static readonly none: RowHeights;
     static of(runs: Iterable<RowHeightRun>): RowHeights;
     static ofRows(count: number, heightOf: (row: number) => number | undefined): RowHeights;

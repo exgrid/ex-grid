@@ -12,12 +12,13 @@ namespace ExSheet.Engine;
 /// its rows (ADR-0049) — its Entries — constants already parsed, Formulas in invariant syntax — the
 /// Cell Formats recorded on its columns, rows and cells (ADR-0047, ADR-0071) and the widths set on
 /// its columns (ADR-0046), whether it is protected (ADR-0650), its Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731),
-/// the groups of its rows and columns (ADR-0820), its Conditional Formats (ADR-0770), its Data Validations (ADR-0773) and its Annotations (ADR-0776), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+/// the groups of its rows and columns (ADR-0820), its Conditional Formats (ADR-0770), its Data Validations (ADR-0773), its Annotations (ADR-0776) and the heights set on its rows
+/// (ADR-0873), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
 /// </summary>
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 18 and reads versions 1 to 18: version 1 recorded no
+/// understand. This engine writes version 20 and reads versions 1 to 20: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -39,12 +40,14 @@ namespace ExSheet.Engine;
 /// versions 1 to 15 recorded no Conditional Format, and a Sheet opened from one has none (ADR-0770);
 /// versions 1 to 16 recorded no Data Validation, and a Sheet opened from one has none (ADR-0773);
 /// versions 1 to 17 recorded no Annotation, and a Sheet opened from one has none (ADR-0776);
-/// versions 1 to 18 recorded no Defined Names and no Sheet Tables, and a Workbook opened from one has none (ADR-0832, ADR-0833).
+/// versions 1 to 18 recorded no Defined Names and no Sheet Tables, and a Workbook opened from one has none (ADR-0832, ADR-0833);
+/// versions 1 to 19 recorded no row height and no Text Placement, and every row of a Sheet opened from one is automatic,
+/// its text at the bottom on one line (ADR-0873).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 19;
+    public const int CurrentVersion = 20;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -538,6 +541,20 @@ public sealed class SheetDocument
         return names;
     }
 
+    /// <summary>The heights set by hand on rows, in points (ADR-0873): none, and none for a document read from versions 1 to 19.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to runs past the Sheet's 1,048,576 rows.</exception>
+    public SheetRowHeights RowHeights
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value.Runs.Count > 0 && value.Runs[^1].Last >= Sheet.RowCount
+                ? throw new ArgumentOutOfRangeException(nameof(value), $"A Sheet has {Sheet.RowCount} rows, and the row heights run past them.")
+                : value;
+        }
+    } = SheetRowHeights.None;
+
     /// <summary>Whether <paramref name="text"/> is a tab colour as a document records one: <c>#RRGGBB</c>, in upper case (ADR-0735).</summary>
     internal static bool IsTabColour(string text) =>
         text.Length == 7 && text[0] == '#' && text.AsSpan(1).IndexOfAnyExcept("0123456789ABCDEF") < 0;
@@ -561,7 +578,7 @@ public sealed class SheetDocument
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, RowOutline = RowOutline, ColumnOutline = ColumnOutline, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
-            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations, Names = names ?? Names, Tables = Tables,
+            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations, RowHeights = RowHeights, Names = names ?? Names, Tables = Tables,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -668,6 +685,19 @@ public sealed class SheetDocument
             }
             json.WriteEndArray();
         }
+        // Written only where a height is set by hand (version 20; ADR-0873).
+        if (!RowHeights.IsEmpty)
+        {
+            json.WriteStartArray("rowHeights");
+            foreach (var run in RowHeights.Runs)
+            {
+                json.WriteStartObject();
+                json.WriteString("at", (run.First + 1).ToString(CultureInfo.InvariantCulture) + ":" + (run.Last + 1).ToString(CultureInfo.InvariantCulture));
+                json.WriteNumber("height", run.Height);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
         json.WriteStartArray("cells");
         foreach (var cell in Cells)
         {
@@ -685,7 +715,7 @@ public sealed class SheetDocument
                     WriteConstant(json, entry.Constant!.Value);
                 }
             }
-            WriteCellFormat(json, cell.NumberFormat, cell.Alignment, cell.Font, cell.Fill, cell.Borders, cell.Locked);
+            WriteCellFormat(json, cell.NumberFormat, cell.Alignment, cell.Font, cell.Fill, cell.Borders, cell.Locked, cell.Placement);
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -736,7 +766,7 @@ public sealed class SheetDocument
         {
             json.WriteStartObject();
             json.WriteString("at", at(run));
-            WriteCellFormat(json, run.NumberFormat, run.Alignment, run.Font, run.Fill, run.Borders, run.Locked);
+            WriteCellFormat(json, run.NumberFormat, run.Alignment, run.Font, run.Fill, run.Borders, run.Locked, run.Placement);
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -748,10 +778,12 @@ public sealed class SheetDocument
     /// default Font: <c>"color"</c>, <c>"bold"</c>, <c>"italic"</c>, <c>"underline"</c>,
     /// <c>"strikethrough"</c>), <c>"fill"</c> (<c>"none"</c> or <c>"#RRGGBB"</c>),
     /// <c>"borders"</c> (an object holding each side that has a line, as <c>"style"</c> in
-    /// Excel's file's name for it and <c>"color"</c>) and <c>"locked"</c> (<c>true</c> or
-    /// <c>false</c>, version 10; ADR-0650). An Automatic colour is not written.
+    /// Excel's file's name for it and <c>"color"</c>), <c>"locked"</c> (<c>true</c> or
+    /// <c>false</c>, version 10; ADR-0650) and <c>"placement"</c> (an object holding what differs
+    /// from the default: <c>"vertical"</c>, <c>"wrap"</c> and <c>"indent"</c>, version 20; ADR-0873).
+    /// An Automatic colour is not written.
     /// </summary>
-    private static void WriteCellFormat(Utf8JsonWriter json, NumberFormat? format, HorizontalAlignment? alignment, CellFont? font, CellFill? fill, CellBorders? borders, bool? locked)
+    private static void WriteCellFormat(Utf8JsonWriter json, NumberFormat? format, HorizontalAlignment? alignment, CellFont? font, CellFill? fill, CellBorders? borders, bool? locked, TextPlacement? placement)
     {
         if (format is not null) json.WriteString(format.IsUnread ? "unreadFormat" : "format", format.Code);
         if (alignment is { } a) json.WriteString("align", AlignmentName(a));
@@ -776,6 +808,38 @@ public sealed class SheetDocument
             json.WriteEndObject();
         }
         if (locked is { } l) json.WriteBoolean("locked", l);
+        if (placement is { } p)
+        {
+            json.WriteStartObject("placement");
+            if (p.VerticalAlignment != VerticalAlignment.Bottom) json.WriteString("vertical", p.VerticalAlignment == VerticalAlignment.Top ? "top" : "center");
+            if (p.Wrap) json.WriteBoolean("wrap", true);
+            if (p.Indent > 0) json.WriteNumber("indent", p.Indent);
+            json.WriteEndObject();
+        }
+    }
+
+    /// <summary>A Text Placement as version 20 records it: what differs from the default (ADR-0873).</summary>
+    private static TextPlacement ReadPlacement(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{value}' is not a cell's text placement.");
+        var placement = TextPlacement.Default;
+        foreach (var property in value.EnumerateObject())
+        {
+            var part = property.Value;
+            placement = property.Name switch
+            {
+                "vertical" when part.ValueKind == JsonValueKind.String && part.GetString() is "top" or "center" or "bottom" => placement with
+                {
+                    VerticalAlignment = part.GetString() switch { "top" => VerticalAlignment.Top, "center" => VerticalAlignment.Center, _ => VerticalAlignment.Bottom },
+                },
+                "wrap" when part.ValueKind is JsonValueKind.True or JsonValueKind.False => placement with { Wrap = part.GetBoolean() },
+                "indent" => part.ValueKind == JsonValueKind.Number && part.TryGetInt32(out var indent) && indent is >= 0 and <= TextPlacement.MaxIndent
+                    ? placement with { Indent = indent }
+                    : throw new SheetDocumentException($"'{part}' is not an indent: a whole number from 0 to {TextPlacement.MaxIndent}."),
+                _ => throw new SheetDocumentException($"'{property.Name}' is not part of a text placement, or not as written: its vertical alignment, whether it wraps and its indent."),
+            };
+        }
+        return placement;
     }
 
     /// <summary>Locked as version 10 records it: <c>true</c> or <c>false</c> (ADR-0650).</summary>
@@ -858,6 +922,7 @@ public sealed class SheetDocument
         IReadOnlyList<DataValidation> dataValidations = [];
         IReadOnlyList<AnnotatedCell> annotations = [];
         List<SheetTable> sheetTables = [];
+        var rowHeights = SheetRowHeights.None;
         foreach (var property in root.EnumerateObject())
         {
             switch (property.Name)
@@ -932,6 +997,9 @@ public sealed class SheetDocument
                 case "columnWidths" when number >= 4:
                     widths = ReadWidths(property.Value, number);
                     break;
+                case "rowHeights" when number >= 20:
+                    rowHeights = ReadHeights(property.Value);
+                    break;
                 case "cells":
                     if (property.Value.ValueKind != JsonValueKind.Array) throw new SheetDocumentException("The cells are not an array.");
                     foreach (var element in property.Value.EnumerateArray())
@@ -959,7 +1027,7 @@ public sealed class SheetDocument
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
             RowOutline = CheckedOutline(outline.Rows, Sheet.RowCount, "rows"), ColumnOutline = CheckedOutline(outline.Columns, Sheet.ColumnCount, "columns"),
             AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
-            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations, Names = names, Tables = sheetTables,
+            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations, RowHeights = rowHeights, Names = names, Tables = sheetTables,
         };
     }
 
@@ -1381,6 +1449,7 @@ public sealed class SheetDocument
             CellFill? fill = null;
             CellBorders? borders = null;
             bool? locked = null;
+            TextPlacement? placement = null;
             foreach (var property in element.EnumerateObject())
             {
                 switch (property.Name)
@@ -1410,14 +1479,17 @@ public sealed class SheetDocument
                     case "locked" when version >= 10:
                         locked = ReadLocked(property.Value);
                         break;
+                    case "placement" when version >= 20:
+                        placement = ReadPlacement(property.Value);
+                        break;
                     default:
                         throw new SheetDocumentException($"'{property.Name}' is not part of a version {version} {what} format.");
                 }
             }
             if (at is not { } span) throw new SheetDocumentException($"A {what} format says no {what}.");
-            if (format is null && alignment is null && font is null && fill is null && borders is null && locked is null) throw new SheetDocumentException($"The {what} format at {span.First} sets nothing.");
+            if (format is null && alignment is null && font is null && fill is null && borders is null && locked is null && placement is null) throw new SheetDocumentException($"The {what} format at {span.First} sets nothing.");
             if (runs.Any(r => r.First <= span.Last && span.First <= r.Last)) throw new SheetDocumentException($"A {what} is formatted twice.");
-            runs.Add(new SheetDocumentAxisFormat(span.First, span.Last, format, alignment, font, fill, borders) { Locked = locked });
+            runs.Add(new SheetDocumentAxisFormat(span.First, span.Last, format, alignment, font, fill, borders) { Locked = locked, Placement = placement });
         }
         runs.Sort((a, b) => a.First.CompareTo(b.First));
         return runs;
@@ -1474,6 +1546,42 @@ public sealed class SheetDocument
         }
         runs.Sort((a, b) => a.First.CompareTo(b.First));
         return runs;
+    }
+
+    /// <summary>A Sheet's <c>"rowHeights"</c> (version 20; ADR-0873): runs such as <c>"3:5"</c>, each with its height in points.</summary>
+    private static SheetRowHeights ReadHeights(JsonElement array)
+    {
+        if (array.ValueKind != JsonValueKind.Array) throw new SheetDocumentException("The row heights are not an array.");
+        var runs = new List<SheetRowHeightRun>();
+        foreach (var element in array.EnumerateArray())
+        {
+            if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException("A row height is not a JSON object.");
+            CellRange? at = null;
+            double? height = null;
+            foreach (var property in element.EnumerateObject())
+            {
+                switch (property.Name)
+                {
+                    case "at":
+                        at = property.Value.ValueKind == JsonValueKind.String && CellRange.TryParse(property.Value.GetString(), out var r) && r.IsWholeRows
+                            ? r
+                            : throw new SheetDocumentException($"'{property.Value}' is not a row or a run of them.");
+                        break;
+                    case "height":
+                        height = property.Value.ValueKind == JsonValueKind.Number && property.Value.TryGetDouble(out var h) && h is > 0 and <= SheetRowHeights.MaxHeight
+                            ? h
+                            : throw new SheetDocumentException($"'{property.Value}' is not a row's height: more than 0 and at most {SheetRowHeights.MaxHeight} points.");
+                        break;
+                    default:
+                        throw new SheetDocumentException($"'{property.Name}' is not part of a row height.");
+                }
+            }
+            if (at is not { } span) throw new SheetDocumentException("A row height says no row.");
+            if (height is not { } set) throw new SheetDocumentException($"The row height at {span.First.Row + 1} gives no height.");
+            if (runs.Any(r => r.First <= span.Last.Row && span.First.Row <= r.Last)) throw new SheetDocumentException("A row is given a height twice.");
+            runs.Add(new SheetRowHeightRun(span.First.Row, span.Last.Row, set));
+        }
+        return SheetRowHeights.Of(runs);
     }
 
     /// <summary>How a Sheet Document writes a width's kind.</summary>
@@ -1687,6 +1795,7 @@ public sealed class SheetDocument
         CellFill? fill = null;
         CellBorders? borders = null;
         bool? locked = null;
+        TextPlacement? placement = null;
         foreach (var property in element.EnumerateObject())
         {
             var value = property.Value;
@@ -1743,13 +1852,16 @@ public sealed class SheetDocument
                 case "locked" when version >= 10:
                     locked = ReadLocked(value);
                     break;
+                case "placement" when version >= 20:
+                    placement = ReadPlacement(value);
+                    break;
                 default:
                     throw new SheetDocumentException($"'{property.Name}' is not part of a version {version} cell.");
             }
         }
         if (address is null) throw new SheetDocumentException("A cell has no address.");
-        if (entry is null && format is null && alignment is null && font is null && fill is null && borders is null && locked is null) throw new SheetDocumentException($"The cell {address} holds nothing.");
-        return new SheetDocumentCell(address.Value, entry, format, alignment, font, fill, borders) { Locked = locked };
+        if (entry is null && format is null && alignment is null && font is null && fill is null && borders is null && locked is null && placement is null) throw new SheetDocumentException($"The cell {address} holds nothing.");
+        return new SheetDocumentCell(address.Value, entry, format, alignment, font, fill, borders) { Locked = locked, Placement = placement };
     }
 
     private static string AlignmentName(HorizontalAlignment alignment) => alignment switch
@@ -1776,6 +1888,9 @@ public sealed record SheetDocumentCell(CellAddress Address, Entry? Entry, Number
 {
     /// <summary>Locked as the cell records it itself; <see langword="null"/> when it takes its row's or column's (ADR-0650).</summary>
     public bool? Locked { get; init; }
+
+    /// <summary>The Text Placement the cell records itself; <see langword="null"/> when it takes its row's or column's (ADR-0873).</summary>
+    public TextPlacement? Placement { get; init; }
 }
 
 /// <summary>
@@ -1795,8 +1910,11 @@ public sealed record SheetDocumentAxisFormat(int First, int Last, NumberFormat? 
     /// <summary>Locked as recorded on them, or <see langword="null"/> (ADR-0650).</summary>
     public bool? Locked { get; init; }
 
+    /// <summary>The Text Placement recorded on them, or <see langword="null"/> (ADR-0873).</summary>
+    public TextPlacement? Placement { get; init; }
+
     /// <summary>The level each row (column) of the run records.</summary>
-    internal AxisFormat Level => new(NumberFormat, Alignment, Font, Fill, Borders, Locked);
+    internal AxisFormat Level => new(NumberFormat, Alignment, Font, Fill, Borders, Locked, Placement);
 }
 
 /// <summary>

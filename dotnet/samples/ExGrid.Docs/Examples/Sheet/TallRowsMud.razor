@@ -1,0 +1,41 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => SetHeight(48)">Make row 8 48 points tall</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => SetHeight(null)">Fit row 8 to its text</MudButton>
+    <MudText Typo="Typo.body2">@Recorded</MudText>
+</MudStack>
+
+@* The placement commands are the Home tab's Alignment group: a row of its own holds them beside the default one. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true" Chrome="MudSheetChrome.Default"
+             ViewportHeight="540" ViewportWidth="ViewportSize.Stretch">
+        <ToolbarContent>
+            <DefaultToolbarRow />
+            <ToolbarRow Label="Placement" KeyTip="P">
+                <AlignTopItem /><AlignMiddleItem /><AlignBottomItem />
+                <ToolbarSeparator />
+                <DecreaseIndentItem /><IncreaseIndentItem /><WrapTextItem />
+            </ToolbarRow>
+        </ToolbarContent>
+    </ExSheet>
+</MudExGridPaper>
+
+@code {
+    private ExSheet? _sheet;
+
+    private SheetDocument _document = DeskCommentary.Document();
+
+    // Only heights set by hand are recorded. The rows of wrapped text stand as tall as it, and nothing says so.
+    private string Recorded => $"Heights recorded: {string.Join(", ", _document.RowHeights.Runs.Select(Said))}.";
+
+    private static string Said(SheetRowHeightRun run) =>
+        run.First == run.Last ? $"row {run.First + 1}, {run.Height} pt" : $"rows {run.First + 1} to {run.Last + 1}, {run.Height} pt";
+
+    private void Changed(SheetDocument document) => _document = document;
+
+    private Task SetHeight(double? points) => _sheet!.DoAsync(SheetEdit.SetRowHeight(CellRange.Parse("8:8"), points));
+}

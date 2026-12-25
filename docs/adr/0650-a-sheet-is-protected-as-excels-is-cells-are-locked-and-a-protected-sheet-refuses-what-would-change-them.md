@@ -95,7 +95,8 @@ cells that take it writes fewer cells than the user selected and says nowhere wh
 A Cell Format set by any command (Format Cells, the Sheet Toolbar, a formatting key), a column's width,
 and rows or columns inserted or deleted are refused as `SheetProtected`, whatever cells they name. These
 are the boxes Excel's Protect Sheet leaves unticked by default, and the first version has no list of
-allowances (see "Not in it").
+allowances (see "Not in it"). *(2026-12-24: a row's height too, by [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md): the Row Headings offer no drag and no Row height… there. An automatic row still
+grows with the text an unlocked cell takes, since nothing is recorded; and a text typed with a line break is written without turning wrapping on.)*
 
 - **Locked cannot be changed while the Sheet is protected**, since it is part of the format. A Protected
   Sheet's Locked cells are the same cells from the moment it was protected until it is unprotected.

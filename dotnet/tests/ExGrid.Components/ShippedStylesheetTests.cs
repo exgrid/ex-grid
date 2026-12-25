@@ -33,9 +33,9 @@ public class ShippedStylesheetTests
     {
         // The Definition of Done states this verification as a grep, and this is that
         // grep: `vertical-align`, and the two `align-items` values that would push a
-        // label to the top or the bottom of its box. Centring is what a fixed row height
-        // leaves as the only sensible answer (ADR-0013), so an option to move it would be
-        // a knob that either does nothing or argues for unfixing the height.
+        // label to the top or the bottom of its box. Where a cell's text stands in a taller row
+        // is the core's arithmetic, written on the cell (ADR-0873): a rule beside it would move
+        // the text away from its editor.
         var forbidden = new Regex(@"vertical-align|align-items:\s*(start|end|flex-start|flex-end|baseline)",
             RegexOptions.IgnoreCase);
 
