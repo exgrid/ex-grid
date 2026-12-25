@@ -56,6 +56,44 @@
         <DocsExample Builtin="typeof(PriceIndicators)" Mud="typeof(PriceIndicatorsMud)" Files="@(["Examples/Chart/IndexIndicators.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Heikin-Ashi, Renko and Point and Figure">
+        <p>
+            Three other ways to draw the same price leave out part of what it did, so that a trend is easier to see. <code>PriceForm</code> makes them from your rows, and
+            hands back a <code>Series</code> to stand in the place of the one it is of and a <code>Note</code> that says how it was made.
+        </p>
+        <ul>
+            <li>
+                <b><code>PriceForm.HeikinAshi(series)</code></b> averages each candle with the ones before it. Its close is the mean of the day's four prices and its
+                open the middle of the body before, so <b>neither is a price that was traded</b>, and the Notes say that.
+            </li>
+            <li>
+                <b><code>PriceForm.Renko(series, box: 500)</code></b> draws a brick for each whole 500 the closes move, hollow for a rise and filled for a fall. A day that
+                moves less draws nothing, and a day that moves 1,500 draws three. A turn needs a close a whole brick past the last one's other end.
+            </li>
+            <li>
+                <b><code>PriceForm.PointAndFigure(series, box: 500, reversal: 3)</code></b> stacks an X for each 500 the highs reach and an O for each the lows fall to. A
+                new column begins only where the price turns by three boxes. <code>read: FigureReading.Close</code> reads the closes instead.
+            </li>
+        </ul>
+        <p>
+            Leave <code>box</code> out and one is chosen: a round number near a day's usual range, or a fortieth of the whole range where that is larger. The Notes say
+            which. <b>Name one where your data grows</b>, since another choice redraws every brick. Bricks stand on whole multiples of the box, counted exactly in the
+            decimals you hand in, so an edge is always a number on the axis.
+        </p>
+        <p>
+            Bricks and columns are no stretches of time, so they stand on a <a href="exchart/candles#calendar-time--or-packed-sessions">packed axis</a> and are refused on
+            any other. Each brick has a place of its own and is dated by the day that made it; a column is dated by the day it began. Point at one and the tooltip says the
+            whole day: "3 bricks up, 57,000 to 58,500". They have no volume, take no second price beside them, and <b>never merge</b>: where there are too many for the
+            plot, nothing is drawn and the Notes say so. An X or an O too small to read is drawn as a bar, hollow or filled.
+        </p>
+        <p>
+            In TypeScript the same is <code>priceFormOf(series, { kind: 'renko', box: 500 })</code>, and in a <a href="exchart/spec#other-forms-of-a-price">Chart Spec</a>
+            a series names its <code>form</code>. A series already made of bricks by your own rule may be handed in too, with
+            <code>InBoxes = new PriceBoxes(500, BoxShape.Bricks)</code> on a Price Range whose rows run from one edge to the other.
+        </p>
+        <DocsExample Builtin="typeof(PriceForms)" Mud="typeof(PriceFormsMud)" Files="@(["Examples/Chart/IndexForms.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Merged to fit, and narrowed back">
         <p>
             A hollow body needs about three device pixels to be told from a filled one. Past that, consecutive

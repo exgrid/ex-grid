@@ -81,7 +81,9 @@ Handle, which lives for one conversation. What changed (Q4 of that grilling):
 - `draw_chart` stays, as a Board of one view. Everything else above stands.
 
 *(2026-12-25: a series may ask for indicators by name, `"indicators": [{ "kind": "rsi" }]`, which the reader computes and names,
-[ADR-0940](0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md). A period is a rule and no figure of the data.)*
+[ADR-0940](0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md). A period is a rule and no figure of the data.
+In the same way it may ask for its prices as averaged candles, bricks or columns, `"form": { "kind": "renko" }`,
+[ADR-0943](0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md).)*
 
 ## Consequences
 

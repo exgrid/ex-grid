@@ -1,0 +1,30 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<p>
+    @foreach (var name in IndexForms.Names)
+    {
+        <button type="button" aria-pressed="@(name == _name ? "true" : "false")" style="@(name == _name ? "font-weight: 600" : null)"
+                @onclick="() => Show(name, _box)">@name</button>
+    }
+    <label>
+        Box
+        <select disabled="@(!IndexForms.TakesABox(_name))" @bind="_box" @bind:after="() => Show(_name, _box)">
+            @foreach (var box in IndexForms.Boxes)
+            {
+                <option value="@box">@(box is { } size ? $"{size:#,##0}" : "Chosen from the data")</option>
+            }
+        </select>
+    </label>
+</p>
+<ExChart Definition="_definition" Title="Equity index" Width="720" Height="380" Range="_range" OnRangeChanged="r => _range = r" />
+
+@code {
+    private string _name = "Renko";
+    private decimal? _box = 500;
+    private ChartDefinition _definition = IndexForms.Chart("Renko", 500);
+    private ChartRange? _range;
+
+    private void Show(string name, decimal? box) => (_name, _box, _definition, _range) = (name, box, IndexForms.Chart(name, box), IndexForms.Range(name));
+}

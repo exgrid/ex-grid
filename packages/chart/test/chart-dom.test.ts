@@ -47,6 +47,8 @@ function q(root: ParentNode, selector: string, kind: abstract new () => Element 
 
 // A width of one a letter.
 const letters = (text: string): number => text.length;
+// How many subpaths what a selector finds draws: a brick is one, an X two strokes and an O one ring.
+const pathsUnder = (from: ParentNode, selector: string): number => [...from.querySelectorAll(`${selector}[d]`)].reduce((sum, p) => sum + String(p.getAttribute('d')).split('M').length - 1, 0);
 const points = (ys: readonly number[]): ChartPoint[] => ys.map((y, x) => ({ x, y }));
 
 function definition(options: Partial<ChartDefinitionOptions> = {}): ChartDefinition {
@@ -1983,6 +1985,25 @@ describe('createChart', () => {
         expect(root.querySelectorAll('.ex-chart-falling').length).toBeGreaterThan(0);
         expect(root.querySelectorAll('.ex-chart-unchanged').length).toBeGreaterThan(0);
         expect(root.querySelectorAll('g.ex-chart-axes')).toHaveLength(2);
+    });
+
+    it('ADR-0943: a run of bricks is hollow or filled, a column a path of X or of O, a chosen run is marked whole, and no calendar switch is offered', () => {
+        const monday = dayNumber(2026, 1, 5);
+        const inBoxes = (as: 'bricks' | 'columns'): ChartDefinition => new ChartDefinition({
+            axis: { values: 'dates', packed: true },
+            series: [{ id: 'p', name: 'Price', kind: 'priceRange', inBoxes: { size: 1, as }, bars: [
+                { x: monday, open: 1, high: 4, low: 1, close: 4 },
+                { x: monday + 3, open: 3, high: 3, low: 1, close: 1 },
+            ] }],
+        });
+        const { root, chart } = mount({ definition: inBoxes('bricks'), selected: [{ seriesId: 'p', position: monday }] });
+        expect([pathsUnder(root, '.ex-chart-series .ex-chart-rising'), pathsUnder(root, '.ex-chart-series .ex-chart-falling')]).toEqual([3 + 3, 2]);
+        expect([pathsUnder(q(root, '.ex-chart-selected', SVGElement), '.ex-chart-rising'), q(root, '.ex-chart-selected', SVGElement).querySelector('.ex-chart-falling')]).toEqual([3, null]);
+        click(q(root, '.ex-chart-filters-toggle'));
+        expect(root.querySelector('.ex-chart-filters select')).toBeNull();
+        chart.update({ definition: inBoxes('columns'), selected: [] });
+        expect([pathsUnder(root, '.ex-chart-columns-rise'), pathsUnder(root, '.ex-chart-columns-fall')]).toEqual([4 * 2, 3]);
+        expect(root.querySelector('.ex-chart-candles')).toBeNull();
     });
 
     it('ADR-0253: the scene\'s Notes are said under the chart', () => {

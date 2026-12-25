@@ -457,12 +457,22 @@ public static class ChartReadings
         var span = c.Rows > 1 || period != CandlePeriod.Row ? $"{axis.Write(c.From)} – {axis.Write(c.To)}, {c.Rows} rows" : null;
         if (panel.VolumeOf is not null)
             return Make(Volume() ?? "(no value)", span, c.Volume is { } v0 ? Y(v0) : null);
+        if (s.InBoxes is { } boxes && c.Open is { } start)
+            return Make(RunText(boxes, start, c.Close, W), null, Y(c.Close));
         var values = c.Open is { } o ? $"O {W(o)} H {W(c.High)} L {W(c.Low)} C {W(c.Close)}" : $"H {W(c.High)} L {W(c.Low)} C {W(c.Close)}";
         // The change from the last close before this candle, shown or not.
         var hasOpen = PriceRanges.HasOpen(s);
         var previous = s.Bars.Where(b => b.X < c.From && PriceRanges.Whole(b, hasOpen)).Select(b => (double?)b.Close!.Value.ToDouble()).LastOrDefault();
         var change = previous is not { } p0 ? "Chg —" : $"Chg {(c.Close - p0 >= 0 ? "+" : "")}{W(c.Close - p0)}{PriceRanges.Percent(c.Close - p0, p0)}";
         return Make(values, Join(Join(span, c.Unchanged ? "unchanged" : null), Join(change, Volume())), Y(c.Close));
+    }
+
+    // A run of boxes (ADR-0943): how many, which way, and from where to where.
+    private static string RunText(PriceBoxes boxes, double open, double close, Func<double, string> w)
+    {
+        var (count, rising) = (Boxes.In(boxes.Size, open, close), close > open);
+        var what = boxes.As == BoxShape.Bricks ? $"{Grouped(count)} {(count == 1 ? "brick" : "bricks")} {(rising ? "up" : "down")}" : $"{Grouped(count + 1)} {(rising ? "X up" : "O down")}";
+        return $"{what}, {w(open)} to {w(close)}";
     }
 
     private static string? Bounds(ChartSeries s, double x)

@@ -168,6 +168,17 @@ the higher; where its two ends have names, one quantity at two moments or as pla
 ([ADR-0908](./docs/adr/0908-a-span-lies-between-two-values-and-is-two-marks-where-its-ends-have-names.md)).
 _Avoid_: range bar or dumbbell in the API (a kind is the data's, not the drawing's), Interval (that is drawn about a value and says how sure it is), floating bar
 
+**Price Form**:
+Another way to draw the same price that leaves out part of what each day did: averaged candles (Heikin-Ashi), bricks (Renko), or columns of X and
+O (Point and Figure). A helper makes it, or a Chart Spec asks for it by name, and its name and Note say how
+([ADR-0943](./docs/adr/0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md)).
+_Avoid_: chart type, transformation, smoothed candles
+
+**Box**:
+The set size a price must move for Renko to add a brick, or Point and Figure an X or an O. A row in boxes is a **run**: one or more of them, all
+one way ([ADR-0943](./docs/adr/0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md)).
+_Avoid_: brick size, tick (the smallest move a market quotes, and an axis' own), block. A Box Plot's box is another thing
+
 **Packed axis**:
 A Dates axis the Consumer declares to give each row of a Price Range one evenly spaced slot, skipping
 the days nobody traded; its title says so. The default is calendar time

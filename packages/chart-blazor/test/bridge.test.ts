@@ -6,7 +6,7 @@
 // once the component has let go.
 import { afterEach, describe, expect, it } from 'vitest';
 import { attachChart, attachSurface, type DotNetHandle, type WireChart, type WireChartOptions } from '../src/blazor-chart';
-import { interpolateNaturalCubicSpline } from '@ex-grid/chart';
+import { datePosition, interpolateNaturalCubicSpline } from '@ex-grid/chart';
 import { ScriptFunctionError, type ScriptCalls, type WireScript } from '../src/scripts';
 import {
     HeldTexts, readDefinition, readSurface, readUpdates, scriptsOf, wireNumber, type WireDefinition, type WireSeries, type WireSurfaceGrid, type WireUpdate, type WireUpdates,
@@ -26,7 +26,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, distribution: null, spans: null, ends: null, target: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
+        edges: [], bars: null, distribution: null, spans: null, ends: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
@@ -153,6 +153,14 @@ describe('a definition .NET wrote', () => {
         expect([3, -2, 4].map(v => read?.format?.(v))).toEqual(['3.00', '-2.00', '4']);
         expect(readDefinition(definition(series({ kind: 'span', x: [], y: [], names: null, rows: null, spans: [[0, 1, 2]] }))).series[0]?.ends).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.spans).toBeUndefined();
+    });
+
+    it('ADR-0943: a Price Range in boxes crosses with the size of one and what they are drawn as, and any other with none', () => {
+        const day = datePosition('2026-10-01');
+        const wire = definition(series({ kind: 'priceRange', x: [], y: [], names: null, rows: null, bars: [[day, 1.2, 1.5, 1.2, 1.5, null]], inBoxes: { size: 0.1, as: 'columns' } }));
+        const [read] = readDefinition({ ...wire, axis: { ...wire.axis, values: 'dates', packed: true } }).series;
+        expect(read?.inBoxes).toEqual({ size: 0.1, as: 'columns' });
+        expect(readDefinition(definition()).series[0]?.inBoxes).toBeUndefined();
     });
 
     it('ADR-0909: what a bar is read against crosses as its name and a value a position, one it has not as none, and any other series with none', () => {

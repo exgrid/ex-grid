@@ -23,6 +23,7 @@ import {
 import { isPeriod, periodStart } from '../src/periods';
 import { candlePeriods, candlesOf } from '../src/price-ranges';
 import { indicatorOf, indicatorRecipes, type IndicatorRule } from '../src/indicators';
+import { priceFormKinds, priceFormOf, type PriceFormKind, type PriceFormRule } from '../src/price-forms';
 import { cumulativeOf, rankingOf } from '../src/ranking';
 import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from '../src/reading';
 import { cellAt } from '../src/heat-map';
@@ -65,7 +66,7 @@ export interface ChartFile {
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
     'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
-    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution', 'periodStart', 'indicator',
+    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution', 'periodStart', 'indicator', 'priceForm',
 ] as const;
 
 // What a scene is laid out with, which the tooltip and the summary read their scene by.
@@ -429,6 +430,11 @@ export class ChartCase {
                 const { of, ...rule } = allow(args, 'indicator', ['of', 'kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts']);
                 return indicatorOf(this.#series(of), indicatorRule(rule));
             }
+            case 'priceForm': {
+                // Another form a Consumer asks for of one of its prices (ADR-0943).
+                const { of, kind, box, ...rule } = allow(args, 'priceForm', ['of', 'kind', 'box', 'reversal', 'read']);
+                return priceFormOf(this.#series(of), priceFormRule(oneOf(kind, priceFormKinds, 'kind'), { ...rule, ...(box === undefined ? {} : { box: number(box) }) }));
+            }
             case 'cumulative': {
                 // How much of the whole is reached along a Consumer's points (ADR-0904).
                 const a = allow(args, 'cumulative', ['points']);
@@ -660,7 +666,7 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share',
+            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share',
         ]);
         const id = string(e['id'], 'a series\' id');
         const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span'], 'SeriesKind'));
@@ -715,6 +721,10 @@ export class ChartCase {
                 };
             })),
             ...optionalPart('mergeTo', optional(e, 'mergeTo', v => oneOf(v, candlePeriods, 'CandlePeriod'))),
+            ...optionalPart('inBoxes', optional(e, 'inBoxes', v => {
+                const boxes = allow(v, 'inBoxes', ['size', 'as']);
+                return { size: number(boxes['size']), as: oneOf(boxes['as'], ['bricks', 'columns'] as const, 'as') };
+            })),
             ...optionalPart('interval', optional(e, 'interval', interval)),
             ...optionalPart('xInterval', optional(e, 'xInterval', interval)),
             ...optionalPart('thinned', optional(e, 'thinned', summaries)),
@@ -951,6 +961,11 @@ function indicatorRule({ kind, ...numbers }: JsonObject): IndicatorRule {
     const rule: object = { kind: oneOf(kind, [...indicatorRecipes.keys()], 'kind'), ...numbers };
     return rule as IndicatorRule;
 }
+
+const priceFormRule = (kind: PriceFormKind, said: object): PriceFormRule => {
+    const rule: object = { kind, ...said };
+    return rule as PriceFormRule;
+};
 
 /** What a refusal is named in the cases. */
 function refusal(error: Error): string {

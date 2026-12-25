@@ -1205,7 +1205,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         },
         "packed": {
           "type": "boolean",
-          "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped."
+          "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped. A form of bricks or columns packs it by itself."
         },
         "down": {
           "type": "boolean",
@@ -1342,6 +1342,30 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                 "description": "When a volumeWeightedPrice begins again: each day where left out, for rows within the day; never for rows of whole days."
               }
             }
+          }
+        },
+        "form": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "description": "On a priceRange or a level of prices over dates, another form the chart draws it in, made of its rows and explained in its notes: ask for one here, never make it yourself. Bricks and columns stand on a packed axis, one such series a chart, without indicators.",
+          "properties": {
+            "kind": {
+              "enum": ["heikinAshi", "renko", "pointAndFigure"],
+              "description": "heikinAshi: candles averaged with those before, to show a trend, of a priceRange with opens. renko: a brick for each whole box the closes move. pointAndFigure: columns of X for rises and O for falls."
+            },
+            "box": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How much of the price a brick, an X or an O is; left out, a round number chosen from the data, which the answer says."
+            },
+            "reversal": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 20,
+              "description": "How many boxes turn a pointAndFigure into a new column, 3 where left out."
+            },
+            "read": { "enum": ["highLow", "close"], "description": "What a pointAndFigure reads; a priceRange's highs and lows where left out." }
           }
         },
         "noRow": {

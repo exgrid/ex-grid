@@ -39,6 +39,7 @@ function pieceMarkup(definition: ChartDefinition, scene: ChartScene, panel: Pane
             boxes: piece.boxes.filter(b => chosen.has(b.point)),
             spans: piece.spans.filter(b => chosen.has(b.point)),
             candles: piece.candles.filter(c => held(c.from, c.to)),
+            bricks: piece.bricks.filter(b => held(b.position, b.position)),
             volumes: piece.volumes.filter(v => held(v.from, v.to)),
             // An Interval stands on the middle of its bar, which would else be drawn over the half of it inside.
             whiskers: piece.whiskers.filter(w => bars.some(b => Math.abs(b.x - w.x) < b.halfWidth)),
@@ -72,7 +73,7 @@ function pieceMarkup(definition: ChartDefinition, scene: ChartScene, panel: Pane
 
 // A series' piece with nothing of its own drawn.
 const bare = (piece: SeriesPiece): SeriesPiece => ({
-    ...piece, lines: [], forecastLines: [], markers: [], extrapolated: [], candles: [], volumes: [], whiskers: [], bands: [], edges: [], bars: [], targets: [], boxes: [], spans: [], joins: [], areas: [],
+    ...piece, lines: [], forecastLines: [], markers: [], extrapolated: [], candles: [], bricks: [], volumes: [], whiskers: [], bands: [], edges: [], bars: [], targets: [], boxes: [], spans: [], joins: [], areas: [],
 });
 
 /** Whether any of `positions` is from one to another. */

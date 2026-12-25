@@ -46,6 +46,10 @@ const names = (count: number): ChartDefinition => new ChartDefinition({
     series: [{ id: 'p', name: 'P&L', kind: 'amount', points: upTo(count).map(x => ({ x, y: x + 1 })) }],
 });
 
+// A run of boxes that began `day` days after a Monday (ADR-0943).
+const run = (day: number, open: number, close: number): { x: number; open: number; high: number; low: number; close: number } =>
+    ({ x: datePosition('2026-01-05') + day, open, high: Math.max(open, close), low: Math.min(open, close), close });
+
 const hit = (root: HTMLElement): HTMLElement => found(root, '.ex-chart-navigator-hit');
 const frame = (root: HTMLElement): HTMLElement => found(root, '.ex-chart-navigator-frame');
 const handle = (root: HTMLElement, end: 'from' | 'to'): HTMLElement => found(root, `.ex-chart-navigator-${end}`);
@@ -137,6 +141,16 @@ describe('the strip (ADR-0934)', () => {
         expect(scatter.querySelectorAll('.ex-chart-navigator .ex-chart-markers')).toHaveLength(2);
         expect([...scatter.querySelectorAll('.ex-chart-navigator .ex-chart-markers')].map(m => m.getAttribute('d'))).toEqual(['', '']);
         expect(found(scatter, '.ex-chart-navigator').querySelector('.ex-chart-navigator-dots')?.getAttribute('d')?.match(/h0/g)).toHaveLength(9);
+    });
+
+    it('ADR-0943: draws a column of X or O as a bar in the strip, hollow or filled, where the plot draws its marks', () => {
+        const { root } = mount(new ChartDefinition({
+            axis: { values: 'dates', packed: true, navigator: true },
+            series: [{ id: 'p', name: 'Price', kind: 'priceRange', bars: [run(0, 10, 14), run(3, 13, 10), run(9, 11, 16)], inBoxes: { size: 1, as: 'columns' } }],
+        }));
+        const pieces = (from: string, look: string): number => [...found(root, from).querySelectorAll(`${look}[d]`)].reduce((sum, p) => sum + String(p.getAttribute('d')).split('M').length - 1, 0);
+        expect([pieces('.ex-chart-stage', '.ex-chart-columns-rise') > 0, pieces('.ex-chart-navigator', '.ex-chart-columns')]).toEqual([true, 0]);
+        expect([pieces('.ex-chart-navigator', '.ex-chart-rising'), pieces('.ex-chart-navigator', '.ex-chart-falling')]).toEqual([2, 1]);
     });
 
     it('ADR-0934: says its words in the page\'s language', () => {

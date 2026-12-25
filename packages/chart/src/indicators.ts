@@ -462,8 +462,8 @@ function longest(values: Column): number {
     return most;
 }
 
-// The code a price of the indicator is written with where its series says none: as many decimals as the series' values show, and two at least.
-function placesCode(of: ChartSeries): string {
+/** The code a price computed from a series is written with where the series says none: as many decimals as its values show, and two at least. */
+export function placesCode(of: ChartSeries): string {
     const values = of.kind === 'priceRange' ? of.bars.flatMap(b => [b.high, b.low, b.close]) : of.points.map(p => p.y);
     let places = 2;
     for (const value of values) {

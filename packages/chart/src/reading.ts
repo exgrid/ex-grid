@@ -9,10 +9,11 @@ import { eventPosition, eventTextWidth } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
 import { grouped } from './invariant-text';
 import { resolveMetrics, type ChartMetrics, type ChartMetricsResolved } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartSpan, ChartValue, DistributionBox, ForecastPart, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartSpan, ChartValue, DistributionBox, ForecastPart, PriceBoxes, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { pointName } from './point-labels';
+import { boxesIn } from './price-boxes';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { pointedSlices } from './round';
@@ -548,6 +549,9 @@ function candle(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, scene: Ch
         return s.bars.some(b => b.x === x) ? make(null, '(no value)', null) : make(null, 'no candle here', null);
     }
     const w = (v: number): string => writeValue(s, v);
+    if (s.inBoxes !== undefined && c.open !== null) {
+        return make(runText(s.inBoxes, c.open, c.close, w), null, y(c.close));
+    }
     const volume = c.volume === null ? null : `Vol ${w(c.volume)}`;
     const span = c.rows > 1 || period !== 'row' ? `${writePosition(axis, c.from)} – ${writePosition(axis, c.to)}, ${String(c.rows)} rows` : null;
     if (panel.volumeOf !== null) {
@@ -560,6 +564,13 @@ function candle(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, scene: Ch
     const last = before[before.length - 1];
     const change = last === undefined || last.close === null ? 'Chg —' : changeFrom(c.close, toNumber(last.close), w);
     return make(values, join(join(span, c.unchanged ? 'unchanged' : null), join(change, volume)), y(c.close));
+}
+
+// A run of boxes (ADR-0943): how many, which way, and from where to where.
+function runText({ size, as }: PriceBoxes, open: number, close: number, w: (v: number) => string): string {
+    const [count, rising] = [boxesIn(size, open, close), close > open];
+    const what = as === 'bricks' ? `${grouped(count)} ${count === 1 ? 'brick' : 'bricks'} ${rising ? 'up' : 'down'}` : `${grouped(count + 1)} ${rising ? 'X up' : 'O down'}`;
+    return `${what}, ${w(open)} to ${w(close)}`;
 }
 
 function changeFrom(close: number, previous: number, w: (v: number) => string): string {

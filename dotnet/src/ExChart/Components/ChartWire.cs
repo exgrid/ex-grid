@@ -541,6 +541,18 @@ internal static class ChartWire
             w.WriteString("mergeTo", Camel(mergeTo));
         else
             w.WriteNull("mergeTo");
+        if (s.InBoxes is { } boxes)
+        {
+            w.WriteStartObject("inBoxes");
+            w.WritePropertyName("size");
+            WriteValue(w, boxes.Size);
+            w.WriteString("as", Camel(boxes.As));
+            w.WriteEndObject();
+        }
+        else
+        {
+            w.WriteNull("inBoxes");
+        }
         WriteTarget(w, s.Target);
         WriteInterval(w, "interval", s.Interval);
         WriteInterval(w, "xInterval", s.XInterval);

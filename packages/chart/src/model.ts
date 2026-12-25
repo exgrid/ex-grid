@@ -180,6 +180,14 @@ export interface PriceBar {
     readonly volume?: ChartValue | null;
 }
 
+/** The boxes a Price Range is drawn in (ADR-0943): each of its rows is a run of them, all one way. */
+export interface PriceBoxes {
+    /** How much of the price one box is; above zero. */
+    readonly size: ChartValue;
+    /** `bricks`, each past the corner of the last (Renko), or `columns` of X for a rise and O for a fall (Point and Figure). */
+    readonly as: 'bricks' | 'columns';
+}
+
 /** One box of a Distribution (ADR-0907): the many values of a position in five figures, each no smaller than the one before it. One that lacks a figure is not drawn. */
 export interface DistributionBox {
     /** The position: a label's index, a number or a day number. */
@@ -512,6 +520,8 @@ export interface ChartSeriesOptions {
     readonly bars?: readonly PriceBar[];
     /** A Price Range's period fixed by the Consumer (ADR-0302). */
     readonly mergeTo?: CandlePeriod;
+    /** The boxes a Price Range is drawn in, each of its rows a run of them from its open to its close (ADR-0943); it stands on a packed axis. Candles by default. */
+    readonly inBoxes?: PriceBoxes;
     /** A Distribution's boxes and what they say (ADR-0907); its points are then each box's median, or a gap. */
     readonly distribution?: Distribution;
     /** A Span series' two values at each position (ADR-0908), one a position, in any order; its points are then where each ends, or a gap. */
@@ -601,6 +611,8 @@ export interface ChartSeries {
     readonly bars: readonly PriceBar[];
     /** A Price Range's fixed period, if any. */
     readonly mergeTo?: CandlePeriod;
+    /** The boxes a Price Range is drawn in, if it is (ADR-0943). */
+    readonly inBoxes?: PriceBoxes;
     /** A Distribution's boxes and what they say, if it is one (ADR-0907). */
     readonly distribution?: Distribution;
     /** A Span series' two values at each position, if it is one (ADR-0908). */

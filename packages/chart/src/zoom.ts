@@ -6,8 +6,9 @@ import { atMilliseconds, millisecondsOf } from './day-numbers';
 import type { ChartDefinition } from './definition';
 import type { ChartView } from './metrics';
 import type { ChartAxis } from './model';
-import { elementAt } from './must';
+import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
+import { placesTaken, Slots } from './price-boxes';
 import { axisOf, type ChartScene, type VerticalAxis } from './scene';
 
 /** A stretch of an axis: a window, in the terms the axis is drawn evenly in, or a range, in its own values. */
@@ -325,7 +326,11 @@ function alongOf({ series }: ChartDefinition, axis: ChartAxis, whole: ChartScene
     if (axis.effectiveScale === 'categories') {
         // Every name there is, a value under it or not.
         const names = axis.values === 'labels' ? axis.labels.map((_, i) => i) : axis.named.map(([x]) => x).toSorted(byNumber);
-        return cells(names.map((x, i) => ({ values: { from: x, to: x }, room: { from: i, to: i + 1 } })));
+        const slots = new Slots(names, axis.packed ? placesTaken(series) : () => 1);
+        return cells(names.map(x => {
+            const [from, to] = defined(slots.roomOf(x), `the place of ${String(x)}`);
+            return { values: { from: x, to: x }, room: { from, to } };
+        }));
     }
     const { binWidth } = axis;
     if (binWidth !== undefined) {

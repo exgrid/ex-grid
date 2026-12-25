@@ -23,6 +23,9 @@ maximum per pixel would keep the wicks but lose the open and the close.
   period, 1 minute to 1 year). A fixed period that does not fit is never squashed into slivers: the
   plot draws nothing for the series and says `Index: 2,450 rows do not fit; narrow the range.`
 
+*Amended 2026-12-25:* bricks and columns ([ADR-0943](0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md))
+never merge, since a brick of two sizes is no brick. Past three device pixels each, none is drawn and the Notes say what to do.
+
 ## Rejected
 
 - **Merging every n bars per pixel**: an "eleven-day bar" no market quotes and no reader can name.

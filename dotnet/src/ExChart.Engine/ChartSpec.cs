@@ -196,7 +196,8 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "noRow", "whiskers", "from", "to", "ends", "target"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "noRow", "whiskers", "from", "to", "ends", "target"];
+    internal static readonly string[] FormKeys = ["kind", "box", "reversal", "read"];
     internal static readonly string[] IndicatorKeys = ["kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts"];
     internal static readonly string[] TargetKeys = ["name", "column", "data", "x", "values"];
     internal static readonly string[] TargetValueKeys = ["at", "value"];
@@ -503,7 +504,7 @@ public static class ChartSpec
                 "values": { "enum": ["dates", "numbers", "labels"], "description": "What the positions across are; a date may have its time of day." },
                 "title": { "type": "string" },
                 "scale": { "enum": ["proportional", "categories", "logarithmic"], "description": "How positions are placed; by default labels are categories and the rest proportional." },
-                "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped." },
+                "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped. A form of bricks or columns packs it by itself." },
                 "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change, level, distribution and span series." },
                 "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers." },
                 "groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"." },
@@ -558,6 +559,18 @@ public static class ChartSpec
                       "smoothed": { "type": "integer", "minimum": 1, "description": "Over how many rows a stochastic is averaged, 3 where left out; 1 for a fast one." },
                       "restarts": { "enum": ["daily", "never"], "description": "When a volumeWeightedPrice begins again: each day where left out, for rows within the day; never for rows of whole days." }
                     }
+                  }
+                },
+                "form": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind"],
+                  "description": "On a priceRange or a level of prices over dates, another form the chart draws it in, made of its rows and explained in its notes: ask for one here, never make it yourself. Bricks and columns stand on a packed axis, one such series a chart, without indicators.",
+                  "properties": {
+                    "kind": { "enum": ["heikinAshi", "renko", "pointAndFigure"], "description": "heikinAshi: candles averaged with those before, to show a trend, of a priceRange with opens. renko: a brick for each whole box the closes move. pointAndFigure: columns of X for rises and O for falls." },
+                    "box": { "type": "number", "exclusiveMinimum": 0, "description": "How much of the price a brick, an X or an O is; left out, a round number chosen from the data, which the answer says." },
+                    "reversal": { "type": "integer", "minimum": 2, "maximum": 20, "description": "How many boxes turn a pointAndFigure into a new column, 3 where left out." },
+                    "read": { "enum": ["highLow", "close"], "description": "What a pointAndFigure reads; a priceRange's highs and lows where left out." }
                   }
                 },
                 "noRow": { "enum": ["zero"], "description": "\"zero\" where a part of a stack or of a split that has no row at a position had nothing there, as trades or positions held do: otherwise it is missing, and its stack has no total. Never where a value may be unknown." },
@@ -809,7 +822,13 @@ public static class ChartSpec
     {
         // What it asks to have computed along it (ADR-0940).
         public IReadOnlyList<IndicatorAsked> Indicators { get; init; } = [];
+
+        // The form its price is drawn in where it is not its own rows' (ADR-0943).
+        public FormAsked? Form { get; init; }
     }
+
+    // Another form a series asks for of its price, and where the spec does.
+    private sealed record FormAsked(string Path, PriceForm.Rule Rule);
 
     // An indicator a series asks for, where the spec does, and the numbers it says.
     private sealed record IndicatorAsked(string Path, string Kind, IReadOnlyDictionary<string, double> Numbers, bool NeverRestarts);
@@ -943,7 +962,8 @@ public static class ChartSpec
                 Scale = scale,
                 Labels = _labels.Labels,
                 Groups = _groupColumns.Count == 0 ? [] : _labels.Groups,
-                Packed = Bool(axisElement, "packed", "axis") ?? false,
+                // Bricks and columns are no stretches of time, and stand on no other axis (ADR-0943).
+                Packed = Bool(axisElement, "packed", "axis") ?? read.Exists(s => s.Form is { Rule.Kind: not "heikinAshi" }),
                 Down = down,
                 BinWidth = bins?.Width,
                 Opens = _opened.Count < _drill.Count ? [.. _labels.Labels.Select((_, i) => i)] : [],
@@ -1129,6 +1149,7 @@ public static class ChartSpec
             ("stack", "colours do not add up to one"),
             ("cumulative", "its line would need a height"),
             ("indicators", "their lines would need a height"),
+            ("form", "a cell draws no candle and no brick"),
             ("interval", "a colour shows one value and no bounds around it"),
             ("target", "a colour has no height to read one against"),
             ("forecast", "a colour does not tell an expected value from an actual one"),
@@ -2038,6 +2059,45 @@ public static class ChartSpec
             return asked;
         }
 
+        // The form a series asks for its price in, with the numbers its kind reads (ADR-0943).
+        private static FormAsked? AskedForm(JsonElement s, string path, SeriesKind kind, string kindText, AxisValues values)
+        {
+            if (!s.TryGetProperty("form", out var e)) return null;
+            var at = $"{path}.form";
+            if (e.ValueKind != JsonValueKind.Object)
+                throw Refuse(at, $"{at} is a JSON object: the form the price is drawn in, such as {{\"kind\": \"renko\", \"box\": 500}}.");
+            Known(e, at, FormKeys);
+            var form = Choice(e, "kind", at, PriceForm.Kinds.ToDictionary(k => k), "the form the price is drawn in");
+            if (kind is not (SeriesKind.PriceRange or SeriesKind.Level))
+                throw Refuse(at, $"{at} is another form of a price, which a priceRange or a level holds, and kind \"{kindText}\" is none.");
+            if (values != AxisValues.Dates)
+                throw Refuse(at, $"{at} is of a price over time, and axis.values is \"{(values == AxisValues.Labels ? "labels" : "numbers")}\": it stands on dates.");
+            string[] reads = form == "heikinAshi" ? [] : form == "renko" ? ["box"] : ["box", "reversal", "read"];
+            var rule = new PriceForm.Rule(form);
+            foreach (var key in e.EnumerateObject().Select(p => p.Name).Where(n => n != "kind"))
+            {
+                if (!reads.Contains(key))
+                    throw Refuse($"{at}.{key}", $"{at}.{key} is not read by kind \"{form}\", which takes {(reads.Length == 0 ? "its kind alone" : string.Join(", ", reads))}.");
+                if (key == "read")
+                {
+                    rule = rule with { Read = Choice(e, key, at, new Dictionary<string, FigureReading> { ["highLow"] = FigureReading.HighLow, ["close"] = FigureReading.Close }, "what the columns are read from") };
+                    continue;
+                }
+                var value = e.GetProperty(key);
+                if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number) || !double.IsFinite(number))
+                    throw Refuse($"{at}.{key}", $"{at}.{key} is a number, such as {(key == "box" ? "500" : "3")}.");
+                rule = key == "box" ? rule with { Box = number } : rule with { Reversal = number };
+            }
+            if (form != "heikinAshi" && s.TryGetProperty("indicators", out _))
+                throw Refuse($"{path}.indicators", $"{path}.indicators have a value for each row, and {(form == "renko" ? "bricks" : "columns of X and O")} have no place for each: draw them beside the price's own rows, in a chart without form.");
+            return new(at, rule);
+        }
+
+        // The form a series asks for, made of its rows; a line of the shares it reaches has none.
+        private static PriceForm? FormOf(PlacedSeries p) =>
+            p.Own.Form is not { } asked || p.Path.EndsWith(".cumulative", StringComparison.Ordinal) ? null
+                : PriceForm.TryOf(p.Series, asked.Rule, out var refusal) ?? throw Refuse(asked.Path, $"{asked.Path}: {refusal}");
+
         // Every series, and after each the indicators it asks for (ADR-0940), with the lines their panels are read against. How each was computed is said once.
         private (List<PlacedSeries> Placed, List<ReferenceLine> Lines, Dictionary<string, double> PanelHeights) Indicated(List<PlacedSeries> placed)
         {
@@ -2053,17 +2113,23 @@ public static class ChartSpec
                         throw Refuse(a.Path, $"{a.Path} is {before} again, {indicator.Name}: each is asked for once.");
                     own.Add((a.Path, indicator));
                 }
-                return (Of: p, Indicators: own);
+                return (Of: p, Form: FormOf(p), Indicators: own);
             });
             // Where two series ask for one of the same name, each says whose it is.
             var all = made.SelectMany(m => m.Indicators.Select(i => (Of: m.Of.Series, i.Made))).ToList();
+            foreach (var (of, form, own) in made)
+            {
+                if (form is null) continue;
+                Remark(form.Note);
+                if (own.Count > 0) Remark($"What is computed along {of.Series.Name} is of its own prices, not of the averaged candles.");
+            }
             bool Shared(string name) => all.Count(i => i.Made.Name == name) > 1;
             foreach (var (of, own) in all)
                 Remark(all.Exists(i => i.Made.Name == own.Name && i.Made.Note != own.Note) ? $"{of.Name} · {own.Note}" : own.Note);
             return ([.. made.SelectMany(m => m.Indicators.SelectMany(i => i.Made.Series.Select(s => m.Of with
                 {
                     Path = i.Path, Sum = null, Counted = null, Series = Shared(i.Made.Name) ? s with { Name = $"{m.Of.Series.Name} · {s.Name}" } : s,
-                })).Prepend(m.Of))],
+                })).Prepend(m.Form is { } form ? m.Of with { Series = form.Series with { Id = m.Of.Series.Id } } : m.Of))],
                 [.. all.SelectMany(i => i.Made.ReferenceLines).DistinctBy(l => (l.Panel, l.Name))],
                 all.SelectMany(i => i.Made.PanelHeights).DistinctBy(p => p.Key).ToDictionary());
         }
@@ -2649,6 +2715,7 @@ public static class ChartSpec
             if (cumulative is not null)
                 CheckCumulative(cumulative, $"{path}.cumulative", kind, kindText, share);
             var indicators = IndicatorsAsked(s, path);
+            var form = AskedForm(s, path, kind, kindText, values);
             var noRow = s.TryGetProperty("noRow", out _) && Choice(s, "noRow", path, new Dictionary<string, bool> { ["zero"] = true }, "what having no row means");
             if (noRow)
                 CheckNoRow($"{path}.noRow", kind, kindText, stack is not null || split is not null, result.Interval is not null);
@@ -2682,6 +2749,9 @@ public static class ChartSpec
                 throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and a span without ends draws none.");
             if (line is not null && (kind is SeriesKind.PriceRange or SeriesKind.Distribution || (kind == SeriesKind.Observation && !s.TryGetProperty("edges", out _))))
                 throw Refuse($"{path}.line", $"{path}.line is a line's pattern, and {(kind == SeriesKind.Observation ? "an observation without edges" : $"a {kindText}")} draws none.");
+            foreach (var look in form is null ? [] : new[] { "line", "marker", "step" })
+                if (s.TryGetProperty(look, out _))
+                    throw Refuse($"{path}.{look}", $"{path}.{look} is how a line is drawn, and a price in another form draws none.");
             var marker = s.TryGetProperty("marker", out _) ? Choice(s, "marker", path, Appearance.MarkerShapes.ToDictionary(m => m), "its markers' shape") : null;
             if (marker is not null && drawnAsBars)
                 throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and kind \"{kindText}\" is drawn as bars.");
@@ -2707,7 +2777,7 @@ public static class ChartSpec
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
             return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against, handle,
-                new SeriesOrigin(table, x, splitColumn, key, stack, twoEnds?.OfRows, summed)) { Indicators = indicators };
+                new SeriesOrigin(table, x, splitColumn, key, stack, twoEnds?.OfRows, summed)) { Indicators = indicators, Form = form };
         }
 
         // What each bar is read against (ADR-0909): a column of the series' own rows, one a row; or another table's or the spec's values, whose places are found later.
@@ -3025,9 +3095,9 @@ public static class ChartSpec
                 {
                     var at = path.Length == 0 ? p.Name : $"{path}.{p.Name}";
                     // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width
-                    // (ADR-0903), a target its values (ADR-0909), an indicator what it is computed over (ADR-0940) and an order how many names it keeps (ADR-0904), so there the
+                    // (ADR-0903), a target its values (ADR-0909), an indicator what it is computed over (ADR-0940), a form its box (ADR-0943) and an order how many names it keeps (ADR-0904), so there the
                     // sentence would send an AI the wrong way.
-                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
                         ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }

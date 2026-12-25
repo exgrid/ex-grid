@@ -134,6 +134,11 @@ public sealed record ChartSeries
     public CandlePeriod? MergeTo { get; init; }
 
     /// <summary>
+    /// The boxes a Price Range is drawn in, each of its rows a run of them from its open to its close (ADR-0943); it stands on a packed axis. Null draws candles.
+    /// </summary>
+    public PriceBoxes? InBoxes { get; init; }
+
+    /// <summary>
     /// A Distribution's boxes and what they say (ADR-0907). Setting it also sets <see cref="Points"/> to each box's median, or a gap where the box lacks a
     /// figure, as <see cref="Bars"/> sets a Price Range's closes.
     /// </summary>
