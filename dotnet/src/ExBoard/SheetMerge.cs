@@ -40,6 +40,7 @@ internal static class SheetMerge
     // The members that say how what a cell holds looks, and so say nothing of an empty one.
     private static readonly string[] UnseenKeys = ["format", "align", "font"];
     private static readonly string[] AxisKeys = ["columns", "rows", "columnWidths"];
+    private const string RulesKey = "conditionalFormats";
     private static readonly JsonObject NoParts = [];
 
     private readonly record struct Run(int First, int Last, JsonObject Parts);
@@ -154,8 +155,10 @@ internal static class SheetMerge
             cells.Add(cell);
         }
         // What the user emptied and the Board writes under other labels, or otherwise, is met above: the Board holds the cell.
-        var merged = Others(was, mine, now, ["name", "cells", .. AxisKeys]);
+        var merged = Others(was, mine, now, ["name", "cells", RulesKey, .. AxisKeys]);
         merged["name"] = sheet;
+        if (MergedRules(was, mine, now) is { Count: > 0 } rules)
+            merged[RulesKey] = ArrayOf(rules);
         foreach (var key in AxisKeys)
         {
             var runs = MergedRuns(RunsOf(was, key), RunsOf(mine, key), RunsOf(now, key));
@@ -193,6 +196,17 @@ internal static class SheetMerge
             sheet.Remove("annotations");
         else
             sheet["annotations"] = notes;
+    }
+
+    // The Conditional Formats (ADR-0896): the user's own stand first, as one added in the Rules Manager does, then the Board's but
+    // those the user took away. One the user changed is their own, and the Board's it was made from one they took away.
+    private static List<JsonObject> MergedRules(JsonObject was, JsonObject mine, JsonObject now)
+    {
+        List<JsonObject> Rules(JsonObject sheet) => [.. Objects(sheet[RulesKey])];
+        static bool Among(List<JsonObject> rules, JsonObject rule) => rules.Exists(one => Same(one, rule));
+        var (wrote, held, writes) = (Rules(was), Rules(mine), Rules(now));
+        return Same(was[RulesKey], now[RulesKey]) ? held
+            : [.. held.Where(rule => !Among(wrote, rule)), .. writes.Where(rule => Among(held, rule) || !Among(wrote, rule))];
     }
 
     // Each member but `except`: the Board's where it writes it otherwise than before, else the user's.

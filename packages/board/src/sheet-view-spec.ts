@@ -10,6 +10,7 @@ import {
 } from '@ex-grid/sheet-engine';
 import { members } from './json-members';
 import { elementAt } from './must';
+import { readSheetHighlight, type SheetSpecHighlight } from './sheet-highlight';
 
 /** A sheet view's spec read (ADR-0800): the inputs its Formulas read by name, and its Sheets. */
 export interface SheetViewSpecReading {
@@ -27,6 +28,8 @@ export interface SheetSpec {
     readonly cells: readonly SheetSpecCell[];
     /** Its formats, in the order they are applied. */
     readonly formats: readonly SheetSpecFormat[];
+    /** What it highlights by value, in the order written, each a Conditional Format of the Sheet (ADR-0896). */
+    readonly highlight: readonly SheetSpecHighlight[];
     /** The widths written, in Excel's characters, each on the whole columns of its range. */
     readonly widths: readonly SheetSpecWidth[];
     /** How many leading rows are frozen. */
@@ -65,7 +68,7 @@ export interface SheetSpecWidth {
 export const sheetSpecMostCells = 100_000;
 
 const specKeys = ['data', 'sheets'];
-const sheetKeys = ['name', 'cells', 'formats', 'widths', 'frozen'];
+const sheetKeys = ['name', 'cells', 'formats', 'highlight', 'widths', 'frozen'];
 const textKeys = ['text'];
 const frozenKeys = ['rows', 'columns'];
 const formatKeys = ['range', 'number', 'align', 'bold', 'italic', 'underline', 'strikethrough', 'colour', 'fill', 'borders'];
@@ -117,10 +120,19 @@ export function readSheetViewSpec(spec: JsonValue, inputs: Shapes, path: string)
     });
     const sheets = written.map(({ sheet, name, at }): SheetSpec => {
         const [frozenRows, frozenColumns] = readFrozen(jsonMember(sheet, 'frozen'), `${at}.frozen`);
+        const scope: Scope = { sheet: name, sheets: names, data, inputs };
         return Object.freeze({
             name,
-            cells: readCells(jsonMember(sheet, 'cells'), { sheet: name, sheets: names, data, inputs }, `${at}.cells`),
+            cells: readCells(jsonMember(sheet, 'cells'), scope, `${at}.cells`),
             formats: readFormats(jsonMember(sheet, 'formats'), `${at}.formats`),
+            highlight: readSheetHighlight(jsonMember(sheet, 'highlight'), name, `${at}.highlight`, {
+                rangeOf,
+                formulaOf: (text, where) => {
+                    const entry = formulaOf(text, where);
+                    checkFormula(entry, scope, where);
+                    return entry;
+                },
+            }),
             widths: readWidths(jsonMember(sheet, 'widths'), `${at}.widths`),
             frozenRows, frozenColumns,
         });

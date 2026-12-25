@@ -7,6 +7,7 @@ import type { BoundSheetView } from './bound-sheet';
 import { unreachable } from './must';
 import { errorSource, formulasOf, nameOf, shown, type CellPlace } from './sheet-cells';
 import { checksOf, type SheetCheck } from './sheet-checks';
+import { saySheetHighlight } from './sheet-highlight';
 import type { SheetConflict } from './sheet-merge';
 import { cellJson, changedCells } from './sheet-workbook';
 import { and, count, told } from './words';
@@ -23,7 +24,7 @@ export function saySheet(view: BoundSheetView): string {
         return used === undefined ? `${sheet.name}, empty`
             : `${sheet.name}, ${used.toString()} with ${formulas.length === 0 ? 'no Formula' : count(formulas.length, 'Formula')}`;
     });
-    let text = `a sheet${data.length === 0 ? '' : ` over ${and(data)}`}: ${sheets.join('; ')}.`;
+    let text = `a sheet${data.length === 0 ? '' : ` over ${and(data)}`}: ${sheets.join('; ')}.${saySheetHighlight(view)}`;
     const errors = workbook.sheets.flatMap(sheet => formulasOf(sheet).map(address => ({ place: { sheet, address }, value: sheet.getValue(address) })))
         .flatMap(({ place, value }) => (value?.isError === true && value.error !== '#GETTING_DATA' ? [{ place, value }] : []));
     const refused = errors.filter(({ value }) => value.isRefused);

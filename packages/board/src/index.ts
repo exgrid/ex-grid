@@ -19,6 +19,7 @@ export type {
 } from './figure-spec';
 export type { FigureCompared, FigureShown, FigureText, FigureTrendPoint, FigureTrendShown } from './figure';
 export type { SheetSpec, SheetSpecCell, SheetSpecFormat, SheetSpecWidth, SheetViewSpecReading } from './sheet-view-spec';
+export type { SheetSpecHighlight } from './sheet-highlight';
 export { readSheetViewSpec, sheetSpecMostCells } from './sheet-view-spec';
 export type { ShapedDetailRow, ShapedGrid, ShapedGroupRow, ShapedRow, ShapedTotalRow } from './shaped-grid';
 export {

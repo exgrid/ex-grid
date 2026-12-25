@@ -21,6 +21,7 @@ import { ChartSourceReading } from '@ex-grid/chart';
 import { ChartSpecReading } from '@ex-grid/chart';
 import { ComputedColumn } from '@ex-grid/data';
 import { ComputedSnapshot } from '@ex-grid/data';
+import { ConditionalFormat } from '@ex-grid/sheet-engine';
 import { DataShape } from '@ex-grid/data';
 import { DataShapeColumn } from '@ex-grid/data';
 import { Entry } from '@ex-grid/sheet-engine';
@@ -1095,6 +1096,7 @@ export interface SheetSpec {
     readonly formats: readonly SheetSpecFormat[];
     readonly frozenColumns: number;
     readonly frozenRows: number;
+    readonly highlight: readonly SheetSpecHighlight[];
     readonly name: string;
     readonly widths: readonly SheetSpecWidth[];
 }
@@ -1110,6 +1112,14 @@ export interface SheetSpecCell {
 export interface SheetSpecFormat {
     readonly change: CellFormatChange;
     readonly range: CellRange;
+}
+
+// @public
+export interface SheetSpecHighlight {
+    readonly look: GridLook | undefined;
+    readonly paint: GridPaint | undefined;
+    readonly rule: ConditionalFormat;
+    readonly when: string | undefined;
 }
 
 // @public

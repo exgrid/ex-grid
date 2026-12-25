@@ -15,7 +15,10 @@ export let CellColour: typeof Engine.CellColour;
 export let CellFill: typeof Engine.CellFill;
 export let CellFormatChange: typeof Engine.CellFormatChange;
 export let CellRange: typeof Engine.CellRange;
+export let ConditionalFormat: typeof Engine.ConditionalFormat;
+export let ConditionalLook: typeof Engine.ConditionalLook;
 export let Culture: typeof Engine.Culture;
+export let DataBar: typeof Engine.DataBar;
 export let Entry: typeof Engine.Entry;
 export let FormulaSyntaxError: typeof Engine.FormulaSyntaxError;
 export let NumberFormat: typeof Engine.NumberFormat;
@@ -48,8 +51,8 @@ export async function loadSheet(): Promise<void> {
         throw new Error(`The browser holds another version of ExBoard's script for sheets than the one this page was built with. Reload the page; if it stays, the server hands out an old ${EX_SHEET_ADDRESS}.`);
     }
     ({
-        BorderChange, BorderLine, CellAddress, CellColour, CellFill, CellFormatChange, CellRange, Culture, Entry, FormulaSyntaxError, NumberFormat,
-        Sheet, SheetDocumentError, SheetEdit, Value, Workbook, WorkbookDocument, formulaReferences, referenceText, serialFromDate, createSheet,
+        BorderChange, BorderLine, CellAddress, CellColour, CellFill, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, DataBar, Entry,
+        FormulaSyntaxError, NumberFormat, Sheet, SheetDocumentError, SheetEdit, Value, Workbook, WorkbookDocument, formulaReferences, referenceText, serialFromDate, createSheet,
     } = script);
     loaded = true;
 }

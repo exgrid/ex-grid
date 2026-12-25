@@ -24,7 +24,8 @@ internal static class SheetViewWorkbook
     private const long LargestWhole = 999_999_999_999_999;
 
     /// <summary>What a sheet view writes, as the Workbook Document it is opened from: the constants, then the Formulas as
-    /// typing them enters them, so one over dates is shown as a date, then the formats in the order written.</summary>
+    /// typing them enters them, so one over dates is shown as a date, then the formats in the order written and what is
+    /// highlighted by value.</summary>
     public static WorkbookDocument WrittenBy(SheetViewSpecReading spec, IReadOnlyDictionary<string, BoardInput> inputs, CultureInfo culture)
     {
         var workbook = new Workbook(culture, spec.Sheets.Select(sheet => sheet.Name));
@@ -46,6 +47,8 @@ internal static class SheetViewWorkbook
                 workbook.Do(sheet.Name, SheetEdit.Enter(formulas));
             foreach (var format in sheet.Formats)
                 workbook.Do(sheet.Name, SheetEdit.SetCellFormat([format.Range], format.Change));
+            if (sheet.Highlight.Count > 0)
+                workbook.Do(sheet.Name, SheetEdit.SetConditionalFormats(SheetHighlighting.Rules(sheet.Highlight)));
             foreach (var width in sheet.Widths)
                 workbook.Do(sheet.Name, SheetEdit.SetColumnWidth(width.Columns, width.Width));
             if (sheet.FrozenRows > 0 || sheet.FrozenColumns > 0)

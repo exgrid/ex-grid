@@ -26,7 +26,7 @@ internal static class SheetSaid
                 ? $"{sheet.Name}, {used} with {(formulas == 0 ? "no Formula" : Count(formulas, "Formula"))}"
                 : $"{sheet.Name}, empty";
         });
-        var text = new StringBuilder($"a sheet{(data.Count == 0 ? "" : $" over {And(data)}")}: {string.Join("; ", sheets)}.");
+        var text = new StringBuilder($"a sheet{(data.Count == 0 ? "" : $" over {And(data)}")}: {string.Join("; ", sheets)}.{SheetHighlighting.Said(view)}");
         var errors = workbook.Sheets
             .SelectMany(sheet => FormulasOf(sheet).Select(address => (Place: new CellPlace(sheet, address), Value: sheet.GetValue(address))))
             .Where(answer => answer.Value is { IsError: true, Error: not ErrorValue.GettingData })

@@ -59,14 +59,15 @@ with its undo stack, so what the AI had done could not be undone.
 *Added 2026-12-25, as a Sheet's Conditional Formats, Data Validations and notes
 ([ADR-0770](0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md),
 [ADR-0773](0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md),
-[ADR-0776](0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)) met this.* A Board writes none of the three, so
-what a Sheet has of them is the user's, and stays.
+[ADR-0776](0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)) met this.* A Board writes no
+validations and no notes, so what a Sheet has of them is the user's, and stays. Of its Conditional Formats a Board writes those of its `highlight`
+([ADR-0896](0896-a-boards-grid-and-sheet-highlight-by-value-in-named-looks.md)); the rest are the user's.
 
 - **A note or a comment is held to its cell's labels as a typed value is**, and to the text of the cell where that is what it stands on: "check
   with Kim" written beside `FX` must not come to stand beside `EQ`. Otherwise the call is refused, naming the cell and both labels and never
   the words; it says that a call writes no notes, so that the AI leaves the cell where it stood or asks. A cell in `reset` drops its note too, and a
   host with no AI to ask drops the note by name. A Sheet left out of the call is refused where it has one.
-- **Rules stay over the ranges they were set on**, as a cell's look does.
+- **Rules stay over the ranges they were set on**, as a cell's look does, the user's before the Board's where the Board writes its own anew.
 - **`revise` gives each Sheet the rules and notes the document records**, in the same step of undo: `reset` of the view takes them off the Sheet
   on the screen, and Ctrl+Z brings them back.
 - **A cell marked as changed (ADR-0890) keeps its mark and its message beside an Input Message or a note**, the message saying each; data
