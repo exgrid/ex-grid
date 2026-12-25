@@ -332,14 +332,15 @@ public sealed record PivotValueFieldSettingsView(
 public sealed record PivotBaseChoiceView(string Label, string Chosen, IReadOnlyList<PivotChoiceView> Choices, string? Note);
 
 /// <summary>
-/// Label Filters… when the Script Core draws the pivot (ADR-0641, ADR-0410): the draft as data, drawn again at each
-/// change. The Razor draws the comparison as a native select marked <see cref="PivotScriptSlotAttributes.Choice"/>
+/// Label Filters… and Date Filters… when the Script Core draws the pivot (ADR-0641, ADR-0882, ADR-0410): the draft as
+/// data, drawn again at each change. The Razor draws the comparison as a native select marked <see cref="PivotScriptSlotAttributes.Choice"/>
 /// <c>comparison</c> and <see cref="PivotScriptSlotAttributes.First"/>, its options' values the comparisons' indexes;
-/// the operand's text field marked <see cref="PivotScriptSlotAttributes.Text"/> <c>value</c>, and, while
-/// <see cref="Between"/>, <see cref="And"/> and the second operand's marked <c>value2</c>; the hints; and OK and Cancel,
-/// marked <see cref="PivotScriptSlotAttributes.Press"/>.
+/// while <see cref="PivotLabelFilterView.Operand"/>, the operand's text field, or date input where
+/// <see cref="PivotLabelFilterView.Dates"/>, marked <see cref="PivotScriptSlotAttributes.Text"/> <c>value</c>, and, while
+/// <see cref="Between"/>, <see cref="And"/> and the second operand's marked <c>value2</c>; the hints; the refusal; and OK and
+/// Cancel, marked <see cref="PivotScriptSlotAttributes.Press"/>.
 /// </summary>
-/// <param name="Title">The panel's title: <c>Label Filter (Region)</c>.</param>
+/// <param name="Title">The panel's title: <c>Label Filter (Region)</c> or <c>Date Filter (Placed)</c>.</param>
 /// <param name="Show">The words before the comparison, which also name the operands.</param>
 /// <param name="Comparisons">The comparisons there are, each by its words, in the engine's order.</param>
 /// <param name="Comparison">The draft's comparison, by its index in <paramref name="Comparisons"/>.</param>
@@ -348,7 +349,7 @@ public sealed record PivotBaseChoiceView(string Label, string Chosen, IReadOnlyL
 /// <param name="Between">Whether the comparison takes a second operand.</param>
 /// <param name="And">The word between the two operands.</param>
 /// <param name="Hints">The lines on the wildcards under the operands; empty for an ordering comparison.</param>
-/// <param name="FrameLabel">The panel's name: <c>Label Filters…</c>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Label Filters…</c> or <c>Date Filters…</c>.</param>
 /// <param name="OkLabel">OK's words.</param>
 /// <param name="CancelLabel">Cancel's words.</param>
 public sealed record PivotLabelFilterView(
@@ -363,7 +364,19 @@ public sealed record PivotLabelFilterView(
     IReadOnlyList<string> Hints,
     string FrameLabel,
     string OkLabel,
-    string CancelLabel);
+    string CancelLabel)
+{
+    /// <summary>Whether it is Date Filters… (ADR-0882), whose operands are days: draw each in a date input, whose value is
+    /// written <c>yyyy-MM-dd</c>.</summary>
+    public bool Dates { get; init; }
+
+    /// <summary>Whether the comparison takes an operand: every one does but a period of Date Filters…, such as last
+    /// month.</summary>
+    public bool Operand { get; init; } = true;
+
+    /// <summary>Why the last OK did nothing, until the draft changes, or null.</summary>
+    public string? Refusal { get; init; }
+}
 
 /// <summary>
 /// Value Filters… or Top 10… when the Script Core draws the pivot (ADR-0641, ADR-0410): the draft as data, drawn again

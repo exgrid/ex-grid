@@ -8,7 +8,7 @@
    public only because Razor makes every component public, is hidden from a Consumer's editor, and
    may change in any version. *@
 @attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-@* Label Filters… when the Script Core draws the pivot (ADR-0641, ADR-0410): the comparison as a native select in
+@* Label Filters… and Date Filters… when the Script Core draws the pivot (ADR-0641, ADR-0882, ADR-0410): the comparison as a native select in
    MudBlazor's outline, which takes the keyboard, then the operand's MudTextField, and while the comparison is a
    between, the word and the second operand's; each is marked for the adapter's script, which hands the change to the
    pivot in the browser. The text fields open with the texts the script sends as the panel is mounted and are never
@@ -25,22 +25,32 @@
             }
         </select>
     </label>
-    <MudTextField T="string" Value="View.Value" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mud-ex-pivot-label-value"
-                  UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, "value").With("aria-label", View.Show)" />
+    @if (View.Operand)
+    {
+        <MudTextField @key="@("value")" T="string" Value="View.Value" InputType="@Type" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mud-ex-pivot-label-value"
+                      UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, "value").With("aria-label", View.Show)" />
+    }
     @if (View.Between)
     {
         <MudText Typo="Typo.body2" Class="mud-ex-pivot-label-and">@View.And</MudText>
-        <MudTextField T="string" Value="View.Value2" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mud-ex-pivot-label-value2"
+        <MudTextField T="string" Value="View.Value2" InputType="@Type" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mud-ex-pivot-label-value2"
                       UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, "value2").With("aria-label", View.Show)" />
     }
     @foreach (var hint in View.Hints)
     {
         <MudText Typo="Typo.caption" Class="mud-ex-pivot-label-hint">@hint</MudText>
     }
+    @if (View.Refusal is { } refusal)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Error" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
+    }
     <MudPivotScriptActions Ok="@View.OkLabel" Cancel="@View.CancelLabel" CanApply="true" />
 </div>
 
 @code {
+    // Date Filters…' days are typed in the browser's own date input (ADR-0882).
+    private InputType Type => View.Dates ? InputType.Date : InputType.Text;
+
     /// <summary>Label Filters…' view, as the Script Core hands it (ADR-0641, ADR-0410).</summary>
     [Parameter, EditorRequired] public PivotLabelFilterView View { get; set; } = default!;
 }

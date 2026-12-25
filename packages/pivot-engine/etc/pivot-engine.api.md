@@ -26,7 +26,13 @@ export const blankItemKey: PivotItemKey;
 export function booleanItemKey(value: boolean): PivotItemKey;
 
 // @public
+export function carriesSeveralFilters(layout: PivotLayout): boolean;
+
+// @public
 export function chooseLayout(layout: PivotLayout, choice: PivotLayoutChoice): PivotLayout;
+
+// @public
+export function clearFilters(layout: PivotLayout, field: string): PivotLayout;
 
 // @public
 export function computePivot<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[], layout: PivotLayout, options?: PivotOptions): PivotReport;
@@ -42,6 +48,9 @@ export function createPivotLayout(input?: PivotLayoutInput): PivotLayout;
 
 // @public
 export function createPivotValueField(input: string | PivotValueFieldInput): PivotValueField;
+
+// @public
+export function dateFiltersEqual(a: PivotDateFilter | undefined, b: PivotDateFilter | undefined): boolean;
 
 // @public
 export function dateItemKey(ticks: bigint): PivotItemKey;
@@ -93,7 +102,13 @@ export function fieldGroupsEqual(a: PivotFieldGroup, b: PivotFieldGroup): boolea
 export function fillPivotWord(template: string, ...args: readonly string[]): string;
 
 // @public
+export function filtersCarried(placement: PivotFieldPlacement): number;
+
+// @public
 export function formatPivotCount(count: number, locale: string): string;
+
+// @public
+export function formatPivotDay(day: string, locale: string, format?: string): string;
 
 // @public
 export function formatPivotDetailValue(value: PivotDetailValue, format: string | undefined, locale: string): string;
@@ -144,6 +159,9 @@ export function labelFiltersEqual(a: PivotLabelFilter | undefined, b: PivotLabel
 export function layoutChoiceChanges(layout: PivotLayout, choice: PivotLayoutChoice): boolean;
 
 // @public
+export function layoutReadsToday(layout: PivotLayout): boolean;
+
+// @public
 export function levelQueryForLayout(layout: PivotLayout, maxLeaves?: number, window?: PivotLevelWindowInput): PivotQuery;
 
 // @public
@@ -172,6 +190,9 @@ export interface LocalPivotReportSourceOptions {
     readonly slicing?: PivotSlicing;
     readonly versionsKept?: number;
 }
+
+// @public
+export function localToday(): string;
 
 // @public
 export const mostGroupDays = 32767;
@@ -312,6 +333,22 @@ export function pivotCube(query: PivotQuery, answer: PivotAnswer, fields: readon
 export function pivotCubeAsync(query: PivotQuery, answer: PivotAnswer, fields: readonly PivotField[], slicing?: PivotSlicing, signal?: AbortSignal): Promise<PivotCube>;
 
 // @public
+export type PivotDateComparison = 'equals' | 'doesNotEqual' | 'before' | 'beforeOrEqual' | 'after' | 'afterOrEqual' | 'between' | 'notBetween' | 'tomorrow' | 'today' | 'yesterday' | 'nextWeek' | 'thisWeek' | 'lastWeek' | 'nextMonth' | 'thisMonth' | 'lastMonth' | 'nextQuarter' | 'thisQuarter' | 'lastQuarter' | 'nextYear' | 'thisYear' | 'lastYear' | 'yearToDate' | 'quarter1' | 'quarter2' | 'quarter3' | 'quarter4' | 'january' | 'february' | 'march' | 'april' | 'may' | 'june' | 'july' | 'august' | 'september' | 'october' | 'november' | 'december';
+
+// @public
+export const pivotDateComparisons: readonly PivotDateComparison[];
+
+// @public
+export interface PivotDateFilter {
+    readonly comparison: PivotDateComparison;
+    readonly value?: string;
+    readonly value2?: string;
+}
+
+// @public
+export function pivotDateFilter(comparison: PivotDateComparison, value?: string, value2?: string): PivotDateFilter;
+
+// @public
 export interface PivotDateGroup {
     readonly days?: number;
     readonly end?: string;
@@ -323,6 +360,9 @@ export interface PivotDateGroup {
 }
 
 // @public
+export function pivotDateOperands(comparison: PivotDateComparison): 0 | 1 | 2;
+
+// @public
 export type PivotDatePart = 'year' | 'quarter' | 'month';
 
 // @public
@@ -330,6 +370,9 @@ export type PivotDateUnit = 'year' | 'quarter' | 'month' | 'day' | 'hour' | 'min
 
 // @public
 export const pivotDateUnits: readonly PivotDateUnit[];
+
+// @public
+export function pivotDay(text: string): string;
 
 // @public
 export class PivotDetailPage {
@@ -473,6 +516,7 @@ export interface PivotFieldItem {
 // @public
 export interface PivotFieldPlacement {
     readonly collapsed: boolean;
+    readonly dateFilter?: PivotDateFilter;
     readonly field: string;
     readonly hiddenItems: readonly PivotItemKey[];
     readonly labelFilter?: PivotLabelFilter;
@@ -486,6 +530,7 @@ export interface PivotFieldPlacement {
 // @public
 export interface PivotFieldPlacementInput {
     readonly collapsed?: boolean;
+    readonly dateFilter?: PivotDateFilter;
     readonly field: string;
     readonly hiddenItems?: readonly PivotItemKey[];
     readonly labelFilter?: PivotLabelFilter;
@@ -676,6 +721,7 @@ export interface PivotLayout {
     readonly grandTotalColumn: boolean;
     readonly grandTotalRow: boolean;
     readonly groups?: readonly PivotFieldGroup[];
+    readonly multipleFilters?: boolean;
     readonly repeatItemLabels: boolean;
     readonly rows: readonly PivotFieldPlacement[];
     readonly subtotalsAtTop: boolean;
@@ -698,6 +744,7 @@ export interface PivotLayoutInput {
     readonly grandTotalColumn?: boolean;
     readonly grandTotalRow?: boolean;
     readonly groups?: readonly PivotFieldGroupInput[];
+    readonly multipleFilters?: boolean;
     readonly repeatItemLabels?: boolean;
     readonly rows?: readonly (string | PivotFieldPlacementInput)[];
     readonly subtotalsAtTop?: boolean;
@@ -707,7 +754,7 @@ export interface PivotLayoutInput {
 }
 
 // @public
-export const pivotLayoutJsonNewestVersion = 4;
+export const pivotLayoutJsonNewestVersion = 5;
 
 // @public
 export const pivotLayoutJsonVersion = 1;
@@ -795,6 +842,7 @@ export function pivotNumberValue(number: PivotNumber): number;
 export interface PivotOptions {
     readonly label?: PivotLabel;
     readonly locale?: string;
+    readonly today?: string;
 }
 
 // @public
@@ -1078,6 +1126,7 @@ export interface PivotReportSettings {
     readonly labelMetrics?: PivotLabelMetrics;
     readonly locale?: string;
     readonly orderKeyPolicies?: Readonly<Record<string, string>>;
+    readonly today?: string;
     readonly words?: Readonly<Record<string, string>>;
 }
 
@@ -1413,6 +1462,9 @@ export function removeEntry(layout: PivotLayout, entry: PivotEntry): PivotLayout
 export function setCollapsed(layout: PivotLayout, field: string, item: PivotItemKey, collapsed: boolean): PivotLayout;
 
 // @public
+export function setDateFilter(layout: PivotLayout, field: string, filter: PivotDateFilter | undefined): PivotLayout;
+
+// @public
 export function setFieldCollapsed(layout: PivotLayout, field: string, collapsed: boolean): PivotLayout;
 
 // @public
@@ -1423,6 +1475,9 @@ export function setHiddenItems(layout: PivotLayout, field: string, hidden: Itera
 
 // @public
 export function setLabelFilter(layout: PivotLayout, field: string, filter: PivotLabelFilter | undefined): PivotLayout;
+
+// @public
+export function setMultipleFilters(layout: PivotLayout, allowed: boolean): PivotLayout;
 
 // @public
 export function setSlicer(layout: PivotLayout, field: string, slicer: PivotSlicer | undefined): PivotLayout;
@@ -1471,7 +1526,9 @@ export const unitedKingdomPivotWords: PivotLabel;
 export function untickField(layout: PivotLayout, field: string): PivotLayout;
 
 // @public
-export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string, unknown>): void;
+export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string, PivotField | {
+    readonly field: PivotField;
+}>): void;
 
 // @public
 export function valueFieldsEqual(a: PivotValueField, b: PivotValueField): boolean;

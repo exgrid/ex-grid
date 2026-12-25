@@ -176,8 +176,12 @@ internal sealed class PivotComputationSession : IDisposable
         PivotSlicing pacing, CancellationToken cancellationToken, bool refreshData)
     {
         var valued = PivotValueFilters.Any(layout);
-        var key = string.Join('\u0001', filtered.Where(p => p.LabelFilter is not null).Select(p =>
-            $"{p.Field}\u0002{p.LabelFilter!.Comparison}\u0002{p.LabelFilter.Value}\u0002{p.LabelFilter.Value2}")) + $"\u0001{maxLeaves}"
+        // One day for the whole judging: midnight between two fields' answers changes neither.
+        var today = PivotDateFilters.TodayOf(options);
+        var key = string.Join('\u0001', filtered.Select(p =>
+            $"{p.Field}\u0002{p.LabelFilter?.Comparison}\u0002{p.LabelFilter?.Value}\u0002{p.LabelFilter?.Value2}"
+            + $"\u0002{p.DateFilter?.Comparison}\u0002{p.DateFilter?.Value:O}\u0002{p.DateFilter?.Value2:O}")) + $"\u0001{maxLeaves}"
+            + (filtered.Any(p => PivotDateFilters.ReadsToday(p.DateFilter)) ? $"\u0001{today:O}" : "")
             + (valued ? $"\u0001{PivotLayoutJson.Write(layout)}" : "");
         var epoch = Volatile.Read(ref _sourceEpoch);
         var snapshots = _source as SnapshotPivotSource;
@@ -203,7 +207,7 @@ internal sealed class PivotComputationSession : IDisposable
             return await _source.AggregateAsync(query, cancellationToken).AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        foreach (var placement in filtered.Where(p => p.LabelFilter is not null))
+        foreach (var placement in filtered)
         {
             var query = PivotEffectiveLayout.Question(placement.Field, layout.Groups, maxLeaves);
             if (_source.Refusal(query) is { } unanswerable)
@@ -217,7 +221,7 @@ internal sealed class PivotComputationSession : IDisposable
             sourceVersion = answer.SourceVersion;
             if (!FieldMeta.Under(metas, layout.Groups, _ => answer.Rows[0].WholeNumbers).TryGetValue(placement.Field, out var meta))
                 throw new InvalidOperationException($"The layout filters '{placement.Field}', which the source does not declare.");
-            hidden[placement.Field] = PivotEffectiveLayout.Failing(placement, answer.Rows[0].Items, meta, options);
+            hidden[placement.Field] = PivotEffectiveLayout.Failing(placement, answer.Rows[0].Items, meta, options, today);
         }
         PivotLayout? working = null;
         if (valued)

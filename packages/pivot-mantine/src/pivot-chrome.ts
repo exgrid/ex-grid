@@ -79,12 +79,13 @@ function MantineFieldSettings({ context }: { readonly context: PivotFieldSetting
         panelActions(context, size));
 }
 
-/** Label Filters…: the comparison, which takes the keyboard, its operand or two, and the wildcards' hints. */
+/** Label Filters… and Date Filters…: the comparison, which takes the keyboard, its operand or two, the wildcards' hints,
+ * and the pivot's refusal. */
 function MantineLabelFilter({ context }: { readonly context: PivotLabelFilterSlotContext }): ReactElement {
     const { view, first } = usePivotPanel(context);
     const size = useContext(MantineSizeContext);
     const operand = (value: string, change: (text: string) => void, key: string): ReactElement => createElement(TextInput, {
-        key, size, 'aria-label': view.show, value, ...claimsNothing, onChange: event => { change(event.currentTarget.value); },
+        key, size, type: view.operandType, 'aria-label': view.show, value, ...claimsNothing, onChange: event => { change(event.currentTarget.value); },
     });
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
         createElement(Text<'div'>, { size, fw: 600 }, view.title),
@@ -93,10 +94,11 @@ function MantineLabelFilter({ context }: { readonly context: PivotLabelFilterSlo
             data: view.comparisons.map((comparison, index) => ({ value: String(index), label: comparison })),
             onChange: event => { context.setComparison(Number(event.currentTarget.value)); },
         }),
-        operand(view.value, context.setValue, 'value'),
+        view.operand ? operand(view.value, context.setValue, 'value') : null,
         view.between ? createElement(Text<'div'>, { size }, view.and) : null,
         view.between ? operand(view.value2, context.setValue2, 'value2') : null,
         ...view.hints.map((hint, at) => createElement(Text<'div'>, { key: `hint-${at}`, size: 'xs', c: 'dimmed' }, hint)),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         panelActions(context, size));
 }
 

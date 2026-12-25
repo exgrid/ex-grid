@@ -255,7 +255,12 @@ internal static class PivotRazorSlot
             [.. json.GetProperty("hints").EnumerateArray().Select(each => each.GetString() ?? throw new InvalidOperationException("Internal: a hint crossed with no words."))],
             ScriptJson.Text(words, "label"),
             ScriptJson.Text(words, "ok"),
-            ScriptJson.Text(words, "cancel"));
+            ScriptJson.Text(words, "cancel"))
+        {
+            Dates = ScriptJson.Text(json, "operandType") == "date",
+            Operand = json.GetProperty("operand").GetBoolean(),
+            Refusal = TextOrNull(json, "refusal"),
+        };
     }
 
     private static PivotValueFieldSettingsView ValueFieldSettingsViewOf(JsonElement json)

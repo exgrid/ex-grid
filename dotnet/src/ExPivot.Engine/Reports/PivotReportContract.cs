@@ -40,6 +40,9 @@ public sealed record PivotReportSettings
     /// <summary>The culture's name as <see cref="ExGrid.Data.HeldCultures.NameOf"/> gives it: the .NET culture name, which carries a
     /// Consumer's own conventions where the culture has some (ADR-0511); the empty name is invariant.</summary>
     public string CultureName { get; init; } = "";
+    /// <summary>The day a Date Filter's periods are told from (ADR-0882), or null for the day on the clock of the
+    /// machine the report is computed on.</summary>
+    public DateOnly? Today { get; init; }
     /// <summary>Resolved word overrides, by PivotWords or PivotDateWords identifier.</summary>
     public IReadOnlyDictionary<string, string> Words { get; init; } = new Dictionary<string, string>();
     /// <summary>The explicitly resolved label geometry, or null when widths are not requested.</summary>
@@ -54,13 +57,14 @@ public sealed record PivotReportSettings
         foreach (var id in PivotWords.Ids.Concat(PivotDateWords.Ids))
             if (options.Label?.Invoke(id) is { } word)
                 words[id] = word;
-        return new() { CultureName = ExGrid.Data.HeldCultures.NameOf(options.Culture), Words = words };
+        return new() { CultureName = ExGrid.Data.HeldCultures.NameOf(options.Culture), Words = words, Today = options.Today };
     }
     /// <summary>These explicit settings as local engine options.</summary>
     public PivotOptions ToOptions() => new()
     {
         Culture = ExGrid.Data.HeldCultures.Named(CultureName),
         Label = id => Words.TryGetValue(id, out var word) ? word : null,
+        Today = Today,
     };
 }
 

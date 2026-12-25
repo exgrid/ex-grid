@@ -130,6 +130,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// marks nothing.</summary>
     [Parameter] public TimeSpan? ChangeHighlightDuration { get; set; }
 
+    /// <summary>The day a Date Filter's periods are told from (ADR-0882): last month is the month before this day's.
+    /// Unless set, the day on the reader's clock, in the browser, which a report left open follows past midnight.</summary>
+    [Parameter] public DateOnly? Today { get; set; }
+
     /// <summary>Where the records behind a value cell open on a double click: a tab at the report's foot, or a dialog;
     /// a tab unless set.</summary>
     [Parameter] public PivotDetailsView? DetailsView { get; set; }
@@ -660,6 +664,8 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             json.WriteNumber("redrawInterval", redraw.TotalMilliseconds);
         if (ChangeHighlightDuration is { } highlight)
             json.WriteNumber("changeHighlightDuration", highlight.TotalMilliseconds);
+        if (Today is { } today)
+            json.WriteString("today", today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         if (DetailsView is { } detailsView)
             json.WriteString("detailsView", Camel(detailsView));
         json.WriteBoolean("showSelectionSummary", ShowSelectionSummary);

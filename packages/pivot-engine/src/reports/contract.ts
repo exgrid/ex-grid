@@ -33,6 +33,9 @@ export interface PivotReportSettings {
     readonly locale?: string;
     /** The report's words by id, for those the Consumer translates; English for the rest. */
     readonly words?: Readonly<Record<string, string>>;
+    /** The day a Date Filter's periods are told from, `yyyy-MM-dd`; the day on the source's clock when left out
+     * (ADR-0882). */
+    readonly today?: string;
     /** How long a change of the data stays marked for a cell first asked for after it, in milliseconds;
      * 1,000 when left out (ADR-0068). */
     readonly changeHighlightMs?: number;

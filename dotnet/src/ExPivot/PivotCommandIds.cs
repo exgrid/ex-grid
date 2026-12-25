@@ -55,14 +55,23 @@ public static class PivotCommandIds
     /// <summary>Open Label Filters… (ADR-0641).</summary>
     public const string LabelFilters = "label-filters";
 
+    /// <summary>Open Date Filters…, for a field of dates (ADR-0882).</summary>
+    public const string DateFilters = "date-filters";
+
     /// <summary>Open Value Filters… (ADR-0641).</summary>
     public const string ValueFilters = "value-filters";
 
     /// <summary>Open Top 10… (ADR-0641).</summary>
     public const string Top10 = "top-10";
 
-    /// <summary>Take the field's Hidden Items, Label Filter or Value Filter away (ADR-0641).</summary>
+    /// <summary>Take the field's Hidden Items, Label Filter, Date Filter and Value Filter away (ADR-0641).</summary>
     public const string ClearFilter = "clear-filter";
+
+    /// <summary>The Layout menu's Allow One Filter per Field (ADR-0882).</summary>
+    public const string OneFilterPerField = "one-filter-per-field";
+
+    /// <summary>The Layout menu's Allow Multiple Filters per Field (ADR-0882).</summary>
+    public const string MultipleFiltersPerField = "multiple-filters-per-field";
 
     /// <summary>Show the field's slicer above the report (ADR-0881).</summary>
     public const string AddSlicer = "add-slicer";

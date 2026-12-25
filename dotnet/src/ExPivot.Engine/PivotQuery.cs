@@ -278,6 +278,9 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
         => placements.Select(p => p.LabelFilter is not null
             ? throw new ArgumentException($"'{p.Field}' carries a Label Filter, which a question cannot say; the engine judges its Items first, and asks "
                 + "with those that fail hidden (ADR-0641).")
+            : p.DateFilter is not null
+            ? throw new ArgumentException($"'{p.Field}' carries a Date Filter, which a question cannot say; the engine judges its Items first, and asks "
+                + "with those that fail hidden (ADR-0641).")
             : p.ValueFilter is not null
             ? throw new ArgumentException($"'{p.Field}' carries a Value Filter, which a question cannot say; the engine judges its Items first, and asks "
                 + "with those that fail hidden (ADR-0641).")

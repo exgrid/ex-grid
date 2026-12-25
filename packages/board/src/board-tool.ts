@@ -1238,7 +1238,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
       "required": ["version"],
       "description": "A pivot layout, its fields named by the input's columns. Every member left out takes Excel's default.",
       "properties": {
-        "version": { "enum": [1, 2, 3, 4], "description": "4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
+        "version": { "enum": [1, 2, 3, 4, 5], "description": "5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
         "form": { "enum": ["compact", "outline", "tabular"], "description": "How row labels are set out; by default compact." },
         "valuesAxis": { "enum": ["columns", "rows"], "description": "Where two or more values stand; by default across the columns." },
         "valuesPosition": { "type": "integer", "minimum": 0, "description": "How many of the valuesAxis' fields the values stand under: 0 divides the whole report into one block for each value. By default all of them, so the values stand side by side under each item." },
@@ -1246,6 +1246,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         "grandTotalRow": { "type": "boolean" },
         "grandTotalColumn": { "type": "boolean" },
         "repeatItemLabels": { "type": "boolean" },
+        "multipleFilters": { "const": true, "description": "Lets a field carry several of hiddenItems, labelFilter, dateFilter and valueFilter at once, such as last month and the top 10; without it a field carries one of them." },
         "filters": {
           "type": "array",
           "items": { "$ref": "#/$defs/pivotField" },
@@ -1313,7 +1314,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
           "type": "object",
           "additionalProperties": false,
           "required": ["comparison", "value"],
-          "description": "Keeps the items whose labels compare so; the layout is then version 2, and the field has no hiddenItems.",
+          "description": "Keeps the items whose labels compare so; the layout is then at least version 2.",
           "properties": {
             "comparison": {
               "enum": [
@@ -1337,11 +1338,65 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
             "value2": { "type": "string", "description": "The second operand of between and notBetween alone." }
           }
         },
+        "dateFilter": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["comparison"],
+          "description": "Keeps the days of a date column that is in no groups, in filters, rows or columns; a period such as lastMonth is told from the day the board is read. The layout is then version 5.",
+          "properties": {
+            "comparison": {
+              "enum": [
+                "equals",
+                "doesNotEqual",
+                "before",
+                "beforeOrEqual",
+                "after",
+                "afterOrEqual",
+                "between",
+                "notBetween",
+                "tomorrow",
+                "today",
+                "yesterday",
+                "nextWeek",
+                "thisWeek",
+                "lastWeek",
+                "nextMonth",
+                "thisMonth",
+                "lastMonth",
+                "nextQuarter",
+                "thisQuarter",
+                "lastQuarter",
+                "nextYear",
+                "thisYear",
+                "lastYear",
+                "yearToDate",
+                "quarter1",
+                "quarter2",
+                "quarter3",
+                "quarter4",
+                "january",
+                "february",
+                "march",
+                "april",
+                "may",
+                "june",
+                "july",
+                "august",
+                "september",
+                "october",
+                "november",
+                "december"
+              ]
+            },
+            "value": { "type": "string", "description": "A day, yyyy-MM-dd: from equals to notBetween alone, and required there." },
+            "value2": { "type": "string", "description": "The last day of between and notBetween alone, yyyy-MM-dd." }
+          }
+        },
         "valueFilter": {
           "type": "object",
           "additionalProperties": false,
           "required": ["value", "comparison", "operand"],
-          "description": "Keeps the items whose figure of a value field compares so, or Top 10's top or bottom; the layout is then version 2, and the field has no hiddenItems and no labelFilter.",
+          "description": "Keeps the items whose figure of a value field compares so, or Top 10's top or bottom, judged after the field's other filters; the layout is then at least version 2.",
           "properties": {
             "value": { "type": "integer", "minimum": 0, "description": "The value field, counted from 0 in values." },
             "comparison": {

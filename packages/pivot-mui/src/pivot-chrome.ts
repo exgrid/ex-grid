@@ -116,12 +116,13 @@ function MuiFieldSettings({ context }: { readonly context: PivotFieldSettingsSlo
         panelActions(context, size));
 }
 
-/** Label Filters…: the comparison, which takes the keyboard, its operand or two, and the wildcards' hints. */
+/** Label Filters… and Date Filters…: the comparison, which takes the keyboard, its operand or two, the wildcards' hints,
+ * and the pivot's refusal. */
 function MuiLabelFilter({ context }: { readonly context: PivotLabelFilterSlotContext }): ReactElement {
     const { view, first } = usePivotPanel(context);
     const { size } = useMuiSize();
     const operand = (value: string, change: (text: string) => void, key: string): ReactElement => createElement(TextField, {
-        key, size, value, fullWidth: true, ...claimsNothing, slotProps: { htmlInput: { 'aria-label': view.show } },
+        key, size, type: view.operandType, value, fullWidth: true, ...claimsNothing, slotProps: { htmlInput: { 'aria-label': view.show } },
         onChange: event => { change(event.target.value); },
     });
     return createElement('div', { className: 'mui-ex-pivot-panel' },
@@ -131,10 +132,11 @@ function MuiLabelFilter({ context }: { readonly context: PivotLabelFilterSlotCon
             slotProps: { select: { native: true }, inputLabel: { shrink: true } },
             onChange: event => { context.setComparison(Number(event.target.value)); },
         }, ...view.comparisons.map((comparison, index) => createElement('option', { key: index, value: String(index) }, comparison))),
-        operand(view.value, context.setValue, 'value'),
+        view.operand ? operand(view.value, context.setValue, 'value') : null,
         view.between ? createElement(Typography<'div'>, { component: 'div', variant: textVariant(size) }, view.and) : null,
         view.between ? operand(view.value2, context.setValue2, 'value2') : null,
         ...view.hints.map((hint, at) => createElement(Typography<'div'>, { key: `hint-${at}`, component: 'div', variant: 'caption', color: 'textSecondary' }, hint)),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
         panelActions(context, size));
 }
 

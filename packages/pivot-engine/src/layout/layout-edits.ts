@@ -17,8 +17,8 @@ import {
 } from './field-group';
 import type { PivotAggregation, PivotArea, PivotAxis, PivotReportForm, PivotSlicer } from './pivot-enums';
 import {
-    createPivotFieldPlacement, createPivotValueField, isItemCollapsed, labelFiltersEqual, placementOf, placementsIn, pivotLabelFilter, pivotSort, pivotValueFilter, sortsEqual, valueFiltersEqual, withLayout,
-    valuesPlace, withPlacement, type PivotFieldPlacement, type PivotFieldPlacementInput, type PivotLabelFilter, type PivotLayout, type PivotSort, type PivotValueFilter, type PivotValueField, type PivotValueFieldInput,
+    createPivotFieldPlacement, createPivotValueField, dateFiltersEqual, filtersCarried, isItemCollapsed, labelFiltersEqual, pivotDateFilter, placementOf, placementsIn, pivotLabelFilter, pivotSort, pivotValueFilter, sortsEqual, valueFiltersEqual, withLayout,
+    valuesPlace, withPlacement, type PivotFieldPlacement, type PivotDateFilter, type PivotFieldPlacementInput, type PivotLabelFilter, type PivotLayout, type PivotSort, type PivotValueFilter, type PivotValueField, type PivotValueFieldInput,
 } from './pivot-layout';
 
 /** A placed entry of an Area, as the Field List shows it (ADR-0061): a field in Filters, Rows or Columns,
@@ -194,8 +194,9 @@ export function moveEntry(layout: PivotLayout, entry: PivotEntry, area: PivotAre
         return insert(removePlacement(layout, area, entry.index), area, placement, target > at ? target - 1 : target);
     }
     const removed = removePlacement(layout, entry.area, entry.index);
-    // A field in Filters carries no Label or Value Filter (ADR-0641): one moving there leaves it behind.
-    const moved = area === 'filters' && isFiltered(placement) ? createPivotFieldPlacement(withoutFilters(placement)) : placement;
+    // A field in Filters carries no Label or Value Filter (ADR-0641): one moving there leaves it behind. Its Date Filter
+    // goes with it (ADR-0882).
+    const moved = area === 'filters' && isFiltered(placement) ? createPivotFieldPlacement(withoutAxisFilters(placement)) : placement;
     return insert(removed, area, moved, index);
 }
 
@@ -227,16 +228,27 @@ export function setHiddenItems(layout: PivotLayout, field: string, hidden: Itera
         set.push(key);
     }
     if (items.length > 0 && items.every(item => ids.has(publicKeyId(item)))) return refused(layout, 'hidesEveryItem');
-    return made(update(layout, field, p => createPivotFieldPlacement({ ...withoutFilters(p), hiddenItems: set })));
+    return made(update(layout, field, p => createPivotFieldPlacement({ ...besideOthers(layout, p), hiddenItems: set })));
 }
 
 function isFiltered(placement: PivotFieldPlacement): boolean {
     return placement.labelFilter !== undefined || placement.valueFilter !== undefined;
 }
 
-// The placement without its Label and Value Filters: a field carries one filter at a time (ADR-0641).
-function withoutFilters(placement: PivotFieldPlacement): PivotFieldPlacementInput {
+// The placement without the filters only a row or column field carries.
+function withoutAxisFilters(placement: PivotFieldPlacement): PivotFieldPlacementInput {
     const { labelFilter: _label, valueFilter: _value, ...rest } = placement;
+    return rest;
+}
+
+// The placement a filter is set on: with nothing else that filters it, since a field carries one filter at a time
+// (ADR-0641), or with all it carries where the layout lets it carry several (ADR-0882).
+function besideOthers(layout: PivotLayout, placement: PivotFieldPlacement): PivotFieldPlacementInput {
+    return layout.multipleFilters === true ? placement : withoutEveryFilter(placement);
+}
+
+function withoutEveryFilter(placement: PivotFieldPlacement): PivotFieldPlacementInput {
+    const { labelFilter: _label, valueFilter: _value, dateFilter: _date, hiddenItems: _hidden, ...rest } = placement;
     return rest;
 }
 
@@ -245,10 +257,47 @@ function withoutValueFilter(placement: PivotFieldPlacement): PivotFieldPlacement
     return rest;
 }
 
+/** Everything that filters a field taken away, as Clear Filter does: its Hidden Items and each filter it carries. */
+export function clearFilters(layout: PivotLayout, field: string): PivotLayout {
+    return update(layout, field, p => {
+        return filtersCarried(p) === 0 ? p : createPivotFieldPlacement(withoutEveryFilter(p));
+    });
+}
+
+/** Whether a field of the layout carries more than one filter, which only a layout that allows it does (ADR-0882). */
+export function carriesSeveralFilters(layout: PivotLayout): boolean {
+    return [...layout.filters, ...layout.rows, ...layout.columns].some(placement => filtersCarried(placement) > 1);
+}
+
+/** Whether a field may carry several filters at once: Excel's "Allow multiple filters per field" (ADR-0882). Refused
+ * turned off while a field carries several, which would drop some of them and change the figures unasked. */
+export function setMultipleFilters(layout: PivotLayout, allowed: boolean): PivotLayout {
+    if ((layout.multipleFilters === true) === allowed) return layout;
+    if (allowed) return withLayout(layout, { multipleFilters: true });
+    if (carriesSeveralFilters(layout)) throw new TypeError('A field of the layout carries several filters; clear all but one before a field may carry one alone (ADR-0882).');
+    const { multipleFilters: _allowed, ...rest } = layout;
+    return Object.freeze(rest);
+}
+
+/** The Date Filter of a field of dates, as Date Filters… applies it, or `undefined` for none (ADR-0882). It clears the
+ * field's other filters, unless the layout lets a field carry several. A field in any Area but Values carries one. */
+export function setDateFilter(layout: PivotLayout, field: string, filter: PivotDateFilter | undefined): PivotLayout {
+    return update(layout, field, p => {
+        if (filter === undefined) {
+            if (p.dateFilter === undefined) return p;
+            const { dateFilter: _dropped, ...rest } = p;
+            return createPivotFieldPlacement(rest);
+        }
+        const checked = pivotDateFilter(filter.comparison, filter.value, filter.value2);
+        if (dateFiltersEqual(p.dateFilter, checked)) return p;
+        return createPivotFieldPlacement({ ...besideOthers(layout, p), dateFilter: checked });
+    });
+}
+
 /**
- * A field's Label Filter, as Label Filters… applies it, or `undefined` as Clear Filter removes it
- * (ADR-0641). A field carries one filter at a time, so setting one clears the field's Hidden Items. Refused
- * for a field in Filters, which carries none.
+ * A field's Label Filter, as Label Filters… applies it, or `undefined` for none (ADR-0641). It clears the field's other
+ * filters and its Hidden Items, unless the layout lets a field carry several (ADR-0882). Refused for a field in Filters,
+ * which carries none.
  */
 export function setLabelFilter(layout: PivotLayout, field: string, filter: PivotLabelFilter | undefined): PivotLayout {
     const at = placementOf(layout, field);
@@ -261,13 +310,13 @@ export function setLabelFilter(layout: PivotLayout, field: string, filter: Pivot
         }
         const checked = pivotLabelFilter(filter.comparison, filter.value, filter.value2);
         if (labelFiltersEqual(p.labelFilter, checked)) return p;
-        return createPivotFieldPlacement({ ...withoutFilters(p), hiddenItems: [], labelFilter: checked });
+        return createPivotFieldPlacement({ ...besideOthers(layout, p), labelFilter: checked });
     });
 }
 
 /**
- * A field's Value Filter, as Value Filters… or Top 10… applies it, or `undefined` as Clear Filter removes it
- * (ADR-0641). Setting one clears the field's Hidden Items and Label Filter. Refused for a field in Filters, and
+ * A field's Value Filter, as Value Filters… or Top 10… applies it, or `undefined` for none (ADR-0641). It clears the
+ * field's other filters and its Hidden Items, unless the layout lets a field carry several (ADR-0882). Refused for a field in Filters, and
  * for a Value Field the layout does not have.
  */
 export function setValueFilter(layout: PivotLayout, field: string, filter: PivotValueFilter | undefined): PivotLayout {
@@ -280,7 +329,7 @@ export function setValueFilter(layout: PivotLayout, field: string, filter: Pivot
             throw new RangeError(`The layout has ${layout.values.length} Value Fields, and the Value Filter names ${checked.value}.`);
         }
         if (valueFiltersEqual(p.valueFilter, checked)) return p;
-        return createPivotFieldPlacement({ ...withoutFilters(p), hiddenItems: [], valueFilter: checked });
+        return createPivotFieldPlacement({ ...besideOthers(layout, p), valueFilter: checked });
     });
 }
 
@@ -430,7 +479,7 @@ export function setGrouping(layout: PivotLayout, field: string, grouping: PivotG
             result = withoutBaseField(result, name, () => true);
         } else if (!sameGroupOf(name, before, after)) {
             if (placementOf(result, name) !== undefined) {
-                result = update(result, name, p => createPivotFieldPlacement({ ...withoutFilters(p), hiddenItems: [], toggledItems: [] }));
+                result = update(result, name, p => createPivotFieldPlacement({ ...withoutEveryFilter(p), toggledItems: [] }));
             }
             result = withoutBaseField(result, name, value => typeof value.baseItem === 'object');
         }

@@ -462,7 +462,7 @@ function sameFields(placements: readonly PivotFieldPlacement[], held: readonly P
     return placements.every((mine, i) => {
         const theirs = ordered ? held[i] : held.find(f => f.field === mine.field);
         // A filter the engine has not judged is held by no cube: the cube's question said what it hid (ADR-0641).
-        return theirs !== undefined && theirs.field === mine.field && mine.labelFilter === undefined && mine.valueFilter === undefined
+        return theirs !== undefined && theirs.field === mine.field && mine.labelFilter === undefined && mine.valueFilter === undefined && mine.dateFilter === undefined
             && sameKeys(mine.hiddenItems, theirs.hiddenItems)
             && samePaths(hiddenPathsOf(layout, mine.field), theirs.hiddenPaths ?? []); // oxlint-disable-line ex-grid/no-stand-in-default -- a question that hides no path of the field hides none
     });

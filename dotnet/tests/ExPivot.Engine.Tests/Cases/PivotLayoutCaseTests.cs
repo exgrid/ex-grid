@@ -125,6 +125,18 @@ public class PivotLayoutCaseTests
                 : null;
             return (PivotLayoutEdits.SetLabelFilter(layout, (string)labelled!, filter), null);
         }
+        if (step["setDateFilter"] is { } dated)
+        {
+            // The filter as a layout's JSON writes one, or null to clear it (ADR-0882).
+            var filter = step["filter"] is { } written
+                ? PivotCases.Layout(new JsonObject { ["rows"] = new JsonArray(new JsonObject { ["field"] = "f", ["dateFilter"] = written.DeepClone() }) }).Rows[0].DateFilter
+                : null;
+            return (PivotLayoutEdits.SetDateFilter(layout, (string)dated!, filter), null);
+        }
+        if (step["clearFilters"] is { } cleared)
+            return (PivotLayoutEdits.ClearFilters(layout, (string)cleared!), null);
+        if (step["setMultipleFilters"] is { } several)
+            return (PivotLayoutEdits.SetMultipleFilters(layout, (bool)several!), null);
         if (step["setSlicer"] is { } sliced)
             return (PivotLayoutEdits.SetSlicer(layout, (string)sliced!, (string?)step["slicer"] == "buttons" ? PivotSlicer.Buttons : null), null);
         if (step["setValueFilter"] is { } valued)

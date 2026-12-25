@@ -547,7 +547,7 @@ function checkLayout(layout: PivotLayout, input: DataShape, path: string): void 
     const held = layout.values.length === 0 ? 'no values' : count(layout.values.length, 'value');
     const placed = new Map<string, string>();
     for (const area of ['filters', 'rows', 'columns'] as const) {
-        layout[area].forEach(({ field, sort, labelFilter, valueFilter }, i) => {
+        layout[area].forEach(({ field, sort, labelFilter, valueFilter, dateFilter }, i) => {
             const at = `${path}.${area}[${String(i)}]`;
             const other = placed.get(field);
             if (other !== undefined) throw new BoardRefusedError(at, `The pivot places '${field}' in ${other === area ? `${area} twice` : `both ${other} and ${area}`}; a field stands in one place.`);
@@ -556,10 +556,14 @@ function checkLayout(layout: PivotLayout, input: DataShape, path: string): void 
                 throw new BoardRefusedError(`${at}.sort.byValue`, `Field '${field}' is sorted by value ${String(sort.byValue)}, counted from 0, and the pivot has ${held}.`);
             }
             if (area === 'filters' && (labelFilter !== undefined || valueFilter !== undefined)) {
-                throw new BoardRefusedError(`${at}.${labelFilter === undefined ? 'valueFilter' : 'labelFilter'}`, `Field '${field}' stands in filters, which narrow by hiddenItems; a row or a column field carries a label or a value filter.`);
+                throw new BoardRefusedError(`${at}.${labelFilter === undefined ? 'valueFilter' : 'labelFilter'}`, `Field '${field}' stands in filters, which narrow by hiddenItems or a dateFilter; a row or a column field carries a label or a value filter.`);
             }
             if (valueFilter !== undefined && valueFilter.value >= layout.values.length) {
                 throw new BoardRefusedError(`${at}.valueFilter.value`, `Field '${field}' is filtered by value ${String(valueFilter.value)}, counted from 0, and the pivot has ${held}.`);
+            }
+            const dates = shapeColumn(input, field)?.kind === 'date' && layout.groups?.some(group => group.name === field) !== true;
+            if (dateFilter !== undefined && !dates) {
+                throw new BoardRefusedError(`${at}.dateFilter`, `Field '${field}' carries a dateFilter, which only a column of dates carries, and not in groups.`);
             }
         });
     }

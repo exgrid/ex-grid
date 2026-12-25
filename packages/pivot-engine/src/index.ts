@@ -20,11 +20,11 @@ export { formatPivotDetailValue } from './text/detail-text';
 export { excelFormatCode } from './text/excel-format-code';
 export { PivotFormatError, PivotOrderKeyError, PivotVersionError } from './errors';
 export type {
-    PivotAggregation, PivotArea, PivotAxis, PivotColumnRole, PivotDatePart, PivotFieldType, PivotItemKind, PivotLabelComparison, PivotReportForm, PivotRowRole,
+    PivotAggregation, PivotArea, PivotAxis, PivotColumnRole, PivotDateComparison, PivotDatePart, PivotFieldType, PivotItemKind, PivotLabelComparison, PivotReportForm, PivotRowRole,
     PivotShowValuesAs, PivotSlicer, PivotSortDirection, PivotTopBasis, PivotValueComparison,
 } from './layout/pivot-enums';
 export {
-    aggregationTitle, isPivotPercentage, pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTakesBaseField,
+    aggregationTitle, isPivotPercentage, pivotAggregations, pivotDateComparisons, pivotDateOperands, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTakesBaseField,
     pivotTakesBaseItem, pivotTopBases, pivotValueComparisons,
 } from './layout/pivot-enums';
 export type { PivotItemKey } from './items/item-key';
@@ -34,18 +34,18 @@ export {
 } from './items/item-key';
 export { pivotItemKeyAt } from './items/snapshot-item';
 export type {
-    PivotBaseItem, PivotFieldPlacement, PivotFieldPlacementInput, PivotLabelFilter, PivotLayout, PivotLayoutInput, PivotSort, PivotValueField, PivotValueFieldInput,
+    PivotBaseItem, PivotDateFilter, PivotFieldPlacement, PivotFieldPlacementInput, PivotLabelFilter, PivotLayout, PivotLayoutInput, PivotSort, PivotValueField, PivotValueFieldInput,
     PivotValueFilter,
 } from './layout/pivot-layout';
 export {
-    createPivotFieldPlacement, createPivotLayout, createPivotValueField, emptyPivotLayout, isEmptyLayout, isItemCollapsed, labelFiltersEqual, pivotLabelFilter, pivotSort,
+    createPivotFieldPlacement, createPivotLayout, createPivotValueField, dateFiltersEqual, emptyPivotLayout, filtersCarried, isEmptyLayout, isItemCollapsed, labelFiltersEqual, pivotDateFilter, pivotDay, pivotLabelFilter, pivotSort,
     pivotValueFilter, placementOf, placementsIn, placesField, sortsEqual, valueFieldsEqual, valueFiltersEqual,
 } from './layout/pivot-layout';
 export { pivotLayoutJsonNewestVersion, pivotLayoutJsonVersion, readPivotLayoutJson, writePivotLayoutJson } from './layout/layout-json';
 export type { PivotEditResult, PivotEntry, PivotFieldInfo, PivotGrouping, PivotGroupingProblem, PivotLayoutChoice, PivotRefusal } from './layout/layout-edits';
 export {
-    chooseLayout, defaultAggregation, entriesIn, groupingOf, isLayoutChosen, isValuesPseudoField, layoutChoiceChanges, moveEntry, pivotGroupingProblem, pivotLayoutChoices, pivotValueCaptions,
-    placeField, refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setSlicer, setSort, setSubtotals, setValueField, setValueFilter, tickField,
+    carriesSeveralFilters, chooseLayout, clearFilters, defaultAggregation, entriesIn, groupingOf, isLayoutChosen, isValuesPseudoField, layoutChoiceChanges, moveEntry, pivotGroupingProblem, pivotLayoutChoices, pivotValueCaptions,
+    placeField, refusalWord, removeEntry, setCollapsed, setDateFilter, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setMultipleFilters, setSlicer, setSort, setSubtotals, setValueField, setValueFilter, tickField,
     untickField, valuesPseudoField,
 } from './layout/layout-edits';
 export type {
@@ -75,7 +75,8 @@ export {
 } from './source/pivot-source';
 export { pivotLeafBound, pivotLeafBoundMost } from './source/leaf-bound';
 export { PivotJson } from './source/pivot-json';
-export { pivotReportNumbers, type PivotOptions } from './report/labels';
+export { formatPivotDay, pivotReportNumbers, type PivotOptions } from './report/labels';
+export { layoutReadsToday, localToday } from './report/date-filter';
 export type { PivotValue } from './report/value';
 export type { PivotHeaderSpan, PivotLabelColumn, PivotRowLabel, PivotToggle } from './report/report';
 export { PivotReport, PivotReportColumn, PivotReportRow, PivotRowKey } from './report/report';

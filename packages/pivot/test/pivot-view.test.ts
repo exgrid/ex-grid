@@ -1741,7 +1741,7 @@ function layoutButton(root: HTMLElement): HTMLButtonElement {
 }
 
 describe('ExPivot\'s menus (ADR-0061)', () => {
-    it('ADR-0061: Layout opens Excel\'s Design choices under their headings, the current ones marked and a choice that changes nothing disabled', async () => {
+    it('ADR-0061, ADR-0882: Layout opens Excel\'s Design choices under their headings, the current ones marked and a choice that changes nothing disabled', async () => {
         const { root } = mount({ source: local(), layout: byRegion });
         await settled();
         const button = layoutButton(root);
@@ -1751,7 +1751,7 @@ describe('ExPivot\'s menus (ADR-0061)', () => {
         const frame = menu(root);
         expect(frame.parentElement?.className).toBe('ex-pivot-toolbar-anchor');
         expect(frame.className).toBe('ex-pivot-popup ex-pivot-popup-overlay ex-pivot-popup-end');
-        expect([...frame.querySelectorAll('.ex-pivot-menu-heading')].map(heading => heading.textContent)).toEqual(['Subtotals', 'Grand Totals', 'Report Layout']);
+        expect([...frame.querySelectorAll('.ex-pivot-menu-heading')].map(heading => heading.textContent)).toEqual(['Subtotals', 'Grand Totals', 'Report Layout', 'Filters per Field']);
         const compact = command(root, 'Show in Compact Form');
         expect(compact.getAttribute('role')).toBe('menuitemradio');
         expect(compact.getAttribute('aria-checked')).toBe('true');
@@ -3005,6 +3005,173 @@ describe('ExPivot\'s Defer Layout Update (ADR-0061)', () => {
         expect(deferBox(root).checked).toBe(true);
         expect(updateButton(root).disabled).toBe(true);
         expect(changed).toHaveLength(0);
+    });
+});
+
+interface Visit {
+    readonly shop: string;
+    readonly on: Temporal.PlainDate;
+}
+
+// Nine days of early 2026, one visit each and two on the last of February.
+const visits: readonly Visit[] = ['2026-01-05', '2026-01-31', '2026-02-01', '2026-02-14', '2026-02-28', '2026-02-28', '2026-03-01', '2026-03-10', '2026-03-31']
+    .map((day, i) => ({ shop: i % 2 === 0 ? 'Kyoto' : 'Osaka', on: Temporal.PlainDate.from(day) }));
+
+function visitsSource(): RecordPivotSource<Visit> {
+    return new RecordPivotSource(visits, [
+        pivotRecordField<Visit>({ name: 'Shop', type: 'text', value: visit => visit.shop }),
+        pivotRecordField<Visit>({ name: 'On', type: 'date', value: visit => visit.on }),
+    ]);
+}
+
+async function dayLabels(grid: GridStandIn): Promise<readonly (string | undefined)[]> {
+    return (await grid.texts()).map(row => row[0]);
+}
+
+describe('ExPivot\'s Date Filters… and several filters on a field (ADR-0882)', () => {
+    afterEach(() => { vi.useRealTimers(); });
+
+    const byDay = createPivotLayout({ rows: ['On'], values: [{ field: 'Shop', aggregation: 'count' }] });
+
+    it('ADR-0882 (PV-84): Date Filters… is offered for a field of dates alone, takes the keyboard on equal to, and OK filters its days', async () => {
+        const { root, view, grid } = mount({ source: visitsSource(), layout: createPivotLayout({ ...byDay, columns: ['Shop'] }), locale: 'en-US' });
+        await settled();
+        entryButton(root, 'columns', 0).click();
+        expect([...menu(root).querySelectorAll('button')].map(button => button.textContent)).not.toContain('Date Filters…');
+        menu(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Date Filters…').click();
+        const frame = panel(root);
+        expect(frame.getAttribute('aria-label')).toBe('Date Filters…');
+        expect(frame.querySelector('.ex-pivot-panel-title')?.textContent).toBe('Date Filter (On)');
+        expect(document.activeElement).toBe(panelList(root));
+        expect(panelText(root)?.type).toBe('date');
+        choose(panelList(root), '3');
+        typeInto(panelText(root), '2026-02-01');
+        press(root, 'ex-pivot-ok');
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 0));
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toEqual({ comparison: 'beforeOrEqual', value: '2026-02-01' });
+        expect(await dayLabels(grid)).toEqual(['1/5/2026', '1/31/2026', '2/1/2026', 'Grand Total']);
+        expect(field(root, 'On').querySelector('.ex-pivot-filtered-mark')).not.toBeNull();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toBeUndefined();
+    });
+
+    it('ADR-0882 (PV-84): a period asks for no day, a between for two, and OK with a day missing or an end before its start says so and changes nothing', async () => {
+        const { root, view, grid } = mount({ source: visitsSource(), layout: byDay, locale: 'en-US', today: '2026-03-10' });
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Date Filters…').click();
+        const refusal = (): string | null | undefined => panel(root).querySelector('.ex-pivot-refusal')?.textContent;
+        choose(panelList(root), '6');
+        press(root, 'ex-pivot-ok');
+        expect(refusal()).toBe('Enter a date.');
+        typeInto(panelText(root, 0), '2026-03-01');
+        expect(refusal()).toBeUndefined();
+        typeInto(panelText(root, 1), '2026-02-01');
+        press(root, 'ex-pivot-ok');
+        expect(refusal()).toBe('The end is before the start.');
+        expect(view.shownLayout.rows[0]?.dateFilter).toBeUndefined();
+        choose(panelList(root), '16');
+        expect(refusal()).toBeUndefined();
+        expect(panelText(root)).toBeUndefined();
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toEqual({ comparison: 'lastMonth' });
+        expect(await grid.texts()).toEqual([['2/1/2026', '1'], ['2/14/2026', '1'], ['2/28/2026', '2'], ['Grand Total', '4']]);
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Date Filters…').click();
+        expect(panelList(root)?.value).toBe('16');
+    });
+
+    it('ADR-0882 (PV-84): in Filters the band says the Date Filter in words, and Clear Filter takes it away', async () => {
+        const layout = createPivotLayout({ filters: [{ field: 'On', dateFilter: { comparison: 'between', value: '2026-02-14', value2: '2026-03-01' } }], rows: ['Shop'], values: [{ field: 'Shop', aggregation: 'count' }] });
+        const { root, view, grid } = mount({ source: visitsSource(), layout, locale: 'en-US' });
+        await settled();
+        expect(bandButton(root, 'On').textContent).toBe('between 2/14/2026 and 3/1/2026▾');
+        expect(bandButton(root, 'On').classList.contains('ex-pivot-filter-active')).toBe(true);
+        expect(await grid.texts()).toEqual([['Kyoto', '2'], ['Osaka', '2'], ['Grand Total', '4']]);
+        entryButton(root, 'filters', 0).click();
+        command(root, 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toBeUndefined();
+        expect(bandButton(root, 'On').textContent).toBe('(All)▾');
+
+        const formatted = new RecordPivotSource(visits, [pivotRecordField<Visit>({ name: 'On', type: 'date', format: 'yyyy-MM-dd', value: visit => visit.on })]);
+        const own = mount({ source: formatted, layout: createPivotLayout({ filters: [{ field: 'On', dateFilter: { comparison: 'after', value: '2026-02-14' } }] }), locale: 'en-US' });
+        await settled();
+        expect(bandButton(own.root, 'On').textContent).toBe('after 2026-02-14▾');
+    });
+
+    it('ADR-0882 (PV-84): a report told from the clock is asked again at midnight, and one told from the Consumer\'s day is not', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'], now: new Date(2026, 1, 28, 23, 59, 30) });
+        const layout = createPivotLayout({ ...byDay, rows: [{ field: 'On', dateFilter: { comparison: 'thisMonth' } }] });
+        const clock = mount({ source: visitsSource(), layout, locale: 'en-US' });
+        const source = visitsSource();
+        const told = mount({ source, layout, locale: 'en-US', today: '2026-02-28' });
+        const february = ['2/1/2026', '2/14/2026', '2/28/2026', 'Grand Total'];
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(await dayLabels(clock.grid)).toEqual(february);
+        expect(await dayLabels(told.grid)).toEqual(february);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(await dayLabels(clock.grid)).toEqual(['3/1/2026', '3/10/2026', '3/31/2026', 'Grand Total']);
+        expect(await dayLabels(told.grid)).toEqual(february);
+        told.view.update({ source, layout, locale: 'en-US', today: '2026-03-01' });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(await dayLabels(told.grid)).toEqual(['3/1/2026', '3/10/2026', '3/31/2026', 'Grand Total']);
+    });
+
+    it('ADR-0882 (PV-85): the Layout menu lets a field carry several filters, last month and the largest at once, and holds that on while one does', async () => {
+        const { root, view, grid } = mount({ source: visitsSource(), layout: byDay, locale: 'en-US', today: '2026-03-10' });
+        await settled();
+        layoutButton(root).click();
+        expect(command(root, 'Allow One Filter per Field').getAttribute('aria-checked')).toBe('true');
+        command(root, 'Allow Multiple Filters per Field').click();
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Date Filters…').click();
+        choose(panelList(root), '16');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Top 10…').click();
+        typeInto(panelText(root), '1');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.multipleFilters).toBe(true);
+        expect(view.shownLayout.rows[0]?.dateFilter).toEqual({ comparison: 'lastMonth' });
+        expect(await grid.texts()).toEqual([['2/28/2026', '2'], ['Grand Total', '2']]);
+        layoutButton(root).click();
+        expect(command(root, 'Allow One Filter per Field').disabled).toBe(true);
+        menu(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.rows[0]?.valueFilter).toBeUndefined();
+        expect(view.shownLayout.rows[0]?.dateFilter).toBeUndefined();
+        layoutButton(root).click();
+        command(root, 'Allow One Filter per Field').click();
+        await settled();
+        expect(view.shownLayout.multipleFilters).toBeUndefined();
+    });
+
+    it('ADR-0881, ADR-0882 (PV-85): where a field carries several filters a slicer\'s press stands beside its Date Filter, and its Clear takes both', async () => {
+        const layout = createPivotLayout({ ...byDay, multipleFilters: true, rows: [{ field: 'On', slicer: 'buttons', dateFilter: { comparison: 'lastMonth' } }] });
+        const { root, view, grid } = mount({ source: visitsSource(), layout, locale: 'en-US', today: '2026-03-10' });
+        await settled();
+        await settled();
+        expect(slicerItems(root, 'On').filter(item => item.startsWith('☑'))).toEqual(['☑ 2/1/2026', '☑ 2/14/2026', '☑ 2/28/2026']);
+        pressItem(root, 'On', '2/14/2026');
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toEqual({ comparison: 'lastMonth' });
+        expect(await dayLabels(grid)).toEqual(['2/14/2026', 'Grand Total']);
+        slicerControl(root, 'On', 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.rows[0]?.dateFilter).toBeUndefined();
+        expect(view.shownLayout.rows[0]?.hiddenItems).toEqual([]);
     });
 });
 

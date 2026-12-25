@@ -72,7 +72,7 @@ internal static class FeatureMatrixByHand
         new("IPivotChrome.ItemFilter", "Filter…, a field's Items to tick", ["ADR-0061"]),
         new("IPivotChrome.FieldSettings", "Field Settings…", ["ADR-0061"]),
         new("IPivotChrome.ValueFieldSettings", "Value Field Settings…", ["ADR-0061"]),
-        new("IPivotChrome.LabelFilter", "Label Filters…", ["ADR-0641"]),
+        new("IPivotChrome.LabelFilter", "Label Filters… and Date Filters…", ["ADR-0641", "ADR-0882"]),
         new("IPivotChrome.ValueFilter", "Value Filters… and Top 10…", ["ADR-0641"]),
         new("IPivotChrome.Group", "Group…", ["ADR-0783"]),
         new("IPivotChrome.DetailsTabs", "Show Details' tabs at the report's foot", ["ADR-0059"]),

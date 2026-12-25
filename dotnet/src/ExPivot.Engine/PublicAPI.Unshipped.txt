@@ -16,7 +16,7 @@ const ExPivot.Engine.PivotDateWords.HourBeforeNoon = "date-hour-am" -> string!
 const ExPivot.Engine.PivotDateWords.HourFromNoon = "date-hour-pm" -> string!
 const ExPivot.Engine.PivotDateWords.Minute = "date-minute" -> string!
 const ExPivot.Engine.PivotDateWords.Second = "date-second" -> string!
-const ExPivot.Engine.PivotLayoutJson.NewestVersion = 4 -> int
+const ExPivot.Engine.PivotLayoutJson.NewestVersion = 5 -> int
 ExPivot.Engine.PivotAggregation.DistinctCount = 11 -> ExPivot.Engine.PivotAggregation
 ExPivot.Engine.PivotAggregation.Median = 12 -> ExPivot.Engine.PivotAggregation
 ExPivot.Engine.PivotAnswerAxis.WholeNumbers.get -> bool
@@ -33,6 +33,54 @@ ExPivot.Engine.PivotBaseItem
 ExPivot.Engine.PivotBaseItem.<Clone>$() -> ExPivot.Engine.PivotBaseItem!
 ExPivot.Engine.PivotBaseItem.Equals(ExPivot.Engine.PivotBaseItem? other) -> bool
 ExPivot.Engine.PivotBaseItem.Item.get -> ExPivot.Engine.PivotItemKey?
+ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.After = 4 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.AfterOrEqual = 5 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.April = 31 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.August = 35 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Before = 2 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.BeforeOrEqual = 3 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Between = 6 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.December = 39 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.DoesNotEqual = 1 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Equals = 0 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.February = 29 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.January = 28 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.July = 34 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.June = 33 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.LastMonth = 16 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.LastQuarter = 19 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.LastWeek = 13 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.LastYear = 22 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.March = 30 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.May = 32 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.NextMonth = 14 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.NextQuarter = 17 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.NextWeek = 11 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.NextYear = 20 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.NotBetween = 7 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.November = 38 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.October = 37 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Quarter1 = 24 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Quarter2 = 25 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Quarter3 = 26 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Quarter4 = 27 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.September = 36 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.ThisMonth = 15 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.ThisQuarter = 18 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.ThisWeek = 12 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.ThisYear = 21 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Today = 9 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Tomorrow = 8 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.YearToDate = 23 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateComparison.Yesterday = 10 -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateFilter
+ExPivot.Engine.PivotDateFilter.<Clone>$() -> ExPivot.Engine.PivotDateFilter!
+ExPivot.Engine.PivotDateFilter.Comparison.get -> ExPivot.Engine.PivotDateComparison
+ExPivot.Engine.PivotDateFilter.Equals(ExPivot.Engine.PivotDateFilter? other) -> bool
+ExPivot.Engine.PivotDateFilter.PivotDateFilter(ExPivot.Engine.PivotDateComparison comparison, System.DateOnly? value = null, System.DateOnly? value2 = null) -> void
+ExPivot.Engine.PivotDateFilter.Value.get -> System.DateOnly?
+ExPivot.Engine.PivotDateFilter.Value2.get -> System.DateOnly?
 ExPivot.Engine.PivotDateGroup
 ExPivot.Engine.PivotDateGroup.Days.get -> int?
 ExPivot.Engine.PivotDateGroup.End.get -> System.DateTime?
@@ -65,6 +113,8 @@ ExPivot.Engine.PivotField.Group.get -> ExPivot.Engine.PivotFieldGroup?
 ExPivot.Engine.PivotFieldGroup
 ExPivot.Engine.PivotFieldGroup.Field.get -> string!
 ExPivot.Engine.PivotFieldGroup.Name.get -> string!
+ExPivot.Engine.PivotFieldPlacement.DateFilter.get -> ExPivot.Engine.PivotDateFilter?
+ExPivot.Engine.PivotFieldPlacement.DateFilter.init -> void
 ExPivot.Engine.PivotFieldPlacement.Slicer.get -> ExPivot.Engine.PivotSlicer?
 ExPivot.Engine.PivotFieldPlacement.Slicer.init -> void
 ExPivot.Engine.PivotGrouping
@@ -76,8 +126,12 @@ ExPivot.Engine.PivotItemsQuery.Group.init -> void
 ExPivot.Engine.PivotLayout.FieldsOf(System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotField!>! fields) -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotField!>!
 ExPivot.Engine.PivotLayout.Groups.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotFieldGroup!>!
 ExPivot.Engine.PivotLayout.Groups.init -> void
+ExPivot.Engine.PivotLayout.MultipleFilters.get -> bool
+ExPivot.Engine.PivotLayout.MultipleFilters.init -> void
 ExPivot.Engine.PivotLayout.ValuesPosition.get -> int?
 ExPivot.Engine.PivotLayout.ValuesPosition.init -> void
+ExPivot.Engine.PivotOptions.Today.get -> System.DateOnly?
+ExPivot.Engine.PivotOptions.Today.init -> void
 ExPivot.Engine.PivotParts.ItemTally = 16 -> ExPivot.Engine.PivotParts
 ExPivot.Engine.PivotParts.NumberTally = 32 -> ExPivot.Engine.PivotParts
 ExPivot.Engine.PivotQuery.Groups.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotFieldGroup!>!
@@ -99,6 +153,8 @@ ExPivot.Engine.PivotRangeGrouping.Width.get -> double
 ExPivot.Engine.PivotRangeGrouping.Width.init -> void
 ExPivot.Engine.PivotReportMetadata.WholeNumbers.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExPivot.Engine.PivotReportMetadata.WholeNumbers.init -> void
+ExPivot.Engine.PivotReportSettings.Today.get -> System.DateOnly?
+ExPivot.Engine.PivotReportSettings.Today.init -> void
 ExPivot.Engine.PivotShowValuesAs.DifferenceFrom = 8 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.Index = 14 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.PercentDifferenceFrom = 9 -> ExPivot.Engine.PivotShowValuesAs
@@ -125,6 +181,9 @@ override abstract ExPivot.Engine.PivotFieldGroup.GetHashCode() -> int
 override ExPivot.Engine.PivotBaseItem.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotBaseItem.GetHashCode() -> int
 override ExPivot.Engine.PivotBaseItem.ToString() -> string!
+override ExPivot.Engine.PivotDateFilter.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotDateFilter.GetHashCode() -> int
+override ExPivot.Engine.PivotDateFilter.ToString() -> string!
 override ExPivot.Engine.PivotDateGroup.Equals(ExPivot.Engine.PivotFieldGroup? other) -> bool
 override ExPivot.Engine.PivotDateGroup.GetHashCode() -> int
 override ExPivot.Engine.PivotDateGroup.ToString() -> string!
@@ -150,14 +209,20 @@ static ExPivot.Engine.PivotBaseItem.Of(ExPivot.Engine.PivotItemKey! item) -> ExP
 static ExPivot.Engine.PivotBaseItem.operator !=(ExPivot.Engine.PivotBaseItem? left, ExPivot.Engine.PivotBaseItem? right) -> bool
 static ExPivot.Engine.PivotBaseItem.operator ==(ExPivot.Engine.PivotBaseItem? left, ExPivot.Engine.PivotBaseItem? right) -> bool
 static ExPivot.Engine.PivotBaseItem.Previous.get -> ExPivot.Engine.PivotBaseItem!
+static ExPivot.Engine.PivotDateFilter.operator !=(ExPivot.Engine.PivotDateFilter? left, ExPivot.Engine.PivotDateFilter? right) -> bool
+static ExPivot.Engine.PivotDateFilter.operator ==(ExPivot.Engine.PivotDateFilter? left, ExPivot.Engine.PivotDateFilter? right) -> bool
 static ExPivot.Engine.PivotDateGrouping.operator !=(ExPivot.Engine.PivotDateGrouping? left, ExPivot.Engine.PivotDateGrouping? right) -> bool
 static ExPivot.Engine.PivotDateGrouping.operator ==(ExPivot.Engine.PivotDateGrouping? left, ExPivot.Engine.PivotDateGrouping? right) -> bool
 static ExPivot.Engine.PivotGrouping.operator !=(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
 static ExPivot.Engine.PivotGrouping.operator ==(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
 static ExPivot.Engine.PivotItemKey.For(object? value, ExPivot.Engine.PivotFieldGroup? group) -> ExPivot.Engine.PivotItemKey!
+static ExPivot.Engine.PivotLayoutEdits.CarriesSeveralFilters(ExPivot.Engine.PivotLayout! layout) -> bool
+static ExPivot.Engine.PivotLayoutEdits.ClearFilters(ExPivot.Engine.PivotLayout! layout, string! field) -> ExPivot.Engine.PivotLayout!
 static ExPivot.Engine.PivotLayoutEdits.EntriesIn(ExPivot.Engine.PivotLayout! layout, ExPivot.Engine.PivotArea area) -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotEntry>!
 static ExPivot.Engine.PivotLayoutEdits.GroupingOf(ExPivot.Engine.PivotLayout! layout, string! field) -> ExPivot.Engine.PivotGrouping?
+static ExPivot.Engine.PivotLayoutEdits.SetDateFilter(ExPivot.Engine.PivotLayout! layout, string! field, ExPivot.Engine.PivotDateFilter? filter) -> ExPivot.Engine.PivotLayout!
 static ExPivot.Engine.PivotLayoutEdits.SetGrouping(ExPivot.Engine.PivotLayout! layout, string! field, ExPivot.Engine.PivotGrouping? grouping, System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotField!>! fields, ExPivot.Engine.PivotOptions? options = null) -> ExPivot.Engine.PivotLayout!
+static ExPivot.Engine.PivotLayoutEdits.SetMultipleFilters(ExPivot.Engine.PivotLayout! layout, bool allowed) -> ExPivot.Engine.PivotLayout!
 static ExPivot.Engine.PivotLayoutEdits.SetSlicer(ExPivot.Engine.PivotLayout! layout, string! field, ExPivot.Engine.PivotSlicer? slicer) -> ExPivot.Engine.PivotLayout!
 static ExPivot.Engine.PivotRangeGrouping.operator !=(ExPivot.Engine.PivotRangeGrouping? left, ExPivot.Engine.PivotRangeGrouping? right) -> bool
 static ExPivot.Engine.PivotRangeGrouping.operator ==(ExPivot.Engine.PivotRangeGrouping? left, ExPivot.Engine.PivotRangeGrouping? right) -> bool

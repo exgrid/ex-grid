@@ -116,17 +116,23 @@ export interface PivotFieldSettingsSlotContext extends PivotPanelSlotContext {
     readonly setSort: (index: number) => void;
 }
 
-/** What Label Filters… shows now (ADR-0641): a new object at each change, and the same one otherwise. */
+/** What Label Filters… (ADR-0641) or Date Filters… (ADR-0882) shows now, which one part draws: a new object at each change, and the same one otherwise. */
 export interface PivotLabelFilterView {
-    /** The panel's title: "Label Filter (Region)". */
+    /** The panel's title: "Label Filter (Region)", or "Date Filter (Placed)". */
     readonly title: string;
     /** The words before the comparison: "Show items for which the label". */
     readonly show: string;
-    /** The comparisons there are, each by its words, in the engine's order (`pivotLabelComparisons`). */
+    /** The comparisons there are, each by its words, in the engine's order (`pivotLabelComparisons`, or
+     * `pivotDateComparisons`). */
     readonly comparisons: readonly string[];
     /** The draft's comparison, by its index in `comparisons`. */
     readonly comparison: number;
-    /** The draft's operand, as typed. */
+    /** What an operand is typed in: text, or a day in the browser's own date input, whose value is written
+     * `yyyy-MM-dd` and is empty while no whole date stands in it. */
+    readonly operandType: 'text' | 'date';
+    /** Whether the comparison takes an operand: every one does but a period of Date Filters…, such as last month. */
+    readonly operand: boolean;
+    /** The draft's operand, as typed; shown only while `operand` says so. */
     readonly value: string;
     /** The draft's second operand, as typed; shown, after `and`, only while `between` says so. */
     readonly value2: string;
@@ -135,11 +141,13 @@ export interface PivotLabelFilterView {
     /** The word between the two operands. */
     readonly and: string;
     /** The two lines under the operands on the wildcards, as Excel's dialog has them; empty for an ordering comparison,
-     * which reads them as plain characters. */
+     * which reads them as plain characters, and for a date. */
     readonly hints: readonly string[];
+    /** Why the last OK did nothing, until the draft changes: a day that is not entered, or an end before its start. */
+    readonly refusal?: string;
 }
 
-/** What Label Filters…' contents are handed (ADR-0641): a row or column field's comparison and its operands. A request
+/** What Label Filters…' and Date Filters…' contents are handed (ADR-0641, ADR-0882): a field's comparison and its operands. A request
  * for the keyboard is for the first control, the comparison's choice. */
 export interface PivotLabelFilterSlotContext extends PivotPanelSlotContext {
     /** What the panel shows now. */

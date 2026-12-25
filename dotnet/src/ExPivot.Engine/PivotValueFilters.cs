@@ -19,7 +19,7 @@ internal static class PivotValueFilters
 
     /// <summary>The row and column fields that carry a Label or a Value Filter, rows first.</summary>
     public static PivotFieldPlacement[] Filtered(PivotLayout layout)
-        => layout.Rows.Concat(layout.Columns).Where(placement => placement.LabelFilter is not null || placement.ValueFilter is not null).ToArray();
+        => layout.Rows.Concat(layout.Columns).Concat(layout.Filters).Where(placement => placement.IsJudged).ToArray();
 
     /// <summary>The Value Filters of a layout in the order they apply: the rows' outermost first,
     /// then the columns'.</summary>
@@ -33,7 +33,7 @@ internal static class PivotValueFilters
     private static IReadOnlyList<PivotFieldPlacement> On(PivotLayout layout, PivotAxis axis) => axis == PivotAxis.Rows ? layout.Rows : layout.Columns;
 
     private static PivotFieldPlacement Bare(PivotFieldPlacement placement)
-        => placement with { LabelFilter = null, ValueFilter = null, HiddenPaths = [] };
+        => placement with { LabelFilter = null, DateFilter = null, ValueFilter = null, HiddenPaths = [] };
 
     /// <summary>
     /// The question a step's filter is judged from, asked of <paramref name="working"/>: the layout
@@ -194,7 +194,7 @@ internal static class PivotValueFilters
         var placements = On(working, step.Axis).ToArray();
         var placement = placements[step.Level];
         placements[step.Level] = step.Level == 0
-            ? placement with { ValueFilter = null, HiddenItems = failing.Select(path => path[0]).ToArray() }
+            ? placement with { ValueFilter = null, HiddenItems = placement.HiddenItems.Union(failing.Select(path => path[0])).ToArray() }
             : placement with { ValueFilter = null, HiddenPaths = failing };
         return step.Axis == PivotAxis.Rows ? working with { Rows = placements } : working with { Columns = placements };
     }
@@ -205,7 +205,7 @@ internal static class PivotValueFilters
     public static PivotQueryField[] JudgedHiding(PivotLayout layout, PivotLayout judged)
         => Filtered(layout).Select(filtered =>
         {
-            var placement = judged.Rows.Concat(judged.Columns).FirstOrDefault(each => each.Field == filtered.Field)
+            var placement = judged.Rows.Concat(judged.Columns).Concat(judged.Filters).FirstOrDefault(each => each.Field == filtered.Field)
                 ?? throw new InvalidOperationException($"Internal: the report was laid out without '{filtered.Field}'.");
             return new PivotQueryField(filtered.Field, placement.HiddenItems, placement.HiddenPaths);
         }).ToArray();
@@ -218,13 +218,13 @@ internal static class PivotValueFilters
         var given = hiding.ToDictionary(field => field.Field, StringComparer.Ordinal);
         PivotFieldPlacement[] Resolve(IReadOnlyList<PivotFieldPlacement> placements) => placements.Select(placement =>
         {
-            if (placement.LabelFilter is null && placement.ValueFilter is null)
+            if (!placement.IsJudged)
                 return placement;
             if (!given.TryGetValue(placement.Field, out var judged))
                 throw new InvalidOperationException($"Internal: the filter of '{placement.Field}' was not judged.");
             return Bare(placement) with { HiddenItems = judged.HiddenItems, HiddenPaths = judged.HiddenPaths };
         }).ToArray();
-        return layout with { Rows = Resolve(layout.Rows), Columns = Resolve(layout.Columns) };
+        return layout with { Rows = Resolve(layout.Rows), Columns = Resolve(layout.Columns), Filters = Resolve(layout.Filters) };
     }
 
     /// <summary>The Item paths a judged layout hides, as text that tells two judged layouts apart

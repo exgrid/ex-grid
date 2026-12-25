@@ -296,7 +296,7 @@ export function layoutOf(written: Json): PivotLayout {
     // A layout that groups a field is written as version 4 (ADR-0783), one that places Σ Values as version 3 (ADR-0782), and one with a Label or Value Filter as version 2
     // (ADR-0641), as the engine writes them.
     const json = JSON.stringify(written);
-    const version = json.includes('"groups"') ? 4 : json.includes('"valuesPosition"') ? 3 : /"(labelFilter|valueFilter)"/.test(json) ? 2 : 1;
+    const version = /"(dateFilter|multipleFilters)"/.test(json) ? 5 : json.includes('"groups"') ? 4 : json.includes('"valuesPosition"') ? 3 : /"(labelFilter|valueFilter)"/.test(json) ? 2 : 1;
     return readPivotLayoutJson(JSON.stringify({ version, ...object(written) }));
 }
 
@@ -312,7 +312,8 @@ export function itemKeyOf(written: Json): PivotItemKey {
 export function optionsOf(file: JsonObject, entry: JsonObject): PivotOptions {
     const locale = text(inherited(file, entry, 'locale'));
     const label = wordsOf(inherited(file, entry, 'words'));
-    return label === undefined ? { locale } : { locale, label };
+    const today = entry['today'] ?? file['today'];
+    return { locale, ...(label === undefined ? {} : { label }), ...(today === undefined ? {} : { today: text(today) }) };
 }
 
 /** The words a case names: `english`, `japanese` or `unitedKingdom`, or a Consumer's own, an object of a word
@@ -349,7 +350,7 @@ export function refusalOf(thrown: unknown): JsonObject {
 /** Whether a row or column field of the layout carries a Label or Value Filter, which the engine judges before it
  * asks (ADR-0641). */
 export function isFiltered(layout: PivotLayout): boolean {
-    return [...layout.rows, ...layout.columns].some(p => p.labelFilter !== undefined || p.valueFilter !== undefined);
+    return [...layout.rows, ...layout.columns, ...layout.filters].some(p => p.labelFilter !== undefined || p.dateFilter !== undefined || p.valueFilter !== undefined);
 }
 
 /** The effective layout the engine computes a layout with Label or Value Filters as (ADR-0641), or `undefined` where

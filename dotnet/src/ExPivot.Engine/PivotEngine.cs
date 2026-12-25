@@ -35,6 +35,7 @@ public static class PivotEngine
         Validate(layout, meta);
         var source = new RecordPivotSource<TRecord>(records, fields, PivotSlicing.Default);
         var resolved = options ?? PivotOptions.Default;
+        var today = PivotDateFilters.TodayOf(resolved);
         var hidden = filtered.ToDictionary(p => p.Field,
             p =>
             {
@@ -42,7 +43,7 @@ public static class PivotEngine
                 if (refusal is not null)
                     throw new InvalidOperationException(refusal.Message);
                 return (IReadOnlyList<PivotItemKey>)PivotEffectiveLayout.Failing(p, keys.Select(key => key.ToPublic()),
-                    FieldMeta.Under(meta, layout.Groups, _ => wholeNumbers)[p.Field], resolved);
+                    FieldMeta.Under(meta, layout.Groups, _ => wholeNumbers)[p.Field], resolved, today);
             },
             StringComparer.Ordinal);
         var effective = PivotEffectiveLayout.Of(layout, hidden);
@@ -300,15 +301,16 @@ public static class PivotEngine
                 {
                     if (area == PivotArea.Filters)
                         throw new InvalidOperationException($"'{placement.Field}' stands in Filters with a Label Filter; only a row or column field carries one (ADR-0641).");
-                    if (placement.HiddenItems.Count > 0)
-                        throw new InvalidOperationException($"'{placement.Field}' carries Hidden Items and a Label Filter; a field carries one filter at a time (ADR-0641).");
                 }
+                if (!layout.MultipleFilters && placement.FiltersCarried > 1)
+                    throw new InvalidOperationException($"'{placement.Field}' carries several filters, and the layout lets a field carry one at a time: say multipleFilters, or keep one (ADR-0641, ADR-0882).");
+                if (placement.DateFilter is not null && (layout.Groups.Named(placement.Field) is not null
+                    || !declared.TryGetValue(placement.Field, out var dates) || dates.Field.Type != PivotFieldType.Date || dates.Field.DatePart is not null))
+                    throw new InvalidOperationException($"'{placement.Field}' carries a Date Filter, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0882).");
                 if (placement.ValueFilter is { } valueFilter)
                 {
                     if (area == PivotArea.Filters)
                         throw new InvalidOperationException($"'{placement.Field}' stands in Filters with a Value Filter; only a row or column field carries one (ADR-0641).");
-                    if (placement.HiddenItems.Count > 0 || placement.LabelFilter is not null)
-                        throw new InvalidOperationException($"'{placement.Field}' carries a Value Filter and another filter; a field carries one filter at a time (ADR-0641).");
                     if (valueFilter.Value >= layout.Values.Count)
                         throw new InvalidOperationException($"'{placement.Field}' is filtered by Value Field {valueFilter.Value}, and the layout has {layout.Values.Count} (ADR-0641).");
                 }
@@ -356,6 +358,10 @@ public sealed record PivotOptions
     /// <summary>The Consumer's word for an id of <see cref="PivotWords"/>, or null to keep the
     /// English.</summary>
     public Func<string, string?>? Label { get; init; }
+
+    /// <summary>The day a Date Filter's periods are told from (ADR-0882): last month is the month
+    /// before this day's. Null for the day on the machine's clock.</summary>
+    public DateOnly? Today { get; init; }
 
     internal string Word(string id) => PivotWords.Resolve(id, Label);
 }

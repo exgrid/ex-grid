@@ -14,6 +14,7 @@ import { cubeParts, type PivotCube } from '../cube/cube';
 import { defaultMaxLeaves, levelQueryForLayout, pivotItemsQuery, type PivotDetailsQuery, type PivotItemsQuery, type PivotLevelWindowInput, type PivotWindowStart } from '../cube/query';
 import type { PivotNumber } from '../cube/answer';
 import { checkCubeHolds, itemsOfPage } from '../engine';
+import { pivotDay } from '../layout/pivot-layout';
 import { filteredPlacements, judgedHiding, withoutJudgedFilters } from '../report/value-filter';
 import { PivotOrderKeyError } from '../errors';
 import { pivotFieldsUnder } from '../fields/grouped-fields';
@@ -158,7 +159,7 @@ function policiesKey(settings: PivotReportSettings): string {
 
 // What lays a report out alike: the locale and the words.
 function optionsKeyOf(settings: PivotReportSettings): string {
-    return JSON.stringify([settings.locale ?? null, sortedEntries(settings.words)]); // oxlint-disable-line ex-grid/no-stand-in-default -- no locale is the browser's
+    return JSON.stringify([settings.locale ?? null, sortedEntries(settings.words), ...(settings.today === undefined ? [] : [settings.today])]); // oxlint-disable-line ex-grid/no-stand-in-default -- no locale is the browser's
 }
 
 function highlightMs(settings: PivotReportSettings): number {
@@ -173,6 +174,7 @@ function optionsOf(settings: PivotReportSettings): PivotOptions {
     return Object.freeze({
         ...(settings.locale === undefined ? {} : { locale: settings.locale }),
         ...(label === undefined ? {} : { label }),
+        ...(settings.today === undefined ? {} : { today: settings.today }),
     });
 }
 
@@ -198,6 +200,7 @@ function frozenSettings(settings: PivotReportSettings): PivotReportSettings {
     return Object.freeze({
         ...(settings.locale === undefined ? {} : { locale: settings.locale }),
         ...(settings.words === undefined ? {} : { words: Object.freeze({ ...settings.words }) }),
+        ...(settings.today === undefined ? {} : { today: pivotDay(settings.today) }),
         ...(settings.changeHighlightMs === undefined ? {} : { changeHighlightMs: settings.changeHighlightMs }),
         ...(metrics === undefined ? {} : { labelMetrics: Object.freeze({ ...metrics, ...(glyphs === undefined ? {} : { glyphWidths: Object.freeze({ ...glyphs }) }) }) }),
         ...(settings.orderKeyPolicies === undefined ? {} : { orderKeyPolicies: Object.freeze({ ...settings.orderKeyPolicies }) }),

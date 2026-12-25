@@ -69,6 +69,27 @@ export const pivotLabelComparisons: readonly PivotLabelComparison[] = Object.fre
     'doesNotBeginWith', 'endsWith', 'doesNotEndWith', 'contains', 'doesNotContain', 'greaterThan', 'greaterThanOrEqual', 'lessThan',
     'lessThanOrEqual', 'between', 'notBetween']);
 
+/** How a Date Filter reads an Item's day (ADR-0882): against a day or two, in a period told from today, or in one quarter
+ * or month of any year. Excel's Date Filters. */
+export type PivotDateComparison = 'equals' | 'doesNotEqual' | 'before' | 'beforeOrEqual' | 'after' | 'afterOrEqual' | 'between' | 'notBetween'
+    | 'tomorrow' | 'today' | 'yesterday' | 'nextWeek' | 'thisWeek' | 'lastWeek' | 'nextMonth' | 'thisMonth' | 'lastMonth'
+    | 'nextQuarter' | 'thisQuarter' | 'lastQuarter' | 'nextYear' | 'thisYear' | 'lastYear' | 'yearToDate'
+    | 'quarter1' | 'quarter2' | 'quarter3' | 'quarter4'
+    | 'january' | 'february' | 'march' | 'april' | 'may' | 'june' | 'july' | 'august' | 'september' | 'october' | 'november' | 'december';
+
+/** Every Date Filter comparison, in the C# engine's order: what Date Filters… offers. */
+export const pivotDateComparisons: readonly PivotDateComparison[] = Object.freeze(['equals', 'doesNotEqual', 'before', 'beforeOrEqual', 'after',
+    'afterOrEqual', 'between', 'notBetween', 'tomorrow', 'today', 'yesterday', 'nextWeek', 'thisWeek', 'lastWeek', 'nextMonth', 'thisMonth', 'lastMonth',
+    'nextQuarter', 'thisQuarter', 'lastQuarter', 'nextYear', 'thisYear', 'lastYear', 'yearToDate', 'quarter1', 'quarter2', 'quarter3', 'quarter4',
+    'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']);
+
+/** How many days a Date Filter that compares so names: two for a between, one for any other comparison with a day, none
+ * for a period. */
+export function pivotDateOperands(comparison: PivotDateComparison): 0 | 1 | 2 {
+    if (comparison === 'between' || comparison === 'notBetween') return 2;
+    return pivotDateComparisons.indexOf(comparison) < pivotDateComparisons.indexOf('between') ? 1 : 0;
+}
+
 /** How a Value Filter compares a Value Field's figure at an Item with its operands, or which end Top 10 keeps:
  * Excel's eight comparisons and its Top 10's top and bottom (ADR-0641). */
 export type PivotValueComparison = 'equals' | 'doesNotEqual' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual'

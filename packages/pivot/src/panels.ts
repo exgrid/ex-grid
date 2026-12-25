@@ -8,6 +8,7 @@
 // (ADR-0390): swapping the Chrome changes no behaviour.
 
 import {
+    dateFiltersEqual, pivotDateComparisons, pivotDateFilter, pivotDateOperands, setDateFilter,
     formatPivotNumber, labelFiltersEqual, pivotTopBases, pivotValueComparisons, pivotValueFilter, setValueFilter, valueFiltersEqual, pivotAggregationNameId, pivotLabelComparisons, pivotLabelFilter, pivotAggregations, pivotCaptionId, pivotNumberFormatProblem, pivotShowValuesAsList,
     pivotShowValuesAsNameId, pivotSort, refusalWord, setLabelFilter, setSort, setSubtotals, setValueField, sortsEqual,
     createPivotValueField, formatPivotCount, isPivotPercentage, pivotItemKeyId, pivotTakesBaseField, pivotTakesBaseItem, valueFieldsEqual, type PivotAggregation, type PivotBaseItem, type PivotField,
@@ -261,12 +262,14 @@ export function fieldSettingsPanel(document: Document, model: FieldSettingsModel
     return Object.freeze({ element: frame, takeKeyboard: () => { automatic.input.focus(); } });
 }
 
-/** What Label Filters… is opened on. */
+/** What Label Filters… or Date Filters… is opened on. */
 export interface LabelFilterModel {
     readonly layout: PivotLayout;
     readonly placement: PivotFieldPlacement;
     readonly caption: string;
     readonly words: PivotScreenWords;
+    /** Date Filters… rather than Label Filters…. */
+    readonly dates: boolean;
 }
 
 // The comparisons that read `?`, `*` and `~` as wildcards (ADR-0641 section 2); the ordering ones read them as they are.
@@ -333,6 +336,8 @@ export class LabelFilterDraft implements PanelDraft<PivotLabelFilterView> {
             show: words.word('label-filter-show'),
             comparisons: Object.freeze(pivotLabelComparisons.map(c => words.word(`label-${c}`))),
             comparison: index,
+            operandType: 'text',
+            operand: true,
             value,
             value2,
             between: comparison === 'between' || comparison === 'notBetween',
@@ -349,21 +354,117 @@ export class LabelFilterDraft implements PanelDraft<PivotLabelFilterView> {
     }
 }
 
-/** Label Filters… (ADR-0641): a row or column field's comparison on its labels, drawn by `mount` where a Chrome gives
- * one. */
+/** Date Filters…' draft (ADR-0882): the comparison and its days, until OK. */
+export class DateFilterDraft implements PanelDraft<PivotLabelFilterView> {
+    readonly listeners = new ViewListeners();
+    readonly #model: LabelFilterModel;
+    readonly #handlers: PanelHandlers;
+    #view: PivotLabelFilterView;
+
+    constructor(model: LabelFilterModel, handlers: PanelHandlers) {
+        this.#model = model;
+        this.#handlers = handlers;
+        const filter = model.placement.dateFilter;
+        const comparison = filter === undefined ? 0 : pivotDateComparisons.indexOf(filter.comparison);
+        if (comparison < 0) throw new Error('Internal: the field\'s Date Filter compares as none Date Filters… lists.');
+        // A date input with no day in it is empty.
+        this.#view = this.#viewOf(comparison, filter?.value === undefined ? '' : filter.value, filter?.value2 === undefined ? '' : filter.value2);
+    }
+
+    get view(): PivotLabelFilterView {
+        return this.#view;
+    }
+
+    setComparison(index: number): void {
+        if (!Number.isSafeInteger(index) || index < 0 || index >= pivotDateComparisons.length) {
+            throw new RangeError(`setComparison is handed the index of one of the panel's ${pivotDateComparisons.length} comparisons, not ${index}.`);
+        }
+        this.#change(index, this.#view.value, this.#view.value2);
+    }
+
+    setValue(text: string): void {
+        if (typeof text !== 'string') throw new TypeError('setValue is handed the day as the date input gives it.');
+        this.#change(this.#view.comparison, text, this.#view.value2);
+    }
+
+    setValue2(text: string): void {
+        if (typeof text !== 'string') throw new TypeError('setValue2 is handed the last day as the date input gives it.');
+        this.#change(this.#view.comparison, this.#view.value, text);
+    }
+
+    apply(): void {
+        const { layout, placement } = this.#model;
+        const { comparison: index, value, value2, operand, between } = this.#view;
+        if ((operand && !isDay(value)) || (between && !isDay(value2))) {
+            this.#refuse('group-not-a-date');
+            return;
+        }
+        // Days are written so that their text is in their order.
+        if (between && value2 < value) {
+            this.#refuse('group-ends-before-start');
+            return;
+        }
+        const filter = pivotDateFilter(elementAt(pivotDateComparisons, index), operand ? value : undefined, between ? value2 : undefined);
+        if (dateFiltersEqual(placement.dateFilter, filter)) {
+            this.#handlers.cancel();
+            return;
+        }
+        this.#handlers.apply(setDateFilter(layout, placement.field, filter));
+    }
+
+    #viewOf(index: number, value: string, value2: string): PivotLabelFilterView {
+        const { words, caption } = this.#model;
+        const operands = pivotDateOperands(elementAt(pivotDateComparisons, index));
+        return Object.freeze({
+            title: words.fill('date-filter-title', caption),
+            show: words.word('date-filter-show'),
+            comparisons: Object.freeze(pivotDateComparisons.map(c => words.word(`date-filter-${c}`))),
+            comparison: index,
+            operandType: 'date',
+            operand: operands > 0,
+            value,
+            value2,
+            between: operands === 2,
+            and: words.word('label-filter-and'),
+            hints: Object.freeze([]),
+        });
+    }
+
+    // Any change of the draft takes back a refusal said for the draft before it.
+    #change(index: number, value: string, value2: string): void {
+        const now = this.#view;
+        if (index === now.comparison && value === now.value && value2 === now.value2) return;
+        this.#view = this.#viewOf(index, value, value2);
+        this.listeners.tell();
+    }
+
+    #refuse(word: string): void {
+        this.#view = Object.freeze({ ...this.#view, refusal: this.#model.words.word(word) });
+        this.listeners.tell();
+    }
+}
+
+// A day as a layout writes one, with a year of four digits: a date input gives a longer year as it is typed.
+function isDay(text: string): boolean {
+    return /^\d{4}-\d\d-\d\d$/.test(text);
+}
+
+/** Label Filters… (ADR-0641), a row or column field's comparison on its labels, or Date Filters… (ADR-0882), a field's on
+ * its dates; drawn by `mount` where a Chrome gives one. */
 export function labelFilterPanel(document: Document, model: LabelFilterModel, handlers: PanelHandlers,
     mount?: PivotChromeSlot<PivotLabelFilterSlotContext>): PivotPanel {
-    const { words } = model;
-    const draft = new LabelFilterDraft(model, handlers);
+    const { words, dates } = model;
+    const draft = dates ? new DateFilterDraft(model, handlers) : new LabelFilterDraft(model, handlers);
+    const name = words.word(dates ? 'date-filters' : 'label-filters');
     if (mount !== undefined) {
-        return slottedPanel(document, words.word('label-filters'), 'field-list', 'labelFilter', mount, draft, handlers.cancel, words, input => ({
+        return slottedPanel(document, name, 'field-list', 'labelFilter', mount, draft, handlers.cancel, words, input => ({
             setComparison: input((index: number) => { draft.setComparison(index); }),
             setValue: input((text: string) => { draft.setValue(text); }),
             setValue2: input((text: string) => { draft.setValue2(text); }),
         }));
     }
     const frame = popupFrame(document, 'field-list', 'dialog', handlers.cancel);
-    frame.setAttribute('aria-label', words.word('label-filters'));
+    frame.setAttribute('aria-label', name);
     const panel = element(document, 'div', 'ex-pivot-panel ex-pivot-label-filter');
     const title = element(document, 'div', 'ex-pivot-panel-title');
     title.textContent = draft.view.title;
@@ -383,7 +484,7 @@ export function labelFilterPanel(document: Document, model: LabelFilterModel, ha
 
     const operand = (text: string, typed: (value: string) => void): HTMLInputElement => {
         const input = element(document, 'input', 'ex-pivot-text');
-        input.type = 'text';
+        input.type = draft.view.operandType;
         input.value = text;
         input.setAttribute('aria-label', draft.view.show);
         input.addEventListener('input', () => { typed(input.value); });
@@ -395,21 +496,27 @@ export function labelFilterPanel(document: Document, model: LabelFilterModel, ha
     and.textContent = draft.view.and;
     const operands = element(document, 'div', 'ex-pivot-label-filter-operands');
     const hints = element(document, 'div', 'ex-pivot-label-filter-hints');
-    // The controls are built once; a change of comparison shows or hides the second operand and the hints.
+    const refusal = element(document, 'div', 'ex-pivot-refusal');
+    refusal.setAttribute('role', 'alert');
+    // The controls are built once; a change of comparison shows or hides the operands and the hints.
     const redraw = (): void => {
         const now = draft.view;
-        if (now.between) operands.replaceChildren(value, and, value2);
-        else operands.replaceChildren(value);
+        operands.replaceChildren(...(now.between ? [value, and, value2] : now.operand ? [value] : []));
         hints.replaceChildren(...now.hints.map(line => {
             const row = element(document, 'div');
             row.textContent = line;
             return row;
         }));
+        if (now.refusal === undefined) {
+            refusal.remove();
+        } else {
+            refusal.textContent = now.refusal;
+            hints.after(refusal);
+        }
     };
+    panel.append(title, show, select, operands, hints, actions(document, words, () => { draft.apply(); }, handlers.cancel).box);
     redraw();
     draft.listeners.subscribe(redraw);
-
-    panel.append(title, show, select, operands, hints, actions(document, words, () => { draft.apply(); }, handlers.cancel).box);
     frame.append(panel);
     return Object.freeze({ element: frame, takeKeyboard: () => { select.focus(); }, close: () => { draft.listeners.clear(); } });
 }

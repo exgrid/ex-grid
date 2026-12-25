@@ -444,6 +444,10 @@ function askedOf(p: PivotFieldPlacement, paths: readonly (readonly PivotItemKey[
         throw new TypeError(`'${p.field}' carries a Label Filter, which a question cannot say; the engine judges its Items first, and asks `
             + 'with those that fail hidden (ADR-0641).');
     }
+    if (p.dateFilter !== undefined) {
+        throw new TypeError(`'${p.field}' carries a Date Filter, which a question cannot say; the engine judges its Items first, and asks `
+            + 'with those that fail hidden (ADR-0882).');
+    }
     if (p.valueFilter !== undefined) {
         throw new TypeError(`'${p.field}' carries a Value Filter, which a question cannot say; the engine judges its Items first, and asks `
             + 'with those that fail hidden (ADR-0641).');
