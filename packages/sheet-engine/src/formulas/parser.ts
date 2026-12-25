@@ -14,7 +14,7 @@ import { FormulaSyntaxError } from '../formula-syntax-error';
 import { elementAt } from '../must';
 import type { FunctionDefinition } from './function-definition';
 import { findFunction } from './function-library';
-import { firstWide, tokenize, wideNameOutsideLet, type Token } from './lexer';
+import { tokenize, type Token } from './lexer';
 import {
     BinaryNode, BooleanNode, ErrorNode, FunctionNode, IntersectionNode, LetBinding, LetNode, MissingNode, NameNode, NumberNode,
     ParenthesesNode, PercentNode, ReferenceNode, StructuredReferenceNode, TextNode, UnaryNode, type Node,
@@ -64,11 +64,6 @@ class Parser {
     #at = 0;
     /** The `LET`s being read, the innermost last: the scopes a name is resolved in (ADR-0181). */
     readonly #lets: LetScope[] = [];
-    /**
-     * The names of another script than ASCII that no scope bound where they stand, with the `LET`s around them.
-     * Each must be a name one of those `LET`s binds, later in its text, or the Formula is refused (ADR-0181).
-     */
-    #wideNames: { readonly name: NameNode; readonly around: readonly LetScope[] }[] = [];
     /** How many parentheses, signs and calls the parser is inside: its own recursion, kept within `mostNesting`. */
     #nesting = 0;
     /** How many calls the parser is inside, kept within `mostNestedFunctions`. */
@@ -81,13 +76,9 @@ class Parser {
 
     parse(): Node {
         if (this.#peek().kind === 'end') throw new FormulaSyntaxError(this.#formula, 1, 'the Formula is empty.');
-        // Outside a LET, a name of another script is refused where it stands, before anything after it (ADR-0181).
-        const wide = wideNameOutsideLet(this.tokens);
-        if (wide !== undefined) throw this.#notSyntax(wide.position + firstWide(wide.text));
         const node = this.#parseComparison();
         if (this.#peek().kind !== 'end') throw this.#unexpected();
         this.#bounded(node, this.#peek());
-        this.#refuseUnboundWideNames();
         return node;
     }
 
@@ -121,11 +112,6 @@ class Parser {
     #unexpected(): FormulaSyntaxError {
         const peek = this.#peek();
         if (peek.kind === 'end') return new FormulaSyntaxError(this.#formula, peek.position, 'the Formula ends too early.');
-        // A name of another script that no LET around it binds is refused as the lexer refused one (ADR-0181).
-        if (peek.kind === 'name') {
-            const wide = firstWide(peek.text);
-            if (wide >= 0 && this.#resolve(peek.text) === undefined) return this.#notSyntax(peek.position + wide);
-        }
         return new FormulaSyntaxError(this.#formula, peek.position, `'${peek.text}' is not expected here.`);
     }
 
@@ -240,9 +226,7 @@ class Parser {
                 if (this.#peek().kind === 'leftParenthesis' && !this.#peek().afterSpace) return this.#parseCall(t);
                 if (equalsIgnoreCase(t.text, 'TRUE')) return new BooleanNode(true);
                 if (equalsIgnoreCase(t.text, 'FALSE')) return new BooleanNode(false);
-                const name = this.#bounded(new NameNode(t.text, t.position, this.#resolve(t.text)), t);
-                if (name.binding === undefined && firstWide(t.text) >= 0) this.#wideNames.push({ name, around: this.#lets.toReversed() });
-                return name;
+                return this.#bounded(new NameNode(t.text, t.position, this.#resolve(t.text)), t);
             }
             case 'operator':
             case 'rightParenthesis':
@@ -255,9 +239,6 @@ class Parser {
     }
 
     #parseCall(name: Token): Node {
-        // A function's name is ASCII: one of another script is refused as it was before LET (ADR-0181).
-        const wide = firstWide(name.text);
-        if (wide >= 0) throw this.#notSyntax(name.position + wide);
         const definition = findFunction(name.text);
         this.#enterFunction(name);
         const call = definition?.name === 'LET' ? this.#parseLet(name) : this.#parseArguments(name, definition);
@@ -403,25 +384,7 @@ class Parser {
         }
         const refusal = letNameRefusal(argument.name);
         if (refusal !== undefined) throw new FormulaSyntaxError(this.#formula, start.position, refusal);
-        // Its own name is no unbound use of one.
-        this.#wideNames = this.#wideNames.filter(w => w.name !== argument);
         return argument.name;
-    }
-
-    /**
-     * Refuses a name of another script than ASCII that no `LET` around it binds, at its first such character, as
-     * the lexer refused one before `LET` was admitted. One that a `LET` around it binds later in its text is read
-     * before its binding, and is `#NAME?`, as an ASCII one is (ADR-0181).
-     */
-    #refuseUnboundWideNames(): void {
-        for (const { name, around } of this.#wideNames) {
-            if (around.some(scope => scope.names.has(ignoreCaseKey(name.name)))) continue;
-            throw this.#notSyntax(name.position + firstWide(name.name));
-        }
-    }
-
-    #notSyntax(at: number): FormulaSyntaxError {
-        return new FormulaSyntaxError(this.#formula, at, `'${this.#formula.charAt(at)}' is not part of the formula syntax ExSheet reads.`);
     }
 }
 

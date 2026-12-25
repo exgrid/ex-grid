@@ -4,7 +4,6 @@
 // workbooks write it, and its parameters are no names a workbook defines (ADR-0330 §4): `LAMBDA(x, y, x+y)` binds
 // `x` and `y` in its last argument, and its other arguments are the parameters themselves.
 import { equalsIgnoreCase } from '../dotnet';
-import { firstWide } from './lexer';
 import type { Node } from './nodes';
 
 /** The unbound names of a Formula, in the text's order, each once without regard to case. */
@@ -24,7 +23,7 @@ export function distinctIgnoringCase(texts: readonly string[]): string[] {
 function walk(node: Node, parameters: readonly string[], found: string[]): void {
     switch (node.kind) {
         case 'name':
-            if (node.binding === undefined && firstWide(node.name) < 0 && !parameters.some(p => equalsIgnoreCase(p, node.name))) found.push(node.name);
+            if (node.binding === undefined && !parameters.some(p => equalsIgnoreCase(p, node.name))) found.push(node.name);
             return;
         case 'let':
             for (const binding of node.bindings) walk(binding.value, parameters, found);

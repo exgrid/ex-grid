@@ -97,10 +97,7 @@ internal sealed partial class Parser
             _ => "a LET name is expected here.",
         };
         if (refusal is not null) throw new FormulaSyntaxException(_formula, start.Position, refusal);
-        var bound = (NameNode)argument;
-        // Its own name is no unbound use of one.
-        _wideNames.RemoveAll(w => ReferenceEquals(w.Name, bound));
-        return bound.Name;
+        return ((NameNode)argument).Name;
     }
 
     /// <summary>
@@ -122,22 +119,4 @@ internal sealed partial class Parser
         }
         return null;
     }
-
-    /// <summary>
-    /// Refuses a name of another script than ASCII that no <c>LET</c> around it binds, at its first
-    /// such character, as the lexer refused one before <c>LET</c> was admitted: such a name is a
-    /// <c>LET</c> name or nothing. One that a <c>LET</c> around it binds later in its text is read
-    /// before its binding, and is <c>#NAME?</c>, as an ASCII one is (ADR-0181).
-    /// </summary>
-    private void RefuseUnboundWideNames()
-    {
-        foreach (var (name, around) in _wideNames)
-        {
-            if (around.Any(scope => scope.Names.Contains(name.Name))) continue;
-            throw NotSyntax(name.Position + Lexer.FirstWide(name.Name));
-        }
-    }
-
-    private FormulaSyntaxException NotSyntax(int at) =>
-        new(_formula, at, $"'{_formula[at]}' is not part of the formula syntax ExSheet reads.");
 }

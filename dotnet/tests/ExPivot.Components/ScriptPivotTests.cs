@@ -58,7 +58,7 @@ public class ScriptPivotTests : BunitContext
         return document.RootElement.Clone();
     }
 
-    private static async Task<JsonElement> GrandTotalDetails(PivotSource source, int generation)
+    private static async Task<JsonElement> GrandTotalDetails(PivotSource source, int generation, params IReadOnlyList<PivotFieldItem>[] hiddenPaths)
     {
         var version = (await source.AggregateAsync(new PivotQuery(), Xunit.TestContext.Current.CancellationToken)).SourceVersion;
         var payload = JsonSerializer.Serialize(new
@@ -68,7 +68,7 @@ public class ScriptPivotTests : BunitContext
             rowItems = Array.Empty<object>(),
             columnItems = Array.Empty<object>(),
             valueField = "Sum of Amount",
-            query = PivotJson.Write(new PivotDetailsQuery(version, start: 0, count: 100)),
+            query = PivotJson.Write(new PivotDetailsQuery(version, start: 0, count: 100) { HiddenPaths = hiddenPaths }),
         });
         return Parsed(payload);
     }
@@ -202,6 +202,22 @@ public class ScriptPivotTests : BunitContext
         Assert.Equal(SalesData.Records.Length, page.Total);
     }
 
+    [Fact] // ADR-0641: the records a handler pages leave out what a Value Filter on an inner field hides, as the report does
+    public async Task ADR0641_the_records_leave_out_the_item_paths_a_value_filter_hides()
+    {
+        var source = SalesData.Bundled();
+        PivotDetails? taken = null;
+        var cut = Pivot(source, ps => ps.Add(p => p.OnShowDetails, (PivotDetails details) => taken = details));
+
+        // Top 1 of Product under each Region by Amount leaves these out, as the question the browser makes names them.
+        IReadOnlyList<PivotFieldItem> Path(string region, string product) => [new("Region", PivotItemKey.Text(region)), new("Product", PivotItemKey.Text(product))];
+        var payload = await GrandTotalDetails(source, generation: 1, Path("East", "Pears"), Path("West", "Plums"));
+        Assert.True(await cut.InvokeAsync(() => Bridge().Value.Heard("showDetails", payload)));
+
+        var page = await taken!.DetailsAsync(0, 100, Xunit.TestContext.Current.CancellationToken);
+        Assert.Equal(SalesData.Records.Where(sale => sale is not ({ Region: "East", Product: "Pears" } or { Region: "West", Product: "Plums" })), page.Records.Select(record => record.Record));
+    }
+
     [Fact] // ADR-0059, spine rule 6: records whose handler was let go before they arrived are answered as not taken, and the browser opens them
     public async Task ADR0059_records_no_handler_takes_are_answered_as_not_taken()
     {
@@ -290,6 +306,34 @@ public class ScriptPivotTests : BunitContext
         var answer = await Bridge().Value.Aggregate(1, 1, PivotJson.Write(new PivotQuery(rows: [new PivotQueryField("Region")])));
 
         Assert.Equal("The warehouse is out of reach.", Parsed(answer).GetProperty("failed").GetString());
+    }
+
+    [Fact] // ADR-0451 (2026-12-24): a question the browser called off is answered: its report source asks the next once this one has ended, and .NET 10 answers a call that ended cancelled with nothing
+    public async Task ADR0451_a_question_the_browser_called_off_is_answered()
+    {
+        var source = new LiveSource { AnswersAtOnce = false };
+        Pivot(source);
+        var bridge = Bridge().Value;
+
+        var asked = bridge.Aggregate(1, 7, PivotJson.Write(new PivotQuery(rows: [new PivotQueryField("Region")])));
+        Assert.False(asked.IsCompleted);
+        await bridge.Cancel(7);
+
+        Assert.True(Parsed(await asked).TryGetProperty("failed", out _));
+        Assert.Empty(source.Open);
+    }
+
+    [Fact] // ADR-0451 (2026-12-24): a Refresh the source gave up itself has failed, and is answered so: every question after it waits for its answer
+    public async Task ADR0451_a_refresh_the_source_gave_up_is_answered_as_failed()
+    {
+        Pivot(new LiveSource(canRefresh: true) { GivesUpRefresh = true });
+
+        var refreshed = Bridge().Value.Refresh(1);
+
+        var failed = await Assert.ThrowsAsync<InvalidOperationException>(() => refreshed);
+        Assert.Equal("The warehouse did not answer in time.", failed.Message);
+        // Failed, and never cancelled, which .NET 10 answers the browser with nothing.
+        Assert.Equal(TaskStatus.Faulted, refreshed.Status);
     }
 
     [Fact] // ADR-0067, ADR-0370 section 1: the change a Refresh the browser asked says is the browser's own, which asks again once it is done; one said after it crosses

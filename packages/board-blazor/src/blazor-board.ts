@@ -16,8 +16,7 @@
 import {
     BoardDiff, createBoardWith, familyMounts, readBoard, type BoardChrome, type BoardHandle, type BoardMounts, type BoardOptions, type BoardReading, type BoardSource,
 } from '@ex-grid/board';
-import { crossingCalls, HeldMessages, HeldSnapshots, type DotNetStream } from '@ex-grid/blazor-shared';
-import type { TemporalLike } from '@ex-grid/core';
+import { bridgeTemporal, crossingCalls, HeldMessages, HeldSnapshots, type DotNetStream } from '@ex-grid/blazor-shared';
 import type { BoardInput, Snapshot } from '@ex-grid/data';
 import type { DotNetPivotSource } from '@ex-grid/pivot-blazor';
 import { dotNetBoardSource, type PivotMaking, type WireSource } from './dotnet-board-source';
@@ -285,8 +284,6 @@ function boardOptions(
     wire: WireOptions, board: BoardReading, data: Readonly<Record<string, Snapshot>>, sources: Readonly<Record<string, BoardSource>> | undefined, diff: BoardDiff | undefined,
     chrome: BoardChrome | undefined, onOutput: NonNullable<BoardOptions['onOutput']>, onDiff: NonNullable<BoardOptions['onDiff']>,
 ): BoardOptions {
-    // The browser's Temporal, where it has one, for a grid's date filter; without it such a grid is refused by name.
-    const temporal: unknown = Reflect.get(globalThis, 'Temporal');
     return {
         board,
         data,
@@ -296,7 +293,9 @@ function boardOptions(
         width: wire.width,
         sanitizeFormulas: wire.sanitizeFormulas,
         ...(chrome === undefined ? {} : { chrome }),
-        ...(temporal === undefined ? {} : { temporal: temporal as TemporalLike }), // oxlint-disable-line typescript/no-unsafe-type-assertion -- the core checks it is a Temporal namespace as it takes it
+        // What a date typed into a grid's filter is made with: the bridge's own, as Blazor's ExGrid is handed (ADR-0350
+        // section 16), since not every browser has Temporal.
+        temporal: bridgeTemporal,
         onOutput,
         onDiff,
     };

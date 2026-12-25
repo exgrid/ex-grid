@@ -32,6 +32,7 @@ export function takeMount(root: HTMLElement): void {
     root.removeAttribute('aria-busy');
 }
 
+export { bridgeTemporal } from './bridge-temporal';
 export { crossingCalls, HeldMessages, inlineBytes, mostHeldBytes, type DotNetCalls, type WireHeld } from './held-messages';
 export { HeldSnapshots, type DotNetStream, type SnapshotsRead } from './snapshots';
 export { awaitPointingScope, holdPointingScope, type PagePointingScope } from './pointing-scopes';

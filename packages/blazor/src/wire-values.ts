@@ -74,6 +74,7 @@ export function zonedOf(ticks: bigint, offsetMinutes: number): object {
         ...members,
         [Symbol.toStringTag]: 'Temporal.ZonedDateTime',
         offset,
+        offsetNanoseconds: offsetMinutes * 60_000_000_000,
         timeZoneId: offset,
         epochNanoseconds,
         toString: () => `${String(clock)}${offset}[${offset}]`, // oxlint-disable-line typescript/no-base-to-string -- plainDateTimeOf's value writes its ISO text

@@ -22,6 +22,26 @@
       ]
     },
     {
+      "name": "ADR-0831: a Sheet's name in letters of any script qualifies a Reference without quotes, as Excel writes it, and is kept quoted",
+      "sheets": ["集計", "Übersicht", "売上.2026"],
+      "steps": [
+        {"enter": {"A1": "3", "B2": "4"}, "on": "Übersicht"},
+        {"enter": {"A1": "5"}, "on": "売上.2026"},
+        {"enter": {"A1": "=Übersicht!A1+売上.2026!A1", "A2": "=SUM(Übersicht!A1:B2)", "A3": "=übersicht!$B:$B", "A4": "=SUM(Übersicht:売上.2026!A1)", "A5": "=INDIRECT(\"Übersicht!B2\")", "A6": "=INDIRECT(\"売上.2026!R1C1\",FALSE)"}, "on": "集計",
+          "expect": {"values": {"A1": 8, "A2": 7, "A4": 8, "A5": 4, "A6": 5}, "entryTexts": {"A1": "='Übersicht'!A1+'売上.2026'!A1", "A2": "=SUM('Übersicht'!A1:B2)", "A4": "=SUM('Übersicht:売上.2026'!A1)"}}},
+        {"enter": {"A1": "30"}, "on": "Übersicht"},
+        {"read": true, "on": "集計", "expect": {"values": {"A1": 35, "A2": 34, "A4": 35}}}
+      ]
+    },
+    {
+      "name": "ADR-0831: a name whose first letters look like a cell is a name where a letter of another script follows, and a Sheet no Workbook has is #REF!",
+      "sheets": ["Sheet1", "Q1売上"],
+      "steps": [
+        {"enter": {"A1": "7"}, "on": "Q1売上"},
+        {"enter": {"A1": "=Q1売上!A1", "A2": "=Q1売上", "A3": "=無い!A1"}, "on": "Sheet1", "expect": {"values": {"A1": 7, "A2": {"error": "#NAME?"}, "A3": {"error": "#REF!"}}}}
+      ]
+    },
+    {
       "name": "ADR-0331: =Sheet2!A1 reads another Sheet, and recalculates when that cell changes",
       "sheets": ["Sheet1", "Sheet2"],
       "steps": [
