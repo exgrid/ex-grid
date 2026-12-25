@@ -1,0 +1,848 @@
+{
+  "about": "A whole report read as a table and written as CSV and as an HTML document (ADR-0886): the report filters said, the header's tiers, the rows, the quoting, the neutralised formulas, the paper the value columns are dealt over, and the refusals. A case names its data and its layout as a report case does, and gives the options of each CSV and each document it is written as; it is answered by the texts, in that order, or by how the read or a write was refused. The answers are the C# engine's.",
+  "kind": "pivotReportFile",
+  "data": "sales",
+  "locale": "en-US",
+  "words": "english",
+  "today": "2026-02-10",
+  "cases": [
+    {
+      "name": "ADR-0886 §2: CSV is the filters, an empty row, the header's tiers, the leaf headers and the rows, numbers in full",
+      "layout": {
+        "filters": [
+          {
+            "field": "Region",
+            "hiddenItems": [
+              {
+                "kind": "text",
+                "value": "West"
+              },
+              {
+                "kind": "text",
+                "value": "North"
+              },
+              {
+                "kind": "blank"
+              }
+            ]
+          },
+          {
+            "field": "Date"
+          },
+          {
+            "field": "Product",
+            "hiddenItems": [
+              {
+                "kind": "text",
+                "value": "Plums"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "field": "Quantity"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Online"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "#,##0.00"
+          },
+          {
+            "field": "Quantity",
+            "aggregation": "average",
+            "caption": "Avg qty"
+          }
+        ]
+      },
+      "csv": [
+        {}
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFFRegion,East\r\nDate,(All)\r\nProduct,(Multiple Items)\r\n\r\n,FALSE,,TRUE,,Grand Total,\r\nRow Labels,Sum of Amount,Avg qty,Sum of Amount,Avg qty,Sum of Amount,Avg qty\r\n3,,,30,3,30,3\r\n5,50,5,,,50,5\r\n10,,,100,10,100,10\r\nGrand Total,50,5,130,6.5,180,6\r\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §2: the text shown, semicolons, and no filters, as asked",
+      "layout": {
+        "filters": [
+          {
+            "field": "Region",
+            "hiddenItems": [
+              {
+                "kind": "text",
+                "value": "West"
+              },
+              {
+                "kind": "text",
+                "value": "North"
+              },
+              {
+                "kind": "blank"
+              }
+            ]
+          },
+          {
+            "field": "Date"
+          },
+          {
+            "field": "Product",
+            "hiddenItems": [
+              {
+                "kind": "text",
+                "value": "Plums"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "field": "Quantity"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Online"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "#,##0.00"
+          },
+          {
+            "field": "Quantity",
+            "aggregation": "average",
+            "caption": "Avg qty"
+          }
+        ]
+      },
+      "csv": [
+        {
+          "values": "text",
+          "delimiter": ";",
+          "filters": false
+        },
+        {
+          "values": "text",
+          "delimiter": "\t"
+        }
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFF;FALSE;;TRUE;;Grand Total;\r\nRow Labels;Sum of Amount;Avg qty;Sum of Amount;Avg qty;Sum of Amount;Avg qty\r\n3;;;30.00;3;30.00;3\r\n5;50.00;5;;;50.00;5\r\n10;;;100.00;10;100.00;10\r\nGrand Total;50.00;5;130.00;6.5;180.00;6\r\n",
+          "\uFEFFRegion\tEast\r\nDate\t(All)\r\nProduct\t(Multiple Items)\r\n\r\n\tFALSE\t\tTRUE\t\tGrand Total\t\r\nRow Labels\tSum of Amount\tAvg qty\tSum of Amount\tAvg qty\tSum of Amount\tAvg qty\r\n3\t\t\t30.00\t3\t30.00\t3\r\n5\t50.00\t5\t\t\t50.00\t5\r\n10\t\t\t100.00\t10\t100.00\t10\r\nGrand Total\t50.00\t5\t130.00\t6.5\t180.00\t6\r\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §2: a field with the delimiter, a quote or a line break is quoted, and a formula is only neutralised when asked",
+      "records": [
+        [
+          "=1+1",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ],
+        [
+          "a \"b\"",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ],
+        [
+          "c,d;e",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ],
+        [
+          "x\ny",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ],
+        [
+          "-5",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ],
+        [
+          "＋81",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ],
+        [
+          "@home",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ]
+      ],
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ]
+      },
+      "csv": [
+        {},
+        {
+          "sanitizeFormulas": true
+        },
+        {
+          "delimiter": ";",
+          "sanitizeFormulas": true,
+          "values": "text"
+        }
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFFRow Labels,Sum of Amount\r\n-5,-1.5\r\n@home,-1.5\r\n＋81,-1.5\r\n=1+1,-1.5\r\n\"a \"\"b\"\"\",-1.5\r\n\"c,d;e\",-1.5\r\n\"x\ny\",-1.5\r\nGrand Total,-10.5\r\n",
+          "\uFEFFRow Labels,Sum of Amount\r\n-5,-1.5\r\n'@home,-1.5\r\n'＋81,-1.5\r\n'=1+1,-1.5\r\n\"a \"\"b\"\"\",-1.5\r\n\"c,d;e\",-1.5\r\n\"x\ny\",-1.5\r\nGrand Total,-10.5\r\n",
+          "\uFEFFRow Labels;Sum of Amount\r\n-5;-1.50\r\n'@home;-1.50\r\n'＋81;-1.50\r\n'=1+1;-1.50\r\n\"a \"\"b\"\"\";-1.50\r\n\"c,d;e\";-1.50\r\n\"x\ny\";-1.50\r\nGrand Total;-10.50\r\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §2: an Error Value is its text, a double its shortest text that reads back, and an empty cell what the layout says",
+      "data": "values",
+      "records": [
+        [
+          "a",
+          0.1
+        ],
+        [
+          "a",
+          0.2
+        ],
+        [
+          "b",
+          1e+21
+        ],
+        [
+          "c",
+          "x"
+        ],
+        [
+          "d",
+          -1.234e-06
+        ]
+      ],
+      "layout": {
+        "emptyCells": "-",
+        "rows": [
+          {
+            "field": "Group"
+          }
+        ],
+        "values": [
+          {
+            "field": "Value",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Value",
+            "aggregation": "stdDev",
+            "numberFormat": "0.000"
+          },
+          {
+            "field": "Value",
+            "aggregation": "max"
+          }
+        ]
+      },
+      "csv": [
+        {},
+        {
+          "values": "text"
+        }
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFFRow Labels,Sum of Value,StdDev of Value,Max of Value\r\na,0.30000000000000004,0.07071067811865475,0.2\r\nb,1E+21,#DIV/0!,1E+21\r\nc,0,#DIV/0!,0\r\nd,-1.234E-06,#DIV/0!,-1.234E-06\r\nGrand Total,1E+21,5E+20,1E+21\r\n",
+          "\uFEFFRow Labels,Sum of Value,StdDev of Value,Max of Value\r\na,0.3,0.071,0.2\r\nb,1E+21,#DIV/0!,1E+21\r\nc,0,#DIV/0!,0\r\nd,-0.000001234,#DIV/0!,-0.000001234\r\nGrand Total,1E+21,500000000000000000000.000,1E+21\r\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §2: a delimiter that is none of the three is refused",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ]
+      },
+      "csv": [
+        {
+          "delimiter": "|"
+        }
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-0886 §3: the document has the title, the filters and one table, its text escaped",
+      "records": [
+        [
+          "<b>&\"x\"</b>",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ]
+      ],
+      "layout": {
+        "filters": [
+          {
+            "field": "Online"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ]
+      },
+      "html": [
+        {
+          "title": "Sales <Q1> & more",
+          "css": ".ex-report{color:navy}"
+        },
+        {}
+      ],
+      "expect": {
+        "html": [
+          "<!DOCTYPE html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\"><title>Sales &lt;Q1&gt; &amp; more</title><style>body{margin:0;font:9pt system-ui,sans-serif;color:#000;background:#fff}h1{font-size:13pt;margin:0 0 8pt}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ex-filters{margin-bottom:8pt}.ex-filters th{font-weight:normal;color:#555}.ex-report thead{display:table-header-group}.ex-report thead tr:last-child>*{border-bottom:1pt solid #000}.ex-report thead th[colspan]{border-bottom:.5pt solid #888}.ex-report tr{break-inside:avoid}.ex-report tbody th{font-weight:normal}.ex-report tbody td{border-bottom:.5pt solid #ddd}.ex-report tbody th{border-bottom:.5pt solid #ddd}.ex-report .ex-value{text-align:right;white-space:nowrap}.ex-report tbody .ex-group>*,.ex-report tbody .ex-total>*{font-weight:bold}.ex-report tbody .ex-total>*{border-top:.5pt solid #888}.ex-report+.ex-report{break-before:page;margin-top:12pt}.ex-indent-1{padding-left:14pt}.ex-report{color:navy}</style></head><body><h1>Sales &lt;Q1&gt; &amp; more</h1><table class=\"ex-filters\"><tr><th scope=\"row\">Online</th><td>(All)</td></tr></table><table class=\"ex-report\"><thead><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">&lt;b&gt;&amp;&quot;x&quot;&lt;/b&gt;</th><td class=\"ex-value\">-1.50</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">p</th><td class=\"ex-value\">-1.50</td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">-1.50</td></tr></tbody></table></body></html>\n",
+          "<!DOCTYPE html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\"><title></title><style>body{margin:0;font:9pt system-ui,sans-serif;color:#000;background:#fff}h1{font-size:13pt;margin:0 0 8pt}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ex-filters{margin-bottom:8pt}.ex-filters th{font-weight:normal;color:#555}.ex-report thead{display:table-header-group}.ex-report thead tr:last-child>*{border-bottom:1pt solid #000}.ex-report thead th[colspan]{border-bottom:.5pt solid #888}.ex-report tr{break-inside:avoid}.ex-report tbody th{font-weight:normal}.ex-report tbody td{border-bottom:.5pt solid #ddd}.ex-report tbody th{border-bottom:.5pt solid #ddd}.ex-report .ex-value{text-align:right;white-space:nowrap}.ex-report tbody .ex-group>*,.ex-report tbody .ex-total>*{font-weight:bold}.ex-report tbody .ex-total>*{border-top:.5pt solid #888}.ex-report+.ex-report{break-before:page;margin-top:12pt}.ex-indent-1{padding-left:14pt}</style></head><body><table class=\"ex-filters\"><tr><th scope=\"row\">Online</th><td>(All)</td></tr></table><table class=\"ex-report\"><thead><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">&lt;b&gt;&amp;&quot;x&quot;&lt;/b&gt;</th><td class=\"ex-value\">-1.50</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">p</th><td class=\"ex-value\">-1.50</td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">-1.50</td></tr></tbody></table></body></html>\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §3: with a paper, the value columns are dealt into tables no wider than the page, the label columns and the cut headers repeated",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Date"
+          },
+          {
+            "field": "Online"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          },
+          {
+            "field": "Quantity",
+            "aggregation": "sum",
+            "caption": "Units"
+          }
+        ]
+      },
+      "html": [
+        {
+          "paper": "a4",
+          "orientation": "portrait",
+          "title": "By day"
+        },
+        {
+          "paper": "a3"
+        }
+      ],
+      "expect": {
+        "html": [
+          "<!DOCTYPE html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\"><title>By day</title><style>body{margin:0;font:9pt system-ui,sans-serif;color:#000;background:#fff}h1{font-size:13pt;margin:0 0 8pt}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ex-filters{margin-bottom:8pt}.ex-filters th{font-weight:normal;color:#555}.ex-report thead{display:table-header-group}.ex-report thead tr:last-child>*{border-bottom:1pt solid #000}.ex-report thead th[colspan]{border-bottom:.5pt solid #888}.ex-report tr{break-inside:avoid}.ex-report tbody th{font-weight:normal}.ex-report tbody td{border-bottom:.5pt solid #ddd}.ex-report tbody th{border-bottom:.5pt solid #ddd}.ex-report .ex-value{text-align:right;white-space:nowrap}.ex-report tbody .ex-group>*,.ex-report tbody .ex-total>*{font-weight:bold}.ex-report tbody .ex-total>*{border-top:.5pt solid #888}.ex-report+.ex-report{break-before:page;margin-top:12pt}.ex-indent-1{padding-left:14pt}@page{size:A4 portrait;margin:28pt;@bottom-right{content:counter(page) \" / \" counter(pages);font:8pt system-ui,sans-serif}}</style></head><body><h1>By day</h1><table class=\"ex-report\" width=\"688\"><colgroup><col width=\"110\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"83\"><col width=\"127\"><col width=\"57\"></colgroup><thead><tr><td></td><th scope=\"colgroup\" colspan=\"2\">1/10/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">1/10/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">1/12/2026</th></tr><tr><td></td><th scope=\"colgroup\" colspan=\"2\">TRUE</th><th scope=\"colgroup\" colspan=\"2\">FALSE</th></tr><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">East</th><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td></tr><tr class=\"ex-group\"><th scope=\"row\">North</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">West</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">(blank)</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td></tr></tbody></table><table class=\"ex-report\" width=\"714\"><colgroup><col width=\"110\"><col width=\"127\"><col width=\"83\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"83\"></colgroup><thead><tr><td></td><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">1/12/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">1/20/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">1/20/2026 Total</th></tr><tr><td></td><th scope=\"colgroup\" colspan=\"2\">FALSE</th></tr><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">East</th><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">North</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">West</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">(blank)</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td></tr></tbody></table><table class=\"ex-report\" width=\"679\"><colgroup><col width=\"110\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"74\"><col width=\"127\"><col width=\"57\"></colgroup><thead><tr><td></td><th scope=\"colgroup\" colspan=\"2\">2/3/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">2/3/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">2/15/2026</th></tr><tr><td></td><th scope=\"colgroup\" colspan=\"2\">TRUE</th><th scope=\"colgroup\" colspan=\"2\">TRUE</th></tr><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">East</th><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">North</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">West</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td></tr><tr class=\"ex-group\"><th scope=\"row\">(blank)</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td></tr></tbody></table><table class=\"ex-report\" width=\"714\"><colgroup><col width=\"110\"><col width=\"127\"><col width=\"83\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"83\"></colgroup><thead><tr><td></td><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">2/15/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">2/18/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">2/18/2026 Total</th></tr><tr><td></td><th scope=\"colgroup\" colspan=\"2\">FALSE</th></tr><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">East</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">North</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td></tr><tr class=\"ex-group\"><th scope=\"row\">West</th><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">(blank)</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td></tr></tbody></table><table class=\"ex-report\" width=\"688\"><colgroup><col width=\"110\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"74\"><col width=\"127\"><col width=\"66\"></colgroup><thead><tr><td></td><th scope=\"colgroup\" colspan=\"2\">3/1/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">3/1/2026 Total</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">Grand Total</th></tr><tr><td></td><th scope=\"colgroup\" colspan=\"2\">TRUE</th></tr><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">East</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">180.00</td><td class=\"ex-value\">18</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">130.00</td><td class=\"ex-value\">13</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td></tr><tr class=\"ex-group\"><th scope=\"row\">North</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td></tr><tr class=\"ex-group\"><th scope=\"row\">West</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">90.00</td><td class=\"ex-value\">9</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td></tr><tr class=\"ex-group\"><th scope=\"row\">(blank)</th><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">285.00</td><td class=\"ex-value\">29</td></tr></tbody></table></body></html>\n",
+          "<!DOCTYPE html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\"><title></title><style>body{margin:0;font:9pt system-ui,sans-serif;color:#000;background:#fff}h1{font-size:13pt;margin:0 0 8pt}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ex-filters{margin-bottom:8pt}.ex-filters th{font-weight:normal;color:#555}.ex-report thead{display:table-header-group}.ex-report thead tr:last-child>*{border-bottom:1pt solid #000}.ex-report thead th[colspan]{border-bottom:.5pt solid #888}.ex-report tr{break-inside:avoid}.ex-report tbody th{font-weight:normal}.ex-report tbody td{border-bottom:.5pt solid #ddd}.ex-report tbody th{border-bottom:.5pt solid #ddd}.ex-report .ex-value{text-align:right;white-space:nowrap}.ex-report tbody .ex-group>*,.ex-report tbody .ex-total>*{font-weight:bold}.ex-report tbody .ex-total>*{border-top:.5pt solid #888}.ex-report+.ex-report{break-before:page;margin-top:12pt}.ex-indent-1{padding-left:14pt}@page{size:A3 landscape;margin:28pt;@bottom-right{content:counter(page) \" / \" counter(pages);font:8pt system-ui,sans-serif}}</style></head><body><table class=\"ex-report\" width=\"1476\"><colgroup><col width=\"110\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"83\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"83\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"83\"><col width=\"127\"><col width=\"57\"></colgroup><thead><tr><td></td><th scope=\"colgroup\" colspan=\"2\">1/10/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">1/10/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">1/12/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">1/12/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">1/20/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">1/20/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">2/3/2026</th></tr><tr><td></td><th scope=\"colgroup\" colspan=\"2\">TRUE</th><th scope=\"colgroup\" colspan=\"2\">FALSE</th><th scope=\"colgroup\" colspan=\"2\">FALSE</th><th scope=\"colgroup\" colspan=\"2\">TRUE</th></tr><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">East</th><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">North</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">West</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">(blank)</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td></tr></tbody></table><table class=\"ex-report\" width=\"1484\"><colgroup><col width=\"110\"><col width=\"127\"><col width=\"74\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"83\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"83\"><col width=\"127\"><col width=\"57\"><col width=\"127\"><col width=\"74\"></colgroup><thead><tr><td></td><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">2/3/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">2/15/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">2/15/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">2/18/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">2/18/2026 Total</th><th scope=\"colgroup\" colspan=\"2\">3/1/2026</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">3/1/2026 Total</th></tr><tr><td></td><th scope=\"colgroup\" colspan=\"2\">TRUE</th><th scope=\"colgroup\" colspan=\"2\">FALSE</th><th scope=\"colgroup\" colspan=\"2\">TRUE</th></tr><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">East</th><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">North</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">West</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td></tr><tr class=\"ex-group\"><th scope=\"row\">(blank)</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td></tr></tbody></table><table class=\"ex-report\" width=\"303\"><colgroup><col width=\"110\"><col width=\"127\"><col width=\"66\"></colgroup><thead><tr><td></td><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">Grand Total</th></tr><tr><td></td></tr><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Units</th></tr></thead><tbody><tr class=\"ex-group\"><th scope=\"row\">East</th><td class=\"ex-value\">180.00</td><td class=\"ex-value\">18</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\">130.00</td><td class=\"ex-value\">13</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td></tr><tr class=\"ex-group\"><th scope=\"row\">North</th><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Pears</th><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td></tr><tr class=\"ex-group\"><th scope=\"row\">West</th><td class=\"ex-value\">90.00</td><td class=\"ex-value\">9</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Apples</th><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td></tr><tr class=\"ex-group\"><th scope=\"row\">(blank)</th><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td></tr><tr><th scope=\"row\" class=\"ex-indent-1\">Plums</th><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">285.00</td><td class=\"ex-value\">29</td></tr></tbody></table></body></html>\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §3: Letter and Legal, either way, and labels that would take more than half the page",
+      "records": [
+        [
+          "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ],
+        [
+          "東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京",
+          "p",
+          {
+            "date": "2026-01-10"
+          },
+          {
+            "decimal": "-1.50"
+          },
+          {
+            "integer": "1"
+          },
+          true
+        ]
+      ],
+      "layout": {
+        "form": "tabular",
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Online"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ]
+      },
+      "html": [
+        {
+          "paper": "letter"
+        },
+        {
+          "paper": "legal",
+          "orientation": "portrait"
+        }
+      ],
+      "expect": {
+        "html": [
+          "<!DOCTYPE html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\"><title></title><style>body{margin:0;font:9pt system-ui,sans-serif;color:#000;background:#fff}h1{font-size:13pt;margin:0 0 8pt}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ex-filters{margin-bottom:8pt}.ex-filters th{font-weight:normal;color:#555}.ex-report thead{display:table-header-group}.ex-report thead tr:last-child>*{border-bottom:1pt solid #000}.ex-report thead th[colspan]{border-bottom:.5pt solid #888}.ex-report tr{break-inside:avoid}.ex-report tbody th{font-weight:normal}.ex-report tbody td{border-bottom:.5pt solid #ddd}.ex-report tbody th{border-bottom:.5pt solid #ddd}.ex-report .ex-value{text-align:right;white-space:nowrap}.ex-report tbody .ex-group>*,.ex-report tbody .ex-total>*{font-weight:bold}.ex-report tbody .ex-total>*{border-top:.5pt solid #888}.ex-report+.ex-report{break-before:page;margin-top:12pt}@page{size:letter landscape;margin:28pt;@bottom-right{content:counter(page) \" / \" counter(pages);font:8pt system-ui,sans-serif}}</style></head><body><table class=\"ex-report\" width=\"486\"><colgroup><col width=\"245\"><col width=\"74\"><col width=\"57\"><col width=\"110\"></colgroup><thead><tr><th scope=\"col\">Region</th><th scope=\"col\">Product</th><th scope=\"col\" class=\"ex-value\">TRUE</th><th scope=\"col\" class=\"ex-value\">Grand Total</th></tr></thead><tbody><tr><th scope=\"row\">LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL</th><th scope=\"row\">p</th><td class=\"ex-value\">-1.50</td><td class=\"ex-value\">-1.50</td></tr><tr class=\"ex-total\"><th scope=\"row\">LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL Total</th><td></td><td class=\"ex-value\">-1.50</td><td class=\"ex-value\">-1.50</td></tr><tr><th scope=\"row\">東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京</th><th scope=\"row\">p</th><td class=\"ex-value\">-1.50</td><td class=\"ex-value\">-1.50</td></tr><tr class=\"ex-total\"><th scope=\"row\">東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京 Total</th><td></td><td class=\"ex-value\">-1.50</td><td class=\"ex-value\">-1.50</td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td></td><td class=\"ex-value\">-3.00</td><td class=\"ex-value\">-3.00</td></tr></tbody></table></body></html>\n",
+          "<!DOCTYPE html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\"><title></title><style>body{margin:0;font:9pt system-ui,sans-serif;color:#000;background:#fff}h1{font-size:13pt;margin:0 0 8pt}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ex-filters{margin-bottom:8pt}.ex-filters th{font-weight:normal;color:#555}.ex-report thead{display:table-header-group}.ex-report thead tr:last-child>*{border-bottom:1pt solid #000}.ex-report thead th[colspan]{border-bottom:.5pt solid #888}.ex-report tr{break-inside:avoid}.ex-report tbody th{font-weight:normal}.ex-report tbody td{border-bottom:.5pt solid #ddd}.ex-report tbody th{border-bottom:.5pt solid #ddd}.ex-report .ex-value{text-align:right;white-space:nowrap}.ex-report tbody .ex-group>*,.ex-report tbody .ex-total>*{font-weight:bold}.ex-report tbody .ex-total>*{border-top:.5pt solid #888}.ex-report+.ex-report{break-before:page;margin-top:12pt}@page{size:legal portrait;margin:28pt;@bottom-right{content:counter(page) \" / \" counter(pages);font:8pt system-ui,sans-serif}}</style></head><body><table class=\"ex-report\" width=\"426\"><colgroup><col width=\"185\"><col width=\"74\"><col width=\"57\"><col width=\"110\"></colgroup><thead><tr><th scope=\"col\">Region</th><th scope=\"col\">Product</th><th scope=\"col\" class=\"ex-value\">TRUE</th><th scope=\"col\" class=\"ex-value\">Grand Total</th></tr></thead><tbody><tr><th scope=\"row\">LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL</th><th scope=\"row\">p</th><td class=\"ex-value\">-1.50</td><td class=\"ex-value\">-1.50</td></tr><tr class=\"ex-total\"><th scope=\"row\">LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL Total</th><td></td><td class=\"ex-value\">-1.50</td><td class=\"ex-value\">-1.50</td></tr><tr><th scope=\"row\">東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京</th><th scope=\"row\">p</th><td class=\"ex-value\">-1.50</td><td class=\"ex-value\">-1.50</td></tr><tr class=\"ex-total\"><th scope=\"row\">東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京東京 Total</th><td></td><td class=\"ex-value\">-1.50</td><td class=\"ex-value\">-1.50</td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td></td><td class=\"ex-value\">-3.00</td><td class=\"ex-value\">-3.00</td></tr></tbody></table></body></html>\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §3: headers over several tiers and a subtotal's beside them",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Product"
+          },
+          {
+            "field": "Online"
+          },
+          {
+            "field": "Date"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          },
+          {
+            "field": "Quantity",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "html": [
+        {}
+      ],
+      "expect": {
+        "html": [
+          "<!DOCTYPE html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\"><title></title><style>body{margin:0;font:9pt system-ui,sans-serif;color:#000;background:#fff}h1{font-size:13pt;margin:0 0 8pt}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ex-filters{margin-bottom:8pt}.ex-filters th{font-weight:normal;color:#555}.ex-report thead{display:table-header-group}.ex-report thead tr:last-child>*{border-bottom:1pt solid #000}.ex-report thead th[colspan]{border-bottom:.5pt solid #888}.ex-report tr{break-inside:avoid}.ex-report tbody th{font-weight:normal}.ex-report tbody td{border-bottom:.5pt solid #ddd}.ex-report tbody th{border-bottom:.5pt solid #ddd}.ex-report .ex-value{text-align:right;white-space:nowrap}.ex-report tbody .ex-group>*,.ex-report tbody .ex-total>*{font-weight:bold}.ex-report tbody .ex-total>*{border-top:.5pt solid #888}.ex-report+.ex-report{break-before:page;margin-top:12pt}</style></head><body><table class=\"ex-report\"><thead><tr><td></td><th scope=\"colgroup\" colspan=\"10\">Apples</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"3\">Apples Total</th><th scope=\"colgroup\" colspan=\"6\">Pears</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"3\">Pears Total</th><th scope=\"colgroup\" colspan=\"6\">Plums</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"3\">Plums Total</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"3\">Grand Total</th></tr><tr><td></td><th scope=\"colgroup\" colspan=\"2\">FALSE</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">FALSE Total</th><th scope=\"colgroup\" colspan=\"4\">TRUE</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">TRUE Total</th><th scope=\"colgroup\" colspan=\"4\">FALSE</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">FALSE Total</th><th scope=\"colgroup\" colspan=\"4\">TRUE</th><th scope=\"colgroup\" colspan=\"2\" rowspan=\"2\">TRUE Total</th></tr><tr><td></td><th scope=\"colgroup\" colspan=\"2\">1/20/2026</th><th scope=\"colgroup\" colspan=\"2\">1/10/2026</th><th scope=\"colgroup\" colspan=\"2\">2/3/2026</th><th scope=\"colgroup\" colspan=\"2\">1/12/2026</th><th scope=\"colgroup\" colspan=\"2\">2/18/2026</th><th scope=\"colgroup\" colspan=\"2\">2/15/2026</th><th scope=\"colgroup\" colspan=\"2\">3/1/2026</th></tr><tr><th scope=\"col\">Row Labels</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th><th scope=\"col\" class=\"ex-value\">Sum of Amount</th><th scope=\"col\" class=\"ex-value\">Sum of Quantity</th></tr></thead><tbody><tr><th scope=\"row\">East</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\">130.00</td><td class=\"ex-value\">13</td><td class=\"ex-value\">130.00</td><td class=\"ex-value\">13</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">180.00</td><td class=\"ex-value\">18</td></tr><tr><th scope=\"row\">North</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td></tr><tr><th scope=\"row\">West</th><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\">90.00</td><td class=\"ex-value\">9</td></tr><tr><th scope=\"row\">(blank)</th><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\"></td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td></tr><tr class=\"ex-total\"><th scope=\"row\">Grand Total</th><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">70.00</td><td class=\"ex-value\">7</td><td class=\"ex-value\">100.00</td><td class=\"ex-value\">10</td><td class=\"ex-value\">30.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\">130.00</td><td class=\"ex-value\">13</td><td class=\"ex-value\">200.00</td><td class=\"ex-value\">20</td><td class=\"ex-value\">50.00</td><td class=\"ex-value\">5</td><td class=\"ex-value\">10.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">60.00</td><td class=\"ex-value\">6</td><td class=\"ex-value\">60.00</td><td class=\"ex-value\">6</td><td class=\"ex-value\">20.00</td><td class=\"ex-value\">2</td><td class=\"ex-value\">5.00</td><td class=\"ex-value\">1</td><td class=\"ex-value\">25.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\">25.00</td><td class=\"ex-value\">3</td><td class=\"ex-value\">285.00</td><td class=\"ex-value\">29</td></tr></tbody></table></body></html>\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §3: a report with no value column, and an empty one",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ]
+      },
+      "html": [
+        {
+          "paper": "a4"
+        }
+      ],
+      "csv": [
+        {}
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFFRow Labels\r\nEast\r\nNorth\r\nWest\r\n(blank)\r\n"
+        ],
+        "html": [
+          "<!DOCTYPE html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\"><title></title><style>body{margin:0;font:9pt system-ui,sans-serif;color:#000;background:#fff}h1{font-size:13pt;margin:0 0 8pt}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ex-filters{margin-bottom:8pt}.ex-filters th{font-weight:normal;color:#555}.ex-report thead{display:table-header-group}.ex-report thead tr:last-child>*{border-bottom:1pt solid #000}.ex-report thead th[colspan]{border-bottom:.5pt solid #888}.ex-report tr{break-inside:avoid}.ex-report tbody th{font-weight:normal}.ex-report tbody td{border-bottom:.5pt solid #ddd}.ex-report tbody th{border-bottom:.5pt solid #ddd}.ex-report .ex-value{text-align:right;white-space:nowrap}.ex-report tbody .ex-group>*,.ex-report tbody .ex-total>*{font-weight:bold}.ex-report tbody .ex-total>*{border-top:.5pt solid #888}.ex-report+.ex-report{break-before:page;margin-top:12pt}@page{size:A4 landscape;margin:28pt;@bottom-right{content:counter(page) \" / \" counter(pages);font:8pt system-ui,sans-serif}}</style></head><body><table class=\"ex-report\" width=\"101\"><colgroup><col width=\"101\"></colgroup><thead><tr><th scope=\"col\">Row Labels</th></tr></thead><tbody><tr><th scope=\"row\">East</th></tr><tr><th scope=\"row\">North</th></tr><tr><th scope=\"row\">West</th></tr><tr><th scope=\"row\">(blank)</th></tr></tbody></table></body></html>\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §1: an empty layout is an empty table",
+      "layout": {},
+      "html": [
+        {
+          "paper": "a4"
+        }
+      ],
+      "csv": [
+        {}
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFF\r\n"
+        ],
+        "html": [
+          "<!DOCTYPE html>\n<html lang=\"en-US\"><head><meta charset=\"utf-8\"><title></title><style>body{margin:0;font:9pt system-ui,sans-serif;color:#000;background:#fff}h1{font-size:13pt;margin:0 0 8pt}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ex-filters{margin-bottom:8pt}.ex-filters th{font-weight:normal;color:#555}.ex-report thead{display:table-header-group}.ex-report thead tr:last-child>*{border-bottom:1pt solid #000}.ex-report thead th[colspan]{border-bottom:.5pt solid #888}.ex-report tr{break-inside:avoid}.ex-report tbody th{font-weight:normal}.ex-report tbody td{border-bottom:.5pt solid #ddd}.ex-report tbody th{border-bottom:.5pt solid #ddd}.ex-report .ex-value{text-align:right;white-space:nowrap}.ex-report tbody .ex-group>*,.ex-report tbody .ex-total>*{font-weight:bold}.ex-report tbody .ex-total>*{border-top:.5pt solid #888}.ex-report+.ex-report{break-before:page;margin-top:12pt}@page{size:A4 landscape;margin:28pt;@bottom-right{content:counter(page) \" / \" counter(pages);font:8pt system-ui,sans-serif}}</style></head><body><table class=\"ex-report\" width=\"0\"><colgroup></colgroup><thead><tr></tr></thead><tbody></tbody></table></body></html>\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §3: CSS that would end the stylesheet is refused",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ]
+      },
+      "html": [
+        {
+          "css": "</STYLE><script>"
+        }
+      ],
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-0886 §5: a Date Filter on a report filter is said in its own words, a day as the field's Items are",
+      "layout": {
+        "filters": [
+          {
+            "field": "Date",
+            "dateFilter": {
+              "comparison": "before",
+              "value": "2026-01-20"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ]
+      },
+      "csv": [
+        {}
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFFDate,before 1/20/2026\r\n\r\nRow Labels,Sum of Amount\r\nEast,150\r\nGrand Total,150\r\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §5: a Date Filter between two days",
+      "layout": {
+        "filters": [
+          {
+            "field": "Date",
+            "dateFilter": {
+              "comparison": "between",
+              "value": "2026-01-10",
+              "value2": "2026-01-20"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ]
+      },
+      "csv": [
+        {}
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFFDate,between 1/10/2026 and 1/20/2026\r\n\r\nRow Labels,Sum of Amount\r\nEast,150\r\nWest,70\r\nGrand Total,220\r\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §5: a Date Filter's period, told from the settings' today",
+      "layout": {
+        "filters": [
+          {
+            "field": "Date",
+            "dateFilter": {
+              "comparison": "lastMonth"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ]
+      },
+      "csv": [
+        {}
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFFDate,Last Month\r\n\r\nRow Labels,Sum of Amount\r\nEast,150\r\nWest,70\r\nGrand Total,220\r\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §5: a Date Filter in Japanese",
+      "locale": "ja-JP",
+      "words": "japanese",
+      "layout": {
+        "filters": [
+          {
+            "field": "Date",
+            "dateFilter": {
+              "comparison": "before",
+              "value": "2026-01-20"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ]
+      },
+      "csv": [
+        {}
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFFDate,2026/01/20 より前\r\n\r\n行ラベル,合計 / Amount\r\nEast,150\r\n総計,150\r\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §5: a Date Filter beside Hidden Items is (Multiple Items)",
+      "layout": {
+        "filters": [
+          {
+            "field": "Date",
+            "dateFilter": {
+              "comparison": "before",
+              "value": "2026-02-20"
+            },
+            "hiddenItems": [
+              {
+                "kind": "date",
+                "value": "2026-01-10T00:00:00"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ],
+        "multipleFilters": true
+      },
+      "csv": [
+        {}
+      ],
+      "expect": {
+        "csv": [
+          "\uFEFFDate,(Multiple Items)\r\n\r\nRow Labels,Sum of Amount\r\nEast,80\r\nNorth,10\r\nWest,90\r\nGrand Total,180\r\n"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0886 §1: a report the source refuses is refused with the source's own words",
+      "maxLeaves": 2,
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ]
+      },
+      "csv": [
+        {}
+      ],
+      "expect": {
+        "refused": "sourceRefused",
+        "saying": "This layout needs more than 2 cells."
+      }
+    }
+  ]
+}

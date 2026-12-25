@@ -122,6 +122,7 @@ public static class DocsNav
             new("Live data", "expivot/live"),
             new("Chart a report", "expivot/chart"),
             new("Write a report to .xlsx", "expivot/xlsx"),
+            new("Print, PDF, CSV and pictures", "expivot/export"),
         ]),
         new("ExChart", DocsNavSection.Docs,
         [

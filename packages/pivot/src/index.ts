@@ -23,3 +23,6 @@ export type {
 } from './pivot-view';
 export type { PivotCellItems } from './report-grid';
 export { pivotGripClass } from './touch-field-drag';
+export type { PivotPictureOptions } from './report-picture';
+export { PivotPictureError, pivotReportPicture } from './report-picture';
+export { printPivotReport } from './report-print';

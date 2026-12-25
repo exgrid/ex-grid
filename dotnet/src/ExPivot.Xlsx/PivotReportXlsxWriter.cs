@@ -65,7 +65,6 @@ public static class PivotReportXlsxWriter
             throw new PivotXlsxException(PivotXlsxRefusal.Source, refusal.Message, refusal);
         var metadata = update.Metadata ?? throw new InvalidOperationException("Internal: a Window not refused has its metadata.");
         var rows = update.Rows ?? throw new InvalidOperationException("Internal: a Window asked with no baseline has its rows.");
-        string Word(string id) => PivotWords.Resolve(id, word => metadata.Settings.Words.TryGetValue(word, out var own) ? own : null);
 
         // ---- The sheet's shape -------------------------------------------------------------------------
         var filters = metadata.Layout.Filters;
@@ -121,7 +120,7 @@ public static class PivotReportXlsxWriter
         {
             var caption = Text(source.Fields.FirstOrDefault(candidate => candidate.Name == placement.Field)?.Caption ?? placement.Field,
                 $"The caption of the report filter '{placement.Field}'");
-            var shows = Text(await FilterShowsAsync(source, metadata, placement, Word, cancellationToken).ConfigureAwait(false),
+            var shows = Text(await FilterShowsAsync(source, metadata, placement, cancellationToken).ConfigureAwait(false),
                 $"What the report filter '{placement.Field}' shows");
             filterCells.Add((caption, shows));
             Widen(0, TextWidth(caption));
@@ -321,20 +320,19 @@ public static class PivotReportXlsxWriter
         return true;
     }
 
-    // What a report filter shows, as Excel shows a page field above a PivotTable: (All) while it hides nothing, the one
-    // Item shown, or (Multiple Items). Asking for two Items more than are hidden shows two that are not, where there are two.
+    // What a report filter shows, as the engine says it for every file (ADR-0886 section 5), a refusal of its Items this
+    // write's.
     private static async ValueTask<string> FilterShowsAsync(PivotReportSource source, PivotReportMetadata metadata, PivotFieldPlacement placement,
-        Func<string, string> word, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
-        if (placement.HiddenItems.Count == 0)
-            return word(PivotWords.All);
-        var listed = await source.ItemsAsync(new PivotReportItemsQuery(metadata.Version, placement.Field, Max: placement.HiddenItems.Count + 2), cancellationToken)
-            .ConfigureAwait(false);
-        if (listed.Refusal is { } refusal)
-            throw new PivotXlsxException(PivotXlsxRefusal.Source, refusal.Message, refusal);
-        var shown = listed.Items.Where(item => !item.IsHidden).ToArray();
-        // None shown, over data that no longer holds the one Item shown, is said as the report's own band says it.
-        return shown.Length == 1 ? shown[0].Label : word(PivotWords.MultipleItems);
+        try
+        {
+            return await PivotReportTable.FilterTextAsync(source, metadata, placement, cancellationToken).ConfigureAwait(false);
+        }
+        catch (PivotTableException refused)
+        {
+            throw new PivotXlsxException(PivotXlsxRefusal.Source, refused.Message, refused.Refusal);
+        }
     }
 
     // A value's number as a file holds it: an exact one from its own digits, any other as the shortest text that reads

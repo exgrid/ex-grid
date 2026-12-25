@@ -1,0 +1,88 @@
+@using System.Text
+@using ExPivot.Components
+@using ExPivot.Engine
+@using ExPivot.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3" Wrap="Wrap.Wrap">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="PrintAsync">Print or save as PDF…</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="PictureAsync">Make a picture</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="CsvAsync">Write CSV</MudButton>
+    @if (_file is not null)
+    {
+        <MudLink Href="@_file" download="@_name" Typo="Typo.body2">Download @_name</MudLink>
+    }
+    <MudText Typo="Typo.body2">@_said</MudText>
+</MudStack>
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExPivot @ref="_pivot" Source="_source" @bind-Layout="_layout" Chrome="MudPivotChrome.Default" ViewportHeight="360" />
+</MudExGridPaper>
+
+@code {
+    // The longest address Chromium takes, which a data: link is.
+    private const int MaxLink = 2 * 1024 * 1024;
+
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    private ExPivot? _pivot;
+
+    // Bound, so the CSV holds the layout on screen, with every change the user made to it.
+    private PivotLayout _layout = new()
+    {
+        Filters = [new PivotFieldPlacement("Channel")],
+        Rows = [new PivotFieldPlacement("Region"), new PivotFieldPlacement("Country")],
+        Columns = [new PivotFieldPlacement("Year"), new PivotFieldPlacement("Month")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+
+    private string _said = "";
+    private string? _file;
+    private string _name = "";
+
+    // The browser's dialog prints the report or saves it as a PDF, cut to A4 pages of its own.
+    private Task PrintAsync() => WriteAsync(async pivot =>
+    {
+        await pivot.PrintAsync(new PivotHtmlOptions { Title = "Revenue by month", Paper = PivotPaper.A4 });
+        _file = null;
+        _said = "";
+    });
+
+    // The whole report, in the colours and the font it has on this page.
+    private Task PictureAsync() => WriteAsync(async pivot =>
+    {
+        var png = await pivot.PictureAsync(new PivotPictureOptions { Title = "Revenue by month" });
+        Offer("revenue.png", "image/png", png);
+    });
+
+    // The report is read whole in .NET, with no component, so a server writes the same file.
+    private Task CsvAsync() => WriteAsync(async _ =>
+    {
+        await using var reports = PivotReportSource.From(_source);
+        var table = await PivotReportTable.ReadAsync(reports, _layout);
+        Offer("revenue.csv", "text/csv", Encoding.UTF8.GetBytes(table.ToCsv()));
+    });
+
+    private async Task WriteAsync(Func<ExPivot, Task> write)
+    {
+        try
+        {
+            if (_pivot is { } pivot)
+                await write(pivot);
+        }
+        catch (Exception refused) when (refused is PivotTableException or PivotPictureException)
+        {
+            // Nothing was written: the source refused the report, or the picture is larger than a browser paints.
+            _file = null;
+            _said = refused.Message;
+        }
+    }
+
+    private void Offer(string name, string type, byte[] bytes)
+    {
+        var link = $"data:{type};base64,{Convert.ToBase64String(bytes)}";
+        // The link carries the file in its address, which Chromium caps at 2 MB: said, not cut short.
+        _file = link.Length <= MaxLink ? link : null;
+        _name = name;
+        _said = $"{bytes.Length:N0} bytes." + (_file is null ? " Too many for this page's download link, which carries the file in its address." : "");
+    }
+}

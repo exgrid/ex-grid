@@ -1,5 +1,6 @@
 @page "/script-pivot"
 @* global::, because this project's namespace nests inside ExGrid (the CS0426 trap in AGENTS.md). *@
+@using System.Buffers.Binary
 @using global::ExGrid.Selection
 @using global::ExGrid.Summarizing
 @using global::ExPivot
@@ -37,6 +38,8 @@
     <button id="script-pivot-reset" @onclick="Reset">Reset the layout</button>
     <button id="script-pivot-revalue" @onclick="Revalue">Revalue the trades by +1%</button>
     <button id="script-pivot-japanese" @onclick="ToggleJapanese">@(_japanese ? "English words" : "Japanese words")</button>
+    <button id="script-pivot-print" @onclick="PrintAsync">Print</button>
+    <button id="script-pivot-picture" @onclick="PaintAsync">Paint a picture</button>
     <label><input id="script-pivot-take-details" type="checkbox" @bind="_takeDetails" /> Take Show Details in .NET</label>
 </div>
 
@@ -45,10 +48,11 @@
     <span id="script-pivot-field-list" role="status">Field List shown: @_showFieldList</span><br />
     <span id="script-pivot-details" role="status">@_details</span><br />
     <span id="script-pivot-selection" role="status">@_selection</span><br />
-    <span id="script-pivot-summary" role="status">@_summary</span>
+    <span id="script-pivot-summary" role="status">@_summary</span><br />
+    <span id="script-pivot-written" role="status">@_written</span>
 </p>
 
-<ExPivot.Components.ExPivot Source="_source"
+<ExPivot.Components.ExPivot @ref="_pivot" Source="_source"
                         @bind-Layout="_layout"
                         @bind-ShowFieldList="_showFieldList"
                         Label="@(_japanese ? PivotWords.Japanese : null)"
@@ -111,6 +115,32 @@
             : "Sum: no text, as the Focus value has no number format",
         _ => $"No summary ({summary.Status})",
     };
+
+    // The whole report printed and painted by the browser's pivot, and what .NET was handed (ADR-0886). `?scale=` is the
+    // picture's scale, the screen's unless given.
+    [SupplyParameterFromQuery(Name = "scale")] public double? ScaleQuery { get; set; }
+    private global::ExPivot.Components.ExPivot? _pivot;
+    private string _written = "Nothing printed or painted";
+
+    private async Task PrintAsync()
+    {
+        await _pivot!.PrintAsync(new PivotHtmlOptions { Title = "P&L <by desk>" });
+        _written = "Printed";
+    }
+
+    private async Task PaintAsync()
+    {
+        try
+        {
+            var png = await _pivot!.PictureAsync(new PivotPictureOptions { Scale = ScaleQuery });
+            // A PNG says its size in its first chunk, big-endian.
+            _written = $"A picture of {BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16))} by {BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20))} pixels, {(png.Length > 32 * 1024 ? "more" : "less")} than 32 KB";
+        }
+        catch (PivotPictureException refused)
+        {
+            _written = refused.Message;
+        }
+    }
 
     // A layout of the page's own making replaces the one on screen.
     private void Reset() => _layout = First;

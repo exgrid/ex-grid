@@ -611,4 +611,41 @@ public class ScriptPivotTests : BunitContext
         pivot.Render(ps => ps.Add(p => p.FieldListPlace, null));
         pivot.WaitForAssertion(() => Assert.False(Parsed(_pivot.Invocations["update"][^1].Arguments[0]).GetProperty("options").TryGetProperty("fieldListPlaced", out _)));
     }
+
+    [Fact] // ADR-0886
+    public async Task ADR0886_a_print_and_a_picture_cross_with_their_options()
+    {
+        _pivot.Setup<string?>("print", _ => true).SetResult(null);
+        _pivot.Setup<string>("picture", _ => true).SetResult("""{"picture":3}""");
+        _pivot.Setup<IJSStreamReference>("takePicture", 3).SetResult(new Png([137, 80, 78, 71]));
+        var cut = Pivot(SalesData.Bundled());
+
+        await cut.InvokeAsync(() => cut.Instance.PrintAsync(new() { Title = "Sales", Paper = PivotPaper.Letter, Orientation = PivotPaperOrientation.Portrait }));
+        var print = Parsed(Assert.Single(_pivot.Invocations["print"]).Arguments[0]);
+        Assert.Equal(("Sales", "letter", "portrait"), (print.GetProperty("title").GetString(), print.GetProperty("paper").GetString(), print.GetProperty("orientation").GetString()));
+
+        Assert.Equal([137, 80, 78, 71], await cut.InvokeAsync(() => cut.Instance.PictureAsync(new() { Scale = 2 })));
+        Assert.Equal(2, Parsed(Assert.Single(_pivot.Invocations["picture"]).Arguments[0]).GetProperty("scale").GetDouble());
+    }
+
+    [Fact] // ADR-0886: neither is handed over cut or empty
+    public async Task ADR0886_a_report_or_a_picture_refused_in_the_browser_is_thrown_by_name()
+    {
+        _pivot.Setup<string?>("print", _ => true).SetResult("""{"refused":"table","message":"Too many Leaves.","kind":"sourceRefused"}""");
+        _pivot.Setup<string>("picture", _ => true).SetResult("""{"refused":"picture","message":"Too tall."}""");
+        var cut = Pivot(SalesData.Bundled());
+
+        var table = await Assert.ThrowsAsync<PivotTableException>(() => cut.InvokeAsync(() => cut.Instance.PrintAsync()));
+        Assert.Equal(("Too many Leaves.", PivotReportRefusalKind.SourceRefused), (table.Message, table.Refusal?.Kind));
+        var picture = await Assert.ThrowsAsync<PivotPictureException>(() => cut.InvokeAsync(() => cut.Instance.PictureAsync()));
+        Assert.Equal("Too tall.", picture.Message);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => cut.InvokeAsync(() => cut.Instance.PictureAsync(new() { Scale = 0 })));
+    }
+
+    private sealed class Png(byte[] bytes) : IJSStreamReference
+    {
+        public long Length => bytes.Length;
+        public ValueTask<Stream> OpenReadStreamAsync(long maxAllowedSize = 512000, CancellationToken cancellationToken = default) => new(new MemoryStream(bytes));
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 }

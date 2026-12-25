@@ -109,6 +109,8 @@ ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.get -> ExPivot.Chrome.PivotB
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.init -> void
 ExPivot.Components.ExPivot.FieldListPlace.get -> ExPivot.Components.PivotFieldListPlace?
 ExPivot.Components.ExPivot.FieldListPlace.set -> void
+ExPivot.Components.ExPivot.PictureAsync(ExPivot.Components.PivotPictureOptions? options = null) -> System.Threading.Tasks.Task<byte[]!>!
+ExPivot.Components.ExPivot.PrintAsync(ExPivot.Engine.PivotHtmlOptions? options = null) -> System.Threading.Tasks.Task!
 ExPivot.Components.ExPivot.Today.get -> System.DateOnly?
 ExPivot.Components.ExPivot.Today.set -> void
 ExPivot.Components.ExPivotFieldList
@@ -118,6 +120,16 @@ ExPivot.Components.ExPivotFieldList.Place.get -> ExPivot.Components.PivotFieldLi
 ExPivot.Components.ExPivotFieldList.Place.set -> void
 ExPivot.Components.PivotFieldListPlace
 ExPivot.Components.PivotFieldListPlace.PivotFieldListPlace() -> void
+ExPivot.Components.PivotPictureException
+ExPivot.Components.PivotPictureException.PivotPictureException(string! message) -> void
+ExPivot.Components.PivotPictureOptions
+ExPivot.Components.PivotPictureOptions.<Clone>$() -> ExPivot.Components.PivotPictureOptions!
+ExPivot.Components.PivotPictureOptions.Equals(ExPivot.Components.PivotPictureOptions? other) -> bool
+ExPivot.Components.PivotPictureOptions.PivotPictureOptions() -> void
+ExPivot.Components.PivotPictureOptions.Scale.get -> double?
+ExPivot.Components.PivotPictureOptions.Scale.init -> void
+ExPivot.Components.PivotPictureOptions.Title.get -> string?
+ExPivot.Components.PivotPictureOptions.Title.init -> void
 override ExPivot.Chrome.PivotBaseChoiceView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotBaseChoiceView.GetHashCode() -> int
 override ExPivot.Chrome.PivotBaseChoiceView.ToString() -> string!
@@ -130,6 +142,9 @@ override ExPivot.Chrome.PivotGroupUnitView.ToString() -> string!
 override ExPivot.Chrome.PivotGroupView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotGroupView.GetHashCode() -> int
 override ExPivot.Chrome.PivotGroupView.ToString() -> string!
+override ExPivot.Components.PivotPictureOptions.Equals(object? obj) -> bool
+override ExPivot.Components.PivotPictureOptions.GetHashCode() -> int
+override ExPivot.Components.PivotPictureOptions.ToString() -> string!
 static ExPivot.Chrome.PivotBaseChoiceView.operator !=(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
 static ExPivot.Chrome.PivotBaseChoiceView.operator ==(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
 static ExPivot.Chrome.PivotEmptyCellsView.operator !=(ExPivot.Chrome.PivotEmptyCellsView? left, ExPivot.Chrome.PivotEmptyCellsView? right) -> bool
@@ -138,3 +153,5 @@ static ExPivot.Chrome.PivotGroupUnitView.operator !=(ExPivot.Chrome.PivotGroupUn
 static ExPivot.Chrome.PivotGroupUnitView.operator ==(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
 static ExPivot.Chrome.PivotGroupView.operator !=(ExPivot.Chrome.PivotGroupView? left, ExPivot.Chrome.PivotGroupView? right) -> bool
 static ExPivot.Chrome.PivotGroupView.operator ==(ExPivot.Chrome.PivotGroupView? left, ExPivot.Chrome.PivotGroupView? right) -> bool
+static ExPivot.Components.PivotPictureOptions.operator !=(ExPivot.Components.PivotPictureOptions? left, ExPivot.Components.PivotPictureOptions? right) -> bool
+static ExPivot.Components.PivotPictureOptions.operator ==(ExPivot.Components.PivotPictureOptions? left, ExPivot.Components.PivotPictureOptions? right) -> bool

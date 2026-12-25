@@ -33,6 +33,21 @@ ExPivot.Engine.PivotBaseItem
 ExPivot.Engine.PivotBaseItem.<Clone>$() -> ExPivot.Engine.PivotBaseItem!
 ExPivot.Engine.PivotBaseItem.Equals(ExPivot.Engine.PivotBaseItem? other) -> bool
 ExPivot.Engine.PivotBaseItem.Item.get -> ExPivot.Engine.PivotItemKey?
+ExPivot.Engine.PivotCsvOptions
+ExPivot.Engine.PivotCsvOptions.<Clone>$() -> ExPivot.Engine.PivotCsvOptions!
+ExPivot.Engine.PivotCsvOptions.Delimiter.get -> char
+ExPivot.Engine.PivotCsvOptions.Delimiter.init -> void
+ExPivot.Engine.PivotCsvOptions.Equals(ExPivot.Engine.PivotCsvOptions? other) -> bool
+ExPivot.Engine.PivotCsvOptions.Filters.get -> bool
+ExPivot.Engine.PivotCsvOptions.Filters.init -> void
+ExPivot.Engine.PivotCsvOptions.PivotCsvOptions() -> void
+ExPivot.Engine.PivotCsvOptions.SanitizeFormulas.get -> bool
+ExPivot.Engine.PivotCsvOptions.SanitizeFormulas.init -> void
+ExPivot.Engine.PivotCsvOptions.Values.get -> ExPivot.Engine.PivotCsvValues
+ExPivot.Engine.PivotCsvOptions.Values.init -> void
+ExPivot.Engine.PivotCsvValues
+ExPivot.Engine.PivotCsvValues.Number = 0 -> ExPivot.Engine.PivotCsvValues
+ExPivot.Engine.PivotCsvValues.Text = 1 -> ExPivot.Engine.PivotCsvValues
 ExPivot.Engine.PivotDateComparison
 ExPivot.Engine.PivotDateComparison.After = 4 -> ExPivot.Engine.PivotDateComparison
 ExPivot.Engine.PivotDateComparison.AfterOrEqual = 5 -> ExPivot.Engine.PivotDateComparison
@@ -121,6 +136,18 @@ ExPivot.Engine.PivotFieldPlacement.Slicer.get -> ExPivot.Engine.PivotSlicer?
 ExPivot.Engine.PivotFieldPlacement.Slicer.init -> void
 ExPivot.Engine.PivotGrouping
 ExPivot.Engine.PivotGrouping.PivotGrouping(ExPivot.Engine.PivotGrouping! original) -> void
+ExPivot.Engine.PivotHtmlOptions
+ExPivot.Engine.PivotHtmlOptions.<Clone>$() -> ExPivot.Engine.PivotHtmlOptions!
+ExPivot.Engine.PivotHtmlOptions.Css.get -> string!
+ExPivot.Engine.PivotHtmlOptions.Css.init -> void
+ExPivot.Engine.PivotHtmlOptions.Equals(ExPivot.Engine.PivotHtmlOptions? other) -> bool
+ExPivot.Engine.PivotHtmlOptions.Orientation.get -> ExPivot.Engine.PivotPaperOrientation
+ExPivot.Engine.PivotHtmlOptions.Orientation.init -> void
+ExPivot.Engine.PivotHtmlOptions.Paper.get -> ExPivot.Engine.PivotPaper?
+ExPivot.Engine.PivotHtmlOptions.Paper.init -> void
+ExPivot.Engine.PivotHtmlOptions.PivotHtmlOptions() -> void
+ExPivot.Engine.PivotHtmlOptions.Title.get -> string?
+ExPivot.Engine.PivotHtmlOptions.Title.init -> void
 ExPivot.Engine.PivotItemPage.PivotItemPage(string! sourceVersion, System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotItemKey!>! items, int total, bool wholeNumbers) -> void
 ExPivot.Engine.PivotItemPage.WholeNumbers.get -> bool
 ExPivot.Engine.PivotItemsQuery.Group.get -> ExPivot.Engine.PivotFieldGroup?
@@ -136,6 +163,14 @@ ExPivot.Engine.PivotLayout.ValuesPosition.get -> int?
 ExPivot.Engine.PivotLayout.ValuesPosition.init -> void
 ExPivot.Engine.PivotOptions.Today.get -> System.DateOnly?
 ExPivot.Engine.PivotOptions.Today.init -> void
+ExPivot.Engine.PivotPaper
+ExPivot.Engine.PivotPaper.A3 = 1 -> ExPivot.Engine.PivotPaper
+ExPivot.Engine.PivotPaper.A4 = 0 -> ExPivot.Engine.PivotPaper
+ExPivot.Engine.PivotPaper.Legal = 3 -> ExPivot.Engine.PivotPaper
+ExPivot.Engine.PivotPaper.Letter = 2 -> ExPivot.Engine.PivotPaper
+ExPivot.Engine.PivotPaperOrientation
+ExPivot.Engine.PivotPaperOrientation.Landscape = 0 -> ExPivot.Engine.PivotPaperOrientation
+ExPivot.Engine.PivotPaperOrientation.Portrait = 1 -> ExPivot.Engine.PivotPaperOrientation
 ExPivot.Engine.PivotParts.ItemTally = 16 -> ExPivot.Engine.PivotParts
 ExPivot.Engine.PivotParts.NumberTally = 32 -> ExPivot.Engine.PivotParts
 ExPivot.Engine.PivotQuery.Groups.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotFieldGroup!>!
@@ -159,6 +194,24 @@ ExPivot.Engine.PivotReportMetadata.WholeNumbers.get -> System.Collections.Generi
 ExPivot.Engine.PivotReportMetadata.WholeNumbers.init -> void
 ExPivot.Engine.PivotReportSettings.Today.get -> System.DateOnly?
 ExPivot.Engine.PivotReportSettings.Today.init -> void
+ExPivot.Engine.PivotReportTable
+ExPivot.Engine.PivotReportTable.CultureName.get -> string!
+ExPivot.Engine.PivotReportTable.Filters.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotTableFilter!>!
+ExPivot.Engine.PivotReportTable.HeaderTiers.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotTableHeader!>!>!
+ExPivot.Engine.PivotReportTable.LabelHeaders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExPivot.Engine.PivotReportTable.Rows.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotTableRow!>!
+ExPivot.Engine.PivotReportTable.SourceVersion.get -> string!
+ExPivot.Engine.PivotReportTable.ToCsv(ExPivot.Engine.PivotCsvOptions? options = null) -> string!
+ExPivot.Engine.PivotReportTable.ToHtml(ExPivot.Engine.PivotHtmlOptions? options = null) -> string!
+ExPivot.Engine.PivotReportTable.ValueHeaders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExPivot.Engine.PivotReportTableOptions
+ExPivot.Engine.PivotReportTableOptions.<Clone>$() -> ExPivot.Engine.PivotReportTableOptions!
+ExPivot.Engine.PivotReportTableOptions.Equals(ExPivot.Engine.PivotReportTableOptions? other) -> bool
+ExPivot.Engine.PivotReportTableOptions.MaxLeaves.get -> int?
+ExPivot.Engine.PivotReportTableOptions.MaxLeaves.init -> void
+ExPivot.Engine.PivotReportTableOptions.PivotReportTableOptions() -> void
+ExPivot.Engine.PivotReportTableOptions.Settings.get -> ExPivot.Engine.PivotReportSettings?
+ExPivot.Engine.PivotReportTableOptions.Settings.init -> void
 ExPivot.Engine.PivotShowValuesAs.DifferenceFrom = 8 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.Index = 14 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.PercentDifferenceFrom = 9 -> ExPivot.Engine.PivotShowValuesAs
@@ -181,6 +234,66 @@ ExPivot.Engine.PivotSourceFeatures.GroupsFields.get -> bool
 ExPivot.Engine.PivotSourceFeatures.PivotSourceFeatures(System.Collections.Generic.IEnumerable<ExPivot.Engine.PivotAggregation>! aggregations, bool canRefresh, bool countsItems, bool answersLevels, bool excludesPaths, bool groupsFields) -> void
 ExPivot.Engine.PivotSourceRefusalKind.FieldNotGroupable = 6 -> ExPivot.Engine.PivotSourceRefusalKind
 ExPivot.Engine.PivotSourceRefusalKind.GroupsNotOffered = 5 -> ExPivot.Engine.PivotSourceRefusalKind
+ExPivot.Engine.PivotTableException
+ExPivot.Engine.PivotTableException.PivotTableException(string! message, ExPivot.Engine.PivotReportRefusal? refusal = null) -> void
+ExPivot.Engine.PivotTableException.Refusal.get -> ExPivot.Engine.PivotReportRefusal?
+ExPivot.Engine.PivotTableFilter
+ExPivot.Engine.PivotTableFilter.<Clone>$() -> ExPivot.Engine.PivotTableFilter!
+ExPivot.Engine.PivotTableFilter.Caption.get -> string!
+ExPivot.Engine.PivotTableFilter.Caption.init -> void
+ExPivot.Engine.PivotTableFilter.Deconstruct(out string! Caption, out string! Shows) -> void
+ExPivot.Engine.PivotTableFilter.Equals(ExPivot.Engine.PivotTableFilter? other) -> bool
+ExPivot.Engine.PivotTableFilter.PivotTableFilter(string! Caption, string! Shows) -> void
+ExPivot.Engine.PivotTableFilter.Shows.get -> string!
+ExPivot.Engine.PivotTableFilter.Shows.init -> void
+ExPivot.Engine.PivotTableHeader
+ExPivot.Engine.PivotTableHeader.<Clone>$() -> ExPivot.Engine.PivotTableHeader!
+ExPivot.Engine.PivotTableHeader.ColumnCount.get -> int
+ExPivot.Engine.PivotTableHeader.ColumnCount.init -> void
+ExPivot.Engine.PivotTableHeader.Deconstruct(out string! Label, out int FirstColumn, out int ColumnCount, out int RowCount) -> void
+ExPivot.Engine.PivotTableHeader.Equals(ExPivot.Engine.PivotTableHeader? other) -> bool
+ExPivot.Engine.PivotTableHeader.FirstColumn.get -> int
+ExPivot.Engine.PivotTableHeader.FirstColumn.init -> void
+ExPivot.Engine.PivotTableHeader.Label.get -> string!
+ExPivot.Engine.PivotTableHeader.Label.init -> void
+ExPivot.Engine.PivotTableHeader.PivotTableHeader(string! Label, int FirstColumn, int ColumnCount, int RowCount) -> void
+ExPivot.Engine.PivotTableHeader.RowCount.get -> int
+ExPivot.Engine.PivotTableHeader.RowCount.init -> void
+ExPivot.Engine.PivotTableLabel
+ExPivot.Engine.PivotTableLabel.<Clone>$() -> ExPivot.Engine.PivotTableLabel!
+ExPivot.Engine.PivotTableLabel.Deconstruct(out string! Text, out int Indent) -> void
+ExPivot.Engine.PivotTableLabel.Equals(ExPivot.Engine.PivotTableLabel? other) -> bool
+ExPivot.Engine.PivotTableLabel.Indent.get -> int
+ExPivot.Engine.PivotTableLabel.Indent.init -> void
+ExPivot.Engine.PivotTableLabel.PivotTableLabel(string! Text, int Indent) -> void
+ExPivot.Engine.PivotTableLabel.Text.get -> string!
+ExPivot.Engine.PivotTableLabel.Text.init -> void
+ExPivot.Engine.PivotTableRow
+ExPivot.Engine.PivotTableRow.<Clone>$() -> ExPivot.Engine.PivotTableRow!
+ExPivot.Engine.PivotTableRow.Deconstruct(out ExPivot.Engine.PivotRowRole Role, out System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotTableLabel!>! Labels, out System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotTableValue!>! Values) -> void
+ExPivot.Engine.PivotTableRow.Equals(ExPivot.Engine.PivotTableRow? other) -> bool
+ExPivot.Engine.PivotTableRow.Labels.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotTableLabel!>!
+ExPivot.Engine.PivotTableRow.Labels.init -> void
+ExPivot.Engine.PivotTableRow.PivotTableRow(ExPivot.Engine.PivotRowRole Role, System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotTableLabel!>! Labels, System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotTableValue!>! Values) -> void
+ExPivot.Engine.PivotTableRow.Role.get -> ExPivot.Engine.PivotRowRole
+ExPivot.Engine.PivotTableRow.Role.init -> void
+ExPivot.Engine.PivotTableRow.Values.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotTableValue!>!
+ExPivot.Engine.PivotTableRow.Values.init -> void
+ExPivot.Engine.PivotTableValue
+ExPivot.Engine.PivotTableValue.<Clone>$() -> ExPivot.Engine.PivotTableValue!
+ExPivot.Engine.PivotTableValue.Deconstruct(out ExPivot.Engine.PivotTableValueKind Kind, out string! Text, out string! Raw) -> void
+ExPivot.Engine.PivotTableValue.Equals(ExPivot.Engine.PivotTableValue? other) -> bool
+ExPivot.Engine.PivotTableValue.Kind.get -> ExPivot.Engine.PivotTableValueKind
+ExPivot.Engine.PivotTableValue.Kind.init -> void
+ExPivot.Engine.PivotTableValue.PivotTableValue(ExPivot.Engine.PivotTableValueKind Kind, string! Text, string! Raw) -> void
+ExPivot.Engine.PivotTableValue.Raw.get -> string!
+ExPivot.Engine.PivotTableValue.Raw.init -> void
+ExPivot.Engine.PivotTableValue.Text.get -> string!
+ExPivot.Engine.PivotTableValue.Text.init -> void
+ExPivot.Engine.PivotTableValueKind
+ExPivot.Engine.PivotTableValueKind.Empty = 2 -> ExPivot.Engine.PivotTableValueKind
+ExPivot.Engine.PivotTableValueKind.Error = 1 -> ExPivot.Engine.PivotTableValueKind
+ExPivot.Engine.PivotTableValueKind.Number = 0 -> ExPivot.Engine.PivotTableValueKind
 ExPivot.Engine.PivotValueField.BaseField.get -> string?
 ExPivot.Engine.PivotValueField.BaseField.init -> void
 ExPivot.Engine.PivotValueField.BaseItem.get -> ExPivot.Engine.PivotBaseItem?
@@ -189,6 +302,9 @@ override abstract ExPivot.Engine.PivotFieldGroup.GetHashCode() -> int
 override ExPivot.Engine.PivotBaseItem.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotBaseItem.GetHashCode() -> int
 override ExPivot.Engine.PivotBaseItem.ToString() -> string!
+override ExPivot.Engine.PivotCsvOptions.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotCsvOptions.GetHashCode() -> int
+override ExPivot.Engine.PivotCsvOptions.ToString() -> string!
 override ExPivot.Engine.PivotDateFilter.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotDateFilter.GetHashCode() -> int
 override ExPivot.Engine.PivotDateFilter.ToString() -> string!
@@ -202,6 +318,9 @@ override ExPivot.Engine.PivotDateGrouping.ToString() -> string!
 override ExPivot.Engine.PivotGrouping.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotGrouping.GetHashCode() -> int
 override ExPivot.Engine.PivotGrouping.ToString() -> string!
+override ExPivot.Engine.PivotHtmlOptions.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotHtmlOptions.GetHashCode() -> int
+override ExPivot.Engine.PivotHtmlOptions.ToString() -> string!
 override ExPivot.Engine.PivotRangeGroup.Equals(ExPivot.Engine.PivotFieldGroup? other) -> bool
 override ExPivot.Engine.PivotRangeGroup.GetHashCode() -> int
 override ExPivot.Engine.PivotRangeGroup.ToString() -> string!
@@ -209,6 +328,24 @@ override ExPivot.Engine.PivotRangeGrouping.<Clone>$() -> ExPivot.Engine.PivotRan
 override ExPivot.Engine.PivotRangeGrouping.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotRangeGrouping.GetHashCode() -> int
 override ExPivot.Engine.PivotRangeGrouping.ToString() -> string!
+override ExPivot.Engine.PivotReportTableOptions.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotReportTableOptions.GetHashCode() -> int
+override ExPivot.Engine.PivotReportTableOptions.ToString() -> string!
+override ExPivot.Engine.PivotTableFilter.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotTableFilter.GetHashCode() -> int
+override ExPivot.Engine.PivotTableFilter.ToString() -> string!
+override ExPivot.Engine.PivotTableHeader.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotTableHeader.GetHashCode() -> int
+override ExPivot.Engine.PivotTableHeader.ToString() -> string!
+override ExPivot.Engine.PivotTableLabel.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotTableLabel.GetHashCode() -> int
+override ExPivot.Engine.PivotTableLabel.ToString() -> string!
+override ExPivot.Engine.PivotTableRow.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotTableRow.GetHashCode() -> int
+override ExPivot.Engine.PivotTableRow.ToString() -> string!
+override ExPivot.Engine.PivotTableValue.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotTableValue.GetHashCode() -> int
+override ExPivot.Engine.PivotTableValue.ToString() -> string!
 override sealed ExPivot.Engine.PivotDateGrouping.Equals(ExPivot.Engine.PivotGrouping? other) -> bool
 override sealed ExPivot.Engine.PivotFieldGroup.Equals(object? obj) -> bool
 override sealed ExPivot.Engine.PivotRangeGrouping.Equals(ExPivot.Engine.PivotGrouping? other) -> bool
@@ -217,6 +354,8 @@ static ExPivot.Engine.PivotBaseItem.Of(ExPivot.Engine.PivotItemKey! item) -> ExP
 static ExPivot.Engine.PivotBaseItem.operator !=(ExPivot.Engine.PivotBaseItem? left, ExPivot.Engine.PivotBaseItem? right) -> bool
 static ExPivot.Engine.PivotBaseItem.operator ==(ExPivot.Engine.PivotBaseItem? left, ExPivot.Engine.PivotBaseItem? right) -> bool
 static ExPivot.Engine.PivotBaseItem.Previous.get -> ExPivot.Engine.PivotBaseItem!
+static ExPivot.Engine.PivotCsvOptions.operator !=(ExPivot.Engine.PivotCsvOptions? left, ExPivot.Engine.PivotCsvOptions? right) -> bool
+static ExPivot.Engine.PivotCsvOptions.operator ==(ExPivot.Engine.PivotCsvOptions? left, ExPivot.Engine.PivotCsvOptions? right) -> bool
 static ExPivot.Engine.PivotDateFilter.operator !=(ExPivot.Engine.PivotDateFilter? left, ExPivot.Engine.PivotDateFilter? right) -> bool
 static ExPivot.Engine.PivotDateFilter.operator ==(ExPivot.Engine.PivotDateFilter? left, ExPivot.Engine.PivotDateFilter? right) -> bool
 static ExPivot.Engine.PivotDateGrouping.operator !=(ExPivot.Engine.PivotDateGrouping? left, ExPivot.Engine.PivotDateGrouping? right) -> bool
@@ -224,6 +363,8 @@ static ExPivot.Engine.PivotDateGrouping.operator ==(ExPivot.Engine.PivotDateGrou
 static ExPivot.Engine.PivotEngine.RowsShown(ExGrid.Data.Snapshot! data, ExPivot.Engine.PivotLayout! layout, ExPivot.Engine.PivotOptions? options = null) -> System.Collections.Generic.IReadOnlyList<int>!
 static ExPivot.Engine.PivotGrouping.operator !=(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
 static ExPivot.Engine.PivotGrouping.operator ==(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
+static ExPivot.Engine.PivotHtmlOptions.operator !=(ExPivot.Engine.PivotHtmlOptions? left, ExPivot.Engine.PivotHtmlOptions? right) -> bool
+static ExPivot.Engine.PivotHtmlOptions.operator ==(ExPivot.Engine.PivotHtmlOptions? left, ExPivot.Engine.PivotHtmlOptions? right) -> bool
 static ExPivot.Engine.PivotItemKey.For(object? value, ExPivot.Engine.PivotFieldGroup? group) -> ExPivot.Engine.PivotItemKey!
 static ExPivot.Engine.PivotLayoutEdits.CarriesSeveralFilters(ExPivot.Engine.PivotLayout! layout) -> bool
 static ExPivot.Engine.PivotLayoutEdits.ClearFilters(ExPivot.Engine.PivotLayout! layout, string! field) -> ExPivot.Engine.PivotLayout!
@@ -237,11 +378,25 @@ static ExPivot.Engine.PivotLayoutEdits.SetShowItemsWithNoData(ExPivot.Engine.Piv
 static ExPivot.Engine.PivotLayoutEdits.SetSlicer(ExPivot.Engine.PivotLayout! layout, string! field, ExPivot.Engine.PivotSlicer? slicer) -> ExPivot.Engine.PivotLayout!
 static ExPivot.Engine.PivotRangeGrouping.operator !=(ExPivot.Engine.PivotRangeGrouping? left, ExPivot.Engine.PivotRangeGrouping? right) -> bool
 static ExPivot.Engine.PivotRangeGrouping.operator ==(ExPivot.Engine.PivotRangeGrouping? left, ExPivot.Engine.PivotRangeGrouping? right) -> bool
+static ExPivot.Engine.PivotReportTable.FilterTextAsync(ExPivot.Engine.PivotReportSource! source, ExPivot.Engine.PivotReportMetadata! metadata, ExPivot.Engine.PivotFieldPlacement! placement, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<string!>
+static ExPivot.Engine.PivotReportTable.ReadAsync(ExPivot.Engine.PivotReportSource! source, ExPivot.Engine.PivotLayout! layout, ExPivot.Engine.PivotReportTableOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExPivot.Engine.PivotReportTable!>
+static ExPivot.Engine.PivotReportTableOptions.operator !=(ExPivot.Engine.PivotReportTableOptions? left, ExPivot.Engine.PivotReportTableOptions? right) -> bool
+static ExPivot.Engine.PivotReportTableOptions.operator ==(ExPivot.Engine.PivotReportTableOptions? left, ExPivot.Engine.PivotReportTableOptions? right) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.IsPercentage(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.TakesBaseField(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.TakesBaseItem(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
 static ExPivot.Engine.PivotSourceRefusal.FieldNotGroupable(string! field, string! message) -> ExPivot.Engine.PivotSourceRefusal!
 static ExPivot.Engine.PivotSourceRefusal.GroupsNotOffered(string! field) -> ExPivot.Engine.PivotSourceRefusal!
+static ExPivot.Engine.PivotTableFilter.operator !=(ExPivot.Engine.PivotTableFilter? left, ExPivot.Engine.PivotTableFilter? right) -> bool
+static ExPivot.Engine.PivotTableFilter.operator ==(ExPivot.Engine.PivotTableFilter? left, ExPivot.Engine.PivotTableFilter? right) -> bool
+static ExPivot.Engine.PivotTableHeader.operator !=(ExPivot.Engine.PivotTableHeader? left, ExPivot.Engine.PivotTableHeader? right) -> bool
+static ExPivot.Engine.PivotTableHeader.operator ==(ExPivot.Engine.PivotTableHeader? left, ExPivot.Engine.PivotTableHeader? right) -> bool
+static ExPivot.Engine.PivotTableLabel.operator !=(ExPivot.Engine.PivotTableLabel? left, ExPivot.Engine.PivotTableLabel? right) -> bool
+static ExPivot.Engine.PivotTableLabel.operator ==(ExPivot.Engine.PivotTableLabel? left, ExPivot.Engine.PivotTableLabel? right) -> bool
+static ExPivot.Engine.PivotTableRow.operator !=(ExPivot.Engine.PivotTableRow? left, ExPivot.Engine.PivotTableRow? right) -> bool
+static ExPivot.Engine.PivotTableRow.operator ==(ExPivot.Engine.PivotTableRow? left, ExPivot.Engine.PivotTableRow? right) -> bool
+static ExPivot.Engine.PivotTableValue.operator !=(ExPivot.Engine.PivotTableValue? left, ExPivot.Engine.PivotTableValue? right) -> bool
+static ExPivot.Engine.PivotTableValue.operator ==(ExPivot.Engine.PivotTableValue? left, ExPivot.Engine.PivotTableValue? right) -> bool
 virtual ExPivot.Engine.PivotGrouping.EqualityContract.get -> System.Type!
 virtual ExPivot.Engine.PivotGrouping.Equals(ExPivot.Engine.PivotGrouping? other) -> bool
 virtual ExPivot.Engine.PivotGrouping.PrintMembers(System.Text.StringBuilder! builder) -> bool

@@ -1,0 +1,94 @@
+@page "/expivot/export"
+@using ExGrid.Docs.Examples.Pivot
+
+<DocsPage Product="ExPivot" Title="Print, PDF, CSV and pictures"
+          Lead="The whole report under the layout on screen, every row and column of it, printed or saved as a PDF, written as CSV, or painted as a picture. A report that cannot be written whole is refused by name, never cut short.">
+
+    <DocsSection Title="Example">
+        <p>
+            Change the report and write it. <em>Print or save as PDF…</em> opens the browser's own dialog, whose
+            destination list holds <em>Save as PDF</em>. The page around the report is not printed.
+        </p>
+        <DocsExample Builtin="typeof(ReportOut)" Mud="typeof(ReportOutMud)" Files="@(["Examples/Pivot/Sales.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="One report, read once">
+        <p>
+            <code>PivotReportTable.ReadAsync(source, layout, options)</code> (<code>pivotReportTable</code> in TypeScript)
+            reads the whole report from a report source as plain data: what each report filter shows, the header's
+            tiers, and every row with its labels and values, a value both as the text shown and as its number in full.
+            It asks once, so everything written from it holds the same figures even while the data is live. It needs no
+            component and is part of <code>ExPivot.Engine</code> (<code>@@ex-grid/pivot-engine</code>), so a server
+            writes the same files with no browser.
+        </p>
+        <ul>
+            <li><b>The settings you hand in</b> are the ones you give the component: the culture, the words, the day a Date Filter counts from and the Order Key policies.</li>
+            <li><b>A collapsed Item stays collapsed</b>, as on screen, and only its totals are written.</li>
+            <li><b>A format of your own</b>, Markdown for a chat or a slide's table, is written from the same table.</li>
+            <li>A report the source refuses is a <code>PivotTableException</code> (<code>PivotTableError</code>) with the source's own words.</li>
+        </ul>
+        <p>
+            ExPivot draws no export button. <b>Offering a file and delivering it are your application's</b>, as they are for
+            <a href="expivot/xlsx">an Excel file</a>.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Print and PDF">
+        <p>
+            <code>PrintAsync</code> on the component prints the report on screen; in React,
+            <code>printPivotReport(table, options)</code> prints a report you read. Both lay it out for paper: a title, the
+            report filters, and a table that repeats its header rows on every page, with page numbers.
+        </p>
+        <ul>
+            <li>
+                <b>Wide reports take more pages, not fewer columns.</b> A browser cuts off a table wider than its paper
+                and says nothing. ExPivot deals the value columns over as many pages as they need, as Excel does, and
+                repeats the row labels on each.
+            </li>
+            <li>
+                <b>Paper</b> is A4, A3, Letter or Legal, landscape unless you ask for portrait; A4 when you name none.
+                <code>Css</code> (<code>css</code>) is added after the document's own, for a letterhead's font or a colour.
+            </li>
+            <li>
+                <b>On a server</b>, <code>table.ToHtml(options)</code> (<code>pivotReportHtml</code>) answers the same
+                document as one HTML text with no script and nothing to load, for the PDF renderer you already use or the
+                body of a mail. Without a paper it is one table of every column.
+            </li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="CSV">
+        <p>
+            <code>table.ToCsv(options)</code> (<code>pivotReportCsv</code>) lays the report out as the Excel file does: the
+            report filters and an empty row, one row per header tier, the headers, the rows.
+        </p>
+        <ul>
+            <li><b>Values are numbers in full</b>, with a decimal point and no grouping, for a program to read. <code>Values = PivotCsvValues.Text</code> (<code>values: 'text'</code>) writes what the report shows.</li>
+            <li><b>Delimiter</b>: a comma, a semicolon or a tab. An Excel whose decimal separator is a comma opens semicolons.</li>
+            <li><b>Filters = false</b> leaves the report filters out, so the headers come first. For a label on every row, set <code>RepeatItemLabels</code> on the layout you hand in.</li>
+            <li><b>SanitizeFormulas</b> puts a <code>'</code> before a label a spreadsheet would read as a formula. It is off unless you ask, because it changes your data: see <a href="security">Security</a>.</li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="A picture">
+        <p>
+            <code>PictureAsync</code> on the component, and <code>pivotReportPicture(table, options)</code> in React, paint
+            the whole report to a PNG, the rows you would have to scroll to included. It takes the colours and the font the
+            report has on the page, a dark theme's too; in React, hand the element around the pivot as <code>look</code>, or
+            leave it out for black on white. <code>Scale</code> sets how many pixels it has to a CSS pixel.
+        </p>
+        <p>
+            A browser paints at most 32,767 pixels a side. A longer report is refused with a
+            <code>PivotPictureException</code> (<code>PivotPictureError</code>) that says its size: print it, or write it to
+            a file.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="API">
+        <ApiTable Type="typeof(global::ExPivot.Engine.PivotReportTable)" />
+        <ApiTable Type="typeof(global::ExPivot.Engine.PivotReportTableOptions)" />
+        <ApiTable Type="typeof(global::ExPivot.Engine.PivotCsvOptions)" />
+        <ApiTable Type="typeof(global::ExPivot.Engine.PivotHtmlOptions)" />
+        <ApiTable Type="typeof(global::ExPivot.Components.PivotPictureOptions)" />
+    </DocsSection>
+</DocsPage>

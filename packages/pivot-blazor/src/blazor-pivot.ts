@@ -7,8 +7,11 @@
 import { builtInLabelIds, type AggregateResult, type GridSelection, type GridSummaryRequest, type GridSummaryResult, type SelectionSummary } from '@ex-grid/core';
 import { decimalText } from '@ex-grid/data';
 import { crossingCalls, HeldMessages, takeMount, WireMetrics, type WireCellMetrics, type WirePresentationDefaults } from '@ex-grid/blazor-shared';
-import { createPivot, type PivotChrome, type PivotChromeStylesheet, type PivotHandle, type PivotShowDetailsEvent, type PivotViewOptions } from '@ex-grid/pivot';
-import { PivotJson, pivotWordIdList, readPivotLayoutJson, writePivotLayoutJson, type PivotLabel, type PivotLayout } from '@ex-grid/pivot-engine';
+import { createPivot, PivotPictureError, pivotReportPicture, printPivotReport, type PivotChrome, type PivotChromeStylesheet, type PivotHandle, type PivotShowDetailsEvent, type PivotViewOptions } from '@ex-grid/pivot';
+import {
+    emptyPivotLayout, LocalPivotReportSource, PivotJson, pivotReportTable, PivotTableError, pivotWordIdList, readPivotLayoutJson, writePivotLayoutJson,
+    type PivotHtmlOptions, type PivotLabel, type PivotLayout, type PivotReportTable,
+} from '@ex-grid/pivot-engine';
 import { DotNetPivotSource, type DotNetHandle, type WireSource } from './dotnet-pivot-source';
 import { RazorPivotSlots, type PivotGrids, type WireRazorSlots } from './razor-pivot-slots';
 
@@ -93,8 +96,46 @@ export interface BlazorPivot {
     take(held: number): Promise<Uint8Array<ArrayBuffer>>;
     /** .NET rendered the contents of the Razor slot `id` for the data numbered `version` in `contents` (ADR-0410). */
     slotRendered(id: number, version: number, contents: HTMLElement | null): void;
+    /** Prints the whole report under the layout on screen (ADR-0886), `json` a `PivotHtmlOptions`: `null` once the browser is
+     * done with its dialog, or a {@link WireNotWritten}. */
+    print(json: string): Promise<string | null>;
+    /** Paints the whole report under the layout on screen, in this pivot's own look, `json` its `title` and `scale`: the
+     * number {@link BlazorPivot.takePicture} takes it by, or a {@link WireNotWritten}. */
+    picture(json: string): Promise<string>;
+    /** The PNG painted as `picture`, as the stream .NET reads it from. Taken once. */
+    takePicture(picture: number): Uint8Array<ArrayBuffer>;
     /** Stops the pivot and empties its element. */
     dispose(): void;
+}
+
+/** Why a report was not printed or painted, as .NET throws it: the report source's refusal, or a picture no canvas holds. */
+export interface WireNotWritten {
+    readonly refused: 'table' | 'picture';
+    readonly message: string;
+    /** The kind of the report source's own refusal, and the field it names. */
+    readonly kind?: string;
+    readonly field?: string;
+}
+
+/** JSON of what `write` answers, or of why the report was not written. */
+async function writtenOrRefused(write: () => Promise<string | null>): Promise<string | null> {
+    try {
+        return await write();
+    } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a refusal is an answer .NET throws by name; anything else is thrown again
+        let refused: WireNotWritten;
+        if (error instanceof PivotTableError) {
+            const { refusal } = error;
+            refused = {
+                refused: 'table', message: error.message, ...(refusal === undefined ? {} : { kind: refusal.kind }),
+                ...(refusal?.field === undefined ? {} : { field: refusal.field }),
+            };
+        } else if (error instanceof PivotPictureError) {
+            refused = { refused: 'picture', message: error.message };
+        } else {
+            throw error;
+        }
+        return JSON.stringify(refused);
+    }
 }
 
 /** The calls that can carry more than a message holds, and that .NET's `Held` makes: `ScriptBridge.Held`. */
@@ -133,7 +174,8 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
     let layoutsSent = init.layoutsSent;
     // The Consumer's words, made into one label, the same function until .NET sends others: the pivot holds words by the
     // function they came from.
-    let label = labelOf(init.words);
+    let wordsHeld = init.words;
+    let label = labelOf(wordsHeld);
     const send = (kind: HeardKind, payload: unknown): Promise<unknown> => bridge.invokeMethodAsync('Heard', kind, payload);
     // Records .NET did not take, as its handler was let go after the browser last heard of it, open as nobody had heard
     // them: the double click is answered as it was taken.
@@ -164,6 +206,23 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
     });
     const pivot: PivotHandle = createPivot(root, optionsOf(wire, source, layout, label));
     made.pivot = pivot;
+    // The whole report as the pivot on screen is asked for it: its source, its layout, its locale and its words. It is asked
+    // of a report source of its own, so the one on screen keeps the Window it holds.
+    const wholeReport = async (): Promise<PivotReportTable> => {
+        const reports = new LocalPivotReportSource(source);
+        try {
+            return await pivotReportTable(reports, layout === undefined ? emptyPivotLayout : layout, {
+                settings: {
+                    locale: wire.locale, ...(wordsHeld === null ? {} : { words: wordsHeld }), ...(wire.today === undefined ? {} : { today: wire.today }),
+                },
+                ...(wire.maxLeaves === undefined ? {} : { maxLeaves: wire.maxLeaves }),
+            });
+        } finally {
+            reports.dispose();
+        }
+    };
+    const pictures = new Map<number, Uint8Array<ArrayBuffer>>();
+    let painted = 0;
     for (const hold of early.splice(0)) if (!hold.gone) hold.release = pivot.holdSettled(hold.element);
     return Object.freeze({
         update: (text: string) => {
@@ -177,6 +236,7 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
             source = nextSource;
             layout = nextLayout;
             label = nextLabel;
+            if (next.words !== undefined) wordsHeld = next.words;
             if (next.layoutsSent !== undefined) layoutsSent = next.layoutsSent;
         },
         changed: (generation: number, text: string) => {
@@ -188,6 +248,29 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
         },
         take: (number: number) => held.take(number),
         slotRendered: (id: number, version: number, contents: HTMLElement | null) => { slots?.rendered(id, version, contents); },
+        print: (text: string) => writtenOrRefused(async () => {
+            await printPivotReport(await wholeReport(), parsed<PivotHtmlOptions>(text));
+            return null;
+        }),
+        picture: async (text: string) => {
+            const answer = await writtenOrRefused(async () => {
+                const { title, scale } = parsed<{ readonly title?: string; readonly scale?: number }>(text);
+                const png = await pivotReportPicture(await wholeReport(), {
+                    look: root, ...(title === undefined ? {} : { title }), ...(scale === undefined ? {} : { scale }),
+                });
+                painted += 1;
+                pictures.set(painted, new Uint8Array(await png.arrayBuffer()));
+                return JSON.stringify({ picture: painted });
+            });
+            if (answer === null) throw new Error('Internal: a picture was painted and not numbered.');
+            return answer;
+        },
+        takePicture: (number: number) => {
+            const png = pictures.get(number);
+            if (png === undefined) throw new Error(`Internal: .NET took the picture ${String(number)}, which the bridge does not hold.`);
+            pictures.delete(number);
+            return png;
+        },
         dispose: () => {
             stopped = true;
             held.clear();
