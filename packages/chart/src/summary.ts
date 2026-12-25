@@ -4,12 +4,12 @@
 import { stackedAt, stacksOf } from './bars';
 import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
-import { upToPlaces } from './invariant-text';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
 import type { ChartScene } from './scene';
+import { writeWithin } from './tick-writing';
 import { toNumber, writePosition, writeValue } from './values';
 import { walkNotes, walkOf } from './walks';
 
@@ -30,7 +30,7 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
         const named = scene.panels.length > 1 && panel.name.length > 0 ? `${panel.name}: ` : '';
         for (const v of [panel.left, panel.right]) {
             if (v !== null) {
-                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${number(v.min)} to ${number(v.max)}.`);
+                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${range(v.min, v.max, v.formatCode)}.`);
             }
         }
         for (const piece of panel.series) {
@@ -62,11 +62,11 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
             : `${s.name}: ${String(seen.length)} points, ${across}`;
         const colour = s.colourBy === undefined ? undefined : valueRange(s.colourBy.values);
         if (s.colourBy !== undefined && colour !== undefined) {
-            said += ` ${s.name}: colour is ${s.colourBy.title}, ${number(colour[0])} to ${number(colour[1])}.`;
+            said += ` ${s.name}: colour is ${s.colourBy.title}, ${range(colour[0], colour[1])}.`;
         }
         const size = s.sizeBy === undefined ? undefined : valueRange(s.sizeBy.values);
         if (s.sizeBy !== undefined && size !== undefined) {
-            said += ` ${s.name}: size is ${s.sizeBy.title}, ${number(size[0])} to ${number(size[1])}.`;
+            said += ` ${s.name}: size is ${s.sizeBy.title}, ${range(size[0], size[1])}.`;
         }
         return said;
     }
@@ -211,4 +211,5 @@ function valued(points: readonly { readonly x: number; readonly y: ChartValue | 
 
 // The first point whose value `before` puts ahead of every other's, as C#'s MinBy and MaxBy take it.
 
-const number = (v: number): string => upToPlaces(v, 4);
+// A scale's two ends, as its ticks are written (ADR-0810).
+const range = (from: number, to: number, code?: string): string => `${writeWithin(from, to - from, code)} to ${writeWithin(to, to - from, code)}`;

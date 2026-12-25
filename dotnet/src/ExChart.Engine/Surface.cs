@@ -263,7 +263,7 @@ public sealed record SurfaceDefinition
         init
         {
             var (code, read, refusal) = ChartCodes.Read(value);
-            if (code is not null) ChartCodes.CheckZ(this, code, read, refusal);
+            if (code is not null) ChartCodes.CheckZ(ZTitle, ZFormat is not null ? "ZFormat" : ZFormatScript is not null ? "script function" : null, code, read, refusal);
             (field, _zCode) = (code, read);
         }
     }

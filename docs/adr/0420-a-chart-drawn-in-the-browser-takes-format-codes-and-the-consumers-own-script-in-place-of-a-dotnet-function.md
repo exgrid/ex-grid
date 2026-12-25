@@ -71,6 +71,9 @@ picture on Server and on WebAssembly, and at the same moment as the data arrives
   code steps no finer than the code tells dates apart (`mmm yy` ticks months, never days that would all read
   alike), found by writing days a day, a month and a year apart with it, and a code that tells none apart,
   one of the time alone, is refused there.
+  *Amended 2026-12-24 by [ADR-0810](./0810-a-scales-ticks-tell-their-step-apart-and-a-vertical-axis-takes-its-series-format-code.md):*
+  the vertical axis is written by the code its series share, and a tick's code gains the decimals its step needs, so no
+  two ticks read alike. The values keep the code as declared.
 - **A code is of one kind, and the axis or the values must be of it**: a date code on a Dates axis, a
   number code on a numbers axis and on a series' values. A Categories axis writes its labels as they are,
   so a code there has nothing to write and is refused.

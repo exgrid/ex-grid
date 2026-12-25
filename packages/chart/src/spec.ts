@@ -10,14 +10,14 @@ import {
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
 import { dateOf, isoDate } from './day-numbers';
-import { ChartDefinition } from './definition';
+import { ChartDefinition, checkAxisCode, checkSeriesCode } from './definition';
 import { roundTrip } from './invariant-text';
 import type {
     AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, IntervalStyle,
     PointColour, PointDetail, PriceBar, SeriesInterval, SeriesKind, StepSide,
 } from './model';
 import { elementAt } from './must';
-import { SurfaceDefinition, type SurfaceNode, type SurfaceTriangle, type SurfaceValue } from './surface';
+import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
 import { ChartRefusedError, toNumber } from './values';
 
 /**
@@ -97,12 +97,15 @@ export class ChartSpecReading {
 export const chartSpecVersion = 1;
 
 const rootKeys = ['version', 'title', 'axis', 'series', 'surface', 'notes'];
-const surfaceKeys = ['data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles'];
+const surfaceKeys = [
+    'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles',
+    'xFormat', 'yFormat', 'zFormat',
+];
 const triangleKeys = ['data', 'a', 'b', 'c'];
-const axisKeys = ['values', 'title', 'scale', 'packed', 'down'];
+const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'stack', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format',
 ];
 const edgeKeys = ['data', 'from', 'to'];
 const colourKeys = ['column', 'scale', 'centre', 'title'];
@@ -217,8 +220,8 @@ export async function readChartSpecThrough(text: string, sources: (handle: strin
     return Object.freeze({ reading, versions });
 }
 
-// The keys a series read from a Chart Source may carry: its line, read from x and y (ADR-0344).
-const sourcedSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'panel', 'axis', 'fromZero', 'step'];
+// The keys a series read from a Chart Source may carry: its line, read from x and y (ADR-0344), and how it is written.
+const sourcedSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'panel', 'axis', 'fromZero', 'step', 'format'];
 // The kinds a thinned line stands for.
 const sourcedKinds = ['level', 'rateOverInterval', 'amountPerPeriod'];
 
@@ -332,6 +335,7 @@ class Reader {
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
         const down = optionalBool(axisElement, 'down', 'axis');
+        const formatCode = optionalString(axisElement, 'format', 'axis');
         const axis: ChartAxisOptions = {
             values,
             title: axisTitle === undefined ? '' : axisTitle,
@@ -339,7 +343,10 @@ class Reader {
             labels: [...this.#labels],
             packed: packed === undefined ? false : packed,
             down: down === undefined ? false : down,
+            ...(formatCode === undefined ? {} : { formatCode }),
         };
+        // A format code is refused at its own path (ADR-0810).
+        defined('axis.format', () => { checkAxisCode(axis); });
         // Each series is checked on its own first, so a refusal names the series it belongs to.
         for (let n = 0; n < series.length; n++) {
             const own = elementAt(series, n);
@@ -347,6 +354,7 @@ class Reader {
             if (duplicate < n) {
                 throw refuse(`series[${String(n)}].id`, `series[${String(n)}].id "${own.id}" is series[${String(duplicate)}]'s too: each series needs an identity of its own.`);
             }
+            defined(`series[${String(n)}].format`, () => { checkSeriesCode(own); });
             defined(`series[${String(n)}]`, () => new ChartDefinition({ axis, series: [own] }));
         }
         return new ChartSpecReading({
@@ -387,12 +395,16 @@ class Reader {
             centre = centreElement.double;
         }
         const method = optionalString(s, 'method', path);
+        const xFormat = optionalString(s, 'xFormat', path);
+        const yFormat = optionalString(s, 'yFormat', path);
+        const zFormat = optionalString(s, 'zFormat', path);
+        defined(`${path}.zFormat`, () => { checkZCode(zFormat, zTitle); });
         const rows = table.rowCount;
         const zs: (ChartValue | null)[] = [];
         for (let r = 0; r < rows; r++) {
             zs.push(valueOf(cell(table, z, r, handle), `${path}.z`, handle, r));
         }
-        const scaled = { zScale, ...(centre === undefined ? {} : { centre }) };
+        const scaled = { zScale, ...(centre === undefined ? {} : { centre }), ...(zFormat === undefined ? {} : { zFormatCode: zFormat }) };
 
         let surface: SurfaceDefinition;
         const trianglesElement = jsonMember(s, 'triangles');
@@ -449,10 +461,18 @@ class Reader {
                     throw refuse(`${path}.${scaleKey}`, `${path}.${scaleKey} "categories": a mesh's nodes are placed by their position, proportionally or logarithmically.`);
                 }
             }
+            // Every distinct position in order, as the mesh's axes hold them: a code that writes two alike is refused (ADR-0420).
+            for (const [formatKey, code, title, positions] of [['xFormat', xFormat, xTitle, nodes.map(n => n.x)], ['yFormat', yFormat, yTitle, nodes.map(n => n.y)]] as const) {
+                if (code !== undefined) {
+                    defined(`${path}.${formatKey}`, () => surfaceWriter(title, [...new Set(positions)].toSorted((a, b) => a - b), code, false));
+                }
+            }
             surface = defined(path, () => SurfaceDefinition.fromTriangles({
                 nodes, triangles, xTitle, yTitle, zTitle,
                 xScale: xScale === undefined ? 'proportional' : xScale,
                 yScale: yScale === undefined ? 'proportional' : yScale,
+                ...(xFormat === undefined ? {} : { xFormatCode: xFormat }),
+                ...(yFormat === undefined ? {} : { yFormatCode: yFormat }),
                 notes, ...scaled,
             }));
         } else {
@@ -497,9 +517,11 @@ class Reader {
                     }
                 }
             }
+            const xWriting = writingOf(xs, xTitle, xFormat, `${path}.xFormat`);
+            const yWriting = writingOf(ys, yTitle, yFormat, `${path}.yFormat`);
             surface = defined(path, () => SurfaceDefinition.grid({
-                x: { title: xTitle, values: xs.values, scale: xScale === undefined ? 'categories' : xScale, ...formatOf(xs.kind) },
-                y: { title: yTitle, values: ys.values, scale: yScale === undefined ? 'categories' : yScale, ...formatOf(ys.kind) },
+                x: { title: xTitle, values: xs.values, scale: xScale === undefined ? 'categories' : xScale, ...xWriting },
+                y: { title: yTitle, values: ys.values, scale: yScale === undefined ? 'categories' : yScale, ...yWriting },
                 z: grid, zTitle,
                 ...(method === undefined ? {} : { method }),
                 ...(interpolated === undefined ? {} : { interpolated: marked }),
@@ -671,6 +693,7 @@ class Reader {
         }
         const axis = jsonMember(s, 'axis') === undefined ? 'left' : choice(s, 'axis', path, sideChoices, 'the vertical axis it reads on');
         const fromZero = optionalBool(s, 'fromZero', path);
+        const formatCode = optionalString(s, 'format', path);
         const step = jsonMember(s, 'step') === undefined ? 'preceding' : choice(s, 'step', path, stepChoices, 'which interval a step\'s point stands for');
         return {
             id, name, kind,
@@ -687,6 +710,7 @@ class Reader {
             axis,
             ...(fromZero === undefined ? {} : { fromZero }),
             step,
+            ...(formatCode === undefined ? {} : { formatCode }),
             ...(answer === undefined ? {} : { thinned: answer.thinned }),
         };
     }
@@ -815,9 +839,15 @@ function gridValues(table: ChartData, column: string, path: string, scalePath: s
     };
 }
 
-// A date axis writes its days as dates; the other kinds as they are.
-function formatOf(kind: PlacedKind | undefined): { readonly format?: (value: SurfaceValue) => string } {
-    return kind === 'dates' ? { format: value => (typeof value === 'number' ? isoDate(dateOf(value)) : value) } : {};
+// How a grid axis writes its values: through the spec's format code, or a date axis its days as dates and the other
+// kinds as they are. A date axis here holds day numbers, so a date code writes them through a function of its own.
+function writingOf(axis: GridValues, title: string, code: string | undefined, path: string): Pick<SurfaceAxisOptions, 'format' | 'formatCode'> {
+    const dates = axis.kind === 'dates';
+    if (code !== undefined) {
+        const write = defined(path, () => surfaceWriter(title, axis.values, code, dates));
+        return dates ? { format: write } : { formatCode: code };
+    }
+    return dates ? { format: value => (typeof value === 'number' ? isoDate(dateOf(value)) : value) } : {};
 }
 
 function writePlaced(value: number | string, kind: PlacedKind | undefined): string {

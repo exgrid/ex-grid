@@ -27,7 +27,7 @@ public static class ChartSummary
         {
             var named = scene.Panels.Count > 1 && panel.Name.Length > 0 ? panel.Name + ": " : "";
             foreach (var v in new[] { panel.Left, panel.Right }.OfType<VerticalAxis>())
-                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {Number(v.Min)} to {Number(v.Max)}.");
+                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {TickWriting.Range(v.Min, v.Max, v.FormatCode)}.");
             foreach (var piece in panel.Series)
                 parts.Add(panel.VolumeOf is null ? Series(byId[piece.Id], axis, scene) : Volume(byId[piece.Id], axis, scene));
             if (panel.VolumeOf is null)
@@ -49,9 +49,9 @@ public static class ChartSummary
             if (s.Edges.Count > 0)
                 said = $"{s.Name}: {s.Points.Count} nodes and {s.Edges.Count} edges, {axis.Write(seen.Min(p => p.X))} to {axis.Write(seen.Max(p => p.X))} across, {s.Write(low.Y!.Value)} to {s.Write(high.Y!.Value)} up.";
             if (s.ColourBy is { } c && PointScales.Range(c.Values) is { } cr)
-                said += $" {s.Name}: colour is {c.Title}, {Number(cr.Lo)} to {Number(cr.Hi)}.";
+                said += $" {s.Name}: colour is {c.Title}, {TickWriting.Range(cr.Lo, cr.Hi)}.";
             if (s.SizeBy is { } z && PointScales.Range(z.Values) is { } zr)
-                said += $" {s.Name}: size is {z.Title}, {Number(zr.Lo)} to {Number(zr.Hi)}.";
+                said += $" {s.Name}: size is {z.Title}, {TickWriting.Range(zr.Lo, zr.Hi)}.";
             return said;
         }
         if (s.Kind == SeriesKind.Change) return Walk(s, axis, scene);
@@ -174,6 +174,4 @@ public static class ChartSummary
         var max = seen.MaxBy(b => b.Volume!.Value.ToDouble());
         return $"{s.Name} volume: maximum {s.Write(max.Volume!.Value)} at {axis.Write(max.X)}.";
     }
-
-    private static string Number(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
 }

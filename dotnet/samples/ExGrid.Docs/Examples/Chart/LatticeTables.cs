@@ -27,11 +27,17 @@ public static class LatticeTables
         "lattice" => Nodes,
         "branches" => Branches,
         "fx-vols" => Vols,
+        "limit" => Limit,
         _ => null,
     };
 
     /// <summary>A third table: an FX volatility grid, a row a tenor and delta.</summary>
     public static readonly IChartData Vols = VolSurface.Table();
+
+    /// <summary>A fourth table: a credit limit's use at each month's end, held as a share of it.</summary>
+    public static readonly IChartData Limit = global::ExChart.Engine.ChartData.Of(
+        ("month", LimitUse.Months.Select(m => m.Date).ToArray()),
+        ("used", LimitUse.Months.Select(m => m.Exposure / m.Limit).ToArray()));
 
     private static IChartData MakeNodes()
     {
@@ -100,6 +106,19 @@ public static class LatticeTables
             "centre": 10.5
           },
           "notes": ["Mid quotes; 25C at 5Y has none."]
+        }
+        """;
+
+    /// <summary>The spec of a limit's use: a share, written in percent by its format, over months written by the axis'.</summary>
+    public const string LimitSpec = """
+        {
+          "version": 1,
+          "title": "Limit used",
+          "axis": { "values": "dates", "title": "Month end", "format": "mmm yyyy" },
+          "series": [
+            { "id": "used", "name": "Limit used", "kind": "level", "data": "limit", "x": "month", "y": "used",
+              "format": "0.0%" }
+          ]
         }
         """;
 

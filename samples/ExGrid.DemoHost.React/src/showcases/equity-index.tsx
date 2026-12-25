@@ -88,7 +88,7 @@ const make = (packed: boolean): ChartDefinition => new ChartDefinition({
     axis: { values: 'dates', title: 'Date', packed },
     series: [
         {
-            id: 'index', name, kind: 'priceRange', format: chartPrice,
+            id: 'index', name, kind: 'priceRange', formatCode: '#,##0.00',
             bars: rows.map(({ bar }) => ({ x: dayNumberOf(bar.date), open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume })),
         },
         average,

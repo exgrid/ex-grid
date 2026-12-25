@@ -1,0 +1,1731 @@
+{
+  "about": "How a scale's ticks are written (ADR-0810): with the decimals the step needs on both axes, the colour bar and the size key; a vertical axis by the format code its panel and side's series share, given the decimals it lacks; and the room its labels take beside the plot.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0810: a vertical axis ticked every 0.00005 writes each tick apart",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0.0002
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "0.00005",
+            "0.0001",
+            "0.00015",
+            "0.0002"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a step of up to four decimals is written as before",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1.5
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "0.5",
+            "1",
+            "1.5"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a vertical axis far from zero and finely ticked is written to its step",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1.000001
+              ],
+              [
+                1,
+                1.000005
+              ]
+            ],
+            "fromZero": false
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "1.000001",
+            "1.000002",
+            "1.000003",
+            "1.000004",
+            "1.000005"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a logarithmic vertical axis writes each decade with the decimals it needs",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1e-06
+              ],
+              [
+                1,
+                0.1
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "yScale": "logarithmic"
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0.000001",
+            "0.00001",
+            "0.0001",
+            "0.001",
+            "0.01",
+            "0.1"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a numbers axis across, ticked every 0.00005, writes each tick apart",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                0.0002,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "xTicks",
+          "map": "2",
+          "has": "0.00005"
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "has": "0.00015"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a logarithmic axis across writes each decade with the decimals it needs",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "scale": "logarithmic"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                1e-06,
+                1
+              ],
+              [
+                0.001,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "xTicks",
+          "map": "2",
+          "has": "0.00001"
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "has": "0.001"
+        },
+        {
+          "at": "xTicks",
+          "map": "2",
+          "lacks": "0"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: an axis ticked at the points' own positions takes the smallest distance between two of them for its step",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                1e-05,
+                1
+              ],
+              [
+                2e-05,
+                2
+              ],
+              [
+                4e-05,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "style": {
+          "placement": "everyPoint"
+        }
+      },
+      "expect": [
+        {
+          "at": "xTicks",
+          "map": "2",
+          "is": [
+            "0.00001",
+            "0.00002",
+            "0.00004"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: the series' format code writes the vertical axis",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0.25
+              ],
+              [
+                1,
+                0.847
+              ]
+            ],
+            "formatCode": "0.0%"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0.0%",
+            "20.0%",
+            "40.0%",
+            "60.0%",
+            "80.0%",
+            "100.0%"
+          ]
+        },
+        {
+          "at": "panels.0.left.formatCode",
+          "is": "0.0%"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a code gains the decimals its axis' step needs, so no two ticks read alike",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0.02
+              ]
+            ],
+            "formatCode": "0%"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0.0%",
+            "0.5%",
+            "1.0%",
+            "1.5%",
+            "2.0%"
+          ]
+        },
+        {
+          "at": "panels.0.left.formatCode",
+          "is": "0%"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a code never loses the decimals it declares",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                4
+              ]
+            ],
+            "formatCode": "0.00"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0.00",
+            "1.00",
+            "2.00",
+            "3.00",
+            "4.00"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a code with an optional place gains optional ones",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0.02
+              ]
+            ],
+            "formatCode": "0.#"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "0.005",
+            "0.01",
+            "0.015",
+            "0.02"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a code that scales by a thousand gains the decimals its scaled step needs",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                2000
+              ]
+            ],
+            "formatCode": "#,##0,\"K\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0.0K",
+            "0.5K",
+            "1.0K",
+            "1.5K",
+            "2.0K"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: so does one whose scaling commas follow its decimals",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1000000
+              ]
+            ],
+            "formatCode": "$0.0,,\"M\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "$0.0M",
+            "$0.2M",
+            "$0.4M",
+            "$0.6M",
+            "$0.8M",
+            "$1.0M"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: each section of a code gains its own decimals",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "formatCode": "#,##0;(#,##0);\"-\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "(1.0)",
+            "(0.5)",
+            "-",
+            "0.5",
+            "1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: an exponent's code gains the decimals its step needs",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                2000000
+              ]
+            ],
+            "formatCode": "0E+00"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0.0E+00",
+            "5.0E+05",
+            "1.0E+06",
+            "1.5E+06",
+            "2.0E+06"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: text a code quotes is not read as a place",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "formatCode": "0\" 0.0 %\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0.0 0.0 %",
+            "0.5 0.0 %",
+            "1.0 0.0 %",
+            "1.5 0.0 %",
+            "2.0 0.0 %"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a code as long as the reader reads, which has no room for a decimal, leaves the axis to plain numbers",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "formatCode": "0\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "0.5",
+            "1",
+            "1.5",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: two series of one code share it",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "formatCode": "0%"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0.5
+              ]
+            ],
+            "formatCode": "0%"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0%",
+            "20%",
+            "40%",
+            "60%",
+            "80%",
+            "100%"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a series that declares no code has no say in its axis'",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0.5
+              ]
+            ],
+            "formatCode": "0%"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0%",
+            "20%",
+            "40%",
+            "60%",
+            "80%",
+            "100%"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: two series of different codes leave their axis to plain numbers",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "formatCode": "0%"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0.5
+              ]
+            ],
+            "formatCode": "0.0\"x\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "0.2",
+            "0.4",
+            "0.6",
+            "0.8",
+            "1"
+          ]
+        },
+        {
+          "at": "panels.0.left.formatCode",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a hidden series' code counts, so its axis reads as it did when it was shown",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "formatCode": "0%"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0.5
+              ]
+            ],
+            "formatCode": "0.0\"x\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "b"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "has": "0.2"
+        },
+        {
+          "at": "panels.0.left.formatCode",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: the left and the right axis are each written by their own series' code",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "formatCode": "0%"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "axis": "right",
+            "formatCode": "0.0\"x\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0%",
+            "20%",
+            "40%",
+            "60%",
+            "80%",
+            "100%"
+          ]
+        },
+        {
+          "at": "panels.0.right.ticks",
+          "map": "2",
+          "is": [
+            "0.0x",
+            "0.2x",
+            "0.4x",
+            "0.6x",
+            "0.8x",
+            "1.0x"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: each panel's axis is written by its own series' code",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "panel": "Share",
+            "formatCode": "0%"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "panel": "Times",
+            "formatCode": "0.0\"x\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.formatCode",
+          "is": "0%"
+        },
+        {
+          "at": "panels.1.left.formatCode",
+          "is": "0.0\"x\""
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a format, written for the values a column holds, does not write the ticks",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "format": {
+              "suffix": " bp"
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "0.2",
+            "0.4",
+            "0.6",
+            "0.8",
+            "1"
+          ]
+        },
+        {
+          "at": "panels.0.left.formatCode",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a price range's code writes its prices' axis, and its volume's stays plain numbers",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P",
+            "kind": "priceRange",
+            "formatCode": "$0.00",
+            "bars": [
+              [
+                {
+                  "date": "2026-10-14"
+                },
+                1,
+                4,
+                0,
+                2,
+                1000
+              ],
+              [
+                {
+                  "date": "2026-10-15"
+                },
+                2,
+                4,
+                1,
+                3,
+                2000
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.formatCode",
+          "is": "$0.00"
+        },
+        {
+          "at": "panels.1.left.formatCode",
+          "is": null
+        },
+        {
+          "at": "panels.1.left.ticks",
+          "map": "2",
+          "has": "2000"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: the room beside the plot grows to the widest label, and is as before where every label fits",
+      "build": {
+        "short": {
+          "definition": {
+            "axis": {
+              "values": "numbers"
+            },
+            "series": [
+              {
+                "id": "a",
+                "name": "A",
+                "kind": "level",
+                "points": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    4
+                  ]
+                ]
+              }
+            ]
+          },
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {}
+          }
+        },
+        "coded": {
+          "definition": {
+            "axis": {
+              "values": "numbers"
+            },
+            "series": [
+              {
+                "id": "a",
+                "name": "A",
+                "kind": "level",
+                "points": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    4
+                  ]
+                ],
+                "formatCode": "0.00"
+              }
+            ]
+          },
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {}
+          }
+        },
+        "long": {
+          "definition": {
+            "axis": {
+              "values": "numbers"
+            },
+            "series": [
+              {
+                "id": "a",
+                "name": "A",
+                "kind": "level",
+                "points": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    12500000
+                  ]
+                ],
+                "formatCode": "#,##0"
+              }
+            ]
+          },
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {}
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "coded.panels.0.plot.x",
+          "sameAs": "short.panels.0.plot.x"
+        },
+        {
+          "at": "long.panels.0.left.ticks",
+          "map": "2",
+          "has": "12,500,000"
+        },
+        {
+          "at": "long.panels.0.plot.x",
+          "above": {
+            "at": "short.panels.0.plot.x"
+          }
+        },
+        {
+          "at": "long.panels.0.plot.width",
+          "below": {
+            "at": "short.panels.0.plot.width"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: the room for a right axis grows with its own labels, and the left's does not",
+      "build": {
+        "short": {
+          "definition": {
+            "axis": {
+              "values": "numbers"
+            },
+            "series": [
+              {
+                "id": "a",
+                "name": "A",
+                "kind": "level",
+                "points": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    4
+                  ]
+                ]
+              },
+              {
+                "id": "b",
+                "name": "B",
+                "kind": "level",
+                "points": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    4
+                  ]
+                ],
+                "axis": "right",
+                "formatCode": "#,##0"
+              }
+            ]
+          },
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {}
+          }
+        },
+        "long": {
+          "definition": {
+            "axis": {
+              "values": "numbers"
+            },
+            "series": [
+              {
+                "id": "a",
+                "name": "A",
+                "kind": "level",
+                "points": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    4
+                  ]
+                ]
+              },
+              {
+                "id": "b",
+                "name": "B",
+                "kind": "level",
+                "points": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    12500000
+                  ]
+                ],
+                "axis": "right",
+                "formatCode": "#,##0"
+              }
+            ]
+          },
+          "scene": {
+            "metrics": {
+              "width": 800,
+              "height": 400
+            },
+            "view": {}
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "long.panels.0.plot.x",
+          "sameAs": "short.panels.0.plot.x"
+        },
+        {
+          "at": "long.panels.0.plot.width",
+          "below": {
+            "at": "short.panels.0.plot.width"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a colour bar over a small range writes each tick apart",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "colourBy": {
+              "title": "Value",
+              "values": [
+                0,
+                0.0002
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "colourKeys.0.ticks",
+          "map": "label",
+          "is": [
+            "0",
+            "0.00005",
+            "0.0001",
+            "0.00015",
+            "0.0002"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: a size's key writes a value under 0.0001 as it is",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Names",
+            "kind": "observation",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "sizeBy": {
+              "title": "Size",
+              "values": [
+                1e-05,
+                4e-05
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "sizeKeys.0.entries",
+          "map": "label",
+          "lacks": "0"
+        },
+        {
+          "at": "sizeKeys.0.entries",
+          "map": "label",
+          "has": "0.00004"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: the summary says a vertical axis' range as the axis writes it",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1.4
+              ]
+            ],
+            "formatCode": "0%"
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "has": "Left axis, 0% to 150%."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0810: the summary says a small range's ends apart",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1e-05
+              ],
+              [
+                1,
+                4e-05
+              ]
+            ],
+            "fromZero": false
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "has": "Left axis, 0.00001 to 0.00004."
+        }
+      ]
+    }
+  ]
+}

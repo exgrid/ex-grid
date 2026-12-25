@@ -1,11 +1,11 @@
 // An Observation's colour and size read from a column (ADR-0320), and the keys beside the plot they are
 // read on.
-import { upToPlaces } from './invariant-text';
 import type { ChartSeries, ChartValue, PointColour } from './model';
 import { invariantText, toNumber } from './values';
 import { nice, steps } from './ticks';
 import type { Box, ChartMetricsResolved } from './metrics';
 import { greatest, least } from './numbers';
+import { digitsOfStep, writeTick, writeWithin } from './tick-writing';
 
 /** A tick of a key: its value, its height in CSS pixels, and its label. */
 export interface KeyTick {
@@ -72,9 +72,6 @@ export const keyGap = (m: ChartMetricsResolved): number => m.padding + maxRadius
 
 const keyed = (s: ChartSeries): boolean => s.colourBy !== undefined || s.sizeBy !== undefined;
 
-/** A number on a key, as an axis writes its ticks. */
-export const keyNumber = (v: number): string => upToPlaces(v, 4);
-
 /** The lowest and highest of a scale's values, or `undefined` when it has none. */
 export function valueRange(values: readonly (ChartValue | null)[]): readonly [lo: number, hi: number] | undefined {
     const present = values.flatMap(v => (v === null ? [] : [toNumber(v)]));
@@ -88,11 +85,12 @@ export function keyColumnWidth(visible: readonly ChartSeries[], m: ChartMetricsR
         return 0;
     }
     const ends = withKeys.flatMap(s => {
-        const colour = s.colourBy === undefined ? [0, 0] : colourRun(s.colourBy);
+        const [from, to] = s.colourBy === undefined ? [0, 0] : colourRun(s.colourBy);
         const size = s.sizeBy === undefined ? undefined : valueRange(s.sizeBy.values);
-        return [colour[0], colour[1], 0, size === undefined ? 0 : size[1]];
+        const largest = size === undefined ? 0 : size[1];
+        return [writeWithin(from, to - from), writeWithin(to, to - from), writeWithin(largest, largest)];
     });
-    const label = greatest(ends.map(v => m.textWidth(keyNumber(v))));
+    const label = greatest(ends.map(m.textWidth));
     const titles = greatest(withKeys.flatMap(s => [s.colourBy?.title, s.sizeBy?.title]).flatMap(t => (t === undefined ? [] : [m.textWidth(t)])));
     return keyGap(m) + Math.max(titles, Math.max(barWidth, 2 * maxRadius(m.lineHeight)) + m.padding / 2 + label) + m.padding;
 }
@@ -145,8 +143,10 @@ export function pointKeys(visible: readonly ChartSeries[], x: number, top: numbe
             if (c.centre !== undefined && !values.includes(c.centre)) {
                 values.push(c.centre);
             }
+            const digits = digitsOfStep(n.step, from, to);
+            const label = (v: number): string => (v === c.centre ? writeWithin(v, to - from) : writeTick(v, digits));
             const ticks = values.toSorted((a, b) => a - b)
-                .map(v => Object.freeze({ value: v, y: box.y + box.height * (to - v) / (to - from), label: keyNumber(v) }));
+                .map(v => Object.freeze({ value: v, y: box.y + box.height * (to - v) / (to - from), label: label(v) }));
             colours.push(Object.freeze({
                 seriesId: s.id, title: c.title, from, to, ticks: Object.freeze(ticks), diverging: c.centre !== undefined, box, bands: bandCount,
             }));
@@ -166,7 +166,7 @@ export function pointKeys(visible: readonly ChartSeries[], x: number, top: numbe
             if (values.length === 0) {
                 values.push(hi);
             }
-            const entries = values.map(v => Object.freeze({ value: v, label: keyNumber(v), radius: Math.max(0.75, rMax * sizeShare(hi, v)) }));
+            const entries = values.map(v => Object.freeze({ value: v, label: writeWithin(v, hi), radius: Math.max(0.75, rMax * sizeShare(hi, v)) }));
             const boxHeight = entries.reduce((sum, e) => sum + Math.max(2 * e.radius, lh) + lh / 4, 0);
             sizes.push(Object.freeze({
                 seriesId: s.id, title: z.title, entries: Object.freeze(entries), box: Object.freeze({ x, y: y + lh, width: 2 * rMax, height: boxHeight }),

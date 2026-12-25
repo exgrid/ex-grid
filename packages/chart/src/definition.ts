@@ -10,7 +10,7 @@ import { elementAt, unreachable } from './must';
 import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { codeResolution } from './ticks';
-import { ChartRefusedError, readCode, toNumber, writePosition, writeValue } from './values';
+import { ChartRefusedError, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
 
 const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change']);
@@ -219,8 +219,8 @@ function edgeWithoutInterval(s: ChartSeries): ChartPoint | undefined {
     return edge.y === null ? undefined : edge;
 }
 
-// Refuses an axis' code it cannot write with, naming it (ADR-0420), as C#'s `ChartCodes.CheckAxis`.
-function checkAxisCode(axis: ChartAxis): void {
+/** Refuses an axis' code it cannot write with, naming it (ADR-0420), as C#'s `ChartCodes.CheckAxis`. */
+export function checkAxisCode(axis: Pick<ChartAxisOptions, 'values' | 'format' | 'formatCode'>): void {
     const code = axis.formatCode;
     if (code === undefined) {
         return;
@@ -238,7 +238,7 @@ function checkAxisCode(axis: ChartAxis): void {
     if (axis.values === 'dates' && !reading.isDate) {
         throw new ChartRefusedError(`The axis' format code "${code}" writes numbers, and the axis places dates.`);
     }
-    if (axis.values === 'dates' && codeResolution(x => writePosition(axis, x)) === undefined) {
+    if (axis.values === 'dates' && codeResolution(x => writeCodePosition(reading, axis.values, x)) === undefined) {
         throw new ChartRefusedError(`The axis' format code "${code}" writes no day, month or year, and the axis places dates.`);
     }
     if (axis.values === 'numbers' && reading.isDate) {
@@ -262,8 +262,8 @@ function checkGroups(axis: ChartAxis): void {
 
 const counted = (count: number, what: string): string => `${String(count)} ${what}${count === 1 ? '' : 's'}`;
 
-// Refuses a series' code it cannot write with, naming the series (ADR-0420), as C#'s `ChartCodes.CheckSeries`.
-function checkSeriesCode(s: ChartSeries): void {
+/** Refuses a series' code it cannot write with, naming the series (ADR-0420), as C#'s `ChartCodes.CheckSeries`. */
+export function checkSeriesCode(s: Pick<ChartSeriesOptions, 'name' | 'format' | 'formatCode'>): void {
     const code = s.formatCode;
     if (code === undefined) {
         return;

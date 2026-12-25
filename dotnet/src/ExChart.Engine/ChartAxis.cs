@@ -96,6 +96,9 @@ public sealed record ChartAxis
     // axis' own labels (ADR-0420).
     internal bool CodeWritesTicks => ReadCode is not null;
 
+    // FormatCode, refused by name where it cannot be read.
+    internal string? CheckedCode => ReadCode is null ? null : FormatCode;
+
     // Whether FormatCode writes dates; null when there is none.
     internal bool? CodeWritesDates => ReadCode?.IsDate;
 
