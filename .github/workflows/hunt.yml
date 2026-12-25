@@ -137,7 +137,9 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      max-parallel: 4
+      # One at a time on a pull request, beside one of the widened run's: nothing waits for this check, and the pull
+      # request's own run of CI waits for the same runners (ADR-0920 section 5).
+      max-parallel: ${{ github.event_name == 'pull_request' && 1 || 4 }}
       matrix:
         hosting: [wasm, server, react]
         project: [chrome, msedge]
@@ -221,7 +223,7 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: ${{ github.event_name == 'pull_request' && 1 || 2 }}
       matrix:
         hosting: [wasm, server, react]
         project: [chrome, msedge]

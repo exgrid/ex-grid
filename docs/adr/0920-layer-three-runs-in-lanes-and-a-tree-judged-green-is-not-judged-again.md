@@ -131,6 +131,10 @@ every day, the weekly run on Sunday at 17:17, the Upstream Watch on Sunday at 19
 What they judge is the same. GitHub has started the hunt six to eight hours after its time since 2026-12-20, so it asks
 at the beginning of those hours.
 
+*(2026-12-25)* On a pull request that changes what the hunt runs through, its check of itself takes two runners where it
+took six. Nothing waits for it, and its six stood in front of the pull request's own run: #877's had 22 jobs waiting for a
+runner while its hunt's check held six.
+
 ### 6. Two branches do not write the same line
 
 **A reservation of numbers is a file of its own** in `docs/agents/numbering/`, as a Change Note is
