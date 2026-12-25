@@ -331,6 +331,32 @@ them:
 | `VDB` | `cost, salvage, life, start_period, end_period, [factor], [no_switch]` |
 | `AMORLINC` | `cost, date_purchased, first_period, salvage, period, rate, [basis]` |
 | `AMORDEGRC` | `cost, date_purchased, first_period, salvage, period, rate, [basis]` |
+| `ACCRINT` | `issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method]` |
+| `ACCRINTM` | `issue, settlement, rate, par, [basis]` |
+| `COUPDAYBS` | `settlement, maturity, frequency, [basis]` |
+| `COUPDAYS` | `settlement, maturity, frequency, [basis]` |
+| `COUPDAYSNC` | `settlement, maturity, frequency, [basis]` |
+| `COUPNCD` | `settlement, maturity, frequency, [basis]` |
+| `COUPNUM` | `settlement, maturity, frequency, [basis]` |
+| `COUPPCD` | `settlement, maturity, frequency, [basis]` |
+| `DISC` | `settlement, maturity, pr, redemption, [basis]` |
+| `DURATION` | `settlement, maturity, coupon, yld, frequency, [basis]` |
+| `INTRATE` | `settlement, maturity, investment, redemption, [basis]` |
+| `MDURATION` | `settlement, maturity, coupon, yld, frequency, [basis]` |
+| `ODDFPRICE` | `settlement, maturity, issue, first_coupon, rate, yld, redemption, frequency, [basis]` |
+| `ODDFYIELD` | `settlement, maturity, issue, first_coupon, rate, pr, redemption, frequency, [basis]` |
+| `ODDLPRICE` | `settlement, maturity, last_interest, rate, yld, redemption, frequency, [basis]` |
+| `ODDLYIELD` | `settlement, maturity, last_interest, rate, pr, redemption, frequency, [basis]` |
+| `PRICE` | `settlement, maturity, rate, yld, redemption, frequency, [basis]` |
+| `PRICEDISC` | `settlement, maturity, discount, redemption, [basis]` |
+| `PRICEMAT` | `settlement, maturity, issue, rate, yld, [basis]` |
+| `RECEIVED` | `settlement, maturity, investment, discount, [basis]` |
+| `TBILLEQ` | `settlement, maturity, discount` |
+| `TBILLPRICE` | `settlement, maturity, discount` |
+| `TBILLYIELD` | `settlement, maturity, pr` |
+| `YIELD` | `settlement, maturity, rate, pr, redemption, frequency, [basis]` |
+| `YIELDDISC` | `settlement, maturity, pr, redemption, [basis]` |
+| `YIELDMAT` | `settlement, maturity, issue, rate, pr, [basis]` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no
@@ -632,7 +658,9 @@ An argument outside these domains gives `#VALUE!` unless another Error Value is 
 `NPV`, `IRR`, `XIRR`, `RATE` and the functions on loans and depreciation give the mathematically exact value, rounded
 once (ADR-0844). Excel's search for a rate stops earlier: its `IRR` differs from about the 13th significant digit, its
 `RATE` from the 12th and its `XIRR` from the 8th. A guess chooses nothing. Cash flows whose signs leave room for more
-than one rate are refused, unless the rate found is proved the only one. The October 3 observation run did not resolve existing Supported functions' other `uncertain` corpus cases.
+than one rate are refused, unless the rate found is proved the only one. The functions of bonds, bills and discounted securities give
+the exact value of Microsoft's formulas, and a bond's are refused where the days on either side of the settlement do not
+make up its coupon's period: nearly always under `basis` 2 and 3. The October 3 observation run did not resolve existing Supported functions' other `uncertain` corpus cases.
 
 ## Operations, and undoing them
 

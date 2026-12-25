@@ -48,6 +48,36 @@ French practice part.
 `DOLLARDE` and `DOLLARFR` read a price by the shortest decimal digits that give its double: 1.02 is one and two
 hundredths, not the binary fraction nearest it, because the digits after the point are the numerator.
 
+### Bonds, bills and discounted securities
+
+26 more functions are the formulas of Microsoft's pages, exact and rounded once: `PRICE`, `YIELD`, `DURATION`,
+`MDURATION`, `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`; `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`,
+`COUPNUM`, `COUPPCD`; `ACCRINT`, `ACCRINTM`, `DISC`, `INTRATE`, `PRICEDISC`, `PRICEMAT`, `RECEIVED`, `YIELDDISC`,
+`YIELDMAT`; `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`.
+
+- **`basis` counts days as `YEARFRAC`'s does**, whose five ways Excel was observed to use (ADR-0047).
+- **Coupons are counted back from the maturity, and a maturity on a month's last day has them all on last days.** The
+  pages do not say so. It is the market's convention, and what the open-source library ExcelFinancialFunctions, which is
+  tested against Excel 2010, found; the cases that ask it are `uncertain`. That library's source was read to see where a
+  page has two readings. No code was taken from it, and it settles nothing the page contradicts.
+- **`YIELD` and `ODDFYIELD` are the rate of the bond's payments**, which change sign once, so there is always one. It is
+  below 0 where the price is more than all that is paid.
+- **A price is given only where the days add up.** The pages speak of the days from the settlement to the next coupon,
+  and their formulas for the last period of the coupon's period less the days gone. Under actual days over a year of 360
+  or 365 (`basis` 2 and 3) the two are rarely equal, and in 30-day months they part at some month ends. There the
+  functions of a bond are refused, and both readings are asked.
+- **Two readings of an odd period's inner coupon dates**, where its own coupon is on a month's last day, are both
+  computed, and the answer is given where they agree.
+
+Refused, and asked: `ACCRINT` with a settlement after the first interest date, or with `calc_method` FALSE and an issue
+before the settlement's own coupon period; `TBILLEQ` past 182 days, where a bond's yield compounds and the page's formula
+does not; `PRICEMAT` and `YIELDMAT` where `basis` 1 gives their three spans years of different lengths; a first coupon
+that is not one of the maturity's; a date below 0, `#VALUE!` on these pages and `#NUM!` in Excel's other functions of
+dates.
+
+`DISC`'s page shows 0.001038 for its example. That is the rate to a maturity ten years before the one it prints; the
+corpus asks the example as printed.
+
 ### Where Excel differs
 
 Measured on the recorded answers: `IRR` parts from the exact rate from about the 13th significant digit, `RATE` from the
@@ -68,5 +98,6 @@ engine's in `ExcelCases/irr.json`, `xirr.json`, `rate.json` and `npv.json`.
 - A cash flow with a clean-up cost at its end (two changes of sign) has no `IRR` here, where Excel shows a figure.
   `MIRR` answers such flows.
 - ADR-0047's and ADR-0202's items on these four functions are superseded, and ticket 13 is closed.
-- Microsoft's examples and the open cases are in `ExcelCases/loans.json` and `depreciation.json`, and are read against
+- Microsoft's examples and the open cases are in `ExcelCases/loans.json`, `depreciation.json`, `coupons.json`,
+  `bonds.json` and `securities.json`, and are read against
   Excel before the next release candidate (ADR-0208).

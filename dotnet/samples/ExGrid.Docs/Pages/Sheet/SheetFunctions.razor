@@ -97,6 +97,13 @@
             or none, and <code>IRR</code> is refused with <code>#VALUE!</code> where Excel would show one figure or none.
             <a href="exsheet/formulas">Formulas</a> says how far Excel's own search is off.
         </DocsExample>
+        <DocsExample Title="Bonds and bills" Builtin="typeof(Bonds)" Mud="typeof(BondsMud)" Files="@(["Examples/Sheet/BondDesk.cs"])">
+            Change a price, a coupon or a date. <code>YIELD</code> is the exact yield at the price typed, and
+            <code>PRICE</code> says what a yield one percentage point higher does to it. Bond B matures on the last day of June, so its
+            coupons fall on the last days of June and December. Type 2 as a <code>basis</code>: the yield is refused with
+            <code>#VALUE!</code>, because Microsoft's page counts the days of such a coupon period in two ways, and the
+            coupon dates still answer.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Functions of your own">

@@ -322,6 +322,15 @@
                 <code>AMORDEGRC</code>.
             </li>
             <li>
+                <b>Bonds and bills</b> (<code>PRICE</code>, <code>YIELD</code>, <code>COUPNUM</code>,
+                <code>ACCRINT</code>, <code>TBILLYIELD</code> and the rest) give the exact value of Microsoft's
+                formula, with <code>basis</code> counting days as <code>YEARFRAC</code> does. A bond that matures on a
+                month's last day pays its coupons on last days. A price, a yield or a duration is <code>#VALUE!</code>
+                until Excel has been asked where the days before the settlement and those after it do not make up the
+                coupon's period: nearly always under <code>basis</code> 2 and 3, and at some month ends under 0 and 4.
+                So are <code>ACCRINT</code> past the first interest date and <code>TBILLEQ</code> past 182 days.
+            </li>
+            <li>
                 <b><code>TEXT</code></b> reads its code in the invariant spelling and shows what a cell in that format
                 would show, under the Sheet's culture. <code>General</code>, and <code>@@</code> alone, fit a number to 11
                 characters, as a wide column's General does, and a minus sign is not one of them:

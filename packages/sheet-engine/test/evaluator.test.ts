@@ -53,6 +53,6 @@ describe('evaluator', () => {
     });
 
     it('declares the functions the C# engine declares', () => {
-        expect(allFunctions()).toHaveLength(416);
+        expect(allFunctions()).toHaveLength(442);
     });
 });
