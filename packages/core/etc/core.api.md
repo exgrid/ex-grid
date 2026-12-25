@@ -138,12 +138,24 @@ export interface CellIcon {
 }
 
 // @public
+export type CellIconDrawing = 'greenUpArrow' | 'yellowSideArrow' | 'redDownArrow' | 'yellowUpInclineArrow' | 'yellowDownInclineArrow' | 'greyUpArrow' | 'greySideArrow' | 'greyDownArrow' | 'greyUpInclineArrow' | 'greyDownInclineArrow' | 'greenUpTriangle' | 'yellowDash' | 'redDownTriangle' | 'greenCircle' | 'yellowCircle' | 'redCircle' | 'pinkCircle' | 'greyCircle' | 'blackCircle' | 'greenTrafficLight' | 'yellowTrafficLight' | 'redTrafficLight' | 'yellowTriangle' | 'redDiamond' | 'greenCheckSymbol' | 'yellowExclamationSymbol' | 'redCrossSymbol' | 'greenCheck' | 'yellowExclamation' | 'redCross' | 'greenFlag' | 'yellowFlag' | 'redFlag' | 'goldStar' | 'halfGoldStar' | 'silverStar' | 'noQuarters' | 'oneQuarter' | 'twoQuarters' | 'threeQuarters' | 'noBars' | 'oneBar' | 'twoBars' | 'threeBars' | 'fourBars' | 'noBoxes' | 'oneBox' | 'twoBoxes' | 'threeBoxes' | 'fourBoxes';
+
+// @public
+export const cellIconDrawings: Readonly<Record<CellIconDrawing, readonly CellIconPath[]>>;
+
+// @public
 export interface CellIconPath {
     readonly d: string;
     readonly fill?: number;
     readonly stroke?: number;
     readonly strokeWidth?: number;
 }
+
+// @public
+export type CellIconSetName = '3Arrows' | '3ArrowsGray' | '3Flags' | '3TrafficLights1' | '3TrafficLights2' | '3Signs' | '3Symbols' | '3Symbols2' | '4Arrows' | '4ArrowsGray' | '4RedToBlack' | '4Rating' | '4TrafficLights' | '5Arrows' | '5ArrowsGray' | '5Rating' | '5Quarters' | '3Stars' | '3Triangles' | '5Boxes';
+
+// @public
+export const cellIconSets: Readonly<Record<CellIconSetName, readonly CellIconDrawing[]>>;
 
 // @public
 export interface CellMark {

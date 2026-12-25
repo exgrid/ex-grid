@@ -329,6 +329,16 @@ public sealed record PivotValueField
     /// <c>1.23457E+11</c>) — or <c>0.00%</c> for a percentage.</summary>
     public string? NumberFormat { get; init; }
 
+    /// <summary>The looks its figures take by what they are, the first rule first: where several hold on a
+    /// cell, each part of the look comes from the first that sets it (ADR-0913).</summary>
+    public IReadOnlyList<PivotConditionalFormat> ConditionalFormats
+    {
+        get => _conditionalFormats;
+        init => _conditionalFormats = value ?? throw new ArgumentNullException(nameof(ConditionalFormats));
+    }
+
+    private readonly IReadOnlyList<PivotConditionalFormat> _conditionalFormats = [];
+
     // The Base Field it is calculated in, or null where its Show Values As takes none: one named beside such a
     // calculation says nothing, and stands for when another is chosen (ADR-0780).
     internal string? TakenBaseField => ShowValuesAs.TakesBaseField() ? BaseField : null;

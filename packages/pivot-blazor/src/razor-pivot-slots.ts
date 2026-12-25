@@ -8,7 +8,7 @@ import { drawnVersionAttribute, gridRazorSlotKinds, isGridRazorSlotName, RazorSl
 import type { GridChrome, GridHandle } from '@ex-grid/core';
 import type {
     PivotChoice, PivotChrome, PivotFieldSettingsSlotContext, PivotFieldSettingsView, PivotItemFilterSlotContext, PivotItemFilterView, PivotLabelFilterSlotContext,
-    PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupView, PivotLabelFilterView, PivotMenuSlotContext, PivotValueFilterSlotContext, PivotValueFilterView,
+    PivotConditionalFormatsSlotContext, PivotConditionalFormatsView, PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupView, PivotLabelFilterView, PivotMenuSlotContext, PivotValueFilterSlotContext, PivotValueFilterView,
     PivotMenuView, PivotPanelSlotContext, PivotPartRef, PivotReportFiltersSlotContext, PivotReportFiltersView, PivotStaleReportSlotContext,
     PivotStaleReportView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
     PivotDetailsDialogSlotContext, PivotDetailsDialogView, PivotDetailsTabsSlotContext, PivotDetailsTabsView, PivotFieldListEntryView,
@@ -61,7 +61,7 @@ export const pivotSlotAttributes = Object.freeze({
 });
 
 /** The pivot's slots a Razor Chrome fills, as the pivot names them. */
-export type PivotRazorSlotName = 'menu' | 'toolbar' | 'staleReport' | 'reportFilters' | 'fieldSettings' | 'valueFieldSettings' | 'labelFilter' | 'valueFilter' | 'group' | 'emptyCells' | 'saveReport'
+export type PivotRazorSlotName = 'menu' | 'toolbar' | 'staleReport' | 'reportFilters' | 'fieldSettings' | 'valueFieldSettings' | 'labelFilter' | 'valueFilter' | 'group' | 'emptyCells' | 'conditionalFormats' | 'saveReport'
     | 'itemFilter' | 'fieldList' | 'detailsTabs' | 'detailsDialog';
 
 /** A menu's kind: its commands as data, each control taking its command's role and running the command drawn under its
@@ -374,6 +374,66 @@ const saveReportKind: RazorSlotKind<PivotSaveReportSlotContext, PivotSaveReportV
     }),
 };
 
+/** The texts of a view's number boxes and colours, by control; a colour as the browser's input holds one. */
+function formatTexts(view: PivotConditionalFormatsView): PanelOpens {
+    return Object.fromEntries(view.rows.flatMap(row => row.controls).flatMap(control => (control.kind === 'number' ? [[control.id, control.value]]
+        : control.kind === 'colour' ? [[control.id, control.value.toLowerCase()]] : [])));
+}
+
+function formatChecks(view: PivotConditionalFormatsView): readonly string[] {
+    return view.rows.flatMap(row => row.controls).filter(control => control.kind === 'check').map(control => control.id);
+}
+
+/** Conditional Formatting…'s kind (ADR-0913): the rules and the selected one's controls as data, each control by its id; the
+ * rules and the list's buttons pressed, the numbers typed, and the choices, colours and checkboxes set in the browser. A control
+ * keeps the text it was first drawn with, as a panel's field does. */
+const conditionalFormatsKind: RazorSlotKind<PivotConditionalFormatsSlotContext, PivotConditionalFormatsView, PanelOpens> = {
+    takesKeyboard: true,
+    data: (panel, before) => {
+        const view = panel.view();
+        const opens = { ...formatTexts(view), ...before };
+        const checks = formatChecks(view);
+        return {
+            json: JSON.stringify({
+                title: view.title, rulesLabel: view.rulesLabel, rules: view.rules, none: view.none, commands: view.commands,
+                rows: view.rows.map(row => ({
+                    id: row.id, label: row.label, controls: row.controls.map(control => ({
+                        id: control.id, label: control.label, kind: control.kind,
+                        value: control.kind === 'check' ? null : control.kind === 'choice' ? control.value : opens[control.id],
+                        choices: control.kind === 'choice' ? control.choices : [],
+                        item: control.kind === 'check' ? checks.indexOf(control.id) : null,
+                        checked: control.kind === 'check' && control.value,
+                    })),
+                })),
+                refusal: view.refusal === undefined ? null : view.refusal,
+                words: wordsOf(panel, { label: 'conditional-formats', ok: 'ok', cancel: 'cancel' }),
+            }),
+            drawn: view,
+            memo: opens,
+        };
+    },
+    subscribe: (panel, again) => panel.subscribe(again),
+    wire: (contents, panel, answered, drawn, later) => {
+        const view = drawn();
+        const checks = formatChecks(view);
+        return wirePanel(contents, panel, answered, later, {
+            presses: {
+                ...Object.fromEntries(view.commands.map(command => [command.id, () => { panel.press(command.id); }])),
+                ...Object.fromEntries(view.rules.map(rule => [rule.key, () => { panel.select(rule.key); }])),
+            },
+            text: panel.set,
+            choice: panel.set,
+            item: (index, ticked) => {
+                const id = checks[index];
+                if (id === undefined) throw new RangeError(`Conditional Formatting… has no checkbox ${index}.`);
+                panel.set(id, ticked);
+            },
+            // A box on screen until .NET's next draw may be one the rule no longer has: it keeps what it was drawn with.
+            texts: () => ({ ...formatTexts(view), ...formatTexts(panel.view()) }),
+        });
+    },
+};
+
 /** Filter…' kind: the Items as data, the search typed and each Item ticked in the browser, against the Items the
  * contents were drawn with. */
 const itemFilterKind: RazorSlotKind<PivotItemFilterSlotContext, PivotItemFilterView, PanelOpens> = {
@@ -498,7 +558,7 @@ const detailsDialogKind: RazorSlotKind<PivotDetailsDialogSlotContext, PivotDetai
 // Every pivot slot a Razor Chrome fills has its kind: a name added to PivotRazorSlotName without one does not compile.
 const pivotKindsByName = {
     menu: menuKind, toolbar: toolbarKind, staleReport: staleReportKind, reportFilters: reportFiltersKind,
-    fieldSettings: fieldSettingsKind, valueFieldSettings: valueFieldSettingsKind, labelFilter: labelFilterKind, valueFilter: valueFilterKind, group: groupKind, emptyCells: emptyCellsKind, saveReport: saveReportKind,
+    fieldSettings: fieldSettingsKind, valueFieldSettings: valueFieldSettingsKind, labelFilter: labelFilterKind, valueFilter: valueFilterKind, group: groupKind, emptyCells: emptyCellsKind, conditionalFormats: conditionalFormatsKind, saveReport: saveReportKind,
     itemFilter: itemFilterKind, fieldList: fieldListKind, detailsTabs: detailsTabsKind, detailsDialog: detailsDialogKind,
 } satisfies Record<PivotRazorSlotName, HostedSlotKind>;
 
@@ -932,6 +992,8 @@ function indexOf(value: string, count: number, what: string): number {
 
 /** What a panel's controls do: each is the panel's own, and a panel without one refuses a control marked for it. */
 interface PanelHandlers {
+    /** Its buttons beside OK and Cancel, by name. */
+    readonly presses?: Readonly<Record<string, () => void>>;
     /** A text field named `name` typed in. */
     readonly text?: (name: string, value: string) => void;
     /** A choice named `name` made, `value` its radio button's or select's value. */
@@ -989,7 +1051,7 @@ function wirePanel(contents: HTMLElement, panel: PivotPanelSlotContext, answered
     };
     contents.addEventListener('input', input);
     contents.addEventListener('change', change);
-    const unpress = wireStanding(contents, later, { ok: panel.apply, cancel: panel.cancel }, name => {
+    const unpress = wireStanding(contents, later, { ...handlers.presses, ok: panel.apply, cancel: panel.cancel }, name => {
         throw new RangeError(`A panel's control is marked ${pivotSlotAttributes.control}="${name}": a panel hands in no control by name.`);
     });
     const texts = handlers.texts;

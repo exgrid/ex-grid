@@ -16,7 +16,7 @@ import {
     CellTextMetrics, GridMetrics, GridPresentationDefaults, gridCellMetrics, gridTextGeometry, onGridFontLoaded, type FontProblem, type GridFont, type GridColumnWidthChange, type GridDensity, type GridHandle, type GridOptions,
     type GridSelection, type GridTextGeometry, type GridTextOptions,
     type CellPosition, type GridCommand, type GridContextMenuContext,
-    type FetchingGridSource, type GridRefusal, type ViewportSize, type GridCopyAnswer, type GridCopyRequest, type HeaderGroupToggle, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace,
+    type CellAppearance, type FetchingGridSource, type GridColumn, type GridRefusal, type ViewportSize, type GridCopyAnswer, type GridCopyRequest, type HeaderGroupToggle, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace,
     type SelectionSummary, type SummaryFigure,
     assembleCopy, builtInCommandLabel, defaultChangeHighlightMs, defaultSummaryFigures, reloadNoticeLabelIds, summaryFigureOrder, systemClock,
 } from '@ex-grid/core';
@@ -49,6 +49,8 @@ import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { defined, elementAt, unreachable } from './must';
 import { groupExtent } from './group-extent';
 import { groupPanel } from './group-panel';
+import { conditionalFormatsPanel } from './conditional-formats-panel';
+import { reportFormats, type IconWords, type ReportFormats } from './conditional-paint';
 import { fieldSettingsPanel, labelFilterPanel, valueFieldSettingsPanel, valueFilterPanel, type PivotPanel } from './panels';
 import { boxAway, checkedName, keyboardIsThePivots, PartElements, pivotContains, swap, type PartRefs } from './parts';
 import { cellItems, ReportColumns, reportMatch, reportRowKind, reportRows, ReportToggles, type PivotCellItems, type ReportColumnSet } from './report-grid';
@@ -60,6 +62,19 @@ import { checkedSavedReports, saveReportPanel, type PivotDeleteReportEvent, type
 import { valuesPlaceOn } from './values-place';
 import { layoutChoiceId, PivotScreenWords } from './words';
 import { isImeKey } from './ime-key';
+
+// A cell no Conditional Format is over, and a report without one.
+const noLook: CellAppearance = Object.freeze({});
+const noPaint = Object.freeze({});
+
+/** What the Conditional Formats of one report paint, in one pivot's words. */
+interface FormatsDrawn {
+    readonly metadata: PivotReportMetadata;
+    readonly words: PivotScreenWords;
+    readonly says: IconWords;
+    readonly formats: ReportFormats | undefined;
+    readonly paint: Pick<GridOptions<PivotDisplayRow>, 'cellAppearance' | 'paintedText'>;
+}
 
 /** A Pivot Layout the user made and the report now shows. */
 export interface PivotLayoutChangedEvent {
@@ -616,6 +631,7 @@ export class PivotView {
     // is stale: the sentence, and Retry (ADR-0067).
     readonly #staleRegion: HTMLElement;
     readonly #staleNotice: HTMLElement;
+    readonly #unjudged: HTMLElement;
     readonly #staleMessage: HTMLElement;
     readonly #retryButton: HTMLButtonElement;
     readonly #fieldListToggle: HTMLButtonElement;
@@ -730,6 +746,8 @@ export class PivotView {
         return index === undefined ? undefined : this.#changeTimes.changedAt(row, index);
     };
     #valueColumnIndexes = new Map<string, number>();
+    // What the Conditional Formats of the report last drawn paint, for that report and those words.
+    #formats: FormatsDrawn | undefined;
     // Whether what left the report stale was a question that refreshed the Pivot Source, which Retry then asks again
     // rather than the report alone: asking a source that did not refresh would show its old data as the newest.
     #staleRetryRefreshes = false;
@@ -883,6 +901,7 @@ export class PivotView {
         this.#staleRegion = div('ex-pivot-stale');
         this.#staleRegion.setAttribute('role', 'status');
         this.#staleNotice = div('ex-pivot-stale-notice');
+        this.#unjudged = div('ex-pivot-unjudged ex-pivot-note');
         this.#staleMessage = document.createElement('span');
         this.#staleMessage.className = 'ex-pivot-stale-message';
         this.#retryButton = document.createElement('button');
@@ -1909,6 +1928,7 @@ export class PivotView {
             commandLabel: this.#commandLabel,
             ...(this.#options.ariaLabel === undefined ? {} : { ariaLabel: this.#options.ariaLabel }),
             cellChangedAt: this.#cellChangedAt,
+            ...this.#formatsOf(answer.metadata, this.#words).paint,
             changeHighlightDuration: this.#changeHighlightMs,
             showSelectionSummary: this.#options.showSelectionSummary !== false,
             summaryFigures: this.#summaryFigures,
@@ -1940,6 +1960,29 @@ export class PivotView {
     #columnLabels(layout: PivotLayout): string {
         if (layout.form === 'compact') return this.#words.word('column-labels');
         return layout.columns.map(({ field }) => this.#captionOf(layout, field)).join(', ');
+    }
+
+    // What the Value Fields' Conditional Formats paint (ADR-0913): the same functions while the report and the words are the
+    // same, whose identity reaches the grid, and none for a layout without a rule.
+    #formatsOf(metadata: PivotReportMetadata, words: PivotScreenWords): FormatsDrawn {
+        if (this.#formats?.metadata !== metadata || this.#formats.words !== words) {
+            const says: IconWords = this.#formats?.words === words ? this.#formats.says : (step, count) => words.fill('rule-icon-step', String(step), String(count));
+            const formats = reportFormats(metadata, says);
+            // A column that is none of the report's values, a label's, has no look.
+            const indexes = new Map(metadata.valueColumns.map((column, index) => [column.name, index]));
+            const at = <T>(column: string, none: T, value: (index: number) => T): T => {
+                const index = indexes.get(column);
+                return index === undefined ? none : value(index);
+            };
+            this.#formats = {
+                metadata, words, says, formats,
+                paint: formats === undefined ? noPaint : Object.freeze({
+                    cellAppearance: (row: PivotDisplayRow, column: GridColumn<PivotDisplayRow>) => at(column.name, noLook, index => formats.look(row, index)),
+                    paintedText: (row: PivotDisplayRow, column: GridColumn<PivotDisplayRow>) => at(column.name, undefined, index => (formats.hidesText(row, index) ? '' : undefined)),
+                }),
+            };
+        }
+        return this.#formats;
     }
 
     #headerButtonsOf(metadata: PivotReportMetadata): (place: GridHeaderPlace) => GridHeaderButton | undefined {
@@ -2218,7 +2261,7 @@ export class PivotView {
         }, {
             edit: (edit, toggled) => { this.#reportEdit(edit, toggled === undefined ? undefined : this.#toggledItemOf(context.row, toggled)); },
             showDetails: valueColumn => { this.#showDetails(answer, question, context.row, valueColumn); },
-            valueFieldSettings: (valueField, holds) => { this.#openFromReport(valueField, holds); },
+            valueFieldPanel: (panel, valueField, holds) => { this.#openFromReport(panel, valueField, holds); },
             group: field => { this.#groupFromReport(field); },
             setFieldListShown: shown => { this.#setFieldListShown(shown); },
         });
@@ -2262,14 +2305,14 @@ export class PivotView {
         this.#root.prepend(...this.#notices);
     }
 
-    // Value Field Settings… from the report opens in the pane, under the Value Field's entry, showing the Field List.
+    // Value Field Settings… or Conditional Formatting… from the report opens in the pane, under the Value Field's entry, showing the Field List.
     // Opened only while the pane holds the Value Field the cell showed there.
-    #openFromReport(valueField: number, holds: (pane: PivotLayout) => boolean): void {
+    #openFromReport(panel: 'value-field-settings' | 'conditional-formats', valueField: number, holds: (pane: PivotLayout) => boolean): void {
         const pane = this.#paneLayout;
         const value = pane.values[valueField];
         if (value === undefined || !holds(pane)) return;
         this.#setFieldListShown(true);
-        this.#openPanelAt({ entry: { area: 'values', index: valueField }, field: value.field, against: pane }, 'value-field-settings');
+        this.#openPanelAt({ entry: { area: 'values', index: valueField }, field: value.field, against: pane }, panel);
     }
 
     // Group… from the report opens in the pane too, under the entry of the row field the label is of (ADR-0783).
@@ -2778,6 +2821,11 @@ export class PivotView {
                     valueCaptions: captions,
                     words,
                 }, handlers, this.#chrome?.fieldSettings);
+                break;
+            case 'conditional-formats':
+                popup = conditionalFormatsPanel(document, {
+                    layout: against, index: entry.index, caption: elementAt(captions, entry.index), fields, locale: this.#locale, words,
+                }, handlers, this.#chrome?.conditionalFormats);
                 break;
             case 'value-field-settings':
                 // Opened again on a Base Field whose Items could not be listed, it asks for them again.
@@ -3295,6 +3343,20 @@ export class PivotView {
         if (!view.retry.enabled) handOn();
     }
 
+    // Said while the report on screen has a Conditional Format its source could not judge (ADR-0913): rows were asked for a part at a
+    // time, and a scale over the ones here would change its colours as the user scrolls.
+    #drawUnjudged(words: PivotScreenWords): void {
+        const metadata = this.#shown.answer?.metadata;
+        const unjudged = metadata === undefined ? 0 : this.#formatsOf(metadata, words).formats?.unjudged;
+        if (unjudged === undefined || unjudged === 0) {
+            this.#unjudged.remove();
+            return;
+        }
+        const said = words.word('rules-not-judged');
+        if (this.#unjudged.textContent !== said) this.#unjudged.textContent = said;
+        if (this.#unjudged.parentNode !== this.#staleRegion) this.#staleRegion.append(this.#unjudged);
+    }
+
     #draw(): void {
         if (this.#destroyed) return;
         this.#holdWhileLoading();
@@ -3318,6 +3380,7 @@ export class PivotView {
         if (this.#loading() && !this.#root.contains(this.#fieldListBox)) this.#fieldListBox.setAttribute('aria-busy', 'true');
         else this.#fieldListBox.removeAttribute('aria-busy');
         this.#drawStale(words);
+        this.#drawUnjudged(words);
         writeStyle(this.#sheet, stretch ? 'display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0' : '');
         const answered = this.#reportDrawn;
         // The report or the box that says why there is none, and over the report, while a placed field is

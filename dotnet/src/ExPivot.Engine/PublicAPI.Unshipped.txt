@@ -1,6 +1,133 @@
 #nullable enable
+ExPivot.Engine.PivotAverageRule
+ExPivot.Engine.PivotAverageRule.Below.get -> bool
+ExPivot.Engine.PivotAverageRule.Look.get -> ExPivot.Engine.PivotConditionalLook!
+ExPivot.Engine.PivotAverageRule.OrEqual.get -> bool
+ExPivot.Engine.PivotAverageRule.PivotAverageRule(ExPivot.Engine.PivotConditionalLook! look, bool below = false, bool orEqual = false) -> void
+ExPivot.Engine.PivotCellRule
+ExPivot.Engine.PivotCellRule.Comparison.get -> ExPivot.Engine.PivotValueComparison
+ExPivot.Engine.PivotCellRule.Look.get -> ExPivot.Engine.PivotConditionalLook!
+ExPivot.Engine.PivotCellRule.Operand.get -> double
+ExPivot.Engine.PivotCellRule.Operand2.get -> double?
+ExPivot.Engine.PivotCellRule.PivotCellRule(ExPivot.Engine.PivotValueComparison comparison, double operand, ExPivot.Engine.PivotConditionalLook! look, double? operand2 = null) -> void
+ExPivot.Engine.PivotColourScaleRule
+ExPivot.Engine.PivotColourScaleRule.PivotColourScaleRule(System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotScalePoint!>! points) -> void
+ExPivot.Engine.PivotColourScaleRule.Points.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotScalePoint!>!
+ExPivot.Engine.PivotConditionalFormat
+ExPivot.Engine.PivotConditionalFormat.AllCells.get -> bool
+ExPivot.Engine.PivotConditionalFormat.AllCells.init -> void
+ExPivot.Engine.PivotConditionalFormat.Equals(ExPivot.Engine.PivotConditionalFormat? other) -> bool
+ExPivot.Engine.PivotConditionalLook
+ExPivot.Engine.PivotConditionalLook.<Clone>$() -> ExPivot.Engine.PivotConditionalLook!
+ExPivot.Engine.PivotConditionalLook.Bold.get -> bool
+ExPivot.Engine.PivotConditionalLook.Bold.init -> void
+ExPivot.Engine.PivotConditionalLook.Equals(ExPivot.Engine.PivotConditionalLook? other) -> bool
+ExPivot.Engine.PivotConditionalLook.Fill.get -> string?
+ExPivot.Engine.PivotConditionalLook.Fill.init -> void
+ExPivot.Engine.PivotConditionalLook.FontColour.get -> string?
+ExPivot.Engine.PivotConditionalLook.FontColour.init -> void
+ExPivot.Engine.PivotConditionalLook.Italic.get -> bool
+ExPivot.Engine.PivotConditionalLook.Italic.init -> void
+ExPivot.Engine.PivotConditionalLook.PivotConditionalLook() -> void
+ExPivot.Engine.PivotConditionalLook.Strikethrough.get -> bool
+ExPivot.Engine.PivotConditionalLook.Strikethrough.init -> void
+ExPivot.Engine.PivotConditionalLook.Underline.get -> bool
+ExPivot.Engine.PivotConditionalLook.Underline.init -> void
+ExPivot.Engine.PivotConditionalScale
+ExPivot.Engine.PivotConditionalScale.<Clone>$() -> ExPivot.Engine.PivotConditionalScale!
+ExPivot.Engine.PivotConditionalScale.Deconstruct(out int ValueField, out int Rule, out System.Collections.Generic.IReadOnlyList<double>! Numbers) -> void
+ExPivot.Engine.PivotConditionalScale.Equals(ExPivot.Engine.PivotConditionalScale? other) -> bool
+ExPivot.Engine.PivotConditionalScale.Numbers.get -> System.Collections.Generic.IReadOnlyList<double>!
+ExPivot.Engine.PivotConditionalScale.Numbers.init -> void
+ExPivot.Engine.PivotConditionalScale.PivotConditionalScale(int ValueField, int Rule, System.Collections.Generic.IReadOnlyList<double>! Numbers) -> void
+ExPivot.Engine.PivotConditionalScale.Rule.get -> int
+ExPivot.Engine.PivotConditionalScale.Rule.init -> void
+ExPivot.Engine.PivotConditionalScale.ValueField.get -> int
+ExPivot.Engine.PivotConditionalScale.ValueField.init -> void
+ExPivot.Engine.PivotDataBarRule
+ExPivot.Engine.PivotDataBarRule.BarColour.get -> string!
+ExPivot.Engine.PivotDataBarRule.Gradient.get -> bool
+ExPivot.Engine.PivotDataBarRule.Gradient.init -> void
+ExPivot.Engine.PivotDataBarRule.Max.get -> ExPivot.Engine.PivotScalePlace?
+ExPivot.Engine.PivotDataBarRule.Max.init -> void
+ExPivot.Engine.PivotDataBarRule.Min.get -> ExPivot.Engine.PivotScalePlace?
+ExPivot.Engine.PivotDataBarRule.Min.init -> void
+ExPivot.Engine.PivotDataBarRule.NegativeColour.get -> string?
+ExPivot.Engine.PivotDataBarRule.NegativeColour.init -> void
+ExPivot.Engine.PivotDataBarRule.PivotDataBarRule(string! colour) -> void
+ExPivot.Engine.PivotDataBarRule.ShowsValue.get -> bool
+ExPivot.Engine.PivotDataBarRule.ShowsValue.init -> void
+ExPivot.Engine.PivotErrorRule
+ExPivot.Engine.PivotErrorRule.Look.get -> ExPivot.Engine.PivotConditionalLook!
+ExPivot.Engine.PivotErrorRule.PivotErrorRule(ExPivot.Engine.PivotConditionalLook! look) -> void
 ExPivot.Engine.PivotExpression.Reads(string! own) -> System.Collections.Generic.IEnumerable<(string! Field, ExPivot.Engine.PivotAggregation Aggregation)>!
+ExPivot.Engine.PivotIconSetRule
+ExPivot.Engine.PivotIconSetRule.PivotIconSetRule(string! set, System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotIconStep!>? steps = null) -> void
+ExPivot.Engine.PivotIconSetRule.Reversed.get -> bool
+ExPivot.Engine.PivotIconSetRule.Reversed.init -> void
+ExPivot.Engine.PivotIconSetRule.Set.get -> string!
+ExPivot.Engine.PivotIconSetRule.ShowsValue.get -> bool
+ExPivot.Engine.PivotIconSetRule.ShowsValue.init -> void
+ExPivot.Engine.PivotIconSetRule.Steps.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotIconStep!>!
+ExPivot.Engine.PivotIconStep
+ExPivot.Engine.PivotIconStep.<Clone>$() -> ExPivot.Engine.PivotIconStep!
+ExPivot.Engine.PivotIconStep.Equals(ExPivot.Engine.PivotIconStep? other) -> bool
+ExPivot.Engine.PivotIconStep.OrEqual.get -> bool
+ExPivot.Engine.PivotIconStep.PivotIconStep(ExPivot.Engine.PivotScalePlace! place, bool orEqual = true) -> void
+ExPivot.Engine.PivotIconStep.Place.get -> ExPivot.Engine.PivotScalePlace!
 ExPivot.Engine.PivotItemKey.ToValue() -> object?
+ExPivot.Engine.PivotReportMetadata.ConditionalScales.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotConditionalScale!>!
+ExPivot.Engine.PivotReportMetadata.ConditionalScales.init -> void
+ExPivot.Engine.PivotScalePlace
+ExPivot.Engine.PivotScalePlace.<Clone>$() -> ExPivot.Engine.PivotScalePlace!
+ExPivot.Engine.PivotScalePlace.At.get -> ExPivot.Engine.PivotScalePlaceKind
+ExPivot.Engine.PivotScalePlace.Equals(ExPivot.Engine.PivotScalePlace? other) -> bool
+ExPivot.Engine.PivotScalePlace.Value.get -> double
+ExPivot.Engine.PivotScalePlaceKind
+ExPivot.Engine.PivotScalePlaceKind.Max = 1 -> ExPivot.Engine.PivotScalePlaceKind
+ExPivot.Engine.PivotScalePlaceKind.Min = 0 -> ExPivot.Engine.PivotScalePlaceKind
+ExPivot.Engine.PivotScalePlaceKind.Number = 2 -> ExPivot.Engine.PivotScalePlaceKind
+ExPivot.Engine.PivotScalePlaceKind.Percent = 3 -> ExPivot.Engine.PivotScalePlaceKind
+ExPivot.Engine.PivotScalePlaceKind.Percentile = 4 -> ExPivot.Engine.PivotScalePlaceKind
+ExPivot.Engine.PivotScalePoint
+ExPivot.Engine.PivotScalePoint.<Clone>$() -> ExPivot.Engine.PivotScalePoint!
+ExPivot.Engine.PivotScalePoint.Colour.get -> string!
+ExPivot.Engine.PivotScalePoint.Equals(ExPivot.Engine.PivotScalePoint? other) -> bool
+ExPivot.Engine.PivotScalePoint.PivotScalePoint(ExPivot.Engine.PivotScalePlace! place, string! colour) -> void
+ExPivot.Engine.PivotScalePoint.Place.get -> ExPivot.Engine.PivotScalePlace!
+ExPivot.Engine.PivotTopRule
+ExPivot.Engine.PivotTopRule.Bottom.get -> bool
+ExPivot.Engine.PivotTopRule.Count.get -> int
+ExPivot.Engine.PivotTopRule.Look.get -> ExPivot.Engine.PivotConditionalLook!
+ExPivot.Engine.PivotTopRule.Percent.get -> bool
+ExPivot.Engine.PivotTopRule.PivotTopRule(int count, ExPivot.Engine.PivotConditionalLook! look, bool percent = false, bool bottom = false) -> void
+ExPivot.Engine.PivotValueField.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotConditionalFormat!>!
+ExPivot.Engine.PivotValueField.ConditionalFormats.init -> void
+override ExPivot.Engine.PivotConditionalLook.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotConditionalLook.GetHashCode() -> int
+override ExPivot.Engine.PivotConditionalLook.ToString() -> string!
+override ExPivot.Engine.PivotConditionalScale.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotConditionalScale.GetHashCode() -> int
+override ExPivot.Engine.PivotConditionalScale.ToString() -> string!
+override ExPivot.Engine.PivotIconStep.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotIconStep.GetHashCode() -> int
+override ExPivot.Engine.PivotIconStep.ToString() -> string!
+override ExPivot.Engine.PivotScalePlace.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotScalePlace.GetHashCode() -> int
+override ExPivot.Engine.PivotScalePlace.ToString() -> string!
+override ExPivot.Engine.PivotScalePoint.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotScalePoint.GetHashCode() -> int
+override ExPivot.Engine.PivotScalePoint.ToString() -> string!
+override sealed ExPivot.Engine.PivotConditionalFormat.Equals(object? obj) -> bool
+override sealed ExPivot.Engine.PivotConditionalFormat.GetHashCode() -> int
+override sealed ExPivot.Engine.PivotConditionalFormat.ToString() -> string!
+static ExPivot.Engine.PivotConditionalLook.operator !=(ExPivot.Engine.PivotConditionalLook? left, ExPivot.Engine.PivotConditionalLook? right) -> bool
+static ExPivot.Engine.PivotConditionalLook.operator ==(ExPivot.Engine.PivotConditionalLook? left, ExPivot.Engine.PivotConditionalLook? right) -> bool
+static ExPivot.Engine.PivotConditionalScale.operator !=(ExPivot.Engine.PivotConditionalScale? left, ExPivot.Engine.PivotConditionalScale? right) -> bool
+static ExPivot.Engine.PivotConditionalScale.operator ==(ExPivot.Engine.PivotConditionalScale? left, ExPivot.Engine.PivotConditionalScale? right) -> bool
+static ExPivot.Engine.PivotIconSetRule.IconSets.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static ExPivot.Engine.PivotIconStep.operator !=(ExPivot.Engine.PivotIconStep? left, ExPivot.Engine.PivotIconStep? right) -> bool
+static ExPivot.Engine.PivotIconStep.operator ==(ExPivot.Engine.PivotIconStep? left, ExPivot.Engine.PivotIconStep? right) -> bool
 static ExPivot.Engine.PivotNumberFormat.ExcelCode(string! format, System.Globalization.NumberFormatInfo! numbers) -> string?
 static ExPivot.Engine.PivotNumberFormat.Write(decimal figure, string? format, System.Globalization.CultureInfo! culture) -> string!
 static ExPivot.Engine.PivotNumberFormat.Write(double figure, string? format, System.Globalization.CultureInfo! culture) -> string!
@@ -17,7 +144,7 @@ const ExPivot.Engine.PivotDateWords.HourBeforeNoon = "date-hour-am" -> string!
 const ExPivot.Engine.PivotDateWords.HourFromNoon = "date-hour-pm" -> string!
 const ExPivot.Engine.PivotDateWords.Minute = "date-minute" -> string!
 const ExPivot.Engine.PivotDateWords.Second = "date-second" -> string!
-const ExPivot.Engine.PivotLayoutJson.NewestVersion = 7 -> int
+const ExPivot.Engine.PivotLayoutJson.NewestVersion = 8 -> int
 ExPivot.Engine.PivotAggregation.DistinctCount = 11 -> ExPivot.Engine.PivotAggregation
 ExPivot.Engine.PivotAggregation.Median = 12 -> ExPivot.Engine.PivotAggregation
 ExPivot.Engine.PivotAnswerAxis.WholeNumbers.get -> bool
@@ -421,6 +548,15 @@ static ExPivot.Engine.PivotReportTable.FilterTextAsync(ExPivot.Engine.PivotRepor
 static ExPivot.Engine.PivotReportTable.ReadAsync(ExPivot.Engine.PivotReportSource! source, ExPivot.Engine.PivotLayout! layout, ExPivot.Engine.PivotReportTableOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExPivot.Engine.PivotReportTable!>
 static ExPivot.Engine.PivotReportTableOptions.operator !=(ExPivot.Engine.PivotReportTableOptions? left, ExPivot.Engine.PivotReportTableOptions? right) -> bool
 static ExPivot.Engine.PivotReportTableOptions.operator ==(ExPivot.Engine.PivotReportTableOptions? left, ExPivot.Engine.PivotReportTableOptions? right) -> bool
+static ExPivot.Engine.PivotScalePlace.Max.get -> ExPivot.Engine.PivotScalePlace!
+static ExPivot.Engine.PivotScalePlace.Min.get -> ExPivot.Engine.PivotScalePlace!
+static ExPivot.Engine.PivotScalePlace.Number(double value) -> ExPivot.Engine.PivotScalePlace!
+static ExPivot.Engine.PivotScalePlace.operator !=(ExPivot.Engine.PivotScalePlace? left, ExPivot.Engine.PivotScalePlace? right) -> bool
+static ExPivot.Engine.PivotScalePlace.operator ==(ExPivot.Engine.PivotScalePlace? left, ExPivot.Engine.PivotScalePlace? right) -> bool
+static ExPivot.Engine.PivotScalePlace.Percent(double value) -> ExPivot.Engine.PivotScalePlace!
+static ExPivot.Engine.PivotScalePlace.Percentile(double value) -> ExPivot.Engine.PivotScalePlace!
+static ExPivot.Engine.PivotScalePoint.operator !=(ExPivot.Engine.PivotScalePoint? left, ExPivot.Engine.PivotScalePoint? right) -> bool
+static ExPivot.Engine.PivotScalePoint.operator ==(ExPivot.Engine.PivotScalePoint? left, ExPivot.Engine.PivotScalePoint? right) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.IsPercentage(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.TakesBaseField(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.TakesBaseItem(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool

@@ -950,6 +950,7 @@ export class ValueFieldSettingsDraft implements PanelDraft<PivotValueFieldSettin
             ...(pivotTakesBaseItem(shown) ? { baseItem: this.#baseItem } : {}),
             ...(own === undefined ? {} : { caption: own }),
             ...(numberFormat === '' ? {} : { numberFormat }),
+            ...(value.conditionalFormats === undefined ? {} : { conditionalFormats: value.conditionalFormats }),
         };
         if (valueFieldsEqual(createPivotValueField(input), value)) {
             this.#handlers.cancel();

@@ -416,6 +416,21 @@
 .ex-pivot-panel-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .ex-pivot-ok, .ex-pivot-cancel { font: inherit; padding: 2px 12px; }
 
+/* Conditional Formatting…: the rules, their buttons, and the selected rule's controls, a line at a time (ADR-0913). */
+.ex-pivot-format-rules { display: flex; flex-direction: column; max-height: 132px; overflow: auto; border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45)); }
+.ex-pivot-format-rules > .ex-pivot-note { padding: 4px 6px; }
+.ex-pivot-format-rule { flex: none; padding: 3px 6px; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }
+.ex-pivot-format-rule[aria-pressed="true"] { font-weight: 600; box-shadow: inset 3px 0 0 var(--ex-pivot-accent-color, Highlight); }
+.ex-pivot-format-rule:focus-visible { outline: 2px solid; outline-offset: -2px; }
+.ex-pivot-format-commands { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.ex-pivot-format-command { font: inherit; padding: 2px 6px; }
+.ex-pivot-format-rows { display: flex; flex-direction: column; gap: 6px; }
+.ex-pivot-format-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ex-pivot-format-controls > .ex-pivot-select { flex: 1 1 96px; min-width: 0; }
+.ex-pivot-format-controls > .ex-pivot-text { flex: 1 1 56px; min-width: 0; width: 56px; box-sizing: border-box; }
+.ex-pivot-colour { flex: none; width: 40px; height: 24px; padding: 1px 2px; box-sizing: border-box; }
+.ex-pivot-unjudged { padding: 4px 8px; }
+
 /* The report filter band, on the Pivot Toolbar's left. */
 .ex-pivot-filters { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .ex-pivot-filter { display: flex; align-items: center; gap: 6px; }

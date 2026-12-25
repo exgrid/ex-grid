@@ -1,6 +1,7 @@
 #nullable enable
 const ExPivot.PivotCommandIds.AddSlicer = "add-slicer" -> string!
 const ExPivot.PivotCommandIds.AddTimeline = "add-timeline" -> string!
+const ExPivot.PivotCommandIds.ConditionalFormats = "conditional-formats" -> string!
 const ExPivot.PivotCommandIds.DateFilters = "date-filters" -> string!
 const ExPivot.PivotCommandIds.DeleteReport = "delete-report" -> string!
 const ExPivot.PivotCommandIds.EmptyCells = "empty-cells" -> string!
@@ -14,6 +15,7 @@ const ExPivot.PivotCommandIds.SavedReports = "saved-reports" -> string!
 const ExPivot.PivotCommandIds.SaveReportAs = "save-report-as" -> string!
 const ExPivot.PivotCommandIds.ShowItemsWithNoData = "show-items-with-no-data" -> string!
 const ExPivot.PivotCommandIds.Ungroup = "ungroup" -> string!
+ExPivot.Chrome.IPivotChrome.ConditionalFormats(ExPivot.Chrome.PivotConditionalFormatsView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.IPivotChrome.EmptyCells(ExPivot.Chrome.PivotEmptyCellsView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.IPivotChrome.Group(ExPivot.Chrome.PivotGroupView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.IPivotChrome.SaveReport(ExPivot.Chrome.PivotSaveReportView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
@@ -30,6 +32,31 @@ ExPivot.Chrome.PivotBaseChoiceView.Label.init -> void
 ExPivot.Chrome.PivotBaseChoiceView.Note.get -> string?
 ExPivot.Chrome.PivotBaseChoiceView.Note.init -> void
 ExPivot.Chrome.PivotBaseChoiceView.PivotBaseChoiceView(string! Label, string! Chosen, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>! Choices, string? Note) -> void
+ExPivot.Chrome.PivotConditionalFormatsView
+ExPivot.Chrome.PivotConditionalFormatsView.<Clone>$() -> ExPivot.Chrome.PivotConditionalFormatsView!
+ExPivot.Chrome.PivotConditionalFormatsView.CancelLabel.get -> string!
+ExPivot.Chrome.PivotConditionalFormatsView.CancelLabel.init -> void
+ExPivot.Chrome.PivotConditionalFormatsView.Commands.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatCommandView!>!
+ExPivot.Chrome.PivotConditionalFormatsView.Commands.init -> void
+ExPivot.Chrome.PivotConditionalFormatsView.Deconstruct(out string! Title, out string! RulesLabel, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatRuleView!>! Rules, out string! None, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatCommandView!>! Commands, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatRowView!>! Rows, out string? Refusal, out string! FrameLabel, out string! OkLabel, out string! CancelLabel) -> void
+ExPivot.Chrome.PivotConditionalFormatsView.Equals(ExPivot.Chrome.PivotConditionalFormatsView? other) -> bool
+ExPivot.Chrome.PivotConditionalFormatsView.FrameLabel.get -> string!
+ExPivot.Chrome.PivotConditionalFormatsView.FrameLabel.init -> void
+ExPivot.Chrome.PivotConditionalFormatsView.None.get -> string!
+ExPivot.Chrome.PivotConditionalFormatsView.None.init -> void
+ExPivot.Chrome.PivotConditionalFormatsView.OkLabel.get -> string!
+ExPivot.Chrome.PivotConditionalFormatsView.OkLabel.init -> void
+ExPivot.Chrome.PivotConditionalFormatsView.PivotConditionalFormatsView(string! Title, string! RulesLabel, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatRuleView!>! Rules, string! None, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatCommandView!>! Commands, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatRowView!>! Rows, string? Refusal, string! FrameLabel, string! OkLabel, string! CancelLabel) -> void
+ExPivot.Chrome.PivotConditionalFormatsView.Refusal.get -> string?
+ExPivot.Chrome.PivotConditionalFormatsView.Refusal.init -> void
+ExPivot.Chrome.PivotConditionalFormatsView.Rows.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatRowView!>!
+ExPivot.Chrome.PivotConditionalFormatsView.Rows.init -> void
+ExPivot.Chrome.PivotConditionalFormatsView.Rules.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatRuleView!>!
+ExPivot.Chrome.PivotConditionalFormatsView.Rules.init -> void
+ExPivot.Chrome.PivotConditionalFormatsView.RulesLabel.get -> string!
+ExPivot.Chrome.PivotConditionalFormatsView.RulesLabel.init -> void
+ExPivot.Chrome.PivotConditionalFormatsView.Title.get -> string!
+ExPivot.Chrome.PivotConditionalFormatsView.Title.init -> void
 ExPivot.Chrome.PivotEmptyCellsView
 ExPivot.Chrome.PivotEmptyCellsView.<Clone>$() -> ExPivot.Chrome.PivotEmptyCellsView!
 ExPivot.Chrome.PivotEmptyCellsView.CancelLabel.get -> string!
@@ -81,6 +108,63 @@ ExPivot.Chrome.PivotFieldListRowView.Level.init -> void
 ExPivot.Chrome.PivotFieldListRowView.PivotFieldListRowView(int? Level, ExPivot.Chrome.PivotFieldListFolderView? Folder, ExPivot.Chrome.PivotFieldListFieldView? Field) -> void
 ExPivot.Chrome.PivotFieldListView.Rows.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFieldListRowView!>!
 ExPivot.Chrome.PivotFieldListView.Rows.init -> void
+ExPivot.Chrome.PivotFormatCommandView
+ExPivot.Chrome.PivotFormatCommandView.<Clone>$() -> ExPivot.Chrome.PivotFormatCommandView!
+ExPivot.Chrome.PivotFormatCommandView.Deconstruct(out string! Id, out string! Label, out bool Enabled) -> void
+ExPivot.Chrome.PivotFormatCommandView.Enabled.get -> bool
+ExPivot.Chrome.PivotFormatCommandView.Enabled.init -> void
+ExPivot.Chrome.PivotFormatCommandView.Equals(ExPivot.Chrome.PivotFormatCommandView? other) -> bool
+ExPivot.Chrome.PivotFormatCommandView.Id.get -> string!
+ExPivot.Chrome.PivotFormatCommandView.Id.init -> void
+ExPivot.Chrome.PivotFormatCommandView.Label.get -> string!
+ExPivot.Chrome.PivotFormatCommandView.Label.init -> void
+ExPivot.Chrome.PivotFormatCommandView.PivotFormatCommandView(string! Id, string! Label, bool Enabled) -> void
+ExPivot.Chrome.PivotFormatControlKind
+ExPivot.Chrome.PivotFormatControlKind.Check = 3 -> ExPivot.Chrome.PivotFormatControlKind
+ExPivot.Chrome.PivotFormatControlKind.Choice = 0 -> ExPivot.Chrome.PivotFormatControlKind
+ExPivot.Chrome.PivotFormatControlKind.Colour = 2 -> ExPivot.Chrome.PivotFormatControlKind
+ExPivot.Chrome.PivotFormatControlKind.Number = 1 -> ExPivot.Chrome.PivotFormatControlKind
+ExPivot.Chrome.PivotFormatControlView
+ExPivot.Chrome.PivotFormatControlView.<Clone>$() -> ExPivot.Chrome.PivotFormatControlView!
+ExPivot.Chrome.PivotFormatControlView.Checked.get -> bool
+ExPivot.Chrome.PivotFormatControlView.Checked.init -> void
+ExPivot.Chrome.PivotFormatControlView.Choices.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>!
+ExPivot.Chrome.PivotFormatControlView.Choices.init -> void
+ExPivot.Chrome.PivotFormatControlView.Deconstruct(out string! Id, out string! Label, out ExPivot.Chrome.PivotFormatControlKind Kind, out string? Value, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>! Choices, out int? Item, out bool Checked) -> void
+ExPivot.Chrome.PivotFormatControlView.Equals(ExPivot.Chrome.PivotFormatControlView? other) -> bool
+ExPivot.Chrome.PivotFormatControlView.Id.get -> string!
+ExPivot.Chrome.PivotFormatControlView.Id.init -> void
+ExPivot.Chrome.PivotFormatControlView.Item.get -> int?
+ExPivot.Chrome.PivotFormatControlView.Item.init -> void
+ExPivot.Chrome.PivotFormatControlView.Kind.get -> ExPivot.Chrome.PivotFormatControlKind
+ExPivot.Chrome.PivotFormatControlView.Kind.init -> void
+ExPivot.Chrome.PivotFormatControlView.Label.get -> string!
+ExPivot.Chrome.PivotFormatControlView.Label.init -> void
+ExPivot.Chrome.PivotFormatControlView.PivotFormatControlView(string! Id, string! Label, ExPivot.Chrome.PivotFormatControlKind Kind, string? Value, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>! Choices, int? Item, bool Checked) -> void
+ExPivot.Chrome.PivotFormatControlView.Value.get -> string?
+ExPivot.Chrome.PivotFormatControlView.Value.init -> void
+ExPivot.Chrome.PivotFormatRowView
+ExPivot.Chrome.PivotFormatRowView.<Clone>$() -> ExPivot.Chrome.PivotFormatRowView!
+ExPivot.Chrome.PivotFormatRowView.Controls.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatControlView!>!
+ExPivot.Chrome.PivotFormatRowView.Controls.init -> void
+ExPivot.Chrome.PivotFormatRowView.Deconstruct(out string! Id, out string! Label, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatControlView!>! Controls) -> void
+ExPivot.Chrome.PivotFormatRowView.Equals(ExPivot.Chrome.PivotFormatRowView? other) -> bool
+ExPivot.Chrome.PivotFormatRowView.Id.get -> string!
+ExPivot.Chrome.PivotFormatRowView.Id.init -> void
+ExPivot.Chrome.PivotFormatRowView.Label.get -> string!
+ExPivot.Chrome.PivotFormatRowView.Label.init -> void
+ExPivot.Chrome.PivotFormatRowView.PivotFormatRowView(string! Id, string! Label, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFormatControlView!>! Controls) -> void
+ExPivot.Chrome.PivotFormatRuleView
+ExPivot.Chrome.PivotFormatRuleView.<Clone>$() -> ExPivot.Chrome.PivotFormatRuleView!
+ExPivot.Chrome.PivotFormatRuleView.Deconstruct(out string! Key, out string! Label, out bool Selected) -> void
+ExPivot.Chrome.PivotFormatRuleView.Equals(ExPivot.Chrome.PivotFormatRuleView? other) -> bool
+ExPivot.Chrome.PivotFormatRuleView.Key.get -> string!
+ExPivot.Chrome.PivotFormatRuleView.Key.init -> void
+ExPivot.Chrome.PivotFormatRuleView.Label.get -> string!
+ExPivot.Chrome.PivotFormatRuleView.Label.init -> void
+ExPivot.Chrome.PivotFormatRuleView.PivotFormatRuleView(string! Key, string! Label, bool Selected) -> void
+ExPivot.Chrome.PivotFormatRuleView.Selected.get -> bool
+ExPivot.Chrome.PivotFormatRuleView.Selected.init -> void
 ExPivot.Chrome.PivotGroupUnitView
 ExPivot.Chrome.PivotGroupUnitView.<Clone>$() -> ExPivot.Chrome.PivotGroupUnitView!
 ExPivot.Chrome.PivotGroupUnitView.Chosen.get -> bool
@@ -158,6 +242,7 @@ ExPivot.Chrome.PivotSaveReportView.Refusal.get -> string?
 ExPivot.Chrome.PivotSaveReportView.Refusal.init -> void
 ExPivot.Chrome.PivotSaveReportView.Title.get -> string!
 ExPivot.Chrome.PivotSaveReportView.Title.init -> void
+ExPivot.Chrome.PivotScriptSlots.ConditionalFormats = 32768 -> ExPivot.Chrome.PivotScriptSlots
 ExPivot.Chrome.PivotScriptSlots.EmptyCells = 8192 -> ExPivot.Chrome.PivotScriptSlots
 ExPivot.Chrome.PivotScriptSlots.Group = 4096 -> ExPivot.Chrome.PivotScriptSlots
 ExPivot.Chrome.PivotScriptSlots.SaveReport = 16384 -> ExPivot.Chrome.PivotScriptSlots
@@ -242,6 +327,9 @@ ExPivot.PivotSavedReport.PivotSavedReport(string! Name, ExPivot.Engine.PivotLayo
 override ExPivot.Chrome.PivotBaseChoiceView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotBaseChoiceView.GetHashCode() -> int
 override ExPivot.Chrome.PivotBaseChoiceView.ToString() -> string!
+override ExPivot.Chrome.PivotConditionalFormatsView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotConditionalFormatsView.GetHashCode() -> int
+override ExPivot.Chrome.PivotConditionalFormatsView.ToString() -> string!
 override ExPivot.Chrome.PivotEmptyCellsView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotEmptyCellsView.GetHashCode() -> int
 override ExPivot.Chrome.PivotEmptyCellsView.ToString() -> string!
@@ -251,6 +339,18 @@ override ExPivot.Chrome.PivotFieldListFolderView.ToString() -> string!
 override ExPivot.Chrome.PivotFieldListRowView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotFieldListRowView.GetHashCode() -> int
 override ExPivot.Chrome.PivotFieldListRowView.ToString() -> string!
+override ExPivot.Chrome.PivotFormatCommandView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotFormatCommandView.GetHashCode() -> int
+override ExPivot.Chrome.PivotFormatCommandView.ToString() -> string!
+override ExPivot.Chrome.PivotFormatControlView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotFormatControlView.GetHashCode() -> int
+override ExPivot.Chrome.PivotFormatControlView.ToString() -> string!
+override ExPivot.Chrome.PivotFormatRowView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotFormatRowView.GetHashCode() -> int
+override ExPivot.Chrome.PivotFormatRowView.ToString() -> string!
+override ExPivot.Chrome.PivotFormatRuleView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotFormatRuleView.GetHashCode() -> int
+override ExPivot.Chrome.PivotFormatRuleView.ToString() -> string!
 override ExPivot.Chrome.PivotGroupUnitView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotGroupUnitView.GetHashCode() -> int
 override ExPivot.Chrome.PivotGroupUnitView.ToString() -> string!
@@ -274,12 +374,22 @@ override ExPivot.PivotSavedReport.GetHashCode() -> int
 override ExPivot.PivotSavedReport.ToString() -> string!
 static ExPivot.Chrome.PivotBaseChoiceView.operator !=(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
 static ExPivot.Chrome.PivotBaseChoiceView.operator ==(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
+static ExPivot.Chrome.PivotConditionalFormatsView.operator !=(ExPivot.Chrome.PivotConditionalFormatsView? left, ExPivot.Chrome.PivotConditionalFormatsView? right) -> bool
+static ExPivot.Chrome.PivotConditionalFormatsView.operator ==(ExPivot.Chrome.PivotConditionalFormatsView? left, ExPivot.Chrome.PivotConditionalFormatsView? right) -> bool
 static ExPivot.Chrome.PivotEmptyCellsView.operator !=(ExPivot.Chrome.PivotEmptyCellsView? left, ExPivot.Chrome.PivotEmptyCellsView? right) -> bool
 static ExPivot.Chrome.PivotEmptyCellsView.operator ==(ExPivot.Chrome.PivotEmptyCellsView? left, ExPivot.Chrome.PivotEmptyCellsView? right) -> bool
 static ExPivot.Chrome.PivotFieldListFolderView.operator !=(ExPivot.Chrome.PivotFieldListFolderView? left, ExPivot.Chrome.PivotFieldListFolderView? right) -> bool
 static ExPivot.Chrome.PivotFieldListFolderView.operator ==(ExPivot.Chrome.PivotFieldListFolderView? left, ExPivot.Chrome.PivotFieldListFolderView? right) -> bool
 static ExPivot.Chrome.PivotFieldListRowView.operator !=(ExPivot.Chrome.PivotFieldListRowView? left, ExPivot.Chrome.PivotFieldListRowView? right) -> bool
 static ExPivot.Chrome.PivotFieldListRowView.operator ==(ExPivot.Chrome.PivotFieldListRowView? left, ExPivot.Chrome.PivotFieldListRowView? right) -> bool
+static ExPivot.Chrome.PivotFormatCommandView.operator !=(ExPivot.Chrome.PivotFormatCommandView? left, ExPivot.Chrome.PivotFormatCommandView? right) -> bool
+static ExPivot.Chrome.PivotFormatCommandView.operator ==(ExPivot.Chrome.PivotFormatCommandView? left, ExPivot.Chrome.PivotFormatCommandView? right) -> bool
+static ExPivot.Chrome.PivotFormatControlView.operator !=(ExPivot.Chrome.PivotFormatControlView? left, ExPivot.Chrome.PivotFormatControlView? right) -> bool
+static ExPivot.Chrome.PivotFormatControlView.operator ==(ExPivot.Chrome.PivotFormatControlView? left, ExPivot.Chrome.PivotFormatControlView? right) -> bool
+static ExPivot.Chrome.PivotFormatRowView.operator !=(ExPivot.Chrome.PivotFormatRowView? left, ExPivot.Chrome.PivotFormatRowView? right) -> bool
+static ExPivot.Chrome.PivotFormatRowView.operator ==(ExPivot.Chrome.PivotFormatRowView? left, ExPivot.Chrome.PivotFormatRowView? right) -> bool
+static ExPivot.Chrome.PivotFormatRuleView.operator !=(ExPivot.Chrome.PivotFormatRuleView? left, ExPivot.Chrome.PivotFormatRuleView? right) -> bool
+static ExPivot.Chrome.PivotFormatRuleView.operator ==(ExPivot.Chrome.PivotFormatRuleView? left, ExPivot.Chrome.PivotFormatRuleView? right) -> bool
 static ExPivot.Chrome.PivotGroupUnitView.operator !=(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
 static ExPivot.Chrome.PivotGroupUnitView.operator ==(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
 static ExPivot.Chrome.PivotGroupView.operator !=(ExPivot.Chrome.PivotGroupView? left, ExPivot.Chrome.PivotGroupView? right) -> bool

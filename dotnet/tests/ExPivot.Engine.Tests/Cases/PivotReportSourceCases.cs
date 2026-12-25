@@ -223,6 +223,12 @@ internal static class PivotReportSourceCases
         {
             read[more] = more switch
             {
+                "scales" => new JsonArray([.. metadata.ConditionalScales.Select(s => (JsonNode)new JsonObject
+                {
+                    ["valueField"] = s.ValueField,
+                    ["rule"] = s.Rule,
+                    ["numbers"] = new JsonArray([.. s.Numbers.Select(n => (JsonNode)JsonValue.Create(n))]),
+                })]),
                 "keys" => new JsonArray([.. state.Rows.Select(r => (JsonNode)new JsonObject
                 {
                     ["role"] = PivotCases.Name(r.Role),

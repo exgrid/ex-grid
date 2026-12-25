@@ -10,7 +10,7 @@ import { createElement, useContext, useId, type DragEvent, type KeyboardEvent, t
 import { Alert, Button, Checkbox, CloseButton, Loader, NativeSelect, Paper, Radio, Tabs, Text, TextInput, UnstyledButton, type MantineSize } from '@mantine/core';
 import { MantineSizeContext } from '@ex-grid/mantine';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotConditionalFormatsSlotContext, PivotEmptyCellsSlotContext, PivotFormatControl, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -168,6 +168,52 @@ function MantineEmptyCells({ context }: { readonly context: PivotEmptyCellsSlotC
         createElement(TextInput, {
             size, ref: first, label: view.textLabel, value: view.text, ...claimsNothing, onChange: event => { context.setText(event.currentTarget.value); },
         }),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** A control of a rule's (ADR-0913), whichever it is: a list, a number, a colour or a checkbox. */
+function formatControl(control: PivotFormatControl, set: PivotConditionalFormatsSlotContext['set'], size: MantineSize): ReactElement {
+    const { id, label } = control;
+    switch (control.kind) {
+        case 'choice': return createElement(NativeSelect, {
+            key: id, size, 'aria-label': label, value: control.value, data: control.choices.map(choice => ({ value: choice.value, label: choice.label })), ...claimsNothing,
+            className: 'mantine-ex-pivot-format-choice', onChange: event => { set(id, event.currentTarget.value); },
+        });
+        case 'number': return createElement(TextInput, {
+            key: id, size, 'aria-label': label, value: control.value, inputMode: 'decimal', ...claimsNothing, className: 'mantine-ex-pivot-format-number',
+            onChange: event => { set(id, event.currentTarget.value); },
+        });
+        // The browser's own colour input, which holds a colour in small letters: Mantine's opens a popover of its own.
+        case 'colour': return createElement('input', {
+            key: id, type: 'color', 'aria-label': label, value: control.value.toLowerCase(), ...claimsNothing, className: 'mantine-ex-pivot-format-colour',
+            onChange: event => { set(id, event.currentTarget.value); },
+        });
+        case 'check': return createElement(Checkbox, { key: id, size, label, checked: control.value, ...claimsNothing, onChange: event => { set(id, event.currentTarget.checked); } });
+        default: throw new Error(`Internal: '${String(control satisfies never)}' is no kind of control.`);
+    }
+}
+
+/** Conditional Formatting… (ADR-0913): the rules, the selected one taking the keyboard, or New Rule where there is none; the
+ * buttons that change the list; the selected rule's controls, a line at a time; and the pivot's refusal. */
+function MantineConditionalFormats({ context }: { readonly context: PivotConditionalFormatsSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const size = useContext(MantineSizeContext);
+    return createElement('div', { className: 'mantine-ex-pivot-panel' },
+        createElement(Text<'div'>, { size, fw: 600 }, view.title),
+        createElement('div', { role: 'group', 'aria-label': view.rulesLabel, className: 'mantine-ex-pivot-format-rules' },
+            view.rules.length === 0 ? createElement(Text<'div'>, { size, c: 'dimmed' }, view.none) : null,
+            ...view.rules.map(rule => createElement(Button<'button'>, {
+                key: rule.key, type: 'button', size, variant: rule.selected ? 'light' : 'subtle', 'aria-pressed': rule.selected, ...(rule.selected ? { ref: first } : {}),
+                className: 'mantine-ex-pivot-format-rule', onClick: () => { context.select(rule.key); }, ...claimsClick,
+            }, rule.label))),
+        createElement('div', { className: 'mantine-ex-pivot-format-commands' }, ...view.commands.map(command => createElement(Button<'button'>, {
+            key: command.id, type: 'button', size, variant: 'default', disabled: !command.enabled, ...(command.id === 'new' && view.rules.length === 0 ? { ref: first } : {}),
+            onClick: () => { context.press(command.id); }, ...claimsClick,
+        }, command.label))),
+        ...view.rows.map(row => createElement('div', { key: row.id },
+            row.label === '' ? null : createElement(Text<'div'>, { size, fw: 500 }, row.label),
+            createElement('div', { className: 'mantine-ex-pivot-format-controls' }, ...row.controls.map(control => formatControl(control, context.set, size))))),
         view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         panelActions(context, size));
 }
@@ -458,6 +504,7 @@ export const mantinePivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MantineValueFilter, { context }),
     group: (context: PivotGroupSlotContext) => createElement(MantineGroup, { context }),
     emptyCells: (context: PivotEmptyCellsSlotContext) => createElement(MantineEmptyCells, { context }),
+    conditionalFormats: (context: PivotConditionalFormatsSlotContext) => createElement(MantineConditionalFormats, { context }),
     saveReport: (context: PivotSaveReportSlotContext) => createElement(MantineSaveReport, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MantineValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MantinePivotToolbar, { context }),

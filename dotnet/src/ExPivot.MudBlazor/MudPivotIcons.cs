@@ -46,6 +46,7 @@ internal static class MudPivotIcons
             PivotCommandIds.ShowFieldList or PivotCommandIds.HideFieldList or PivotCommandIds.FieldListToggle => Icons.Material.Filled.ViewSidebar,
             PivotCommandIds.LayoutMenu => Icons.Material.Filled.ViewQuilt,
             PivotCommandIds.SavedReports => Icons.Material.Filled.FolderOpen,
+            PivotCommandIds.ConditionalFormats => Icons.Material.Filled.FormatPaint,
             PivotCommandIds.SaveReportAs => Icons.Material.Filled.Save,
             PivotCommandIds.DeleteReport => Icons.Material.Filled.Delete,
             PivotCommandIds.Refresh or PivotCommandIds.Retry => Icons.Material.Filled.Refresh,

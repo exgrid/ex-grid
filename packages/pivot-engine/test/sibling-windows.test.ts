@@ -226,6 +226,18 @@ describe('ADR-0370: a report source over a server that answers Sibling Windows',
         expect(texts(block)).toEqual(texts(await everything.window({ requestId: 'e7', layout: tabular, settings, window: { start: 500, count: 1000 } })));
     });
 
+    it('ADR-0913, PV-116: a rule that needs every figure has no numbers while rows are pending, and one with numbers of its own has them', async () => {
+        const look = { bold: true } as const;
+        const layout = layoutOf({ values: [{ field: 'Amount', aggregation: 'sum', conditionalFormats: [
+            { kind: 'top', count: 10, look }, { kind: 'cell', comparison: 'greaterThan', operand: 5, look },
+            { kind: 'dataBar', colour: '#638EC6', min: { at: 'number', value: 0 }, max: { at: 'number', value: 100 } },
+        ] }] });
+        const some = answered(await new LocalPivotReportSource(serverOver([])).window({ requestId: 'r1', layout, settings, window: at(0), maxLeaves }));
+        expect(some.metadata.conditionalScales).toEqual([{ valueField: 0, rule: 0 }, { valueField: 0, rule: 1, numbers: [] }, { valueField: 0, rule: 2, numbers: [0, 100] }]);
+        const all = answered(await new LocalPivotReportSource(new RecordPivotSource(books, fields)).window({ requestId: 'e1', layout, settings, window: at(0) }));
+        expect(all.metadata.conditionalScales?.[0]?.numbers).toHaveLength(1);
+    });
+
     it('ADR-0370: a Copy that reaches Pending Rows is refused by name, and one within the rows answered is the whole report\'s', async () => {
         const reports = new LocalPivotReportSource(serverOver([]));
         const everything = new LocalPivotReportSource(new RecordPivotSource(books, fields));

@@ -92,3 +92,7 @@ stays legible (ADR-0582), and an icon keeps its own colours, since the shape car
 - `@ex-grid/core` exports `CellBar`, `CellBarAxis`, `CellIcon` and `CellIconPath`; `ExGrid` has the same as records.
 - The stylesheet gains `.ex-cell-bar`, `.ex-cell-bar-axis` and `.ex-cell-icon`.
 - The Docs Site's ExGrid pages show both, with an Example.
+
+**2026-12-25, with [ADR-0913](./0913-a-value-fields-conditional-formats-are-in-the-layout-and-the-report-says-the-numbers-they-turn-on.md).** ExPivot is a second Consumer of the same twenty icon sets, so
+their drawings are `@ex-grid/core`'s, exported as `cellIconSets` and `cellIconDrawings`: data a Consumer may put in an `icon`, which the
+grid never reads by name. What is above against icons by name in the grid stands.

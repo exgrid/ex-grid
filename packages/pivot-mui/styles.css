@@ -85,6 +85,14 @@
 .mui-ex-pivot-items { display: flex; flex-direction: column; max-height: 240px; min-height: 48px; overflow-y: auto; }
 .mui-ex-pivot-loading { display: flex; align-items: center; gap: 8px; }
 .mui-ex-pivot-units { display: grid; grid-template-columns: 1fr 1fr; }
+/* Conditional Formatting… (ADR-0913): the rules in a list of their own, and the selected one's controls, a line at a time. */
+.mui-ex-pivot-format-rules { display: flex; flex-direction: column; gap: 2px; max-height: 152px; overflow-y: auto; }
+.mui-ex-pivot-format-rules .mui-ex-pivot-format-rule { flex: none; height: auto; justify-content: flex-start; text-align: start; text-transform: none; }
+.mui-ex-pivot-format-commands { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mui-ex-pivot-format-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.mui-ex-pivot-format-choice { flex: 1 1 96px; min-width: 0; }
+.mui-ex-pivot-format-number { flex: 1 1 64px; min-width: 0; }
+.mui-ex-pivot-format-colour { flex: none; width: 44px; height: 30px; padding: 1px 2px; box-sizing: border-box; }
 .mui-ex-pivot-actions { display: flex; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
 
 /* The Pivot Toolbar above the report (ADR-0061): the report filter band on its left; Layout ▾, Refresh and the Field

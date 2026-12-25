@@ -42,7 +42,7 @@ export interface ReportMenuActions {
     readonly showDetails: (valueColumn: number) => void;
     /** Value Field Settings… for the Value Field at `valueField`, in the pane, while `holds` says the pane holds the
      * one the cell showed there. */
-    readonly valueFieldSettings: (valueField: number, holds: (pane: PivotLayout) => boolean) => void;
+    readonly valueFieldPanel: (panel: 'value-field-settings' | 'conditional-formats', valueField: number, holds: (pane: PivotLayout) => boolean) => void;
     /** Group… for `field`, a row field the pane places, in the pane, under its entry. */
     readonly group: (field: string) => void;
     readonly setFieldListShown: (shown: boolean) => void;
@@ -141,9 +141,11 @@ export function reportMenuCommands(model: ReportMenuModel, actions: ReportMenuAc
         // Show Details is always offered: the tab, the dialog or the Consumer takes the records (ADR-0059). An empty
         // cell has none to show.
         add('show-details', row.values[valueColumn] !== undefined, () => { actions.showDetails(valueColumn); });
-        // The panel opens in the pane, under the Value Field's entry: offered while the pane shows that Value Field
+        // Each panel opens in the pane, under the Value Field's entry: offered while the pane shows that Value Field
         // where the report does.
-        if (shown !== undefined) add('value-field-settings', holds(pane), () => { actions.valueFieldSettings(valueField, holds); });
+        if (shown !== undefined) {
+            for (const panel of ['value-field-settings', 'conditional-formats'] as const) add(panel, holds(pane), () => { actions.valueFieldPanel(panel, valueField, holds); });
+        }
     }
     // Group… and Ungroup on a row field's label (ADR-0783). The panel opens in the pane, while the pane has the field in
     // Rows, and from the grouping it has there.

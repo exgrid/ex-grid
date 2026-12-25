@@ -427,6 +427,15 @@ export class PivotReport {
         return pivotValueOf(value, plan.numberFormat, isPivotPercentage(plan.showValuesAs), this.#options.culture);
     }
 
+    /** The figure at a row and a value column as `valueAt` answers its number, without writing its text; `undefined` for an
+     * empty cell and an Error Value. @internal */
+    figureAt(row: PivotReportRow, valueColumn: number): number | undefined {
+        const vf = this.valueFieldAt(row, valueColumn);
+        if (!row.carriesValues || vf < 0) return undefined;
+        const value = this.#reader.shown(rowNode(row), columnNode(elementAt(this.valueColumns, valueColumn)), vf);
+        return value.kind === 'empty' || value.kind === 'error' ? undefined : value.number;
+    }
+
     // A row of this report's lineage, or the refusal that names it.
     #own(row: PivotReportRow): void {
         if (lineageOf(row) !== this.#lineage) {

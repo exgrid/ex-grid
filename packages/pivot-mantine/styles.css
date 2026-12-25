@@ -77,6 +77,15 @@
 .mantine-ex-pivot-loading { display: flex; align-items: center; gap: 8px; }
 .mantine-ex-pivot-sample { color: var(--mantine-color-dimmed); }
 .mantine-ex-pivot-units { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+/* Conditional Formatting… (ADR-0913): the rules in a list of their own, and the selected one's controls, a line at a time. */
+.mantine-ex-pivot-format-rules { display: flex; flex-direction: column; gap: 2px; max-height: 152px; overflow-y: auto; }
+.mantine-ex-pivot-format-rules .mantine-ex-pivot-format-rule { flex: none; height: auto; justify-content: flex-start; text-align: start; }
+.mantine-ex-pivot-format-rules .mantine-ex-pivot-format-rule .mantine-Button-label { white-space: normal; line-height: 1.35; padding: 4px 0; }
+.mantine-ex-pivot-format-commands { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mantine-ex-pivot-format-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.mantine-ex-pivot-format-choice { flex: 1 1 96px; min-width: 0; }
+.mantine-ex-pivot-format-number { flex: 1 1 64px; min-width: 0; }
+.mantine-ex-pivot-format-colour { flex: none; width: 44px; height: 30px; padding: 1px 2px; box-sizing: border-box; }
 .mantine-ex-pivot-actions { display: flex; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
 
 /* The Pivot Toolbar above the report (ADR-0061): the report filter band on its left; Layout ▾, Refresh and the

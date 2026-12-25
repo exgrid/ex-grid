@@ -1928,7 +1928,9 @@ One rule of a Sheet: the ranges it applies to, a condition the engine judges for
 **Conditional Look** it shows where the condition holds, and Excel's Stop If True. The Sheet holds them in their
 order, the first deciding first; they are document data, recorded in the Sheet Document and carried by `.xlsx`. A
 colour scale is one, whose Fill lies between the colours of its points
-([ADR-0770](./docs/adr/0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)).
+([ADR-0770](./docs/adr/0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)). In a pivot it is one rule of a Value Field, over that
+field's figures and carried by the Pivot Layout; the report says the numbers it turns on, and a total takes part only where the rule
+says all cells ([ADR-0913](./docs/adr/0913-a-value-fields-conditional-formats-are-in-the-layout-and-the-report-says-the-numbers-they-turn-on.md)).
 _Avoid_: rule on its own outside the Rules Manager's words, Tone (a Column's, declared by a Consumer), highlight
 
 **Data Bar**:

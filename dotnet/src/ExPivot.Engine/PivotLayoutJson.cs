@@ -17,9 +17,12 @@ public static class PivotLayoutJson
     public const int Version = 1;
 
     /// <summary>The newest version this reader reads, and the one this writer writes for a layout
-    /// with a Custom Aggregation (ADR-0888): a reader of an earlier version refuses it, where it would
-    /// otherwise show the sum.</summary>
-    public const int NewestVersion = 7;
+    /// with Conditional Formats (ADR-0913): a reader of an earlier version refuses it, where it would
+    /// otherwise show every figure alike.</summary>
+    public const int NewestVersion = 8;
+
+    // A Custom Aggregation (ADR-0888): a reader of an earlier version would show the sum.
+    private const int CustomAggregationVersion = 7;
 
     // A layout that shows Items with no data, or says what an empty cell shows (ADR-0885): a reader of an
     // earlier version would leave rows out.
@@ -44,7 +47,8 @@ public static class PivotLayoutJson
     private const int FiltersVersion = 2;
 
     private static int VersionOf(PivotLayout layout)
-        => layout.Values.Any(value => value.CustomAggregation is not null) ? NewestVersion
+        => layout.Values.Any(value => value.ConditionalFormats.Count > 0) ? NewestVersion
+            : layout.Values.Any(value => value.CustomAggregation is not null) ? CustomAggregationVersion
             : layout.EmptyCells is not null || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.ShowItemsWithNoData) ? EmptyCellsVersion
             : layout.MultipleFilters || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.DateFilter is not null) ? DateFiltersVersion
             : layout.Groups.Count > 0 ? GroupsVersion
@@ -112,6 +116,13 @@ public static class PivotLayoutJson
                 }
                 if (value.NumberFormat is not null)
                     json.WriteString("numberFormat", value.NumberFormat);
+                if (value.ConditionalFormats.Count > 0)
+                {
+                    json.WriteStartArray("conditionalFormats");
+                    foreach (var rule in value.ConditionalFormats)
+                        PivotConditionalFormatJson.Write(json, rule);
+                    json.WriteEndArray();
+                }
                 json.WriteEndObject();
             }
             json.WriteEndArray();
@@ -146,8 +157,10 @@ public static class PivotLayoutJson
             throw new FormatException($"A Pivot Layout of version {number} has no 'dateFilter'.");
         if (number < DateFiltersVersion && root.TryGetProperty("multipleFilters", out _))
             throw new FormatException($"A Pivot Layout of version {number} has no 'multipleFilters'.");
-        if (number < NewestVersion && Array(root, "values").Any(value => value.TryGetProperty("customAggregation", out _)))
+        if (number < CustomAggregationVersion && Array(root, "values").Any(value => value.TryGetProperty("customAggregation", out _)))
             throw new FormatException($"A Pivot Layout of version {number} has no 'customAggregation'.");
+        if (number < NewestVersion && Array(root, "values").Any(value => value.TryGetProperty("conditionalFormats", out _)))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'conditionalFormats'.");
         if (number < EmptyCellsVersion && root.TryGetProperty("emptyCells", out _))
             throw new FormatException($"A Pivot Layout of version {number} has no 'emptyCells'.");
         if (number < EmptyCellsVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("showItemsWithNoData", out _))))
@@ -459,6 +472,7 @@ public static class PivotLayoutJson
             BaseField = OptionalString(element, "baseField"),
             BaseItem = ReadBaseItem(element),
             NumberFormat = OptionalString(element, "numberFormat"),
+            ConditionalFormats = [.. Array(element, "conditionalFormats").Select(PivotConditionalFormatJson.Read)],
         };
         return value.BaseProblem is { } problem ? throw new FormatException(problem) : value;
     }

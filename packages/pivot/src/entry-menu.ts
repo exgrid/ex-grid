@@ -3,8 +3,8 @@
 // taken against the layout the menu was drawn from, as a gesture in the Field List does (spine rule 6), and where
 // the entry it was opened on stands in that layout, which the keyboard goes back to.
 //
-// Filter…, Label Filters…, Date Filters…, Value Filters…, Top 10…, Group…, Field Settings… and Value Field Settings… open a panel in the
-// menu's place; Clear Filter takes everything that filters a field away (ADR-0641, ADR-0882).
+// Filter…, Label Filters…, Date Filters…, Value Filters…, Top 10…, Group…, Field Settings…, Value Field Settings… and Conditional
+// Formatting… open a panel in the menu's place; Clear Filter takes everything that filters a field away (ADR-0641, ADR-0882).
 
 import {
     clearFilters, entriesIn, filtersCarried, isPivotTimeline, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setShowItemsWithNoData, setSlicer, setSort,
@@ -34,7 +34,7 @@ export interface EntryMenuEdit extends FieldListEdit {
 }
 
 /** A panel a field's menu opens. */
-export type EntryPanel = 'filter-items' | 'label-filters' | 'date-filters' | 'value-filters' | 'top-10' | 'group' | 'field-settings' | 'value-field-settings';
+export type EntryPanel = 'filter-items' | 'label-filters' | 'date-filters' | 'value-filters' | 'top-10' | 'group' | 'field-settings' | 'value-field-settings' | 'conditional-formats';
 
 /** One command of a field's menu: what it is, and the change it makes when pressed, or the panel it opens. */
 export interface EntryMenuCommand extends Omit<PivotMenuCommand, 'invoke'> {
@@ -120,7 +120,10 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
         const next = removeEntry(layout, entry);
         return edit(next, entryOfField(next, name, entry));
     });
-    if (entry.area === 'values') opens('value-field-settings', true);
+    if (entry.area === 'values') {
+        opens('value-field-settings', true);
+        opens('conditional-formats', true);
+    }
     // Excel's Date Filters, for a field of dates that is in no groups (ADR-0882).
     const dates = field.type === 'date' && field.datePart === undefined && layout.groups?.some(group => group.name === name) !== true;
     // Excel's Add as Slicer (ADR-0881), for a field that filters: any but one in Values.

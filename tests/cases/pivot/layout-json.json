@@ -14,10 +14,10 @@
     },
     {
       "name": "ADR-0059: a document of another version is refused, never half-read",
-      "read": "{\"version\":8}",
+      "read": "{\"version\":9}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 8 cannot be read; this reader reads versions 1 to 7."
+        "saying": "A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -30,7 +30,7 @@
       "read": "{\"version\":1.0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 7."
+        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -38,7 +38,7 @@
       "read": "{\"version\":1e0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 7."
+        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -46,7 +46,7 @@
       "read": "{\"version\":-0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 7."
+        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -54,15 +54,15 @@
       "read": "{\"version\":12345678901234567890}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 7."
+        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
-      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":8}",
-      "read": "{\"version\":1,\"version\":8}",
+      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":9}",
+      "read": "{\"version\":1,\"version\":9}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 8 cannot be read; this reader reads versions 1 to 7."
+        "saying": "A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -172,10 +172,10 @@
     },
     {
       "name": "ADR-0783: version 6 is refused",
-      "read": "{\"version\":8}",
+      "read": "{\"version\":9}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 8 cannot be read; this reader reads versions 1 to 7."
+        "saying": "A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
@@ -310,6 +310,90 @@
     {"name": "ADR-0888: an Aggregation of a field names it", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"sum\":[\"A\",\"B\"]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression's 'sum' names the field it is of (ADR-0888)."}},
     {"name": "ADR-0888: an expression that reads no field is refused", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"add\":[1,2]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: The Custom Aggregation 'X' reads no Aggregation of any field (ADR-0888)."}},
     {"name": "ADR-0888: an expression nests 32 deep at most", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":\"sum\"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression nests 32 deep at most (ADR-0888)."}},
-    {"name": "ADR-0888: a version that knows no Custom Aggregation refuses a document that has one", "read": "{\"version\":6,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":\"max\"}}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 6 has no 'customAggregation'."}}
+    {"name": "ADR-0888: a version that knows no Custom Aggregation refuses a document that has one", "read": "{\"version\":6,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":\"max\"}}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 6 has no 'customAggregation'."}},
+    {
+      "name": "ADR-0913 (PV-115): Conditional Formats of every kind are written in one order of members, as version 8, and read back",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"between\",\"operand\":-1.5,\"operand2\":10,\"look\":{\"fontColour\":\"#9C0006\",\"bold\":true,\"italic\":true,\"underline\":true,\"strikethrough\":true,\"fill\":\"#FFC7CE\"}},{\"kind\":\"cell\",\"comparison\":\"greaterThan\",\"operand\":0,\"look\":{\"fill\":\"#FFC7CE\"},\"cells\":\"all\"},{\"kind\":\"top\",\"count\":10,\"percent\":true,\"bottom\":true,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"top\",\"count\":3,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"average\",\"below\":true,\"orEqual\":true,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"error\",\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"colourScale\",\"points\":[{\"at\":\"min\",\"colour\":\"#F8696B\"},{\"at\":\"percentile\",\"value\":50,\"colour\":\"#FFEB84\"},{\"at\":\"max\",\"colour\":\"#63BE7B\"}]},{\"kind\":\"dataBar\",\"colour\":\"#638EC6\",\"negativeColour\":\"#FF0000\",\"gradient\":false,\"min\":{\"at\":\"number\",\"value\":0},\"max\":{\"at\":\"percent\",\"value\":90},\"showsValue\":false,\"cells\":\"all\"},{\"kind\":\"iconSet\",\"set\":\"3Arrows\",\"steps\":[{\"at\":\"percent\",\"value\":33},{\"at\":\"number\",\"value\":67.5,\"orEqual\":false}],\"reversed\":true,\"showsValue\":false}]}]}",
+      "expect": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"between\",\"operand\":-1.5,\"operand2\":10,\"look\":{\"fontColour\":\"#9C0006\",\"bold\":true,\"italic\":true,\"underline\":true,\"strikethrough\":true,\"fill\":\"#FFC7CE\"}},{\"kind\":\"cell\",\"comparison\":\"greaterThan\",\"operand\":0,\"look\":{\"fill\":\"#FFC7CE\"},\"cells\":\"all\"},{\"kind\":\"top\",\"count\":10,\"percent\":true,\"bottom\":true,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"top\",\"count\":3,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"average\",\"below\":true,\"orEqual\":true,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"error\",\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"colourScale\",\"points\":[{\"at\":\"min\",\"colour\":\"#F8696B\"},{\"at\":\"percentile\",\"value\":50,\"colour\":\"#FFEB84\"},{\"at\":\"max\",\"colour\":\"#63BE7B\"}]},{\"kind\":\"dataBar\",\"colour\":\"#638EC6\",\"negativeColour\":\"#FF0000\",\"gradient\":false,\"min\":{\"at\":\"number\",\"value\":0},\"max\":{\"at\":\"percent\",\"value\":90},\"showsValue\":false,\"cells\":\"all\"},{\"kind\":\"iconSet\",\"set\":\"3Arrows\",\"steps\":[{\"at\":\"percent\",\"value\":33},{\"at\":\"number\",\"value\":67.5,\"orEqual\":false}],\"reversed\":true,\"showsValue\":false}]}]}"
+    },
+    {
+      "name": "ADR-0913 (PV-115): what a rule leaves out is its default, and what says a default is written without it",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"look\":{\"fill\":\"#ffc7ce\",\"bold\":false},\"operand\":-0.0,\"comparison\":\"equals\",\"kind\":\"cell\",\"cells\":\"items\"},{\"kind\":\"dataBar\",\"colour\":\"#638ec6\",\"gradient\":true},{\"kind\":\"iconSet\",\"set\":\"4Rating\"}]}]}",
+      "expect": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"equals\",\"operand\":0,\"look\":{\"fill\":\"#FFC7CE\"}},{\"kind\":\"dataBar\",\"colour\":\"#638EC6\"},{\"kind\":\"iconSet\",\"set\":\"4Rating\",\"steps\":[{\"at\":\"percent\",\"value\":25},{\"at\":\"percent\",\"value\":50},{\"at\":\"percent\",\"value\":75}]}]}]}"
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a kind that is none",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"formula\",\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'formula' is not a kind of Conditional Format (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a member the kind does not have",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"error\",\"operand\":1,\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: A Conditional Format of kind 'error' has no 'operand' (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: one number where between takes two",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"between\",\"operand\":1,\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'between' compares with two numbers (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a comparison of Top 10",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"cell\",\"comparison\":\"top\",\"operand\":1,\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'top' is not a comparison of a Conditional Format (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a look that sets nothing",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"error\",\"look\":{\"bold\":false}}]}]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'conditionalFormats' cannot be: A Conditional Format's 'look' sets a part at least: a colour, bold, italic, underline, strikethrough or a Fill (ADR-0913)."
+      }
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a colour by its name",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"error\",\"look\":{\"fill\":\"red\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'fill' is a colour written #RRGGBB (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: more than every percent",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"top\",\"count\":101,\"percent\":true,\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: 'count' is a whole number from 1 to 100 (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a scale of one point",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"colourScale\",\"points\":[{\"at\":\"min\",\"colour\":\"#FFFFFF\"}]}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: A Colour Scale has two points or three (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a scale that starts at the highest",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"colourScale\",\"points\":[{\"at\":\"max\",\"colour\":\"#FFFFFF\"},{\"at\":\"min\",\"colour\":\"#FFFFFF\"}]}]}]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'conditionalFormats' cannot be: A Colour Scale's lowest figure is its first point, and its highest the last (ADR-0913)."
+      }
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: steps that are not as many as the icons",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"iconSet\",\"set\":\"5Quarters\",\"steps\":[{\"at\":\"number\",\"value\":1}]}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: An Icon Set of 5 icons has 4 steps (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: an end of a Data Bar at the wrong side",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"dataBar\",\"colour\":\"#638EC6\",\"min\":{\"at\":\"max\"}}]}]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'conditionalFormats' cannot be: A Data Bar's shortest bar is not the highest figure's, nor its longest the lowest's (ADR-0913)."
+      }
+    },
+    {
+      "name": "ADR-0913 (PV-115): refused by name: a percent past 100",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"iconSet\",\"set\":\"3Flags\",\"steps\":[{\"at\":\"percent\",\"value\":101},{\"at\":\"percent\",\"value\":50}]}]}]}",
+      "expect": {"refusal": "format", "saying": "'conditionalFormats' cannot be: An Icon Set's step at a percent is 0 to 100 (ADR-0913)."}
+    },
+    {
+      "name": "ADR-0913 (PV-115): a version that knows no Conditional Format refuses a document that has one",
+      "read": "{\"version\":7,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"conditionalFormats\":[{\"kind\":\"error\",\"look\":{\"fill\":\"#FFC7CE\"}}]}]}",
+      "expect": {"refusal": "format", "saying": "A Pivot Layout of version 7 has no 'conditionalFormats'."}
+    }
   ]
 }

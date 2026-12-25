@@ -13,7 +13,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import { MuiSizeContext, refuseThemeWithoutVariables, type MuiExGridSize } from '@ex-grid/mui';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotConditionalFormatsSlotContext, PivotEmptyCellsSlotContext, PivotFormatControl, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -209,6 +209,52 @@ function MuiEmptyCells({ context }: { readonly context: PivotEmptyCellsSlotConte
             slotProps: { inputLabel: { shrink: true } },
             onChange: event => { context.setText(event.target.value); },
         }),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** A control of a rule's (ADR-0913), whichever it is: a list, a number, a colour or a checkbox. */
+function formatControl(control: PivotFormatControl, set: PivotConditionalFormatsSlotContext['set'], size: MuiExGridSize['size']): ReactElement {
+    const { id, label } = control;
+    switch (control.kind) {
+        case 'choice': return createElement(TextField, {
+            key: id, size, select: true, value: control.value, ...claimsNothing, className: 'mui-ex-pivot-format-choice',
+            slotProps: { select: { native: true }, htmlInput: { 'aria-label': label } }, onChange: event => { set(id, event.target.value); },
+        }, ...control.choices.map(choice => createElement('option', { key: choice.value, value: choice.value }, choice.label)));
+        case 'number': return createElement(TextField, {
+            key: id, size, value: control.value, ...claimsNothing, className: 'mui-ex-pivot-format-number',
+            slotProps: { htmlInput: { 'aria-label': label, inputMode: 'decimal' } }, onChange: event => { set(id, event.target.value); },
+        });
+        // The browser's own colour input, which holds a colour in small letters: MUI has none.
+        case 'colour': return createElement('input', {
+            key: id, type: 'color', 'aria-label': label, value: control.value.toLowerCase(), ...claimsNothing, className: 'mui-ex-pivot-format-colour',
+            onChange: event => { set(id, event.currentTarget.value); },
+        });
+        case 'check': return labelled(label, createElement(Checkbox, { size, checked: control.value, onChange: event => { set(id, event.target.checked); } }), size, claimsNothing, id);
+        default: throw new Error(`Internal: '${String(control satisfies never)}' is no kind of control.`);
+    }
+}
+
+/** Conditional Formatting… (ADR-0913): the rules, the selected one taking the keyboard, or New Rule where there is none; the
+ * buttons that change the list; the selected rule's controls, a line at a time; and the pivot's refusal. */
+function MuiConditionalFormats({ context }: { readonly context: PivotConditionalFormatsSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const { size } = useMuiSize();
+    return createElement('div', { className: 'mui-ex-pivot-panel' },
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
+        createElement('div', { role: 'group', 'aria-label': view.rulesLabel, className: 'mui-ex-pivot-format-rules' },
+            view.rules.length === 0 ? createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'text.secondary' }, view.none) : null,
+            ...view.rules.map(rule => createElement(Button, {
+                key: rule.key, type: 'button', size, variant: rule.selected ? 'contained' : 'text', disableElevation: true, 'aria-pressed': rule.selected, ...(rule.selected ? { ref: first } : {}),
+                className: 'mui-ex-pivot-format-rule', onClick: () => { context.select(rule.key); }, ...claimsClick,
+            }, rule.label))),
+        createElement('div', { className: 'mui-ex-pivot-format-commands' }, ...view.commands.map(command => createElement(Button, {
+            key: command.id, type: 'button', size, variant: 'outlined', disabled: !command.enabled, ...(command.id === 'new' && view.rules.length === 0 ? { ref: first } : {}),
+            onClick: () => { context.press(command.id); }, ...claimsClick,
+        }, command.label))),
+        ...view.rows.map(row => createElement('div', { key: row.id },
+            row.label === '' ? null : createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), gutterBottom: true }, row.label),
+            createElement('div', { className: 'mui-ex-pivot-format-controls' }, ...row.controls.map(control => formatControl(control, context.set, size))))),
         view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
         panelActions(context, size));
 }
@@ -510,6 +556,7 @@ export const muiPivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MuiValueFilter, { context }),
     group: (context: PivotGroupSlotContext) => createElement(MuiGroup, { context }),
     emptyCells: (context: PivotEmptyCellsSlotContext) => createElement(MuiEmptyCells, { context }),
+    conditionalFormats: (context: PivotConditionalFormatsSlotContext) => createElement(MuiConditionalFormats, { context }),
     saveReport: (context: PivotSaveReportSlotContext) => createElement(MuiSaveReport, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MuiValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MuiPivotToolbar, { context }),

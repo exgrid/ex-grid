@@ -732,7 +732,7 @@
             "required": ["version"],
             "description": "A pivot layout, its fields named by the input's columns. Every member left out takes Excel's default.",
             "properties": {
-              "version": { "enum": [1, 2, 3, 4, 5, 6, 7], "description": "7 with a customAggregation; else 6 with emptyCells or a showItemsWithNoData; else 5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
+              "version": { "enum": [1, 2, 3, 4, 5, 6, 7, 8], "description": "8 with conditionalFormats; else 7 with a customAggregation; else 6 with emptyCells or a showItemsWithNoData; else 5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
               "form": { "enum": ["compact", "outline", "tabular"], "description": "How row labels are set out; by default compact." },
               "valuesAxis": { "enum": ["columns", "rows"], "description": "Where two or more values stand; by default across the columns." },
               "valuesPosition": { "type": "integer", "minimum": 0, "description": "How many of the valuesAxis' fields the values stand under: 0 divides the whole report into one block for each value. By default all of them, so the values stand side by side under each item." },
@@ -923,6 +923,13 @@
             "description": "One item: its kind and its value as invariant text, a date as yyyy-MM-ddTHH:mm:ss; (blank) has no value.",
             "properties": { "kind": { "enum": ["number", "date", "text", "boolean", "error", "blank"] }, "value": { "type": "string" } }
           },
+          "pivotPlace": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at"],
+            "description": "A place among a rule's figures: the lowest, the highest, a number, that many percent of the way between them, or a percentile. The last three need value.",
+            "properties": { "at": { "enum": ["min", "max", "number", "percent", "percentile"] }, "value": { "type": "number" } }
+          },
           "pivotValue": {
             "type": "object",
             "additionalProperties": false,
@@ -941,6 +948,53 @@
                 "properties": {
                   "name": { "type": "string", "description": "What it is called, such as Average price; also its header unless caption says another." },
                   "expression": { "type": ["number", "string", "object"], "description": "A number; an aggregation's name, such as \"max\", of this value field's own field; {\"sum\":\"units\"}, one of a named input column; or {op:[...]}, op one of add, subtract, multiply, divide, power, largest and smallest, or {op:expression}, op one of abs, sqrt, ln and exp. At most 32 levels deep." }
+                }
+              },
+              "conditionalFormats": {
+                "type": "array",
+                "description": "Rules that give a figure a look by what it is, the first that sets a part of the look winning; the layout is then version 8. A rule is over the cells under no total unless cells is all. Its kind says which other members it takes. cell: comparison, operand, operand2 and look. top: count, percent, bottom and look. average: below, orEqual and look. error: look. colourScale: points. dataBar: colour, negativeColour, gradient, min, max and showsValue. iconSet: set, steps, reversed and showsValue.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind"],
+                  "properties": {
+                    "kind": { "enum": ["cell", "top", "average", "error", "colourScale", "dataBar", "iconSet"] },
+                    "cells": { "enum": ["items", "all"], "description": "all for the subtotals and grand totals too; by default items." },
+                    "look": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "What the rule sets, one part at least; a colour is #RRGGBB. Good is fill #C6EFCE with fontColour #006100, bad is fill #FFC7CE with fontColour #9C0006.",
+                      "properties": { "fontColour": { "type": "string" }, "fill": { "type": "string" }, "bold": { "type": "boolean" }, "italic": { "type": "boolean" }, "underline": { "type": "boolean" }, "strikethrough": { "type": "boolean" } }
+                    },
+                    "comparison": { "enum": ["equals", "doesNotEqual", "greaterThan", "greaterThanOrEqual", "lessThan", "lessThanOrEqual", "between", "notBetween"] },
+                    "operand": { "type": "number", "description": "The number a figure is compared with; under a percentage showValuesAs, 0.5 is 50%." },
+                    "operand2": { "type": "number", "description": "The second number of between and notBetween alone." },
+                    "count": { "type": "integer", "description": "How many figures, 1 to 1000, or what percent of them, 1 to 100." },
+                    "percent": { "type": "boolean", "description": "Whether count is a percent; by default false." },
+                    "bottom": { "type": "boolean", "description": "The lowest figures instead of the highest." },
+                    "below": { "type": "boolean", "description": "Below the average instead of above it." },
+                    "orEqual": { "type": "boolean", "description": "Whether a figure equal to the average is taken too." },
+                    "points": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 3,
+                      "description": "The colours of the lowest place, of a middle one if there are three, and of the highest; min stands first only, max last only.",
+                      "items": { "type": "object", "additionalProperties": false, "required": ["at", "colour"], "properties": { "at": { "enum": ["min", "max", "number", "percent", "percentile"] }, "value": { "type": "number" }, "colour": { "type": "string", "description": "#RRGGBB." } } }
+                    },
+                    "colour": { "type": "string", "description": "The bar's colour, #RRGGBB." },
+                    "negativeColour": { "type": "string", "description": "A negative figure's bar's colour; by default colour." },
+                    "gradient": { "type": "boolean", "description": "Whether the bar fades towards its tip; by default true." },
+                    "min": { "$ref": "#/$defs/pivotPlace", "description": "What the shortest bar stands for; by default the lowest figure or 0, whichever is lower." },
+                    "max": { "$ref": "#/$defs/pivotPlace", "description": "What the longest bar stands for; by default the highest figure or 0, whichever is higher." },
+                    "set": { "enum": ["3Arrows", "3ArrowsGray", "3Flags", "3TrafficLights1", "3TrafficLights2", "3Signs", "3Symbols", "3Symbols2", "3Stars", "3Triangles", "4Arrows", "4ArrowsGray", "4RedToBlack", "4Rating", "4TrafficLights", "5Arrows", "5ArrowsGray", "5Rating", "5Quarters", "5Boxes"], "description": "The icons, the first digit saying how many." },
+                    "steps": {
+                      "type": "array",
+                      "description": "Where each icon after the lowest begins, one fewer than the icons; by default equal parts of 100 percent.",
+                      "items": { "type": "object", "additionalProperties": false, "required": ["at", "value"], "properties": { "at": { "enum": ["number", "percent", "percentile"] }, "value": { "type": "number" }, "orEqual": { "type": "boolean", "description": "false where the icon begins only above value." } } }
+                    },
+                    "reversed": { "type": "boolean", "description": "Whether the highest figures take the set's first icon." },
+                    "showsValue": { "type": "boolean", "description": "false for the bar or the icon without the figure." }
+                  }
                 }
               },
               "caption": { "type": "string", "description": "Its header, never a column's name; by default Excel's, such as Sum of pnl." },

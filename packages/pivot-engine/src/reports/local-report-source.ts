@@ -29,6 +29,7 @@ import {
     buildReportSteps, pendingSpans, reachesPending, rowIdOf, rowLabelsAlike, sameRowsSteps, shownSiblings, siblingPlace, type PendingSpan, type PivotReport,
     type PivotReportRow, type PivotRowKey,
 } from '../report/report';
+import { conditionalScaleSteps } from '../report/conditional-scales';
 import type { PivotValue } from '../report/value';
 import { publicKeyId } from '../items/item-key';
 import { PivotJson } from '../source/pivot-json';
@@ -645,6 +646,7 @@ export class LocalPivotReportSource implements PivotReportSource {
             let widths: readonly number[] = Object.freeze([]);
             if (metrics === undefined) this.#labelSizing.forget();
             else widths = await slicer.run(this.#labelSizing.widthSteps(report, metrics, unpublished.batches, unpublished.reset));
+            const scales = await slicer.run(conditionalScaleSteps(report));
             // Nothing below awaits: the version is published whole, or not at all; and not by a source disposed
             // while it was computed.
             this.#checkOpen();
@@ -668,6 +670,7 @@ export class LocalPivotReportSource implements PivotReportSource {
                 headerTierCount: report.headerTierCount,
                 valueCaptions: report.valueCaptions,
                 labelWidths: widths,
+                ...(scales.length === 0 ? {} : { conditionalScales: scales }),
                 changeMarks: marks,
             });
             last = Object.freeze({ metadata, report, source: this.#source, fields, options: optionsOf(request.settings) });

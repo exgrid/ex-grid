@@ -4,6 +4,7 @@
 // is also the change signal. The create functions fill every setting a caller leaves out with the C#
 // engine's default, so a layout made here and one made in C# from the same choices are the same layout.
 
+import { conditionalFormatsEqual, pivotConditionalFormat, type PivotConditionalFormat, type PivotConditionalFormatInput } from './conditional-format';
 import { customAggregationsEqual, pivotCustomAggregation, type PivotCustomAggregation } from '../aggregates/expression';
 import { itemKeysEqual, pivotItemKey, type PivotItemKey } from '../items/item-key';
 import {
@@ -117,6 +118,9 @@ export interface PivotValueField {
     /** A .NET format string the values are shown in under the report's locale, or absent for General,
      * at most eleven characters besides a minus sign, or `0.00%` for a percentage. */
     readonly numberFormat?: string;
+    /** The looks its figures take by what they are, the first rule first: where several hold on a cell, each part of the look
+     * comes from the first that sets it (ADR-0913). Absent for none. */
+    readonly conditionalFormats?: readonly PivotConditionalFormat[];
 }
 
 /** Which Pivot Fields stand in which Areas, and the report's form and totals (ADR-0059). */
@@ -202,6 +206,8 @@ export interface PivotValueFieldInput {
     readonly baseItem?: PivotBaseItem;
     /** A .NET format string the values are shown in. */
     readonly numberFormat?: string;
+    /** The looks its figures take by what they are, the first rule first (ADR-0913); none when left out. */
+    readonly conditionalFormats?: readonly PivotConditionalFormatInput[];
 }
 
 /** A layout's settings, each its default when left out: no field anywhere, Σ Values in Columns, the
@@ -284,7 +290,8 @@ export function baseProblem(value: PivotValueField): string | undefined {
 /** Whether two Value Fields are one, member by member, as the C# engine's record equality says. */
 export function valueFieldsEqual(a: PivotValueField, b: PivotValueField): boolean {
     return a.field === b.field && a.aggregation === b.aggregation && customAggregationsEqual(a.customAggregation, b.customAggregation) && a.caption === b.caption && a.showValuesAs === b.showValuesAs
-        && a.numberFormat === b.numberFormat && a.baseField === b.baseField && baseItemsEqual(a.baseItem, b.baseItem);
+        && a.numberFormat === b.numberFormat && a.baseField === b.baseField && baseItemsEqual(a.baseItem, b.baseItem)
+        && conditionalFormatsEqual(a.conditionalFormats, b.conditionalFormats);
 }
 
 function baseItemsEqual(a: PivotBaseItem | undefined, b: PivotBaseItem | undefined): boolean {
@@ -414,7 +421,7 @@ export function valueFiltersEqual(a: PivotValueFilter | undefined, b: PivotValue
 
 /** A Value Field of the field, its settings checked and frozen. */
 export function createPivotValueField(input: string | PivotValueFieldInput): PivotValueField {
-    const { field, aggregation = 'sum', customAggregation, showValuesAs = 'noCalculation', caption, numberFormat, baseField, baseItem }: PivotValueFieldInput =
+    const { field, aggregation = 'sum', customAggregation, showValuesAs = 'noCalculation', caption, numberFormat, baseField, baseItem, conditionalFormats = [] }: PivotValueFieldInput =
         typeof input === 'string' ? { field: input } : input;
     const value: { -readonly [K in keyof PivotValueField]: PivotValueField[K] } = { field: fieldName(field), aggregation, showValuesAs };
     if (customAggregation !== undefined) value.customAggregation = pivotCustomAggregation(customAggregation);
@@ -422,6 +429,8 @@ export function createPivotValueField(input: string | PivotValueFieldInput): Piv
     if (numberFormat !== undefined) value.numberFormat = numberFormat;
     if (baseField !== undefined) value.baseField = fieldName(baseField);
     if (baseItem !== undefined) value.baseItem = pivotBaseItem(baseItem);
+    if (!Array.isArray(conditionalFormats)) throw new TypeError(`The Conditional Formats of '${field}' are a list (ADR-0913).`);
+    if (conditionalFormats.length > 0) value.conditionalFormats = Object.freeze(conditionalFormats.map(pivotConditionalFormat));
     return Object.freeze(value);
 }
 

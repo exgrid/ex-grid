@@ -191,6 +191,9 @@ public sealed record PivotReportMetadata(PivotReportVersion Version, string Sour
 {
     /// <summary>Maximum label widths computed at the report source under the requested metrics.</summary>
     public IReadOnlyList<double> LabelWidths { get; init; } = [];
+    /// <summary>The numbers each Value Field's Conditional Formats turn on over the whole report (ADR-0913), the
+    /// Value Fields in their order and each one's rules in theirs; empty for a layout without a rule.</summary>
+    public IReadOnlyList<PivotConditionalScale> ConditionalScales { get; init; } = [];
     /// <summary>The changes the source still marks, newest first: a cell marked with one of them
     /// changed recently, and a Consumer stamps each the first time it shows it
     /// (<see cref="PivotChangeTimes"/>). A change leaves the list once the source's evidence for it

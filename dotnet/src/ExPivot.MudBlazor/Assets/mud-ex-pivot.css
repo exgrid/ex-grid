@@ -232,6 +232,47 @@
     gap: 4px;
     flex-shrink: 0;
 }
+/* Conditional Formatting… (ADR-0913): the rules in a list of their own, their buttons, and the selected one's controls. */
+.mud-ex-pivot-format-rules {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 152px;
+    overflow-y: auto;
+}
+.mud-ex-pivot-format-rules .mud-ex-pivot-format-rule {
+    flex: none;
+    justify-content: flex-start;
+    text-align: start;
+    text-transform: none;
+}
+.mud-ex-pivot-format-commands {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+}
+.mud-ex-pivot-format-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+.mud-ex-pivot-format-choice {
+    flex: 1 1 96px;
+    min-width: 0;
+}
+.mud-ex-pivot-format-controls .mud-ex-pivot-format-number {
+    flex: 1 1 64px;
+    min-width: 0;
+    margin: 0;
+}
+.mud-ex-pivot-format-colour {
+    flex: none;
+    width: 44px;
+    height: 32px;
+    padding: 1px 2px;
+    box-sizing: border-box;
+}
 /* Over the Script Core (ADR-0410): a panel's choice is a native select, whose choice the browser hands the pivot
    at once, in MudBlazor's outline, its label above it as a dense outlined field's caption; and OK that cannot
    apply is marked aria-disabled, never disabled, so a press drawn a round trip late still reaches the pivot,

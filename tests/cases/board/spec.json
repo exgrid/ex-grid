@@ -242,11 +242,11 @@
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: A Pivot Layout of version 8 cannot be read; this reader reads versions 1 to 7.",
-      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 8, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8.",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 9, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
       "refused": {
         "path": "views[0].pivot.layout",
-        "message": "The pivot's layout cannot be read: A Pivot Layout of version 8 cannot be read; this reader reads versions 1 to 7."
+        "message": "The pivot's layout cannot be read: A Pivot Layout of version 9 cannot be read; this reader reads versions 1 to 8."
       }
     },
     {
