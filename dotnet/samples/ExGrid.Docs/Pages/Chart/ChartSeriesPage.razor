@@ -211,6 +211,31 @@
         <DocsExample Builtin="typeof(ReferenceLinesOnChart)" Mud="typeof(ReferenceLinesOnChartMud)" Files="@(["Examples/Chart/LimitedRisk.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="What happened, and when">
+        <p>
+            "Why did it fall in March?" is answered by a date and a few words. An Event Mark puts them on the chart (ADR-0815):
+            <code>EventMarks = [new(day, "Rate cut") { Text = "By 25 basis points." }]</code> on the
+            <code>ChartDefinition</code>, with the position in the axis' terms, a short name, and a <code>Text</code> that says
+            more. The names stand in a strip above the plots, never over the data: a dot each, its name beside it or on a line above, and a
+            hairline down through every panel. With <code>Series</code> it is a note on one point of that series, which gets a ring around it.
+            <code>Tone</code> colours a mark <code>Negative</code> or <code>Positive</code> by the theme.
+        </p>
+        <p>
+            Point at a dot, or at its name, and the tooltip says every event there with its date and its text. Over the plot it says them after the
+            values. Events closer together than a dot is wide share one, <code>CPI +2</code>. A name that finds no room is left out and its dot stays; the Notes
+            say which, or how many of how many, as in the second chart, where a year of auctions shows as dots with a few names. An event
+            outside the range drawn is said in the Notes too. "View as table" and the CSV hold every event of the range in a column named
+            <code>Events</code>, and the chart's summary reads up to ten of them aloud.
+        </p>
+        <p>
+            On packed dates an event on a day nobody traded stands at the next session and keeps its own date in every text. One about a series
+            with no value at that position is drawn without the ring, and the Notes say so. An event with no name, or about an
+            Observation, is refused, and so is one about a bar yet, or on a chart whose positions run down. In TypeScript the definition takes
+            <code>eventMarks: [{ at: day, name: 'Rate cut', text: 'By 25 basis points.' }]</code>.
+        </p>
+        <DocsExample Builtin="typeof(EventsOnChart)" Mud="typeof(EventsOnChartMud)" Files="@(["Examples/Chart/EventfulYear.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Axes">
         <p>
             <code>ChartAxis.Dates</code>, <code>ChartAxis.Numbers</code> and <code>ChartAxis.Categories</code>

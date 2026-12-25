@@ -4,10 +4,11 @@
 // port of the C# engine's `ChartCsv`, held to it by the shared cases under tests/cases/chart/.
 import { dateOf, isoDate, wholeDay } from './day-numbers';
 import type { ChartDefinition } from './definition';
+import { writeEvent } from './event-marks';
 import { forecastAt } from './forecast';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics, ChartView } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, PriceBar, SeriesInterval } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, EventMark, PriceBar, SeriesInterval } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { hasOpen } from './price-ranges';
 import { frameOf, quotesOf } from './scene';
@@ -39,7 +40,8 @@ export interface ChartCsvOptions {
 /**
  * A row per point, after a byte-order mark: Series, the axis' title, Value, Kind (quoted, interpolated,
  * extrapolated, forecast; a Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change,
- * total and sum) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one.
+ * total and sum) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one, but in the rows after the points: one per
+ * Event Mark in the range (ADR-0815), its name as the Series, of the Kind "event", which has no value.
  */
 export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}, options: ChartCsvOptions = {}): string {
     const row = rowOf(options);
@@ -84,14 +86,19 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
             csv += row(named ? [s.name, nameOf(p), ...tail] : [s.name, ...tail]);
         }
     }
+    for (const mark of shownEvents(definition, metrics, view)) {
+        const { text: says = '' } = mark;
+        csv += row([mark.name, ...(named ? [''] : []), position(axis, mark.at), '', 'event', says]);
+    }
     return csv;
 }
 
 /**
  * A row per position, a column per series, after a byte-order mark — an Interpolated series' column says
  * so, a series with extrapolated points, or forecast ones (ADR-0812), has a column of its own for them, and a Change has two: its changes, and
- * where its walk stands after each position. An empty cell cannot tell a
- * missing value from a position the series has no point at; the long form can.
+ * where its walk stands after each position; a chart with Event Marks
+ * in the range has one of what happened, last (ADR-0815). An empty cell cannot tell a missing value from a position the series has no
+ * point at; the long form can.
  */
 export function chartCsvWide(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}, options: ChartCsvOptions = {}): string {
     const row = rowOf(options);
@@ -103,10 +110,11 @@ export function chartCsvWide(definition: ChartDefinition, metrics: ChartMetrics,
 export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}): ChartTable {
     const axis = definition.axis;
     const all = shown(definition, metrics, view);
+    const events = shownEvents(definition, metrics, view);
     // A scatter's points share positions across, so its table is a row per point, never a column per series
     // keyed by position, which would keep one point of each position (ADR-0290).
     if (definition.series.some(s => s.kind === 'observation')) {
-        return observations(definition, all);
+        return observations(definition, all, events);
     }
     const columns: Column[] = [];
     for (const [s, points] of all) {
@@ -137,6 +145,14 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
         }
         columns.push(...extra(s, points));
     }
+    if (events.length > 0) {
+        const happened = new Map<number, string>();
+        for (const mark of events) {
+            const before = happened.get(mark.at);
+            happened.set(mark.at, before === undefined ? writeEvent(mark) : `${before}; ${writeEvent(mark)}`);
+        }
+        columns.push(['Events', happened]);
+    }
     const xs = [...new Set(columns.flatMap(([, values]) => [...values.keys()]))].toSorted((a, b) => a - b);
     // A position a column has no value at is an empty cell (ticket 07), which only the long form tells from a missing value.
     // oxlint-disable-next-line ex-grid/no-stand-in-default -- ticket 07: the wide form leaves a position a series has no point at empty
@@ -152,6 +168,13 @@ export function axisTitle(axis: ChartAxis): string {
 type Column = readonly [header: string, values: ReadonlyMap<number, string>];
 
 type Shown = readonly [series: ChartSeries, points: readonly ChartPoint[]];
+
+// The Event Marks in the range shown, in the order of their positions; one about a series is hidden with it (ADR-0815).
+function shownEvents(d: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly EventMark[] {
+    const { visible, from, to } = frameOf(d, metrics, view);
+    return visible.length === 0 ? []
+        : d.eventMarks.filter(m => m.at >= from && m.at <= to && (m.series === undefined || visible.some(s => s.id === m.series))).toSorted((a, b) => a.at - b.at);
+}
 
 function frozenTable(header: readonly string[], rows: readonly (readonly string[])[]): ChartTable {
     return Object.freeze({ header: Object.freeze([...header]), rows: Object.freeze(rows.map(r => Object.freeze([...r]))) });
@@ -170,7 +193,7 @@ function shown(d: ChartDefinition, metrics: ChartMetrics, view: ChartView): Show
 // A scatter's table, a row per point, with a lower and an upper column for each quantity that has an
 // interval: named by its meaning when every series means the same, else with the meaning in a column of its
 // own (ADR-0304).
-function observations(d: ChartDefinition, all: readonly Shown[]): ChartTable {
+function observations(d: ChartDefinition, all: readonly Shown[], events: readonly EventMark[]): ChartTable {
     const title = axisTitle(d.axis);
     const header = ['Series', 'Point', title, 'Value'];
     const observing = all.filter(([s]) => s.kind === 'observation').map(([s]) => s);
@@ -227,6 +250,14 @@ function observations(d: ChartDefinition, all: readonly Shown[]): ChartTable {
             }
             rows.push(r);
         }
+    }
+    // What happened comes last, each named where a point is (ADR-0815).
+    for (const mark of events) {
+        const r = ['Events', writeEvent(mark), position(d.axis, mark.at)];
+        while (r.length < header.length) {
+            r.push('');
+        }
+        rows.push(r);
     }
     return frozenTable(header, rows);
 }

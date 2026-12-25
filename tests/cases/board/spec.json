@@ -378,6 +378,22 @@
       }
     },
     {
+      "name": "ADR-0815: a chart's events read from an input the Board does not declare are refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}], \"eventMarks\": [{\"data\": \"news\", \"x\": \"date\", \"label\": \"headline\"}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "refused": {
+        "path": "views[0].chart.eventMarks[0].data",
+        "message": "The chart reads input 'news', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0815: a chart's events read from a column the input does not declare are refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}], \"eventMarks\": [{\"data\": \"trades\", \"x\": \"day\", \"label\": \"headline\"}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "refused": {
+        "path": "views[0].chart.eventMarks[0].label",
+        "message": "eventMarks[0].label: \"trades\" has no column \"headline\"; its columns are desk, pnl, day."
+      }
+    },
+    {
       "name": "ADR-0340/0341/0342: a Board refused at 'views[0].chart.surface': A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board.",
       "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"surface\": {\"data\": \"trades\", \"x\": \"desk\", \"y\": \"day\", \"z\": \"pnl\"}}}], \"layout\": [{\"views\": [\"curve\"]}]}",
       "refused": {

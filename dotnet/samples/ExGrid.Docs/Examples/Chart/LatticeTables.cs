@@ -31,6 +31,7 @@ public static class LatticeTables
         "desks" => DeskPnl.Table,
         "outlook" => Outlook.Table,
         "targets" => Targets,
+        "news" => News,
         _ => null,
     };
 
@@ -46,6 +47,17 @@ public static class LatticeTables
     public static readonly IChartData Targets = global::ExChart.Engine.ChartData.Of(
         ("year", new object?[] { 2025, 2026, 2027 }),
         ("target", new object?[] { 14_000_000m, 16_000_000m, 18_500_000m }));
+
+    /// <summary>A sixth table: what the desk's journal says happened, a row an entry, with the kind it was filed under.</summary>
+    public static readonly IChartData News = global::ExChart.Engine.ChartData.Of(
+        ("date", new object?[] { new DateOnly(2026, 2, 5), new DateOnly(2026, 3, 19), new DateOnly(2026, 4, 2), new DateOnly(2026, 6, 11), new DateOnly(2026, 6, 24), new DateOnly(2026, 9, 17) }),
+        ("kind", new object?[] { "Rates", "Desk", "Rates", "Rates", "Desk", "Rates" }),
+        ("headline", new object?[] { "Rate held", "Two traders left", "Auction failed", "Rate cut", "Limit raised", "Rate cut" }),
+        ("detail", new object?[]
+        {
+            "The central bank held at 3.25% against a cut most expected.", null, "The ten-year auction drew bids for 0.9 times its size.", "By 25 basis points, to 3.00%.",
+            "From $4M to $5M of VaR, agreed by the risk committee.", "By 25 basis points, to 2.75%.",
+        }));
 
     private static IChartData MakeNodes()
     {
@@ -177,6 +189,27 @@ public static class LatticeTables
               "at": { "data": "targets", "column": "target", "where": { "column": "year", "equals": "2026" } } },
             { "name": "Floor", "at": 2500000, "tone": "negative" },
             { "name": "Half year", "axis": "positions", "at": "2026-06-30" }
+          ]
+        }
+        """;
+
+    /// <summary>
+    /// A year with what happened in it: the journal's entries about rates, a row a mark, and one the user said and no table holds,
+    /// which the spec writes and the Notes say it did.
+    /// </summary>
+    public const string EventsSpec = """
+        {
+          "version": 1,
+          "title": "P&L to date, and what happened",
+          "axis": { "values": "dates", "title": "Month end", "format": "mmm yyyy" },
+          "series": [
+            { "id": "pnl", "name": "P&L", "kind": "level", "data": "outlook", "x": "month", "y": "pnl", "format": "$#,##0,\"K\"" }
+          ],
+          "eventMarks": [
+            { "data": "news", "x": "date", "label": "headline", "text": "detail",
+              "where": { "column": "kind", "equals": "Rates" } },
+            { "at": "2026-07-31", "name": "Desk moved to London", "series": "pnl",
+              "text": "Three days without quotes, while the desk moved." }
           ]
         }
         """;

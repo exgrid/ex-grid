@@ -114,12 +114,28 @@
             series' axis. On <code>"axis": "positions"</code> a line stands at a date, <code>"2026-06-30"</code>, or at a category's name.
         </p>
         <p>
-            A limit said in a conversation is in no table, so a spec may write one, <code>"at": 2500000</code>: the one number of
-            the chart's it takes. The Notes under the chart and the answer the model reads say that it was written and not read, as
+            A limit said in a conversation is in no table, so a spec may write one, <code>"at": 2500000</code>: the one value of
+            a chart's it takes. The Notes under the chart and the answer the model reads say that it was written and not read, as
             the "A target and a floor" button above shows, so a reader who knows the limit sees a wrong one at once. A value the
             data does not hold any more, or a category no point stands at, leaves its line out and is said in the same place, and
             the chart is drawn. The <a href="exchart/series#limits--targets-and-averages">series page</a> says how a line is drawn
             and labelled.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Events from a table, or from the conversation">
+        <p>
+            What happened, and when, is one of the spec's <code>eventMarks</code> (ADR-0815). An entry reads the rows of a table, a
+            mark a row: <code>{"data": "news", "x": "date", "label": "headline", "text": "detail", "where": {"column": "kind",
+            "equals": "Rates"}}</code>, where <code>label</code> is the column of the names and <code>where</code> keeps the rows meant. Or
+            it writes one: <code>{"at": "2026-07-31", "name": "Desk moved to London"}</code>. Either takes a <code>tone</code>, and a
+            <code>series</code> whose points the events are about. "What happened that year" above shows both.
+        </p>
+        <p>
+            An event the spec wrote is a claim no table holds, so the Notes and the answer the model reads say that it was
+            written and not read. A row with no name is left out and counted, and one with no date is refused. A
+            <code>where</code> that no row matches is said, and the chart is drawn. The
+            <a href="exchart/series#what-happened--and-when">series page</a> says where the names stand and what happens to one that finds no room.
         </p>
     </DocsSection>
 
@@ -206,7 +222,8 @@
             key or edge per point, and a labels axis, each by its path. <code>pointLabels</code> are taken, since the thinned
             points keep the highest, the lowest, the first and the last; <code>all</code> of them are not drawn where rows
             were thinned. A Reference Line's value read from a column, and an average, are refused, since a source answers no single
-            row; one the spec writes is taken.
+            row; one the spec writes is taken. So is an event the spec writes, unless it is about a series, whose point the source may
+            have left out; a table of events is refused.
         </p>
         <p>
             <code>ExChart</code> reads through the sources itself when it is given <code>Spec</code> and

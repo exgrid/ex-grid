@@ -882,6 +882,11 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                         "items": { "$ref": "#/$defs/referenceLine" },
                         "description": "What the values are read against: a limit, a target, an average, a quarter. Never a series of equal points."
                       },
+                      "eventMarks": {
+                        "type": "array",
+                        "items": { "$ref": "#/$defs/eventMark" },
+                        "description": "What happened along the axis, named above the chart: a rate cut, a limit raised, two trades booked twice."
+                      },
                       "notes": {
                         "type": "array",
                         "items": { "type": "string" },
@@ -1325,18 +1330,54 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
             "data": { "type": "string", "description": "The Data Handle of its table." },
             "column": { "type": "string" },
             "where": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["column", "equals"],
-              "description": "The rows meant, which hold one value, such as one desk's.",
-              "properties": {
-                "column": { "type": "string" },
-                "equals": { "type": ["string", "boolean"], "description": "A number or a date as its text." }
-              }
+              "$ref": "#/$defs/where",
+              "description": "The rows meant, which hold one value, such as one desk's."
             }
           }
         }
       ]
+    },
+    "eventMark": {
+      "description": "The events of a table, one a row, or one the spec writes, which the chart then says was written.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["data", "x", "label"],
+          "properties": {
+            "data": { "type": "string", "description": "The Data Handle of the table of events." },
+            "x": { "type": "string", "description": "The column of their dates, categories or positions." },
+            "label": { "type": "string", "description": "The column that says what happened, in a few words." },
+            "text": { "type": "string", "description": "A column with the sentence behind it, read under the pointer." },
+            "where": { "$ref": "#/$defs/where" },
+            "series": { "type": "string", "description": "The id of the series whose points they are about; left out, they are about no figure." },
+            "tone": { "enum": ["negative", "positive"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["at", "name"],
+          "description": "Only for what no table holds, such as what the user said.",
+          "properties": {
+            "at": { "type": ["number", "string"], "description": "A date as \"2026-07-01\", a category's name, or a number." },
+            "name": { "type": "string", "description": "What happened, in a few words: Rate cut, Limit raised." },
+            "text": { "type": "string", "description": "The sentence behind it, read under the pointer." },
+            "series": { "type": "string", "description": "The id of the series whose point it is about." },
+            "tone": { "enum": ["negative", "positive"] }
+          }
+        }
+      ]
+    },
+    "where": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["column", "equals"],
+      "description": "The rows meant, by what a column holds; every row by default.",
+      "properties": {
+        "column": { "type": "string" },
+        "equals": { "type": ["string", "boolean"], "description": "A number or a date as its text." }
+      }
     },
     "edges": {
       "type": "object",

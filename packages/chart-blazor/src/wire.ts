@@ -14,7 +14,7 @@
 
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
-    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound,
+    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
     IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
@@ -136,11 +136,21 @@ export interface WireReferenceLine {
     readonly method: string | null;
 }
 
+/** Something that happened at a position of the chart (ADR-0815). */
+export interface WireEventMark {
+    readonly at: WireNumber;
+    readonly name: string;
+    readonly text: string | null;
+    readonly series: string | null;
+    readonly tone: ReferenceTone | null;
+}
+
 /** A Chart Definition. */
 export interface WireDefinition {
     readonly axis: WireAxis;
     readonly series: readonly WireSeries[];
     readonly referenceLines: readonly WireReferenceLine[];
+    readonly eventMarks: readonly WireEventMark[];
     readonly notes: readonly string[];
 }
 
@@ -399,6 +409,13 @@ function distinct(scripts: readonly (WireScript | null | undefined)[]): WireScri
     return [...seen.values()];
 }
 
+function eventMark(m: WireEventMark): EventMark {
+    return {
+        at: wireNumber(m.at), name: m.name,
+        ...(m.text === null ? {} : { text: m.text }), ...(m.series === null ? {} : { series: m.series }), ...(m.tone === null ? {} : { tone: m.tone }),
+    };
+}
+
 function referenceLine(l: WireReferenceLine): ReferenceLine {
     const [at, from, to] = [wireValue(l.at), wireValue(l.from), wireValue(l.to)];
     return {
@@ -428,6 +445,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         },
         series: wire.series.map(s => series(s, calls)),
         referenceLines: wire.referenceLines.map(referenceLine),
+        eventMarks: wire.eventMarks.map(eventMark),
         notes: wire.notes,
     });
 }

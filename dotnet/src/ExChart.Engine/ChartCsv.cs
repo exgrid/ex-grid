@@ -17,7 +17,8 @@ public static partial class ChartCsv
     /// <summary>
     /// A row per point: Series, the axis' title, Value, Kind (quoted, interpolated, extrapolated, forecast; a
     /// Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change, total and
-    /// sum) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one.
+    /// sum) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one, but in the rows after the points: one
+    /// per Event Mark in the range (ADR-0815), its name as the Series, of the Kind "event", which has no value.
     /// </summary>
     /// <param name="definition">The chart.</param>
     /// <param name="metrics">Its size, which decides the points a sampled series shows.</param>
@@ -69,14 +70,20 @@ public static partial class ChartCsv
                 Row(sb, named ? [s.Name, p.Name ?? "", .. tail] : [s.Name, .. tail], sanitizeFormulas);
             }
         }
+        foreach (var mark in ShownEvents(definition, metrics, view ?? ChartView.All))
+        {
+            string[] tail = [X(definition.Axis, mark.At), "", "event", mark.Text ?? ""];
+            Row(sb, named ? [mark.Name, "", .. tail] : [mark.Name, .. tail], sanitizeFormulas);
+        }
         return sb.ToString();
     }
 
     /// <summary>
     /// A row per position, a column per series — an Interpolated series' column says so, a series with
     /// extrapolated points, or forecast ones (ADR-0812), has a column of its own for them, and a Change has two: its changes, and where its
-    /// walk stands after each position. An empty cell cannot tell a
-    /// missing value from a position the series has no point at; the long form can.
+    /// walk stands after each position; a chart with Event Marks in the
+    /// range has one of what happened, last (ADR-0815). An empty cell cannot tell a missing value from a position the series has no point
+    /// at; the long form can.
     /// </summary>
     /// <param name="definition">The chart.</param>
     /// <param name="metrics">Its size, which decides the points a sampled series shows.</param>
@@ -103,10 +110,11 @@ public static partial class ChartCsv
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(metrics);
         var shown = Shown(definition, metrics, view ?? ChartView.All);
+        var events = ShownEvents(definition, metrics, view ?? ChartView.All);
         // A scatter's points share positions across, so its table is a row per point, never a column
         // per series keyed by position, which would keep one point of each position (ADR-0290).
         if (definition.Series.Any(s => s.Kind == SeriesKind.Observation))
-            return Observations(definition, shown);
+            return Observations(definition, shown, events);
         var columns = new List<(string Header, Dictionary<double, string> Values)>();
         foreach (var (s, points) in shown)
         {
@@ -134,6 +142,8 @@ public static partial class ChartCsv
             columns.AddRange(forecasts.Where(f => f.Values.Count > 0).Select(f => ($"{s.Name} ({f.Meaning})", f.Values)));
             columns.AddRange(Extra(s, points));
         }
+        if (events.Count > 0)
+            columns.Add(("Events", events.GroupBy(m => m.At).ToDictionary(g => g.Key, g => string.Join("; ", g.Select(EventMarks.Write)))));
         var rows = columns.SelectMany(c => c.Values.Keys).Distinct().Order()
             .Select(x => (IReadOnlyList<string>)[X(definition.Axis, x), .. columns.Select(c => c.Values.GetValueOrDefault(x, ""))]).ToList();
         return new ChartTable([Title(definition.Axis), .. columns.Select(c => c.Header)], rows);
@@ -160,10 +170,18 @@ public static partial class ChartCsv
 
     private static string PartName(WalkPart part) => part switch { WalkPart.Total => "total", WalkPart.Sum => "sum", _ => "change" };
 
+    // The Event Marks in the range shown, in the order of their positions; one about a series is hidden with it (ADR-0815).
+    private static List<EventMark> ShownEvents(ChartDefinition d, ChartMetrics metrics, ChartView view)
+    {
+        var (_, visible, from, to, _, _, _, _) = ChartScene.Frame(d, metrics, view);
+        return visible.Count == 0 ? []
+            : d.EventMarks.Where(m => m.At >= from && m.At <= to && (m.Series is null || visible.Any(s => s.Id == m.Series))).OrderBy(m => m.At).ToList();
+    }
+
     // A scatter's table, a row per point, with a lower and an upper column for each quantity that has
     // an interval: named by its meaning when every series means the same, else with the meaning in a
     // column of its own (ADR-0304).
-    private static ChartTable Observations(ChartDefinition d, List<(ChartSeries Series, IReadOnlyList<ChartPoint> Points)> shown)
+    private static ChartTable Observations(ChartDefinition d, List<(ChartSeries Series, IReadOnlyList<ChartPoint> Points)> shown, List<EventMark> events)
     {
         var header = new List<string> { "Series", "Point", Title(d.Axis), "Value" };
         var quantities = new List<(Func<ChartSeries, SeriesInterval?> Of, bool Plain)>();
@@ -212,6 +230,13 @@ public static partial class ChartCsv
                 while (row.Count < header.Count) row.Add("");
                 rows.Add(row);
             }
+        // What happened comes last, each named where a point is (ADR-0815).
+        foreach (var mark in events)
+        {
+            var row = new List<string> { "Events", EventMarks.Write(mark), X(d.Axis, mark.At) };
+            while (row.Count < header.Count) row.Add("");
+            rows.Add(row);
+        }
         return new ChartTable(header, rows);
     }
 

@@ -21,7 +21,14 @@ public sealed record ReadingLine(string Id, string Name, SeriesLook Look, string
 /// <param name="Note">How many of the Stack's series it adds up where some are hidden, or which of them, or which change, has no value.</param>
 public sealed record ReadingTotal(string Name, string? Value, string? Note);
 
-/// <summary>What the tooltip says at one position in one panel (ADR-0270).</summary>
+/// <summary>One Event Mark in the tooltip (ADR-0815).</summary>
+/// <param name="Name">What happened.</param>
+/// <param name="Position">Its position as the axis writes it, or null where that is the reading's own.</param>
+/// <param name="Text">What its text says, or null where it has none, or it had no room.</param>
+/// <param name="Tone">Its tone, or null.</param>
+public sealed record ReadingEvent(string Name, string? Position, string? Text, ReferenceTone? Tone);
+
+/// <summary>What the tooltip says at one position in one panel, over a mark, over an edge or over a dot of the strip (ADR-0270, ADR-0815).</summary>
 /// <param name="Position">The position, written as the axis writes it.</param>
 /// <param name="Lines">The lines shown, top to bottom: the nearest to the pointer's height, as many as fit the plot.</param>
 /// <param name="More">How many series are not listed, which the tooltip says as "and M more series"; never a silent cut.</param>
@@ -29,6 +36,12 @@ public sealed record ChartReading(string Position, EquatableList<ReadingLine> Li
 {
     /// <summary>The totals of the panel's Stacks at the position (ADR-0750), and where its walks stand after a change there (ADR-0751).</summary>
     public EquatableList<ReadingTotal> Totals { get; init; } = EquatableList<ReadingTotal>.Empty;
+
+    /// <summary>What happened there (ADR-0815): the Event Marks nearest to the position, or a dot's.</summary>
+    public EquatableList<ReadingEvent> Events { get; init; } = EquatableList<ReadingEvent>.Empty;
+
+    /// <summary>How many of those are not listed.</summary>
+    public int MoreEvents { get; init; }
 }
 
 /// <summary>
@@ -62,13 +75,88 @@ public static class ChartReadings
             ? TotalsAt(definition, p, visible, position).Concat(visible.SelectMany(s => StandsAt(s, axis, position))).ToEquatableList()
             : EquatableList<ReadingTotal>.Empty;
 
-        // A header line, the lines, the "more" line and the totals, all inside the plot's height.
-        var room = Math.Max(1, (int)Math.Floor(p.Plot.Height / metrics.LineHeight) - 2 - totals.Count);
+        // A header line, the lines, the "more" line and the totals, all inside the plot's height; what happened there takes what the lines leave, or half.
+        var height = Math.Max(1, (int)Math.Floor(p.Plot.Height / metrics.LineHeight) - 2 - totals.Count);
+        var written = axis.Write(position);
+        var (events, moreEvents, taken) = Beside(EventsNear(scene, position).Select(e => Event(definition, e, written)).ToList(), metrics, Math.Max(height / 2.0, height - lines.Count));
+        var room = Math.Max(1, height - taken);
         var shown = lines.Count <= room ? lines
             : lines.OrderBy(l => l.Y is { } y ? Math.Abs(y - pointerY) : double.PositiveInfinity).Take(room).ToList();
         // Top to bottom as they stand; where the bars lie, that is the definition's order (ADR-0753).
         var ordered = shown.OrderBy(l => scene.Down ? 0 : l.Y ?? double.PositiveInfinity).ThenBy(l => lines.IndexOf(l)).ToEquatableList();
-        return new ChartReading(axis.Write(position), ordered, lines.Count - shown.Count) { Totals = totals };
+        return new ChartReading(written, ordered, lines.Count - shown.Count) { Totals = totals, Events = events.ToEquatableList(), MoreEvents = moreEvents };
+    }
+
+    /// <summary>What the tooltip says over a dot of the strip (ADR-0815): each of its Event Marks with its text, as many as fit the first plot's height.</summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="metrics">The size it was laid out at.</param>
+    /// <param name="mark">The dot, as an index into the strip's.</param>
+    public static ChartReading OfEvents(ChartDefinition definition, ChartScene scene, ChartMetrics metrics, int mark)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(metrics);
+        var dots = scene.EventStrip?.Marks ?? EquatableList<PlacedEventMark>.Empty;
+        if (mark < 0 || mark >= dots.Count)
+            throw new ArgumentOutOfRangeException(nameof(mark), $"The scene has no dot {mark} in its strip; it has {dots.Count}.");
+        var own = dots[mark].Events;
+        string At(ShownEvent e) => EventMarks.Position(definition.Axis, definition.EventMarks[e.Event].At);
+        var (first, last) = (At(own[0]), At(own[^1]));
+        var position = first == last ? first : $"{first} – {last}";
+        var events = own.Select(e => Event(definition, e.Event, position)).ToList();
+        var room = Math.Floor(scene.Panels[0].Plot.Height / metrics.LineHeight) - 2;
+        var height = 0;
+        var fitting = events.Where((e, i) =>
+        {
+            height += LinesOf(e, metrics);
+            return i == 0 || height <= room;
+        }).ToEquatableList();
+        return new ChartReading(position, EquatableList<ReadingLine>.Empty, 0) { Events = fitting, MoreEvents = events.Count - fitting.Count };
+    }
+
+    // The Event Marks nearest to a position of the pointer, by index: each is read at one position, however few the series have (ADR-0815).
+    private static IEnumerable<int> EventsNear(ChartScene scene, double position)
+    {
+        if (scene.EventStrip is not { } strip)
+            return [];
+        var i = scene.Positions.ToList().FindIndex(p => p.Position == position);
+        if (i < 0)
+            return [];
+        var own = scene.Positions[i].X;
+        var from = i == 0 ? double.NegativeInfinity : (scene.Positions[i - 1].X + own) / 2;
+        var to = i == scene.Positions.Count - 1 ? double.PositiveInfinity : (own + scene.Positions[i + 1].X) / 2;
+        return strip.Marks.SelectMany(m => m.Events).Where(e => e.X >= from && e.X < to).Select(e => e.Event);
+    }
+
+    private static ReadingEvent Event(ChartDefinition definition, int index, string position)
+    {
+        var mark = definition.EventMarks[index];
+        var own = EventMarks.Position(definition.Axis, mark.At);
+        return new(mark.Name, own == position ? null : own, mark.Text, mark.Tone);
+    }
+
+    // The lines an Event Mark takes in the tooltip: its name's, and those its text is wrapped into, with room for the words that do not fill one.
+    private static int LinesOf(ReadingEvent e, ChartMetrics m) =>
+        1 + (e.Text is null ? 0 : (int)Math.Ceiling(m.EffectiveTextWidth(e.Text) * 1.1 / EventMarks.TextWidth(m.LineHeight, m.Width)));
+
+    // The most Event Marks said beside the values of a position.
+    private const int MostBeside = 3;
+
+    // What is said of `events` beside the values of a position, in at most `room` lines: with their texts where they fit, or by name, each
+    // name whose text is left out followed by an ellipsis, so the reader knows there is more at the dot.
+    private static (List<ReadingEvent> Events, int More, int Height) Beside(List<ReadingEvent> events, ChartMetrics m, double room)
+    {
+        if (events.Count == 0)
+            return (events, 0, 0);
+        int Lines(List<ReadingEvent> list) => (list.Count < events.Count ? 1 : 0) + list.Sum(e => LinesOf(e, m));
+        var most = events.Take(MostBeside).ToList();
+        if (Lines(most) <= room)
+            return (most, events.Count - most.Count, Lines(most));
+        // The line that counts the others is one of them.
+        var fits = (int)Math.Floor(room);
+        var named = most.Take(events.Count <= Math.Min(MostBeside, fits) ? fits : Math.Max(1, fits - 1)).Select(e => e.Text is null ? e : e with { Name = $"{e.Name} …", Text = null }).ToList();
+        return (named, events.Count - named.Count, Lines(named));
     }
 
     // What each Stack of two visible series or more adds up to at `x`. A total of what is shown says how many of the

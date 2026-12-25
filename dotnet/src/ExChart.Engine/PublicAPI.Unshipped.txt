@@ -190,14 +190,70 @@ static ExChart.Engine.ReadingTotal.operator ==(ExChart.Engine.ReadingTotal? left
 ~override ExChart.Engine.PlacedTotal.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedTotal.ToString() -> string
 static ExChart.Engine.ChartSummary.Figures(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene) -> System.Collections.Generic.IReadOnlyList<string!>!
+ExChart.Engine.ChartDefinition.EventMarks.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.EventMark!>!
+ExChart.Engine.ChartDefinition.EventMarks.init -> void
 ExChart.Engine.ChartDefinition.ReferenceLines.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ReferenceLine!>!
 ExChart.Engine.ChartDefinition.ReferenceLines.init -> void
+ExChart.Engine.ChartReading.Events.get -> ExChart.Engine.EquatableList<ExChart.Engine.ReadingEvent!>!
+ExChart.Engine.ChartReading.Events.init -> void
+ExChart.Engine.ChartReading.MoreEvents.get -> int
+ExChart.Engine.ChartReading.MoreEvents.init -> void
+ExChart.Engine.ChartScene.EventStrip.get -> ExChart.Engine.EventStrip?
+ExChart.Engine.ChartScene.EventStrip.init -> void
 ExChart.Engine.ChartSeries.Forecasts.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ForecastPart!>!
 ExChart.Engine.ChartSeries.Forecasts.init -> void
 ExChart.Engine.ChartSeries.PointLabels.get -> ExChart.Engine.PointLabels?
 ExChart.Engine.ChartSeries.PointLabels.init -> void
 ExChart.Engine.ChartSpecReading.Remarks.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExChart.Engine.ChartSpecReading.Remarks.init -> void
+ExChart.Engine.EventMark
+ExChart.Engine.EventMark.<Clone>$() -> ExChart.Engine.EventMark!
+ExChart.Engine.EventMark.At.get -> double
+ExChart.Engine.EventMark.At.init -> void
+ExChart.Engine.EventMark.Deconstruct(out double At, out string! Name) -> void
+ExChart.Engine.EventMark.Equals(ExChart.Engine.EventMark? other) -> bool
+ExChart.Engine.EventMark.EventMark(double At, string! Name) -> void
+ExChart.Engine.EventMark.Name.get -> string!
+ExChart.Engine.EventMark.Name.init -> void
+ExChart.Engine.EventMark.Series.get -> string?
+ExChart.Engine.EventMark.Series.init -> void
+ExChart.Engine.EventMark.Text.get -> string?
+ExChart.Engine.EventMark.Text.init -> void
+ExChart.Engine.EventMark.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.EventMark.Tone.init -> void
+ExChart.Engine.EventRing
+ExChart.Engine.EventRing.<Clone>$() -> ExChart.Engine.EventRing!
+ExChart.Engine.EventRing.Deconstruct(out double X, out double Y, out ExChart.Engine.ReferenceTone? Tone) -> void
+ExChart.Engine.EventRing.Equals(ExChart.Engine.EventRing? other) -> bool
+ExChart.Engine.EventRing.EventRing(double X, double Y, ExChart.Engine.ReferenceTone? Tone) -> void
+ExChart.Engine.EventRing.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.EventRing.Tone.init -> void
+ExChart.Engine.EventRing.X.get -> double
+ExChart.Engine.EventRing.X.init -> void
+ExChart.Engine.EventRing.Y.get -> double
+ExChart.Engine.EventRing.Y.init -> void
+ExChart.Engine.EventStem
+ExChart.Engine.EventStem.<Clone>$() -> ExChart.Engine.EventStem!
+ExChart.Engine.EventStem.Deconstruct(out double X, out double Y1, out double Y2, out ExChart.Engine.ReferenceTone? Tone) -> void
+ExChart.Engine.EventStem.Equals(ExChart.Engine.EventStem? other) -> bool
+ExChart.Engine.EventStem.EventStem(double X, double Y1, double Y2, ExChart.Engine.ReferenceTone? Tone) -> void
+ExChart.Engine.EventStem.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.EventStem.Tone.init -> void
+ExChart.Engine.EventStem.X.get -> double
+ExChart.Engine.EventStem.X.init -> void
+ExChart.Engine.EventStem.Y1.get -> double
+ExChart.Engine.EventStem.Y1.init -> void
+ExChart.Engine.EventStem.Y2.get -> double
+ExChart.Engine.EventStem.Y2.init -> void
+ExChart.Engine.EventStrip
+ExChart.Engine.EventStrip.<Clone>$() -> ExChart.Engine.EventStrip!
+ExChart.Engine.EventStrip.Box.get -> ExChart.Engine.Box
+ExChart.Engine.EventStrip.Box.init -> void
+ExChart.Engine.EventStrip.Deconstruct(out ExChart.Engine.Box Box, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedEventMark!>! Marks) -> void
+ExChart.Engine.EventStrip.Equals(ExChart.Engine.EventStrip? other) -> bool
+ExChart.Engine.EventStrip.EventStrip(ExChart.Engine.Box Box, ExChart.Engine.EquatableList<ExChart.Engine.PlacedEventMark!>! Marks) -> void
+ExChart.Engine.EventStrip.Marks.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedEventMark!>!
+ExChart.Engine.EventStrip.Marks.init -> void
 ExChart.Engine.ForecastPart
 ExChart.Engine.ForecastPart.<Clone>$() -> ExChart.Engine.ForecastPart!
 ExChart.Engine.ForecastPart.Deconstruct(out double From, out string! Meaning) -> void
@@ -236,10 +292,31 @@ ExChart.Engine.LabelText
 ExChart.Engine.LabelText.Name = 1 -> ExChart.Engine.LabelText
 ExChart.Engine.LabelText.Series = 0 -> ExChart.Engine.LabelText
 ExChart.Engine.LabelText.Value = 2 -> ExChart.Engine.LabelText
+ExChart.Engine.PanelScene.EventRings.get -> ExChart.Engine.EquatableList<ExChart.Engine.EventRing!>!
+ExChart.Engine.PanelScene.EventRings.init -> void
+ExChart.Engine.PanelScene.EventStems.get -> ExChart.Engine.EquatableList<ExChart.Engine.EventStem!>!
+ExChart.Engine.PanelScene.EventStems.init -> void
 ExChart.Engine.PanelScene.Labels.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedLabel!>!
 ExChart.Engine.PanelScene.Labels.init -> void
 ExChart.Engine.PanelScene.ReferenceLines.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedReferenceLine!>!
 ExChart.Engine.PanelScene.ReferenceLines.init -> void
+ExChart.Engine.PlacedEventMark
+ExChart.Engine.PlacedEventMark.<Clone>$() -> ExChart.Engine.PlacedEventMark!
+ExChart.Engine.PlacedEventMark.Deconstruct(out double X, out double Y, out ExChart.Engine.EquatableList<ExChart.Engine.ShownEvent!>! Events, out ExChart.Engine.ReferenceTone? Tone, out ExChart.Engine.ReferenceLabel? Label, out double? Pole) -> void
+ExChart.Engine.PlacedEventMark.Equals(ExChart.Engine.PlacedEventMark? other) -> bool
+ExChart.Engine.PlacedEventMark.Events.get -> ExChart.Engine.EquatableList<ExChart.Engine.ShownEvent!>!
+ExChart.Engine.PlacedEventMark.Events.init -> void
+ExChart.Engine.PlacedEventMark.Label.get -> ExChart.Engine.ReferenceLabel?
+ExChart.Engine.PlacedEventMark.Label.init -> void
+ExChart.Engine.PlacedEventMark.PlacedEventMark(double X, double Y, ExChart.Engine.EquatableList<ExChart.Engine.ShownEvent!>! Events, ExChart.Engine.ReferenceTone? Tone, ExChart.Engine.ReferenceLabel? Label, double? Pole) -> void
+ExChart.Engine.PlacedEventMark.Pole.get -> double?
+ExChart.Engine.PlacedEventMark.Pole.init -> void
+ExChart.Engine.PlacedEventMark.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.PlacedEventMark.Tone.init -> void
+ExChart.Engine.PlacedEventMark.X.get -> double
+ExChart.Engine.PlacedEventMark.X.init -> void
+ExChart.Engine.PlacedEventMark.Y.get -> double
+ExChart.Engine.PlacedEventMark.Y.init -> void
 ExChart.Engine.PlacedLabel
 ExChart.Engine.PlacedLabel.<Clone>$() -> ExChart.Engine.PlacedLabel!
 ExChart.Engine.PlacedLabel.Anchor.get -> ExChart.Engine.LabelAnchor
@@ -285,6 +362,19 @@ ExChart.Engine.PointLabels.Equals(ExChart.Engine.PointLabels? other) -> bool
 ExChart.Engine.PointLabels.PointLabels(System.Collections.Generic.IReadOnlyList<ExChart.Engine.LabelAt>! At) -> void
 ExChart.Engine.PointLabels.Text.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.LabelText>!
 ExChart.Engine.PointLabels.Text.init -> void
+ExChart.Engine.ReadingEvent
+ExChart.Engine.ReadingEvent.<Clone>$() -> ExChart.Engine.ReadingEvent!
+ExChart.Engine.ReadingEvent.Deconstruct(out string! Name, out string? Position, out string? Text, out ExChart.Engine.ReferenceTone? Tone) -> void
+ExChart.Engine.ReadingEvent.Equals(ExChart.Engine.ReadingEvent? other) -> bool
+ExChart.Engine.ReadingEvent.Name.get -> string!
+ExChart.Engine.ReadingEvent.Name.init -> void
+ExChart.Engine.ReadingEvent.Position.get -> string?
+ExChart.Engine.ReadingEvent.Position.init -> void
+ExChart.Engine.ReadingEvent.ReadingEvent(string! Name, string? Position, string? Text, ExChart.Engine.ReferenceTone? Tone) -> void
+ExChart.Engine.ReadingEvent.Text.get -> string?
+ExChart.Engine.ReadingEvent.Text.init -> void
+ExChart.Engine.ReadingEvent.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.ReadingEvent.Tone.init -> void
 ExChart.Engine.ReferenceAxis
 ExChart.Engine.ReferenceAxis.Left = 0 -> ExChart.Engine.ReferenceAxis
 ExChart.Engine.ReferenceAxis.Positions = 2 -> ExChart.Engine.ReferenceAxis
@@ -345,14 +435,38 @@ ExChart.Engine.SeriesPiece.ForecastLines.get -> ExChart.Engine.EquatableList<ExC
 ExChart.Engine.SeriesPiece.ForecastLines.init -> void
 ExChart.Engine.SeriesPiece.ForecastLineStyle.get -> int
 ExChart.Engine.SeriesPiece.ForecastLineStyle.init -> void
+ExChart.Engine.ShownEvent
+ExChart.Engine.ShownEvent.<Clone>$() -> ExChart.Engine.ShownEvent!
+ExChart.Engine.ShownEvent.Deconstruct(out int Event, out double X) -> void
+ExChart.Engine.ShownEvent.Equals(ExChart.Engine.ShownEvent? other) -> bool
+ExChart.Engine.ShownEvent.Event.get -> int
+ExChart.Engine.ShownEvent.Event.init -> void
+ExChart.Engine.ShownEvent.ShownEvent(int Event, double X) -> void
+ExChart.Engine.ShownEvent.X.get -> double
+ExChart.Engine.ShownEvent.X.init -> void
 ExChart.Engine.VerticalAxis.FormatCode.get -> string?
 ExChart.Engine.VerticalAxis.FormatCode.init -> void
+override ExChart.Engine.EventMark.Equals(object? obj) -> bool
+override ExChart.Engine.EventMark.GetHashCode() -> int
+override ExChart.Engine.EventMark.ToString() -> string!
+override ExChart.Engine.EventRing.Equals(object? obj) -> bool
+override ExChart.Engine.EventRing.GetHashCode() -> int
+override ExChart.Engine.EventRing.ToString() -> string!
+override ExChart.Engine.EventStem.Equals(object? obj) -> bool
+override ExChart.Engine.EventStem.GetHashCode() -> int
+override ExChart.Engine.EventStem.ToString() -> string!
+override ExChart.Engine.EventStrip.Equals(object? obj) -> bool
+override ExChart.Engine.EventStrip.GetHashCode() -> int
+override ExChart.Engine.EventStrip.ToString() -> string!
 override ExChart.Engine.ForecastPart.Equals(object? obj) -> bool
 override ExChart.Engine.ForecastPart.GetHashCode() -> int
 override ExChart.Engine.ForecastPart.ToString() -> string!
 override ExChart.Engine.LabelLeader.Equals(object? obj) -> bool
 override ExChart.Engine.LabelLeader.GetHashCode() -> int
 override ExChart.Engine.LabelLeader.ToString() -> string!
+override ExChart.Engine.PlacedEventMark.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedEventMark.GetHashCode() -> int
+override ExChart.Engine.PlacedEventMark.ToString() -> string!
 override ExChart.Engine.PlacedLabel.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedLabel.GetHashCode() -> int
 override ExChart.Engine.PlacedLabel.ToString() -> string!
@@ -362,6 +476,9 @@ override ExChart.Engine.PlacedReferenceLine.ToString() -> string!
 override ExChart.Engine.PointLabels.Equals(object? obj) -> bool
 override ExChart.Engine.PointLabels.GetHashCode() -> int
 override ExChart.Engine.PointLabels.ToString() -> string!
+override ExChart.Engine.ReadingEvent.Equals(object? obj) -> bool
+override ExChart.Engine.ReadingEvent.GetHashCode() -> int
+override ExChart.Engine.ReadingEvent.ToString() -> string!
 override ExChart.Engine.ReferenceLabel.Equals(object? obj) -> bool
 override ExChart.Engine.ReferenceLabel.GetHashCode() -> int
 override ExChart.Engine.ReferenceLabel.ToString() -> string!
@@ -369,17 +486,33 @@ override ExChart.Engine.ReferenceLine.Equals(object? obj) -> bool
 override ExChart.Engine.ReferenceLine.GetHashCode() -> int
 override ExChart.Engine.ReferenceLine.ToString() -> string!
 override ExChart.Engine.ReferenceStroke.GetHashCode() -> int
+override ExChart.Engine.ShownEvent.Equals(object? obj) -> bool
+override ExChart.Engine.ShownEvent.GetHashCode() -> int
+override ExChart.Engine.ShownEvent.ToString() -> string!
+static ExChart.Engine.ChartReadings.OfEvents(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, ExChart.Engine.ChartMetrics! metrics, int mark) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartValue.implicit operator ExChart.Engine.ChartValue(int value) -> ExChart.Engine.ChartValue
+static ExChart.Engine.EventMark.operator !=(ExChart.Engine.EventMark? left, ExChart.Engine.EventMark? right) -> bool
+static ExChart.Engine.EventMark.operator ==(ExChart.Engine.EventMark? left, ExChart.Engine.EventMark? right) -> bool
+static ExChart.Engine.EventRing.operator !=(ExChart.Engine.EventRing? left, ExChart.Engine.EventRing? right) -> bool
+static ExChart.Engine.EventRing.operator ==(ExChart.Engine.EventRing? left, ExChart.Engine.EventRing? right) -> bool
+static ExChart.Engine.EventStem.operator !=(ExChart.Engine.EventStem? left, ExChart.Engine.EventStem? right) -> bool
+static ExChart.Engine.EventStem.operator ==(ExChart.Engine.EventStem? left, ExChart.Engine.EventStem? right) -> bool
+static ExChart.Engine.EventStrip.operator !=(ExChart.Engine.EventStrip? left, ExChart.Engine.EventStrip? right) -> bool
+static ExChart.Engine.EventStrip.operator ==(ExChart.Engine.EventStrip? left, ExChart.Engine.EventStrip? right) -> bool
 static ExChart.Engine.ForecastPart.operator !=(ExChart.Engine.ForecastPart? left, ExChart.Engine.ForecastPart? right) -> bool
 static ExChart.Engine.ForecastPart.operator ==(ExChart.Engine.ForecastPart? left, ExChart.Engine.ForecastPart? right) -> bool
 static ExChart.Engine.LabelLeader.operator !=(ExChart.Engine.LabelLeader? left, ExChart.Engine.LabelLeader? right) -> bool
 static ExChart.Engine.LabelLeader.operator ==(ExChart.Engine.LabelLeader? left, ExChart.Engine.LabelLeader? right) -> bool
+static ExChart.Engine.PlacedEventMark.operator !=(ExChart.Engine.PlacedEventMark? left, ExChart.Engine.PlacedEventMark? right) -> bool
+static ExChart.Engine.PlacedEventMark.operator ==(ExChart.Engine.PlacedEventMark? left, ExChart.Engine.PlacedEventMark? right) -> bool
 static ExChart.Engine.PlacedLabel.operator !=(ExChart.Engine.PlacedLabel? left, ExChart.Engine.PlacedLabel? right) -> bool
 static ExChart.Engine.PlacedLabel.operator ==(ExChart.Engine.PlacedLabel? left, ExChart.Engine.PlacedLabel? right) -> bool
 static ExChart.Engine.PlacedReferenceLine.operator !=(ExChart.Engine.PlacedReferenceLine? left, ExChart.Engine.PlacedReferenceLine? right) -> bool
 static ExChart.Engine.PlacedReferenceLine.operator ==(ExChart.Engine.PlacedReferenceLine? left, ExChart.Engine.PlacedReferenceLine? right) -> bool
 static ExChart.Engine.PointLabels.operator !=(ExChart.Engine.PointLabels? left, ExChart.Engine.PointLabels? right) -> bool
 static ExChart.Engine.PointLabels.operator ==(ExChart.Engine.PointLabels? left, ExChart.Engine.PointLabels? right) -> bool
+static ExChart.Engine.ReadingEvent.operator !=(ExChart.Engine.ReadingEvent? left, ExChart.Engine.ReadingEvent? right) -> bool
+static ExChart.Engine.ReadingEvent.operator ==(ExChart.Engine.ReadingEvent? left, ExChart.Engine.ReadingEvent? right) -> bool
 static ExChart.Engine.ReferenceLabel.operator !=(ExChart.Engine.ReferenceLabel? left, ExChart.Engine.ReferenceLabel? right) -> bool
 static ExChart.Engine.ReferenceLabel.operator ==(ExChart.Engine.ReferenceLabel? left, ExChart.Engine.ReferenceLabel? right) -> bool
 static ExChart.Engine.ReferenceLine.Mean(ExChart.Engine.ChartSeries! series, string! name = "Average") -> ExChart.Engine.ReferenceLine!
@@ -388,5 +521,7 @@ static ExChart.Engine.ReferenceLine.operator !=(ExChart.Engine.ReferenceLine? le
 static ExChart.Engine.ReferenceLine.operator ==(ExChart.Engine.ReferenceLine? left, ExChart.Engine.ReferenceLine? right) -> bool
 static ExChart.Engine.ReferenceStroke.operator !=(ExChart.Engine.ReferenceStroke left, ExChart.Engine.ReferenceStroke right) -> bool
 static ExChart.Engine.ReferenceStroke.operator ==(ExChart.Engine.ReferenceStroke left, ExChart.Engine.ReferenceStroke right) -> bool
+static ExChart.Engine.ShownEvent.operator !=(ExChart.Engine.ShownEvent? left, ExChart.Engine.ShownEvent? right) -> bool
+static ExChart.Engine.ShownEvent.operator ==(ExChart.Engine.ShownEvent? left, ExChart.Engine.ShownEvent? right) -> bool
 ~override ExChart.Engine.ReferenceStroke.Equals(object obj) -> bool
 ~override ExChart.Engine.ReferenceStroke.ToString() -> string

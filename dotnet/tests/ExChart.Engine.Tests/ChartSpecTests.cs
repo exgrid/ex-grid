@@ -56,7 +56,10 @@ public class ChartSpecToolTests
         Assert.Equal(ChartSpec.ReferenceLineKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("referenceLine")));
         var cell = root.GetProperty("$defs").GetProperty("lineValue").GetProperty("anyOf")[1];
         Assert.Equal(ChartSpec.CellKeys.Order(), Keys(cell));
-        Assert.Equal(ChartSpec.WhereKeys.Order(), Keys(cell.GetProperty("properties").GetProperty("where")));
+        Assert.Equal(ChartSpec.WhereKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("where")));
+        var events = root.GetProperty("$defs").GetProperty("eventMark").GetProperty("anyOf");
+        Assert.Equal(ChartSpec.EventRowKeys.Order(), Keys(events[0]));
+        Assert.Equal(ChartSpec.EventKeys.Order(), Keys(events[1]));
         Assert.False(root.GetProperty("additionalProperties").GetBoolean());
         Assert.Equal(ChartSpec.KindNames.Order(),
             root.GetProperty("$defs").GetProperty("series").GetProperty("properties").GetProperty("kind").GetProperty("enum").EnumerateArray().Select(e => e.GetString()!).Order());

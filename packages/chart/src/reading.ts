@@ -4,9 +4,10 @@
 // port of the C# engine's `ChartReadings`, held to it by the shared cases under tests/cases/chart/.
 import { stackAt, stacksOf } from './bars';
 import type { ChartDefinition } from './definition';
+import { eventPosition, eventTextWidth } from './event-marks';
 import { forecastAt } from './forecast';
-import { resolveMetrics, type ChartMetrics } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
+import { resolveMetrics, type ChartMetrics, type ChartMetricsResolved } from './metrics';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy } from './numbers';
 import { pointName } from './point-labels';
@@ -44,7 +45,19 @@ export interface ReadingTotal {
     readonly note: string | null;
 }
 
-/** What the tooltip says at one position in one panel, over a mark or over an edge (ADR-0270). */
+/** One Event Mark in the tooltip (ADR-0815). */
+export interface ReadingEvent {
+    /** What happened. */
+    readonly name: string;
+    /** Its position as the axis writes it, or `null` where that is the reading's own. */
+    readonly position: string | null;
+    /** What its text says, or `null` where it has none, or it had no room. */
+    readonly text: string | null;
+    /** Its tone, or `null`. */
+    readonly tone: ReferenceTone | null;
+}
+
+/** What the tooltip says at one position in one panel, over a mark, over an edge or over a dot of the strip (ADR-0270, ADR-0815). */
 export interface ChartReading {
     /** The position, written as the axis writes it, or what the mark or the edge is named by. */
     readonly position: string;
@@ -54,7 +67,14 @@ export interface ChartReading {
     readonly more: number;
     /** The totals of the panel's Stacks at the position (ADR-0750), and where its walks stand after a change there (ADR-0751). */
     readonly totals: readonly ReadingTotal[];
+    /** What happened there (ADR-0815): the Event Marks nearest to the position, or a dot's. */
+    readonly events: readonly ReadingEvent[];
+    /** How many of those are not listed. */
+    readonly moreEvents: number;
 }
+
+// The most Event Marks said beside the values of a position.
+const mostBeside = 3;
 
 /**
  * What the tooltip says at `position` in panel `panel` of `scene`, built from `definition` at `metrics`.
@@ -77,8 +97,12 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
     const visible = p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`));
     const totals = p.volumeOf === null ? [...totalsAt(definition, p, visible, position), ...visible.flatMap(s => standsAt(s, axis, position))] : [];
 
-    // A header line, the lines, the "more" line and the totals, all inside the plot's height.
-    const room = Math.max(1, Math.floor(p.plot.height / resolveMetrics(metrics).lineHeight) - 2 - totals.length);
+    // A header line, the lines, the "more" line and the totals, all inside the plot's height; what happened there takes what the lines leave, or half.
+    const m = resolveMetrics(metrics);
+    const height = Math.max(1, Math.floor(p.plot.height / m.lineHeight) - 2 - totals.length);
+    const written = writePosition(axis, position);
+    const happened = beside(eventsNear(scene, position).map(e => readingEvent(definition, e, written)), m, Math.max(height / 2, height - lines.length));
+    const room = Math.max(1, height - happened.height);
     const shown = lines.length <= room ? lines
         : lines.map((l, i) => ({ l, i, d: l.y === null ? Infinity : Math.abs(l.y - pointerY) }))
             .toSorted((a, b) => (a.d === b.d ? a.i - b.i : a.d < b.d ? -1 : 1)).slice(0, room).map(t => t.l);
@@ -88,7 +112,70 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
             const byHeight = scene.down ? 0 : heightOrder(a.l.y, b.l.y);
             return byHeight === 0 ? a.i - b.i : byHeight;
         }).map(t => t.l);
-    return reading(writePosition(axis, position), ordered, lines.length - shown.length, totals);
+    return reading(written, ordered, lines.length - shown.length, totals, happened.events, happened.more);
+}
+
+/** What the tooltip says over a dot of the strip (ADR-0815): each of its Event Marks with its text, as many as fit the first plot's height. */
+export function readingOfEvents(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, mark: number): ChartReading {
+    const strip = scene.eventStrip;
+    const of = strip?.marks[mark];
+    if (of === undefined) {
+        throw new RangeError(`The scene has no dot ${String(mark)} in its strip; it has ${String(strip === null ? 0 : strip.marks.length)}.`);
+    }
+    const m = resolveMetrics(metrics);
+    const at = (e: number): string => eventPosition(definition.axis, elementAt(definition.eventMarks, e).at);
+    const [first, last] = [at(elementAt(of.events, 0).event), at(elementAt(of.events, of.events.length - 1).event)];
+    const position = first === last ? first : `${first} – ${last}`;
+    const events = of.events.map(e => readingEvent(definition, e.event, position));
+    const room = Math.floor(elementAt(scene.panels, 0).plot.height / m.lineHeight) - 2;
+    let height = 0;
+    const fitting = events.filter((e, i) => {
+        height += linesOf(e, m);
+        return i === 0 || height <= room;
+    });
+    return reading(position, [], 0, [], fitting, events.length - fitting.length);
+}
+
+// The Event Marks nearest to a position of the pointer, by index: each is read at one position, however few the series have (ADR-0815).
+function eventsNear(scene: ChartScene, position: number): number[] {
+    if (scene.eventStrip === null) {
+        return [];
+    }
+    const i = scene.positions.findIndex(([x]) => x === position);
+    const [before, own, after] = [scene.positions[i - 1], scene.positions[i], scene.positions[i + 1]];
+    if (own === undefined) {
+        return [];
+    }
+    const from = before === undefined ? -Infinity : (before[1] + own[1]) / 2;
+    const to = after === undefined ? Infinity : (own[1] + after[1]) / 2;
+    return scene.eventStrip.marks.flatMap(m => m.events.flatMap(e => (e.x >= from && e.x < to ? [e.event] : [])));
+}
+
+function readingEvent(definition: ChartDefinition, event: number, position: string): ReadingEvent {
+    const { at, name, text = null, tone = null } = elementAt(definition.eventMarks, event);
+    const own = eventPosition(definition.axis, at);
+    return Object.freeze({ name, position: own === position ? null : own, text, tone });
+}
+
+// The lines an Event Mark takes in the tooltip: its name's, and those its text is wrapped into, with room for the words that do not fill one.
+const linesOf = (e: ReadingEvent, m: ChartMetricsResolved): number =>
+    1 + (e.text === null ? 0 : Math.ceil(m.textWidth(e.text) * 1.1 / eventTextWidth(m.lineHeight, m.width)));
+
+// What is said of `events` beside the values of a position, in at most `room` lines: with their texts where they fit, or by name, each
+// name whose text is left out followed by an ellipsis, so the reader knows there is more at the dot.
+function beside(events: readonly ReadingEvent[], m: ChartMetricsResolved, room: number): { readonly events: readonly ReadingEvent[]; readonly more: number; readonly height: number } {
+    if (events.length === 0) {
+        return { events, more: 0, height: 0 };
+    }
+    const most = events.slice(0, mostBeside);
+    const lines = (list: readonly ReadingEvent[]): number => list.reduce((sum, e) => sum + linesOf(e, m), list.length < events.length ? 1 : 0);
+    if (lines(most) <= room) {
+        return { events: most, more: events.length - most.length, height: lines(most) };
+    }
+    // The line that counts the others is one of them.
+    const fits = Math.floor(room);
+    const named = most.slice(0, events.length <= Math.min(mostBeside, fits) ? fits : Math.max(1, fits - 1)).map(e => Object.freeze({ ...e, name: e.text === null ? e.name : `${e.name} …`, text: null }));
+    return { events: named, more: events.length - named.length, height: lines(named) };
 }
 
 /**
@@ -142,8 +229,8 @@ export function readingOfEdge(definition: ChartDefinition, scene: ChartScene, ed
     return reading(`${from} → ${to}`, [readingLine(s, s.name, look, `edge from ${from} to ${to}`, null, (m.edge.y1 + m.edge.y2) / 2)], 0);
 }
 
-function reading(position: string, lines: readonly ReadingLine[], more: number, totals: readonly ReadingTotal[] = []): ChartReading {
-    return Object.freeze({ position, lines: Object.freeze([...lines]), more, totals: Object.freeze([...totals]) });
+function reading(position: string, lines: readonly ReadingLine[], more: number, totals: readonly ReadingTotal[] = [], events: readonly ReadingEvent[] = [], moreEvents = 0): ChartReading {
+    return Object.freeze({ position, lines: Object.freeze([...lines]), more, totals: Object.freeze([...totals]), events: Object.freeze([...events]), moreEvents });
 }
 
 function readingLine(s: ChartSeries, name: string, look: SeriesLook, value: string | null, note: string | null, y: number | null): ReadingLine {

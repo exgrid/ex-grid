@@ -15,7 +15,7 @@
  */
 export type {
     AppearanceKeys, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
-    ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
+    ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
     PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
 } from './model';
 export type { BarRole } from './bars';
@@ -29,6 +29,7 @@ export type { Bounds, DrawnMarker, DrawnPoint, DrawnWhisker } from './series-dra
 export type { DrawnEdge } from './edges';
 export type { LabelLeader, PlacedLabel } from './point-labels';
 export type { PlacedReferenceLine, ReferenceLabel, ReferenceStroke } from './reference-lines';
+export type { EventRing, EventStem, EventStrip, PlacedEventMark, ShownEvent } from './event-marks';
 export type { ColourKey, KeyTick, SizeEntry, SizeKey } from './point-scales';
 export { buildScene, legendMembers, positionAt, valueAt, yOf } from './scene';
 export type {
@@ -36,8 +37,8 @@ export type {
     PlacedBar, PlacedCandle, PlacedJoin, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
 } from './scene';
 export type { PlacedGroup } from './axis-groups';
-export { readingAt, readingOfEdge, readingOfMark } from './reading';
-export type { ChartReading, ReadingLine, ReadingTotal } from './reading';
+export { readingAt, readingOfEdge, readingOfEvents, readingOfMark } from './reading';
+export type { ChartReading, ReadingEvent, ReadingLine, ReadingTotal } from './reading';
 export { chartFigures, chartSummary } from './summary';
 export { chartCsvLong, chartCsvWide, chartTable } from './csv';
 export type { ChartCsvOptions, ChartTable } from './csv';

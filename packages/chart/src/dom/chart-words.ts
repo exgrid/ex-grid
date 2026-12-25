@@ -75,6 +75,10 @@ export const chartWordIds = Object.freeze({
     oneMoreSeries: 'exchart.tooltip.one-more',
     /** The same for more than one, `{0}` the count: `and {0} more series`. */
     moreSeries: 'exchart.tooltip.more',
+    /** The tooltip's count of the events it does not list, one: `and 1 more event`. */
+    oneMoreEvent: 'exchart.tooltip.one-more-event',
+    /** The same for more than one, `{0}` the count: `and {0} more events`. */
+    moreEvents: 'exchart.tooltip.more-events',
     /** The notice of a stylesheet of another version (ADR-0123). */
     stylesheetNotice: 'exchart.notice.stylesheet',
     /** A 3D surface's button that returns its view (ADR-0274): `Reset view`. */
@@ -131,6 +135,8 @@ const english: Readonly<Record<string, string>> = {
     'exchart.legend.total': 'Total',
     'exchart.tooltip.one-more': 'and 1 more series',
     'exchart.tooltip.more': 'and {0} more series',
+    'exchart.tooltip.one-more-event': 'and 1 more event',
+    'exchart.tooltip.more-events': 'and {0} more events',
     'exchart.notice.stylesheet': 'This page holds another version\'s stylesheet. Reload the page.',
     'exchart.surface.reset-view': 'Reset view',
     'exchart.surface': 'Surface',
@@ -179,6 +185,8 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.legend.total': '合計',
     'exchart.tooltip.one-more': 'ほか 1 系列',
     'exchart.tooltip.more': 'ほか {0} 系列',
+    'exchart.tooltip.one-more-event': 'ほか 1 件の出来事',
+    'exchart.tooltip.more-events': 'ほか {0} 件の出来事',
     'exchart.notice.stylesheet': 'このページには別のバージョンのスタイルシートがあります。ページを再読み込みしてください。',
     'exchart.surface.reset-view': '表示をリセット',
     'exchart.surface': 'サーフェス',

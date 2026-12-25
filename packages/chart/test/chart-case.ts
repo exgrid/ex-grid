@@ -10,7 +10,7 @@ import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, ForecastPart, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
+    AxisScale, EventMark, ForecastPart, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { fitLeastSquares, fitPolynomial, fitTheilSen, type FitSpace, type FittedCurve } from '../src/fitting';
@@ -18,7 +18,7 @@ import {
     Interpolant1D, Interpolant2D, interpolateBilinear, interpolateLinear, interpolateNaturalCubicSpline, interpolateTriangles,
 } from '../src/interpolation';
 import { candlesOf } from '../src/price-ranges';
-import { readingAt, readingOfEdge, readingOfMark } from '../src/reading';
+import { readingAt, readingOfEdge, readingOfEvents, readingOfMark } from '../src/reading';
 import { chartFigures, chartSummary } from '../src/summary';
 import { buildScene, legendMembers, positionAt, yOf, type ChartScene, type LegendPlacement } from '../src/scene';
 import { drawSeries, marker, seriesDrawing, type DrawnPoint, type SeriesDrawing } from '../src/series-drawing';
@@ -305,7 +305,7 @@ export class ChartCase {
                 return answerRows(answer, sourceQuery(a['query']));
             }
             case 'reading': {
-                // The tooltip of the scene the case lays out, at a position, over a mark or over an edge.
+                // The tooltip of the scene the case lays out, at a position, over a mark, over an edge or over a dot of the strip.
                 const a = allow(args, 'reading', [...sceneKeys, 'at']);
                 const d = this.#definition(op['definition']);
                 const laid = laidOut(d, a);
@@ -315,6 +315,9 @@ export class ChartCase {
                 }
                 if (isObject(at) && at['edge'] !== undefined) {
                     return readingOfEdge(d, laid, whole(allow(at, 'at', ['edge'])['edge'], 'edge'));
+                }
+                if (isObject(at) && at['event'] !== undefined) {
+                    return readingOfEvents(d, laid, metrics(a['metrics']), whole(allow(at, 'at', ['event'])['event'], 'event'));
                 }
                 const p = allow(at, 'at', ['position', 'panel', 'pointerY']);
                 return readingAt(d, laid, metrics(a['metrics']), position(p['position']), whole(p['panel'], 'panel'), number(p['pointerY']));
@@ -479,12 +482,13 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         return new ChartDefinition({
             axis: axis(d['axis']),
             series,
             ...optionalPart('referenceLines', optional(d, 'referenceLines', v => list(v, 'referenceLines').map(l => referenceLineOf(l, series)))),
+            ...optionalPart('eventMarks', optional(d, 'eventMarks', v => list(v, 'eventMarks').map(eventMarkOf))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
         });
     }
@@ -1055,6 +1059,16 @@ function referenceLineOf(given: Json, series: readonly ChartSeriesOptions[]): Re
         ...optionalPart('tone', optional(g, 'tone', v => oneOf(v, ['negative', 'positive'], 'ReferenceTone'))),
         ...optionalPart('reach', optional(g, 'reach', v => boolean(v, 'reach'))),
         ...optionalPart('method', optional(g, 'method', v => string(v, 'method'))),
+    };
+}
+
+/** An Event Mark (ADR-0815). */
+function eventMarkOf(given: Json): EventMark {
+    const g = allow(given, 'an event mark', ['name', 'at', 'text', 'series', 'tone']);
+    return {
+        name: string(g['name'], 'name'), at: position(g['at']),
+        ...optionalPart('text', optional(g, 'text', v => string(v, 'text'))), ...optionalPart('series', optional(g, 'series', v => string(v, 'series'))),
+        ...optionalPart('tone', optional(g, 'tone', v => oneOf(v, ['negative', 'positive'], 'ReferenceTone'))),
     };
 }
 

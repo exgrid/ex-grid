@@ -233,6 +233,20 @@ public static class ChartSource
                 i++;
             }
         }
+        if (root.TryGetProperty("eventMarks", out var events) && events.ValueKind == JsonValueKind.Array)
+        {
+            i = 0;
+            foreach (var m in events.EnumerateArray())
+            {
+                var path = $"eventMarks[{i++}]";
+                if (m.ValueKind != JsonValueKind.Object)
+                    continue;
+                if (m.TryGetProperty("data", out _))
+                    throw new ChartSpecRefusedException($"{path}.data", $"{path}.data is a table of events, and a Chart Source answers only the points of a line it keeps: write each event itself, with at and name.");
+                if (m.TryGetProperty("series", out _))
+                    throw new ChartSpecRefusedException($"{path}.series", $"{path}.series marks one point of a line, and a Chart Source may leave that point out: leave series out.");
+            }
+        }
         return (values == "dates" ? AxisValues.Dates : AxisValues.Numbers, asked);
     }
 }
