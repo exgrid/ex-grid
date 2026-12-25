@@ -11,6 +11,7 @@ import { Operand } from '../operand';
 import { firstMatch } from '../portable-regex';
 import { Area, Reference } from '../reference';
 import { isAsciiText, wholeTextMatcher } from '../text-search';
+import { StructuredReference } from '../structured-reference';
 import { ValueArray } from '../value-array';
 import { arrayOrValue, isArray, numberArgument, scalarArgument, truthOf, unlifted } from './shared';
 
@@ -622,12 +623,27 @@ function indirectTableText(call: FunctionCall, text: string): Operand | undefine
     const cells = call.evaluator.cells;
     const structured = readStructuredReference(text, 0);
     if (structured !== undefined && structured.length === text.length) {
-        const tableColumn = cells.tableColumn(structured.table, structured.column);
+        const { table, columnAlone } = structured.reference;
+        const read = sheetTableText(call, structured.reference);
+        if (read !== undefined) return read;
+        if (columnAlone === undefined) return call.evaluator.refuse();
+        const tableColumn = cells.tableColumn(table, columnAlone);
         return tableColumn.isError && tableColumn.scalar?.error === '#NAME?' ? Operand.ofError('#REF!') : tableColumn;
     }
     if (structuredText.test(text)) return call.evaluator.refuse();
     if (cells.isLinkedTable(text)) return call.evaluator.refuse();
-    return undefined;
+    return sheetTableText(call, new StructuredReference(text, undefined, undefined, undefined));
+}
+
+/** The cells a Sheet Table's text names (ADR-0833), whose row, `@`, is refused: it is the reader's, and the text's is none. */
+function sheetTableText(call: FunctionCall, reference: StructuredReference): Operand | undefined {
+    const read = call.evaluator.cells.sheetTableCells(reference);
+    if (read === undefined) return undefined;
+    if (read === 'refused') return call.evaluator.refuse();
+    if (typeof read === 'string') return Operand.ofError(read);
+    const sheet = call.evaluator.cells.resolve(read.sheet);
+    if (sheet === undefined) throw new Error('Internal: a table is on a Sheet of the Workbook.');
+    return Operand.ofArea(read.area, sheet);
 }
 
 const axis = String.raw`(?:[0-9]+|\[[+-]?[0-9]+\])`;

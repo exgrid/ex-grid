@@ -22,16 +22,16 @@ internal sealed class FileNames
 {
     private readonly Dictionary<string, List<FileName>> byName = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FileName> all = [];
-    private readonly bool hasExcelTables;
+    private readonly FileTables tables;
 
     /// <summary>Judges the names.</summary>
     /// <param name="names">The file's defined names.</param>
     /// <param name="sheets">Its sheets, which a name's local sheet counts.</param>
     /// <param name="opened">Whether a sheet is one the Workbook holds.</param>
-    /// <param name="hasExcelTables">Whether the file holds Excel Tables, which a bare name can read.</param>
-    public FileNames(IReadOnlyList<XlsxDefinedName> names, IReadOnlyList<XlsxSheetInfo> sheets, Func<XlsxSheetInfo, bool> opened, bool hasExcelTables)
+    /// <param name="tables">Its Excel Tables, which a name can read.</param>
+    public FileNames(IReadOnlyList<XlsxDefinedName> names, IReadOnlyList<XlsxSheetInfo> sheets, Func<XlsxSheetInfo, bool> opened, FileTables tables)
     {
-        this.hasExcelTables = hasExcelTables;
+        this.tables = tables;
         foreach (var file in names)
         {
             var own = file.LocalSheet is { } local && local >= 0 && local < sheets.Count ? sheets[local] : null;
@@ -101,13 +101,17 @@ internal sealed class FileNames
         }
     }
 
-    /// <summary>Leaves out the names that read one left out, themselves, or a name that an Excel Table may have.</summary>
+    /// <summary>Leaves out the names that read one left out, or themselves, or an Excel Table left out.</summary>
     private void JudgeTogether()
     {
+        foreach (var name in all)
+        {
+            if (name is { WhyNot: null, Entry: { } entry } && tables.RefusedIn(entry, new FormulaPlace(name.Sheet, null, entry.Formula)) is { } table)
+                name.WhyNot = $"it reads the Excel Table '{table.Name}', which is not carried";
+        }
         var settled = new HashSet<FileName>(ReferenceEqualityComparer.Instance);
         var open = all.Where(n => n.WhyNot is null).ToList();
-        while (open.FindIndex(n => Reads(n.Entry!, n.Sheet).All(settled.Contains)
-            && !(hasExcelTables && n.Entry!.UnboundNames.Any(name => !Defines(name)))) is >= 0 and var at)
+        while (open.FindIndex(n => Reads(n.Entry!, n.Sheet).All(settled.Contains)) is >= 0 and var at)
         {
             settled.Add(open[at]);
             open.RemoveAt(at);
@@ -125,8 +129,6 @@ internal sealed class FileNames
         {
             case StoredFormulaProblem.OtherWorkbook:
                 return Not("it stands for a place in another workbook, which ExSheet cannot reach");
-            case StoredFormulaProblem.ExcelTable:
-                return Not("it reads an Excel Table, which ExSheet does not read");
             case StoredFormulaProblem.ImplicitIntersection:
                 return Not("it uses the implicit intersection operator (@), which the engine does not read");
             case StoredFormulaProblem.SpillRange:
@@ -143,6 +145,6 @@ internal sealed class FileNames
         }
         return entry is null || DefinedName.WhyNotStoodFor(file.Name, entry) is not null
             ? Not("it stands for a relative Reference, which names other cells in each cell that reads it")
-            : new FileName(file, sheet, entry);
+            : new FileName(file, sheet, entry.WithTable(null));
     }
 }

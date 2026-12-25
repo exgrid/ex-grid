@@ -71,8 +71,9 @@ every number.
   not applied to those cells".
 - `error` and `notError` ask what the cell shows: every Error Value is one, `#CIRC!` and the one of a Formula the engine
   refuses included. A cell that shows `#GETTING_DATA` is neither, because what it will show is not known yet.
-- A rule's Formula may read other cells and other Sheets. It may not read a Linked Table by name, as Excel refuses
-  structured references in a rule; a cell that reads the table can be read instead.
+- A rule's Formula may read other cells and other Sheets. It may not read a Linked Table or a Sheet Table by name, as Excel
+  refuses structured references in a rule; a cell that reads the table can be read instead, or a Defined Name that stands
+  for the table's column (ADR-0833).
 - A rule's Formula calls the application's Custom Functions
   ([ADR-0843](0843-an-application-declares-functions-of-its-own-which-a-formula-calls-as-it-calls-excels.md)) as a cell's does. The rules are
   judged again when one is declared, taken away or named to `recalculateFunctions`, and at every change where it is

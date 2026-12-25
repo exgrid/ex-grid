@@ -205,7 +205,7 @@ export function operandFormula(typed: string, culture: Culture): string | undefi
 
 /**
  * The Formula of what is typed in a rule dialog's field, or why there is none: nothing typed, one that cannot be read, or one
- * that names a Linked Table, which a rule cannot read (ADR-0770 section 2). `label` is what a refusal calls the field.
+ * that reads a table by name, which a rule cannot (ADR-0770 section 2). `label` is what a refusal calls the field.
  */
 export function typedFormula(typed: string, label: string, words: SheetWords, culture: Culture): string | { readonly refused: string } {
     let formula: string | undefined;
@@ -216,7 +216,7 @@ export function typedFormula(typed: string, label: string, words: SheetWords, cu
         throw error;
     }
     if (formula === undefined) return { refused: words.ruleRefused('missing', label) };
-    for (const { table } of Entry.fromFormula(formula).parsed?.structuredReferences() ?? []) return { refused: words.ruleRefused('linkedTable', table) }; // oxlint-disable-line ex-grid/no-stand-in-default -- a constant names no Linked Table
+    for (const { structured } of Entry.fromFormula(formula).parsed?.structuredReferences() ?? []) return { refused: words.ruleRefused('table', structured.write()) }; // oxlint-disable-line ex-grid/no-stand-in-default -- a constant names no table
     return formula;
 }
 

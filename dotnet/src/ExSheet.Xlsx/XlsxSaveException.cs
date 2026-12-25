@@ -62,6 +62,13 @@ public enum XlsxSaveRefusal
     /// The refusal names the Sheet whose worksheet went past it, when one did.
     /// </summary>
     TooLarge,
+
+    /// <summary>
+    /// A Sheet Table cannot be written as an Excel Table (ADR-0833): Excel gives no Table its name, a column of it has a name
+    /// longer than 255 characters, or the Sheet's AutoFilter covers cells of it and is not over its header and its data, which
+    /// Excel's own cannot be. The refusal names the Sheet and the table.
+    /// </summary>
+    SheetTable,
 }
 
 /// <summary>

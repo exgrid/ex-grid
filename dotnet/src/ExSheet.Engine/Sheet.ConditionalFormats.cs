@@ -122,7 +122,7 @@ public sealed partial class Sheet
     {
         var bound = Workbook.SettledReaders.BySheet[this].Bound;
         if (bound.TryGetValue(rule.Node, out var known)) return known;
-        return bound[rule.Node] = DefinedNames.Read(rule.Node).Count == 0 ? rule.Node : WithNames(rule.Formula) ?? rule.Node;
+        return bound[rule.Node] = DefinedNames.Read(rule.Node).Count == 0 ? rule.Node : WithNames(rule.Formula, default, isRule: true) ?? rule.Node;
     }
 
     /// <summary>What a rectangle a rule's Formula names taints it with, kept until the Workbook changes: every cell of a rule reads <c>$A$1:$A$9999</c>.</summary>

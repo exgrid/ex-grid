@@ -18,6 +18,7 @@ import { SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from '
 import type { SheetDocument } from './sheet-document';
 import { SheetSize } from './sheet-size';
 import type { SortLevel, SortOptions } from './sort-order';
+import { namedByHeader, type HeldTable, type SheetTableStyle } from './sheet-table';
 import type { HeldNames, Workbook } from './workbook';
 
 const alignments: readonly HorizontalAlignment[] = ['general', 'left', 'center', 'right'];
@@ -327,6 +328,26 @@ export abstract class SheetEdit {
     }
 
     /**
+     * A Sheet Table named `name` over `range` (ADR-0833), its header's texts naming its columns: a blank one is named
+     * `Column1`, a repeated one numbered, and any other Value made its text, as Excel leaves a header. Refused
+     * (`tableCannotBeDefined`) for a name no table can have or something else has, a range with no row of data, one that
+     * shares cells with another table and one that holds an array.
+     */
+    static defineTable(name: string, range: CellRange, options: SheetTableOptions = {}): SheetEdit {
+        return new TableEdit(name, { range, options });
+    }
+
+    /** The table `name` named `newName`, with every Formula that reads it (ADR-0833). Refused (`tableNotDefined`, `tableCannotBeDefined`). */
+    static renameTable(name: string, newName: string): SheetEdit {
+        return new TableEdit(name, { newName });
+    }
+
+    /** The table `name` made a range again, as Excel's Convert to Range: its cells stay, and what read it reads them by Reference (ADR-0833). Refused (`tableNotDefined`). */
+    static deleteTable(name: string): SheetEdit {
+        return new TableEdit(name, {});
+    }
+
+    /**
      * The Sheet renamed (ADR-0046, ADR-0331): every Reference on every Sheet qualified with the old name is rewritten to
      * the new one, as Excel rewrites them. A rename is a change, so `RAND`, `RANDBETWEEN` and `RANDARRAY` draw again (ADR-0180); a
      * rename to the name the Sheet already has changes nothing. A name another Sheet has, without regard to case, is
@@ -516,6 +537,16 @@ export abstract class SheetEdit {
         return new ReviseEdit(document);
     }
 
+    /** Whether it writes Entries where they were not, which a table beside them takes in (ADR-0833). @internal */
+    get typesEntries(): boolean {
+        return false;
+    }
+
+    /** The rows it inserts, the first and the last; `undefined` for any other operation. @internal */
+    get insertedRows(): readonly [number, number] | undefined {
+        return undefined;
+    }
+
     /** The smallest range holding every one of `cells`; none for no cells. @internal */
     static bounding(cells: Iterable<CellAddress>): CellRange[] {
         let top = Number.MAX_SAFE_INTEGER;
@@ -592,6 +623,10 @@ class CellsEdit extends SheetEdit {
         return this.#formats ? sheet.protectedRefusal() : sheet.lockedRefusalOf(this.#touched);
     }
 
+    override get typesEntries(): boolean {
+        return !this.#formats;
+    }
+
     // The cells it names, unless it was given the ranges they were named from.
     override get ranges(): readonly CellRange[] {
         this.#ranges ??= SheetEdit.bounding(this.#touched);
@@ -632,6 +667,10 @@ class PlacedEdit extends SheetEdit {
 
     override check(sheet: Sheet): SheetRefusal | undefined {
         return this.#refusal(sheet);
+    }
+
+    override get typesEntries(): boolean {
+        return true;
     }
 
     override get ranges(): readonly CellRange[] {
@@ -1157,7 +1196,7 @@ class NameEdit extends WorkbookEdit {
     checkIn(workbook: Workbook, sheet: Sheet): SheetRefusal | undefined {
         const scope = this.ofSheet ? sheet : undefined;
         if (this.refersTo === undefined) {
-            if (!workbook.heldNames.some(n => n.scope === scope && equalsIgnoreCase(n.name, this.name))) {
+            if (!workbook.heldNames.names.some(n => n.scope === scope && equalsIgnoreCase(n.name, this.name))) {
                 return new SheetRefusal('nameNotDefined', `${this.ofSheet ? `The Sheet '${sheet.name}'` : 'The Workbook'} defines no name '${this.name}'.`);
             }
             const whyNot = workbook.whyNotWithout(this.name, scope);
@@ -1175,6 +1214,61 @@ class NameEdit extends WorkbookEdit {
             return workbook.setNames(sheet, names);
         };
         return { sheet, change: set(after), undo: () => set(before), redo: () => set(after) };
+    }
+}
+
+/** What `SheetEdit.defineTable` may say of a table. */
+export interface SheetTableOptions {
+    /** Whether the range's first row is the header; it is, where left out. Without one its columns are `Column1` and on. */
+    readonly hasHeaders?: boolean;
+    /** Whether the range's last row is the totals row; it is not, where left out. */
+    readonly hasTotals?: boolean;
+    /** The look a file gives it, which ExSheet keeps and does not draw. */
+    readonly style?: SheetTableStyle;
+}
+
+/** A Sheet Table defined, renamed or made a range again (ADR-0833). */
+class TableEdit extends WorkbookEdit {
+    readonly name: string;
+
+    readonly to: { readonly range?: CellRange; readonly options?: SheetTableOptions; readonly newName?: string };
+
+    constructor(name: string, to: { readonly range?: CellRange; readonly options?: SheetTableOptions; readonly newName?: string }) {
+        super();
+        this.name = name;
+        this.to = to;
+    }
+
+    checkIn(workbook: Workbook, sheet: Sheet): SheetRefusal | undefined {
+        const was = this.#held(workbook);
+        if (this.to.range === undefined && was === undefined) return new SheetRefusal('tableNotDefined', `The Workbook has no table named '${this.name}'.`);
+        const table = this.#table(sheet, was);
+        const why = table === undefined ? undefined : workbook.whyNotTable(table, this.to.range === undefined ? was : undefined);
+        return why === undefined ? undefined : new SheetRefusal('tableCannotBeDefined', why);
+    }
+
+    override checkProtected(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.protectedRefusal();
+    }
+
+    applyIn(workbook: Workbook, sheet: Sheet): WorkbookEditDone {
+        const was = this.to.range === undefined ? this.#held(workbook) : undefined;
+        const table = this.#table(sheet, was);
+        return { sheet, ...workbook.setTable(sheet, was, table) };
+    }
+
+    #held(workbook: Workbook): HeldTable | undefined {
+        return workbook.heldNames.tables.find(t => equalsIgnoreCase(t.name, this.name));
+    }
+
+    #table(sheet: Sheet, was: HeldTable | undefined): HeldTable | undefined {
+        const { range, options = {}, newName } = this.to;
+        if (range === undefined) return was === undefined || newName === undefined ? undefined : { ...was, name: newName };
+        const { hasHeaders = true, hasTotals = false, style } = options;
+        const { first } = range;
+        const columns = range.isWholeRows ? []
+            : Array.from({ length: range.columnCount }, (_, i) => (hasHeaders ? sheet.headerText(new CellAddress(first.row, first.column + i)) : undefined));
+        return { id: Symbol(this.name), name: this.name, sheet, range, columns: namedByHeader(columns, []), hasHeaders, hasTotals, ...(style === undefined ? {} : { style }) };
     }
 }
 
@@ -1219,6 +1313,11 @@ class StructureEdit extends SheetEdit {
 
     override checkProtected(sheet: Sheet): SheetRefusal | undefined {
         return sheet.protectedRefusal();
+    }
+
+    override get insertedRows(): readonly [number, number] | undefined {
+        const { axis, start, count, isInsert } = this.edit;
+        return isInsert && axis === 'rows' ? [start, start + count - 1] : undefined;
     }
 
     // The whole rows or columns inserted, or deleted.

@@ -39,7 +39,7 @@ namespace ExSheet.Engine;
 /// versions 1 to 15 recorded no Conditional Format, and a Sheet opened from one has none (ADR-0770);
 /// versions 1 to 16 recorded no Data Validation, and a Sheet opened from one has none (ADR-0773);
 /// versions 1 to 17 recorded no Annotation, and a Sheet opened from one has none (ADR-0776);
-/// versions 1 to 18 recorded no Defined Names, and a Workbook opened from one has none (ADR-0832).
+/// versions 1 to 18 recorded no Defined Names and no Sheet Tables, and a Workbook opened from one has none (ADR-0832, ADR-0833).
 /// </remarks>
 public sealed class SheetDocument
 {
@@ -315,6 +315,133 @@ public sealed class SheetDocument
         }
     } = [];
 
+    /// <summary>The Sheet's tables (ADR-0833), in the order they were defined: none for a document read from versions 1 to 18.</summary>
+    /// <exception cref="ArgumentException">Set to tables no Sheet can hold. Nothing is guessed.</exception>
+    public IReadOnlyList<SheetTable> Tables
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            CheckTables([value], [], LinkedTables, message => new ArgumentException(message, nameof(value)));
+            field = value;
+        }
+    } = [];
+
+    /// <summary>
+    /// Refuses, with <paramref name="refusal"/>, tables no Workbook of Sheets holding <paramref name="sheets"/> can hold
+    /// (ADR-0833): one of a name or a range no table can have, two of one name, one named as a Defined Name or a Linked
+    /// Table is, and two on one Sheet that share cells.
+    /// </summary>
+    internal static void CheckTables(IEnumerable<IReadOnlyList<SheetTable>> sheets, IReadOnlyList<DefinedName> names, IReadOnlyList<SheetDocumentTable> linked, Func<string, Exception> refusal)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tables in sheets)
+        {
+            for (var i = 0; i < tables.Count; i++)
+            {
+                var table = tables[i];
+                if ((SheetTables.WhyNotAName(table.Name) ?? SheetTables.WhyNotATable(table.Range, table.Columns, table.HasHeaders, table.HasTotals)) is { } why) throw refusal(why);
+                if (!seen.Add(table.Name)) throw refusal($"Two tables are named '{table.Name}'.");
+                if (names.Any(n => string.Equals(n.Name, table.Name, StringComparison.OrdinalIgnoreCase))) throw refusal($"'{table.Name}' is a Defined Name and a table.");
+                if (linked.Any(t => string.Equals(t.Name, table.Name, StringComparison.OrdinalIgnoreCase))) throw refusal($"'{table.Name}' is a Linked Table's name.");
+                if (tables.Take(i).FirstOrDefault(t => SheetTables.Overlap(t.Range, table.Range)) is { } other) throw refusal($"The tables '{other.Name}' and '{table.Name}' share cells.");
+            }
+        }
+    }
+
+    /// <summary>The Sheet's tables as <see cref="WriteBody"/> writes them: no header row, a totals row and each part of a style only where the table has it.</summary>
+    private static void WriteSheetTables(Utf8JsonWriter json, IReadOnlyList<SheetTable> tables)
+    {
+        json.WriteStartArray("tables");
+        foreach (var table in tables)
+        {
+            json.WriteStartObject();
+            json.WriteString("name", table.Name);
+            json.WriteString("range", table.Range.ToString());
+            json.WriteStartArray("columns");
+            foreach (var column in table.Columns) json.WriteStringValue(column);
+            json.WriteEndArray();
+            if (!table.HasHeaders) json.WriteBoolean("headers", false);
+            if (table.HasTotals) json.WriteBoolean("totals", true);
+            if (table.Style is { } style)
+            {
+                json.WriteStartObject("style");
+                if (style.Name is not null) json.WriteString("name", style.Name);
+                if (style.FirstColumn) json.WriteBoolean("firstColumn", true);
+                if (style.LastColumn) json.WriteBoolean("lastColumn", true);
+                if (style.RowStripes) json.WriteBoolean("rowStripes", true);
+                if (style.ColumnStripes) json.WriteBoolean("columnStripes", true);
+                json.WriteEndObject();
+            }
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+    }
+
+    private static List<SheetTable> ReadSheetTables(JsonElement array)
+    {
+        if (array.ValueKind != JsonValueKind.Array) throw new SheetDocumentException("The tables are not an array.");
+        return [.. array.EnumerateArray().Select(ReadSheetTable)];
+    }
+
+    private static SheetTable ReadSheetTable(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException("A table is a JSON object.");
+        string? name = null;
+        CellRange? range = null;
+        List<string>? columns = null;
+        var hasHeaders = true;
+        var hasTotals = false;
+        SheetTableStyle? style = null;
+        foreach (var property in element.EnumerateObject())
+        {
+            switch (property.Name, property.Value.ValueKind)
+            {
+                case ("name", JsonValueKind.String):
+                    name = property.Value.GetString();
+                    break;
+                case ("range", JsonValueKind.String):
+                    range = CellRange.TryParse(property.Value.GetString()!, out var read) ? read : throw new SheetDocumentException($"'{property.Value.GetString()}' is not a table's range.");
+                    break;
+                case ("columns", JsonValueKind.Array):
+                    columns = [.. property.Value.EnumerateArray().Select(c => c.ValueKind == JsonValueKind.String ? c.GetString()! : throw new SheetDocumentException($"'{c.GetRawText()}' is not a column name."))];
+                    break;
+                case ("headers", JsonValueKind.True or JsonValueKind.False):
+                    hasHeaders = property.Value.GetBoolean();
+                    break;
+                case ("totals", JsonValueKind.True or JsonValueKind.False):
+                    hasTotals = property.Value.GetBoolean();
+                    break;
+                case ("style", JsonValueKind.Object):
+                    style = ReadTableStyle(property.Value);
+                    break;
+                default:
+                    throw new SheetDocumentException($"'{property.Name}' of {property.Value.GetRawText()} is not part of a table.");
+            }
+        }
+        if (name is null || range is not { } cells || columns is null) throw new SheetDocumentException("A table records its name, its range and its columns.");
+        return new SheetTable(name, cells, columns) { HasHeaders = hasHeaders, HasTotals = hasTotals, Style = style };
+    }
+
+    private static SheetTableStyle ReadTableStyle(JsonElement element)
+    {
+        var style = new SheetTableStyle((string?)null);
+        foreach (var property in element.EnumerateObject())
+        {
+            style = (property.Name, property.Value.ValueKind) switch
+            {
+                ("name", JsonValueKind.String) => style with { Name = property.Value.GetString() },
+                ("firstColumn", JsonValueKind.True or JsonValueKind.False) => style with { FirstColumn = property.Value.GetBoolean() },
+                ("lastColumn", JsonValueKind.True or JsonValueKind.False) => style with { LastColumn = property.Value.GetBoolean() },
+                ("rowStripes", JsonValueKind.True or JsonValueKind.False) => style with { RowStripes = property.Value.GetBoolean() },
+                ("columnStripes", JsonValueKind.True or JsonValueKind.False) => style with { ColumnStripes = property.Value.GetBoolean() },
+                _ => throw new SheetDocumentException($"'{property.Name}' of {property.Value.GetRawText()} is not part of a table's style."),
+            };
+        }
+        return style;
+    }
+
     /// <summary>
     /// Refuses, with <paramref name="refusal"/>, Defined Names no Workbook of <paramref name="sheets"/> declaring
     /// <paramref name="tables"/> can define (ADR-0832): one that is no name, one defined twice, a Linked Table's, one of a
@@ -434,7 +561,7 @@ public sealed class SheetDocument
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, RowOutline = RowOutline, ColumnOutline = ColumnOutline, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
-            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations, Names = names ?? Names,
+            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations, Names = names ?? Names, Tables = Tables,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -524,6 +651,8 @@ public sealed class SheetDocument
         if (DataValidations.Count > 0) DataValidationJson.Write(json, "dataValidations", DataValidations);
         // Written only where the Sheet has one (version 18; ADR-0776).
         if (Annotations.Count > 0) AnnotationJson.Write(json, "annotations", Annotations);
+        // Written only where the Sheet has a table (version 19; ADR-0833).
+        if (Tables.Count > 0) WriteSheetTables(json, Tables);
         WriteAxis(json, "columns", Columns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
         WriteAxis(json, "rows", Rows, run => (run.First + 1).ToString(CultureInfo.InvariantCulture) + ":" + (run.Last + 1).ToString(CultureInfo.InvariantCulture));
         if (ColumnWidths.Count > 0)
@@ -697,6 +826,7 @@ public sealed class SheetDocument
         IReadOnlyList<ConditionalFormat> conditionalFormats = [];
         IReadOnlyList<DataValidation> dataValidations = [];
         IReadOnlyList<AnnotatedCell> annotations = [];
+        List<SheetTable> sheetTables = [];
         foreach (var property in root.EnumerateObject())
         {
             switch (property.Name)
@@ -715,6 +845,9 @@ public sealed class SheetDocument
                     break;
                 case "names" when number >= 19 && workbookCulture is null:
                     names = ReadNames(property.Value);
+                    break;
+                case "tables" when number >= 19:
+                    sheetTables = ReadSheetTables(property.Value);
                     break;
                 case "protected" when number >= 10:
                     isProtected = property.Value.ValueKind switch
@@ -788,13 +921,14 @@ public sealed class SheetDocument
         ResolveCulture(culture);
         cells.Sort((a, b) => a.Address.CompareTo(b.Address));
         CheckNames(names, [name ?? Sheet.DefaultName], tables, message => new SheetDocumentException(message));
+        CheckTables([sheetTables], names, tables, message => new SheetDocumentException(message));
         return new SheetDocument(culture, name ?? Sheet.DefaultName, tables, cells)
         {
             Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
             RowOutline = CheckedOutline(outline.Rows, Sheet.RowCount, "rows"), ColumnOutline = CheckedOutline(outline.Columns, Sheet.ColumnCount, "columns"),
             AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
-            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations, Names = names,
+            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations, Names = names, Tables = sheetTables,
         };
     }
 

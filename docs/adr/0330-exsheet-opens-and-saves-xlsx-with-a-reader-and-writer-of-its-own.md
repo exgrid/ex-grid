@@ -76,7 +76,9 @@ shows:
 - a Formula the engine cannot read;
 - a reference to a defined name that is not carried, to another workbook, or to an Excel Table (§6);
   *(2026-12-24: a defined name was refused whatever it stood for; they are carried now,
-  [ADR-0832](./0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md).)*
+  [ADR-0832](./0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md). So was an Excel Table; one is
+  carried as a Sheet Table, and refuses the file only where it is left out and a Formula reads it,
+  [ADR-0833](./0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md).)*
 - a legacy multi-cell array formula;
 - **a Number Format the engine does not read** (Q3), as ADR-0048 refuses one in a Sheet Document. A
   cell shown in General instead would show a date as `45000`, or drop a currency symbol, and look
@@ -92,8 +94,8 @@ font names and sizes, row heights, vertical alignment, wrapping, indent and rota
 pattern and gradient fills, conditional formatting, data validation, notes and comments, hyperlinks,
 pictures and charts, frozen panes, hidden rows and columns, protection, print settings, rich-text runs
 inside a cell (the text is carried), tab colours, a Sheet's being hidden (it opens shown, ADR-0331 §4),
-defined names that stand for what the engine does not read and no Formula reads (ADR-0832), the structure of an Excel Table no Formula reads (its cells are
-carried), and the link from a colour to the theme (§8).
+defined names that stand for what the engine does not read and no Formula reads (ADR-0832), an Excel Table that cannot be a Sheet Table and no Formula reads (its cells are
+carried), a table's look (ADR-0833), and the link from a colour to the theme (§8).
 
 A Formula naming a function ExSheet does not support is **carried**: it shows `#NAME?`, which
 ADR-0047 already makes the honest answer, and the Open Report lists it, so the application can say so
@@ -127,6 +129,8 @@ nothing; the application decides how to tell the user, and the Docs Site's Examp
   wrote with a Linked Table in it opens in Excel, and opens in ExSheet only once Excel Tables are
   supported**, by an ADR of their own. *(Recommended against, and chosen: a hidden declaration read
   back as the Linked Table.)*
+  *(2026-12-24: Excel Tables are supported, [ADR-0833](./0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md):
+  such a workbook opens in ExSheet, the worksheet holding a Sheet Table its Formulas read. It is still not a Linked Table.)*
 - *(2026-12-24, [ADR-0891](0891-a-boards-sheet-is-written-as-an-excel-file-where-nothing-draws-it.md).)* **That worksheet's columns
   are as wide as what they hold**, and the caller may name the Number Format of a column, since a Linked Table holds a date
   as its serial and says of no column that it is one.
@@ -216,7 +220,7 @@ and nothing comes between.
 - Round-tripping a workbook through ExSheet loses what §4 lists as not carried. It is said each time, by
   the Open Report, and never silently.
 - A workbook ExSheet writes with a Linked Table in it cannot be opened in ExSheet until Excel Tables
-  are; that ADR is the next one this one points at.
+  are; that ADR is the next one this one points at. *(2026-12-24: it is ADR-0833, and such a workbook opens.)*
 - Reading a worksheet into a Snapshot for ExGrid and ExPivot is left to an ADR of its own, over the same
   file layer.
 - The Docs Site gains a page for `.xlsx` on ExSheet, with an Example that opens a file, shows its Open

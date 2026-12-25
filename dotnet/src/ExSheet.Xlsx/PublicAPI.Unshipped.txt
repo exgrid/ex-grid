@@ -3,3 +3,5 @@ ExSheet.Xlsx.NotCarriedKind.AutoFilterCriterion = 35 -> ExSheet.Xlsx.NotCarriedK
 static ExSheet.Xlsx.XlsxWorkbookReader.ReadAsync(System.IO.Stream! stream, System.Globalization.CultureInfo! culture, System.Collections.Generic.IReadOnlyCollection<string!>! customFunctions, ExGrid.Data.Xlsx.XlsxReadOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<ExSheet.Xlsx.XlsxOpenResult!>
 ExSheet.Xlsx.XlsxSaveOptions.LinkedTableFormat.get -> System.Func<string!, string!, ExSheet.Engine.NumberFormat?>?
 ExSheet.Xlsx.XlsxSaveOptions.LinkedTableFormat.init -> void
+ExSheet.Xlsx.NotCarriedKind.TableStyles = 36 -> ExSheet.Xlsx.NotCarriedKind
+ExSheet.Xlsx.XlsxSaveRefusal.SheetTable = 6 -> ExSheet.Xlsx.XlsxSaveRefusal

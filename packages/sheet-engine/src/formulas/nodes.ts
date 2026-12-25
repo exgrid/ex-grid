@@ -3,6 +3,7 @@ import { columnCount, rowCount } from '../cell-address';
 import type { ErrorValue } from '../value';
 import type { FunctionDefinition } from './function-definition';
 import { Reference } from './reference';
+import type { StructuredReference } from './structured-reference';
 
 /** A node of a parsed Formula. */
 export type Node =
@@ -116,16 +117,14 @@ export class ReferenceNode extends NodeBase {
     }
 }
 
-/** A structured reference into a Linked Table, `Table[Column]` (ADR-0049). */
+/** A structured reference: a Linked Table's column (ADR-0049), or a Sheet Table's cells before they are found (ADR-0833). */
 export class StructuredReferenceNode extends NodeBase {
     readonly kind = 'structuredReference';
-    readonly table: string;
-    readonly column: string;
+    readonly structured: StructuredReference;
 
-    constructor(table: string, column: string) {
+    constructor(structured: StructuredReference) {
         super();
-        this.table = table;
-        this.column = column;
+        this.structured = structured;
     }
 
     override *structuredReferences(): Generator<StructuredReferenceNode> {

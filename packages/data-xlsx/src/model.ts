@@ -352,8 +352,75 @@ export interface XlsxTable {
     readonly columns: readonly string[];
     /** The rows of data below the header: at least one, as Excel holds a table of none as one empty row. */
     readonly dataRows: number;
-    /** Whether the header's cells carry an AutoFilter's buttons, as a table Excel makes does; true when left out. */
+    /** Whether the header's cells carry an AutoFilter's buttons, as a table Excel makes does; true when left out. A table
+     * with no header row has none. */
     readonly autoFilter?: boolean;
+    /** Whether the table has a header row; true when left out. Without one, `headerRow` is its first row of data. */
+    readonly hasHeaders?: boolean;
+    /** The totals row below its rows of data: what each column's cell there holds, null for none. No totals row when left out. */
+    readonly totals?: readonly (XlsxTableTotal | null)[];
+    /** The Formula each column is calculated by, which Excel gives a row added to the table; null, or left out, for none. */
+    readonly calculated?: readonly (XlsxTableFormula | null)[];
+    /** The filters on its columns, by column from the table's first; none when left out. */
+    readonly filterColumns?: readonly XlsxFilterColumn[];
+    /** Its style; Excel's default (`TableStyleMedium2`, its rows banded) when left out, and none when null. */
+    readonly style?: XlsxTableStyle | null;
+}
+
+/** What a cell of a table's totals row holds, as the table says it beside the cell: a text, one of the functions Excel lists
+ * for a column, or any other Formula. */
+export type XlsxTableTotal =
+    | { readonly kind: 'label'; readonly text: string }
+    | { readonly kind: 'function'; readonly function: XlsxTotalFunction }
+    | { readonly kind: 'formula'; readonly text: string };
+
+/** A function Excel lists for a table's totals row, each a `SUBTOTAL` over the column's data. */
+export type XlsxTotalFunction = 'sum' | 'min' | 'max' | 'average' | 'count' | 'countNums' | 'stdDev' | 'var';
+
+/** The Formula of a table's calculated column, as the file stores it. */
+export interface XlsxTableFormula {
+    /** Its stored text, without its `=`. */
+    readonly text: string;
+    /** Whether it is computed as an array formula. */
+    readonly isArray: boolean;
+}
+
+/** The look a table names (ECMA-376 Part 1, §18.5.1.5). */
+export interface XlsxTableStyle {
+    /** The style's name, such as `TableStyleMedium2`; null for None. */
+    readonly name: string | null;
+    /** Whether the first column is set apart. */
+    readonly firstColumn: boolean;
+    /** Whether the last column is set apart. */
+    readonly lastColumn: boolean;
+    /** Whether the rows are banded. */
+    readonly rowStripes: boolean;
+    /** Whether the columns are banded. */
+    readonly columnStripes: boolean;
+}
+
+/** An Excel Table as read (`XlsxReader.readTables`): its place, its columns and its look, as its part writes them. */
+export interface XlsxTableRead {
+    /** The name Formulas read it by (`displayName`). */
+    readonly name: string;
+    /** Its first row, from zero: the header's where it has one. */
+    readonly firstRow: number;
+    /** Its first column, from zero. */
+    readonly firstColumn: number;
+    /** Its last row, from zero: the totals row where it has one. */
+    readonly lastRow: number;
+    /** Its last column, from zero. */
+    readonly lastColumn: number;
+    /** Its columns' names, in order. */
+    readonly columns: readonly string[];
+    /** Whether it has a header row. */
+    readonly hasHeaders: boolean;
+    /** Whether it has a totals row. */
+    readonly hasTotals: boolean;
+    /** Its look, or null where its part names none. */
+    readonly style: XlsxTableStyle | null;
+    /** Its AutoFilter, or null where it has none. */
+    readonly autoFilter: XlsxAutoFilterRead | null;
 }
 
 /**
@@ -368,9 +435,19 @@ export function isValidTableName(name: string): boolean {
         && !equalsIgnoreCase(name, 'TRUE') && !equalsIgnoreCase(name, 'FALSE');
 }
 
-/** The cells the table covers, its header's included, as `A1:C4`. */
+/** The cells the table covers, its header's and its totals row's included, as `A1:C4`. */
 export function tableReference(table: XlsxTable): string {
-    return `${formatCell(table.headerRow, table.firstColumn)}:${formatCell(table.headerRow + table.dataRows, table.firstColumn + table.columns.length - 1)}`;
+    return `${formatCell(table.headerRow, table.firstColumn)}:${formatCell(tableLastRow(table), table.firstColumn + table.columns.length - 1)}`;
+}
+
+/** The table's last row, its totals row's where it has one. @internal */
+export function tableLastRow(table: XlsxTable): number {
+    return tableLastDataRow(table) + (table.totals === undefined ? 0 : 1);
+}
+
+/** The table's last row of data. @internal */
+export function tableLastDataRow(table: XlsxTable): number {
+    return table.headerRow + table.dataRows - (table.hasHeaders === false ? 1 : 0);
 }
 
 /**

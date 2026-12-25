@@ -17,7 +17,7 @@
 </MudStack>
 @if (_report.Count > 0)
 {
-    <MudText Typo="Typo.body2">Not carried from the file, and lost if it is saved again:</MudText>
+    <MudText Typo="Typo.body2">Not carried from the file, or not shown as the file has it:</MudText>
     <MudList T="string" Dense="true">
         @foreach (var line in _report)
         {

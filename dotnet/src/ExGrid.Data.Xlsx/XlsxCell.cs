@@ -273,12 +273,33 @@ public sealed partial record XlsxTable(string Name, int HeaderRow, int FirstColu
     [System.Text.RegularExpressions.GeneratedRegex(@"^[Rr][0-9]*[Cc][0-9]*$|^[RrCc]$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex RowColumnPattern();
 
-    /// <summary>Whether the header's cells carry an AutoFilter's buttons, as a table Excel makes does.</summary>
+    /// <summary>Whether the header's cells carry an AutoFilter's buttons, as a table Excel makes does. A table with no header row has none.</summary>
     public bool AutoFilter { get; init; } = true;
 
-    /// <summary>The cells the table covers, its header's included, as <c>A1:C4</c>.</summary>
+    /// <summary>Whether the table has a header row, as one Excel makes does. Without one, <see cref="HeaderRow"/> is its first row of data.</summary>
+    public bool HasHeaders { get; init; } = true;
+
+    /// <summary>The totals row below its rows of data: what each column's cell there holds, null for none. Null for no totals row.</summary>
+    public IReadOnlyList<XlsxTableTotal?>? Totals { get; init; }
+
+    /// <summary>The Formula each column is calculated by, which Excel gives a row added to the table; null for none.</summary>
+    public IReadOnlyList<XlsxTableFormula?>? Calculated { get; init; }
+
+    /// <summary>The filters on its columns, by column from the table's first.</summary>
+    public IReadOnlyList<XlsxFilterColumn> FilterColumns { get; init; } = [];
+
+    /// <summary>Its style: <see cref="XlsxTableStyle.Default"/> unless set otherwise, and none when null.</summary>
+    public XlsxTableStyle? Style { get; init; } = XlsxTableStyle.Default;
+
+    /// <summary>The table's last row of data.</summary>
+    internal int LastDataRow => HeaderRow + DataRows - (HasHeaders ? 0 : 1);
+
+    /// <summary>The table's last row, its totals row's where it has one.</summary>
+    internal int LastRow => LastDataRow + (Totals is null ? 0 : 1);
+
+    /// <summary>The cells the table covers, its header's and its totals row's included, as <c>A1:C4</c>.</summary>
     public string Reference =>
-        XlsxCellReference.Format(HeaderRow, FirstColumn) + ":" + XlsxCellReference.Format(HeaderRow + DataRows, FirstColumn + Columns.Count - 1);
+        XlsxCellReference.Format(HeaderRow, FirstColumn) + ":" + XlsxCellReference.Format(LastRow, FirstColumn + Columns.Count - 1);
 }
 
 /// <summary>
@@ -291,3 +312,86 @@ public sealed partial record XlsxTable(string Name, int HeaderRow, int FirstColu
 /// <param name="Cache">The definition of its cache: a <c>pivotCacheDefinition</c> element, with no records part
 /// (<c>saveData</c> 0).</param>
 public sealed record XlsxPivotTable(string Definition, string Cache);
+
+/// <summary>
+/// What a cell of a table's totals row holds, as the table says it beside the cell: a <see cref="Label"/>, one of the
+/// functions Excel lists for a column (<see cref="Function"/>), or any other <see cref="Formula"/>.
+/// </summary>
+public abstract record XlsxTableTotal
+{
+    private XlsxTableTotal()
+    {
+    }
+
+    /// <summary>A text.</summary>
+    /// <param name="Text">The text.</param>
+    public sealed record Label(string Text) : XlsxTableTotal;
+
+    /// <summary>One of the functions Excel lists.</summary>
+    /// <param name="Name">The function.</param>
+    public sealed record Function(XlsxTotalFunction Name) : XlsxTableTotal;
+
+    /// <summary>Any other Formula.</summary>
+    /// <param name="Text">Its text as the file stores it, without its <c>=</c>.</param>
+    public sealed record Formula(string Text) : XlsxTableTotal;
+}
+
+/// <summary>A function Excel lists for a table's totals row, each a <c>SUBTOTAL</c> over the column's data.</summary>
+public enum XlsxTotalFunction
+{
+    /// <summary>The sum.</summary>
+    Sum,
+
+    /// <summary>The smallest number.</summary>
+    Min,
+
+    /// <summary>The largest number.</summary>
+    Max,
+
+    /// <summary>The average.</summary>
+    Average,
+
+    /// <summary>The count of cells that are not empty.</summary>
+    Count,
+
+    /// <summary>The count of numbers.</summary>
+    CountNums,
+
+    /// <summary>The sample standard deviation.</summary>
+    StdDev,
+
+    /// <summary>The sample variance.</summary>
+    Var,
+}
+
+/// <summary>The Formula of a table's calculated column, as the file stores it.</summary>
+/// <param name="Text">Its stored text, without its <c>=</c>.</param>
+/// <param name="IsArray">Whether it is computed as an array formula.</param>
+public sealed record XlsxTableFormula(string Text, bool IsArray = false);
+
+/// <summary>The look a table names (ECMA-376 Part 1, §18.5.1.5).</summary>
+/// <param name="Name">The style's name, such as <c>TableStyleMedium2</c>; null for None.</param>
+/// <param name="FirstColumn">Whether the first column is set apart.</param>
+/// <param name="LastColumn">Whether the last column is set apart.</param>
+/// <param name="RowStripes">Whether the rows are banded.</param>
+/// <param name="ColumnStripes">Whether the columns are banded.</param>
+public sealed record XlsxTableStyle(string? Name, bool FirstColumn = false, bool LastColumn = false, bool RowStripes = false, bool ColumnStripes = false)
+{
+    /// <summary>The style Excel gives a new table: <c>TableStyleMedium2</c>, its rows banded.</summary>
+    public static XlsxTableStyle Default { get; } = new("TableStyleMedium2", RowStripes: true);
+}
+
+/// <summary>An Excel Table as read (<see cref="XlsxReader.ReadTables"/>): its place, its columns and its look, as its part writes them.</summary>
+/// <param name="Name">The name Formulas read it by (<c>displayName</c>).</param>
+/// <param name="FirstRow">Its first row, from zero: the header's where it has one.</param>
+/// <param name="FirstColumn">Its first column, from zero.</param>
+/// <param name="LastRow">Its last row, from zero: the totals row where it has one.</param>
+/// <param name="LastColumn">Its last column, from zero.</param>
+/// <param name="Columns">Its columns' names, in order.</param>
+/// <param name="HasHeaders">Whether it has a header row.</param>
+/// <param name="HasTotals">Whether it has a totals row.</param>
+/// <param name="Style">Its look, or null where its part names none.</param>
+/// <param name="AutoFilter">Its AutoFilter, or null where it has none.</param>
+public sealed record XlsxTableRead(
+    string Name, int FirstRow, int FirstColumn, int LastRow, int LastColumn, IReadOnlyList<string> Columns, bool HasHeaders, bool HasTotals,
+    XlsxTableStyle? Style, XlsxAutoFilterRead? AutoFilter);

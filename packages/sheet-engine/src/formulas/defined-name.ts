@@ -5,8 +5,10 @@ import { equalsIgnoreCase, isAsciiDigit, isLetter, startsWithAtIgnoreCase } from
 import type { Entry } from '../entry';
 import { FormulaSyntaxError } from '../formula-syntax-error';
 import type { Sheet } from '../sheet';
-import { LetBinding, LetNode, type Node } from './nodes';
+import { nodeOf, type HeldTable } from '../sheet-table';
+import { ErrorNode, LetBinding, LetNode, type Node } from './nodes';
 import { countDraws, mostNesting, parseFormulaIn } from './parser';
+import { StructuredReference } from './structured-reference';
 
 /** The longest name Excel takes: 255 characters. */
 const longestName = 255;
@@ -60,6 +62,10 @@ export function whyNotStoodFor(name: string, refersTo: Entry): string | undefine
             return `'${name}' stands for ${reference.write()}, a relative Reference, which would name other cells in each cell that reads it: write it with $.`;
         }
     }
+    for (const { structured } of refersTo.parsed.structuredReferences()) {
+        if (structured.table.length === 0) return `'${name}' stands for ${structured.write()}, which does not name its table.`;
+        if (structured.rows === 'thisRow') return `'${name}' stands for ${structured.write()}, the row of the cell that reads it, which would be another in each cell.`;
+    }
     return undefined;
 }
 
@@ -87,12 +93,14 @@ export interface NameRead {
     readonly sheetName: string | undefined;
     /** Where it stands in the Formula's text. */
     readonly position: number;
+    /** Whether it is called, as no table is. */
+    readonly called: boolean;
 }
 
 /** The names a Formula reads that nothing in it binds, each where it stands, those it calls among them (`Tax(B2)`, where `Tax` stands for a `LAMBDA`). */
 export function namesRead(node: Node): NameRead[] {
     switch (node.kind) {
-        case 'name': return node.binding === undefined ? [node] : [];
+        case 'name': return node.binding === undefined ? [{ name: node.name, sheetName: node.sheetName, position: node.position, called: false }] : [];
         case 'lambda': return namesRead(node.calculation);
         case 'invoke': return [node.callee, ...node.arguments].flatMap(namesRead);
         case 'intersection': return [...namesRead(node.left), ...namesRead(node.right)];
@@ -102,7 +110,7 @@ export function namesRead(node: Node): NameRead[] {
         case 'binary': return [...node.operands()].flatMap(namesRead);
         case 'function': {
             const read = node.arguments.flatMap(namesRead);
-            return node.position === undefined ? read : [{ name: node.name, sheetName: undefined, position: node.position }, ...read];
+            return node.position === undefined ? read : [{ name: node.name, sheetName: undefined, position: node.position, called: true }, ...read];
         }
         case 'let': return [...node.bindings.flatMap(b => namesRead(b.value)), ...namesRead(node.calculation)];
         case 'number':
@@ -117,17 +125,31 @@ export function namesRead(node: Node): NameRead[] {
     }
 }
 
+/** Where a Formula that is bound stands, and how it finds what it reads. */
+export interface NamesAt {
+    readonly sheet: Sheet;
+    /** Its row, 0-based, which `[@Revenue]` reads. */
+    readonly row: number;
+    readonly find: FindName;
+    /** The Sheet Table named so, or, for no name, the one the Formula stands in (ADR-0833). */
+    readonly table: (name: string) => HeldTable | undefined;
+    /** Whether it is a rule's Formula, which reads a table only through a name that stands for its cells (ADR-0770, ADR-0773). */
+    readonly isRule?: boolean;
+}
+
 /** How a Formula finds a name where it reads one: the name, its Sheet qualifier, and the Sheet it is read from. */
 export type FindName = (name: string, qualifier: string | undefined, from: Sheet | undefined) => HeldName | undefined;
 
 /**
  * `formula` read with every Defined Name it reads bound to what the name stands for, as a `LET` binds one: computed
- * when first read, and at most once. `undefined` where it reads none that is defined. The bindings stand around the
+ * when first read, and at most once; and with the cells each structured reference and each bare name of a Sheet Table
+ * reads in its place (ADR-0833). `undefined` where it reads none that is defined. The bindings stand around the
  * Formula, so its References, Linked Tables and calls are its own and its names', and it is recalculated for either.
  * Throws a FormulaSyntaxError where the names nest deeper than the engine computes.
  */
-export function bindNames(formula: string, sheet: Sheet, find: FindName): LetNode | undefined {
-    const bindings = new Map<HeldName, LetBinding>();
+export function bindNames(formula: string, { sheet, row, find, table: findTable, isRule = false }: NamesAt): Node | undefined {
+    const bindings = new Map<HeldName | HeldTable, LetBinding>();
+    const read = { table: false };
     let places = countDraws(formula);
     let depth = 0;
     const bindingOf = (held: HeldName): LetBinding => {
@@ -146,13 +168,31 @@ export function bindNames(formula: string, sheet: Sheet, find: FindName): LetNod
     };
     const parse = (text: string, from: Sheet | undefined, firstPlace: number): Node => parseFormulaIn(text, {
         firstPlace,
-        resolve: (name, qualifier) => {
+        resolve: (name, qualifier, called) => {
             const held = find(name, qualifier, from);
-            return held === undefined ? undefined : bindingOf(held);
+            if (held !== undefined) return bindingOf(held);
+            const table = qualifier === undefined && !called && !(isRule && depth === 0) ? findTable(name) : undefined;
+            if (table === undefined) return undefined;
+            let binding = bindings.get(table);
+            if (binding === undefined) {
+                binding = new LetBinding(table.name);
+                binding.value = nodeOf(table, new StructuredReference(table.name, undefined, undefined, undefined), from, undefined);
+                bindings.set(table, binding);
+            }
+            return binding;
+        },
+        table: reference => {
+            const table = findTable(reference.table);
+            // A Formula in no table that names none has nothing to read; Excel refuses one as it is typed.
+            if (table === undefined && reference.table.length > 0) return undefined;
+            read.table = true;
+            if (table === undefined) return ErrorNode.refusal;
+            return nodeOf(table, reference, from, row);
         },
     });
     const node = parse(formula, sheet, 0);
-    return bindings.size === 0 ? undefined : new LetNode([...bindings.values()], node, true);
+    if (bindings.size === 0) return read.table ? node : undefined;
+    return new LetNode([...bindings.values()], node, true);
 }
 
 /** What `node` stands for where it is a Defined Name alone (`=Rates`), through the names it stands for; else `node` itself. */

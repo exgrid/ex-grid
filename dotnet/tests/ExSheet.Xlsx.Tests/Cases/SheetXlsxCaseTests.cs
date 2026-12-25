@@ -222,10 +222,11 @@ public class SheetXlsxCaseTests
             foreach (var node in pages)
             {
                 var page = node!.AsObject();
-                Known(page, "name", "cells", "columns", "rows", "visibility");
+                Known(page, "name", "cells", "columns", "rows", "visibility", "tables");
                 var columns = page["columns"]?.AsArray().Select(c => ColumnInput(c!.AsObject())).ToList();
                 var visibility = page["visibility"] is { } v ? Enum.Parse<XlsxSheetVisibility>((string)v!, ignoreCase: true) : XlsxSheetVisibility.Visible;
                 var sheet = writer.AddSheet(Text(Must(page, "name")), columns, visibility);
+                foreach (var table in page["tables"]?.AsArray() ?? []) sheet.AddTable(TableInput(table!.AsObject()));
                 var cells = (page["cells"]?.AsArray() ?? []).SelectMany(c => Cells(c!.AsObject())).ToLookup(c => c.Row);
                 var rows = (page["rows"]?.AsArray() ?? []).ToDictionary(r => (int)r![0]!, r => new XlsxRow((int)r![0]!, (int)r[1]!));
                 foreach (var row in cells.Select(g => g.Key).Union(rows.Keys).Order())
@@ -237,6 +238,35 @@ public class SheetXlsxCaseTests
             await writer.CompleteAsync(Token);
         }
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// An Excel Table of a page: <c>{"name", "at", "columns", "dataRows"}</c>, and where they are not a new table's,
+    /// <c>"headers": false</c>, <c>"autoFilter": false</c>, <c>"style"</c> (null for none, or the style's name),
+    /// <c>"totals"</c> and <c>"calculated"</c>, one for each column.
+    /// </summary>
+    private static XlsxTable TableInput(JsonObject table)
+    {
+        Known(table, "name", "at", "columns", "dataRows", "headers", "autoFilter", "style", "totals", "calculated");
+        var at = CellAddress.Parse((string)Must(table, "at")!);
+        var made = new XlsxTable((string)Must(table, "name")!, at.Row, at.Column, [.. Must(table, "columns").AsArray().Select(c => (string)c!)], (int)Must(table, "dataRows")!)
+        {
+            HasHeaders = (bool?)table["headers"] ?? true, AutoFilter = (bool?)table["autoFilter"] ?? true,
+            Calculated = table["calculated"]?.AsArray().Select(c => c is null ? null : new XlsxTableFormula((string)c!)).ToList(),
+            Totals = table["totals"]?.AsArray().Select(Total).ToList(),
+        };
+        return table.ContainsKey("style") ? made with { Style = table["style"] is { } style ? new XlsxTableStyle((string)style!, RowStripes: true) : null } : made;
+
+        static XlsxTableTotal? Total(JsonNode? node)
+        {
+            if (node is null) return null;
+            var total = node.AsObject();
+            Known(total, "label", "function", "formula");
+            if (total["label"] is { } label) return new XlsxTableTotal.Label((string)label!);
+            return total["function"] is { } function
+                ? new XlsxTableTotal.Function(Enum.Parse<XlsxTotalFunction>((string)function!, ignoreCase: true))
+                : new XlsxTableTotal.Formula((string)Must(total, "formula")!);
+        }
     }
 
     /// <summary>A cell as the .xlsx cases write one, or <c>{"run": "A3:GR3", …}</c>, the same cell in each place of a range.</summary>

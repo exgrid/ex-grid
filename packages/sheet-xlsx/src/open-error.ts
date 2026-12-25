@@ -18,7 +18,7 @@ export type XlsxOpenRefusal =
     | 'definedName'
     /** A Formula reads another workbook, which ExSheet cannot reach. */
     | 'otherWorkbook'
-    /** A Formula reads an Excel Table, which ExSheet does not read yet (ADR-0330 §6). */
+    /** A Formula reads an Excel Table the file does not hold, or one that is not carried, and the refusal says why (ADR-0833). */
     | 'excelTable'
     /** A legacy array formula (Ctrl+Shift+Enter), whose cells Excel computes as one, and ExSheet would spill otherwise. */
     | 'legacyArrayFormula'

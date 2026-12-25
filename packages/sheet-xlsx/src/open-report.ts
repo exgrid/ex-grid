@@ -60,7 +60,7 @@ export type NotCarriedKind =
      * listed by year, month or day), `customFilters` (conditions of another kind) or `filterColumn` (a column outside the
      * range, or named twice). */
     | 'autoFilterCriterion'
-    /** The structure of an Excel Table that no Formula reads: its cells are carried. */
+    /** An Excel Table left out, with why: its cells are carried. `detail` names it (ADR-0833). */
     | 'excelTable'
     /** A tab colour that names no colour the file holds (`auto`, or a theme slot or palette index it does not have): the tab
      * opens with none. A tab colour itself is carried (ADR-0735). */
@@ -101,7 +101,10 @@ export type NotCarriedKind =
     /** A default column width of the Sheet's own: its columns without a width of their own open at the default width. */
     | 'defaultColumnWidth'
     /** Formulas hidden while the Sheet is protected: the cells open showing them (ADR-0650). */
-    | 'hiddenFormulas';
+    | 'hiddenFormulas'
+    /** The look of a Sheet's Excel Tables (header colours, banded rows): the Tables open as Sheet Tables, drawn as their cells are
+     * formatted (ADR-0833). */
+    | 'tableStyles';
 
 /** One thing the file held that was not carried (ADR-0330 §4). */
 export interface NotCarried {

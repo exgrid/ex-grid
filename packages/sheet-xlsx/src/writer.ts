@@ -1,16 +1,17 @@
 import {
     CellAddress, Culture, Entry, Sheet,
-    type DefinedName, type LinkedTable, type SheetDocument, type Value, type Workbook,
+    type DefinedName, type LinkedTable, type SheetDocument, type SheetTable, type Value, type Workbook,
 } from '@ex-grid/sheet-engine';
 import {
     createXlsxWriter, defaultMaxCells, defaultMaxUncompressedBytes, formatCell, isValidTableName, maxColumns, maxRows, rgbColor, XlsxError,
-    type XlsxCellInput, type XlsxDefinedNameInput, type XlsxSheetWriter, type XlsxWriter,
+    type XlsxCellInput, type XlsxDefinedNameInput, type XlsxSheetWriter, type XlsxTable, type XlsxTableFormula, type XlsxTableTotal, type XlsxTotalFunction, type XlsxWriter,
 } from '@ex-grid/data-xlsx';
 import { autoFilterToFile, hiddenInFile } from './auto-filter-file';
 import { carries } from './carried-text';
 import { conditionalFormatsToFile } from './conditional-format-file';
 import { annotationsToFile, CommentIdsGiven } from './annotation-file';
 import { dataValidationsToFile } from './data-validation-file';
+import { isFilterOf } from './excel-tables';
 import { marksInFile } from './outline-file';
 import { FormatParts } from './format-parts';
 import { grouped, roundTrip } from './invariant';
@@ -237,11 +238,13 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
     for (const { table } of snapshot.tables) {
         if (!declared.has(foldCase(table.name))) declared.set(foldCase(table.name), table.columns);
     }
-    const columnsOf = (name: string): readonly string[] | undefined => declared.get(foldCase(name));
+    const own = new Map<string, SheetTable>();
+    for (const { document } of snapshot.sheets) for (const table of document.tables) own.set(foldCase(table.name), table);
+    const written: WrittenTables = { columnsOf: name => declared.get(foldCase(name)), sheetTable: name => own.get(foldCase(name)) };
     const hasSheet = (name: string): boolean => snapshot.sheetNames.has(foldCase(name));
     const writer = createXlsxWriter({
         styles: styles.build(),
-        definedNames: snapshot.names.map(name => definedName(name, snapshot, hasSheet, columnsOf)),
+        definedNames: snapshot.names.map(name => definedName(name, snapshot, hasSheet, written)),
         activeSheet: snapshot.shown,
         fullCalculationOnLoad: true,
         maxUncompressedBytes: maxBytes,
@@ -261,11 +264,14 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
                 tab === undefined ? undefined : rgbColor((0xFF000000 | Number.parseInt(tab.slice(1), 16)) >>> 0),
                 { rows: marksInFile(rowOutline, hidden).runs, summaryAbove: rowOutline.summaryBefore, summaryLeft: columnOutline.summaryBefore });
             if (sheet.document.isProtected) added.protect();
-            if (sheet.document.autoFilter !== undefined) added.autoFilter(autoFilterToFile(sheet.document.autoFilter, snapshot.culture));
+            const filter = sheet.document.autoFilter;
+            const excelTables = sheetTablesOf(sheet, snapshot.culture, spills, hasSheet, written);
+            for (const table of excelTables) added.addTable(table);
+            if (filter !== undefined && !sheet.document.tables.some(t => isFilterOf(filter, t))) added.autoFilter(autoFilterToFile(filter, snapshot.culture));
             const out = new Paced(added, pacer);
-            await writeSheet(out, sheet, plan, recorded, spills, hasSheet, columnsOf);
+            await writeSheet(out, sheet, plan, recorded, spills, hasSheet, written);
             const stored = (formula: string, corner: CellAddress): WrittenFormula => (
-                storedFormula(defined(Entry.parse(formula, Culture.invariant), 'the Entry of a Formula'), { sheet: sheet.name, cell: corner.toString() }, 'The Formula', hasSheet, columnsOf));
+                storedFormula(defined(Entry.parse(formula, Culture.invariant), 'the Entry of a Formula'), { sheet: sheet.name, cell: corner.toString() }, 'The Formula', hasSheet, written));
             for (const rule of conditionalFormatsToFile(sheet.document.conditionalFormats, snapshot.culture, stored)) added.addConditionalFormat(rule);
             for (const validation of dataValidationsToFile(sheet.document.dataValidations, sheet.name, stored)) added.addDataValidation(validation);
             for (const each of annotationsToFile(sheet.document.annotations, sheet.name, commentIds)) {
@@ -290,11 +296,11 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
 /** A Defined Name as the file holds it, or its refusal by name (ADR-0832). */
 function definedName(
     { name, sheet, refersTo, hidden }: DefinedName, snapshot: Snapshot,
-    hasSheet: (name: string) => boolean, columnsOf: (name: string) => readonly string[] | undefined,
+    hasSheet: (name: string) => boolean, tables: WrittenTables,
 ): XlsxDefinedNameInput {
     const entry = Entry.parse(refersTo, Culture.invariant);
     if (entry === undefined) throw new Error('Internal: a Defined Name stands for a Formula.');
-    const { text } = storedFormula(entry, { sheet }, `The Defined Name '${name}'`, hasSheet, columnsOf);
+    const { text } = storedFormula(entry, { sheet }, `The Defined Name '${name}'`, hasSheet, tables);
     const local = sheet === undefined ? null : snapshot.sheets.findIndex(s => equalsIgnoreCase(s.name, sheet));
     return { name, text, localSheet: local, hidden: hidden === true };
 }
@@ -410,6 +416,76 @@ function checkTableText(table: string, text: string, row: number, column: number
     }
 }
 
+/** The tables the Workbook's Formulas read: the columns of the Linked Table of a name, and the Sheet Table of one, without regard to case. */
+interface WrittenTables {
+    readonly columnsOf: (name: string) => readonly string[] | undefined;
+    readonly sheetTable: (name: string) => SheetTable | undefined;
+}
+
+/** What Excel lists for a table's totals row, by the number `SUBTOTAL` knows it by. */
+const totalFunctions: Readonly<Record<string, XlsxTotalFunction>> = {
+    101: 'average', 102: 'countNums', 103: 'count', 104: 'max', 105: 'min', 107: 'stdDev', 109: 'sum', 110: 'var',
+};
+
+/**
+ * A Sheet's tables as the file holds them (ADR-0833), or the refusal of the first that cannot be: each with its style, what its
+ * totals row holds, the Formula each column is calculated by and, where it is over the table, the Sheet's AutoFilter.
+ */
+function sheetTablesOf(sheet: SheetSnapshot, culture: Culture, spills: ReadonlyMap<number, CellAddress>, hasSheet: (name: string) => boolean, tables: WrittenTables): XlsxTable[] {
+    const { tables: held, autoFilter: filter } = sheet.document;
+    if (held.length === 0) return [];
+    const where = { sheet: sheet.name };
+    const entries = new Map<number, Entry>();
+    for (const { address, entry } of sheet.document.cells) if (entry !== undefined) entries.set(address.key, entry);
+    return held.map(table => {
+        const { name, range, columns, style } = table;
+        if (!isValidTableName(name)) {
+            throw new XlsxSaveError('sheetTable', `Excel gives a Table no name such as '${name}': it reads as a cell's address, or holds a character a Table's name does not.`, where);
+        }
+        const long = columns.find(c => c.length > maxColumnName);
+        if (long !== undefined) throw new XlsxSaveError('sheetTable', `The table '${name}' has a column whose name is longer than the ${String(maxColumnName)} characters Excel gives one.`, where);
+        const filters = filter !== undefined && isFilterOf(filter, table);
+        if (filter !== undefined && !filters && filter.range.first.row <= range.last.row && range.first.row <= filter.range.last.row
+            && filter.range.first.column <= range.last.column && range.first.column <= filter.range.last.column) {
+            throw new XlsxSaveError('sheetTable',
+                `The Sheet's AutoFilter, over ${filter.range.toString()}, covers cells of the table '${name}' (${range.toString()}), and Excel filters a Table over its header and its data alone.`, where);
+        }
+        const stored = (at: CellAddress, entry: Entry): string => storedFormula(entry, { ...where, cell: at.toString() }, 'The Formula', hasSheet, tables).text;
+        const data = { first: range.first.row + (table.hasHeaders ? 1 : 0), last: range.last.row - (table.hasTotals ? 1 : 0) };
+        const calculated = columns.map((_, i): XlsxTableFormula | null => {
+            const at = new CellAddress(data.first, range.first.column + i);
+            const entry = entries.get(at.key);
+            // One Formula in every row and the same text in each is what the file can say once: a relative Reference is not.
+            if (entry?.formula === undefined || !entry.movedBy(1, 1).equals(entry)) return null;
+            for (let row = data.first + 1; row <= data.last; row++) if (!entry.equals(entries.get(new CellAddress(row, at.column).key))) return null;
+            return { text: stored(at, entry), isArray: !entry.tableReferences.every(r => r.isOwnRow && r.columns.length === 1) || entry.unboundNames.length > 0 || spills.has(at.key) };
+        });
+        const totals = !table.hasTotals ? undefined : columns.map((column, i): XlsxTableTotal | null => {
+            const at = new CellAddress(range.last.row, range.first.column + i);
+            const entry = entries.get(at.key);
+            if (entry === undefined) return null;
+            const { constant } = entry;
+            if (constant !== undefined) return constant.kind === 'text' ? { kind: 'label', text: constant.text } : { kind: 'formula', text: constant.kind === 'number' ? roundTrip(constant.number) : constant.toString() };
+            const text = stored(at, entry);
+            const total = /^SUBTOTAL\((1[01][0-9]),([^[(),]+)\[.*\]\)$/isu.exec(text);
+            const listing = total?.[1] === undefined ? undefined : totalFunctions[total[1]];
+            const [reads, more] = entry.tableReferences;
+            const isListed = listing !== undefined && more === undefined && reads !== undefined && reads.isColumnAlone && equalsIgnoreCase(reads.table, name)
+                && reads.table === total?.[2] && reads.columns.every(c => equalsIgnoreCase(c, column));
+            return isListed ? { kind: 'function', function: listing } : { kind: 'formula', text };
+        });
+        return {
+            name, headerRow: range.first.row, firstColumn: range.first.column, columns, dataRows: data.last - data.first + 1, hasHeaders: table.hasHeaders,
+            autoFilter: filters, style: style === undefined ? null : { ...style, name: style.name === undefined ? null : style.name },
+            ...(calculated.some(c => c !== null) ? { calculated } : {}), ...(totals === undefined ? {} : { totals }),
+            ...(filters ? { filterColumns: autoFilterToFile(filter, culture).columns } : {}),
+        };
+    });
+}
+
+/** The longest name Excel gives a Table's column, a cell's text of a Table's header. */
+const maxColumnName = 255;
+
 /** A Linked Table's worksheet: its header at A1, each column's name, and its rows below as they stand, as an Excel Table of its name. */
 async function writeTable(out: Paced, { table, columns, layout }: PlannedTable & { readonly layout: LinkedTableLayout }): Promise<void> {
     out.sheet.addTable({ name: table.name, headerRow: 0, firstColumn: 0, columns: table.columns, dataRows: table.rowCount });
@@ -469,9 +545,9 @@ function spillsOf(sheet: SheetSnapshot): Map<number, CellAddress> {
 /** A Sheet's rows, in order: each formatted row with its format, and every cell element in it, its own and its crossings'. */
 async function writeSheet(
     out: Paced, sheet: SheetSnapshot, plan: SheetFormatPlan, cells: readonly Recorded[], spills: ReadonlyMap<number, CellAddress>,
-    hasSheet: (name: string) => boolean, columnsOf: (name: string) => readonly string[] | undefined,
+    hasSheet: (name: string) => boolean, tables: WrittenTables,
 ): Promise<void> {
-    const write = (cell: Recorded): Promise<void> => out.cell(cellOf(sheet, cell, spills, hasSheet, columnsOf));
+    const write = (cell: Recorded): Promise<void> => out.cell(cellOf(sheet, cell, spills, hasSheet, tables));
     const runs = plan.rows;
     let run = 0;
     let runRow = runs.length > 0 ? elementAt(runs, 0).first : Number.MAX_SAFE_INTEGER;
@@ -508,7 +584,7 @@ async function writeSheet(
 /** One cell of the Sheet's own: its constant, or its Formula with the Value it shows, or a spilled Value, or its format alone. */
 function cellOf(
     sheet: SheetSnapshot, cell: Recorded, spills: ReadonlyMap<number, CellAddress>,
-    hasSheet: (name: string) => boolean, columnsOf: (name: string) => readonly string[] | undefined,
+    hasSheet: (name: string) => boolean, tables: WrittenTables,
 ): XlsxCellInput {
     const at = cell.at;
     const empty: XlsxCellInput = { row: at.row, column: at.column, type: 'number', value: null, styleIndex: cell.style };
@@ -522,7 +598,7 @@ function cellOf(
     const value = sheet.values.get(at.key);
     const formula = entry?.formula;
     if (entry !== undefined && formula !== undefined) {
-        const { text: stored } = storedFormula(entry, { sheet: sheet.name, cell: at.toString() }, 'The Formula', hasSheet, columnsOf);
+        const { text: stored } = storedFormula(entry, { sheet: sheet.name, cell: at.toString() }, 'The Formula', hasSheet, tables);
         const last = spills.get(at.key);
         const range = last === undefined ? at.toString() : `${at.toString()}:${last.toString()}`;
         const written = { text: stored, kind: 'array' as const, reference: range, isDynamicArray: true };
@@ -537,7 +613,7 @@ function cellOf(
  */
 function storedFormula(
     entry: Entry, place: { readonly sheet?: string | undefined; readonly cell?: string }, what: string,
-    hasSheet: (name: string) => boolean, columnsOf: (name: string) => readonly string[] | undefined,
+    hasSheet: (name: string) => boolean, tables: WrittenTables,
 ): WrittenFormula {
     const formula = defined(entry.formula, 'the Formula of a Formula Entry');
     const where = { ...place, held: formula };
@@ -546,7 +622,14 @@ function storedFormula(
             `${what} is ${grouped(formula.length - 1)} characters long, and Excel holds at most ${grouped(maxFormulaLength)}.`, place);
     }
     if (!carries(formula, false)) throw new XlsxSaveError('formula', `${what} holds half of a surrogate pair, which a file cannot carry.`, where);
-    const written = writeFormula(entry, hasSheet, columnsOf);
+    for (const { table: name, columns } of entry.tableReferences) {
+        const table = tables.sheetTable(name);
+        const missing = table === undefined ? undefined : columns.find(c => !table.columns.some(held => equalsIgnoreCase(held, c)));
+        if (missing !== undefined) {
+            throw new XlsxSaveError('formula', `${what} reads a column '${missing}' the table '${name}' does not have, which ExSheet shows as #REF! and Excel would not read.`, where);
+        }
+    }
+    const written = writeFormula(entry, hasSheet, tables.columnsOf, name => tables.sheetTable(name)?.name);
     switch (written.problem) {
         case 'boundCall':
             throw new XlsxSaveError('formula', `${what} calls a name a LET binds inside that name's own value, and how Excel stores such a call has not been seen.`, where);

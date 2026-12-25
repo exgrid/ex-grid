@@ -49,6 +49,12 @@ public sealed partial class Sheet
                     blocked = claimed.ContainsKey(address) || _cells.GetValueOrDefault(address)?.Entry is not null;
                 }
             }
+            // Nor does an array spill into a table, or in one (ADR-0833).
+            if (!blocked)
+            {
+                var spill = new CellRange(origin, new CellAddress(origin.Row + array.Rows - 1, origin.Column + array.Columns - 1));
+                blocked = Workbook.Held.Tables.Any(t => t.Sheet == this && Formulas.SheetTables.Overlap(t.Range, spill));
+            }
             // Whether it spills is what A1# reads: a change of it is a change, whatever the Value shows.
             if (anchor.SpillBlocked != blocked) changed.Add(anchor.Address);
             anchor.SpillBlocked = blocked;

@@ -328,12 +328,23 @@ internal static partial class FunctionLibrary
         var cells = call.Evaluator.Cells;
         if (Lexer.ReadStructuredReference(text, 0) is { } structured && structured.Length == text.Length)
         {
-            var column = cells.TableColumn(structured.Table, structured.Column);
+            if (SheetTableText(call, structured.Reference) is { } read) return read;
+            if (structured.Reference.ColumnAlone is not { } alone) return call.Evaluator.Refuse();
+            var column = cells.TableColumn(structured.Reference.Table, alone);
             return column.IsError && column.Scalar!.Value.Error == ErrorValue.Name ? Operand.Of(ErrorValue.Ref) : column;
         }
         if (StructuredText().IsMatch(text)) return call.Evaluator.Refuse();
         if (cells.IsLinkedTable(text)) return call.Evaluator.Refuse();
-        return null;
+        return SheetTableText(call, new StructuredReference(text, null, null, null));
+    }
+
+    /// <summary>The cells a Sheet Table's text names (ADR-0833), whose row, <c>@</c>, is refused: it is the reader's, and the text's is none.</summary>
+    private static Operand? SheetTableText(FunctionCall call, StructuredReference reference)
+    {
+        if (call.Evaluator.Cells.SheetTableCells(reference) is not { } read) return null;
+        if (read.Cells.IsRefused) return call.Evaluator.Refuse();
+        if (read.Cells.Range is not { } range) return Operand.Of(read.Cells.Error!.Value);
+        return Operand.Of(SheetTables.Absolute(range, null).Area, call.Evaluator.Cells.Resolve(read.Sheet)!);
     }
 
     /// <summary>

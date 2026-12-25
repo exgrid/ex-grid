@@ -1,0 +1,26 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@(!Said.StartsWith("Sales is"))" OnClick="RenameTable">Rename the table to Orders</MudButton>
+    <MudText Typo="Typo.body2">@Said</MudText>
+</MudStack>
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" @bind-Workbook="_workbook" Chrome="MudSheetChrome.Default"
+             ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private ExSheet? _sheet;
+
+    private WorkbookDocument? _workbook = SalesTable.Workbook();
+
+    // The table is the Sheet's, recorded in its document, so a save keeps it and an .xlsx carries it.
+    private string Said => _workbook is { } workbook ? SalesTable.Said(workbook) : "";
+
+    // One undo step: every Formula that reads the table is rewritten.
+    private Task RenameTable() => _sheet!.DoAsync("Fruit", SheetEdit.RenameTable("Sales", "Orders"));
+}

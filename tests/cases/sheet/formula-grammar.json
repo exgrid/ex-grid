@@ -105,21 +105,21 @@
       ]
     },
     {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: =Positions[#All]",
+      "name": "ADR-0833: a form only a Sheet Table is read by is #NAME? where the Workbook has no such table: =Positions[#All]",
       "steps": [
-        {"enter": {"A1": "=Positions[#All]"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
+        {"enter": {"A1": "=Positions[#All]"}, "expect": {"values": {"A1": {"error": "#NAME?"}}, "formulas": {"A1": "=Positions[#All]"}}}
       ]
     },
     {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: =Positions[@PV]",
+      "name": "ADR-0833: a form only a Sheet Table is read by is #NAME? where the Workbook has no such table: =Positions[@PV]",
       "steps": [
-        {"enter": {"A1": "=Positions[@PV]"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
+        {"enter": {"A1": "=Positions[@PV]"}, "expect": {"values": {"A1": {"error": "#NAME?"}}, "formulas": {"A1": "=Positions[@PV]"}}}
       ]
     },
     {
-      "name": "ADR-0047: what ExSheet cannot read is refused, never guessed at: =Positions[]",
+      "name": "ADR-0833: a form only a Sheet Table is read by is #NAME? where the Workbook has no such table: =Positions[]",
       "steps": [
-        {"enter": {"A1": "=Positions[]"}, "expect": {"throws": {"refusal": "formulaSyntax"}, "entries": {"A1": null}}}
+        {"enter": {"A1": "=Positions[]"}, "expect": {"values": {"A1": {"error": "#NAME?"}}, "formulas": {"A1": "=Positions[]"}}}
       ]
     },
     {

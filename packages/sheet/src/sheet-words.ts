@@ -130,7 +130,7 @@ export type SheetRuleSaying = ConditionOperator | ConditionTextOperator | 'date'
     | 'top' | 'topPercent' | 'bottom' | 'bottomPercent' | SheetRuleAverage | 'formula' | 'colourScale' | 'dataBar' | 'iconSet';
 
 /** Why the rule dialog's OK cannot take what it shows (ADR-0770 section 5), worded by {@link SheetWords.ruleRefused}. */
-export type SheetRuleRefusal = 'ranges' | 'missing' | 'rank' | 'number' | 'percent' | 'linkedTable';
+export type SheetRuleRefusal = 'ranges' | 'missing' | 'rank' | 'number' | 'percent' | 'table';
 
 /** What the Data Validation dialog's Allow lists (ADR-0773): Excel's eight. */
 export type SheetValidationKind = 'any' | ValidationNumberKind | 'list' | 'custom';
@@ -175,7 +175,7 @@ export type SheetWordId =
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
     | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn'
     | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | 'fillFromHidden'
-    | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'sortProtected' | 'sortWarning.title'
+    | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'tableKeepsRows' | 'sortProtected' | 'sortWarning.title'
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
     | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected'
@@ -506,6 +506,11 @@ export class SheetWords {
     /** A sort refused over a cell of a Spill Range, in Excel's words (ADR-0732 section 4). */
     get sortCutsArray(): string {
         return this.word('sortCutsArray');
+    }
+
+    /** Rows not deleted because a Sheet Table would lose its header row or its last row of data (ADR-0833). */
+    get tableKeepsRows(): string {
+        return this.word('tableKeepsRows');
     }
 
     /** A sort refused because `sheet` is protected (ADR-0732 section 4, ADR-0650). */

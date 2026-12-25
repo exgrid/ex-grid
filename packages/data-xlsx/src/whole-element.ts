@@ -1,5 +1,5 @@
 // An element of a part read whole, for the parts of a worksheet and of the styles whose shape the package reads after they
-// are read: an AutoFilter, a conditional format, a differential format.
+// are read: an AutoFilter, a conditional format, a differential format, a table part.
 
 import type { XmlReader } from './xml-reader';
 

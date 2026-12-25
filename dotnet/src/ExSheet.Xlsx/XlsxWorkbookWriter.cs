@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using ExGrid.Data.Xlsx;
 using ExSheet.Engine;
 
@@ -27,11 +28,11 @@ namespace ExSheet.Xlsx;
 /// </para>
 /// <para>
 /// A Linked Table's worksheet is written for Excel, and is not read back as a Linked Table (ADR-0330 §6, X1): opened again by
-/// <see cref="XlsxWorkbookReader"/>, it is a worksheet of the table's cells, and a Formula that reads the Excel Table is
-/// refused until ExSheet reads Excel Tables. Its header, at A1, holds the columns' names, and its rows follow.
+/// <see cref="XlsxWorkbookReader"/>, it is a worksheet that holds the table's cells as a Sheet Table, which the Formulas
+/// that read it read (ADR-0833). Its header, at A1, holds the columns' names, and its rows follow.
 /// </para>
 /// </remarks>
-public static class XlsxWorkbookWriter
+public static partial class XlsxWorkbookWriter
 {
     /// <summary>The longest Formula Excel holds, in characters, without its <c>=</c>.</summary>
     public const int MaxFormulaLength = 8_192;
@@ -210,11 +211,12 @@ public static class XlsxWorkbookWriter
         pacer.Total = cells;
         pacer.Sheet = 0;
         var declared = snapshot.Tables.ToDictionary(t => t.Table.Name, t => t.Table.Columns, StringComparer.OrdinalIgnoreCase);
-        IReadOnlyList<string>? ColumnsOf(string name) => declared.GetValueOrDefault(name);
+        var sheetTables = snapshot.Sheets.SelectMany(s => s.Document.Tables).ToDictionary(t => t.Name, StringComparer.OrdinalIgnoreCase);
+        var written = new WrittenTables(declared.GetValueOrDefault, sheetTables.GetValueOrDefault);
         var writer = XlsxWriter.Create(stream, new XlsxWriteOptions
         {
             Styles = styles.Build(),
-            DefinedNames = [.. snapshot.Names.Select(name => Named(name, snapshot, ColumnsOf))],
+            DefinedNames = [.. snapshot.Names.Select(name => Named(name, snapshot, written))],
             ActiveSheet = snapshot.Shown,
             FullCalculationOnLoad = true,
             MaxUncompressedBytes = options.MaxUncompressedBytes,
@@ -240,10 +242,11 @@ public static class XlsxWorkbookWriter
                     document.RowOutline.SummaryBefore, document.ColumnOutline.SummaryBefore);
                 var added = writer.AddSheet(sheet.Name, outline, tab, runs, frozen, plan.Columns, visibility);
                 if (sheet.Document.IsProtected) added.Protect();
-                if (document.AutoFilter is { } autoFilter) added.AutoFilter(AutoFilterFile.ToFile(autoFilter, snapshot.Culture));
-                await WriteSheetAsync(added, sheet, snapshot, plan, recorded, spills, ColumnsOf, pacer).ConfigureAwait(false);
+                foreach (var table in SheetTables(sheet, snapshot, spills, written)) added.AddTable(table);
+                if (document.AutoFilter is { } autoFilter && !document.Tables.Any(t => FileTables.IsFilterOf(autoFilter, t))) added.AutoFilter(AutoFilterFile.ToFile(autoFilter, snapshot.Culture));
+                await WriteSheetAsync(added, sheet, snapshot, plan, recorded, spills, written, pacer).ConfigureAwait(false);
                 (string Text, bool NamesSheet) OfRule(string formula, CellAddress corner) =>
-                    (Stored(RuleParts.FormulaEntry(formula), snapshot, ColumnsOf, "The Formula", sheet.Name, corner.ToString(), out var namesSheet), namesSheet);
+                    (Stored(RuleParts.FormulaEntry(formula), snapshot, written, "The Formula", sheet.Name, corner.ToString(), out var namesSheet), namesSheet);
                 foreach (var rule in ConditionalFormatFile.ToFile(document.ConditionalFormats, snapshot.Culture, OfRule))
                 {
                     added.AddConditionalFormat(rule);
@@ -351,6 +354,114 @@ public static class XlsxWorkbookWriter
             throw new XlsxSaveException(XlsxSaveRefusal.Text, $"The Linked Table '{table}' holds, {at} text with half of a surrogate pair, which a file cannot carry.", table, cell);
     }
 
+    /// <summary>The tables the Workbook's Formulas read, without regard to case.</summary>
+    /// <param name="ColumnsOf">The columns of the Linked Table of a name; null for none.</param>
+    /// <param name="SheetTable">The Sheet Table of a name; null for none.</param>
+    private sealed record WrittenTables(Func<string, IReadOnlyList<string>?> ColumnsOf, Func<string, SheetTable?> SheetTable);
+
+    /// <summary>The longest name Excel gives a Table's column, a cell's text of a Table's header.</summary>
+    private const int MaxColumnName = 255;
+
+    /// <summary>
+    /// A Sheet's tables as the file holds them (ADR-0833), or the refusal of the first that cannot be: each with its style,
+    /// what its totals row holds, the Formula each column is calculated by and, where it is over the table, the Sheet's
+    /// AutoFilter.
+    /// </summary>
+    private static List<XlsxTable> SheetTables(SheetSnapshot sheet, Snapshot snapshot, Dictionary<CellAddress, CellAddress> spills, WrittenTables tables)
+    {
+        var written = new List<XlsxTable>(sheet.Document.Tables.Count);
+        if (sheet.Document.Tables.Count == 0) return written;
+        var filter = sheet.Document.AutoFilter;
+        var entries = sheet.Document.Cells.Where(c => c.Entry is not null).ToDictionary(c => c.Address, c => c.Entry!);
+        foreach (var table in sheet.Document.Tables)
+        {
+            var range = table.Range;
+            if (!XlsxTable.IsValidName(table.Name))
+            {
+                throw new XlsxSaveException(XlsxSaveRefusal.SheetTable,
+                    $"Excel gives a Table no name such as '{table.Name}': it reads as a cell's address, or holds a character a Table's name does not.", sheet.Name);
+            }
+            if (table.Columns.Any(c => c.Length > MaxColumnName))
+            {
+                throw new XlsxSaveException(XlsxSaveRefusal.SheetTable, string.Create(CultureInfo.InvariantCulture,
+                    $"The table '{table.Name}' has a column whose name is longer than the {MaxColumnName} characters Excel gives one."), sheet.Name);
+            }
+            var filters = filter is not null && FileTables.IsFilterOf(filter, table);
+            if (filter is not null && !filters && FileTables.ShareCells(filter.Range, range))
+            {
+                throw new XlsxSaveException(XlsxSaveRefusal.SheetTable,
+                    $"The Sheet's AutoFilter, over {filter.Range}, covers cells of the table '{table.Name}' ({range}), and Excel filters a Table over its header and its data alone.", sheet.Name);
+            }
+            string TextOf(CellAddress at, Entry entry) => Stored(entry, snapshot, tables, "The Formula", sheet.Name, at.ToString(), out _);
+            var firstData = range.First.Row + (table.HasHeaders ? 1 : 0);
+            var lastData = range.Last.Row - (table.HasTotals ? 1 : 0);
+            var calculated = table.Columns.Select((_, i) =>
+            {
+                var at = new CellAddress(firstData, range.First.Column + i);
+                // One Formula in every row and the same text in each is what the file can say once: a relative Reference is not.
+                if (entries.GetValueOrDefault(at) is not { IsFormula: true } entry || !entry.MovedBy(1, 1).Equals(entry)) return null;
+                for (var row = firstData + 1; row <= lastData; row++)
+                {
+                    if (!entry.Equals(entries.GetValueOrDefault(new CellAddress(row, at.Column)))) return null;
+                }
+                return new XlsxTableFormula(TextOf(at, entry),
+                    !entry.TableReferences.All(r => r.IsOwnRow && r.Columns.Count == 1) || entry.UnboundNames.Count > 0 || spills.ContainsKey(at));
+            }).ToList();
+            var totals = !table.HasTotals ? null : table.Columns.Select((column, i) =>
+            {
+                var at = new CellAddress(range.Last.Row, range.First.Column + i);
+                return entries.GetValueOrDefault(at) is { } entry ? TotalOf(entry, table.Name, column, () => TextOf(at, entry)) : null;
+            }).ToList();
+            written.Add(new XlsxTable(table.Name, range.First.Row, range.First.Column, table.Columns, lastData - firstData + 1)
+            {
+                HasHeaders = table.HasHeaders, AutoFilter = filters,
+                Style = table.Style is { } s ? new XlsxTableStyle(s.Name, s.FirstColumn, s.LastColumn, s.RowStripes, s.ColumnStripes) : null,
+                Calculated = calculated.Exists(c => c is not null) ? calculated : null, Totals = totals,
+                FilterColumns = filters ? AutoFilterFile.ToFile(filter!, snapshot.Culture).Columns : [],
+            });
+        }
+        return written;
+    }
+
+    /// <summary>What a cell of a table's totals row holds, as the table says it: a text, one of Excel's own <c>SUBTOTAL</c>s over its column, or any other Formula.</summary>
+    private static XlsxTableTotal TotalOf(Entry entry, string table, string column, Func<string> stored)
+    {
+        if (entry.Constant is { } constant)
+        {
+            return constant.Kind switch
+            {
+                ValueKind.Text => new XlsxTableTotal.Label(constant.Text),
+                ValueKind.Number => new XlsxTableTotal.Formula(constant.Number.ToString("R", CultureInfo.InvariantCulture)),
+                _ => new XlsxTableTotal.Formula(constant.ToString()),
+            };
+        }
+        var text = stored();
+        if (ListedTotal().Match(text) is { Success: true } total && TotalFunction(total.Groups[1].Value) is { } function
+            && entry.TableReferences is [{ IsColumnAlone: true } reads] && reads.Table == total.Groups[2].Value
+            && string.Equals(reads.Table, table, StringComparison.OrdinalIgnoreCase) && reads.Columns.All(c => string.Equals(c, column, StringComparison.OrdinalIgnoreCase)))
+        {
+            return new XlsxTableTotal.Function(function);
+        }
+        return new XlsxTableTotal.Formula(text);
+    }
+
+    [GeneratedRegex(@"^SUBTOTAL\((1[01][0-9]),([^[(),]+)\[.*\]\)\z", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex ListedTotal();
+
+    /// <summary>What Excel lists for a table's totals row, by the number <c>SUBTOTAL</c> knows it by.</summary>
+    private static XlsxTotalFunction? TotalFunction(string number) => number switch
+    {
+        "101" => XlsxTotalFunction.Average,
+        "102" => XlsxTotalFunction.CountNums,
+        "103" => XlsxTotalFunction.Count,
+        "104" => XlsxTotalFunction.Max,
+        "105" => XlsxTotalFunction.Min,
+        "107" => XlsxTotalFunction.StdDev,
+        "109" => XlsxTotalFunction.Sum,
+        "110" => XlsxTotalFunction.Var,
+        _ => null,
+    };
+
     /// <summary>A Linked Table's worksheet: its header at A1, each column's name, and its rows below as they stand, as an Excel Table of its name.</summary>
     private static async ValueTask WriteTableAsync(XlsxWriter writer, PlannedTable planned, LinkedTableLayout layout, SavePacer pacer)
     {
@@ -420,7 +531,7 @@ public static class XlsxWorkbookWriter
     /// <summary>A Sheet's rows, in order: each formatted row with its format, and every cell element in it, its own and its crossings'.</summary>
     private static async ValueTask WriteSheetAsync(
         XlsxSheetWriter writer, SheetSnapshot sheet, Snapshot snapshot, SheetFormatPlan plan, List<Recorded> cells,
-        Dictionary<CellAddress, CellAddress> spills, Func<string, IReadOnlyList<string>?> columnsOf, SavePacer pacer)
+        Dictionary<CellAddress, CellAddress> spills, WrittenTables tables, SavePacer pacer)
     {
         var runs = plan.Rows;
         var run = 0;
@@ -444,7 +555,7 @@ public static class XlsxWorkbookWriter
                     {
                         while (at < end && cells[at].At.Column < column)
                         {
-                            WriteCell(writer, sheet, snapshot, cells[at++], spills, columnsOf);
+                            WriteCell(writer, sheet, snapshot, cells[at++], spills, tables);
                             await pacer.StepAsync().ConfigureAwait(false);
                         }
                         if (at < end && cells[at].At.Column == column) continue;
@@ -454,7 +565,7 @@ public static class XlsxWorkbookWriter
                 }
                 while (at < end)
                 {
-                    WriteCell(writer, sheet, snapshot, cells[at++], spills, columnsOf);
+                    WriteCell(writer, sheet, snapshot, cells[at++], spills, tables);
                     await pacer.StepAsync().ConfigureAwait(false);
                 }
                 runRow++;
@@ -468,7 +579,7 @@ public static class XlsxWorkbookWriter
             {
                 for (var at = next; at < end; at++)
                 {
-                    WriteCell(writer, sheet, snapshot, cells[at], spills, columnsOf);
+                    WriteCell(writer, sheet, snapshot, cells[at], spills, tables);
                     await pacer.StepAsync().ConfigureAwait(false);
                 }
             }
@@ -479,7 +590,7 @@ public static class XlsxWorkbookWriter
     /// <summary>One cell of the Sheet's own: its constant, or its Formula with the Value it shows, or a spilled Value, or its format alone.</summary>
     private static void WriteCell(
         XlsxSheetWriter writer, SheetSnapshot sheet, Snapshot snapshot, Recorded cell, Dictionary<CellAddress, CellAddress> spills,
-        Func<string, IReadOnlyList<string>?> columnsOf)
+        WrittenTables tables)
     {
         var at = cell.At;
         var empty = new XlsxCell(at.Row, at.Column, XlsxCellType.Number, null, StyleIndex: cell.Style);
@@ -491,7 +602,7 @@ public static class XlsxWorkbookWriter
         var value = sheet.ValueAt(at);
         if (cell.Entry is { Formula: { } formula } entry)
         {
-            var stored = Stored(entry, snapshot, columnsOf, "The Formula", sheet.Name, at.ToString(), out _);
+            var stored = Stored(entry, snapshot, tables, "The Formula", sheet.Name, at.ToString(), out _);
             var range = spills.TryGetValue(at, out var last) ? $"{at}:{last}" : at.ToString();
             var written = new XlsxFormula(stored, XlsxFormulaKind.Array, range, IsDynamicArray: true);
             writer.Write(value is { } v ? Valued(sheet, at, v, empty, formula) with { Formula = written } : empty with { Formula = written });
@@ -506,7 +617,7 @@ public static class XlsxWorkbookWriter
     /// Name stands for.
     /// </summary>
     private static string Stored(
-        Entry entry, Snapshot snapshot, Func<string, IReadOnlyList<string>?> columnsOf, string what, string? sheet, string? cell, out bool namesSheet)
+        Entry entry, Snapshot snapshot, WrittenTables tables, string what, string? sheet, string? cell, out bool namesSheet)
     {
         var formula = entry.Formula!;
         if (formula.Length - 1 > MaxFormulaLength)
@@ -519,7 +630,15 @@ public static class XlsxWorkbookWriter
             throw new XlsxSaveException(XlsxSaveRefusal.Formula,
                 $"{what} holds half of a surrogate pair, which a file cannot carry.", sheet, cell, formula);
         }
-        var stored = WrittenFormula.Write(entry, snapshot.SheetNames.ContainsKey, out var problem, out namesSheet, columnsOf);
+        foreach (var read in entry.TableReferences)
+        {
+            if (tables.SheetTable(read.Table) is { } table && read.Columns.FirstOrDefault(c => !table.Columns.Contains(c, StringComparer.OrdinalIgnoreCase)) is { } missing)
+            {
+                throw new XlsxSaveException(XlsxSaveRefusal.Formula,
+                    $"{what} reads a column '{missing}' the table '{read.Table}' does not have, which ExSheet shows as #REF! and Excel would not read.", sheet, cell, formula);
+            }
+        }
+        var stored = WrittenFormula.Write(entry, snapshot.SheetNames.ContainsKey, out var problem, out namesSheet, tables.ColumnsOf, name => tables.SheetTable(name)?.Name);
         switch (problem)
         {
             case WrittenFormulaProblem.BoundCall:
@@ -554,10 +673,10 @@ public static class XlsxWorkbookWriter
     }
 
     /// <summary>A Defined Name as the file holds it, or its refusal by name (ADR-0832).</summary>
-    private static XlsxDefinedName Named(DefinedName name, Snapshot snapshot, Func<string, IReadOnlyList<string>?> columnsOf)
+    private static XlsxDefinedName Named(DefinedName name, Snapshot snapshot, WrittenTables tables)
     {
         var entry = Entry.Parse(name.RefersTo, CultureInfo.InvariantCulture)!;
-        var stored = Stored(entry, snapshot, columnsOf, $"The Defined Name '{name.Name}'", name.Sheet, null, out _);
+        var stored = Stored(entry, snapshot, tables, $"The Defined Name '{name.Name}'", name.Sheet, null, out _);
         int? local = name.Sheet is null ? null : snapshot.Sheets.ToList().FindIndex(s => s.Name.Equals(name.Sheet, StringComparison.OrdinalIgnoreCase));
         return new XlsxDefinedName(name.Name, stored, local, name.IsHidden);
     }

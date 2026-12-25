@@ -73,12 +73,10 @@ internal sealed class ReferenceNode(Reference reference) : Node
     public override IEnumerable<Reference> References => [Reference];
 }
 
-/// <summary>A structured reference into a Linked Table, <c>Table[Column]</c> (ADR-0049).</summary>
-internal sealed class StructuredReferenceNode(string table, string column) : Node
+/// <summary>A structured reference into a Linked Table (ADR-0049) or a Sheet Table (ADR-0833).</summary>
+internal sealed class StructuredReferenceNode(StructuredReference structured) : Node
 {
-    public string Table { get; } = table;
-
-    public string Column { get; } = column;
+    public StructuredReference Structured { get; } = structured;
 
     public override IEnumerable<StructuredReferenceNode> StructuredReferences => [this];
 }

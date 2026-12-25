@@ -4,7 +4,7 @@
 // moves. A Sheet's name may come before the address, as a Reference qualifies one (`Sheet2!B5`,
 // `'Q1 Sales'!A1:C3`), and the Name Box then goes to that Sheet (ADR-0331 §5).
 
-import { CellAddress, CellRange, columnCount, rowCount, type Sheet, type Workbook } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, columnCount, rowCount, type Sheet, type SheetTable, type Workbook } from '@ex-grid/sheet-engine';
 
 /** A place the Name Box reads: a range, and the name of the Sheet it is on when one was typed before it. */
 export interface NameBoxPlace {
@@ -78,14 +78,20 @@ export function readNameBoxRange(typed: string): CellRange | undefined {
 
 /**
  * The Defined Name that stands for exactly `range` of `sheet`, as a Formula on that Sheet reads it (ADR-0832): the first in
- * Excel's order where several do, never a hidden one; `undefined` where none does.
+ * Excel's order where several do, never a hidden one; else the Sheet Table whose data it is (ADR-0833); `undefined` where none does.
  */
 export function nameOfRange(workbook: Workbook, sheet: Sheet, range: CellRange): string | undefined {
     for (const name of workbook.namesOffered(sheet)) {
         const at = workbook.rangeOfName(name, sheet.name);
         if (at !== undefined && at.sheet === sheet && at.range.first.key === range.first.key && at.range.last.key === range.last.key) return name;
     }
-    return undefined;
+    // A Sheet Table's name stands for its rows of data (ADR-0833).
+    return sheet.tables.find(table => tableData(table).equals(range))?.name;
+}
+
+/** A Sheet Table's rows of data, without its header row and its totals row: the cells its name alone reads (ADR-0833). */
+export function tableData({ range: { first, last }, hasHeaders, hasTotals }: SheetTable): CellRange {
+    return new CellRange(new CellAddress(first.row + Number(hasHeaders), first.column), new CellAddress(last.row - Number(hasTotals), last.column));
 }
 
 const row = (address: CellAddress): string => `$${String(address.row + 1)}`;

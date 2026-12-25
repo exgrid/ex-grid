@@ -25,6 +25,8 @@ import { FormulaSyntaxError } from './formula-syntax-error';
 import { atFifteenDigits } from './formulas/arithmetic';
 import type { CellReader, SheetDay, SheetMoment } from './formulas/cell-reader';
 import { bindNames, namesRead, stoodFor } from './formulas/defined-name';
+import { readStructuredReference } from './formulas/lexer';
+import type { StructuredReference } from './formulas/structured-reference';
 import { drawOf } from './formulas/draws';
 import { compareValues, Evaluator, isMulti } from './formulas/evaluator';
 import { rewriteNames, rewriteStructuredReferences } from './formulas/formula-text';
@@ -52,7 +54,8 @@ import { parseNumber } from './constant-parser';
 import type { SheetDocument } from './sheet-document';
 import { sortOrder, type SortLevel, type SortOptions } from './sort-order';
 import { Value, type ErrorValue, type ValueKind } from './value';
-import type { HeldNames, SheetRename, Workbook } from './workbook';
+import { absoluteReference, cellsOf, columnIndexOf, overlaps, restructured, whyNotRestructured, withoutHolder, type HeldTable, type SheetTable } from './sheet-table';
+import type { HeldNames, SheetRename, TableRoom, Workbook } from './workbook';
 
 /** A typed text for a cell. */
 export type TypedCell = readonly [CellAddress, string];
@@ -571,6 +574,13 @@ class StagedReader implements CellReader {
         return this.sheet.workbook.tables.has(ignoreCaseKey(name));
     }
 
+    sheetTableCells(reference: StructuredReference): { readonly sheet: string; readonly area: Area } | ErrorValue | 'refused' | undefined {
+        const table = this.sheet.workbook.heldNames.tables.find(t => equalsIgnoreCase(t.name, reference.table));
+        if (table === undefined) return undefined;
+        const cells = cellsOf(table, reference, undefined, undefined);
+        return cells instanceof CellRange ? { sheet: table.sheet.name, area: absoluteReference(cells, undefined).area } : cells;
+    }
+
     formulaAt(address: CellAddress): Node | undefined {
         return this.sheet.formulaShownAt(address);
     }
@@ -933,7 +943,7 @@ export class Sheet {
                 if (!pasted || !(e instanceof FormulaSyntaxError)) throw e;
                 entry = Entry.fromValue(Value.fromText(text));
             }
-            return { entry: entry === undefined ? undefined : this.inDeclaredCase(this.inOwnName(entry)), implied: undefined };
+            return { entry: entry === undefined ? undefined : this.inDeclaredCase(this.inOwnName(entry), address), implied: undefined };
         }
         // A date or a percentage typed into a General cell gives the cell its format, as in Excel.
         const parsed = parseConstantWithFormat(text, this.culture);
@@ -945,7 +955,7 @@ export class Sheet {
             if (!pasted || !(e instanceof FormulaSyntaxError)) throw e;
             signed = undefined;
         }
-        if (signed !== undefined) return { entry: this.inDeclaredCase(this.inOwnName(signed)), implied: undefined };
+        if (signed !== undefined) return { entry: this.inDeclaredCase(this.inOwnName(signed), address), implied: undefined };
         // A plain number typed into a cell that shows percentages is read as a percentage (LVL-015, ADR-0047 second run). Only typed.
         if (!pasted && value.kind === 'number' && this.getNumberFormat(address).isPercent && isPlainNumber(text, this.culture)) {
             value = Value.fromNumber(value.number / 100);
@@ -1030,22 +1040,26 @@ export class Sheet {
     /** Binds the Defined Names a Formula reads, as the Workbook defines them now (ADR-0832). */
     #bindNames(formulaCell: CellAddress, formula: Node): Node {
         this.#bound.delete(formulaCell.key);
-        if (namesRead(formula).length === 0) {
+        if (namesRead(formula).length === 0 && [...formula.structuredReferences()].every(r => this.workbook.tables.has(ignoreCaseKey(r.structured.table)))) {
             this.#nameReaders.delete(formulaCell.key);
             return formula;
         }
         this.#nameReaders.add(formulaCell.key);
         const text = defined(this.#cells.get(formulaCell.key)?.entry?.formula, 'the Formula\'s text');
-        const bound = this.#withNames(text);
+        const bound = this.#withNames(text, formulaCell);
         if (bound === undefined) return formula;
         this.#bound.set(formulaCell.key, bound);
         return bound;
     }
 
-    /** A Formula's text read with the Defined Names it reads bound, or `undefined` where it reads none that is defined. */
-    #withNames(text: string): Node | undefined {
+    /** The text of the Formula of `at`, or of a rule, read with the Defined Names it reads bound, or `undefined` where it reads none that is defined. */
+    #withNames(text: string, at: CellAddress, isRule = false): Node | undefined {
         try {
-            return bindNames(text, this, (name, qualifier, from) => this.workbook.findName(name, qualifier, from));
+            return bindNames(text, {
+                sheet: this, row: at.row, isRule,
+                find: (name, qualifier, from) => this.workbook.findName(name, qualifier, from),
+                table: name => this.workbook.tableRead(name, this, at),
+            });
         } catch (e) { // oxlint-disable-line ex-grid/no-catch -- names nested deeper than the engine computes: the Formula is refused, as one typed so deep is (ADR-0832)
             if (!(e instanceof FormulaSyntaxError)) throw e;
             return ErrorNode.refusal;
@@ -1492,7 +1506,7 @@ export class Sheet {
         const { bound } = defined(this.workbook.settledReaders().bySheet.get(this), 'a Sheet\'s reader');
         const known = bound.get(node);
         if (known !== undefined) return known;
-        const read = namesRead(node).length === 0 ? node : this.#withNames(formula) ?? node;
+        const read = namesRead(node).length === 0 ? node : this.#withNames(formula, new CellAddress(0, 0), true) ?? node;
         bound.set(node, read);
         return read;
     }
@@ -2694,6 +2708,11 @@ export class Sheet {
             const origin = anchor.address;
             // Past the Sheet's edge, Excel's or the Workbook's size (ADR-0460), it is #SPILL! as Excel's is.
             let blocked = !this.workbook.size.holds(origin, array.rows, array.columns);
+            // Nor does an array spill into a table, or in one (ADR-0833).
+            if (!blocked) {
+                const spill = new CellRange(origin, new CellAddress(origin.row + array.rows - 1, origin.column + array.columns - 1));
+                blocked = this.workbook.heldNames.tables.some(t => t.sheet === this && overlaps(t.range, spill));
+            }
             for (let r = 0; r < array.rows && !blocked; r++) {
                 for (let c = 0; c < array.columns && !blocked; c++) {
                     if (r === 0 && c === 0) continue;
@@ -2827,12 +2846,14 @@ export class Sheet {
     /**
      * Completion for the Formula being typed (ADR-0051, ADR-0058): the declared functions and the Workbook's Linked
      * Tables whose names begin with the name at the caret, the columns of one of its tables after `Table[`, and an
-     * argument's values where it takes one of a fixed list (`completeFormula`).
+     * argument's values where it takes one of a fixed list (`completeFormula`). `at` is the cell the Formula is typed in,
+     * whose table its brackets may read with no name before them (ADR-0833).
      */
-    complete(text: string, caret: number): FormulaCompletion | undefined {
+    complete(text: string, caret: number, at?: CellAddress): FormulaCompletion | undefined {
         const tables = [...this.workbook.tables.values()].toSorted((a, b) => a.order - b.order);
         return completeFormula(text, caret, tables.map(t => t.name),
-            name => this.workbook.tables.get(ignoreCaseKey(name))?.columns, this.workbook.customFunctions, this.workbook.namesOffered(this));
+            name => this.workbook.tables.get(ignoreCaseKey(name))?.columns, this.workbook.customFunctions, this.workbook.namesOffered(this),
+            this.workbook.heldNames.tables.map(t => ({ name: t.name, columns: t.columns, holdsFormula: t.sheet === this && at !== undefined && t.range.contains(at) })));
     }
 
     /** The argument hint for the Formula being typed (`formulaHintAt`), the Workbook's Custom Functions among the functions it knows (ADR-0843). */
@@ -2844,14 +2865,79 @@ export class Sheet {
      * The References in the Formula being edited (ADR-0057), a qualifier naming this Sheet by its name as it is now
      * (`formulaReferences`). A structured reference is kept only when its Linked Table is declared with that
      * column: one naming a table or a column that is not names nothing, as a Reference to another Sheet does not. A
-     * declared table still waiting for its data is kept.
+     * declared table still waiting for its data is kept. One that reads a Sheet Table on this Sheet names its cells
+     * (ADR-0833); `at` is the cell the Formula is typed in, whose row `[@Revenue]` reads.
      */
-    references(text: string): readonly FormulaReference[] {
-        return formulaReferences(text, this.#name).filter(r => r.linkedColumn === undefined || this.#isDeclared(r.linkedColumn));
+    references(text: string, at?: CellAddress): readonly FormulaReference[] {
+        const tableCells = (written: string): CellRange | undefined => {
+            const reference = readStructuredReference(written, 0)?.reference;
+            const table = reference === undefined ? undefined
+                : this.workbook.heldNames.tables.find(t => t.sheet === this && (reference.table.length > 0 ? equalsIgnoreCase(t.name, reference.table) : at !== undefined && t.range.contains(at)));
+            const cells = reference === undefined || table === undefined ? undefined : cellsOf(table, reference, this, at?.row);
+            return cells instanceof CellRange ? cells : undefined;
+        };
+        return formulaReferences(text, this.#name, tableCells).filter(r => r.linkedColumn === undefined || this.#isDeclared(r.linkedColumn));
     }
 
     #isDeclared(column: LinkedTableColumn): boolean {
         return this.workbook.tables.get(ignoreCaseKey(column.table))?.columnIndex.has(ignoreCaseKey(column.column)) === true;
+    }
+
+    // ---- Sheet Tables (Sheet.Tables.cs; ADR-0833) ----
+
+    /** The Sheet's tables, in the order they were defined. Define and change one through `Workbook.do`. */
+    get tables(): readonly SheetTable[] {
+        return this.workbook.heldNames.tables.filter(t => t.sheet === this).map(withoutHolder);
+    }
+
+    /** What a header cell names its column: a text as it is, any other Value as it shows, and nothing for a blank. @internal */
+    headerText(address: CellAddress): string | undefined {
+        const entry = this.getEntry(address);
+        if (entry === undefined) return undefined;
+        const { value, shown } = this.autoFilterCell(address);
+        return value?.kind === 'text' ? value.text : shown;
+    }
+
+    /** What a cell records, its Entry and its own Cell Format. @internal */
+    recordedAt(address: CellAddress): CellState {
+        return this.#stateAt(address).recorded;
+    }
+
+    /** Whether a cell records any part of a Cell Format of its own. @internal */
+    isFormatted(address: CellAddress): boolean {
+        return this.#cells.get(address.key)?.isFormatted === true;
+    }
+
+    /** Whether a cell of `range` holds a constant. @internal */
+    holdsConstant(range: CellRange): boolean {
+        for (const address of range.cells()) if (this.getEntry(address)?.isFormula === false) return true;
+        return false;
+    }
+
+    /** Whether a cell of `range` is of a Spill Range, or anchors an array of several. @internal */
+    holdsSpill(range: CellRange): boolean {
+        for (const cell of this.#cells.values()) {
+            if ((cell.spilledFrom !== undefined || (cell.array !== undefined && cell.array.rows * cell.array.columns > 1)) && range.contains(cell.address)) return true;
+        }
+        return false;
+    }
+
+    /** The blank rows below `table` and the blank columns beside it, where `touched` reaches the first of them. @internal */
+    roomBeside(table: HeldTable, touched: readonly CellRange[]): TableRoom {
+        const { first, last } = table.range;
+        const { size } = this.workbook;
+        const reaches = (top: number, left: number, right: number): boolean => right >= left && touched.some(r => r.first.row <= top && r.last.row >= top && r.first.column <= right && r.last.column >= left);
+        const below = !table.hasTotals && last.row + 1 < size.rows && reaches(last.row + 1, first.column, last.column);
+        const beside = table.hasHeaders && last.column + 1 < size.columns && reaches(first.row, last.column + 1, last.column + 1);
+        if (!below && !beside) return { rows: 0, columns: 0 };
+        let row = size.rows;
+        let column = size.columns;
+        for (const { address, entry, value } of this.#cells.values()) {
+            if (entry === undefined && value === undefined) continue;
+            if (address.row > last.row && address.column >= first.column && address.column <= last.column) row = Math.min(row, address.row);
+            if (address.column > last.column && address.row >= first.row && address.row <= last.row) column = Math.min(column, address.column);
+        }
+        return { rows: below ? row - last.row - 1 : 0, columns: beside ? column - last.column - 1 : 0 };
     }
 
     // ---- Linked Tables (Sheet.LinkedTables.cs) ----
@@ -2984,7 +3070,8 @@ export class Sheet {
     }
 
     /** Whether a Linked Table's column holds a refusal (ADR-0047; 2026-10-12, decided with the user). @internal */
-    columnHoldsRefusal(name: string, column: string): boolean {
+    columnHoldsRefusal(name: string, column: string | undefined): boolean {
+        if (column === undefined) return false;
         const table = this.workbook.tables.get(ignoreCaseKey(name));
         if (table?.data === undefined) return false;
         const index = table.columnIndex.get(ignoreCaseKey(column));
@@ -2993,14 +3080,14 @@ export class Sheet {
 
     #readsRefusingTable(node: Node): boolean {
         for (const reference of node.structuredReferences()) {
-            if (this.columnHoldsRefusal(reference.table, reference.column)) return true;
+            if (this.columnHoldsRefusal(reference.structured.table, reference.structured.columnAlone)) return true;
         }
         return false;
     }
 
     #readsWaitingTable(node: Node): boolean {
         for (const reference of node.structuredReferences()) {
-            const table = this.workbook.tables.get(ignoreCaseKey(reference.table));
+            const table = this.workbook.tables.get(ignoreCaseKey(reference.structured.table));
             if (table !== undefined && table.data === undefined) return true;
         }
         return false;
@@ -3102,21 +3189,27 @@ export class Sheet {
         const spelled = new Map<number, string>();
         for (const name of namesRead(entry.parsed)) {
             const held = this.workbook.findName(name.name, name.sheetName, this);
-            if (held !== undefined) spelled.set(name.position, held.name);
+            const spelling = held?.name ?? (name.sheetName === undefined && !name.called ? this.workbook.findTable(name.name)?.table.name : undefined);
+            if (spelling !== undefined) spelled.set(name.position, spelling);
         }
         const rewritten = spelled.size === 0 ? entry.formula : rewriteNames(entry.formula, spelled);
         return rewritten === entry.formula ? entry : Entry.fromFormula(rewritten);
     }
 
     /** A typed Formula with every structured reference to a declared Linked Table, and every Defined Name, written in the declared case (ticket 180, ADR-0832). The same instance when nothing changes. @internal */
-    inDeclaredCase(typed: Entry): Entry {
+    inDeclaredCase(typed: Entry, address: CellAddress): Entry {
         const entry = this.#inDefinedCase(typed);
         const formula = entry.formula;
         if (entry.parsed === undefined || formula?.includes('[') !== true) return entry;
-        const rewritten = rewriteStructuredReferences(formula, (table, column) => {
-            const declared = this.workbook.tables.get(ignoreCaseKey(table));
-            const index = declared?.columnIndex.get(ignoreCaseKey(column));
-            return declared === undefined || index === undefined ? undefined : { table: declared.name, column: defined(declared.columns[index], 'a column') };
+        const rewritten = rewriteStructuredReferences(formula, reference => {
+            const table = this.workbook.tableRead(reference.table, this, address);
+            if (table !== undefined) return reference.of(table.name, column => table.columns[columnIndexOf(table, column)] ?? column).write();
+            // Excel refuses one that names no table outside every table; there is nothing it could read (ADR-0833).
+            if (reference.table.length === 0) throw new FormulaSyntaxError(formula, 0, `${reference.write()} names no table, and ${address.toString()} is in none.`);
+            const declared = this.workbook.tables.get(ignoreCaseKey(reference.table));
+            const column = reference.columnAlone;
+            const index = column === undefined ? undefined : declared?.columnIndex.get(ignoreCaseKey(column));
+            return declared === undefined || index === undefined ? undefined : reference.of(declared.name, () => defined(declared.columns[index], 'a column')).write();
         });
         return rewritten === formula ? entry : Entry.fromFormula(rewritten);
     }
@@ -3360,6 +3453,10 @@ export class Sheet {
     /** Whether `edit` would be refused, and why; nothing changes either way. @internal */
     checkStructural(edit: StructuralEdit): SheetRefusal | undefined {
         edit.validate();
+        for (const table of this.workbook.heldNames.tables) {
+            const why = table.sheet === this ? whyNotRestructured(table, edit) : undefined;
+            if (why !== undefined) return new SheetRefusal('tableKeepsRows', why);
+        }
         if (!edit.isInsert) return undefined;
         for (const cell of this.#cells.values()) {
             // Only an Entry stops an insertion, as in Excel.
@@ -3450,7 +3547,9 @@ export class Sheet {
 
         const namesBefore = this.workbook.heldNames;
         const elsewhere = this.#rewriteElsewhere(edit);
-        this.workbook.holdNames(this.workbook.mapNames(r => (r.sheetName !== undefined && this.isThisSheet(r.sheetName) ? edit.map(r, this) : r)));
+        const names = this.workbook.mapNames(r => (r.sheetName !== undefined && this.isThisSheet(r.sheetName) ? edit.map(r, this) : r));
+        this.workbook.holdNames(names.tables.some(t => t.sheet === this)
+            ? { ...names, tables: names.tables.map(t => (t.sheet === this ? restructured(t, edit) : t)).filter(t => t !== undefined) } : names);
         const elsewhereBefore = new Map<Sheet, Map<number, CellState>>();
         for (const r of elsewhere.rewritten) if (!elsewhereBefore.has(r.sheet)) elsewhereBefore.set(r.sheet, r.sheet.snapshot());
 
@@ -3553,7 +3652,11 @@ export class Sheet {
         const refusal = this.check(edit);
         if (refusal !== undefined) throw new SheetRefusedError(refusal);
         // However many steps the edit takes, it is one change (ADR-0180).
-        return this.asOneChange(() => edit.apply(this));
+        return this.asOneChange(() => {
+            const { done: step, followed } = this.workbook.followingTables(this, edit, () => edit.apply(this));
+            return followed === undefined ? step : new SheetStep(step.sheet, SheetChange.merge([step.change, followed.change]),
+                () => SheetChange.merge([followed.undo(), step.undo()]), () => SheetChange.merge([step.redo(), followed.redo()]));
+        });
     }
 
     /** Whether `do` would refuse `edit` as the Sheet stands, and why. @internal */
@@ -4250,7 +4353,7 @@ function exactMatchIdentity(value: Value): { kind: ValueKind; number: number; te
 /** The tables a Formula reads: those its structured references name, and every bare name it holds (TABLE-024), each once without regard to case. */
 function tablesRead(formula: Node): string[] {
     const names = new Set<string>();
-    for (const reference of formula.structuredReferences()) names.add(ignoreCaseKey(reference.table));
+    for (const reference of formula.structuredReferences()) names.add(ignoreCaseKey(reference.structured.table));
     for (const name of bareNames(formula)) names.add(ignoreCaseKey(name));
     return [...names];
 }

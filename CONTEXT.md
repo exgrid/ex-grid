@@ -1714,6 +1714,13 @@ it stands for is absolute and names its Sheet
 ([ADR-0832](./docs/adr/0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md)).
 _Avoid_: named range (it may stand for no range), variable, alias
 
+**Sheet Table**:
+A named rectangle of a Sheet's own cells, with a header row or none, rows of data and a totals row or none, whose columns
+Formulas read by name: `SUM(Sales[Revenue])`, and `Sales[@Cost]` for the row the Formula stands in. It is Excel's Table, and
+grows as rows are typed below it. Unlike a **Linked Table**, its rows are the Sheet's, not the Consumer's
+([ADR-0833](./docs/adr/0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md)).
+_Avoid_: table (alone, where a Linked Table could be meant), list object, Excel Table (that is the one in a file)
+
 **Linked Table**:
 A named table of rows the Consumer supplies to ExSheet, which Formulas read with Excel's
 structured references — `SUM(Positions[PV])`. Its rows are reached by key through functions

@@ -2,10 +2,11 @@
 // decimal separator in every culture (ADR-0047).
 import { columnCount, rowCount, CellAddress } from '../cell-address';
 import { parseFormulaNumber } from '../constant-parser';
-import { isAscii, isAsciiDigit, isLetter, isWhiteSpace, startsWithAtIgnoreCase } from '../dotnet';
+import { equalsIgnoreCase, isAsciiDigit, isLetter, isWhiteSpace, startsWithAtIgnoreCase } from '../dotnet';
 import { FormulaSyntaxError } from '../formula-syntax-error';
 import { errorValues, type ErrorValue } from '../value';
 import { Reference } from './reference';
+import { readStructured, type StructuredReference } from './structured-reference';
 
 /** What a token is. */
 export type TokenKind =
@@ -23,15 +24,15 @@ export interface Token {
     readonly number: number;
     readonly reference: Reference | undefined;
     readonly error: ErrorValue | undefined;
-    /** For a structured reference: the table's name; `text` is the column's. */
-    readonly tableName: string | undefined;
+    /** For a structured reference: what it names (ADR-0049, ADR-0833). */
+    readonly structured: StructuredReference | undefined;
     /** For `#REF!` written after a Sheet qualifier (`Sheet1!#REF!`), and for a name after one (`Sheet1!Rate`): the Sheet's name, unquoted. */
     readonly sheetName: string | undefined;
 }
 
 function token(kind: TokenKind, position: number, text: string, afterSpace: boolean, parts: Partial<Token> = {}): Token {
     return {
-        kind, position, text, afterSpace, length: 0, number: 0, reference: undefined, error: undefined, tableName: undefined, sheetName: undefined,
+        kind, position, text, afterSpace, length: 0, number: 0, reference: undefined, error: undefined, structured: undefined, sheetName: undefined,
         ...parts,
     };
 }
@@ -61,8 +62,6 @@ const qualifiedRefErrorPattern = new RegExp(`(?<sheet>${sheetPart})!#REF!`, 'iyu
 const qualifiedNamePattern = new RegExp(String.raw`(?<sheet>${sheetPart})!(?=(?=[\0-\uFFFF])[\p{L}_\\])`, 'yu');
 
 const numberPattern = /(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/y;
-
-const namePattern = /[A-Za-z_\\][A-Za-z0-9_.]*/y;
 
 const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%'];
 
@@ -95,14 +94,6 @@ function wideNameLength(formula: string, at: number): number {
     return i - at;
 }
 
-/** Where the first character outside ASCII stands in `text`, or −1. */
-function firstWide(text: string): number {
-    for (let i = 0; i < text.length; i++) {
-        if (!isAscii(text.charCodeAt(i))) return i;
-    }
-    return -1;
-}
-
 /**
  * The whitespace a Formula may hold between its tokens: a space and a line break. Excel refuses a tab; a
  * carriage return is taken with its line feed; the other space characters are refused.
@@ -111,9 +102,18 @@ export function isFormulaWhitespace(c: string): boolean {
     return c === ' ' || c === '\n' || c === '\r';
 }
 
+/** What stands after the name of a `LAMBDA`'s parameter in brackets: what the function computes comes last, so a comma does. */
+const optionalEndPattern = /\][ \n\r]*,/y;
+
+function isLambda(before: Token | undefined): boolean {
+    return before?.kind === 'name' && before.sheetName === undefined && equalsIgnoreCase(before.text, 'LAMBDA');
+}
+
 /** The Formula's tokens from `start`, ending with an `end` token; a Formula that cannot be read is a `FormulaSyntaxError`. */
 export function tokenize(formula: string, start: number): Token[] {
     const tokens: Token[] = [];
+    // For each parenthesis open here, whether a LAMBDA's arguments stand in it.
+    const lambdas: boolean[] = [];
     let i = start;
     for (;;) {
         let afterSpace = false;
@@ -161,14 +161,17 @@ export function tokenize(formula: string, start: number): Token[] {
         }
 
         if (c === '(' || c === ')' || c === ',') {
+            if (c === '(') lambdas.push(!afterSpace && isLambda(tokens.at(-1)));
+            else if (c === ')') lambdas.pop();
             tokens.push(token(c === '(' ? 'leftParenthesis' : c === ')' ? 'rightParenthesis' : 'comma', i, c, afterSpace, { length: 1 }));
             i++;
             continue;
         }
 
-        // [y]: a LAMBDA's parameter a call may leave out (ADR-0845). Its text is the name.
-        const optional = c === '[' ? wideNameLength(formula, i + 1) : 0;
-        if (optional > 0 && formula.charAt(i + 1 + optional) === ']') {
+        // [y]: a LAMBDA's parameter a call may leave out (ADR-0845), which more arguments follow. Its text is the name. Anywhere
+        // else it is a column of the table the Formula stands in (ADR-0833).
+        const optional = c === '[' && lambdas.at(-1) === true ? wideNameLength(formula, i + 1) : 0;
+        if (optional > 0 && stickyMatch(optionalEndPattern, formula, i + 1 + optional) !== null) {
             tokens.push(token('optionalName', i, formula.slice(i + 1, i + 1 + optional), afterSpace, { length: optional + 2 }));
             i += optional + 2;
             continue;
@@ -241,17 +244,17 @@ export function tokenize(formula: string, start: number): Token[] {
             const name = formula.slice(i, i + nameLength);
             const end = i + nameLength;
             if (end < formula.length && formula.charAt(end) === '[') {
-                // A Linked Table's name is ASCII (ADR-0049): a wider one is no structured reference.
-                const wide = firstWide(name);
-                if (wide >= 0) throw new FormulaSyntaxError(formula, i + wide, `'${formula.charAt(i + wide)}' is not part of the formula syntax ExSheet reads.`);
-                const column = structuredColumn(formula, end);
-                if (column.refusal !== undefined) throw new FormulaSyntaxError(formula, column.refusal.position, column.refusal.reason);
-                tokens.push(token('structuredReference', i, column.column, afterSpace, { tableName: name, length: column.after - i }));
-                i = column.after;
+                i = structuredToken(formula, i, end, afterSpace, tokens);
                 continue;
             }
             tokens.push(token('name', i, name, afterSpace, { length: nameLength }));
             i = end;
+            continue;
+        }
+
+        // The table a Formula stands in, unnamed: [@Revenue] (ADR-0833).
+        if (c === '[') {
+            i = structuredToken(formula, i, i, afterSpace, tokens);
             continue;
         }
 
@@ -266,38 +269,12 @@ export function tokenize(formula: string, start: number): Token[] {
     }
 }
 
-/** A structured reference's column read, or where and why it cannot be. */
-type StructuredColumn =
-    | { readonly column: string; readonly after: number; readonly refusal?: undefined }
-    | { readonly column?: undefined; readonly after?: undefined; readonly refusal: { readonly position: number; readonly reason: string } };
-
-/**
- * Reads `[Column]` or `[[Column]]`, with `'` escaping the next character, as Excel's structured references do.
- * Other structured forms (`#All`, `@`, column ranges) are not read.
- */
-function structuredColumn(formula: string, open: number): StructuredColumn {
-    const doubled = open + 1 < formula.length && formula.charAt(open + 1) === '[';
-    let i = open + (doubled ? 2 : 1);
-    let column = '';
-    for (;;) {
-        if (i >= formula.length) return { refusal: { position: open, reason: 'the structured reference has no closing bracket.' } };
-        const c = formula.charAt(i);
-        if (c === "'" && i + 1 < formula.length) {
-            column += formula.charAt(i + 1);
-            i += 2;
-            continue;
-        }
-        if (c === '[' || c === '#' || c === '@') return { refusal: { position: i, reason: 'only a Table[Column] structured reference is read.' } };
-        if (c === ']') break;
-        column += c;
-        i++;
-    }
-    if (doubled) {
-        if (i + 1 >= formula.length || formula.charAt(i + 1) !== ']') return { refusal: { position: i, reason: 'only a Table[Column] structured reference is read.' } };
-        i++;
-    }
-    if (column.length === 0) return { refusal: { position: open, reason: 'the structured reference names no column.' } };
-    return { column, after: i + 1 };
+/** Reads the structured reference that starts at `at`, its brackets opening at `open`, into `tokens`; where it ends. */
+function structuredToken(formula: string, at: number, open: number, afterSpace: boolean, tokens: Token[]): number {
+    const read = readStructured(formula, open, formula.slice(at, open));
+    if (read.refusal !== undefined) throw new FormulaSyntaxError(formula, read.refusal.position, read.refusal.reason);
+    tokens.push(token('structuredReference', at, formula.slice(at, read.after), afterSpace, { structured: read.reference, length: read.after - at }));
+    return read.after;
 }
 
 /** One part of a matched Reference: its text, and where it stands in the text it was found in. */
@@ -342,17 +319,14 @@ export function readReference(formula: string, at: number): { reference: Referen
 }
 
 /**
- * The structured reference written at `at` — `Table[Column]` or `Table[[Column]]` — as `tokenize` reads one
- * there: the table's name as written, the column's with its `'` escapes read, and how many characters it
- * spans. `undefined` where it reads none, or reads a form it refuses (`#All`, `@`).
+ * The structured reference written at `at` as `tokenize` reads one there, and how many characters it spans; `undefined`
+ * where it reads none. One that names no table is read where its `[` stands.
  */
-export function readStructuredReference(formula: string, at: number): { table: string; column: string; length: number } | undefined {
-    const name = stickyMatch(namePattern, formula, at);
-    if (name === null) return undefined;
-    const open = at + name[0].length;
+export function readStructuredReference(formula: string, at: number): { reference: StructuredReference; length: number } | undefined {
+    const open = at + wideNameLength(formula, at);
     if (open >= formula.length || formula.charAt(open) !== '[') return undefined;
-    const column = structuredColumn(formula, open);
-    return column.refusal === undefined ? { table: name[0], column: column.column, length: column.after - at } : undefined;
+    const read = readStructured(formula, open, formula.slice(at, open));
+    return read.refusal === undefined ? { reference: read.reference, length: read.after - at } : undefined;
 }
 
 /**

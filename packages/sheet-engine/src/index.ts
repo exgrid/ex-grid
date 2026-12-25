@@ -41,12 +41,12 @@ export {
 } from './custom-function';
 export { DeclaredFunction } from './declared-function';
 export { DocumentChanges } from './document-changes';
-export { Entry } from './entry';
+export { Entry, type TableReference } from './entry';
 export { entryText } from './entry-text';
 export {
     completeFormula, constantText, cycleReference, formulaHintAt, formulaPointAt, formulaReferences, LinkedTableColumn,
     lookupFinds, lookupText, moveReference, referenceText, structuredReferenceText,
-    type ArgumentHint, type CompletionCandidate, type CompletionKind, type FormulaCompletion, type FormulaReference,
+    type ArgumentHint, type CompletionCandidate, type CompletionKind, type CompletionTable, type FormulaCompletion, type FormulaReference,
     type PointSite, type ReferenceCycle,
 } from './formula-entry';
 export { FormatError } from './format-error';
@@ -62,8 +62,9 @@ export {
 } from './sheet-change';
 export { SheetDocument, type SheetDocumentLayout } from './sheet-document';
 export { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
-export { SheetEdit } from './sheet-edit';
+export { SheetEdit, type SheetTableOptions } from './sheet-edit';
 export { SheetSize } from './sheet-size';
+export { whyNotASheetTableName, whyNotATable, type SheetTable, type SheetTableStyle } from './sheet-table';
 export type { SortLevel, SortOptions } from './sort-order';
 export { iconCount, IconSet, iconSetNames, type IconSetName, type IconSetParts, type IconStep, type SetIcon } from './icon-set';
 export { HiddenPositions, type HiddenRun } from './hidden-positions';

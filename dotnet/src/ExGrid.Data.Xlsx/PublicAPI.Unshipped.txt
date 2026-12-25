@@ -632,3 +632,138 @@ static ExGrid.Data.Xlsx.XlsxOutlineRun.operator !=(ExGrid.Data.Xlsx.XlsxOutlineR
 static ExGrid.Data.Xlsx.XlsxOutlineRun.operator ==(ExGrid.Data.Xlsx.XlsxOutlineRun? left, ExGrid.Data.Xlsx.XlsxOutlineRun? right) -> bool
 ~override ExGrid.Data.Xlsx.XlsxIcon.Equals(object obj) -> bool
 ~override ExGrid.Data.Xlsx.XlsxIcon.ToString() -> string
+ExGrid.Data.Xlsx.XlsxReader.ReadTables(int index) -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxTableRead!>!
+ExGrid.Data.Xlsx.XlsxTable.Calculated.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxTableFormula?>?
+ExGrid.Data.Xlsx.XlsxTable.Calculated.init -> void
+ExGrid.Data.Xlsx.XlsxTable.FilterColumns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxFilterColumn!>!
+ExGrid.Data.Xlsx.XlsxTable.FilterColumns.init -> void
+ExGrid.Data.Xlsx.XlsxTable.HasHeaders.get -> bool
+ExGrid.Data.Xlsx.XlsxTable.HasHeaders.init -> void
+ExGrid.Data.Xlsx.XlsxTable.Style.get -> ExGrid.Data.Xlsx.XlsxTableStyle?
+ExGrid.Data.Xlsx.XlsxTable.Style.init -> void
+ExGrid.Data.Xlsx.XlsxTable.Totals.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxTableTotal?>?
+ExGrid.Data.Xlsx.XlsxTable.Totals.init -> void
+ExGrid.Data.Xlsx.XlsxTableFormula
+ExGrid.Data.Xlsx.XlsxTableFormula.<Clone>$() -> ExGrid.Data.Xlsx.XlsxTableFormula!
+ExGrid.Data.Xlsx.XlsxTableFormula.Deconstruct(out string! Text, out bool IsArray) -> void
+ExGrid.Data.Xlsx.XlsxTableFormula.Equals(ExGrid.Data.Xlsx.XlsxTableFormula? other) -> bool
+ExGrid.Data.Xlsx.XlsxTableFormula.IsArray.get -> bool
+ExGrid.Data.Xlsx.XlsxTableFormula.IsArray.init -> void
+ExGrid.Data.Xlsx.XlsxTableFormula.Text.get -> string!
+ExGrid.Data.Xlsx.XlsxTableFormula.Text.init -> void
+ExGrid.Data.Xlsx.XlsxTableFormula.XlsxTableFormula(string! Text, bool IsArray = false) -> void
+ExGrid.Data.Xlsx.XlsxTableRead
+ExGrid.Data.Xlsx.XlsxTableRead.<Clone>$() -> ExGrid.Data.Xlsx.XlsxTableRead!
+ExGrid.Data.Xlsx.XlsxTableRead.AutoFilter.get -> ExGrid.Data.Xlsx.XlsxAutoFilterRead?
+ExGrid.Data.Xlsx.XlsxTableRead.AutoFilter.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.Xlsx.XlsxTableRead.Columns.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.Deconstruct(out string! Name, out int FirstRow, out int FirstColumn, out int LastRow, out int LastColumn, out System.Collections.Generic.IReadOnlyList<string!>! Columns, out bool HasHeaders, out bool HasTotals, out ExGrid.Data.Xlsx.XlsxTableStyle? Style, out ExGrid.Data.Xlsx.XlsxAutoFilterRead? AutoFilter) -> void
+ExGrid.Data.Xlsx.XlsxTableRead.Equals(ExGrid.Data.Xlsx.XlsxTableRead? other) -> bool
+ExGrid.Data.Xlsx.XlsxTableRead.FirstColumn.get -> int
+ExGrid.Data.Xlsx.XlsxTableRead.FirstColumn.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.FirstRow.get -> int
+ExGrid.Data.Xlsx.XlsxTableRead.FirstRow.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.HasHeaders.get -> bool
+ExGrid.Data.Xlsx.XlsxTableRead.HasHeaders.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.HasTotals.get -> bool
+ExGrid.Data.Xlsx.XlsxTableRead.HasTotals.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.LastColumn.get -> int
+ExGrid.Data.Xlsx.XlsxTableRead.LastColumn.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.LastRow.get -> int
+ExGrid.Data.Xlsx.XlsxTableRead.LastRow.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.Name.get -> string!
+ExGrid.Data.Xlsx.XlsxTableRead.Name.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.Style.get -> ExGrid.Data.Xlsx.XlsxTableStyle?
+ExGrid.Data.Xlsx.XlsxTableRead.Style.init -> void
+ExGrid.Data.Xlsx.XlsxTableRead.XlsxTableRead(string! Name, int FirstRow, int FirstColumn, int LastRow, int LastColumn, System.Collections.Generic.IReadOnlyList<string!>! Columns, bool HasHeaders, bool HasTotals, ExGrid.Data.Xlsx.XlsxTableStyle? Style, ExGrid.Data.Xlsx.XlsxAutoFilterRead? AutoFilter) -> void
+ExGrid.Data.Xlsx.XlsxTableStyle
+ExGrid.Data.Xlsx.XlsxTableStyle.<Clone>$() -> ExGrid.Data.Xlsx.XlsxTableStyle!
+ExGrid.Data.Xlsx.XlsxTableStyle.ColumnStripes.get -> bool
+ExGrid.Data.Xlsx.XlsxTableStyle.ColumnStripes.init -> void
+ExGrid.Data.Xlsx.XlsxTableStyle.Deconstruct(out string? Name, out bool FirstColumn, out bool LastColumn, out bool RowStripes, out bool ColumnStripes) -> void
+ExGrid.Data.Xlsx.XlsxTableStyle.Equals(ExGrid.Data.Xlsx.XlsxTableStyle? other) -> bool
+ExGrid.Data.Xlsx.XlsxTableStyle.FirstColumn.get -> bool
+ExGrid.Data.Xlsx.XlsxTableStyle.FirstColumn.init -> void
+ExGrid.Data.Xlsx.XlsxTableStyle.LastColumn.get -> bool
+ExGrid.Data.Xlsx.XlsxTableStyle.LastColumn.init -> void
+ExGrid.Data.Xlsx.XlsxTableStyle.Name.get -> string?
+ExGrid.Data.Xlsx.XlsxTableStyle.Name.init -> void
+ExGrid.Data.Xlsx.XlsxTableStyle.RowStripes.get -> bool
+ExGrid.Data.Xlsx.XlsxTableStyle.RowStripes.init -> void
+ExGrid.Data.Xlsx.XlsxTableStyle.XlsxTableStyle(string? Name, bool FirstColumn = false, bool LastColumn = false, bool RowStripes = false, bool ColumnStripes = false) -> void
+ExGrid.Data.Xlsx.XlsxTableTotal
+ExGrid.Data.Xlsx.XlsxTableTotal.Formula
+ExGrid.Data.Xlsx.XlsxTableTotal.Formula.Deconstruct(out string! Text) -> void
+ExGrid.Data.Xlsx.XlsxTableTotal.Formula.Equals(ExGrid.Data.Xlsx.XlsxTableTotal.Formula? other) -> bool
+ExGrid.Data.Xlsx.XlsxTableTotal.Formula.Formula(string! Text) -> void
+ExGrid.Data.Xlsx.XlsxTableTotal.Formula.Text.get -> string!
+ExGrid.Data.Xlsx.XlsxTableTotal.Formula.Text.init -> void
+ExGrid.Data.Xlsx.XlsxTableTotal.Function
+ExGrid.Data.Xlsx.XlsxTableTotal.Function.Deconstruct(out ExGrid.Data.Xlsx.XlsxTotalFunction Name) -> void
+ExGrid.Data.Xlsx.XlsxTableTotal.Function.Equals(ExGrid.Data.Xlsx.XlsxTableTotal.Function? other) -> bool
+ExGrid.Data.Xlsx.XlsxTableTotal.Function.Function(ExGrid.Data.Xlsx.XlsxTotalFunction Name) -> void
+ExGrid.Data.Xlsx.XlsxTableTotal.Function.Name.get -> ExGrid.Data.Xlsx.XlsxTotalFunction
+ExGrid.Data.Xlsx.XlsxTableTotal.Function.Name.init -> void
+ExGrid.Data.Xlsx.XlsxTableTotal.Label
+ExGrid.Data.Xlsx.XlsxTableTotal.Label.Deconstruct(out string! Text) -> void
+ExGrid.Data.Xlsx.XlsxTableTotal.Label.Equals(ExGrid.Data.Xlsx.XlsxTableTotal.Label? other) -> bool
+ExGrid.Data.Xlsx.XlsxTableTotal.Label.Label(string! Text) -> void
+ExGrid.Data.Xlsx.XlsxTableTotal.Label.Text.get -> string!
+ExGrid.Data.Xlsx.XlsxTableTotal.Label.Text.init -> void
+ExGrid.Data.Xlsx.XlsxTableTotal.XlsxTableTotal(ExGrid.Data.Xlsx.XlsxTableTotal! original) -> void
+ExGrid.Data.Xlsx.XlsxTotalFunction
+ExGrid.Data.Xlsx.XlsxTotalFunction.Average = 3 -> ExGrid.Data.Xlsx.XlsxTotalFunction
+ExGrid.Data.Xlsx.XlsxTotalFunction.Count = 4 -> ExGrid.Data.Xlsx.XlsxTotalFunction
+ExGrid.Data.Xlsx.XlsxTotalFunction.CountNums = 5 -> ExGrid.Data.Xlsx.XlsxTotalFunction
+ExGrid.Data.Xlsx.XlsxTotalFunction.Max = 2 -> ExGrid.Data.Xlsx.XlsxTotalFunction
+ExGrid.Data.Xlsx.XlsxTotalFunction.Min = 1 -> ExGrid.Data.Xlsx.XlsxTotalFunction
+ExGrid.Data.Xlsx.XlsxTotalFunction.StdDev = 6 -> ExGrid.Data.Xlsx.XlsxTotalFunction
+ExGrid.Data.Xlsx.XlsxTotalFunction.Sum = 0 -> ExGrid.Data.Xlsx.XlsxTotalFunction
+ExGrid.Data.Xlsx.XlsxTotalFunction.Var = 7 -> ExGrid.Data.Xlsx.XlsxTotalFunction
+abstract ExGrid.Data.Xlsx.XlsxTableTotal.<Clone>$() -> ExGrid.Data.Xlsx.XlsxTableTotal!
+override ExGrid.Data.Xlsx.XlsxTableFormula.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxTableFormula.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxTableFormula.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxTableRead.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxTableRead.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxTableRead.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxTableStyle.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxTableStyle.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxTableStyle.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxTableTotal.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxTableTotal.Formula.<Clone>$() -> ExGrid.Data.Xlsx.XlsxTableTotal.Formula!
+override ExGrid.Data.Xlsx.XlsxTableTotal.Formula.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxTableTotal.Formula.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxTableTotal.Formula.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxTableTotal.Function.<Clone>$() -> ExGrid.Data.Xlsx.XlsxTableTotal.Function!
+override ExGrid.Data.Xlsx.XlsxTableTotal.Function.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxTableTotal.Function.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxTableTotal.Function.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxTableTotal.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxTableTotal.Label.<Clone>$() -> ExGrid.Data.Xlsx.XlsxTableTotal.Label!
+override ExGrid.Data.Xlsx.XlsxTableTotal.Label.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxTableTotal.Label.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxTableTotal.Label.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxTableTotal.ToString() -> string!
+override sealed ExGrid.Data.Xlsx.XlsxTableTotal.Formula.Equals(ExGrid.Data.Xlsx.XlsxTableTotal? other) -> bool
+override sealed ExGrid.Data.Xlsx.XlsxTableTotal.Function.Equals(ExGrid.Data.Xlsx.XlsxTableTotal? other) -> bool
+override sealed ExGrid.Data.Xlsx.XlsxTableTotal.Label.Equals(ExGrid.Data.Xlsx.XlsxTableTotal? other) -> bool
+static ExGrid.Data.Xlsx.XlsxTableFormula.operator !=(ExGrid.Data.Xlsx.XlsxTableFormula? left, ExGrid.Data.Xlsx.XlsxTableFormula? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableFormula.operator ==(ExGrid.Data.Xlsx.XlsxTableFormula? left, ExGrid.Data.Xlsx.XlsxTableFormula? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableRead.operator !=(ExGrid.Data.Xlsx.XlsxTableRead? left, ExGrid.Data.Xlsx.XlsxTableRead? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableRead.operator ==(ExGrid.Data.Xlsx.XlsxTableRead? left, ExGrid.Data.Xlsx.XlsxTableRead? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableStyle.Default.get -> ExGrid.Data.Xlsx.XlsxTableStyle!
+static ExGrid.Data.Xlsx.XlsxTableStyle.operator !=(ExGrid.Data.Xlsx.XlsxTableStyle? left, ExGrid.Data.Xlsx.XlsxTableStyle? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableStyle.operator ==(ExGrid.Data.Xlsx.XlsxTableStyle? left, ExGrid.Data.Xlsx.XlsxTableStyle? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableTotal.Formula.operator !=(ExGrid.Data.Xlsx.XlsxTableTotal.Formula? left, ExGrid.Data.Xlsx.XlsxTableTotal.Formula? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableTotal.Formula.operator ==(ExGrid.Data.Xlsx.XlsxTableTotal.Formula? left, ExGrid.Data.Xlsx.XlsxTableTotal.Formula? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableTotal.Function.operator !=(ExGrid.Data.Xlsx.XlsxTableTotal.Function? left, ExGrid.Data.Xlsx.XlsxTableTotal.Function? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableTotal.Function.operator ==(ExGrid.Data.Xlsx.XlsxTableTotal.Function? left, ExGrid.Data.Xlsx.XlsxTableTotal.Function? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableTotal.Label.operator !=(ExGrid.Data.Xlsx.XlsxTableTotal.Label? left, ExGrid.Data.Xlsx.XlsxTableTotal.Label? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableTotal.Label.operator ==(ExGrid.Data.Xlsx.XlsxTableTotal.Label? left, ExGrid.Data.Xlsx.XlsxTableTotal.Label? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableTotal.operator !=(ExGrid.Data.Xlsx.XlsxTableTotal? left, ExGrid.Data.Xlsx.XlsxTableTotal? right) -> bool
+static ExGrid.Data.Xlsx.XlsxTableTotal.operator ==(ExGrid.Data.Xlsx.XlsxTableTotal? left, ExGrid.Data.Xlsx.XlsxTableTotal? right) -> bool
+virtual ExGrid.Data.Xlsx.XlsxTableTotal.EqualityContract.get -> System.Type!
+virtual ExGrid.Data.Xlsx.XlsxTableTotal.Equals(ExGrid.Data.Xlsx.XlsxTableTotal? other) -> bool
+virtual ExGrid.Data.Xlsx.XlsxTableTotal.PrintMembers(System.Text.StringBuilder! builder) -> bool

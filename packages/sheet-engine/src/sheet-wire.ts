@@ -245,6 +245,20 @@ function editOf(element: JsonElement): SheetEdit {
             const ofSheet = optional(args, 'ofSheet');
             return SheetEdit.deleteName(text(member(args, 'name'), 'name'), ofSheet !== undefined && flag(ofSheet, 'ofSheet'));
         }
+        case 'defineTable': {
+            const args = object(argument, name);
+            const headers = optional(args, 'hasHeaders');
+            const totals = optional(args, 'hasTotals');
+            return SheetEdit.defineTable(text(member(args, 'name'), 'name'), rangeOf(member(args, 'range')), {
+                ...(headers === undefined ? {} : { hasHeaders: flag(headers, 'hasHeaders') }), ...(totals === undefined ? {} : { hasTotals: flag(totals, 'hasTotals') }),
+            });
+        }
+        case 'renameTable': {
+            const args = object(argument, name);
+            return SheetEdit.renameTable(text(member(args, 'name'), 'name'), text(member(args, 'newName'), 'newName'));
+        }
+        case 'deleteTable':
+            return SheetEdit.deleteTable(text(argument, name));
         case 'deleteSheet':
             return SheetEdit.deleteSheet();
         case 'moveSheet':

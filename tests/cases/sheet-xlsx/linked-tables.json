@@ -375,7 +375,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §6 (X1): opened again by ExSheet, a Formula that reads the Excel Table is refused by name, until ExSheet reads Excel Tables",
+      "name": "ADR-0833 (SH-150): opened again by ExSheet, each Linked Table is a Sheet Table on the worksheet of its name, and the Formulas that read it read its cells",
       "sheets": [
         "Trades",
         "Summary"
@@ -485,20 +485,197 @@
         {
           "open": "saved",
           "expect": {
-            "refused": {
-              "reason": "excelTable",
-              "sheet": "Trades",
-              "cell": "A1",
-              "held": "=SUM(Positions[PV])",
-              "message": "Sheet 'Trades', cell A1 (=SUM(Positions[PV])): The Formula reads an Excel Table, which ExSheet does not read.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "formula": "=SUM(Positions[PV])"
+                    },
+                    {
+                      "at": "A2",
+                      "formula": "=XLOOKUP(\"APAC\",Positions[Desk],Positions[PV])"
+                    },
+                    {
+                      "at": "A3",
+                      "formula": "=SUM(Positions[Total'#])"
+                    },
+                    {
+                      "at": "A4",
+                      "formula": "=Rates[Rate]*2"
+                    }
+                  ]
+                },
+                {
+                  "name": "Summary",
+                  "cells": [
+                    {
+                      "at": "B2",
+                      "formula": "=COUNTA(Positions[Desk])&\" desks\""
+                    }
+                  ]
+                },
+                {
+                  "name": "Positions",
+                  "autoFilter": {
+                    "range": "A1:D4"
+                  },
+                  "tables": [
+                    {
+                      "name": "Positions",
+                      "range": "A1:D4",
+                      "columns": [
+                        "Desk",
+                        "PV",
+                        "Live",
+                        "Total#"
+                      ],
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
+                  "columnWidths": [
+                    {
+                      "at": "B:B",
+                      "width": 11,
+                      "kind": "setByUser"
+                    },
+                    {
+                      "at": "D:D",
+                      "width": 9,
+                      "kind": "setByUser"
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Desk"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "PV"
+                    },
+                    {
+                      "at": "C1",
+                      "text": "Live"
+                    },
+                    {
+                      "at": "D1",
+                      "text": "Total#"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "EMEA"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 1000000.25
+                    },
+                    {
+                      "at": "C2",
+                      "boolean": true
+                    },
+                    {
+                      "at": "D2",
+                      "number": 1
+                    },
+                    {
+                      "at": "A3",
+                      "text": "APAC"
+                    },
+                    {
+                      "at": "B3",
+                      "number": -250
+                    },
+                    {
+                      "at": "D3",
+                      "error": "#N/A"
+                    },
+                    {
+                      "at": "A4",
+                      "text": "0042"
+                    },
+                    {
+                      "at": "C4",
+                      "boolean": false
+                    },
+                    {
+                      "at": "D4",
+                      "number": 2
+                    }
+                  ]
+                },
+                {
+                  "name": "Rates",
+                  "autoFilter": {
+                    "range": "A1:B2"
+                  },
+                  "tables": [
+                    {
+                      "name": "Rates",
+                      "range": "A1:B2",
+                      "columns": [
+                        "Ccy",
+                        "Rate"
+                      ],
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "text": "Ccy"
+                    },
+                    {
+                      "at": "B1",
+                      "text": "Rate"
+                    },
+                    {
+                      "at": "A2",
+                      "text": "EUR"
+                    },
+                    {
+                      "at": "B2",
+                      "number": 1.08
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "tableStyles",
+                  "sheet": "Positions",
+                  "detail": null,
+                  "description": "The Excel Tables of 'Positions' have a style (header colours, banded rows), which is kept and not drawn."
+                },
+                {
+                  "kind": "tableStyles",
+                  "sheet": "Rates",
+                  "detail": null,
+                  "description": "The Excel Tables of 'Rates' have a style (header colours, banded rows), which is kept and not drawn."
+                }
+              ],
+              "unsupportedFunctions": []
             }
           }
         }
       ]
     },
     {
-      "name": "ADR-0330 §6 (X1): with no Formula reading it, the table's worksheet opens again as a Sheet of its cells, not as a Linked Table, and the report says so",
+      "name": "ADR-0833 (SH-150): with no Formula reading it, a Linked Table's worksheet opens again as a Sheet that holds the table, not as a Linked Table",
       "steps": [
         {
           "declareTable": {
@@ -568,6 +745,23 @@
                 },
                 {
                   "name": "Positions",
+                  "autoFilter": {
+                    "range": "A1:B3"
+                  },
+                  "tables": [
+                    {
+                      "name": "Positions",
+                      "range": "A1:B3",
+                      "columns": [
+                        "Desk",
+                        "PV"
+                      ],
+                      "style": {
+                        "name": "TableStyleMedium2",
+                        "rowStripes": true
+                      }
+                    }
+                  ],
                   "cells": [
                     {
                       "at": "A1",
@@ -597,10 +791,10 @@
               "isEmpty": false,
               "notCarried": [
                 {
-                  "kind": "excelTable",
+                  "kind": "tableStyles",
                   "sheet": "Positions",
                   "detail": null,
-                  "description": "'Positions' has Excel Tables; their cells are carried, the Tables are not."
+                  "description": "The Excel Tables of 'Positions' have a style (header colours, banded rows), which is kept and not drawn."
                 }
               ],
               "unsupportedFunctions": []

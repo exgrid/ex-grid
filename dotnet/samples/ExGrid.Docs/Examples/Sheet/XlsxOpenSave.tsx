@@ -80,7 +80,7 @@ export default function XlsxOpenSave(): ReactElement {
             </div>
             {report.length > 0 && (
                 <>
-                    <p>Not carried from the file, and lost if it is saved again:</p>
+                    <p>Not carried from the file, or not shown as the file has it:</p>
                     <ul>{report.map(line => <li key={line}>{line}</li>)}</ul>
                 </>
             )}

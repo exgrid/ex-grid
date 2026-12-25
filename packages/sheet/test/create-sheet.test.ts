@@ -7,12 +7,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CellAddress, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, DataValidation, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
+import { CellAddress, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, DataValidation, Entry, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
 import { createGrid, GridPresentationDefaults, type GridHandle } from '@ex-grid/core';
 import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions, type SheetsChange, type SheetSizeOptions } from '../src/create-sheet';
 import type { SheetToolbarContent, SheetToolbarItemSlotContext } from '../src/sheet-toolbar-slot';
 import type { SheetFormatCellsSlotContext, SheetTabSlotContext } from '../src/sheet-chrome-slots';
 import { PointingScope } from '../src/pointing-scope';
+import { sheetMoveReference, sheetReferences } from '../src/sheet-formula-aids';
 import type { PointingRefusal } from '../src/pointing-refusal';
 import { stylesheetStamp } from '../src/shipped-stylesheet';
 
@@ -607,6 +608,54 @@ describe('The Formula Bar and the Name Box (ADR-0051)', () => {
         enter(element, 'Both');
         await vi.waitFor(() => { expect(noticeOf(element)).toBe("The name 'Both' was not defined: select one range for it to stand for."); });
         expect(sheet.workbook.names.map(n => n.name)).toEqual(['Fee', 'TaxRate']);
+    });
+
+    it('ADR-0833 (SH-153): a table\'s name typed into the Name Box selects its data, on another Sheet too, and shows while exactly that is selected', async () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['Report', 'Data']);
+        workbook.do('Data', SheetEdit.setEntries(Object.entries({ A1: 'Item', B1: 'Cost', A2: 'Tea', B2: '4', A3: 'Milk', B3: '6', A4: 'Total' })
+            .map(([at, typed]) => [CellAddress.parse(at), Entry.parse(typed, Culture.of('en-US'))])));
+        workbook.do('Data', SheetEdit.defineTable('Sales', CellRange.parse('A1:B4'), { hasTotals: true }));
+        const { element, sheet } = sheetOf({ document: workbook.toDocument() });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-row')).not.toBeNull(); });
+        enter(element, 'sales');
+        await vi.waitFor(() => { expect([sheet.workbook.shown.name, nameBox(element).value]).toEqual(['Data', 'Sales']); });
+        press(element, 1, 0);
+        await vi.waitFor(() => { expect(nameBox(element).value).toBe('A2'); });
+        expect(sheet.workbook.names).toEqual([]);
+    });
+
+    it('ADR-0833 (SH-153): typing a Formula inside a table offers its columns after [@, and outlines the cell of the row it is typed in', async () => {
+        const workbook = new Workbook(Culture.of('en-US'));
+        workbook.do('Sheet1', SheetEdit.setEntries(Object.entries({ A1: 'Item', B1: 'Cost', C1: 'Net', A2: 'Tea', B2: '4', A3: 'Milk', B3: '6' })
+            .map(([at, typed]) => [CellAddress.parse(at), Entry.parse(typed, Culture.of('en-US'))])));
+        workbook.do('Sheet1', SheetEdit.defineTable('Sales', CellRange.parse('A1:C3')));
+        const { element, sheet } = sheetOf({ document: workbook.toDocument() });
+        await vi.waitFor(() => { expect(textAt(element, 2, 1)).toBe('6'); });
+        press(element, 2, 2);
+        key('F2');
+        const field = element.querySelector<HTMLInputElement>('input.ex-editor');
+        if (field === null) throw new Error('No editor is open.');
+        const typed = (text: string): void => {
+            field.value = text;
+            field.setSelectionRange(text.length, text.length);
+            field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        };
+        typed('=[@c');
+        await vi.waitFor(() => { expect([...element.querySelectorAll('.ex-completion-item')].map(item => item.textContent)).toEqual(['Cost']); });
+        typed('=[@Cost]');
+        await vi.waitFor(() => { expect(element.querySelectorAll('.ex-reference-outline')).toHaveLength(1); });
+        expect(sheetReferences(sheet.workbook.shown, '=[@Cost]+Sales[Cost]', undefined, undefined, CellAddress.parse('C3')).map(r => r.range))
+            .toMatchObject([{ topRow: 2, leftColumn: 1, rowCount: 1, columnCount: 1 }, { topRow: 1, leftColumn: 1, rowCount: 2, columnCount: 1 }]);
+        key('Enter');
+        await vi.waitFor(() => { expect(sheet.workbook.shown.getEntry(CellAddress.parse('C3'))?.formula).toBe('=Sales[@Cost]'); });
+    });
+
+    it('ADR-0833 (SH-153): an outline of a table\'s cells dragged elsewhere writes the cells it is dragged to, on another Sheet with its name', () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['Report', 'Data']);
+        const [report, data] = workbook.sheets;
+        if (report === undefined || data === undefined) throw new Error('The Workbook has no two Sheets.');
+        expect(sheetMoveReference(data, 'Sales[Cost]', CellRange.parse('C2:C3'))).toBe('C2:C3');
+        expect(sheetMoveReference(data, 'Sales[Cost]', CellRange.parse('C2:C3'), report)).toBe('Data!C2:C3');
     });
 
     it('ADR-0125: a cell an array spills into shows its Anchor\'s Formula in the bar, dimmed and read only', async () => {

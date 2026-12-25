@@ -33,7 +33,7 @@ import { planSheetReplace, planWorkbookReplace, positionsOf, sheetCellMatches, s
 import { sheetFindPanelSlot, type SheetFindWithin } from './sheet-find-panel';
 import { SheetSource } from './sheet-source';
 import { SheetPlaces } from './sheet-places';
-import { absoluteText, nameOfRange, readNameBoxPlace, type NameBoxPlace } from './name-box-text';
+import { absoluteText, nameOfRange, readNameBoxPlace, tableData, type NameBoxPlace } from './name-box-text';
 import { SheetEdges } from './sheet-edges';
 import { SheetWords, type SheetAnnotationRefusal, type SheetLabel, type SheetRulePreset, type SheetRulesChoice, type SheetRuleType, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
 import { currentRegion, guessesHeader, sortTargetOf } from './sheet-sort';
@@ -1697,6 +1697,7 @@ class SheetView {
         if (refusal.reason === 'sheetProtected') return this.#words.sheetProtected(sheet.name);
         if (refusal.reason === 'sortRangeEmpty') return this.#words.sortNothing;
         if (refusal.reason === 'sortCutsArray') return this.#words.sortCutsArray;
+        if (refusal.reason === 'tableKeepsRows') return this.#words.tableKeepsRows;
         return this.#words.refused(refusal);
     }
 
@@ -2591,6 +2592,9 @@ class SheetView {
         const shown = this.#source.sheet;
         const at = this.#workbook.rangeOfName(name, shown.name);
         if (at !== undefined) return { sheet: at.sheet.name, range: at.range };
+        // A Sheet Table's name goes to its data, as Excel's does (ADR-0833).
+        const found = this.#workbook.findTable(name);
+        if (found !== undefined) return { sheet: found.sheet.name, range: tableData(found.table) };
         if (whyNotADefinedName(name) !== undefined) return undefined;
         if (this.#workbook.findName(name, undefined, shown) !== undefined) {
             this.#tell(this.#words.nameOfNoPlace(name));
@@ -2776,20 +2780,30 @@ class SheetView {
     #referencesIn = this.#referencesOnSheetShown();
 
     #referencesOnSheetShown(): (text: string) => readonly GridEditorReference[] {
-        return text => sheetReferences(this.#source.sheet, text, this.#editHome, this.#source.places);
+        return text => sheetReferences(this.#source.sheet, text, this.#editHome, this.#source.places, this.#editAt());
     }
 
     // The Reference Point writes: bare on the Sheet the Formula is typed on, named with its Sheet on another (ADR-0331 §5).
     readonly #referenceText = (range: SelectionRange): string => sheetReferenceTextOn(this.#rangeOf(range), this.#source.sheet, this.#editHome);
 
     // A dragged Reference rewritten to name other cells of the Sheet shown, written as it was (ADR-0480).
-    readonly #moveReference = (reference: string, range: SelectionRange): string => sheetMoveReference(this.#source.sheet, reference, this.#rangeOf(range));
+    readonly #moveReference = (reference: string, range: SelectionRange): string => sheetMoveReference(this.#source.sheet, reference, this.#rangeOf(range), this.#editHome);
 
     // The Sheet the open edit was opened on, once another Sheet has been shown while it is typed (ADR-0331 §5): its
     // Formula is committed there, and the edit's end shows it again.
     #editHome: Sheet | undefined;
+    // The cell of that Sheet the edit was opened on.
+    #editHomeAt: CellAddress | undefined;
+
+    // The cell the open edit is typed in, on the Sheet it is typed on: the Focus, which stays there while the edit points.
+    #editAt(): CellAddress | undefined {
+        if (this.#editHome !== undefined) return this.#editHomeAt;
+        const focus = this.#grid?.readView().selection.focus;
+        return focus === undefined ? undefined : this.#source.places.address(focus);
+    }
+
     // The Linked Tables offered are the Workbook's, whichever of its Sheets is shown while the Formula is typed.
-    readonly #completeEditorText = (text: string, caret: number): EditorCompletion | undefined => sheetCompletion(this.#source.sheet, text, caret);
+    readonly #completeEditorText = (text: string, caret: number): EditorCompletion | undefined => sheetCompletion(this.#editHome ?? this.#source.sheet, text, caret, this.#editAt());
 
     // The colours the grid gave the keys of the Formula being edited, as the Linked Table columns they name
     // (ADR-0057): told to the Consumer when they differ from what it was last told.
@@ -4555,7 +4569,10 @@ class SheetView {
         const text = this.#grid?.readEditText();
         if (text === undefined && !this.#editing) return false;
         if (pointing && text?.startsWith('=') === true) {
-            this.#editHome ??= this.#source.sheet;
+            if (this.#editHome === undefined) {
+                this.#editHomeAt = this.#editAt();
+                this.#editHome = this.#source.sheet;
+            }
             return false;
         }
         this.#tell(this.#words.sheetSwitchWhileEditing);

@@ -1427,12 +1427,6 @@
                   "description": "'Trades' has pictures, charts, shapes or controls, which are not carried."
                 },
                 {
-                  "kind": "excelTable",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has Excel Tables; their cells are carried, the Tables are not."
-                },
-                {
                   "kind": "dataValidation",
                   "sheet": "Trades",
                   "detail": "imeMode",

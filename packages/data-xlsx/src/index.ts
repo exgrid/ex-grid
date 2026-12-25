@@ -20,7 +20,7 @@ export {
     autoFilterReference, elementMaxChildren, elementMaxDepth, elementMaxText, isValidTableName, referenceOf, tableReference,
     type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxCell, type XlsxCustomFilter, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxCellInput, type XlsxCellType, type XlsxColumn, type XlsxColumnInput, type XlsxDefinedName, type XlsxElement,
     type XlsxFormula, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowRun, type XlsxSheetInfo, type XlsxSheetKind,
-    type XlsxSheetVisibility, type XlsxTable,
+    type XlsxSheetVisibility, type XlsxTable, type XlsxTableFormula, type XlsxTableRead, type XlsxTableStyle, type XlsxTableTotal, type XlsxTotalFunction,
 } from './model';
 export {
     automaticColor, defaultAlignment, defaultStyles, firstCustomNumberFormat, gray125Fill, indexedColor, noBorder, noBorderEdge, noFill,

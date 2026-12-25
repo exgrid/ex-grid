@@ -19,12 +19,22 @@ internal sealed record NameOf<TSheet>(string Name, TSheet? Scope, Entry RefersTo
 /// <param name="Name">The name.</param>
 /// <param name="SheetName">The Sheet's name written before it, unquoted.</param>
 /// <param name="Position">Where it stands in the Formula's text.</param>
-internal readonly record struct NameRead(string Name, string? SheetName, int Position);
+/// <param name="IsCalled">Whether it is called, as no table is.</param>
+internal readonly record struct NameRead(string Name, string? SheetName, int Position, bool IsCalled);
 
 /// <summary>What a Formula is read in beside its text: the Defined Names it can read (ADR-0832).</summary>
 /// <param name="FirstPlace">How many draws are counted before the Formula's first (ADR-0180).</param>
-/// <param name="Resolve">What a name no <c>LET</c> binds stands for, given the Sheet's name before it; <see langword="null"/> for none.</param>
-internal sealed record FormulaNames(int FirstPlace, Func<string, string?, LetBinding?> Resolve);
+/// <param name="Resolve">What a name no <c>LET</c> binds stands for, given the Sheet's name before it and whether it is called; <see langword="null"/> for none.</param>
+/// <param name="Table">What stands in a structured reference's place, where it reads a Sheet Table (ADR-0833); <see langword="null"/> where it reads none.</param>
+internal sealed record FormulaNames(int FirstPlace, Func<string, string?, bool, LetBinding?> Resolve, Func<StructuredReference, Node?> Table);
+
+/// <summary>Where a Formula that is bound stands, and how it finds what it reads.</summary>
+/// <param name="Sheet">The Sheet it is on.</param>
+/// <param name="Row">Its row, 0-based, which <c>[@Revenue]</c> reads.</param>
+/// <param name="Find">Finds a Defined Name: the name, its Sheet qualifier, and the Sheet it is read from.</param>
+/// <param name="Table">The Sheet Table named so, or, for no name, the one the Formula stands in (ADR-0833).</param>
+/// <param name="IsRule">Whether it is a rule's Formula, which reads a table only through a name that stands for its cells (ADR-0770, ADR-0773).</param>
+internal sealed record NamesAt(Sheet Sheet, int Row, Func<string, string?, Sheet?, NameOf<Sheet>?> Find, Func<string, HeldTable?> Table, bool IsRule = false);
 
 /// <summary>
 /// The Workbook's Defined Names (CONTEXT.md, ADR-0832): what a name can be, and a Formula read with the names it
@@ -81,6 +91,11 @@ internal static partial class DefinedNames
                 return $"'{name}' stands for {Written(reference)}, a relative Reference, which would name other cells in each cell that reads it: write it with $.";
             }
         }
+        foreach (var node in refersTo.Parsed.StructuredReferences)
+        {
+            if (node.Structured.Table.Length == 0) return $"'{name}' stands for {node.Structured.Write()}, which does not name its table.";
+            if (node.Structured.Rows == TableRows.ThisRow) return $"'{name}' stands for {node.Structured.Write()}, the row of the cell that reads it, which would be another in each cell.";
+        }
         return null;
 
         static string Written(Reference reference)
@@ -126,7 +141,7 @@ internal static partial class DefinedNames
         switch (node)
         {
             case NameNode { Binding: null } name:
-                found.Add(new NameRead(name.Name, name.SheetName, name.Position));
+                found.Add(new NameRead(name.Name, name.SheetName, name.Position, IsCalled: false));
                 break;
             case IntersectionNode intersection:
                 Walk(intersection.Left, found);
@@ -153,7 +168,7 @@ internal static partial class DefinedNames
                 foreach (var argument in invoke.Arguments) Walk(argument, found);
                 break;
             case FunctionNode call:
-                if (call.Position is { } position) found.Add(new NameRead(call.Name, null, position));
+                if (call.Position is { } position) found.Add(new NameRead(call.Name, null, position, IsCalled: true));
                 foreach (var argument in call.Arguments) Walk(argument, found);
                 break;
             case LetNode let:
@@ -165,22 +180,45 @@ internal static partial class DefinedNames
 
     /// <summary>
     /// <paramref name="formula"/> read with every Defined Name it reads bound to what the name stands for, as a
-    /// <c>LET</c> binds one: computed when first read, and at most once. <see langword="null"/> where it reads none
-    /// that is defined. The bindings stand around the Formula, so its References, Linked Tables and calls are its own
+    /// <c>LET</c> binds one: computed when first read, and at most once; and with the cells each structured reference and
+    /// each bare name of a Sheet Table reads in its place (ADR-0833). <see langword="null"/> where it reads none that is defined. The bindings stand around the Formula, so its References, Linked Tables and calls are its own
     /// and its names', and it is recalculated for either.
     /// </summary>
     /// <exception cref="FormulaSyntaxException">The names nest deeper than the engine computes.</exception>
-    public static LetNode? Bind(string formula, Sheet sheet, Func<string, string?, Sheet?, NameOf<Sheet>?> find)
+    public static Node? Bind(string formula, NamesAt at)
     {
-        var bindings = new Dictionary<NameOf<Sheet>, LetBinding>(ReferenceEqualityComparer.Instance);
+        var bindings = new Dictionary<object, LetBinding>(ReferenceEqualityComparer.Instance);
+        var readsTable = false;
         var inOrder = new List<LetBinding>();
         var places = Parser.CountDraws(formula);
         var depth = 0;
-        var node = Parse(formula, sheet, 0);
-        return inOrder.Count == 0 ? null : new LetNode(inOrder, node, definesNames: true);
+        var node = Parse(formula, at.Sheet, 0);
+        if (inOrder.Count == 0) return readsTable ? node : null;
+        return new LetNode(inOrder, node, definesNames: true);
 
         Node Parse(string text, Sheet? from, int firstPlace) => Parser.Parse(text,
-            new FormulaNames(firstPlace, (name, qualifier) => find(name, qualifier, from) is { } held ? BindingOf(held) : null));
+            new FormulaNames(firstPlace,
+                (name, qualifier, called) => at.Find(name, qualifier, from) is { } held ? BindingOf(held)
+                    : qualifier is null && !called && !(at.IsRule && depth == 0) && at.Table(name) is { } table ? TableBinding(table, from) : null,
+                reference => TableNode(reference, from)));
+
+        Node? TableNode(StructuredReference reference, Sheet? from)
+        {
+            var table = at.Table(reference.Table);
+            // A Formula in no table that names none has nothing to read; Excel refuses one as it is typed.
+            if (table is null && reference.Table.Length > 0) return null;
+            readsTable = true;
+            return table is null ? ErrorNode.Refusal : SheetTables.NodeOf(table, reference, from, at.Row);
+        }
+
+        LetBinding TableBinding(HeldTable table, Sheet? from)
+        {
+            if (bindings.TryGetValue(table, out var known)) return known;
+            var binding = new LetBinding(table.Name) { Value = SheetTables.NodeOf(table, new StructuredReference(table.Name, null, null, null), from, null) };
+            bindings[table] = binding;
+            inOrder.Add(binding);
+            return binding;
+        }
 
         LetBinding BindingOf(NameOf<Sheet> held)
         {

@@ -232,7 +232,7 @@ internal static class RuleFormula
         var (written, node) = Parsed(formula);
         foreach (var column in node.StructuredReferences)
         {
-            throw new ArgumentException($"{rule}'s Formula cannot read the Linked Table '{column.Table}'; it can read a cell that does ({adr}).", nameof(formula));
+            throw new ArgumentException($"{rule}'s Formula cannot read a table by name, as {column.Structured.Write()} does; it can read the cells, or a Defined Name for them ({adr}).", nameof(formula));
         }
         return written;
     }

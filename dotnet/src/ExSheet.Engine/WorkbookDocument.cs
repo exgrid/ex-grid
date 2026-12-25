@@ -71,6 +71,7 @@ public sealed class WorkbookDocument
             ?? throw new ArgumentException($"The Sheet shown, '{shown}', is not one of the Sheets.", nameof(shown));
         // A Workbook shows one Sheet, never a hidden one (ADR-0735).
         if (shownSheet.IsHidden) throw new ArgumentException($"The Sheet shown, '{shownSheet.Name}', is hidden; a Workbook shows a Sheet that is not.", nameof(shown));
+        SheetDocument.CheckTables(list.Select(s => s.Tables), [], [], message => new ArgumentException(message, nameof(sheets)));
         Culture = culture.Name;
         Shown = shownSheet.Name;
         LinkedTables = [];
@@ -102,6 +103,7 @@ public sealed class WorkbookDocument
         {
             ArgumentNullException.ThrowIfNull(value);
             SheetDocument.CheckNames(value, [.. Sheets.Select(s => s.Name)], LinkedTables, message => new ArgumentException(message, nameof(value)));
+            SheetDocument.CheckTables(Sheets.Select(s => s.Tables), value, LinkedTables, message => new ArgumentException(message, nameof(value)));
             field = value;
         }
     } = [];
@@ -238,6 +240,7 @@ public sealed class WorkbookDocument
                 ?? throw new SheetDocumentException($"The Sheet shown, '{shown}', is not a Sheet of the Workbook Document.");
             if (shownSheet.IsHidden) throw new SheetDocumentException($"The Sheet shown, '{shownSheet.Name}', is hidden; a Workbook shows a Sheet that is not.");
             SheetDocument.CheckNames(names, [.. sheets.Select(s => s.Name)], tables, message => new SheetDocumentException(message));
+            SheetDocument.CheckTables(sheets.Select(s => s.Tables), names, tables, message => new SheetDocumentException(message));
             return new WorkbookDocument(culture, shownSheet.Name, tables, sheets, names);
         }
     }

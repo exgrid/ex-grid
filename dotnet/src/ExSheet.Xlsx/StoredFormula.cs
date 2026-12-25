@@ -11,9 +11,6 @@ internal enum StoredFormulaProblem
     /// <summary>A Reference into another workbook: <c>[1]Sheet1!A1</c>, <c>'[1]Sheet 1'!A1</c>, <c>[1]!Rate</c>.</summary>
     OtherWorkbook,
 
-    /// <summary>A structured reference into an Excel Table: <c>Table1[Amount]</c>, <c>Table1[[#This Row],[Amount]]</c>.</summary>
-    ExcelTable,
-
     /// <summary>Excel's implicit intersection operator, <c>@</c>, stored as <c>_xlfn.SINGLE</c>.</summary>
     ImplicitIntersection,
 
@@ -27,8 +24,8 @@ internal enum StoredFormulaProblem
 /// one, <c>_xlpm.</c> before a name a <c>LET</c> binds or a <c>LAMBDA</c> takes, and <c>_xleta.</c> before a function named
 /// where a <c>LAMBDA</c> is asked for (ADR-0845) — a parameter a call may leave out, <c>_xlop.y</c>, written <c>[y]</c>, and <c>_xlfn.ANCHORARRAY(A1)</c> written as the Spill Range
 /// reference <c>A1#</c> it stands for (ADR-0125). What the engine cannot reach is refused here, by name, before it would
-/// read as a plausible <c>#REF!</c> or <c>#NAME?</c>: another workbook, an Excel Table, and the implicit intersection
-/// operator. Text in quotes, and a Sheet's name in quotes, are never touched.
+/// read as a plausible <c>#REF!</c> or <c>#NAME?</c>: another workbook, and the implicit intersection operator. Text in quotes, a
+/// Sheet's name in quotes, and a structured reference's brackets (ADR-0833) are never touched.
 /// </summary>
 internal static partial class StoredFormula
 {
@@ -55,9 +52,9 @@ internal static partial class StoredFormula
         while (i < stored.Length)
         {
             var c = stored[i];
-            if (c is '"' or '\'')
+            if (c is '"' or '\'' or '[')
             {
-                var end = SkipQuoted(stored, i);
+                var end = c == '[' ? SkipBrackets(stored, i) : SkipQuoted(stored, i);
                 text.Append(stored, i, end - i);
                 i = end;
                 continue;
@@ -102,8 +99,10 @@ internal static partial class StoredFormula
             if (c == '[')
             {
                 var before = i > 0 ? stored[i - 1] : '\0';
-                if (IsNameChar(before)) return StoredFormulaProblem.ExcelTable;
-                return WorkbookIndex().IsMatch(stored.AsSpan(i)) ? StoredFormulaProblem.OtherWorkbook : StoredFormulaProblem.ExcelTable;
+                // [1]Sheet1!A1 and [1]!Rate read another workbook; any other bracket is a structured reference's (ADR-0833).
+                if (!IsNameChar(before) && WorkbookIndex().IsMatch(stored.AsSpan(i))) return StoredFormulaProblem.OtherWorkbook;
+                i = SkipBrackets(stored, i) - 1;
+                continue;
             }
             if (c == '@') return StoredFormulaProblem.ImplicitIntersection;
             if (c == '_' && (i == 0 || !IsNameChar(stored[i - 1])) && SinglePattern().IsMatch(stored.AsSpan(i))) return StoredFormulaProblem.ImplicitIntersection;
@@ -124,9 +123,9 @@ internal static partial class StoredFormula
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
-            if (c is '"' or '\'')
+            if (c is '"' or '\'' or '[')
             {
-                i = SkipQuoted(text, i) - 1;
+                i = (c == '[' ? SkipBrackets(text, i) : SkipQuoted(text, i)) - 1;
                 continue;
             }
             if (c is not ('A' or 'a') || (i > 0 && IsNameChar(text[i - 1])) || string.Compare(text, i, Name, 0, Name.Length, StringComparison.OrdinalIgnoreCase) != 0) continue;
@@ -152,6 +151,19 @@ internal static partial class StoredFormula
         return written.ToString();
     }
 
+    /// <summary>Where the brackets that open at <paramref name="start"/> end: past the <c>]</c> that closes them, <c>'</c> taking the next character as it is.</summary>
+    private static int SkipBrackets(string text, int start)
+    {
+        var depth = 0;
+        for (var i = start; i < text.Length; i++)
+        {
+            if (text[i] == '\'') i++;
+            else if (text[i] == '[') depth++;
+            else if (text[i] == ']' && --depth == 0) return i + 1;
+        }
+        return text.Length;
+    }
+
     /// <summary>Where the quoted run that starts at <paramref name="start"/> ends: past its closing quote, a doubled quote read as one.</summary>
     private static int SkipQuoted(string text, int start)
     {
@@ -175,7 +187,7 @@ internal static partial class StoredFormula
 
     private static bool IsNameChar(char c) => char.IsLetterOrDigit(c) || c is '_' or '.' or '\\' or '?';
 
-    [GeneratedRegex(@"\G\[[0-9]+\]")]
+    [GeneratedRegex(@"\G\[[0-9]+\](?:!|[^!(),\[\]""']+!)")]
     private static partial Regex WorkbookIndex();
 
     [GeneratedRegex(@"\G_xlfn\.SINGLE\(", RegexOptions.IgnoreCase)]

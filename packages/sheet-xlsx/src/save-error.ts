@@ -20,6 +20,12 @@ export type XlsxSaveRefusal =
      */
     | 'linkedTable'
     /**
+     * A Sheet Table cannot be written as an Excel Table (ADR-0833): Excel gives no Table its name, a column of it has a name
+     * longer than 255 characters, or the Sheet's AutoFilter covers cells of it and is not over its header and its data, which
+     * Excel's own cannot be. The refusal names the Sheet and the table.
+     */
+    | 'sheetTable'
+    /**
      * A cell shows `#CIRC!`: it is part of a circular reference, or depends on one. A file holds only Excel's Error Values, and
      * Excel shows 0 there, which ExSheet refuses to show (ADR-0047); no Value the file can hold is the one the user saw.
      */

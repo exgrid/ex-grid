@@ -993,6 +993,12 @@ internal sealed class Run(CultureInfo culture)
                 return SheetEdit.DefineName((string)argument["name"]!, (string)argument["refersTo"]!, (bool?)argument["ofSheet"] ?? false);
             case "deleteName":
                 return SheetEdit.DeleteName((string)argument["name"]!, (bool?)argument["ofSheet"] ?? false);
+            case "defineTable":
+                return SheetEdit.DefineTable((string)argument["name"]!, CellRange.Parse((string)argument["range"]!), (bool?)argument["hasHeaders"] ?? true, (bool?)argument["hasTotals"] ?? false);
+            case "renameTable":
+                return SheetEdit.RenameTable((string)argument["name"]!, (string)argument["newName"]!);
+            case "deleteTable":
+                return SheetEdit.DeleteTable((string)argument!);
             case "insertRows":
                 return SheetEdit.InsertRows(Int(argument, 0), Int(argument, 1));
             case "deleteRows":
@@ -1168,6 +1174,36 @@ internal sealed class Run(CultureInfo culture)
         Workbook.ToDocument().ToJson() + "\n" + string.Join("\n", Workbook.Sheets.SelectMany(s =>
             s.EntryAddresses.Select(a => $"{s.Name}!{a}={s.GetValue(a)}")));
 
+    /// <summary>Per text being typed, its caret marked |, the Sheet's completion there: what it replaces and each candidate.</summary>
+    private static JsonObject CompletionsOf(Sheet sheet, JsonObject texts, CellAddress? at) => new([.. texts.Select(p =>
+    {
+        var caret = p.Key.IndexOf('|', StringComparison.Ordinal);
+        if (caret < 0 || p.Key.IndexOf('|', caret + 1) >= 0)
+            throw new InvalidDataException($"'{p.Key}' marks no caret: one | is the caret.");
+        var completion = sheet.Complete(p.Key.Remove(caret, 1), caret, at);
+        return KeyValuePair.Create(p.Key, (JsonNode?)(completion is null ? null : new JsonObject
+        {
+            ["start"] = completion.Start,
+            ["length"] = completion.Length,
+            ["candidates"] = new JsonArray([.. completion.Candidates.Select(c => (JsonNode)new JsonObject
+            {
+                ["name"] = c.Name,
+                ["kind"] = SheetCases.Camel(c.Kind),
+                ["insertText"] = c.InsertText,
+                ["description"] = c.Description,
+            })]),
+        }));
+    })]);
+
+    /// <summary>Per text being edited, the References the Sheet answers in it: each span, and its cells or its Linked Table's column.</summary>
+    private static JsonObject ReferencesOf(Sheet sheet, JsonObject texts, CellAddress? at) => new([.. texts.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)new JsonArray([.. sheet.References(p.Key, at).Select(r => (JsonNode)new JsonObject
+    {
+        ["start"] = r.Start,
+        ["length"] = r.Length,
+        ["cells"] = r.Cells?.ToString(),
+        ["linkedColumn"] = r.LinkedColumn is { } column ? new JsonObject { ["table"] = column.Table, ["column"] = column.Column } : null,
+    })])))]);
+
     private void Read(string where, string key, JsonNode? expected, Outcome outcome)
     {
         if (key is "formulas" or "entryTexts")
@@ -1266,36 +1302,34 @@ internal sealed class Run(CultureInfo culture)
                 actual = PerCell(expected, a => sheet.SpilledFrom(a)?.ToString());
                 break;
             case "completions":
-                // Per text being typed, its caret marked |, the Sheet's completion there: what it replaces and each candidate.
-                actual = new JsonObject([.. expected!.AsObject().Select(p =>
-                {
-                    var caret = p.Key.IndexOf('|', StringComparison.Ordinal);
-                    if (caret < 0 || p.Key.IndexOf('|', caret + 1) >= 0)
-                        throw new InvalidDataException($"'{p.Key}' marks no caret: one | is the caret.");
-                    var completion = sheet.Complete(p.Key.Remove(caret, 1), caret);
-                    return KeyValuePair.Create(p.Key, (JsonNode?)(completion is null ? null : new JsonObject
-                    {
-                        ["start"] = completion.Start,
-                        ["length"] = completion.Length,
-                        ["candidates"] = new JsonArray([.. completion.Candidates.Select(c => (JsonNode)new JsonObject
-                        {
-                            ["name"] = c.Name,
-                            ["kind"] = SheetCases.Camel(c.Kind),
-                            ["insertText"] = c.InsertText,
-                            ["description"] = c.Description,
-                        })]),
-                    }));
-                })]);
+                actual = CompletionsOf(sheet, expected!.AsObject(), null);
+                break;
+            case "completionsAt":
+                // As completions, per cell the Formula is typed in, whose table it may read with no name (ADR-0833).
+                actual = PerCell(expected, a => CompletionsOf(sheet, expected![a.ToString()]!.AsObject(), a));
                 break;
             case "references":
-                // Per text being edited, the References the Sheet answers in it: each span, and its cells or its Linked Table's column.
-                actual = new JsonObject([.. expected!.AsObject().Select(p => KeyValuePair.Create(p.Key, (JsonNode?)new JsonArray([.. sheet.References(p.Key).Select(r => (JsonNode)new JsonObject
+                actual = ReferencesOf(sheet, expected!.AsObject(), null);
+                break;
+            case "referencesAt":
+                actual = PerCell(expected, a => ReferencesOf(sheet, expected![a.ToString()]!.AsObject(), a));
+                break;
+            case "tables":
+                // The Sheet Tables, Sheet by Sheet (ADR-0833); "headers" and "totals" where they are not what most tables have.
+                actual = new JsonArray([.. Workbook.Sheets.SelectMany(s => s.Tables.Select(t =>
                 {
-                    ["start"] = r.Start,
-                    ["length"] = r.Length,
-                    ["cells"] = r.Cells?.ToString(),
-                    ["linkedColumn"] = r.LinkedColumn is { } column ? new JsonObject { ["table"] = column.Table, ["column"] = column.Column } : null,
-                })])))]);
+                    var table = new JsonObject
+                    {
+                        ["sheet"] = s.Name,
+                        ["name"] = t.Name,
+                        ["range"] = t.Range.ToString(),
+                        ["columns"] = new JsonArray([.. t.Columns.Select(c => (JsonNode)c)]),
+                    };
+                    if (!t.HasHeaders) table["headers"] = false;
+                    if (t.HasTotals) table["totals"] = true;
+                    if (t.Style is { } style) table["style"] = style.Name;
+                    return (JsonNode)table;
+                }))]);
                 break;
             case "columnWidths":
             {
