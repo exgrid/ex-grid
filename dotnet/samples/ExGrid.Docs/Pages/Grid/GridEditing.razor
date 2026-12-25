@@ -64,6 +64,7 @@
             <li><code>EditVerdict.Accept</code> — apply it.</li>
             <li><code>EditVerdict.Reject(message)</code> — the editor stays open with the text, and nothing is raised. For text that cannot be read at all.</li>
             <li><code>EditVerdict.Flag(message)</code> — the edit goes through, and the cell is marked as an error. For a value that can be read but needs a second look.</li>
+            <li><code>EditVerdict.Discard</code> — the edit ends as <kbd>Escape</kbd> ends it: nothing is raised, and the grid says nothing. For an entry you asked your user about, who chose Cancel.</li>
         </ul>
         <p>
             A verdict judges the typed text before anything is raised. A rule that has to be checked against your
@@ -75,7 +76,8 @@
             <code>ValidatorFor</code> is what a column's <code>validate</code> is set to, and after you apply
             changes, <code>Evaluate</code> re-judges the rows so that a pasted value wears the same mark as a typed
             one. Bind its <code>State</code> and <code>Message</code> to the grid's <code>CellState</code> and
-            <code>CellMessageOf</code>; rest the pointer on a flagged cell to read why. The message is drawn in the
+            <code>CellMessageOf</code>; rest the pointer on a flagged cell, or the Focus, to read why. The message makes way
+            for a menu, a dialog or a Cell Button's popover opened over it, and is back when that closes. The message is drawn in the
             error colour because the cell is in <code>Error</code>; a message on a cell in any other state is drawn
             as a plain description (see <a href="exgrid/appearance#visual-tokens">Cell States</a>).
         </p>

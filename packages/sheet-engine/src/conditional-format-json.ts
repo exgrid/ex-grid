@@ -2,14 +2,13 @@
 // version 16, and what an edit and a copied block carry between .NET and the browser, one form for all three.
 import { CellFill } from './cell-format';
 import { colourText, readColour, readSide, writeSide } from './cell-format-json';
-import { CellRange } from './cell-range';
 import {
     ConditionalFormat, ConditionalLook, conditionOperators, conditionPeriods, conditionTextOperators, type ColourScalePoint, type FormatCondition,
 } from './conditional-format';
 import { DataBar, dataBarAxes, dataBarDirections, type DataBarEnd } from './data-bar';
-import { FormulaSyntaxError } from './formula-syntax-error';
 import { IconSet, iconSetNames, type IconStep, type SetIcon } from './icon-set';
-import { jsonDouble, jsonInt32, jsonText, type JsonElement, type JsonWriter } from './json-element';
+import { jsonText, type JsonElement, type JsonWriter } from './json-element';
+import { made, Parts, readRanges } from './json-parts';
 import { unreachable } from './must';
 import { NumberFormat } from './number-format';
 import { SheetDocumentError } from './sheet-document-parts';
@@ -169,27 +168,13 @@ export function readConditionalFormats(array: JsonElement): ConditionalFormat[] 
 /** Reads one rule. @internal */
 export function readConditionalFormat(element: JsonElement): ConditionalFormat {
     const parts = new Parts(element, 'a Conditional Format');
-    const ranges = parts.items('ranges').map(range => {
-        const read = range.kind === 'string' ? CellRange.tryParse(range.value) : undefined;
-        if (read === undefined) throw new SheetDocumentError(`'${jsonText(range)}' is not a range a Conditional Format applies to.`);
-        return read;
-    });
+    const ranges = readRanges(parts, 'a Conditional Format');
     const condition = readCondition(new Parts(parts.required('when'), 'a Conditional Format\'s condition'));
     const lookGiven = parts.optional('look');
     const look = lookGiven === undefined ? undefined : readLook(new Parts(lookGiven, 'a Conditional Format\'s look'));
     const stopIfTrue = parts.flag('stop', false);
     parts.end();
     return made(() => ConditionalFormat.of(ranges, condition, { look, stopIfTrue }));
-}
-
-// What `make` makes of the document's parts; a rule that is not one is the document's fault, said as one.
-function made<T>(make: () => T): T {
-    try {
-        return make();
-    } catch (e) {
-        if (e instanceof RangeError || e instanceof FormulaSyntaxError || e instanceof TypeError) throw new SheetDocumentError(e.message, { cause: e });
-        throw e;
-    }
 }
 
 function readCondition(parts: Parts): FormatCondition {
@@ -317,85 +302,4 @@ function readFormat(element: JsonElement): NumberFormat {
     const reading = element.kind === 'string' ? NumberFormat.tryParse(element.value) : undefined;
     if (reading?.format === undefined) throw new SheetDocumentError(`'${jsonText(element)}' is not a number format this version reads.`);
     return reading.format;
-}
-
-/** The properties of one object, each read by name once: one left unread when the reading ends is not part of it. */
-class Parts {
-    readonly #what: string;
-    readonly #given = new Map<string, JsonElement>();
-    readonly #read = new Set<string>();
-
-    constructor(element: JsonElement, what: string) {
-        if (element.kind !== 'object') throw new SheetDocumentError(`'${jsonText(element)}' is not ${what}.`);
-        this.#what = what;
-        for (const [name, value] of element.properties) {
-            if (this.#given.has(name)) throw new SheetDocumentError(`'${name}' is written twice in ${what}.`);
-            this.#given.set(name, value);
-        }
-    }
-
-    optional(name: string): JsonElement | undefined {
-        this.#read.add(name);
-        return this.#given.get(name);
-    }
-
-    required(name: string): JsonElement {
-        const value = this.optional(name);
-        if (value === undefined) throw new SheetDocumentError(`'${name}' is missing from ${this.#what}.`);
-        return value;
-    }
-
-    text(name: string): string {
-        const value = this.required(name);
-        if (value.kind !== 'string') throw this.#not(name, value);
-        return value.value;
-    }
-
-    items(name: string): readonly JsonElement[] {
-        const value = this.required(name);
-        if (value.kind !== 'array') throw this.#not(name, value);
-        return value.items;
-    }
-
-    whole(name: string): number {
-        const value = this.required(name);
-        const number = jsonInt32(value);
-        if (number === undefined) throw this.#not(name, value);
-        return number;
-    }
-
-    number(name: string): number {
-        const value = this.required(name);
-        const number = jsonDouble(value);
-        if (number === undefined) throw this.#not(name, value);
-        return number;
-    }
-
-    flagIfGiven(name: string): boolean | undefined {
-        const value = this.optional(name);
-        if (value === undefined) return undefined;
-        if (value.kind !== 'true' && value.kind !== 'false') throw this.#not(name, value);
-        return value.kind === 'true';
-    }
-
-    flag(name: string, absent?: boolean): boolean {
-        const value = this.flagIfGiven(name) ?? absent;
-        if (value === undefined) throw new SheetDocumentError(`'${name}' is missing from ${this.#what}.`);
-        return value;
-    }
-
-    oneOf<T extends string>(name: string, all: readonly T[]): T {
-        const written = this.text(name);
-        const found = all.find(each => each === written);
-        if (found === undefined) throw new SheetDocumentError(`'${written}' is not the '${name}' of ${this.#what}.`);
-        return found;
-    }
-
-    end(): void {
-        for (const name of this.#given.keys()) if (!this.#read.has(name)) throw new SheetDocumentError(`'${name}' is not part of ${this.#what}.`);
-    }
-
-    #not(name: string, value: JsonElement): SheetDocumentError {
-        return new SheetDocumentError(`'${jsonText(value)}' is not the '${name}' of ${this.#what}.`);
-    }
 }

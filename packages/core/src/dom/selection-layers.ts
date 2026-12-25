@@ -8,7 +8,7 @@
 
 import type { ColumnGeometry } from '../columns/column-geometry';
 import {
-    box, copied as copiedStyle, focusStyle, handle as handleStyle, pinned as pinnedPart, reaches, gripResizes, referenceGrips, referenceSquareMarginPx, scrollable as scrollablePart,
+    box, buttonBesideCell, copied as copiedStyle, focusStyle, handle as handleStyle, pinned as pinnedPart, reaches, gripResizes, referenceGrips, referenceSquareMarginPx, scrollable as scrollablePart,
     selectionActions as selectionActionsStyle, selectionHandle as selectionHandleStyle, tint,
     tinted, whole, type OutlineCover, type ReadableEdge, type ReferenceGripKind,
 } from '../paint/selection-styles';
@@ -16,6 +16,7 @@ import type { ReferenceColour } from '../cells/reference-colouring';
 import type { OutlinedRange } from './reference-outlines';
 import type { FillHandleCorner } from '../selection/fill-rules';
 import type { SelectionHandleCorner } from '../selection/selection-handle';
+import type { GridCellButton } from './cell-paint';
 import type { CellPosition } from '../selection/cell';
 import { selectionRange, type SelectionRange } from '../selection/range';
 import type { Selection } from '../selection/selection';
@@ -31,6 +32,8 @@ export interface LayerPiece {
     readonly selectionHandle?: { readonly leftPx: number; readonly topPx: number } | undefined;
     /** The Selection's actions button (ADR-0700 section 14), which a tap on opens the Context Menu. */
     readonly selectionActions?: true | undefined;
+    /** The Cell Button beside the Focus (ADR-0774), as its cell declares it. */
+    readonly cellButton?: GridCellButton | undefined;
 }
 
 /** A grip as its layer drew it (ADR-0480): the outline's place among the open edit's outlines, its kind, and the
@@ -108,6 +111,15 @@ export interface FillPaint {
     } | undefined;
 }
 
+/** The Cell Button that stands beside the Focus (ADR-0774): as its cell declares it, its side, and where the readable area
+ * ends in each layer's coordinates. */
+export interface CellButtonPaint {
+    readonly declared: GridCellButton;
+    readonly sizePx: number;
+    readonly pinnedRightPx: number;
+    readonly scrollableRightPx: number;
+}
+
 const noFill: FillPaint = Object.freeze({ outline: undefined, handle: undefined });
 
 /** Point's outline (ADR-0051): the range pointed at, and its look. */
@@ -156,7 +168,7 @@ const outlineClass = ([, colour]: OutlinedRange): string => `ex-reference-outlin
 export function selectionLayers(
     selection: Selection, copied: readonly SelectionRange[], columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
     cover: OutlineCover, bands: Bands = noBands, fill: FillPaint = noFill,
-    outlines: OutlinePaint = noOutlines,
+    outlines: OutlinePaint = noOutlines, cellButton?: CellButtonPaint,
 ): SelectionLayers {
     // The Copied Range's dashes (ADR-0170) come after the Focus, so they lie over the Selection's outline
     // that a copy usually shares.
@@ -225,6 +237,12 @@ export function selectionLayers(
             scrollable: [...scrollableBands, ...dashes(false), ...outlinePieces(false, false)],
         };
     }
+    // Over everything else in its layer, the Selection Handle's box included, so that a press on it is its own.
+    const buttonPieces = (pinnedLayer: boolean): readonly LayerPiece[] => {
+        const style = cellButton === undefined ? undefined
+            : buttonBesideCell(focus, columns, rowHeightPx, painted, cellButton.sizePx, pinnedLayer, pinnedLayer ? cellButton.pinnedRightPx : cellButton.scrollableRightPx);
+        return style === undefined ? [] : [{ className: 'ex-cell-button ex-cell-button-at-focus', style, cellButton: cellButton?.declared }];
+    };
     const { ranges } = selection;
     // A single range is outlined; among several the Focus is marked instead, where no range carries an
     // outline (ADR-0008, 2026-09-29 and 2026-10-12). Decided by the Selection, not the layer.
@@ -240,6 +258,7 @@ export function selectionLayers(
         ...dashes(true),
         ...fillPieces(true),
         ...outlinePieces(true, true),
+        ...buttonPieces(true),
     ];
     const scrollable = [
         ...scrollableBands,
@@ -249,6 +268,7 @@ export function selectionLayers(
         ...dashes(false),
         ...fillPieces(false),
         ...outlinePieces(false, true),
+        ...buttonPieces(false),
     ];
     return { shade, pinned, scrollable };
 }

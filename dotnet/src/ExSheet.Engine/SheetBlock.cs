@@ -10,11 +10,12 @@ public sealed class SheetBlock
 {
     private readonly CellState[] _cells;
 
-    internal SheetBlock(CellRange source, CellState[] cells, IReadOnlyList<ConditionalFormat> conditionalFormats)
+    internal SheetBlock(CellRange source, CellState[] cells, SheetRules rules)
     {
         Source = source;
         _cells = cells;
-        ConditionalFormats = conditionalFormats;
+        ConditionalFormats = rules.Formats;
+        DataValidations = rules.Validations;
     }
 
     /// <summary>Where the block was copied from; its References are relative to this place.</summary>
@@ -22,6 +23,9 @@ public sealed class SheetBlock
 
     /// <summary>The Conditional Formats that applied to a cell of the block at the copy, first first, over all their ranges (ADR-0770 section 4).</summary>
     public IReadOnlyList<ConditionalFormat> ConditionalFormats { get; }
+
+    /// <summary>The Data Validations that applied to a cell of the block at the copy, over all their ranges (ADR-0773 section 6).</summary>
+    public IReadOnlyList<DataValidation> DataValidations { get; }
 
     /// <summary>How many rows it spans.</summary>
     public int RowCount => Source.RowCount;

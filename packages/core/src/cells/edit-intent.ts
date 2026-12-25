@@ -13,6 +13,8 @@ import type { CellPosition } from '../selection/cell';
  *   shows. Loudly wrong, never quietly.
  * - `reject` holds the editor: every commit gesture stops, the message is shown at the editor and said in the
  *   live region, and Escape is the only way out without applying. Excel's Stop style.
+ * - `discard` ends the edit as Escape does, raising nothing and saying nothing (ADR-0774): for a Consumer that
+ *   asked the user about the entry and was told to drop it. The gesture that committed keeps no meaning.
  *
  * The intended split is that an unparseable text rejects and a parseable value a rule dislikes flags. A Consumer
  * may also reject an object its domain says cannot exist, which it composes from the row and the text (ADR-0380
@@ -25,7 +27,8 @@ import type { CellPosition } from '../selection/cell';
 export type EditVerdict =
     | { readonly kind: 'accept' }
     | { readonly kind: 'flag'; readonly message: string }
-    | { readonly kind: 'reject'; readonly message: string };
+    | { readonly kind: 'reject'; readonly message: string }
+    | { readonly kind: 'discard' };
 
 /** Why the grid threw away text a user had typed and not committed (ADR-0011, ADR-0035, ADR-0142). None is
  * the user's own doing, which is why it is told rather than assumed. */
@@ -167,10 +170,10 @@ export class GridEditIntent<Row> {
 export function checkedVerdict(verdict: unknown, column: string): EditVerdict {
     if (typeof verdict === 'object' && verdict !== null) {
         const { kind, message }: { readonly kind?: unknown; readonly message?: unknown } = verdict;
-        if (kind === 'accept') return { kind };
+        if (kind === 'accept' || kind === 'discard') return { kind };
         if ((kind === 'flag' || kind === 'reject') && typeof message === 'string' && message.trim() !== '') return { kind, message };
     }
-    throw new TypeError(`Column '${column}': validate answers { kind: 'accept' }, or { kind: 'flag' | 'reject', message } with a `
+    throw new TypeError(`Column '${column}': validate answers { kind: 'accept' | 'discard' }, or { kind: 'flag' | 'reject', message } with a `
         + `sentence that says why, not ${JSON.stringify(verdict)} (ADR-0034).`);
 }
 

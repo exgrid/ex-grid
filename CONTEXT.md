@@ -821,11 +821,14 @@ _Avoid_: delete (that is the key, and suggests removing rows), erase, empty past
 **Edit Verdict**:
 The Consumer's judgement on one commit, asked by the grid at the moment of committing —
 **Accept** / **Flag** (applied, painted as Error with a message) / **Reject** (the editor stays
-open; Escape remains the only exit without applying). A Reject judges **the value**, which is why
+open; Escape remains the only exit without applying) / **Discard** (the edit ends as Escape ends it, for a
+Consumer that asked its user, who gave it up). A Reject judges **the value**, which is why
 the place to correct it stays open and every gesture that would commit that value stops — as
 against a **Refusal**, which judges the operation
-([ADR-0034](./docs/adr/0034-validation-is-a-consumer-verdict-enforced-only-at-the-editor.md)).
-_Avoid_: validation result, error (that is a Cell State), refusal (that judges the operation)
+([ADR-0034](./docs/adr/0034-validation-is-a-consumer-verdict-enforced-only-at-the-editor.md),
+[ADR-0774](./docs/adr/0774-a-cell-button-may-stand-beside-the-focus-alone-and-a-verdict-may-end-the-edit.md)).
+_Avoid_: validation result, error (that is a Cell State), refusal (that judges the operation),
+Data Validation (that is a Sheet's rule, below)
 
 **Pending Commit**:
 A commit whose Edit Verdict, or whose Edit Intent's refusal, the Consumer has not answered yet. The
@@ -1193,7 +1196,9 @@ _Avoid_: button column, command column
 **Cell Button**:
 A button the Consumer declares for one value cell, which the grid draws at the cell's right edge and whose
 press it notifies; the cell's text keeps out from under it. What it opens is the Consumer's, under the cell.
-ExSheet's AutoFilter puts one in each cell of a table's header row
+ExSheet's AutoFilter puts one in each cell of a table's header row. One declared for the Focus alone stands beside the
+cell while the Focus is on it, over the next cell, and takes nothing from the text
+([ADR-0774](./docs/adr/0774-a-cell-button-may-stand-beside-the-focus-alone-and-a-verdict-may-end-the-edit.md)): a **Data Validation**'s list opens from one
 ([ADR-0734](./docs/adr/0734-a-consumer-declares-a-cell-button-the-grid-draws-it-and-notifies-its-press.md)).
 _Avoid_: dropdown cell, filter button (for the grid's seam)
 
@@ -1411,7 +1416,7 @@ _Avoid_: file, workbook, Snapshot (that is the Consumer's tabular data), save da
 
 **Open Report**:
 What reading an `.xlsx` file returns beside the Workbook Document: what the file held that ExSheet did
-not carry (merged cells, data validation, a theme link, …), and the cells whose functions
+not carry (merged cells, hyperlinks, a theme link, …), and the cells whose functions
 ExSheet does not support, each with its Sheet and place. The application tells the user
 ([ADR-0330](./docs/adr/0330-exsheet-opens-and-saves-xlsx-with-a-reader-and-writer-of-its-own.md)).
 _Avoid_: warnings, import log, lossy report
@@ -1681,6 +1686,25 @@ The parts of a Cell Format a **Conditional Format** sets on a cell its condition
 cell's own. It is painted over the Cell Format and never recorded in it, so what Format Cells and a copy read does
 not change ([ADR-0770](./docs/adr/0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)).
 _Avoid_: style, differential format (the file's name for it), Cell Format (that is what is recorded)
+
+**Data Validation**:
+One rule of a Sheet about what may be typed into the cells of its ranges, with its **Input Message** and its
+**Error Alert**. A cell has at most one. The engine judges an entry as the Sheet would stand with it in, and only what is
+typed is judged: a paste, a fill and a Consumer's edit are not. It is document data, recorded in the Sheet Document
+and carried by `.xlsx`
+([ADR-0773](./docs/adr/0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md)).
+_Avoid_: validation on its own, validator, Edit Verdict (that is the grid's question to its Consumer, which this answers)
+
+**Input Message**:
+What a **Data Validation** says under a cell while the Focus is on it: a title and a text
+([ADR-0773](./docs/adr/0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md)).
+_Avoid_: tooltip, prompt (the file's name for it), hint
+
+**Error Alert**:
+What a **Data Validation** does about an entry that breaks it: **Stop** holds the editor, **Warning** asks whether to go
+on, **Information** tells of it. Its title and text are the rule's own, or Excel's words
+([ADR-0773](./docs/adr/0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md)).
+_Avoid_: error (that is a Cell State, and an Error Value), refusal (that judges the operation)
 
 **Locked**:
 The part of a Sheet's Cell Format that says a cell takes no change while its Sheet is a Protected

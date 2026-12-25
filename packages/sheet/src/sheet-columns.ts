@@ -3,9 +3,9 @@
 // them would move what the References name. Their widths are the Sheet's, in Excel's characters, converted to
 // the grid's pixels as the painted text converts them (ADR-0047, third round).
 
-import type { CellAlign, CellAppearance, CellTextMeasure, ColumnType, GridColumn } from '@ex-grid/core';
+import type { CellAlign, CellAppearance, CellTextMeasure, ColumnType, EditVerdict, GridColumn } from '@ex-grid/core';
 import { CellAddress, Sheet, type CellRange } from '@ex-grid/sheet-engine';
-import { charactersIn, type FormulaUnreadableWords, type SheetCellText, type SheetRow } from './sheet-row';
+import { charactersIn, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
 import type { SheetIcons } from './sheet-icons';
 import { SheetPlaces } from './sheet-places';
@@ -69,13 +69,16 @@ export function appearanceLookup(reading: number, icons: SheetIcons): (row: Shee
     return (row, column) => row.appearanceAt(indexOf(column), reading, icons);
 }
 
+/** The verdict on what is entered in a cell of a row (ADR-0034): `signal` aborts where the answer is awaited no longer (ADR-0380). */
+export type SheetEntryJudge = (row: SheetRow, column: number, typed: string, signal: AbortSignal) => EditVerdict | Promise<EditVerdict>;
+
 /**
  * The Sheet's columns, each as wide as the Sheet records it. A column object is kept while its width is the
  * same, so an update after an edit hands the grid the same columns.
  */
 export class SheetColumns {
     readonly #metrics: CellTextMeasure;
-    readonly #unreadable: FormulaUnreadableWords;
+    readonly #judge: SheetEntryJudge;
     readonly #defaultWidthPx: number;
     // Each column's object at its width: kept while the width holds, replaced when it moves.
     readonly #byIndex = new Map<number, GridColumn<SheetRow>>();
@@ -88,9 +91,9 @@ export class SheetColumns {
     #protected = false;
 
     /** @param metrics The Cell Metrics the grid paints with: its density's, or a Wrapper's widths at it (ADR-0030). */
-    constructor(metrics: CellTextMeasure, unreadable: FormulaUnreadableWords) {
+    constructor(metrics: CellTextMeasure, judge: SheetEntryJudge) {
         this.#metrics = metrics;
-        this.#unreadable = unreadable;
+        this.#judge = judge;
         // Excel's default column: 8.43 of the grid's digits and the cell's padding on both sides, in whole pixels.
         this.#defaultWidthPx = Math.ceil(pxOf(Sheet.defaultColumnWidth, this.#metrics));
     }
@@ -213,7 +216,7 @@ export class SheetColumns {
         if (kept?.width !== undefined && typeof kept.width === 'object' && 'px' in kept.width && kept.width.px === widthPx
             && (typeof kept.editable === 'function') === asks) return kept;
         const name = CellAddress.columnName(index);
-        const unreadable = this.#unreadable;
+        const judge = this.#judge;
         const column: GridColumn<SheetRow> = Object.freeze({
             name,
             header: name,
@@ -224,7 +227,7 @@ export class SheetColumns {
             width: Object.freeze({ px: widthPx, minPx: Math.min(defaultMinWidthPx, widthPx) }),
             value: (row: SheetRow): SheetCellText | undefined => row.at(index),
             format: formatText,
-            validate: (row: SheetRow, typed: string) => row.judge(typed, unreadable),
+            validate: (row: SheetRow, typed: string, signal: AbortSignal) => judge(row, index, typed, signal),
         });
         this.#byIndex.set(index, column);
         indices.set(column, index);

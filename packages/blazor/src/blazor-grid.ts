@@ -824,7 +824,7 @@ function verdictOf(answer: unknown, column: string): EditVerdict {
     if (answer === null) throw new Error(`.NET gave no verdict on column '${column}': its Validate failed, and the component with it.`);
     if (typeof answer !== 'string') throw new TypeError(`Internal: .NET answered the verdict on column '${column}' with something other than JSON text.`);
     const verdict = parsed<{ readonly kind: unknown; readonly message?: unknown }>(answer);
-    if (verdict.kind === 'accept') return { kind: 'accept' };
+    if (verdict.kind === 'accept' || verdict.kind === 'discard') return { kind: verdict.kind };
     if ((verdict.kind === 'flag' || verdict.kind === 'reject') && typeof verdict.message === 'string') return { kind: verdict.kind, message: verdict.message };
     throw new TypeError(`Internal: .NET answered the verdict on column '${column}' with ${JSON.stringify(verdict)}.`);
 }

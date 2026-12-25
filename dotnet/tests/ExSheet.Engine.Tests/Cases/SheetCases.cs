@@ -1017,6 +1017,12 @@ internal sealed class Run(CultureInfo culture)
                 return SheetEdit.AddConditionalFormat(Rules(new JsonArray(argument.DeepClone()))[0]);
             case "clearConditionalFormats":
                 return SheetEdit.ClearConditionalFormats(argument is JsonArray cleared ? cleared.Select(r => CellRange.Parse((string)r!)) : null);
+            case "setDataValidations":
+                return SheetEdit.SetDataValidations(Validations(argument));
+            case "setDataValidation":
+                return SheetEdit.SetDataValidation(Validations(new JsonArray(argument.DeepClone()))[0]);
+            case "clearDataValidations":
+                return SheetEdit.ClearDataValidations(argument is JsonArray taken ? taken.Select(r => CellRange.Parse((string)r!)) : null);
             case "paste":
             {
                 var block = argument["block"] is { } written ? Block(written)
@@ -1060,7 +1066,6 @@ internal sealed class Run(CultureInfo culture)
         }
     }
 
-    /// <summary>A block copied inside ExSheet as its text writes one: the range it came from, and each cell as copied, rows of columns.</summary>
     /// <summary>Conditional Formats as a document writes them; what is not a rule is refused as an edit's text is (ADR-0770).</summary>
     private static IReadOnlyList<ConditionalFormat> Rules(JsonNode node)
     {
@@ -1075,6 +1080,21 @@ internal sealed class Run(CultureInfo culture)
         }
     }
 
+    /// <summary>Data Validations as a document writes them; what is not a rule is refused as an edit's text is (ADR-0773).</summary>
+    private static IReadOnlyList<DataValidation> Validations(JsonNode node)
+    {
+        using var document = JsonDocument.Parse(node.ToJsonString());
+        try
+        {
+            return DataValidationJson.Read(document.RootElement);
+        }
+        catch (SheetDocumentException e)
+        {
+            throw new RuleRefusedException(e);
+        }
+    }
+
+    /// <summary>A block copied inside ExSheet as its text writes one: the range it came from, and each cell as copied, rows of columns.</summary>
     private SheetBlock Block(JsonNode node)
     {
         var source = CellRange.Parse((string)node["source"]!);
@@ -1093,7 +1113,8 @@ internal sealed class Run(CultureInfo culture)
             cell["borders"] is JsonObject sides
                 ? new CellBorders(SheetCases.LineOf(sides["top"]!), SheetCases.LineOf(sides["bottom"]!), SheetCases.LineOf(sides["left"]!), SheetCases.LineOf(sides["right"]!))
                 : null,
-            (bool?)cell["locked"]))], node["conditionalFormats"] is { } rules ? Rules(rules) : []);
+            (bool?)cell["locked"]))], new SheetRules(
+            node["conditionalFormats"] is { } rules ? Rules(rules) : [], node["dataValidations"] is { } validations ? Validations(validations) : []));
     }
 
     /// <summary>A row or column and a count, as <c>[2]</c> or <c>[2, 3]</c>; the count left out is one.</summary>
@@ -1342,6 +1363,30 @@ internal sealed class Run(CultureInfo culture)
             case "shownFormats":
                 // The Cell Format each cell is painted with, its Conditional Formats' looks over it (ADR-0770).
                 actual = PerCell(expected, a => SheetCases.CellFormatJson(sheet.GetShownFormat(a)));
+                break;
+            case "dataValidations":
+                // The Sheet's Data Validations, as its document records them: none is written as no list (ADR-0773).
+                actual = JsonNode.Parse(Workbook.ToDocument(sheet.Name).ToJson())!["dataValidations"]?.DeepClone() ?? new JsonArray();
+                break;
+            case "validatedBy":
+                // The Formula each Data Validation is judged by at the corner of its ranges; null for a list, and for any value (ADR-0773).
+                actual = new JsonArray([.. sheet.DataValidations.Select(each => (JsonNode?)each.JudgedBy)]);
+                break;
+            case "invalid":
+                // The cells of each range whose Value breaks their Data Validation (ADR-0773).
+                actual = PerRange(expected, r => SheetCases.Addresses(r.Cells().Where(sheet.BreaksValidation)));
+                break;
+            case "entryBreaks":
+                // Per cell, whether each text typed there would break its Data Validation (ADR-0773): judged, and nothing changed.
+                var before = Picture();
+                actual = new JsonObject(expected!.AsObject().Select(cell => KeyValuePair.Create(cell.Key, (JsonNode?)new JsonObject(cell.Value!.AsObject().Select(typed =>
+                    KeyValuePair.Create(typed.Key, (JsonNode?)(Workbook.JudgeEntry(sheet.Name, CellAddress.Parse(cell.Key), typed.Key) is not null)))))));
+                if (Picture() != before) Differences.Add($"{where}.{key}: judging an entry changed the Workbook");
+                break;
+            case "choices":
+                // What each cell's drop-down offers, [text, value, format] each, or null for no list (ADR-0773).
+                actual = PerCell(expected, a => sheet.ValidationChoices(a) is not { } choices ? null
+                    : new JsonArray([.. choices.Select(choice => new JsonArray(choice.Text, SheetCases.Encode(choice.Value), choice.Format.Code))]));
                 break;
             case "frozen":
                 // The Frozen Panes as [rows, columns] (ADR-0730).

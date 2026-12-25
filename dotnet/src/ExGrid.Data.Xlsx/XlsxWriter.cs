@@ -735,6 +735,7 @@ public sealed class XlsxSheetWriter
     private bool isProtected;
     private XlsxAutoFilter? autoFilter;
     private readonly List<(XlsxConditionalFormat Format, int? Differential)> conditional = [];
+    private readonly List<XlsxDataValidation> validations = [];
     private bool rowOpen;
     private bool ended;
     private int row = -1;
@@ -916,6 +917,23 @@ public sealed class XlsxSheetWriter
         var copy = ConditionalFormatWrite.Checked(format, Name);
         // An extension's rule holds its differential format itself.
         conditional.Add((copy, copy.Format is null || copy.IsExtension ? null : owner.Differential(copy.Format)));
+    }
+
+    /// <summary>
+    /// Adds a data validation to the sheet, at any time before it ends (ECMA-376 Part 1, §18.3.1.32): they are written after the
+    /// cells in the order they are added, and one that is an extension (<see cref="XlsxDataValidation.IsExtension"/>, as one whose
+    /// Formula reads another sheet is) into the worksheet's extension list. Excel gives a cell at most one, which is the
+    /// caller's to keep.
+    /// </summary>
+    /// <param name="validation">The data validation.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">Ranges outside the sheet, operands its type and operator do not take, or text the file
+    /// cannot carry.</exception>
+    public void AddDataValidation(XlsxDataValidation validation)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        validations.Add(DataValidationWrite.Checked(validation, Name));
     }
 
     private static void CheckAutoFilter(XlsxAutoFilter filter)
@@ -1295,6 +1313,7 @@ public sealed class XlsxSheetWriter
         if (autoFilter is not null)
             WriteAutoFilter(xml, autoFilter);
         ConditionalFormatWrite.Write(xml, index, conditional);
+        DataValidationWrite.Write(xml, validations);
         if (tables.Count > 0)
         {
             xml.WriteStartElement("tableParts");
@@ -1307,7 +1326,14 @@ public sealed class XlsxSheetWriter
             }
             xml.WriteEndElement();
         }
-        ConditionalFormatWrite.WriteExtension(xml, index, conditional, owner.NumberFormatId);
+        // The extension list is left out where nothing stands in it.
+        if (ConditionalFormatWrite.HasExtensions(conditional) || validations.Exists(v => v.IsExtension))
+        {
+            xml.WriteStartElement("extLst");
+            ConditionalFormatWrite.WriteExtension(xml, index, conditional, owner.NumberFormatId);
+            DataValidationWrite.WriteExtension(xml, validations);
+            xml.WriteEndElement();
+        }
         xml.WriteEndElement();
         xml.WriteEndDocument();
         xml.Dispose();

@@ -6812,6 +6812,508 @@
           null
         ]
       }
+    },
+    {
+      "name": "ADR-0773 §8: data validations are written after the conditional formats in the schema's order, one whose Formula reads another sheet in the extension list beside theirs, and all are read back",
+      "steps": [
+        {
+          "addSheet": "Orders"
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "number",
+            "value": "1"
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "B2:B9 D4",
+            "type": "whole",
+            "formulas": [
+              "1",
+              "$F$1"
+            ],
+            "allowBlank": true,
+            "showsInputMessage": true,
+            "showsErrorMessage": true,
+            "errorTitle": "Nights",
+            "error": "1 to 10.\nAsk <first>.",
+            "promptTitle": "Nights",
+            "prompt": "A \"whole\" number."
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "A2:A1048576",
+            "type": "list",
+            "formulas": [
+              "\"open,held,\"\"closed\"\"\""
+            ],
+            "allowBlank": true,
+            "showsInputMessage": true,
+            "showsErrorMessage": true
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1:A9",
+            "type": "expression",
+            "priority": 1,
+            "formulas": [
+              "Limits!$A$1>1"
+            ],
+            "isExtension": true
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "C1",
+            "type": "list",
+            "formulas": [
+              "Lists!$A$1:$A$3"
+            ],
+            "hidesDropDown": true,
+            "isExtension": true,
+            "allowBlank": true,
+            "showsInputMessage": true,
+            "showsErrorMessage": true
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "C2",
+            "type": "date",
+            "operator": "greaterThanOrEqual",
+            "formulas": [
+              "TODAY()"
+            ],
+            "errorStyle": "warning",
+            "showsErrorMessage": true
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "C3",
+            "type": "textLength",
+            "operator": "notBetween",
+            "formulas": [
+              "1",
+              "Lists!$B$1"
+            ],
+            "errorStyle": "information",
+            "isExtension": true
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "C4",
+            "type": "none",
+            "showsInputMessage": true,
+            "prompt": "Initials",
+            "imeMode": "hiragana"
+          }
+        },
+        {
+          "conditionalFormat": {
+            "reference": "A1:A9",
+            "type": "duplicateValues",
+            "priority": 2
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "read": [
+        "sheets"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><conditionalFormatting sqref=\"A1:A9\"><cfRule type=\"duplicateValues\" priority=\"2\" /></conditionalFormatting><dataValidations count=\"4\"><dataValidation type=\"whole\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" errorTitle=\"Nights\" error=\"1 to 10.&#xA;Ask &lt;first&gt;.\" promptTitle=\"Nights\" prompt=\"A &quot;whole&quot; number.\" sqref=\"B2:B9 D4\"><formula1>1</formula1><formula2>$F$1</formula2></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2:A1048576\"><formula1>\"open,held,\"\"closed\"\"\"</formula1></dataValidation><dataValidation type=\"date\" errorStyle=\"warning\" operator=\"greaterThanOrEqual\" showErrorMessage=\"1\" sqref=\"C2\"><formula1>TODAY()</formula1></dataValidation><dataValidation imeMode=\"hiragana\" showInputMessage=\"1\" prompt=\"Initials\" sqref=\"C4\" /></dataValidations><extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"expression\" priority=\"1\" id=\"{00000000-0000-4000-8000-000100000001}\"><xm:f>Limits!$A$1&gt;1</xm:f></x14:cfRule><xm:sqref>A1:A9</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext><ext uri=\"{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataValidations count=\"2\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:dataValidation type=\"list\" allowBlank=\"1\" showDropDown=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\"><x14:formula1><xm:f>Lists!$A$1:$A$3</xm:f></x14:formula1><xm:sqref>C1</xm:sqref></x14:dataValidation><x14:dataValidation type=\"textLength\" errorStyle=\"information\" operator=\"notBetween\"><x14:formula1><xm:f>1</xm:f></x14:formula1><x14:formula2><xm:f>Lists!$B$1</xm:f></x14:formula2><xm:sqref>C3</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst></worksheet>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Orders\" sheetId=\"1\" r:id=\"rId1\" /></sheets><calcPr calcId=\"191029\" /></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /></Types>"
+          ]
+        ],
+        "read": {
+          "sheets": [
+            {
+              "columns": [],
+              "rows": [],
+              "cells": [
+                {
+                  "at": "A1",
+                  "type": "number",
+                  "value": "1"
+                }
+              ],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "tabSelected": "1",
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "15"
+                  }
+                },
+                {
+                  "name": "extLst",
+                  "children": [
+                    {
+                      "name": "ext",
+                      "attributes": {
+                        "uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
+                      },
+                      "children": [
+                        {
+                          "name": "conditionalFormattings",
+                          "children": [
+                            {
+                              "name": "conditionalFormatting",
+                              "cut": true
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "ext",
+                      "attributes": {
+                        "uri": "{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}"
+                      },
+                      "children": [
+                        {
+                          "name": "dataValidations",
+                          "attributes": {
+                            "count": "2"
+                          },
+                          "children": [
+                            {
+                              "name": "dataValidation",
+                              "attributes": {
+                                "type": "list",
+                                "allowBlank": "1",
+                                "showDropDown": "1",
+                                "showInputMessage": "1",
+                                "showErrorMessage": "1"
+                              },
+                              "cut": true
+                            },
+                            {
+                              "name": "dataValidation",
+                              "attributes": {
+                                "type": "textLength",
+                                "errorStyle": "information",
+                                "operator": "notBetween"
+                              },
+                              "cut": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "customRowHeights": false,
+              "hiddenRows": false,
+              "frozenPanes": false,
+              "conditionalFormats": {
+                "formats": [
+                  {
+                    "reference": "A1:A9",
+                    "type": "duplicateValues",
+                    "priority": 2
+                  },
+                  {
+                    "reference": "A1:A9",
+                    "type": "expression",
+                    "priority": 1,
+                    "isExtension": true,
+                    "formulas": [
+                      "Limits!$A$1>1"
+                    ]
+                  }
+                ],
+                "notRead": []
+              },
+              "dataValidations": {
+                "validations": [
+                  {
+                    "reference": "B2:B9 D4",
+                    "type": "whole",
+                    "allowBlank": true,
+                    "showsInputMessage": true,
+                    "showsErrorMessage": true,
+                    "errorTitle": "Nights",
+                    "error": "1 to 10.\nAsk <first>.",
+                    "promptTitle": "Nights",
+                    "prompt": "A \"whole\" number.",
+                    "formulas": [
+                      "1",
+                      "$F$1"
+                    ]
+                  },
+                  {
+                    "reference": "A2:A1048576",
+                    "type": "list",
+                    "allowBlank": true,
+                    "showsInputMessage": true,
+                    "showsErrorMessage": true,
+                    "formulas": [
+                      "\"open,held,\"\"closed\"\"\""
+                    ]
+                  },
+                  {
+                    "reference": "C2",
+                    "type": "date",
+                    "operator": "greaterThanOrEqual",
+                    "showsErrorMessage": true,
+                    "errorStyle": "warning",
+                    "formulas": [
+                      "TODAY()"
+                    ]
+                  },
+                  {
+                    "reference": "C4",
+                    "type": "none",
+                    "showsInputMessage": true,
+                    "prompt": "Initials",
+                    "imeMode": "hiragana"
+                  },
+                  {
+                    "reference": "C1",
+                    "type": "list",
+                    "allowBlank": true,
+                    "hidesDropDown": true,
+                    "showsInputMessage": true,
+                    "showsErrorMessage": true,
+                    "isExtension": true,
+                    "formulas": [
+                      "Lists!$A$1:$A$3"
+                    ]
+                  },
+                  {
+                    "reference": "C3",
+                    "type": "textLength",
+                    "operator": "notBetween",
+                    "errorStyle": "information",
+                    "isExtension": true,
+                    "formulas": [
+                      "1",
+                      "Lists!$B$1"
+                    ]
+                  }
+                ],
+                "notRead": []
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0773 §8: a data validation without the operands it takes, of a type no file knows, over no ranges of the sheet, or with text XML cannot carry is refused, and the sheet is written on",
+      "steps": [
+        {
+          "addSheet": "Orders"
+        },
+        {
+          "dataValidation": {
+            "reference": "A1",
+            "type": "whole",
+            "formulas": [
+              "1"
+            ]
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "A1",
+            "type": "whole",
+            "operator": "equal",
+            "formulas": [
+              "1",
+              "2"
+            ]
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "A1",
+            "type": "list"
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "A1",
+            "type": "none",
+            "formulas": [
+              "1"
+            ]
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "",
+            "type": "custom",
+            "formulas": [
+              "TRUE"
+            ]
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "A1:XFE9",
+            "type": "custom",
+            "formulas": [
+              "TRUE"
+            ]
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "A1",
+            "type": "custom",
+            "formulas": [
+              {
+                "utf16": "\"\\uD800\"=A1"
+              }
+            ]
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "A1",
+            "type": "none",
+            "prompt": {
+              "utf16": "\\uDC00"
+            }
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "read": [
+        "sheets"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          {
+            "kind": "argument",
+            "message": "A data validation of the sheet 'Orders' over A1 has 1 operands where it takes 2."
+          },
+          {
+            "kind": "argument",
+            "message": "A data validation of the sheet 'Orders' over A1 has 2 operands where it takes 1."
+          },
+          {
+            "kind": "argument",
+            "message": "A data validation of the sheet 'Orders' over A1 has 0 operands where it takes 1."
+          },
+          {
+            "kind": "argument",
+            "message": "A data validation of the sheet 'Orders' over A1 has 1 operands where it takes 0."
+          },
+          {
+            "kind": "argument",
+            "message": "A data validation of the sheet 'Orders' covers no ranges of the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "A data validation of the sheet 'Orders' covers no ranges of the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "A data validation of the sheet 'Orders' over A1 holds a character XML cannot carry: half of a surrogate pair."
+          },
+          {
+            "kind": "argument",
+            "message": "A data validation of the sheet 'Orders' over A1 holds a character XML cannot carry: half of a surrogate pair."
+          },
+          null
+        ],
+        "read": {
+          "sheets": [
+            {
+              "columns": [],
+              "rows": [],
+              "cells": [],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "tabSelected": "1",
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "15"
+                  }
+                }
+              ],
+              "customRowHeights": false,
+              "hiddenRows": false,
+              "frozenPanes": false
+            }
+          ]
+        }
+      }
     }
   ]
 }

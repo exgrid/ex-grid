@@ -226,6 +226,51 @@ public class CustomFunctionTests
         Assert.True(Moves(workbook, workbook.RecalculateVolatile()));
     }
 
+    private static readonly CustomFunction Even = Declare("DESK.EVEN", [Number("n")], call => call.Number(0) % 2 == 0);
+
+    private static void Allow(Workbook workbook, string formula) =>
+        workbook.Do("Sheet1", SheetEdit.SetDataValidations([new DataValidation([CellRange.Parse("A1:A3")], new CustomRule(formula))]));
+
+    private static bool Breaks(Workbook workbook, string cell, string typed) => workbook.JudgeEntry("Sheet1", CellAddress.Parse(cell), typed) is not null;
+
+    [Fact] // ADR-0773 section 2, ADR-0843: a Data Validation's rule calls one, once it is declared
+    public void A_data_validation_calls_a_custom_function()
+    {
+        var workbook = WorkbookOf([], ("A1", "3"));
+        Allow(workbook, "=DESK.EVEN(A1)");
+        workbook.SetCustomFunctions([Even]);
+        Assert.False(Breaks(workbook, "A2", "4"));
+        Assert.True(Breaks(workbook, "A2", "5"));
+        Assert.True(workbook.Shown.BreaksValidation(CellAddress.Parse("A1")));
+        Assert.Equal([""], Shown(workbook, "A2"));
+    }
+
+    [Fact] // ADR-0773 section 2, ADR-0843: a rule whose function waits or throws lets the entry in, and what was thrown is handed on
+    public void A_data_validation_whose_function_cannot_answer_lets_the_entry_in()
+    {
+        var waits = WorkbookOf([Declare("DESK.EVEN", [Number("n")], _ => ErrorValue.GettingData)]);
+        Allow(waits, "=DESK.EVEN(A1)");
+        Assert.False(Breaks(waits, "A2", "5"));
+        var throws = WorkbookOf([Declare("DESK.EVEN", [Number("n")], _ => throw new InvalidOperationException("no list today"))]);
+        Allow(throws, "=DESK.EVEN(A1)");
+        Assert.False(Breaks(throws, "A2", "5"));
+        Assert.Equal("A2", Assert.Single(throws.TakeFunctionFailures()).Cell.ToString());
+    }
+
+    [Fact] // ADR-0773 section 2, ADR-0843: an entry only tried calls no function it does not reach, a volatile one included
+    public void An_entry_only_tried_moves_no_volatile_functions_answer()
+    {
+        var calls = 0;
+        var workbook = WorkbookOf([Even, new CustomFunction("DESK.TICK", "Counts.", [], _ => (double)++calls) { Volatile = true }], ("C1", "=DESK.TICK()"));
+        Allow(workbook, "=DESK.EVEN(A1)");
+        var (value, before) = (Shown(workbook, "C1"), calls);
+        Assert.True(Breaks(workbook, "A2", "5"));
+        Assert.Equal(value, Shown(workbook, "C1"));
+        Assert.Equal(before, calls);
+        Type(workbook, "A2", "4");
+        Assert.NotEqual(value, Shown(workbook, "C1"));
+    }
+
     [Fact] // ADR-0843: declared later answers the Formulas that called it, and taken away leaves #NAME?
     public void A_function_may_be_declared_later_and_taken_away()
     {

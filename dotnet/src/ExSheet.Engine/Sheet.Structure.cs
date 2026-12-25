@@ -67,7 +67,7 @@ public sealed partial class Sheet
         HiddenPositions HiddenAfter,
         AutoFilterState AutoFilterBefore,
         AutoFilterState AutoFilterAfter,
-        IReadOnlyList<(Sheet Sheet, IReadOnlyList<ConditionalFormat> Rules)> RulesBefore);
+        IReadOnlyList<(Sheet Sheet, SheetRules Rules)> RulesBefore);
 
     /// <summary>Whether <paramref name="edit"/> would be refused, and why; nothing changes either way.</summary>
     internal SheetRefusal? CheckStructural(StructuralEdit edit)

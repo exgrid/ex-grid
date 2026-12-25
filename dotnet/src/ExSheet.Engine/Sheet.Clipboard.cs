@@ -46,7 +46,8 @@ public sealed partial class Sheet
             html.Append("</tr>");
         }
         html.Append("</table>");
-        List<ConditionalFormat> rules = [.. _conditionalFormats.Where(rule => rule.Ranges.Any(each => RangeSet.Overlap(each, range) is not null))];
+        bool Touches(IReadOnlyList<CellRange> ranges) => ranges.Any(each => RangeSet.Overlap(each, range) is not null);
+        var rules = new SheetRules([.. _conditionalFormats.Where(rule => Touches(rule.Ranges))], [.. _dataValidations.Where(rule => Touches(rule.Ranges))]);
         return new SheetCopy(new SheetBlock(range, states, rules), text.ToString(), html.ToString());
     }
 

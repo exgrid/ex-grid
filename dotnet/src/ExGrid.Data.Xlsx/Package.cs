@@ -44,6 +44,9 @@ internal static class Names
     /// <summary>The worksheet extension that holds the conditional formats Excel 2007 does not read.</summary>
     public const string ConditionalFormatsExtension = "{78C0D931-6437-407d-A8EE-F0AAD7539E65}";
 
+    /// <summary>The worksheet extension that holds the data validations whose Formulas read another sheet.</summary>
+    public const string DataValidationsExtension = "{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}";
+
     /// <summary>The extension of a rule of the worksheet's own that names its part of the worksheet's extension list.</summary>
     public const string ConditionalFormatIdExtension = "{B025F937-C7B1-47D3-B67F-A62EFF666E3E}";
 

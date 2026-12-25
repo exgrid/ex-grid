@@ -196,11 +196,28 @@ function constantOf(formula: string): Value | undefined {
  * The Formula of what is typed for an operand, read as a cell's Entry is; `undefined` where nothing is typed. Throws a
  * FormulaSyntaxError for a Formula that cannot be read.
  */
-function operandFormula(typed: string, culture: Culture): string | undefined {
+export function operandFormula(typed: string, culture: Culture): string | undefined {
     const entry = Entry.parse(typed, culture);
     if (entry?.constant === undefined) return entry?.formula;
     const text = constantText(entry.constant);
     return `=${text === undefined ? entry.constant.toString() : text}`;
+}
+
+/**
+ * The Formula of what is typed in a rule dialog's field, or why there is none: nothing typed, one that cannot be read, or one
+ * that names a Linked Table, which a rule cannot read (ADR-0770 section 2). `label` is what a refusal calls the field.
+ */
+export function typedFormula(typed: string, label: string, words: SheetWords, culture: Culture): string | { readonly refused: string } {
+    let formula: string | undefined;
+    try {
+        formula = operandFormula(typed, culture);
+    } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a Formula that cannot be read is the dialog's answer (ADR-0770 section 5); anything else is rethrown
+        if (error instanceof FormulaSyntaxError) return { refused: words.formulaUnreadable(error) };
+        throw error;
+    }
+    if (formula === undefined) return { refused: words.ruleRefused('missing', label) };
+    for (const { table } of Entry.fromFormula(formula).parsed?.structuredReferences() ?? []) return { refused: words.ruleRefused('linkedTable', table) }; // oxlint-disable-line ex-grid/no-stand-in-default -- a constant names no Linked Table
+    return formula;
 }
 
 /** The colour of a point the dialog has not been given one for: Excel's New Rule's two-colour scale, and its three. */
@@ -511,19 +528,10 @@ export class SheetRuleDraft {
         return { at, value };
     }
 
-    // The Formula of what is typed in a field, or why there is none: nothing typed, one that cannot be read, or one that
-    // names a Linked Table, which a rule cannot read (ADR-0770 section 2).
+    // The Formula of what is typed in a field, or why there is none.
     #formula(typed: string, at: SheetRuleField, label: string, words: SheetWords): string | Refused {
-        let formula: string | undefined;
-        try {
-            formula = operandFormula(typed, this.#culture);
-        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a Formula that cannot be read is the dialog's answer (ADR-0770 section 5); anything else is rethrown
-            if (error instanceof FormulaSyntaxError) return { refused: words.formulaUnreadable(error), at };
-            throw error;
-        }
-        if (formula === undefined) return { refused: words.ruleRefused('missing', label), at };
-        for (const { table } of Entry.fromFormula(formula).parsed?.structuredReferences() ?? []) return { refused: words.ruleRefused('linkedTable', table), at }; // oxlint-disable-line ex-grid/no-stand-in-default -- a constant names no Linked Table
-        return formula;
+        const formula = typedFormula(typed, label, words, this.#culture);
+        return typeof formula === 'string' ? formula : { ...formula, at };
     }
 }
 

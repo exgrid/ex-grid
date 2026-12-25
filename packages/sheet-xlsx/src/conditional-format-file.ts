@@ -8,14 +8,13 @@ import {
     type XlsxConditionalFormatType, type XlsxConditionalValue, type XlsxDataBar, type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxIconSet,
 } from '@ex-grid/data-xlsx';
 import {
-    BorderLine, CellAddress, CellColour, CellFill, CellRange, ConditionalFormat, ConditionalLook, Culture, DataBar, Entry, FormulaSyntaxError, IconSet,
-    NumberFormat,
-    type ColourScalePoint, type ConditionTextOperator, type DataBarEnd, type FormatCondition, type IconStep, type ScalePlace,
+    BorderLine, CellColour, CellFill, ConditionalFormat, ConditionalLook, DataBar, IconSet, NumberFormat,
+    type CellAddress, type CellRange, type ColourScalePoint, type ConditionTextOperator, type Culture, type DataBarEnd, type Entry, type FormatCondition, type IconStep, type ScalePlace,
 } from '@ex-grid/sheet-engine';
 import { parseDouble, roundTrip } from './invariant';
 import { defined, unreachable } from './must';
 import { differentialCode } from './number-formats';
-import { readStoredFormula } from './stored-formula';
+import { formulaEntry, rangeOf, ruleFormula, type StoredRuleFormula } from './rule-parts';
 import { fileLineStyle, lineStyle } from './style-reading';
 
 /**
@@ -214,18 +213,8 @@ class Reading {
         return new IconSet({ set, steps, reversed: reverse, showsValue: showValue, icons: icons?.map(icon => (icon === null ? undefined : icon)) });
     }
 
-    /** A Formula as the engine writes it, or `undefined` for one ExSheet cannot read, or that names what it does not have. */
     #formula(stored: string): string | undefined {
-        const { read, problem } = readStoredFormula(stored);
-        if (problem !== 'none') return undefined;
-        let entry: Entry;
-        try {
-            entry = formulaEntry(read);
-        } catch (e) { // oxlint-disable-line ex-grid/no-catch -- a Formula the engine cannot read leaves its rule out, said by name; anything else is rethrown
-            if (e instanceof FormulaSyntaxError) return undefined;
-            throw e;
-        }
-        return this.#readable(entry) ? entry.formula : undefined;
+        return ruleFormula(stored, this.#readable);
     }
 
     /** The RGB colour, or `undefined` for an automatic one and for one that names none. */
@@ -272,16 +261,6 @@ class Reading {
     }
 }
 
-function rangeOf(reference: string): CellRange {
-    const [first, last] = reference.split(':');
-    const corner = defined(CellAddress.tryParse(defined(first, 'the first corner of a range')), 'a cell the file layer read');
-    return new CellRange(corner, last === undefined ? corner : defined(CellAddress.tryParse(last), 'a cell the file layer read'));
-}
-
-function formulaEntry(formula: string): Entry {
-    return defined(Entry.parse(formula, Culture.invariant), 'the Entry of a Formula');
-}
-
 /** A Formula as the engine writes it. */
 function canonical(formula: string): string {
     return defined(formulaEntry(formula).formula, 'the Formula of a Formula');
@@ -290,12 +269,6 @@ function canonical(formula: string): string {
 /** The Formula Excel 2007 wrote beside a rule about the text's beginning or end: the length counted, not computed. */
 function counted(operator: 'beginsWith' | 'endsWith', text: string, cell: string): string {
     return `=${operator === 'beginsWith' ? 'LEFT' : 'RIGHT'}(${cell},${String(text.length)})="${text.replaceAll('"', '""')}"`;
-}
-
-/** A Formula as the file stores it, and whether it names a Sheet. */
-export interface StoredRuleFormula {
-    readonly text: string;
-    readonly namesSheet: boolean;
 }
 
 /**

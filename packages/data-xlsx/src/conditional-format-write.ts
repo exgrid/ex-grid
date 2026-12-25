@@ -172,12 +172,11 @@ function writeIconSet(w: XmlTextWriter, prefix: '' | 'x14:', iconSet: XlsxIconSe
     w.end();
 }
 
-/** The worksheet's extension list, where a rule of its stands there. */
+/** The rules that stand in the worksheet's extension list, in an `<ext>` of their own; nothing where there are none. */
 export function writeExtensionConditionalFormats(w: XmlTextWriter, sheet: number, placed: readonly PlacedConditionalFormat[],
     numberFormatId: (code: string) => number): void {
     const extensions = extended(sheet, placed);
     if (extensions.size === 0) return;
-    w.start('extLst');
     w.start('ext');
     w.attribute('uri', conditionalFormatsExtension);
     w.attribute('xmlns:x14', spreadsheet2009Namespace);
@@ -210,7 +209,6 @@ export function writeExtensionConditionalFormats(w: XmlTextWriter, sheet: number
         w.element('xm:sqref', format.reference);
         w.end();
     }
-    w.end();
     w.end();
     w.end();
 }

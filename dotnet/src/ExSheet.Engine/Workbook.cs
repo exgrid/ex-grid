@@ -521,6 +521,42 @@ public sealed partial class Workbook
     public SheetRefusal? Check(string sheet, SheetEdit edit) => Named(sheet).Check(edit);
 
     /// <summary>
+    /// The Data Validation (ADR-0773) that <paramref name="typed"/>, entered in the cell, would break, or
+    /// <see langword="null"/> where it would break none, whether or not that validation raises its alert. The rule is judged
+    /// with the entry in and everything that reads it computed; then the Workbook is as it was, and nothing is reported. An
+    /// entry the Sheet would refuse breaks none: <see cref="Do(string, SheetEdit)"/> says why.
+    /// </summary>
+    /// <exception cref="ArgumentException">No Sheet is named <paramref name="sheet"/>.</exception>
+    /// <exception cref="FormulaSyntaxException">A typed Formula cannot be read.</exception>
+    public DataValidation? JudgeEntry(string sheet, CellAddress address, string typed)
+    {
+        var target = Named(sheet);
+        if (target.DataValidationAt(address) is not { Rule: not AnyValueRule } validation) return null;
+        var edit = SheetEdit.Enter(address, typed);
+        if (target.Check(edit) is not null) return null;
+        var changes = Changes;
+        _trying = true;
+        try
+        {
+            var step = Do(sheet, edit);
+            try
+            {
+                return target.BreaksValidation(address) ? validation : null;
+            }
+            finally
+            {
+                step.Undo();
+                // The same Entries, seed and count draw the same, so every draw is what it was (ADR-0180).
+                if (Changes != changes) SetSeed(Seed, changes);
+            }
+        }
+        finally
+        {
+            _trying = false;
+        }
+    }
+
+    /// <summary>
     /// Declares a Linked Table by name and columns (ADR-0049), before any of its rows arrive.
     /// Formulas that read it stop being <c>#NAME?</c> and show <c>#GETTING_DATA</c> until the
     /// first snapshot is pushed, on every Sheet. The declaration is recorded in the document, and a

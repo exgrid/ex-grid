@@ -233,10 +233,15 @@ public static class XlsxWorkbookWriter
                 if (sheet.Document.IsProtected) added.Protect();
                 if (document.AutoFilter is { } autoFilter) added.AutoFilter(AutoFilterFile.ToFile(autoFilter, snapshot.Culture));
                 await WriteSheetAsync(added, sheet, snapshot, plan, recorded, spills, ColumnsOf, pacer).ConfigureAwait(false);
-                foreach (var rule in ConditionalFormatFile.ToFile(document.ConditionalFormats, snapshot.Culture, (formula, corner) =>
-                    (Stored(sheet.Name, corner, Entry.Parse(formula, CultureInfo.InvariantCulture)!, snapshot, ColumnsOf, out var namesSheet), namesSheet)))
+                (string Text, bool NamesSheet) OfRule(string formula, CellAddress corner) =>
+                    (Stored(sheet.Name, corner, RuleParts.FormulaEntry(formula), snapshot, ColumnsOf, out var namesSheet), namesSheet);
+                foreach (var rule in ConditionalFormatFile.ToFile(document.ConditionalFormats, snapshot.Culture, OfRule))
                 {
                     added.AddConditionalFormat(rule);
+                }
+                foreach (var validation in DataValidationFile.ToFile(document.DataValidations, sheet.Name, OfRule))
+                {
+                    added.AddDataValidation(validation);
                 }
                 pacer.Sheet++;
             }
@@ -487,7 +492,7 @@ public static class XlsxWorkbookWriter
 
     /// <summary>
     /// A Formula as the file stores it, or its refusal by name, said of the cell at <paramref name="at"/>: the cell that holds it,
-    /// or the corner a Conditional Format's is written for.
+    /// or the corner a Conditional Format's or a Data Validation's is written for.
     /// </summary>
     private static string Stored(string sheet, CellAddress at, Entry entry, Snapshot snapshot, Func<string, IReadOnlyList<string>?> columnsOf, out bool namesSheet)
     {
@@ -573,7 +578,7 @@ public static class XlsxWorkbookWriter
     /// a worksheet's name, which is written as it is, no control character below U+0020 and no U+FFFE or U+FFFF. Elsewhere the
     /// file layer escapes those (<c>_x0001_</c>).
     /// </summary>
-    private static bool Carries(string text, bool inName)
+    internal static bool Carries(string text, bool inName)
     {
         for (var i = 0; i < text.Length; i++)
         {

@@ -1,7 +1,15 @@
 #nullable enable
 *REMOVED*const ExSheet.Engine.SheetDocument.CurrentVersion = 10 -> int
 abstract ExSheet.Engine.FormatCondition.<Clone>$() -> ExSheet.Engine.FormatCondition!
-const ExSheet.Engine.SheetDocument.CurrentVersion = 16 -> int
+abstract ExSheet.Engine.ValidationRule.<Clone>$() -> ExSheet.Engine.ValidationRule!
+const ExSheet.Engine.DataValidation.LongestAlertText = 224 -> int
+const ExSheet.Engine.DataValidation.LongestInputText = 255 -> int
+const ExSheet.Engine.DataValidation.LongestList = 255 -> int
+const ExSheet.Engine.DataValidation.LongestTitle = 32 -> int
+const ExSheet.Engine.SheetDocument.CurrentVersion = 17 -> int
+ExSheet.Engine.AnyValueRule
+ExSheet.Engine.AnyValueRule.AnyValueRule() -> void
+ExSheet.Engine.AnyValueRule.Equals(ExSheet.Engine.AnyValueRule? other) -> bool
 ExSheet.Engine.AutoFilterChoices
 ExSheet.Engine.AutoFilterChoices.<Clone>$() -> ExSheet.Engine.AutoFilterChoices!
 ExSheet.Engine.AutoFilterChoices.AutoFilterChoices(System.Collections.Generic.IReadOnlyList<string!>! Values, bool Blanks) -> void
@@ -199,6 +207,12 @@ ExSheet.Engine.ConditionTextOperator.BeginsWith = 2 -> ExSheet.Engine.ConditionT
 ExSheet.Engine.ConditionTextOperator.Contains = 0 -> ExSheet.Engine.ConditionTextOperator
 ExSheet.Engine.ConditionTextOperator.EndsWith = 3 -> ExSheet.Engine.ConditionTextOperator
 ExSheet.Engine.ConditionTextOperator.NotContains = 1 -> ExSheet.Engine.ConditionTextOperator
+ExSheet.Engine.CustomRule
+ExSheet.Engine.CustomRule.CustomRule(string! Formula) -> void
+ExSheet.Engine.CustomRule.Deconstruct(out string! Formula) -> void
+ExSheet.Engine.CustomRule.Equals(ExSheet.Engine.CustomRule? other) -> bool
+ExSheet.Engine.CustomRule.Formula.get -> string!
+ExSheet.Engine.CustomRule.Formula.init -> void
 ExSheet.Engine.DataBarAxis
 ExSheet.Engine.DataBarAxis.Automatic = 0 -> ExSheet.Engine.DataBarAxis
 ExSheet.Engine.DataBarAxis.Middle = 1 -> ExSheet.Engine.DataBarAxis
@@ -241,6 +255,28 @@ ExSheet.Engine.DataBarFade
 ExSheet.Engine.DataBarFade.Left = 1 -> ExSheet.Engine.DataBarFade
 ExSheet.Engine.DataBarFade.None = 0 -> ExSheet.Engine.DataBarFade
 ExSheet.Engine.DataBarFade.Right = 2 -> ExSheet.Engine.DataBarFade
+ExSheet.Engine.DataValidation
+ExSheet.Engine.DataValidation.Corner.get -> ExSheet.Engine.CellAddress
+ExSheet.Engine.DataValidation.Covers(ExSheet.Engine.CellAddress address) -> bool
+ExSheet.Engine.DataValidation.DataValidation(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges, ExSheet.Engine.ValidationRule! rule) -> void
+ExSheet.Engine.DataValidation.DropDown.get -> bool
+ExSheet.Engine.DataValidation.DropDown.init -> void
+ExSheet.Engine.DataValidation.Equals(ExSheet.Engine.DataValidation? other) -> bool
+ExSheet.Engine.DataValidation.ErrorAlert.get -> ExSheet.Engine.ValidationAlert!
+ExSheet.Engine.DataValidation.ErrorAlert.init -> void
+ExSheet.Engine.DataValidation.IgnoreBlank.get -> bool
+ExSheet.Engine.DataValidation.IgnoreBlank.init -> void
+ExSheet.Engine.DataValidation.InputMessage.get -> ExSheet.Engine.ValidationMessage!
+ExSheet.Engine.DataValidation.InputMessage.init -> void
+ExSheet.Engine.DataValidation.IsEmpty.get -> bool
+ExSheet.Engine.DataValidation.JudgedBy.get -> string?
+ExSheet.Engine.DataValidation.RaisesErrorAlert.get -> bool
+ExSheet.Engine.DataValidation.RaisesErrorAlert.init -> void
+ExSheet.Engine.DataValidation.Ranges.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CellRange>!
+ExSheet.Engine.DataValidation.Rule.get -> ExSheet.Engine.ValidationRule!
+ExSheet.Engine.DataValidation.SaysAs(ExSheet.Engine.DataValidation! other) -> bool
+ExSheet.Engine.DataValidation.ShowsInputMessage.get -> bool
+ExSheet.Engine.DataValidation.ShowsInputMessage.init -> void
 ExSheet.Engine.DateCondition
 ExSheet.Engine.DateCondition.DateCondition(ExSheet.Engine.ConditionPeriod Period) -> void
 ExSheet.Engine.DateCondition.Deconstruct(out ExSheet.Engine.ConditionPeriod Period) -> void
@@ -332,6 +368,28 @@ ExSheet.Engine.IconStep.OrEqual.get -> bool
 ExSheet.Engine.IconStep.OrEqual.init -> void
 ExSheet.Engine.IconStep.Place.get -> ExSheet.Engine.ScalePlace!
 ExSheet.Engine.IconStep.Place.init -> void
+ExSheet.Engine.ListFromRule
+ExSheet.Engine.ListFromRule.Deconstruct(out string! Source) -> void
+ExSheet.Engine.ListFromRule.Equals(ExSheet.Engine.ListFromRule? other) -> bool
+ExSheet.Engine.ListFromRule.ListFromRule(string! Source) -> void
+ExSheet.Engine.ListFromRule.Source.get -> string!
+ExSheet.Engine.ListFromRule.Source.init -> void
+ExSheet.Engine.ListRule
+ExSheet.Engine.ListRule.Equals(ExSheet.Engine.ListRule? other) -> bool
+ExSheet.Engine.ListRule.Items.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.Engine.ListRule.ListRule(System.Collections.Generic.IEnumerable<string!>! items) -> void
+ExSheet.Engine.NumberRule
+ExSheet.Engine.NumberRule.Compared.get -> ExSheet.Engine.ValidationNumberKind
+ExSheet.Engine.NumberRule.Compared.init -> void
+ExSheet.Engine.NumberRule.Deconstruct(out ExSheet.Engine.ValidationNumberKind Compared, out ExSheet.Engine.ConditionOperator Operator, out string! First, out string? Second) -> void
+ExSheet.Engine.NumberRule.Equals(ExSheet.Engine.NumberRule? other) -> bool
+ExSheet.Engine.NumberRule.First.get -> string!
+ExSheet.Engine.NumberRule.First.init -> void
+ExSheet.Engine.NumberRule.NumberRule(ExSheet.Engine.ValidationNumberKind Compared, ExSheet.Engine.ConditionOperator Operator, string! First, string? Second = null) -> void
+ExSheet.Engine.NumberRule.Operator.get -> ExSheet.Engine.ConditionOperator
+ExSheet.Engine.NumberRule.Operator.init -> void
+ExSheet.Engine.NumberRule.Second.get -> string?
+ExSheet.Engine.NumberRule.Second.init -> void
 ExSheet.Engine.ScalePlace
 ExSheet.Engine.ScalePlace.<Clone>$() -> ExSheet.Engine.ScalePlace!
 ExSheet.Engine.ScalePlace.At.get -> ExSheet.Engine.ScalePosition
@@ -356,7 +414,10 @@ ExSheet.Engine.SetIcon.Set.init -> void
 ExSheet.Engine.SetIcon.SetIcon() -> void
 ExSheet.Engine.SetIcon.SetIcon(ExSheet.Engine.IconSetName Set, int Index) -> void
 ExSheet.Engine.Sheet.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
+ExSheet.Engine.Sheet.BreaksValidation(ExSheet.Engine.CellAddress address) -> bool
 ExSheet.Engine.Sheet.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
+ExSheet.Engine.Sheet.DataValidationAt(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.DataValidation?
+ExSheet.Engine.Sheet.DataValidations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DataValidation!>!
 ExSheet.Engine.Sheet.FilteredRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.FrozenColumns.get -> int
 ExSheet.Engine.Sheet.FrozenRows.get -> int
@@ -368,6 +429,7 @@ ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HintAt(string! text, int caret) -> ExSheet.Engine.ArgumentHint?
 ExSheet.Engine.Sheet.IsHidden.get -> bool
 ExSheet.Engine.Sheet.TabColour.get -> string?
+ExSheet.Engine.Sheet.ValidationChoices(ExSheet.Engine.CellAddress address) -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ValidationChoice!>?
 ExSheet.Engine.SheetAutoFilter
 ExSheet.Engine.SheetAutoFilter.Criteria.get -> System.Collections.Generic.IReadOnlyDictionary<int, ExSheet.Engine.AutoFilterCriterion!>!
 ExSheet.Engine.SheetAutoFilter.Equals(ExSheet.Engine.SheetAutoFilter? other) -> bool
@@ -376,10 +438,13 @@ ExSheet.Engine.SheetAutoFilter.HeaderRow.get -> int
 ExSheet.Engine.SheetAutoFilter.Range.get -> ExSheet.Engine.CellRange
 ExSheet.Engine.SheetAutoFilter.With(int column, ExSheet.Engine.AutoFilterCriterion? criterion) -> ExSheet.Engine.SheetAutoFilter!
 ExSheet.Engine.SheetBlock.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
+ExSheet.Engine.SheetBlock.DataValidations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DataValidation!>!
 ExSheet.Engine.SheetDocument.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
 ExSheet.Engine.SheetDocument.AutoFilter.init -> void
 ExSheet.Engine.SheetDocument.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
 ExSheet.Engine.SheetDocument.ConditionalFormats.init -> void
+ExSheet.Engine.SheetDocument.DataValidations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DataValidation!>!
+ExSheet.Engine.SheetDocument.DataValidations.init -> void
 ExSheet.Engine.SheetDocument.FilteredRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.SheetDocument.FilteredRows.init -> void
 ExSheet.Engine.SheetDocument.FrozenColumns.get -> int
@@ -461,6 +526,49 @@ ExSheet.Engine.TopCondition.Percent.init -> void
 ExSheet.Engine.TopCondition.Rank.get -> int
 ExSheet.Engine.TopCondition.Rank.init -> void
 ExSheet.Engine.TopCondition.TopCondition(int Rank, bool Percent = false, bool Bottom = false) -> void
+ExSheet.Engine.ValidationAlert
+ExSheet.Engine.ValidationAlert.<Clone>$() -> ExSheet.Engine.ValidationAlert!
+ExSheet.Engine.ValidationAlert.Deconstruct(out ExSheet.Engine.ValidationAlertStyle Style, out string! Title, out string! Text) -> void
+ExSheet.Engine.ValidationAlert.Equals(ExSheet.Engine.ValidationAlert? other) -> bool
+ExSheet.Engine.ValidationAlert.Style.get -> ExSheet.Engine.ValidationAlertStyle
+ExSheet.Engine.ValidationAlert.Style.init -> void
+ExSheet.Engine.ValidationAlert.Text.get -> string!
+ExSheet.Engine.ValidationAlert.Text.init -> void
+ExSheet.Engine.ValidationAlert.Title.get -> string!
+ExSheet.Engine.ValidationAlert.Title.init -> void
+ExSheet.Engine.ValidationAlert.ValidationAlert(ExSheet.Engine.ValidationAlertStyle Style, string! Title = "", string! Text = "") -> void
+ExSheet.Engine.ValidationAlertStyle
+ExSheet.Engine.ValidationAlertStyle.Information = 2 -> ExSheet.Engine.ValidationAlertStyle
+ExSheet.Engine.ValidationAlertStyle.Stop = 0 -> ExSheet.Engine.ValidationAlertStyle
+ExSheet.Engine.ValidationAlertStyle.Warning = 1 -> ExSheet.Engine.ValidationAlertStyle
+ExSheet.Engine.ValidationChoice
+ExSheet.Engine.ValidationChoice.<Clone>$() -> ExSheet.Engine.ValidationChoice!
+ExSheet.Engine.ValidationChoice.Deconstruct(out string! Text, out ExSheet.Engine.Value Value, out ExSheet.Engine.NumberFormat! Format) -> void
+ExSheet.Engine.ValidationChoice.Equals(ExSheet.Engine.ValidationChoice? other) -> bool
+ExSheet.Engine.ValidationChoice.Format.get -> ExSheet.Engine.NumberFormat!
+ExSheet.Engine.ValidationChoice.Format.init -> void
+ExSheet.Engine.ValidationChoice.Text.get -> string!
+ExSheet.Engine.ValidationChoice.Text.init -> void
+ExSheet.Engine.ValidationChoice.ValidationChoice(string! Text, ExSheet.Engine.Value Value, ExSheet.Engine.NumberFormat! Format) -> void
+ExSheet.Engine.ValidationChoice.Value.get -> ExSheet.Engine.Value
+ExSheet.Engine.ValidationChoice.Value.init -> void
+ExSheet.Engine.ValidationMessage
+ExSheet.Engine.ValidationMessage.<Clone>$() -> ExSheet.Engine.ValidationMessage!
+ExSheet.Engine.ValidationMessage.Deconstruct(out string! Title, out string! Text) -> void
+ExSheet.Engine.ValidationMessage.Equals(ExSheet.Engine.ValidationMessage? other) -> bool
+ExSheet.Engine.ValidationMessage.Text.get -> string!
+ExSheet.Engine.ValidationMessage.Text.init -> void
+ExSheet.Engine.ValidationMessage.Title.get -> string!
+ExSheet.Engine.ValidationMessage.Title.init -> void
+ExSheet.Engine.ValidationMessage.ValidationMessage(string! Title, string! Text) -> void
+ExSheet.Engine.ValidationNumberKind
+ExSheet.Engine.ValidationNumberKind.Date = 2 -> ExSheet.Engine.ValidationNumberKind
+ExSheet.Engine.ValidationNumberKind.Decimal = 1 -> ExSheet.Engine.ValidationNumberKind
+ExSheet.Engine.ValidationNumberKind.TextLength = 4 -> ExSheet.Engine.ValidationNumberKind
+ExSheet.Engine.ValidationNumberKind.Time = 3 -> ExSheet.Engine.ValidationNumberKind
+ExSheet.Engine.ValidationNumberKind.Whole = 0 -> ExSheet.Engine.ValidationNumberKind
+ExSheet.Engine.ValidationRule
+ExSheet.Engine.ValidationRule.ValidationRule(ExSheet.Engine.ValidationRule! original) -> void
 ExSheet.Engine.Workbook.AutoFilterValues(string! sheet, int column) -> ExSheet.Engine.AutoFilterChoices!
 ExSheet.Engine.Workbook.CustomFunctions.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>!
 ExSheet.Engine.Workbook.FilterColumn(string! sheet, int column, ExSheet.Engine.AutoFilterCriterion? criterion) -> ExSheet.Engine.WorkbookChange!
@@ -468,6 +576,7 @@ ExSheet.Engine.Workbook.FreezePanes(string! sheet, int rows, int columns) -> boo
 ExSheet.Engine.Workbook.HideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.HideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.HideSheet(string! sheet) -> bool
+ExSheet.Engine.Workbook.JudgeEntry(string! sheet, ExSheet.Engine.CellAddress address, string! typed) -> ExSheet.Engine.DataValidation?
 ExSheet.Engine.Workbook.ReapplyAutoFilter(string! sheet) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.RecalculateFunctions(params System.Collections.Generic.IReadOnlyList<string!>! names) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.SetAutoFilter(string! sheet, ExSheet.Engine.CellRange? range) -> ExSheet.Engine.WorkbookChange!
@@ -478,6 +587,10 @@ ExSheet.Engine.Workbook.TakeCustomFunctionResults(System.Collections.Generic.IRe
 ExSheet.Engine.Workbook.TakeFunctionFailures() -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CustomFunctionFailure!>!
 ExSheet.Engine.Workbook.UnhideColumns(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.UnhideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
+override ExSheet.Engine.AnyValueRule.<Clone>$() -> ExSheet.Engine.AnyValueRule!
+override ExSheet.Engine.AnyValueRule.Equals(object? obj) -> bool
+override ExSheet.Engine.AnyValueRule.GetHashCode() -> int
+override ExSheet.Engine.AnyValueRule.ToString() -> string!
 override ExSheet.Engine.AutoFilterChoices.Equals(object? obj) -> bool
 override ExSheet.Engine.AutoFilterChoices.GetHashCode() -> int
 override ExSheet.Engine.AutoFilterChoices.ToString() -> string!
@@ -516,10 +629,16 @@ override ExSheet.Engine.ConditionalFormat.GetHashCode() -> int
 override ExSheet.Engine.ConditionalLook.Equals(object? obj) -> bool
 override ExSheet.Engine.ConditionalLook.GetHashCode() -> int
 override ExSheet.Engine.ConditionalLook.ToString() -> string!
+override ExSheet.Engine.CustomRule.<Clone>$() -> ExSheet.Engine.CustomRule!
+override ExSheet.Engine.CustomRule.Equals(object? obj) -> bool
+override ExSheet.Engine.CustomRule.GetHashCode() -> int
+override ExSheet.Engine.CustomRule.ToString() -> string!
 override ExSheet.Engine.DataBarCondition.<Clone>$() -> ExSheet.Engine.DataBarCondition!
 override ExSheet.Engine.DataBarCondition.Equals(object? obj) -> bool
 override ExSheet.Engine.DataBarCondition.GetHashCode() -> int
 override ExSheet.Engine.DataBarCondition.ToString() -> string!
+override ExSheet.Engine.DataValidation.Equals(object? obj) -> bool
+override ExSheet.Engine.DataValidation.GetHashCode() -> int
 override ExSheet.Engine.DateCondition.<Clone>$() -> ExSheet.Engine.DateCondition!
 override ExSheet.Engine.DateCondition.Equals(object? obj) -> bool
 override ExSheet.Engine.DateCondition.GetHashCode() -> int
@@ -549,6 +668,18 @@ override ExSheet.Engine.IconSetCondition.ToString() -> string!
 override ExSheet.Engine.IconStep.Equals(object? obj) -> bool
 override ExSheet.Engine.IconStep.GetHashCode() -> int
 override ExSheet.Engine.IconStep.ToString() -> string!
+override ExSheet.Engine.ListFromRule.<Clone>$() -> ExSheet.Engine.ListFromRule!
+override ExSheet.Engine.ListFromRule.Equals(object? obj) -> bool
+override ExSheet.Engine.ListFromRule.GetHashCode() -> int
+override ExSheet.Engine.ListFromRule.ToString() -> string!
+override ExSheet.Engine.ListRule.<Clone>$() -> ExSheet.Engine.ListRule!
+override ExSheet.Engine.ListRule.Equals(object? obj) -> bool
+override ExSheet.Engine.ListRule.GetHashCode() -> int
+override ExSheet.Engine.ListRule.ToString() -> string!
+override ExSheet.Engine.NumberRule.<Clone>$() -> ExSheet.Engine.NumberRule!
+override ExSheet.Engine.NumberRule.Equals(object? obj) -> bool
+override ExSheet.Engine.NumberRule.GetHashCode() -> int
+override ExSheet.Engine.NumberRule.ToString() -> string!
 override ExSheet.Engine.ScalePlace.Equals(object? obj) -> bool
 override ExSheet.Engine.ScalePlace.GetHashCode() -> int
 override ExSheet.Engine.ScalePlace.ToString() -> string!
@@ -575,18 +706,37 @@ override ExSheet.Engine.TopCondition.<Clone>$() -> ExSheet.Engine.TopCondition!
 override ExSheet.Engine.TopCondition.Equals(object? obj) -> bool
 override ExSheet.Engine.TopCondition.GetHashCode() -> int
 override ExSheet.Engine.TopCondition.ToString() -> string!
+override ExSheet.Engine.ValidationAlert.Equals(object? obj) -> bool
+override ExSheet.Engine.ValidationAlert.GetHashCode() -> int
+override ExSheet.Engine.ValidationAlert.ToString() -> string!
+override ExSheet.Engine.ValidationChoice.Equals(object? obj) -> bool
+override ExSheet.Engine.ValidationChoice.GetHashCode() -> int
+override ExSheet.Engine.ValidationChoice.ToString() -> string!
+override ExSheet.Engine.ValidationMessage.Equals(object? obj) -> bool
+override ExSheet.Engine.ValidationMessage.GetHashCode() -> int
+override ExSheet.Engine.ValidationMessage.ToString() -> string!
+override ExSheet.Engine.ValidationRule.Equals(object? obj) -> bool
+override ExSheet.Engine.ValidationRule.GetHashCode() -> int
+override ExSheet.Engine.ValidationRule.ToString() -> string!
+override sealed ExSheet.Engine.AnyValueRule.Equals(ExSheet.Engine.ValidationRule? other) -> bool
 override sealed ExSheet.Engine.AverageCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.BlankCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.CellCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.ColourScaleCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
+override sealed ExSheet.Engine.CustomRule.Equals(ExSheet.Engine.ValidationRule? other) -> bool
 override sealed ExSheet.Engine.DataBarCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.DateCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.DuplicateCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.ErrorCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.FormulaCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.IconSetCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
+override sealed ExSheet.Engine.ListFromRule.Equals(ExSheet.Engine.ValidationRule? other) -> bool
+override sealed ExSheet.Engine.ListRule.Equals(ExSheet.Engine.ValidationRule? other) -> bool
+override sealed ExSheet.Engine.NumberRule.Equals(ExSheet.Engine.ValidationRule? other) -> bool
 override sealed ExSheet.Engine.TextCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.TopCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
+static ExSheet.Engine.AnyValueRule.operator !=(ExSheet.Engine.AnyValueRule? left, ExSheet.Engine.AnyValueRule? right) -> bool
+static ExSheet.Engine.AnyValueRule.operator ==(ExSheet.Engine.AnyValueRule? left, ExSheet.Engine.AnyValueRule? right) -> bool
 static ExSheet.Engine.AutoFilterChoices.operator !=(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
 static ExSheet.Engine.AutoFilterChoices.operator ==(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
 static ExSheet.Engine.AutoFilterCondition.operator !=(ExSheet.Engine.AutoFilterCondition? left, ExSheet.Engine.AutoFilterCondition? right) -> bool
@@ -623,6 +773,8 @@ static ExSheet.Engine.ColourScalePoint.Percentile(double value, ExSheet.Engine.C
 static ExSheet.Engine.ConditionalLook.None.get -> ExSheet.Engine.ConditionalLook!
 static ExSheet.Engine.ConditionalLook.operator !=(ExSheet.Engine.ConditionalLook? left, ExSheet.Engine.ConditionalLook? right) -> bool
 static ExSheet.Engine.ConditionalLook.operator ==(ExSheet.Engine.ConditionalLook? left, ExSheet.Engine.ConditionalLook? right) -> bool
+static ExSheet.Engine.CustomRule.operator !=(ExSheet.Engine.CustomRule? left, ExSheet.Engine.CustomRule? right) -> bool
+static ExSheet.Engine.CustomRule.operator ==(ExSheet.Engine.CustomRule? left, ExSheet.Engine.CustomRule? right) -> bool
 static ExSheet.Engine.DataBarCondition.operator !=(ExSheet.Engine.DataBarCondition? left, ExSheet.Engine.DataBarCondition? right) -> bool
 static ExSheet.Engine.DataBarCondition.operator ==(ExSheet.Engine.DataBarCondition? left, ExSheet.Engine.DataBarCondition? right) -> bool
 static ExSheet.Engine.DateCondition.operator !=(ExSheet.Engine.DateCondition? left, ExSheet.Engine.DateCondition? right) -> bool
@@ -644,6 +796,12 @@ static ExSheet.Engine.IconSetCondition.operator !=(ExSheet.Engine.IconSetConditi
 static ExSheet.Engine.IconSetCondition.operator ==(ExSheet.Engine.IconSetCondition? left, ExSheet.Engine.IconSetCondition? right) -> bool
 static ExSheet.Engine.IconStep.operator !=(ExSheet.Engine.IconStep? left, ExSheet.Engine.IconStep? right) -> bool
 static ExSheet.Engine.IconStep.operator ==(ExSheet.Engine.IconStep? left, ExSheet.Engine.IconStep? right) -> bool
+static ExSheet.Engine.ListFromRule.operator !=(ExSheet.Engine.ListFromRule? left, ExSheet.Engine.ListFromRule? right) -> bool
+static ExSheet.Engine.ListFromRule.operator ==(ExSheet.Engine.ListFromRule? left, ExSheet.Engine.ListFromRule? right) -> bool
+static ExSheet.Engine.ListRule.operator !=(ExSheet.Engine.ListRule? left, ExSheet.Engine.ListRule? right) -> bool
+static ExSheet.Engine.ListRule.operator ==(ExSheet.Engine.ListRule? left, ExSheet.Engine.ListRule? right) -> bool
+static ExSheet.Engine.NumberRule.operator !=(ExSheet.Engine.NumberRule? left, ExSheet.Engine.NumberRule? right) -> bool
+static ExSheet.Engine.NumberRule.operator ==(ExSheet.Engine.NumberRule? left, ExSheet.Engine.NumberRule? right) -> bool
 static ExSheet.Engine.ScalePlace.AtFormula(string! formula) -> ExSheet.Engine.ScalePlace!
 static ExSheet.Engine.ScalePlace.Auto.get -> ExSheet.Engine.ScalePlace!
 static ExSheet.Engine.ScalePlace.Max.get -> ExSheet.Engine.ScalePlace!
@@ -660,7 +818,10 @@ static ExSheet.Engine.SheetAutoFilter.OperandNumber(string! operand, System.Glob
 static ExSheet.Engine.SheetAutoFilter.OperandText(double number, System.Globalization.CultureInfo! culture) -> string!
 static ExSheet.Engine.SheetEdit.AddConditionalFormat(ExSheet.Engine.ConditionalFormat! rule) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.ClearConditionalFormats(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>? ranges = null) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.ClearDataValidations(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>? ranges = null) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.SetConditionalFormats(System.Collections.Generic.IEnumerable<ExSheet.Engine.ConditionalFormat!>! rules) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.SetDataValidation(ExSheet.Engine.DataValidation! validation) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.SetDataValidations(System.Collections.Generic.IEnumerable<ExSheet.Engine.DataValidation!>! validations) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.Sort(ExSheet.Engine.CellRange range, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SortLevel!>! levels, ExSheet.Engine.SortOptions? options = null) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetWire.ReadCustomFunctionResults(string! json) -> System.Collections.Generic.IReadOnlyList<(string! Sheet, ExSheet.Engine.CellAddress Cell, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>! Rows)>!
 static ExSheet.Engine.ShownDataBar.operator !=(ExSheet.Engine.ShownDataBar? left, ExSheet.Engine.ShownDataBar? right) -> bool
@@ -675,9 +836,22 @@ static ExSheet.Engine.TextCondition.operator !=(ExSheet.Engine.TextCondition? le
 static ExSheet.Engine.TextCondition.operator ==(ExSheet.Engine.TextCondition? left, ExSheet.Engine.TextCondition? right) -> bool
 static ExSheet.Engine.TopCondition.operator !=(ExSheet.Engine.TopCondition? left, ExSheet.Engine.TopCondition? right) -> bool
 static ExSheet.Engine.TopCondition.operator ==(ExSheet.Engine.TopCondition? left, ExSheet.Engine.TopCondition? right) -> bool
+static ExSheet.Engine.ValidationAlert.Default.get -> ExSheet.Engine.ValidationAlert!
+static ExSheet.Engine.ValidationAlert.operator !=(ExSheet.Engine.ValidationAlert? left, ExSheet.Engine.ValidationAlert? right) -> bool
+static ExSheet.Engine.ValidationAlert.operator ==(ExSheet.Engine.ValidationAlert? left, ExSheet.Engine.ValidationAlert? right) -> bool
+static ExSheet.Engine.ValidationChoice.operator !=(ExSheet.Engine.ValidationChoice? left, ExSheet.Engine.ValidationChoice? right) -> bool
+static ExSheet.Engine.ValidationChoice.operator ==(ExSheet.Engine.ValidationChoice? left, ExSheet.Engine.ValidationChoice? right) -> bool
+static ExSheet.Engine.ValidationMessage.None.get -> ExSheet.Engine.ValidationMessage!
+static ExSheet.Engine.ValidationMessage.operator !=(ExSheet.Engine.ValidationMessage? left, ExSheet.Engine.ValidationMessage? right) -> bool
+static ExSheet.Engine.ValidationMessage.operator ==(ExSheet.Engine.ValidationMessage? left, ExSheet.Engine.ValidationMessage? right) -> bool
+static ExSheet.Engine.ValidationRule.operator !=(ExSheet.Engine.ValidationRule? left, ExSheet.Engine.ValidationRule? right) -> bool
+static ExSheet.Engine.ValidationRule.operator ==(ExSheet.Engine.ValidationRule? left, ExSheet.Engine.ValidationRule? right) -> bool
 virtual ExSheet.Engine.FormatCondition.EqualityContract.get -> System.Type!
 virtual ExSheet.Engine.FormatCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 virtual ExSheet.Engine.FormatCondition.PrintMembers(System.Text.StringBuilder! builder) -> bool
+virtual ExSheet.Engine.ValidationRule.EqualityContract.get -> System.Type!
+virtual ExSheet.Engine.ValidationRule.Equals(ExSheet.Engine.ValidationRule? other) -> bool
+virtual ExSheet.Engine.ValidationRule.PrintMembers(System.Text.StringBuilder! builder) -> bool
 ~override ExSheet.Engine.HiddenRun.Equals(object obj) -> bool
 ~override ExSheet.Engine.HiddenRun.ToString() -> string
 ~override ExSheet.Engine.SetIcon.Equals(object obj) -> bool

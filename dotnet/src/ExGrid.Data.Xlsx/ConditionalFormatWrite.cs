@@ -199,14 +199,16 @@ internal static class ConditionalFormatWrite
         w.WriteEndElement();
     }
 
-    /// <summary>The worksheet's extension list, where a rule of its stands there.</summary>
+    /// <summary>Whether a rule has a part in the worksheet's extension list.</summary>
+    public static bool HasExtensions(IEnumerable<(XlsxConditionalFormat Format, int? Differential)> placed) => Extended(0, placed).Count > 0;
+
+    /// <summary>The rules that stand in the worksheet's extension list, in an <c>&lt;ext&gt;</c> of their own; nothing where there are none.</summary>
     public static void WriteExtension(XmlWriter w, int sheet, IReadOnlyList<(XlsxConditionalFormat Format, int? Differential)> placed, Func<string, int> numberFormatId)
     {
         const string x14 = "x14", xm = "xm";
         var extensions = Extended(sheet, placed);
         if (extensions.Count == 0)
             return;
-        w.WriteStartElement("extLst");
         w.WriteStartElement("ext");
         w.WriteAttributeString("uri", Names.ConditionalFormatsExtension);
         w.WriteAttributeString("xmlns", x14, null, Names.Spreadsheet2009);
@@ -258,7 +260,6 @@ internal static class ConditionalFormatWrite
             w.WriteElementString(xm, "sqref", Names.SpreadsheetFormula, format.Reference);
             w.WriteEndElement();
         }
-        w.WriteEndElement();
         w.WriteEndElement();
         w.WriteEndElement();
     }

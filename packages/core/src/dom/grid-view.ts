@@ -124,7 +124,7 @@ import {
     resolveColumns, type GridAction, type GridActionEvent, type GridCellButtonPress, type GridColumn, type GridRowToggled, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
 } from './grid-column';
 import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
-import { selectionLayers, type FillPaint, type GripPaint, type LayerGrip, type LayerPiece, type PointPaint, type SelectionLayers } from './selection-layers';
+import { selectionLayers, type CellButtonPaint, type FillPaint, type GripPaint, type LayerGrip, type LayerPiece, type PointPaint, type SelectionLayers } from './selection-layers';
 import { handle as paintedHandle, handleCell, handleCentrePx, type ReadableEdge } from '../paint/selection-styles';
 import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SelectionSummary, type SummaryAnswerer } from './selection-summary';
@@ -5321,16 +5321,30 @@ export class GridView<Row> {
         const answer: unknown = declared(row, resolved.column);
         if (answer === undefined) return undefined;
         if (typeof answer !== 'object' || answer === null) throw new TypeError(`cellButton answers a Cell Button or undefined (ADR-0734), not ${answer === null ? 'null' : typeof answer}.`);
-        const { label, filtered, sorted }: { readonly label?: unknown; readonly filtered?: unknown; readonly sorted?: unknown } = answer;
+        const { label, filtered, sorted, atFocus }: { readonly label?: unknown; readonly filtered?: unknown; readonly sorted?: unknown; readonly atFocus?: unknown } = answer;
         if (typeof label !== 'string' || label.trim() === '') throw new TypeError('A Cell Button is named in the Consumer\'s words: its label is not empty (ADR-0033, ADR-0734).');
         if (filtered !== undefined && typeof filtered !== 'boolean') throw new TypeError('A Cell Button\'s filtered is true or false (ADR-0734).');
+        if (atFocus !== undefined && typeof atFocus !== 'boolean') throw new TypeError('A Cell Button\'s atFocus is true or false (ADR-0774).');
         if (sorted !== undefined && sorted !== 'ascending' && sorted !== 'descending') throw new TypeError(`A Cell Button's sorted is 'ascending' or 'descending' (ADR-0734), not ${JSON.stringify(sorted)}.`);
         return answer as GridCellButton; // oxlint-disable-line typescript/no-unsafe-type-assertion -- every member was checked above
     }
 
-    // The room a Cell Button takes from its cell's text (ADR-0734 section 2): the column menu's band.
+    // The room a Cell Button takes from its cell's text (ADR-0734 section 2): the column menu's band; none for one that
+    // stands beside its cell (ADR-0774).
     #cellButtonRoomPx(row: Row, resolved: ResolvedColumn<Row>): number {
-        return this.#cellButtonOf(row, resolved) === undefined ? 0 : this.#metrics.menuButtonBandPx;
+        const button = this.#cellButtonOf(row, resolved);
+        return button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx;
+    }
+
+    // The Cell Button drawn beside the Focus now (ADR-0774), with the row it was asked for: none while an edit is open,
+    // whose editor covers the cell.
+    #buttonBesideFocus(): { readonly row: Row; readonly cell: CellPosition; readonly column: ResolvedColumn<Row>; readonly declared: GridCellButton } | undefined {
+        const focus = this.#held.selection.focus;
+        if (this.#cellPaint.cellButton === undefined || focus === undefined || this.#edit !== undefined || focus.column >= this.#columns.length) return undefined;
+        const held = this.#rowAt(focus.row);
+        const column = itemAt(this.#columns, focus.column);
+        const declared = held === undefined ? undefined : this.#cellButtonOf(held.row, column);
+        return held === undefined || declared?.atFocus !== true ? undefined : { row: held.row, cell: focus, column, declared };
     }
 
     // The room a Cell Icon takes from its cell's text (ADR-0771 section 3).
@@ -5482,7 +5496,8 @@ export class GridView<Row> {
 
     // The row a button was painted in, under the order and source of the pass that painted it.
     #pressedRowOf(button: Element): PressedRow<Row> | undefined {
-        const element = button.closest('[role="row"]');
+        // A Cell Button beside the Focus stands in no row, and is noted by itself (ADR-0774).
+        const element = button.closest('[role="row"], .ex-cell-button-at-focus');
         const painted = element === null ? undefined : this.#rowsPainted.get(element);
         const under = this.#paintedUnder;
         return painted === undefined || under === undefined ? undefined : { ...painted, ...under };
@@ -6266,7 +6281,7 @@ export class GridView<Row> {
     /**
      * A commit leaves the grid as an Edit Intent and nothing else (ADR-0007): the painted value does not change
      * until the source hands over a new row instance. True once no edit stands; false when a Reject or a
-     * refusal held the editor, whose gesture then keeps no meaning of its own (ADR-0034), and false while the
+     * refusal held the editor, or a Discard ended the edit (ADR-0774), whose gesture then keeps no meaning of its own (ADR-0034), and false while the
      * commit is pending (ADR-0380): its gesture is taken again once it lands. `retake` is false for a commit made
      * by the Consumer's own call, whose caller is told and has no gesture to take again. `judged` is a verdict
      * answered later, with the signal it was handed: the commit is taken again against the rows as they stand
@@ -6319,6 +6334,11 @@ export class GridView<Row> {
         if (verdict === undefined) return false;
         if (verdict.kind === 'reject') {
             this.#holdEdit(edit, verdict.message);
+            return false;
+        }
+        // Dropped on the user's word to the Consumer, as Escape drops it: the gesture keeps no meaning (ADR-0774).
+        if (verdict.kind === 'discard') {
+            this.#endEdit(undefined);
             return false;
         }
         // The commit lands over whatever the cell paints now, and the intent says what the user saw of it
@@ -7455,6 +7475,10 @@ export class GridView<Row> {
         if (verdict === undefined) return;
         if (verdict.kind === 'reject') {
             this.#holdEdit(edit, verdict.message);
+            return;
+        }
+        if (verdict.kind === 'discard') {
+            this.#endEdit(undefined);
             return;
         }
         this.#supersedeFill();
@@ -11118,6 +11142,8 @@ export class GridView<Row> {
                 refused(verdict.message);
                 return;
             }
+            // Nothing is written, and the match stays the current one (ADR-0774).
+            if (verdict.kind === 'discard') return;
             this.#supersedeFill();
             const intent = new GridEditIntent(holding.row, name, text, painted, painted, controller.signal);
             // The user's own write (D1), noted before the Consumer hears it, and taken back if refused.
@@ -13628,6 +13654,7 @@ export class GridView<Row> {
                 this.#shadeHolds = pieces.shade !== undefined;
             }
         }
+        this.#noteBesideFocus(this.#pinnedLayer, this.#selectionLayer);
         return this.#shadeHolds ? [this.#shadeLayer, this.#pinnedLayer, this.#selectionLayer] : [this.#pinnedLayer, this.#selectionLayer];
     }
 
@@ -13646,6 +13673,7 @@ export class GridView<Row> {
     // What the selection layers are painted from, each held, so a pass that moved none of them writes nothing.
     #layerInputsNow(visible: RowRange | undefined, firstOpenRow: number, underHeader: boolean, handle: FillHandleAt | undefined,
         readable: ReadableEdge | undefined): Readonly<Record<string, unknown>> {
+        const button = this.#buttonBesideFocus();
         return {
             selection: this.#held.selection, copied: this.#copied, start: visible?.start, count: visible?.count, styles: this.#styles,
             rowHeightPx: this.#metrics.rowHeightPx, scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
@@ -13664,6 +13692,9 @@ export class GridView<Row> {
             pointDashes: this.#pointDashesRange(),
             // The grips (ADR-0480): drawn while a Reference can be dragged, held at the edges of what covers them.
             grips: this.#gripsShown(), pinnedWidthPx: this.#styles.geometry.pinnedWidthPx, leadWidthPx: this.#styles.geometry.leadWidthPx,
+            // The Cell Button beside the Focus (ADR-0774): the row and what it declares; the Focus is the Selection's.
+            buttonRow: button?.row, buttonLabel: button?.declared.label, buttonFiltered: button?.declared.filtered, buttonSorted: button?.declared.sorted,
+            buttonSizePx: this.#metrics.menuButtonWidthPx,
         };
     }
 
@@ -13688,15 +13719,25 @@ export class GridView<Row> {
                 point: this.#pointPaint(this.#edit === undefined ? undefined : this.#pointer, colouring),
                 pointDashes: this.#pointDashesRange(),
                 grips: this.#gripsShown() ? this.#gripPaint(colouring, extentRows, extentColumns) : undefined,
-            });
+            }, this.#cellButtonPaint());
+    }
+
+    #cellButtonPaint(): CellButtonPaint | undefined {
+        const button = this.#buttonBesideFocus();
+        if (button === undefined) return undefined;
+        const { geometry } = this.#styles;
+        return {
+            declared: button.declared, sizePx: this.#metrics.menuButtonWidthPx, pinnedRightPx: geometry.viewportWidthPx,
+            scrollableRightPx: Math.min(Math.max(this.#scrollLeftPx, 0), geometry.maxScrollLeftPx) + geometry.viewportWidthPx,
+        };
     }
 
     // Writes a layer set's rectangles into its three layers, a grip noted with the layer it stands in (ADR-0480).
     #fillLayers(pieces: SelectionLayers, shade: HTMLElement, pinnedLayer: HTMLElement, scrollableLayer: HTMLElement, band?: RowRange): void {
         const fill = (layer: HTMLElement, held: readonly LayerPiece[]): void => {
             const pinned = layer !== scrollableLayer;
-            layer.replaceChildren(...held.map(({ className, style, grip, selectionHandle, selectionActions }) => {
-                const made = this.#root.ownerDocument.createElement('div');
+            layer.replaceChildren(...held.map(({ className, style, grip, selectionHandle, selectionActions, cellButton }) => {
+                const made = cellButton === undefined ? this.#root.ownerDocument.createElement('div') : this.#besideFocusElement(cellButton);
                 made.className = className;
                 writeStyle(made, style);
                 if (grip !== undefined) {
@@ -13738,6 +13779,7 @@ export class GridView<Row> {
             this.#fillLayers(pieces, band.shadeLayer, band.pinnedLayer, band.selectionLayer, held);
             band.shadeHolds = pieces.shade !== undefined;
         }
+        this.#noteBesideFocus(band.pinnedLayer, band.selectionLayer);
         if (!band.shadeHolds) band.shadeLayer.remove();
         return band.shadeHolds ? [band.shadeLayer, band.pinnedLayer, band.selectionLayer] : [band.pinnedLayer, band.selectionLayer];
     }
@@ -15354,7 +15396,10 @@ export class GridView<Row> {
         // this paint, rather than leave it under a cell it does not describe. The pass has asked the cell again
         // already where it could (#followMessage); mid-drag, or with the row not in hand, it could not.
         const settled = this.#settledMessage;
-        const shown = settled?.text === undefined || settled.row === undefined || !this.#messageCurrent(settled) ? undefined
+        // Under a popover hung from a cell or from the header it would cover what the popover offers, so it gives way
+        // while one stands, and is back once it closes. The find panel stands while cells are gone through.
+        const givesWay = this.#popover !== undefined && this.#popover.kind !== 'find';
+        const shown = givesWay || settled?.text === undefined || settled.row === undefined || !this.#messageCurrent(settled) ? undefined
             : { cell: settled.cell, text: settled.text, row: settled.row };
         // An editor's message names the row the Window holds at its cell, or the row it opened on once the Window
         // holds none there, as its verdict is judged against (ADR-0034).
@@ -15636,7 +15681,7 @@ export class GridView<Row> {
         const drawing = appearance?.drawingOf(c);
         const button = this.#cellButtonOf(row, itemAt(this.#columns, c));
         const widthPx = this.#styles.geometry.declaredWidthPxOf(c) - (toggles ? this.#toggleRoomPx(column.name, row) : 0)
-            - (button === undefined ? 0 : this.#metrics.menuButtonBandPx) - (drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx);
+            - (button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx) - (drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx);
         const painted = cellPaint.paintedText?.(row, column, metrics.contentWidthPx(widthPx), metrics) ?? text;
         const decision = decideOverflow(type, painted, widthPx, metrics);
         const cell = this.#root.ownerDocument.createElement('div');
@@ -15673,7 +15718,10 @@ export class GridView<Row> {
                 cell.prepend(this.#rowToggleButton(itemAt(this.#columns, c), paint.open, text));
             }
         }
-        if (button !== undefined) {
+        // One beside the Focus is drawn in no cell: its cell says what Alt+↓ opens (ADR-0774).
+        if (button?.atFocus === true) {
+            cell.setAttribute('aria-haspopup', 'dialog');
+        } else if (button !== undefined) {
             // Named by its value alone, not by the button's words after it (ADR-0033, ADR-0734 section 7).
             cell.classList.add('ex-cell-button-cell');
             cell.setAttribute('aria-label', text);
@@ -15813,6 +15861,30 @@ export class GridView<Row> {
         button.setAttribute('data-ex-claims', 'click');
         this.#actionButtons.set(button, { column, cellButton: true });
         return button;
+    }
+
+    // The Cell Button beside the Focus (ADR-0774). Hidden from assistive technology, as every piece of its layer is: it
+    // stands in no cell, and what it does is said by its cell and done by Alt+↓.
+    #besideFocusElement(declared: GridCellButton): HTMLElement {
+        const { row, column } = defined(this.#buttonBesideFocus(), 'the Cell Button beside the Focus');
+        const button = this.#cellButtonElement(column, declared, this.#cellButtonOpenAt(row, column.column.name));
+        button.setAttribute('aria-hidden', 'true');
+        return button;
+    }
+
+    // Notes the cell the Cell Button beside the Focus stands for, in every pass that leaves it painted: its element is
+    // kept while its place and its declaration are the same, though the row under it may be a new version of itself.
+    #noteBesideFocus(...layers: readonly HTMLElement[]): void {
+        const beside = this.#buttonBesideFocus();
+        if (beside === undefined) return;
+        const { row, cell, column } = beside;
+        for (const layer of layers) {
+            const button = layer.lastElementChild;
+            if (button === null || !button.classList.contains('ex-cell-button-at-focus')) continue;
+            this.#rowsPainted.set(button, { row, index: cell.row });
+            this.#actionButtons.set(button, { column, cellButton: true });
+            setAttribute(button, 'aria-expanded', String(this.#cellButtonOpenAt(row, column.column.name)));
+        }
     }
 
     // Whether the popover a Cell Button opened stands under this cell now (ADR-0734 section 5).

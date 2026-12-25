@@ -25,6 +25,7 @@ public sealed class XlsxSheetReader : IDisposable
     private readonly List<XlsxElement> other = [];
     private readonly List<XlsxRowRun> hiddenRuns = [];
     private readonly ConditionalFormatRead conditional;
+    private readonly DataValidationRead validations = new();
     private bool zeroHeight;
     private State state;
     private int row = -1;
@@ -62,9 +63,9 @@ public sealed class XlsxSheetReader : IDisposable
     /// <summary>
     /// Every element of the worksheet the reader does not read, beside its cells and columns, in the file's order, complete
     /// once <see cref="ReadAsync"/> has returned false: <c>dimension</c>, <c>sheetViews</c> (of which only
-    /// <see cref="FrozenPanes"/> is read), <c>sheetFormatPr</c>, <c>mergeCells</c>, <c>dataValidations</c>, <c>hyperlinks</c>,
+    /// <see cref="FrozenPanes"/> is read), <c>sheetFormatPr</c>, <c>mergeCells</c>, <c>hyperlinks</c>,
     /// <c>drawing</c>, <c>legacyDrawing</c> (notes), <c>tableParts</c>, <c>sheetProtection</c>, <c>pageMargins</c>,
-    /// <c>pageSetup</c>, <c>extLst</c> (of which only <see cref="ConditionalFormats"/> are read) and the rest, each with its
+    /// <c>pageSetup</c>, <c>extLst</c> (of which only <see cref="ConditionalFormats"/> and <see cref="DataValidations"/> are read) and the rest, each with its
     /// attributes, its text and its children as far as <see cref="XlsxElement"/> keeps them. None of it is judged here: whether an
     /// element holds anything that matters is for the reader of the file to say.
     /// </summary>
@@ -97,6 +98,12 @@ public sealed class XlsxSheetReader : IDisposable
     /// false. Its <c>&lt;conditionalFormatting&gt;</c> elements are not among <see cref="OtherElements"/>.
     /// </summary>
     public XlsxConditionalFormatsRead ConditionalFormats => conditional.Read;
+
+    /// <summary>
+    /// The worksheet's data validations, its own and its extension list's, complete once <see cref="ReadAsync"/> has returned false.
+    /// Its <c>&lt;dataValidations&gt;</c> is not among <see cref="OtherElements"/>.
+    /// </summary>
+    public XlsxDataValidationsRead DataValidations => validations.Read;
 
     /// <summary>
     /// Reads the next batch of cells into <see cref="Cells"/>; false when the worksheet has no more. Refuses the file by name
@@ -574,10 +581,15 @@ public sealed class XlsxSheetReader : IDisposable
                 {
                     conditional.Formatting(WholeElement.Read(xml));
                 }
+                else if (xml.LocalName == "dataValidations")
+                {
+                    validations.Validations(WholeElement.Read(xml), isExtension: false);
+                }
                 else if (xml.LocalName == "extLst")
                 {
                     var extensions = WholeElement.Read(xml);
                     conditional.Extensions(extensions);
+                    validations.Extensions(extensions);
                     other.Add(extensions.Kept(0));
                 }
                 else

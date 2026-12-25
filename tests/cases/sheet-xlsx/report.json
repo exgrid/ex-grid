@@ -1241,7 +1241,7 @@
                 "replace": [
                   [
                     "</sheetData>",
-                    "</sheetData><sheetProtection sheet=\"1\"/><autoFilter ref=\"A1:B2\"/><mergeCells count=\"2\"><mergeCell ref=\"A1:B1\"/><mergeCell ref=\"A3:B3\"/></mergeCells><customSheetViews><customSheetView guid=\"{00000000-0000-0000-0000-000000000001}\"/></customSheetViews><conditionalFormatting sqref=\"A1\"><cfRule type=\"expression\" priority=\"1\"><formula>TRUE</formula></cfRule></conditionalFormatting><dataValidations count=\"1\"><dataValidation sqref=\"A1\"/></dataValidations><hyperlinks><hyperlink ref=\"A1\" r:id=\"rId9\"/></hyperlinks><printOptions gridLines=\"1\"/><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/><pageSetup orientation=\"landscape\"/><drawing r:id=\"rId1\"/><legacyDrawing r:id=\"rId2\"/><tableParts count=\"1\"><tablePart r:id=\"rId3\"/></tableParts>"
+                    "</sheetData><sheetProtection sheet=\"1\"/><autoFilter ref=\"A1:B2\"/><mergeCells count=\"2\"><mergeCell ref=\"A1:B1\"/><mergeCell ref=\"A3:B3\"/></mergeCells><customSheetViews><customSheetView guid=\"{00000000-0000-0000-0000-000000000001}\"/></customSheetViews><conditionalFormatting sqref=\"A1\"><cfRule type=\"expression\" priority=\"1\"><formula>TRUE</formula></cfRule></conditionalFormatting><dataValidations count=\"1\"><dataValidation type=\"list\" imeMode=\"hiragana\" sqref=\"A1\"><formula1>\"a,b\"</formula1></dataValidation></dataValidations><hyperlinks><hyperlink ref=\"A1\" r:id=\"rId9\"/></hyperlinks><printOptions gridLines=\"1\"/><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/><pageSetup orientation=\"landscape\"/><drawing r:id=\"rId1\"/><legacyDrawing r:id=\"rId2\"/><tableParts count=\"1\"><tablePart r:id=\"rId3\"/></tableParts>"
                   ],
                   [
                     "workbookViewId=\"0\" />",
@@ -1291,6 +1291,23 @@
                       }
                     }
                   ],
+                  "dataValidations": [
+                    {
+                      "ranges": [
+                        "A1"
+                      ],
+                      "allow": {
+                        "kind": "list",
+                        "items": [
+                          "a",
+                          "b"
+                        ]
+                      },
+                      "ignoreBlank": false,
+                      "showsInputMessage": false,
+                      "raisesErrorAlert": false
+                    }
+                  ],
                   "cells": [
                     {
                       "at": "A1",
@@ -1330,12 +1347,6 @@
                   "description": "'Trades' holds <customSheetViews>, which is not carried."
                 },
                 {
-                  "kind": "dataValidation",
-                  "sheet": "Trades",
-                  "detail": null,
-                  "description": "'Trades' has data validation, which is not carried."
-                },
-                {
                   "kind": "hyperlinks",
                   "sheet": "Trades",
                   "detail": null,
@@ -1364,6 +1375,12 @@
                   "sheet": "Trades",
                   "detail": null,
                   "description": "'Trades' has Excel Tables; their cells are carried, the Tables are not."
+                },
+                {
+                  "kind": "dataValidation",
+                  "sheet": "Trades",
+                  "detail": "imeMode",
+                  "description": "Data validation of 'Trades' turns an input method on or off for its cells, which is not carried; its rules are carried without it."
                 }
               ],
               "unsupportedFunctions": []

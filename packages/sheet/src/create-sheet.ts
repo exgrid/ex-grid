@@ -14,12 +14,12 @@ import {
     type GridFillIntent, type GridOverwriteNotice, type GridPasteIntent, type GridRefusal, type GridSelection, type GridViewRead, type EditDiscardReason, type SelectionRange,
     type ViewportSize, type GridCommand, type GridContextMenuContext, type GridEditorReference, type ReferenceKeyColour, type GridPointArrow, type GridPointState, type EditorCompletion,
     type SelectionSummary, type SummaryFigure, builtInCommandLabel, reloadNoticeLabelIds, onGridFontLoaded, GridMetrics, type FontProblem, type GridFont,
-    type GridCellButton, type GridCellButtonPress,
+    type GridCellButton, type GridCellButtonPress, type EditVerdict,
 } from '@ex-grid/core';
 import {
-    BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, Entry, NumberFormat, FormulaSyntaxError, IconSet, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
+    BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, type DataValidation, Entry, NumberFormat, FormulaSyntaxError, IconSet, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
     Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
-    type FormatCondition, type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
+    type FormatCondition, type ValidationChoice, type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
 } from '@ex-grid/sheet-engine';
 import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
@@ -42,6 +42,10 @@ import { SheetSortPanel, type SheetSortColumn } from './sheet-sort-panel';
 import { barPicture } from './sheet-bar-sample';
 import { iconSetGroups, iconSetPicture, SheetIcons } from './sheet-icons';
 import { SheetRuleForm, SheetRulesManager } from './sheet-rule-panel';
+import { SheetAlert } from './sheet-alert';
+import { SheetListPanel } from './sheet-list-panel';
+import { alertOf, alertSentence, inputMessageOf, SheetValidationDraft, validationsOver } from './sheet-validation';
+import { SheetValidationPanel } from './sheet-validation-panel';
 import { rangesMeet, readyBars, readyScales, scaleCondition, SheetRuleDraft } from './sheet-rules';
 import { SheetTabs } from './sheet-tabs';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
@@ -882,14 +886,26 @@ class SheetView {
     #choices: { readonly panel: SheetChoicesPanel; readonly selection: GridSelection; readonly keyTipRow: number | undefined } | undefined;
     // The Sort dialog while it stands in the grid's popover frame, the Sheet and the Selection it was opened over (ADR-0732).
     // The rule dialog or the Rules Manager while it stands (ADR-0770 section 5), over the Sheet and the Selection it was opened over.
-    #rulesDialog: { readonly panel: SheetRuleForm | SheetRulesManager; readonly selection: GridSelection } | undefined;
+    #rulesDialog: { readonly panel: SheetRuleForm | SheetRulesManager | SheetValidationPanel; readonly selection: GridSelection } | undefined;
+    // A cell's list of allowed values where one stands (ADR-0773 section 4), and the Selection it was opened over.
+    #validationList: { readonly panel: SheetListPanel; readonly selection: GridSelection } | undefined;
+    // The question an Error Alert asks, while an entry waits behind it (ADR-0773 section 3).
+    #alert: SheetAlert | undefined;
+    // The Sheets whose invalid data is circled (ADR-0773 section 5): the component's own state, recorded nowhere.
+    readonly #circled = new WeakSet<Sheet>();
+    // The marks and messages the grid was last handed, by what they are read from: new functions as any of it changes.
+    #validationMarks: {
+        readonly validations: readonly DataValidation[]; readonly reading: number | undefined; readonly words: SheetWords; readonly options: ValidationOptions;
+    } | undefined;
+    // Counts the changes under circled data: each may move what a cell breaks.
+    #circleReading = 0;
     #sortDialog: { readonly panel: SheetSortPanel; readonly sheet: Sheet; readonly selection: GridSelection } | undefined;
     // A column's AutoFilter popover where one stands (ADR-0733 section 4).
     #filterPopover: { readonly panel: SheetFilterPanel; readonly sheet: Sheet } | undefined;
     // The header cells' buttons the grid was last handed, by the Sheet, its AutoFilter and the words they were made with:
     // a new function only when one of those changes, as ADR-0734 asks of a Cell Button's declaration.
     #buttons: {
-        readonly sheet: Sheet; readonly filter: SheetAutoFilter | undefined; readonly words: SheetWords;
+        readonly sheet: Sheet; readonly filter: SheetAutoFilter | undefined; readonly validations: readonly DataValidation[]; readonly words: SheetWords;
         readonly of: (row: SheetRow, column: GridColumn<SheetRow>) => GridCellButton | undefined;
     } | undefined;
     // The Alt key went down alone where the toolbar's keys are heard, and its release has not been heard: the release
@@ -937,7 +953,7 @@ class SheetView {
         this.#workbook = this.#open(this.#options);
         this.#source = new SheetSource(this.#workbook.shown, () => this.#words, this.#findStepOf);
         this.#columnMetrics = SheetView.#metricsOf(this.#options, element.ownerDocument);
-        this.#columns = new SheetColumns(this.#columnMetrics, error => this.#words.formulaUnreadable(error));
+        this.#columns = new SheetColumns(this.#columnMetrics, this.#judge);
         this.#columns.read(this.#workbook.shown);
         this.#icons = new SheetIcons(this.#words);
         this.#appearance = this.#appearanceFor(this.#reading);
@@ -1049,7 +1065,7 @@ class SheetView {
         const resized = reopening || size.equals(before) ? undefined : this.#workbook.resize(size);
         if (!metrics.equals(this.#columnMetrics)) {
             this.#columnMetrics = metrics;
-            this.#columns = new SheetColumns(metrics, error => this.#words.formulaUnreadable(error));
+            this.#columns = new SheetColumns(metrics, this.#judge);
             this.#columns.read(this.#source.sheet);
         }
         const wordsMoved = next.label !== this.#options.label || next.japanese !== this.#options.japanese;
@@ -1346,30 +1362,39 @@ class SheetView {
         return true;
     }
 
-    // The header cells' buttons (ADR-0733 section 4, ADR-0734): each cell of the AutoFilter's header row on the Sheet
-    // shown carries one, named by its column's header, with Excel's funnel where its column filters.
+    // The cells' buttons. Each cell of the AutoFilter's header row on the Sheet shown carries one (ADR-0733 section 4, ADR-0734),
+    // named by its column's header, with Excel's funnel where its column filters; any other cell whose Data Validation is a
+    // list with its drop-down carries one beside it while it is the Focus (ADR-0773 section 4, ADR-0774).
     #cellButtons(): (row: SheetRow, column: GridColumn<SheetRow>) => GridCellButton | undefined {
         const sheet = this.#source.sheet;
-        const filter = sheet.autoFilter;
+        const { autoFilter: filter, dataValidations: validations } = sheet;
         const words = this.#words;
         const held = this.#buttons;
-        if (held?.sheet === sheet && held.filter === filter && held.words === words) return held.of;
+        if (held?.sheet === sheet && held.filter === filter && held.validations === validations && held.words === words) return held.of;
+        const list: GridCellButton = Object.freeze({ label: words.validation('list'), atFocus: true });
         const of = (row: SheetRow, column: GridColumn<SheetRow>): GridCellButton | undefined => {
-            if (filter === undefined || row.sheet !== sheet || row.index !== filter.headerRow) return undefined;
+            if (row.sheet !== sheet) return undefined;
             const at = indexOf(column);
-            if (at < filter.range.first.column || at > filter.range.last.column) return undefined;
-            return { label: words.filterButton(headerName(sheet, filter.headerRow, at)), filtered: filter.criteria.has(at) };
+            if (filter !== undefined && isFilterHeader(filter, row.index, at)) {
+                return { label: words.filterButton(headerName(sheet, filter.headerRow, at)), filtered: filter.criteria.has(at) };
+            }
+            return validations.length > 0 && hasDropDown(sheet.dataValidationAt(addressOf(row, column))) ? list : undefined;
         };
-        this.#buttons = { sheet, filter, words, of };
+        this.#buttons = { sheet, filter, validations, words, of };
         return of;
     }
 
-    // A header cell's button pressed, by the pointer or Alt+Down (ADR-0734): the column's popover opens under it.
+    // A cell's button pressed, by the pointer or Alt+Down (ADR-0734): a header cell's column's popover opens under it, or the
+    // cell's list of allowed values.
     readonly #onCellButtonPress = (press: GridCellButtonPress<SheetRow>): void => {
         const sheet = this.#source.sheet;
         const filter = sheet.autoFilter;
         const column = CellAddress.tryParseColumn(press.column);
-        if (filter === undefined || column === undefined || press.row.sheet !== sheet || press.row.index !== filter.headerRow) return;
+        if (column === undefined || press.row.sheet !== sheet) return;
+        if (filter === undefined || !isFilterHeader(filter, press.row.index, column)) {
+            this.#openValidationList(press, sheet, new CellAddress(press.row.index, column));
+            return;
+        }
         if (this.#editing) {
             this.#tell(this.#words.filterWhileEditing);
             return;
@@ -1874,6 +1899,8 @@ class SheetView {
     // at the old cells (ADR-0011, ADR-0142).
     #replaceWorkbook(opened: Workbook, fromFile: boolean): void {
         this.#dropWorkbookFindAll();
+        // What an Error Alert asks about is an entry of the Workbook that goes.
+        this.#alert?.withdraw();
         this.#fileOpened = fromFile;
         this.#workbook = opened;
         this.#history.clear();
@@ -1998,7 +2025,7 @@ class SheetView {
         const metrics = SheetView.#metricsOf(this.#options, this.#element.ownerDocument);
         if (metrics.equals(this.#columnMetrics)) return;
         this.#columnMetrics = metrics;
-        this.#columns = new SheetColumns(metrics, error => this.#words.formulaUnreadable(error));
+        this.#columns = new SheetColumns(metrics, this.#judge);
         this.#columns.read(this.#source.sheet);
         this.#grid?.update(this.#gridOptions());
     }
@@ -2084,6 +2111,8 @@ class SheetView {
             onRefused: this.#onRefused,
             // The AutoFilter's buttons in its header cells, and their presses (ADR-0733 section 4, ADR-0734).
             cellButton: this.#cellButtons(),
+            // The Input Message of the cell the Focus stands on, and the marks of invalid data (ADR-0773 sections 4 and 5).
+            ...this.#validationOptions(),
             onCellButtonPress: this.#onCellButtonPress,
             onEditDiscarded: this.#onEditDiscarded,
             onEditNotOpened: this.#onEditNotOpened,
@@ -2467,6 +2496,7 @@ class SheetView {
         if (this.#choices?.selection.equals(selection) === false) this.#endChoices();
         if (this.#sortDialog?.selection.equals(selection) === false) this.#endSortDialog();
         if (this.#rulesDialog?.selection.equals(selection) === false) this.#endRulesDialog();
+        if (this.#validationList?.selection.equals(selection) === false) this.#endValidationList();
         // A Selection the grid dropped, as another Sheet is shown, is no move of the user's: the notice stands.
         if (selection.isEmpty) return;
         // The user moved on: what the notice said is behind them, unless it was told by the gesture that moved.
@@ -2868,6 +2898,10 @@ class SheetView {
             conditionalFormat: item('conditionalFormat', undefined, undefined, {
                 text: words.toolbarItem('conditionalFormat'), list: () => this.#rulesChoices(),
             }),
+            // Excel's Data tab's Data Validation (ADR-0773 section 7): not in the default row.
+            dataValidation: item('dataValidation', undefined, undefined, {
+                text: words.toolbarItem('dataValidation'), list: () => this.#validationMenu(),
+            }),
         };
         return toolbarRowsOf(this.#options).map((row, r) => {
             const { label, keyTip, items }: SheetToolbarRowOptions = row === 'default' ? { label: words.toolbarHomeRow, keyTip: 'H', items: defaultToolbarRow } : row;
@@ -2987,12 +3021,12 @@ class SheetView {
         act({ grid, sheet: this.#source.sheet, selection, ranges: selection.ranges.map(this.#rangeOf) });
     }
 
-    // Sets the rules `edit` carries, as one step; the words of a refusal, or `undefined`.
-    #setRules(sheet: Sheet, edit: SheetEdit): string | undefined {
+    // Sets the rules `edits` carry, as one step; the words of a refusal, or `undefined`.
+    #setRules(sheet: Sheet, ...edits: readonly SheetEdit[]): string | undefined {
         if (this.#editing) return this.#words.rulesWhileEditing;
-        const refusal = this.#workbook.check(sheet.name, edit);
+        const refusal = edits.map(edit => this.#workbook.check(sheet.name, edit)).find(each => each !== undefined);
         if (refusal !== undefined) return this.#refusalWords(refusal, sheet);
-        this.#perform(edit, undefined, undefined, sheet);
+        this.#performAll(edits, undefined, sheet);
         return undefined;
     }
 
@@ -3040,7 +3074,7 @@ class SheetView {
         });
     }
 
-    #showRulesDialog(grid: GridHandle<SheetRow>, selection: GridSelection, panel: SheetRuleForm | SheetRulesManager, title: string,
+    #showRulesDialog(grid: GridHandle<SheetRow>, selection: GridSelection, panel: SheetRuleForm | SheetRulesManager | SheetValidationPanel, title: string,
         mount: Parameters<GridHandle<SheetRow>['openPopover']>[0]): void {
         this.#endFormatCells();
         this.#endChoices();
@@ -3055,6 +3089,187 @@ class SheetView {
         const standing = this.#rulesDialog;
         if (standing === undefined) return;
         this.#rulesDialog = undefined;
+        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
+    }
+
+    // ---- Data Validations (ADR-0773) ----
+
+    // The verdict on what is entered (ADR-0034): a Formula the engine cannot read is held with its reason, and an entry that
+    // breaks its cell's Data Validation is held, or asked about, as its Error Alert says. Only typing is judged so: a Replace
+    // asks too, with no edit open.
+    readonly #judge = (row: SheetRow, column: number, typed: string, signal: AbortSignal): EditVerdict | Promise<EditVerdict> => {
+        const read = row.judge(typed, error => this.#words.formulaUnreadable(error));
+        const { sheet } = row;
+        const grid = this.#grid;
+        // A Sheet deleted under its open edit refuses the entry itself, in onEdit.
+        if (read.kind !== 'accept' || grid?.readEditText() === undefined || !this.#workbook.sheets.includes(sheet)) return read;
+        const broken = this.#workbook.judgeEntry(sheet.name, new CellAddress(row.index, column), typed);
+        if (broken?.raisesErrorAlert !== true) return read;
+        const { style } = broken.errorAlert;
+        return style === 'stop' ? { kind: 'reject', message: alertSentence(broken, this.#words) } : this.#ask(grid, broken, style, signal);
+    };
+
+    // Asks whether an entry that breaks `broken` goes in (ADR-0773 section 3). The keyboard is on the question before this returns,
+    // so the key after the one that committed answers it, however fast it comes; and back on the editor before the answer is
+    // given, where what the grid held meanwhile is taken again.
+    #ask(grid: GridHandle<SheetRow>, broken: DataValidation, style: 'warning' | 'information', signal: AbortSignal): Promise<EditVerdict> {
+        const words = this.#words;
+        const { title, text } = alertOf(broken, words);
+        const drop = { label: words.rule('label.cancel'), answer: 'drop' } as const;
+        const buttons = style === 'warning'
+            ? [{ label: words.validation('yes'), answer: 'enter' }, { label: words.validation('no'), answer: 'edit' }, drop] as const
+            : [{ label: words.rule('label.ok'), answer: 'enter' }, drop] as const;
+        return new Promise(resolve => {
+            const settle = (verdict: EditVerdict): void => {
+                signal.removeEventListener('abort', gone);
+                if (this.#alert === alert) this.#alert = undefined;
+                grid.returnKeyboard(alert.element);
+                alert.element.remove();
+                resolve(verdict);
+            };
+            // The commit was called off, as another document opened calls it off: nobody waits for the answer.
+            const gone = (): void => { settle({ kind: 'discard' }); };
+            const alert: SheetAlert = new SheetAlert(this.#element.ownerDocument, {
+                name: words.validation('title'), title, text: style === 'warning' ? `${text}\n\n${words.validation('continue')}` : text, style,
+            }, buttons, style === 'warning' ? 1 : 0, answer => {
+                settle(answer === 'enter' ? { kind: 'accept' } : answer === 'edit' ? { kind: 'reject', message: alertSentence(broken, words) } : { kind: 'discard' });
+            });
+            signal.addEventListener('abort', gone);
+            this.#alert = alert;
+            this.#element.append(alert.element);
+            grid.handKeyboardTo(alert.first, { preventScroll: true });
+            // Typed in the Formula Bar, the entry left the keyboard on a field the grid takes no keyboard from.
+            const active = this.#element.ownerDocument.activeElement;
+            if (active !== alert.first && this.#element.contains(active)) alert.first.focus({ preventScroll: true });
+        });
+    }
+
+    // What the grid is told of the validations of the Sheet shown: nothing where it has none, so that the grid hears no pointer
+    // for messages there are none of.
+    #validationOptions(): ValidationOptions {
+        const { sheet } = this.#source;
+        const { dataValidations: validations } = sheet;
+        if (validations.length === 0) return {};
+        const words = this.#words;
+        const reading = this.#circled.has(sheet) ? this.#circleReading : undefined;
+        const held = this.#validationMarks;
+        if (held?.validations === validations && held.reading === reading && held.words === words) return held.options;
+        const breaks = (row: SheetRow, column: GridColumn<SheetRow>): boolean => reading !== undefined && row.sheet === sheet && sheet.breaksValidation(addressOf(row, column));
+        const options: ValidationOptions = {
+            ...(reading === undefined ? {} : { cellState: (row, column) => (breaks(row, column) ? 'error' : 'normal') }),
+            cellMessage: (row, column) => {
+                const validation = row.sheet === sheet ? sheet.dataValidationAt(addressOf(row, column)) : undefined;
+                if (validation === undefined) return undefined;
+                if (breaks(row, column)) return alertSentence(validation, words);
+                // An Input Message is the selected cell's: a pointer resting on another shows none, as Excel shows none.
+                const focus = this.#grid?.readView().selection.focus;
+                const focused = focus === undefined ? undefined : this.#source.places.address(focus);
+                return focused?.equals(addressOf(row, column)) === true ? inputMessageOf(validation) : undefined;
+            },
+        };
+        this.#validationMarks = { validations, reading, words, options };
+        return options;
+    }
+
+    // The Data Validation item's list, Excel's (ADR-0773 section 7).
+    #validationMenu(): SheetToolbarChoice[] {
+        const words = this.#words;
+        const { sheet } = this.#source;
+        const circle = (on: boolean): void => {
+            if (this.#circled.has(sheet) === on) return;
+            if (on) this.#circled.add(sheet);
+            else this.#circled.delete(sheet);
+            this.#grid?.update(this.#gridOptions());
+            if (on) this.#tell(words.validation('circled'), { outlivesMove: true });
+        };
+        return [
+            this.#choice(words.validation('menu.open'), () => { this.#openValidationDialog(); }, { opensPopover: true }),
+            this.#choice(words.validation('menu.circle'), () => { circle(true); }, { selected: this.#circled.has(sheet) }),
+            this.#choice(words.validation('menu.clearCircles'), () => { circle(false); }),
+        ];
+    }
+
+    // The Data Validation dialog over the Selection, on the validation of the Focus's cell. OK sets it on every cell selected,
+    // and on every other cell with the settings it opened on where that is asked, as one step where anything changed.
+    #openValidationDialog(): void {
+        this.#onRules('selection', ({ grid, sheet, selection, ranges }) => {
+            const words = this.#words;
+            const focus = selection.focus === undefined ? undefined : this.#source.places.address(selection.focus);
+            const opened = focus === undefined ? undefined : sheet.dataValidationAt(focus);
+            const { found, gaps } = validationsOver(sheet, ranges);
+            const mixed = opened === undefined ? found.length > 0 : gaps || found.length > 1;
+            const hasAlike = opened !== undefined && !opened.ranges.every(range => ranges.some(each => each.contains(range.first) && each.contains(range.last)));
+            const draft = new SheetValidationDraft(ranges, sheet.culture, opened);
+            const panel: SheetValidationPanel = new SheetValidationPanel(this.#element.ownerDocument, words, draft, mixed, hasAlike, {
+                ok: validation => {
+                    if (this.#rulesDialog?.panel !== panel) return undefined;
+                    // The cells already say so: no step is recorded.
+                    const same = !mixed && (opened === undefined ? validation.isEmpty : opened.saysAs(validation));
+                    const reached = draft.alike && opened !== undefined ? [validation.over(opened.ranges)] : [];
+                    const refused = same ? undefined : this.#setRules(sheet, ...reached.map(each => SheetEdit.setDataValidation(each)), SheetEdit.setDataValidation(validation));
+                    if (refused === undefined) this.#endRulesDialog();
+                    return refused;
+                },
+                cancel: () => { if (this.#rulesDialog?.panel === panel) this.#endRulesDialog(); },
+            });
+            this.#showRulesDialog(grid, selection, panel, words.validation('title'), () => panel.element);
+        });
+    }
+
+    // A cell's list of allowed values under it (ADR-0773 section 4), the value it holds chosen. Choosing one enters it as one step.
+    #openValidationList(press: GridCellButtonPress<SheetRow>, sheet: Sheet, address: CellAddress): void {
+        const selection = this.#grid?.readView().selection;
+        if (selection === undefined || !hasDropDown(sheet.dataValidationAt(address))) return;
+        const words = this.#words;
+        const choices = sheet.validationChoices(address);
+        if (choices === undefined || choices.length === 0) {
+            this.#tell(words.validation(choices === undefined ? 'listWaits' : 'listEmpty'));
+            return;
+        }
+        const now = sheet.getValue(address);
+        const widthPx = this.#columns.widthPxOf(address.column);
+        const panel: SheetListPanel = new SheetListPanel(this.#element.ownerDocument, words.validation('list'), choices.map(({ text }) => text),
+            now === undefined ? -1 : choices.findIndex(({ value }) => value.equals(now)), widthPx, at => {
+                if (this.#validationList?.panel !== panel) return;
+                this.#endValidationList();
+                this.#enterChoice(sheet, address, elementAt(choices, at));
+            });
+        this.#endFormatCells();
+        this.#endChoices();
+        this.#clearNotice();
+        if (!press.openPopover(() => panel.element, words.validation('list'), () => {
+            if (this.#validationList?.panel === panel) this.#validationList = undefined;
+        })) return;
+        this.#validationList = { panel, selection };
+        panel.takeKeyboard();
+    }
+
+    // Enters a value chosen from a cell's list, as one step with the Number Format it comes with where the cell has none of its
+    // own. It is not judged, being one of the values allowed; one the list no longer holds, its source having moved on
+    // while it stood open, is not entered.
+    #enterChoice(sheet: Sheet, address: CellAddress, choice: ValidationChoice): void {
+        if (sheet.validationChoices(address)?.some(({ value }) => value.equals(choice.value)) !== true) {
+            this.#tell(this.#words.validation('listMoved'), { outlivesMove: true });
+            return;
+        }
+        const formats = !choice.format.isGeneral && sheet.getNumberFormat(address).isGeneral;
+        const edits = [
+            ...(formats ? [SheetEdit.setNumberFormat(new CellRange(address), choice.format)] : []),
+            SheetEdit.setEntries([[address, Entry.fromValue(choice.value)]]),
+        ];
+        const refusal = edits.map(edit => this.#workbook.check(sheet.name, edit)).find(each => each !== undefined);
+        if (refusal !== undefined) {
+            this.#tell(this.#refusalWords(refusal, sheet), { outlivesMove: true });
+            return;
+        }
+        this.#performAll(edits, [new CellRange(address)], sheet);
+    }
+
+    // Ends a cell's list where it stands, as a column's AutoFilter popover is ended.
+    #endValidationList(): void {
+        const standing = this.#validationList;
+        if (standing === undefined) return;
+        this.#validationList = undefined;
         if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
     }
 
@@ -3276,6 +3491,7 @@ class SheetView {
     #endChoices(): void {
         this.#endSortDialog();
         this.#endRulesDialog();
+        this.#endValidationList();
         // A list a Chrome draws ends with it.
         this.#toolbar.endLists();
         const standing = this.#choices;
@@ -4356,8 +4572,17 @@ class SheetView {
      * where given. The columns a number entered over `widenOver` no longer fits are widened in the same operation, so
      * one undo puts back both (ADR-0048; ADR-0071, case 17). */
     #perform(edit: SheetEdit, selects?: readonly CellRange[], widenOver?: readonly CellRange[], sheet: Sheet = this.#source.sheet): void {
+        this.#performStep(() => this.#workbook.do(sheet.name, edit), selects, widenOver, sheet);
+    }
+
+    // `edits` on `sheet` in their order, as one operation, as #perform's one is; none of them an operation on Sheets.
+    #performAll(edits: readonly SheetEdit[], widenOver: readonly CellRange[] | undefined, sheet: Sheet): void {
+        this.#performStep(() => this.#workbook.doAll(edits.map(edit => [sheet.name, edit])), undefined, widenOver, sheet);
+    }
+
+    #performStep(done: () => WorkbookStep, selects: readonly CellRange[] | undefined, widenOver: readonly CellRange[] | undefined, sheet: Sheet): void {
         this.#resizing = undefined;
-        const steps: WorkbookStep[] = [this.#workbook.do(sheet.name, edit)];
+        const steps: WorkbookStep[] = [done()];
         // An entry does not widen its column on a Protected Sheet: a width is refused there (ADR-0650 section 4).
         if (widenOver !== undefined && !sheet.isProtected) {
             for (const [column, characters] of this.#columns.widenedBy(sheet, widenOver)) {
@@ -4482,6 +4707,11 @@ class SheetView {
             this.#appearance = this.#appearanceFor(++this.#reading);
             options = true;
         }
+        // What a circled cell breaks may have moved with any Value; and a validation set or taken away moves its cells' buttons
+        // and messages (ADR-0773).
+        const { sheet } = this.#source;
+        if (this.#circled.has(sheet)) this.#circleReading += 1;
+        if (this.#circled.has(sheet) || (this.#buttons?.sheet === sheet && this.#buttons.validations !== sheet.dataValidations)) options = true;
         // The widths the Sheet records follow the change, its undo and redo included (ADR-0046).
         const widths = [...new Set(changes.flatMap(change => change.columns))];
         if (widths.length > 0 && this.#columns.read(this.#source.sheet, widths)) options = true;
@@ -4759,6 +4989,19 @@ function unreachableRow(row: number): never {
     throw new Error(`Internal: the Sheet row ${String(row + 1)} is hidden, and a plan over the grid's rows named it.`);
 }
 
+// What the grid is told of a Sheet's Data Validations.
+type ValidationOptions = Pick<GridOptions<SheetRow>, 'cellState' | 'cellMessage'>;
+
+const addressOf = (row: SheetRow, column: GridColumn<SheetRow>): CellAddress => new CellAddress(row.index, indexOf(column));
+
+// Whether the cell is a header cell of the AutoFilter.
+const isFilterHeader = (filter: SheetAutoFilter, row: number, column: number): boolean =>
+    row === filter.headerRow && column >= filter.range.first.column && column <= filter.range.last.column;
+
+// Whether a cell under `validation` has a list to drop down.
+const hasDropDown = (validation: DataValidation | undefined): boolean =>
+    validation?.dropDown === true && (validation.rule.kind === 'list' || validation.rule.kind === 'listFrom');
+
 // Each Toolbar Item's KeyTip, Excel's Home tab's where Excel has one (ADR-0100; a reading until a Windows run reads them
 // all). Strikethrough has none in Excel, and ExSheet's own is 4. Excel reaches Format Cells… through the Cells group's
 // Format menu, O, then E: ExSheet has no such menu, so its letters are both, O narrowing to it and E running it.
@@ -4773,6 +5016,8 @@ const toolbarKeyTips: Readonly<Record<SheetToolbarCommand, string>> = {
     filter: 'T',
     // Excel's Home tab's Conditional Formatting, Alt, H, L (ADR-0770 section 5).
     conditionalFormat: 'L',
+    // Excel's Data tab's Data Validation, Alt, A, V (ADR-0773 section 7).
+    dataValidation: 'V',
 };
 
 // Excel's Borders presets, in its list's order, each relative to every selected range as Format Cells' are (ADR-0100).

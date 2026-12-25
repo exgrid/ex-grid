@@ -54,7 +54,7 @@ public sealed partial class Sheet
             if (source == target) continue;
             var cells = new CellState[lastColumn - firstColumn + 1];
             for (var column = firstColumn; column <= lastColumn; column++) cells[column - firstColumn] = CarriedState(new CellAddress(source, column));
-            var block = new SheetBlock(new CellRange(new CellAddress(source, firstColumn), new CellAddress(source, lastColumn)), cells, []);
+            var block = new SheetBlock(new CellRange(new CellAddress(source, firstColumn), new CellAddress(source, lastColumn)), cells, new SheetRules([], []));
             states.AddRange(Place(block, new CellAddress(target, firstColumn)));
         }
         return new SortPlan(null, states);

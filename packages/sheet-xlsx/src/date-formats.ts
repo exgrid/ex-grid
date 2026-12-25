@@ -4,6 +4,9 @@ import { startsWithIgnoreCase } from './text-casing';
 // workbook on the 1904 date system moves to 1900's. A format that shows only a time of day, or a duration (`[h]:mm`), is
 // not one: its number is the same in both systems, and moving it would change an elapsed time.
 
+/** How many days the 1904 date system's serials lie below 1900's for the same day. */
+export const days1904 = 1462;
+
 /** The built-in formats that show a date (ECMA-376 Part 1, §18.8.30), East Asian ones included. */
 const builtInDates: ReadonlySet<number> = new Set([14, 15, 16, 17, 22, 27, 28, 29, 30, 31, 34, 35, 36, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
 

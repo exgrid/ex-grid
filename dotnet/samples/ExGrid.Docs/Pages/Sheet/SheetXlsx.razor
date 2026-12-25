@@ -52,7 +52,7 @@
                 does not match its checksum is refused there as a part that cannot be inflated, where .NET 10 reads it.
             </li>
             <li>
-                <b>The Open Report</b> lists what was not carried — merged cells, data validation, notes,
+                <b>The Open Report</b> lists what was not carried — merged cells, notes,
                 hyperlinks, a split window, font names and sizes and the rest — and the cells whose Formulas name a
                 function ExSheet does not support, which open as <code>#NAME?</code>. ExSheet shows nothing of it; the
                 Example below lists it. Saving again loses what it lists.
@@ -92,6 +92,13 @@
                 of precedence, and are written again. A rule changes no Value, so none refuses the file: one ExSheet has
                 no place for (an average by standard deviations, a Formula it cannot read), or a
                 part of a rule's look (a pattern fill, a diagonal border), is left out and the Open Report says which.
+            </li>
+            <li>
+                <b>Data validation is carried</b>: what may be typed into a cell, its lists, its input message and its
+                error alert open as <a href="exsheet/workbook#data-validation">the Sheet's Data Validations</a> and are
+                written again. None refuses the file either: a rule ExSheet has no place for (a list with an item that
+                holds a comma, a Formula it cannot read), a message longer than Excel allows and the setting that turns
+                an input method on are left out, and the Open Report says which.
             </li>
             <li>
                 <b>Tab colours and hidden sheets are carried</b>: a sheet's tab colour, given by RGB or by the theme,

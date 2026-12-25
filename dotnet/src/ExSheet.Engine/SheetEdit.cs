@@ -155,14 +155,14 @@ public abstract class SheetEdit
         ArgumentNullException.ThrowIfNull(rules);
         IReadOnlyList<ConditionalFormat> list = [.. rules];
         foreach (var rule in list) ArgumentNullException.ThrowIfNull(rule, nameof(rules));
-        return Wired(new ConditionalFormatsEdit(_ => list), json => ConditionalFormatJson.Write(json, "setConditionalFormats", list));
+        return Wired(new RulesEdit<ConditionalFormat>(ConditionalFormatList, _ => list), json => ConditionalFormatJson.Write(json, "setConditionalFormats", list));
     }
 
     /// <summary><paramref name="rule"/> added before every rule the Sheet has, as Excel's New Rule adds one (ADR-0770). Refused as <see cref="SetConditionalFormats"/>.</summary>
     public static SheetEdit AddConditionalFormat(ConditionalFormat rule)
     {
         ArgumentNullException.ThrowIfNull(rule);
-        return Wired(new ConditionalFormatsEdit(rules => [rule, .. rules]), json =>
+        return Wired(new RulesEdit<ConditionalFormat>(ConditionalFormatList, rules => [rule, .. rules]), json =>
         {
             json.WritePropertyName("addConditionalFormat");
             ConditionalFormatJson.Write(json, rule);
@@ -177,12 +177,55 @@ public abstract class SheetEdit
     /// <exception cref="ArgumentException">There is no range in <paramref name="ranges"/>.</exception>
     public static SheetEdit ClearConditionalFormats(IEnumerable<CellRange>? ranges = null)
     {
-        if (ranges is null) return Wired(new ConditionalFormatsEdit(_ => []), json => json.WriteNull("clearConditionalFormats"));
+        if (ranges is null) return Wired(new RulesEdit<ConditionalFormat>(ConditionalFormatList, _ => []), json => json.WriteNull("clearConditionalFormats"));
         IReadOnlyList<CellRange> list = [.. ranges];
         if (list.Count == 0) throw new ArgumentException("There is no range to clear.", nameof(ranges));
-        return Wired(new ConditionalFormatsEdit(rules =>
-            [.. rules.Select(rule => list.Aggregate((ConditionalFormat?)rule, (left, range) => left?.Without(range))).OfType<ConditionalFormat>()]),
+        return Wired(new RulesEdit<ConditionalFormat>(ConditionalFormatList, rules => RangedRules.Without(rules, list)),
             json => SheetWire.WriteRanges(json, "clearConditionalFormats", list));
+    }
+
+    /// <summary>
+    /// The Sheet's Data Validations become <paramref name="validations"/> (ADR-0773), as one step; of two over one cell, the
+    /// first keeps it. Refused on a Protected Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    public static SheetEdit SetDataValidations(IEnumerable<DataValidation> validations)
+    {
+        ArgumentNullException.ThrowIfNull(validations);
+        List<DataValidation> given = [.. validations];
+        foreach (var validation in given) ArgumentNullException.ThrowIfNull(validation, nameof(validations));
+        var list = DataValidation.WithoutOverlaps(given);
+        return Wired(new RulesEdit<DataValidation>(DataValidationList, _ => list), json => DataValidationJson.Write(json, "setDataValidations", list));
+    }
+
+    /// <summary>
+    /// <paramref name="validation"/> set on the cells of its ranges, in place of any they had (ADR-0773), as Excel's Data
+    /// Validation dialog sets one; one that allows any value and says nothing takes theirs away. A validation of the Sheet that
+    /// allows and says the same takes the cells in. Refused as <see cref="SetDataValidations"/>.
+    /// </summary>
+    public static SheetEdit SetDataValidation(DataValidation validation)
+    {
+        ArgumentNullException.ThrowIfNull(validation);
+        return Wired(new RulesEdit<DataValidation>(DataValidationList, rules =>
+            RangedRules.Written(rules, validation.IsEmpty ? [] : [(validation, validation.Ranges)], validation.Ranges, extending: false)), json =>
+        {
+            json.WritePropertyName("setDataValidation");
+            DataValidationJson.Write(json, validation);
+        });
+    }
+
+    /// <summary>
+    /// The Data Validations taken off the cells of <paramref name="ranges"/>, or off the whole Sheet when it is
+    /// <see langword="null"/> (ADR-0773): Excel's Clear All. A validation goes on over the cells it keeps. Refused on a
+    /// Protected Sheet (<see cref="SheetRefusalReason.SheetProtected"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no range in <paramref name="ranges"/>.</exception>
+    public static SheetEdit ClearDataValidations(IEnumerable<CellRange>? ranges = null)
+    {
+        if (ranges is null) return Wired(new RulesEdit<DataValidation>(DataValidationList, _ => []), json => json.WriteNull("clearDataValidations"));
+        IReadOnlyList<CellRange> list = [.. ranges];
+        if (list.Count == 0) throw new ArgumentException("There is no range to clear.", nameof(ranges));
+        return Wired(new RulesEdit<DataValidation>(DataValidationList, rules => RangedRules.Without(rules, list)),
+            json => SheetWire.WriteRanges(json, "clearDataValidations", list));
     }
 
     /// <summary>
@@ -664,7 +707,9 @@ public abstract class SheetEdit
         internal override SheetStep Apply(Sheet sheet)
         {
             var placed = sheet.Settle(states());
-            var rules = ConditionalFormatPlacement.AfterPaste(sheet.ConditionalFormats, block.ConditionalFormats, block.Source, origins, ranges);
+            var rules = new SheetRules(
+                RangedRules.AfterPaste(sheet.ConditionalFormats, block.ConditionalFormats, block.Source, origins, ranges),
+                RangedRules.AfterPaste(sheet.DataValidations, block.DataValidations, block.Source, origins, ranges));
             return WithRules(new CellsEdit(placed.Select(p => p.Address), s => s.Restore(placed)).Apply(sheet), rules);
         }
     }
@@ -706,7 +751,8 @@ public abstract class SheetEdit
         {
             var plan = sheet.PlanFill(source, target, direction, copyOnly);
             if (plan.Refusal is not null) throw new SheetRefusedException(plan.Refusal);
-            var rules = ConditionalFormatPlacement.AfterFill(sheet.ConditionalFormats, source, Sheet.FillTargetOf(source, target, direction));
+            var over = Sheet.FillTargetOf(source, target, direction);
+            var rules = new SheetRules(RangedRules.AfterFill(sheet.ConditionalFormats, source, over), RangedRules.AfterFill(sheet.DataValidations, source, over));
             // From whole columns or whole rows: the target's own formats, then its cells.
             if (plan.Levels is not null) return WithRules(sheet.DoFillWithLevels(plan), rules);
             var settled = sheet.Settle(plan.States);
@@ -745,30 +791,37 @@ public abstract class SheetEdit
         }
     }
 
-    /// <summary>A width set on columns: undone by every column's width put back, redone by the widths it left.</summary>
-    /// <summary><paramref name="step"/>, just done, with the Sheet's Conditional Formats become <paramref name="rules"/> in it (ADR-0770 section 4).</summary>
-    private static SheetStep WithRules(SheetStep step, IReadOnlyList<ConditionalFormat> rules)
+    /// <summary><paramref name="step"/>, just done, with the Sheet's rules become <paramref name="rules"/> in it (ADR-0770 section 4, ADR-0773 section 6).</summary>
+    private static SheetStep WithRules(SheetStep step, SheetRules rules)
     {
-        var before = step.Sheet.ConditionalFormats;
-        var change = step.Sheet.PutConditionalFormats(rules);
+        var before = step.Sheet.Rules;
+        var change = step.Sheet.PutRules(rules);
         return ReferenceEquals(change, SheetChange.None) ? step : new SheetStep(step.Sheet, SheetChange.Merge([step.Change, change]),
-            s => SheetChange.Merge([step.Undo(), s.PutConditionalFormats(before)]),
-            s => SheetChange.Merge([step.Redo(), s.PutConditionalFormats(rules)]));
+            s => SheetChange.Merge([step.Undo(), s.PutRules(before)]),
+            s => SheetChange.Merge([step.Redo(), s.PutRules(rules)]));
     }
 
-    /// <summary>The Sheet's list of Conditional Formats changed: undone by the list it was, redone by the list it became (ADR-0770).</summary>
-    internal sealed class ConditionalFormatsEdit(Func<IReadOnlyList<ConditionalFormat>, IReadOnlyList<ConditionalFormat>> next) : SheetEdit
+    /// <summary>One of the Sheet's lists of rules: how it is read, and how it is put in place.</summary>
+    internal sealed record RuleList<T>(Func<Sheet, IReadOnlyList<T>> Of, Func<Sheet, IReadOnlyList<T>, SheetChange> Put);
+
+    private static readonly RuleList<ConditionalFormat> ConditionalFormatList = new(sheet => sheet.ConditionalFormats, (sheet, rules) => sheet.PutConditionalFormats(rules));
+
+    private static readonly RuleList<DataValidation> DataValidationList = new(sheet => sheet.DataValidations, (sheet, rules) => sheet.PutDataValidations(rules));
+
+    /// <summary>One of the Sheet's lists of rules changed: undone by the list it was, redone by the list it became (ADR-0770, ADR-0773).</summary>
+    internal sealed class RulesEdit<T>(RuleList<T> list, Func<IReadOnlyList<T>, IReadOnlyList<T>> next) : SheetEdit
     {
         internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();
 
         internal override SheetStep Apply(Sheet sheet)
         {
-            var before = sheet.ConditionalFormats;
+            var before = list.Of(sheet);
             var after = next(before);
-            return new SheetStep(sheet, sheet.PutConditionalFormats(after), s => s.PutConditionalFormats(before), s => s.PutConditionalFormats(after));
+            return new SheetStep(sheet, list.Put(sheet, after), s => list.Put(s, before), s => list.Put(s, after));
         }
     }
 
+    /// <summary>A width set on columns: undone by every column's width put back, redone by the widths it left.</summary>
     internal sealed class ColumnWidthEdit(CellRange columns, SheetColumnWidth? width) : SheetEdit
     {
         internal override SheetRefusal? CheckProtected(Sheet sheet) => sheet.ProtectedRefusal();

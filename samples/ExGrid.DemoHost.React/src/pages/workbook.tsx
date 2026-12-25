@@ -42,13 +42,13 @@ function build(protect: boolean): WorkbookDocument {
 // Pinned Columns, so the user's Frozen Panes are the Sheet's.
 const freezeToolbar = ['default', { label: 'View', keyTip: 'W', items: ['freezePanes'] }] as const;
 
-// ?rules=1 (ADR-0770): the default toolbar and a Format row holding Conditional Formatting.
-const rulesToolbar = ['default', { label: 'Format', items: ['conditionalFormat'] }] as const;
+// ?rules=1 (ADR-0770, ADR-0773): the default toolbar and a Format row holding Conditional Formatting and Data Validation.
+const rulesToolbar = ['default', { label: 'Format', items: ['conditionalFormat', 'dataValidation'] }] as const;
 
 /** The page /workbook of the Blazor hosts, WorkbookPage.razor: one ExSheet holding a Workbook of two Sheets behind
  * Sheet Tabs (ADR-0331). ?protect=1, the React host's alone, protects Claim with B2:C4 unlocked and offers Protect
  * and Unprotect in the tabs' menu (ADR-0650). ?freeze=1, the React host's alone, offers Freeze Panes on the toolbar
- * (ADR-0730). ?rules=1, the React host's alone, offers Conditional Formatting there (ADR-0770). */
+ * (ADR-0730). ?rules=1, the React host's alone, offers Conditional Formatting (ADR-0770) and Data Validation (ADR-0773) there. */
 export function WorkbookDemo(): ReactElement {
     const protect = useQuery('protect') === '1';
     const freeze = useQuery('freeze') === '1';

@@ -10,8 +10,9 @@ import { CellAddress, columnCount, rowCount } from './cell-address';
 import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines } from './cell-format';
 import { AxisFormat, CellFormatChange, CellState, defaultCellFormat, own, PlaceInRange, samePart } from './cell-format-change';
 import { CellRange } from './cell-range';
-import { ConditionalLook, overlap, readsBeyondItsRow, type ConditionalFormat } from './conditional-format';
+import { ConditionalLook, readsBeyondItsRow, type ConditionalFormat } from './conditional-format';
 import { ConditionalJudge, type ShownDrawing } from './conditional-judge';
+import { itemMatches, valuesMatch, type DataValidation } from './data-validation';
 import { isPlainNumber, parseConstantWithFormat } from './constant-parser';
 import { Culture } from './culture';
 import { compareOrdinal, equalsIgnoreCase, formatExponential, formatRoundTrip, ignoreCaseKey, isDigit, toUpperInvariant, trimWhiteSpace } from './dotnet';
@@ -37,6 +38,7 @@ import { ValueArray } from './formulas/value-array';
 import { defined, elementAt, unreachable } from './must';
 import { abbreviatedMonthNamesOf, NumberFormat } from './number-format';
 import { generalFitted, generalLimit, isGeneralScientific } from './number-text';
+import { overlap } from './ranged-rule';
 import { SheetCell, SheetCellMap, SheetCellSet } from './sheet-cell';
 import { distinctAddresses, distinctNumbers, RepeatedKeyError, SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentTable } from './sheet-document-parts';
@@ -68,13 +70,19 @@ export interface RewrittenEntry {
     readonly entry: Entry;
 }
 
-/** A Sheet's Conditional Formats as they were before an operation rewrote them (ADR-0770). @internal */
-export interface RewrittenRules {
-    readonly sheet: Sheet;
-    readonly rules: readonly ConditionalFormat[];
+/** The rules of a Sheet that apply to ranges: its Conditional Formats (ADR-0770) and its Data Validations (ADR-0773). @internal */
+export interface SheetRules {
+    readonly formats: readonly ConditionalFormat[];
+    readonly validations: readonly DataValidation[];
 }
 
-/** What an operation on the Workbook's Sheets rewrote, as it was: Formulas, and the lists of Conditional Formats. @internal */
+/** A Sheet's rules as they were before an operation rewrote them. @internal */
+export interface RewrittenRules {
+    readonly sheet: Sheet;
+    readonly rules: SheetRules;
+}
+
+/** What an operation on the Workbook's Sheets rewrote, as it was: Formulas, and the lists of rules. @internal */
 export interface Rewritten {
     readonly entries: RewrittenEntry[];
     readonly rules: RewrittenRules[];
@@ -272,6 +280,16 @@ export interface StructuralOutcome {
     readonly rulesBefore: readonly RewrittenRules[];
 }
 
+/** One value a list's drop-down offers (ADR-0773 section 4). */
+export interface ValidationChoice {
+    /** What is shown: the item as written, or the source's cell as it shows itself. */
+    readonly text: string;
+    /** What choosing it enters: what the item reads as if typed, or the source's Value. */
+    readonly value: Value;
+    /** The Number Format it comes with, General for none: given to a General cell it is entered in. */
+    readonly format: NumberFormat;
+}
+
 /** A Sheet's AutoFilter and the rows it leaves out, as one state. @internal */
 export interface AutoFilterState {
     readonly filter: SheetAutoFilter | undefined;
@@ -358,11 +376,15 @@ export class SheetBlock {
     /** The Conditional Formats that applied to a cell of the range at the copy, first first, over all their ranges (ADR-0770 section 4). */
     readonly conditionalFormats: readonly ConditionalFormat[];
 
+    /** The Data Validations that applied to a cell of the range at the copy, over all their ranges (ADR-0773 section 6). */
+    readonly dataValidations: readonly DataValidation[];
+
     /** @internal */
-    constructor(source: CellRange, cells: readonly CellState[], conditionalFormats: readonly ConditionalFormat[] = []) {
+    constructor(source: CellRange, cells: readonly CellState[], rules: SheetRules = { formats: [], validations: [] }) {
         this.source = source;
         this.#cells = cells;
-        this.conditionalFormats = conditionalFormats;
+        this.conditionalFormats = rules.formats;
+        this.dataValidations = rules.validations;
     }
 
 /** How many rows the block holds. */
@@ -698,6 +720,7 @@ export class Sheet {
 
     /** The Conditional Formats, first first (ADR-0770), and what they show, until a Value or a rule changes. */
     #conditionalFormats: readonly ConditionalFormat[] = [];
+    #dataValidations: readonly DataValidation[] = [];
     #judge: { readonly version: number; readonly judge: ConditionalJudge } | undefined;
 
     /** How many passes the last recalculation made (ADR-0124). Layer 1 reads it. @internal */
@@ -724,6 +747,7 @@ export class Sheet {
         this.#autoFilter = document.autoFilter;
         this.#filteredRows = document.filteredRows;
         this.#conditionalFormats = document.conditionalFormats.map(rule => rule.openedIn(this.culture));
+        this.#dataValidations = document.dataValidations;
         for (const run of document.columns) {
             for (let column = run.first; column <= run.last; column++) this.#columnFormats.set(column, this.#opened(run.level));
         }
@@ -1353,6 +1377,12 @@ export class Sheet {
      * @internal
      */
     ruleAnswer(formula: Node, at: CellAddress, rows: number, columns: number): Value | undefined {
+        const read = this.#ruleOperand(formula, at, rows, columns, (evaluator, computed) => (isMulti(computed) ? evaluator.toArray(computed).at(0, 0) : evaluator.scalarOf(computed)));
+        return read === undefined || read.value?.isRefused === true ? undefined : read.value ?? Value.fromNumber(0);
+    }
+
+    // What `read` makes of what a rule's Formula evaluates to for the cell at `at`; `undefined` where it waits, or reads a cell in a cycle or refused.
+    #ruleOperand<T>(formula: Node, at: CellAddress, rows: number, columns: number, read: (evaluator: Evaluator, computed: Operand) => T): { readonly value: T } | undefined {
         const readers = this.workbook.settledReaders();
         const { evaluator } = defined(readers.bySheet.get(this), 'a Sheet\'s reader');
         if (this.#waits(formula)) return undefined;
@@ -1363,10 +1393,9 @@ export class Sheet {
         Object.assign(readers.reads, { met: undefined, metRefusal: false });
         evaluator.self = at;
         evaluator.offset = { rows, columns };
-        const computed = evaluator.evaluateResult(formula);
-        const value = isMulti(computed) ? evaluator.toArray(computed).at(0, 0) : evaluator.scalarOf(computed);
+        const value = read(evaluator, evaluator.evaluateResult(formula));
         const { met, metRefusal } = readers.reads;
-        return met !== undefined || metRefusal || value?.isRefused === true ? undefined : value ?? Value.fromNumber(0);
+        return met !== undefined || metRefusal ? undefined : { value };
     }
 
     // What a rectangle a rule's Formula names taints it with, kept until the Workbook changes: every cell of a rule reads `$A$1:$A$9999`.
@@ -1384,6 +1413,120 @@ export class Sheet {
             taint = worse(taint, taints.get(key));
         }
         return taint;
+    }
+
+    // ---- Data Validations (Sheet.DataValidations.cs; ADR-0773) ----
+
+    /** The Sheet's Data Validations, no cell in two of them (ADR-0773). Change them through a `SheetEdit`. */
+    get dataValidations(): readonly DataValidation[] {
+        return this.#dataValidations;
+    }
+
+    /** The Data Validation of the cell at `address`, or `undefined` for a cell with none (ADR-0773). */
+    dataValidationAt(address: CellAddress): DataValidation | undefined {
+        return this.#dataValidations.find(validation => validation.covers(address));
+    }
+
+    /**
+     * Whether what the cell at `address` holds breaks its Data Validation, by the Values as they stand (ADR-0773 sections 2 and
+     * 5): what Circle Invalid Data marks. Not for a cell with none, nor while the cell or its rule waits for data. What an
+     * entry would break is `Workbook.judgeEntry`'s.
+     */
+    breaksValidation(address: CellAddress): boolean {
+        const validation = this.dataValidationAt(address);
+        if (validation === undefined || validation.rule.kind === 'any') return false;
+        const value = this.getValue(address);
+        if (value === undefined && validation.ignoreBlank) return false;
+        if (value?.isRefused === true || (value?.isError === true && (value.error === '#GETTING_DATA' || value.error === '#CIRC!'))) return false;
+        const { rule, corner } = validation;
+        const rows = address.row - corner.row;
+        const columns = address.column - corner.column;
+        if (rule.kind === 'list') return value === undefined || !rule.items.some(item => itemMatches(item, value, this.culture));
+        if (rule.kind === 'listFrom') {
+            const values = this.#sourceValues(validation, address);
+            return values !== undefined && (value === undefined || !values.some(({ value: each }) => valuesMatch(each, value)));
+        }
+        // Microsoft's IgnoreBlank: a blank cell named as an operand lets everything in.
+        if (validation.ignoreBlank && validation.operands.some(operand => this.#namesBlank(operand, rows, columns))) return false;
+        const answer = this.ruleAnswer(defined(validation.judged, 'the Formula of a rule judged on each cell'), address, rows, columns);
+        return answer !== undefined && !(answer.kind === 'boolean' ? answer.boolean : answer.kind === 'number' && answer.number !== 0);
+    }
+
+    /**
+     * What the drop-down of the cell at `address` offers (ADR-0773 section 4): the items of its list, or the values its source
+     * names now, blanks left out; `undefined` for a cell whose Data Validation is no list, or while the source waits for data.
+     */
+    validationChoices(address: CellAddress): readonly ValidationChoice[] | undefined {
+        const validation = this.dataValidationAt(address);
+        if (validation?.rule.kind === 'list') {
+            return validation.rule.items.map(item => {
+                const { value, implied } = parseConstantWithFormat(item, this.culture);
+                return Object.freeze({ text: item, value, format: implied ?? NumberFormat.general });
+            });
+        }
+        return validation?.rule.kind === 'listFrom' ? this.#sourceValues(validation, address) : undefined;
+    }
+
+    // The values a list's source names for the cell at `address`, in order, as its cells show them; `undefined` where it waits.
+    #sourceValues(validation: DataValidation, address: CellAddress): readonly ValidationChoice[] | undefined {
+        const node = defined(validation.source, 'the source of a list read from cells');
+        const rows = address.row - validation.corner.row;
+        const columns = address.column - validation.corner.column;
+        const read = this.#ruleOperand(node, address, rows, columns, (evaluator, computed): readonly ValidationChoice[] => {
+            if (computed.kind === 'area') {
+                const owner = computed.cells instanceof StagedReader ? computed.cells.sheet : this;
+                return [...owner.cellsIn(computed.area)].toSorted((a, b) => a.compareTo(b)).map(cell => owner.#choiceAt(cell)).filter(choice => choice !== undefined);
+            }
+            const values = evaluator.toArray(computed);
+            // A spill read through A1# is cells too, and shown as they are.
+            const spill = computed.isSpillRange && node.kind === 'reference' ? wrapReference(node.reference, rows, columns) : undefined;
+            const owner = spill === undefined ? undefined : this.sheetNamed(spill.sheetName);
+            const choices: ValidationChoice[] = [];
+            for (let r = 0; r < values.rows; r++) {
+                for (let c = 0; c < values.columns; c++) {
+                    const value = values.at(r, c);
+                    if (value === undefined) continue;
+                    const cell = spill === undefined || owner === undefined ? undefined : owner.#choiceAt(new CellAddress(spill.row1 + r, spill.column1 + c));
+                    choices.push(cell ?? Object.freeze({ text: NumberFormat.general.format(value, this.culture).text, value, format: NumberFormat.general }));
+                }
+            }
+            return choices;
+        });
+        return read?.value;
+    }
+
+    // A cell as a list offers it: its Value, as the cell shows it; `undefined` for a blank.
+    #choiceAt(address: CellAddress): ValidationChoice | undefined {
+        const value = this.getValue(address);
+        if (value === undefined || (value.kind === 'text' && value.text === '')) return undefined;
+        const display = this.getDisplay(address);
+        return Object.freeze({ text: display.cannotShow ? value.toString() : display.text, value, format: this.getNumberFormat(address) });
+    }
+
+    // Whether an operand is a Reference to one cell, and that cell is blank.
+    #namesBlank(operand: Node, rows: number, columns: number): boolean {
+        if (operand.kind !== 'reference' || operand.reference.isThreeD || operand.reference.shape !== 'cell' || operand.reference.spilled) return false;
+        const reference = wrapReference(operand.reference, rows, columns);
+        const owner = this.sheetNamed(reference.sheetName);
+        return owner !== undefined && owner.getValue(new CellAddress(reference.row1, reference.column1)) === undefined;
+    }
+
+    /** The Sheet's rules, as one state. @internal */
+    get rules(): SheetRules {
+        return { formats: this.#conditionalFormats, validations: this.#dataValidations };
+    }
+
+    /** Puts `rules` in place of the Sheet's: what `putConditionalFormats` and `putDataValidations` do. @internal */
+    putRules(rules: SheetRules): SheetChange {
+        return SheetChange.merge([this.putConditionalFormats(rules.formats), this.putDataValidations(rules.validations)]);
+    }
+
+    /** Puts `validations` in place of the Sheet's: whether any was another. No Value and no Cell Format changes; a mark may. @internal */
+    putDataValidations(validations: readonly DataValidation[]): SheetChange {
+        const now = this.#dataValidations;
+        if (now === validations || (now.length === validations.length && now.every((each, i) => each.equals(elementAt(validations, i))))) return SheetChange.none;
+        this.#dataValidations = validations;
+        return SheetChange.none.reformattingUnnamedRows();
     }
 
     /** Every Sheet of `workbook` as a Formula outside its cells reads it: the Values published, with nothing staged. @internal */
@@ -1710,7 +1853,7 @@ export class Sheet {
 
     /** The refusal of a change to a format, a width, or the rows and columns of this Protected Sheet (ADR-0650). @internal */
     protectedRefusal(): SheetRefusal {
-        return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its formats, its column widths and its rows and columns stay as they are.`);
+        return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its formats and rules, its column widths and its rows and columns stay as they are.`);
     }
 
     /** Why a Protected Sheet refuses a sort, which Excel's refuses on a protected sheet unless it allows sorting (ADR-0732). @internal */
@@ -2112,7 +2255,7 @@ export class Sheet {
      */
     static recalculateWorkbook(workbook: Workbook, changed: SheetCellSet, initiator: Sheet, initiatorRows: Set<number>): Map<Sheet, SheetChange> {
         // Read once, so every NOW of the Workbook in one recalculation answers the same moment.
-        const moment = workbook.nowSource?.();
+        const moment = workbook.readMoment();
         for (const sheet of workbook.sheets) sheet.#moment = moment;
         workbook.forgetLooks();
         const rows = new Map<Sheet, Set<number>>(workbook.sheets.map(s => [s, s === initiator ? initiatorRows : new Set<number>()]));
@@ -2459,7 +2602,7 @@ export class Sheet {
     #volatileCells(): SheetCell[] {
         return [
             ...[...this.#volatileFormulas].map(key => new SheetCell(this, CellAddress.fromKey(key))),
-            ...this.workbook.volatileCustomFunctions.flatMap(key => this.customCallers(key)),
+            ...this.workbook.calledAtEveryChange.flatMap(key => this.customCallers(key)),
         ];
     }
 
@@ -3169,17 +3312,21 @@ export class Sheet {
         };
     }
 
-    /** What an insertion or deletion does to the Conditional Formats of this Sheet, and to the Formulas of every other's (ADR-0770 section 4): each list it changed, as it was. */
+    /** What an insertion or deletion does to the rules of this Sheet, and to the Formulas of every other's (ADR-0770 section 4, ADR-0773 section 6): each list it changed, as it was. */
     #restructureRules(edit: StructuralEdit): RewrittenRules[] {
         const before: RewrittenRules[] = [];
+        const elsewhere = (r: Reference): Reference | undefined => (r.sheetName !== undefined && this.isThisSheet(r.sheetName) ? edit.map(r, this) : r);
         for (const sheet of this.workbook.sheets) {
-            const rules = sheet.#conditionalFormats;
-            const after = sheet === this
-                ? rules.map(rule => rule.restructured(edit, this)).filter(rule => rule !== undefined)
-                : rules.map(rule => rule.rewritten(r => (r.sheetName !== undefined && this.isThisSheet(r.sheetName) ? edit.map(r, this) : r)));
-            if (after.length === rules.length && after.every((rule, i) => rule === rules[i])) continue;
+            const { rules } = sheet;
+            const after: SheetRules = sheet === this
+                ? {
+                    formats: rules.formats.map(rule => rule.restructured(edit, this)).filter(rule => rule !== undefined),
+                    validations: rules.validations.map(rule => rule.restructured(edit, this)).filter(rule => rule !== undefined),
+                }
+                : { formats: rules.formats.map(rule => rule.rewritten(elsewhere)), validations: rules.validations.map(rule => rule.rewritten(elsewhere)) };
+            if (sameInstances(after.formats, rules.formats) && sameInstances(after.validations, rules.validations)) continue;
             before.push({ sheet, rules });
-            this.workbook.collect(sheet, sheet.putConditionalFormats(after));
+            this.workbook.collect(sheet, sheet.putRules(after));
         }
         return before;
     }
@@ -3289,7 +3436,7 @@ export class Sheet {
         const frozenNow = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenNow = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         const autoFilterNow = this.autoFilterState;
-        const rulesNow = this.workbook.sheets.map(sheet => ({ sheet, rules: sheet.#conditionalFormats }));
+        const rulesNow = this.workbook.sheets.map(sheet => ({ sheet, rules: sheet.rules }));
         const recalculated = [...this.restructure(edit.inverse, false).change.recalculated];
         // The counts the edit found come back only where they are still the ones it left: a Freeze Panes made since
         // is the user's later choice, and stands (ADR-0730 section 2).
@@ -3308,7 +3455,7 @@ export class Sheet {
         recalculated.push(...this.restore(states).recalculated);
         recalculated.push(...this.#putBackElsewhere(outcome.rewrittenElsewhere).recalculated);
         // The lists the edit rewrote as they were, and every other as it stood: the inverse alone grows a rule that ends above the rows put back.
-        for (const { sheet, rules } of [...rulesNow, ...outcome.rulesBefore]) this.workbook.collect(sheet, sheet.putConditionalFormats(rules));
+        for (const { sheet, rules } of [...rulesNow, ...outcome.rulesBefore]) this.workbook.collect(sheet, sheet.putRules(rules));
         return SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore))])
             .reformattingUnnamedRows();
     }
@@ -3347,7 +3494,8 @@ export class Sheet {
             html += '</tr>';
         }
         html += '</table>';
-        const rules = this.#conditionalFormats.filter(rule => rule.ranges.some(each => overlap(each, range) !== undefined));
+        const inRange = (rule: { readonly ranges: readonly CellRange[] }): boolean => rule.ranges.some(each => overlap(each, range) !== undefined);
+        const rules = { formats: this.#conditionalFormats.filter(inRange), validations: this.#dataValidations.filter(inRange) };
         return new SheetCopy(undefined, new SheetBlock(range, states, rules), text, html);
     }
 
@@ -4149,4 +4297,9 @@ function listKey(name: string): string {
 
 function sameAutoFilterState(a: AutoFilterState, b: AutoFilterState): boolean {
     return (a.filter === undefined ? b.filter === undefined : a.filter.equals(b.filter)) && a.filtered.equals(b.filtered);
+}
+
+/** Whether two lists hold the same instances in the same order. @internal */
+export function sameInstances<T>(a: readonly T[], b: readonly T[]): boolean {
+    return a.length === b.length && a.every((each, i) => each === b[i]);
 }

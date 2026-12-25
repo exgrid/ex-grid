@@ -18,6 +18,11 @@ public enum EditVerdictKind
     /// arrows, click-away — the focus stays in the editor with the error shown, and
     /// Escape is the only way out without applying. Excel's <em>Stop</em> style.</summary>
     Reject,
+
+    /// <summary>The edit ends as Escape ends it (ADR-0774): no intent is raised, nothing is
+    /// said, and the gesture that committed keeps no meaning of its own. For a Consumer that
+    /// asked the user about the entry, and was told to drop it.</summary>
+    Discard,
 }
 
 /// <summary>
@@ -52,11 +57,14 @@ public readonly record struct EditVerdict
     /// <summary>Hold the editor open, and say why.</summary>
     public static EditVerdict Reject(string message) => new(EditVerdictKind.Reject, Required(message));
 
-    /// <summary>Which of the three verdicts this is — the verb the grid enforces
+    /// <summary>End the edit without it, as the user asked the Consumer to (ADR-0774).</summary>
+    public static EditVerdict Discard { get; } = new(EditVerdictKind.Discard, null);
+
+    /// <summary>Which of the four verdicts this is — the verb the grid enforces
     /// (ADR-0034). The <c>default</c> value is an Accept.</summary>
     public EditVerdictKind Kind { get; }
 
-    /// <summary>The Consumer's own sentence, or null for an Accept. The grid relays it —
+    /// <summary>The Consumer's own sentence, or null for an Accept and a Discard. The grid relays it —
     /// into the editor's error, into the popover, into the live region — and writes none
     /// of its own (ADR-0035's rule, which ADR-0036 made true).</summary>
     public string? Message { get; }

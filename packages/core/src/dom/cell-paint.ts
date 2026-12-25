@@ -25,6 +25,12 @@ export interface GridCellButton {
     readonly filtered?: boolean;
     /** The order its column is sorted in, shown as an arrow, beside the funnel when both (ADR-0500's pictures). */
     readonly sorted?: 'ascending' | 'descending';
+    /**
+     * Whether it is drawn only while its cell is the Focus, and beside the cell in place of inside it, as Excel draws
+     * a list's drop-down (ADR-0774): it takes no room from the cell's text. Alt+↓ on the cell presses it, drawn or
+     * not. Drawn in every cell that declares one unless given.
+     */
+    readonly atFocus?: boolean;
 }
 
 /** The per-cell declarations of a grid's options. */

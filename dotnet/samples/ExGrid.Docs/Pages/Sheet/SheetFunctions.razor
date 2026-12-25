@@ -168,6 +168,11 @@
                 an <code>.xlsx</code> file such a rule colours nothing there.
             </li>
             <li>
+                <b>So does a <a href="exsheet/workbook#data-validation">data validation</a>'s</b>: a rule of
+                <code>=DESK.ISIN(A2)</code> stops an ISIN whose check digit is wrong as it is typed. A function that throws
+                or waits for its data lets the entry in.
+            </li>
+            <li>
                 <b>Declare them once, outside a render</b>: a function is the same one while it is the same object, and a
                 new one calculates its Formulas again. Blazor's are set as the Sheet is made, which is shown once their
                 modules have loaded.

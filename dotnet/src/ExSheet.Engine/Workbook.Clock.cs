@@ -24,6 +24,12 @@ public sealed partial class Workbook
     /// </summary>
     public Func<DateTime?>? NowSource { get; set; }
 
+    /// <summary>While an entry is tried and taken back (<see cref="JudgeEntry"/>).</summary>
+    private bool _trying;
+
+    /// <summary>The moment a recalculation reads: <see cref="NowSource"/>'s, or the one shown while an entry is only tried, so that no <c>NOW</c> moves unreported.</summary>
+    internal DateTime? ReadMoment() => _trying ? _shown.Moment : NowSource?.Invoke();
+
     /// <summary>Whether any Formula on any Sheet calls a volatile function, so that moving the clock on can change a Value.</summary>
     public bool HasVolatileFormulas => _sheets.Any(sheet => sheet.HasVolatileFormulas);
 

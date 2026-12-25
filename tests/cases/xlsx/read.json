@@ -2724,6 +2724,306 @@
           }
         ]
       }
+    },
+    {
+      "name": "ADR-0773 §8: a worksheet's data validations are read whole: what each lets in, its operands as stored, and what it says, its line breaks included; what the file leaves out is left out",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<dataValidations count=\"8\"><dataValidation type=\"whole\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" errorTitle=\"Nights\" error=\"1 to 10._x000a_Ask first.\" promptTitle=\"Nights\" prompt=\"A whole&#10;number.\" sqref=\"B2:B9 D4\" xr:uid=\"{A6E1B0F2-0001-4B6C-9D1E-000000000001}\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><formula1>1</formula1><formula2>$F$1</formula2></dataValidation><dataValidation type=\"decimal\" errorStyle=\"warning\" operator=\"lessThanOrEqual\" showErrorMessage=\"true\" sqref=\"C2\"><formula1>0.5</formula1><formula2>9</formula2></dataValidation><dataValidation type=\"date\" errorStyle=\"information\" operator=\"greaterThan\" sqref=\"C3\"><formula1>TODAY()</formula1></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2:A1048576\"><formula1>\"open,held,closed\"</formula1></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showDropDown=\"1\" sqref=\"A1\"><formula1>$F$1:$F$3</formula1></dataValidation><dataValidation type=\"custom\" imeMode=\"hiragana\" sqref=\"E1\"><formula1>LEN(E1)&lt;5</formula1></dataValidation><dataValidation type=\"textLength\" operator=\"notBetween\" imeMode=\"noControl\" sqref=\"E2\"><formula1>1</formula1><formula2>5</formula2></dataValidation><dataValidation allowBlank=\"1\" showInputMessage=\"1\" prompt=\"Initials\" sqref=\"E3\"/></dataValidations>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "dataValidations": {
+              "validations": [
+                {
+                  "reference": "B2:B9 D4",
+                  "type": "whole",
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true,
+                  "errorTitle": "Nights",
+                  "error": "1 to 10.\nAsk first.",
+                  "promptTitle": "Nights",
+                  "prompt": "A whole\nnumber.",
+                  "formulas": [
+                    "1",
+                    "$F$1"
+                  ]
+                },
+                {
+                  "reference": "C2",
+                  "type": "decimal",
+                  "operator": "lessThanOrEqual",
+                  "showsErrorMessage": true,
+                  "errorStyle": "warning",
+                  "formulas": [
+                    "0.5"
+                  ]
+                },
+                {
+                  "reference": "C3",
+                  "type": "date",
+                  "operator": "greaterThan",
+                  "errorStyle": "information",
+                  "formulas": [
+                    "TODAY()"
+                  ]
+                },
+                {
+                  "reference": "A2:A1048576",
+                  "type": "list",
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true,
+                  "formulas": [
+                    "\"open,held,closed\""
+                  ]
+                },
+                {
+                  "reference": "A1",
+                  "type": "list",
+                  "allowBlank": true,
+                  "hidesDropDown": true,
+                  "formulas": [
+                    "$F$1:$F$3"
+                  ]
+                },
+                {
+                  "reference": "E1",
+                  "type": "custom",
+                  "imeMode": "hiragana",
+                  "formulas": [
+                    "LEN(E1)<5"
+                  ]
+                },
+                {
+                  "reference": "E2",
+                  "type": "textLength",
+                  "operator": "notBetween",
+                  "formulas": [
+                    "1",
+                    "5"
+                  ]
+                },
+                {
+                  "reference": "E3",
+                  "type": "none",
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "prompt": "Initials"
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0773 §8: one whose Formula reads another sheet stands in the extension list, and is read as one that does",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<dataValidations count=\"1\"><dataValidation type=\"time\" operator=\"lessThan\" sqref=\"A1\"><formula1>0.5</formula1></dataValidation></dataValidations><extLst><ext uri=\"{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataValidations count=\"2\" xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" xr:uid=\"{A6E1B0F2-0001-4B6C-9D1E-000000000002}\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\"><x14:formula1><xm:f>Lists!$A$1:$A$3</xm:f></x14:formula1><xm:sqref>A2:A9 C2</xm:sqref></x14:dataValidation><x14:dataValidation type=\"whole\" showErrorMessage=\"1\"><x14:formula1><xm:f>1</xm:f></x14:formula1><x14:formula2><xm:f>Lists!$B$1</xm:f></x14:formula2><xm:sqref>B2</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "extLst",
+                "children": [
+                  {
+                    "name": "ext",
+                    "attributes": {
+                      "uri": "{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}"
+                    },
+                    "children": [
+                      {
+                        "name": "dataValidations",
+                        "attributes": {
+                          "count": "2"
+                        },
+                        "children": [
+                          {
+                            "name": "dataValidation",
+                            "attributes": {
+                              "type": "list",
+                              "allowBlank": "1",
+                              "showInputMessage": "1",
+                              "showErrorMessage": "1",
+                              "uid": "{A6E1B0F2-0001-4B6C-9D1E-000000000002}"
+                            },
+                            "cut": true
+                          },
+                          {
+                            "name": "dataValidation",
+                            "attributes": {
+                              "type": "whole",
+                              "showErrorMessage": "1"
+                            },
+                            "cut": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "dataValidations": {
+              "validations": [
+                {
+                  "reference": "A1",
+                  "type": "time",
+                  "operator": "lessThan",
+                  "formulas": [
+                    "0.5"
+                  ]
+                },
+                {
+                  "reference": "A2:A9 C2",
+                  "type": "list",
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true,
+                  "isExtension": true,
+                  "formulas": [
+                    "Lists!$A$1:$A$3"
+                  ]
+                },
+                {
+                  "reference": "B2",
+                  "type": "whole",
+                  "showsErrorMessage": true,
+                  "isExtension": true,
+                  "formulas": [
+                    "1",
+                    "Lists!$B$1"
+                  ]
+                }
+              ],
+              "notRead": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0773 §8: a list whose items Excel quotes is read from the form every reader has, save where an item holds a comma, which is named and left out",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<dataValidations count=\"2\"><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A1\"><mc:AlternateContent xmlns:x12ac=\"http://schemas.microsoft.com/office/spreadsheetml/2011/1/ac\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"x12ac\"><x12ac:list>\"1\"\"\",\"2\"\"\"</x12ac:list></mc:Choice><mc:Fallback><formula1>\"1\"\",2\"\"\"</formula1></mc:Fallback></mc:AlternateContent></dataValidation><dataValidation type=\"list\" allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"A2\"><mc:AlternateContent xmlns:x12ac=\"http://schemas.microsoft.com/office/spreadsheetml/2011/1/ac\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice Requires=\"x12ac\"><x12ac:list>\"Smith, J\",Jones</x12ac:list></mc:Choice><mc:Fallback><formula1>\"Smith, J,Jones\"</formula1></mc:Fallback></mc:AlternateContent></dataValidation></dataValidations>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "dataValidations": {
+              "validations": [
+                {
+                  "reference": "A1",
+                  "type": "list",
+                  "allowBlank": true,
+                  "showsInputMessage": true,
+                  "showsErrorMessage": true,
+                  "formulas": [
+                    "\"1\"\",2\"\"\""
+                  ]
+                }
+              ],
+              "notRead": [
+                "list"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0773 §8: a data validation the model has no place for is named once and left out, and the rest are read; a worksheet that turns its prompts off shows none",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<dataValidations count=\"8\" disablePrompts=\"1\"><dataValidation type=\"colour\" sqref=\"A1\"/><dataValidation type=\"whole\" sqref=\"A1\"><formula1>1</formula1></dataValidation><dataValidation type=\"whole\" operator=\"near\" sqref=\"A1\"><formula1>1</formula1></dataValidation><dataValidation type=\"custom\" errorStyle=\"loud\" sqref=\"A1\"><formula1>TRUE</formula1></dataValidation><dataValidation type=\"custom\" sqref=\"\"><formula1>TRUE</formula1></dataValidation><dataValidation type=\"custom\" sqref=\"A1\"/><dataValidation type=\"custom\"><formula1>TRUE</formula1></dataValidation><dataValidation allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" prompt=\"Hello\" sqref=\"B1\"/></dataValidations>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "dataValidations": {
+              "validations": [
+                {
+                  "reference": "B1",
+                  "type": "none",
+                  "allowBlank": true,
+                  "showsErrorMessage": true,
+                  "prompt": "Hello"
+                }
+              ],
+              "notRead": [
+                "dataValidation"
+              ]
+            }
+          }
+        ]
+      }
     }
   ]
 }

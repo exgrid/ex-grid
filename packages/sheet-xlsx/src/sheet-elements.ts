@@ -120,8 +120,10 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
         case 'phoneticPr':
         case 'ignoredErrors':
         case 'sheetCalcPr':
-        // The extension list's conditional formats are the file layer's to read, with the sheet's own (ADR-0770 section 6).
+        // The extension list's conditional formats and data validations are the file layer's to read, with the sheet's own
+        // (ADR-0770 section 6, ADR-0773 section 8).
         case 'conditionalFormattings':
+        case 'dataValidations':
             break;
         case 'sheetFormatPr': {
             // Rows hidden by default (zeroHeight) are carried as hidden rows, read by the file layer (ADR-0731 §1).
@@ -159,13 +161,12 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
             if (element.children.some(c => c.name === 'brk') || element.childrenCut) add('printSettings');
             break;
         case 'extLst':
-            // Each extension by what it holds: Excel 2010's validation, sparklines, slicers.
+            // Each extension by what it holds: sparklines, slicers.
             for (const extension of element.children.filter(e => e.name === 'ext')) {
                 for (const held of extension.children) kinds.push(...elementNotCarried(held));
             }
             break;
         case 'mergeCells': add('mergedCells'); break;
-        case 'dataValidations': add('dataValidation'); break;
         case 'legacyDrawing': add('notesAndComments'); break;
         case 'hyperlinks': add('hyperlinks'); break;
         case 'drawing':

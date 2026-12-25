@@ -78,7 +78,12 @@ public enum NotCarriedKind
     /// </summary>
     ConditionalFormatting,
 
-    /// <summary>Data validation.</summary>
+    /// <summary>
+    /// What of the Sheet's data validation is not carried; its rules themselves are (ADR-0773). <see cref="NotCarried.Detail"/> says
+    /// which: <c>formula</c> (a rule whose Formula ExSheet cannot read, or that names what it does not have), <c>rule</c> (any
+    /// other rule it has no place for, as a list with an item that holds a comma), <c>message</c> (a title or a text longer than
+    /// Excel's limit) or <c>imeMode</c> (the input method a rule turns on): the rules of the last two are carried without it.
+    /// </summary>
     DataValidation,
 
     /// <summary>Notes and comments.</summary>

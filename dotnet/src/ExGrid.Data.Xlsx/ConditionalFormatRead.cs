@@ -355,7 +355,7 @@ internal sealed class ConditionalFormatRead(IReadOnlyList<DifferentialFormatRead
     private static int? Digits(string? text) => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
 
     /// <summary>The member of <typeparamref name="T"/> a file names <paramref name="written"/>, or null.</summary>
-    private static T? Named<T>(string? written) where T : struct, Enum
+    internal static T? Named<T>(string? written) where T : struct, Enum
     {
         foreach (var value in Enum.GetValues<T>())
         {

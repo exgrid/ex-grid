@@ -2,7 +2,7 @@
 // CustomFunctionTests ask the same.
 import { describe, expect, it } from 'vitest';
 import {
-    CellAddress, CellRange, ConditionalFormat, ConditionalLook, Culture, SheetEdit, Value, Workbook, writeCustomFunctionResults, type CustomArgument, type CustomFunction, type CustomFunctionCall, type CustomFunctionResult, type WorkbookChange,
+    CellAddress, CellRange, ConditionalFormat, ConditionalLook, Culture, DataValidation, SheetEdit, Value, Workbook, writeCustomFunctionResults, type CustomArgument, type CustomFunction, type CustomFunctionCall, type CustomFunctionResult, type WorkbookChange,
 } from '../src/index';
 
 const at = (cell: string): CellAddress => CellAddress.parse(cell);
@@ -39,6 +39,10 @@ const flagged = (workbook: Workbook): string[] => ['A1', 'A2', 'A3'].filter(cell
 const moves = (workbook: Workbook, change: WorkbookChange): boolean => change.for(workbook.shown).reformatsUnnamedRows;
 const rule = (formula: string): SheetEdit =>
     SheetEdit.setConditionalFormats([ConditionalFormat.of([CellRange.parse('A1:A3')], { kind: 'formula', formula }, { look: new ConditionalLook({ bold: true }) })]);
+
+// A Data Validation over A1:A3 that allows what `formula` holds on, and whether an entry breaks it.
+const allows = (formula: string): SheetEdit => SheetEdit.setDataValidations([DataValidation.of([CellRange.parse('A1:A3')], { kind: 'custom', formula })]);
+const breaks = (workbook: Workbook, cell: string, typed: string): boolean => workbook.judgeEntry('Sheet1', at(cell), typed) !== undefined;
 
 describe('ADR-0843: a Custom Function', () => {
     it('is called by its name in any case, and reads its arguments as Excel\'s functions do', () => {
@@ -203,6 +207,40 @@ describe('ADR-0843: a Custom Function', () => {
             expect(flagged(workbook)).toEqual(['A2', 'A3']);
             workbook.do('Sheet1', rule('=RANDARRAY()>2'));
             expect(moves(workbook, workbook.recalculateVolatile())).toBe(true);
+        });
+    });
+
+    describe('called by a Data Validation (ADR-0773 section 2)', () => {
+        const even = declare('DESK.EVEN', [number('n')], call => call.number(0) % 2 === 0);
+
+        it('judges an entry, and marks a Value that breaks the rule once it is declared', () => {
+            const workbook = workbookOf([], { A1: '3' });
+            workbook.do('Sheet1', allows('=DESK.EVEN(A1)'));
+            workbook.setCustomFunctions([even]);
+            expect([breaks(workbook, 'A2', '4'), breaks(workbook, 'A2', '5')]).toEqual([false, true]);
+            expect([workbook.shown.breaksValidation(at('A1')), shown(workbook, 'A2')]).toEqual([true, '']);
+        });
+
+        it('lets an entry in while it waits for its data, and where it throws, which is handed on with the cell judged', () => {
+            const waits = workbookOf([declare('DESK.EVEN', [number('n')], call => call.error('#GETTING_DATA'))], {});
+            waits.do('Sheet1', allows('=DESK.EVEN(A1)'));
+            expect(breaks(waits, 'A2', '5')).toBe(false);
+            const throws = workbookOf([declare('DESK.EVEN', [number('n')], () => { throw new Error('no list today'); })], {});
+            throws.do('Sheet1', allows('=DESK.EVEN(A1)'));
+            expect(breaks(throws, 'A2', '5')).toBe(false);
+            expect(throws.takeFunctionFailures().map(({ name, cell }) => [name, cell.toString()])).toEqual([['DESK.EVEN', 'A2']]);
+        });
+
+        it('is not called again for a cell the entry does not reach, volatile or not, while the entry is only tried', () => {
+            let calls = 0;
+            const tick = declare('DESK.TICK', [], () => { calls++; return calls; }, { volatile: true });
+            const workbook = workbookOf([even, tick], { C1: '=DESK.TICK()' });
+            workbook.do('Sheet1', allows('=DESK.EVEN(A1)'));
+            const before = [shown(workbook, 'C1'), calls];
+            expect(breaks(workbook, 'A2', '5')).toBe(true);
+            expect([shown(workbook, 'C1'), calls]).toEqual(before);
+            type(workbook, 'A2', '4');
+            expect(shown(workbook, 'C1')).not.toBe(before[0]);
         });
     });
 

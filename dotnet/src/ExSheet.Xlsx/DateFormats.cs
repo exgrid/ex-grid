@@ -7,6 +7,9 @@ namespace ExSheet.Xlsx;
 /// </summary>
 internal static class DateFormats
 {
+    /// <summary>How many days the 1904 date system's serials lie below 1900's for the same day.</summary>
+    public const int Days1904 = 1462;
+
     /// <summary>The built-in formats that show a date (ECMA-376 Part 1, §18.8.30), East Asian ones included.</summary>
     private static readonly HashSet<int> BuiltInDates = [14, 15, 16, 17, 22, 27, 28, 29, 30, 31, 34, 35, 36, 50, 51, 52, 53, 54, 55, 56, 57, 58];
 

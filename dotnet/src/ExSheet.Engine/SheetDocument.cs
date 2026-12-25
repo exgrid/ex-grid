@@ -11,12 +11,12 @@ namespace ExSheet.Engine;
 /// its rows (ADR-0049) — its Entries — constants already parsed, Formulas in invariant syntax — the
 /// Cell Formats recorded on its columns, rows and cells (ADR-0047, ADR-0071) and the widths set on
 /// its columns (ADR-0046), whether it is protected (ADR-0650), its Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731)
-/// and its Conditional Formats (ADR-0770), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+/// its Conditional Formats (ADR-0770) and its Data Validations (ADR-0773), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
 /// </summary>
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
 /// the document rather than guess at it (ADR-0048); so does a reader meeting anything it does not
-/// understand. This engine writes version 16 and reads versions 1 to 16: version 1 recorded no
+/// understand. This engine writes version 17 and reads versions 1 to 17: version 1 recorded no
 /// name and no Linked Table, and a Sheet opened from one is named <see cref="Sheet.DefaultName"/>
 /// and declares none; versions 1 and 2 recorded formats on cells only, where General meant the
 /// cell set nothing; versions 1 to 3 recorded no column width, and every column of a Sheet
@@ -34,12 +34,13 @@ namespace ExSheet.Engine;
 /// row or column, and a Sheet opened from one hides none (ADR-0731); versions 1 to 12 recorded no
 /// AutoFilter, and a Sheet opened from one has none (ADR-0733); versions 1 to 13 recorded no tab colour
 /// and no hidden Sheet, and a Sheet opened from one has no colour and is not hidden (ADR-0735);
-/// versions 1 to 14 recorded no Conditional Format, and a Sheet opened from one has none (ADR-0770).
+/// versions 1 to 15 recorded no Conditional Format, and a Sheet opened from one has none (ADR-0770);
+/// versions 1 to 16 recorded no Data Validation, and a Sheet opened from one has none (ADR-0773).
 /// </remarks>
 public sealed class SheetDocument
 {
     /// <summary>The version this engine writes.</summary>
-    public const int CurrentVersion = 16;
+    public const int CurrentVersion = 17;
 
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
@@ -224,7 +225,7 @@ public sealed class SheetDocument
     /// <summary>Whether the Sheet is hidden, its tab not drawn (ADR-0735): <see langword="false"/> for a document read from versions 1 to 13.</summary>
     public bool IsHidden { get; init; }
 
-    /// <summary>The Conditional Formats, first first (ADR-0770): none, and none for a document read from versions 1 to 14.</summary>
+    /// <summary>The Conditional Formats, first first (ADR-0770): none, and none for a document read from versions 1 to 15.</summary>
     /// <exception cref="ArgumentNullException">Set to <see langword="null"/>, or to a list holding one.</exception>
     public IReadOnlyList<ConditionalFormat> ConditionalFormats
     {
@@ -234,6 +235,22 @@ public sealed class SheetDocument
             ArgumentNullException.ThrowIfNull(value);
             foreach (var rule in value) ArgumentNullException.ThrowIfNull(rule, nameof(value));
             field = [.. value];
+        }
+    } = [];
+
+    /// <summary>
+    /// The Data Validations (ADR-0773): none, and none for a document read from versions 1 to 16. A cell has at most one: of
+    /// two set over one cell, the first keeps it.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Set to <see langword="null"/>, or to a list holding one.</exception>
+    public IReadOnlyList<DataValidation> DataValidations
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            foreach (var validation in value) ArgumentNullException.ThrowIfNull(validation, nameof(value));
+            field = DataValidation.WithoutOverlaps(value);
         }
     } = [];
 
@@ -260,7 +277,7 @@ public sealed class SheetDocument
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
             HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
-            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats,
+            TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations,
         };
 
     /// <summary>Writes the document as JSON.</summary>
@@ -337,6 +354,8 @@ public sealed class SheetDocument
         if (IsHidden) json.WriteBoolean("sheetHidden", true);
         // Written only where the Sheet has a rule (version 16; ADR-0770).
         if (ConditionalFormats.Count > 0) ConditionalFormatJson.Write(json, "conditionalFormats", ConditionalFormats);
+        // Written only where the Sheet has one (version 17; ADR-0773).
+        if (DataValidations.Count > 0) DataValidationJson.Write(json, "dataValidations", DataValidations);
         WriteAxis(json, "columns", Columns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
         WriteAxis(json, "rows", Rows, run => (run.First + 1).ToString(CultureInfo.InvariantCulture) + ":" + (run.Last + 1).ToString(CultureInfo.InvariantCulture));
         if (ColumnWidths.Count > 0)
@@ -506,6 +525,7 @@ public sealed class SheetDocument
         string? tabColour = null;
         var isHidden = false;
         IReadOnlyList<ConditionalFormat> conditionalFormats = [];
+        IReadOnlyList<DataValidation> dataValidations = [];
         foreach (var property in root.EnumerateObject())
         {
             switch (property.Name)
@@ -549,8 +569,11 @@ public sealed class SheetDocument
                         _ => throw new SheetDocumentException($"'{property.Value.GetRawText()}' does not say whether the Sheet is hidden."),
                     };
                     break;
-                case "conditionalFormats" when number >= 15:
+                case "conditionalFormats" when number >= 16:
                     conditionalFormats = ConditionalFormatJson.Read(property.Value);
+                    break;
+                case "dataValidations" when number >= 17:
+                    dataValidations = DataValidationJson.Read(property.Value);
                     break;
                 case "frozen" when number >= 11:
                     frozen = ReadFrozen(property.Value);
@@ -589,7 +612,7 @@ public sealed class SheetDocument
             Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
             AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
-            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats,
+            TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations,
         };
     }
 

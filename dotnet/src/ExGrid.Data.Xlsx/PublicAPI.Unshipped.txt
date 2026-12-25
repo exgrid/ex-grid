@@ -201,6 +201,63 @@ ExGrid.Data.Xlsx.XlsxDataBarDirection
 ExGrid.Data.Xlsx.XlsxDataBarDirection.Context = 0 -> ExGrid.Data.Xlsx.XlsxDataBarDirection
 ExGrid.Data.Xlsx.XlsxDataBarDirection.LeftToRight = 1 -> ExGrid.Data.Xlsx.XlsxDataBarDirection
 ExGrid.Data.Xlsx.XlsxDataBarDirection.RightToLeft = 2 -> ExGrid.Data.Xlsx.XlsxDataBarDirection
+ExGrid.Data.Xlsx.XlsxDataValidation
+ExGrid.Data.Xlsx.XlsxDataValidation.<Clone>$() -> ExGrid.Data.Xlsx.XlsxDataValidation!
+ExGrid.Data.Xlsx.XlsxDataValidation.AllowBlank.get -> bool
+ExGrid.Data.Xlsx.XlsxDataValidation.AllowBlank.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.Deconstruct(out string! Reference, out ExGrid.Data.Xlsx.XlsxDataValidationType Type) -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.Equals(ExGrid.Data.Xlsx.XlsxDataValidation? other) -> bool
+ExGrid.Data.Xlsx.XlsxDataValidation.Error.get -> string?
+ExGrid.Data.Xlsx.XlsxDataValidation.Error.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.ErrorStyle.get -> ExGrid.Data.Xlsx.XlsxDataValidationErrorStyle
+ExGrid.Data.Xlsx.XlsxDataValidation.ErrorStyle.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.ErrorTitle.get -> string?
+ExGrid.Data.Xlsx.XlsxDataValidation.ErrorTitle.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.Formulas.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.Xlsx.XlsxDataValidation.Formulas.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.HidesDropDown.get -> bool
+ExGrid.Data.Xlsx.XlsxDataValidation.HidesDropDown.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.ImeMode.get -> string?
+ExGrid.Data.Xlsx.XlsxDataValidation.ImeMode.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.IsExtension.get -> bool
+ExGrid.Data.Xlsx.XlsxDataValidation.IsExtension.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.Operator.get -> ExGrid.Data.Xlsx.XlsxConditionalOperator
+ExGrid.Data.Xlsx.XlsxDataValidation.Operator.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.Prompt.get -> string?
+ExGrid.Data.Xlsx.XlsxDataValidation.Prompt.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.PromptTitle.get -> string?
+ExGrid.Data.Xlsx.XlsxDataValidation.PromptTitle.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.Reference.get -> string!
+ExGrid.Data.Xlsx.XlsxDataValidation.Reference.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.ShowsErrorMessage.get -> bool
+ExGrid.Data.Xlsx.XlsxDataValidation.ShowsErrorMessage.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.ShowsInputMessage.get -> bool
+ExGrid.Data.Xlsx.XlsxDataValidation.ShowsInputMessage.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.Type.get -> ExGrid.Data.Xlsx.XlsxDataValidationType
+ExGrid.Data.Xlsx.XlsxDataValidation.Type.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidation.XlsxDataValidation(string! Reference, ExGrid.Data.Xlsx.XlsxDataValidationType Type) -> void
+ExGrid.Data.Xlsx.XlsxDataValidationErrorStyle
+ExGrid.Data.Xlsx.XlsxDataValidationErrorStyle.Information = 2 -> ExGrid.Data.Xlsx.XlsxDataValidationErrorStyle
+ExGrid.Data.Xlsx.XlsxDataValidationErrorStyle.Stop = 0 -> ExGrid.Data.Xlsx.XlsxDataValidationErrorStyle
+ExGrid.Data.Xlsx.XlsxDataValidationErrorStyle.Warning = 1 -> ExGrid.Data.Xlsx.XlsxDataValidationErrorStyle
+ExGrid.Data.Xlsx.XlsxDataValidationsRead
+ExGrid.Data.Xlsx.XlsxDataValidationsRead.<Clone>$() -> ExGrid.Data.Xlsx.XlsxDataValidationsRead!
+ExGrid.Data.Xlsx.XlsxDataValidationsRead.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxDataValidation!>! Validations, out System.Collections.Generic.IReadOnlyList<string!>! NotRead) -> void
+ExGrid.Data.Xlsx.XlsxDataValidationsRead.Equals(ExGrid.Data.Xlsx.XlsxDataValidationsRead? other) -> bool
+ExGrid.Data.Xlsx.XlsxDataValidationsRead.NotRead.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.Xlsx.XlsxDataValidationsRead.NotRead.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidationsRead.Validations.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxDataValidation!>!
+ExGrid.Data.Xlsx.XlsxDataValidationsRead.Validations.init -> void
+ExGrid.Data.Xlsx.XlsxDataValidationsRead.XlsxDataValidationsRead(System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxDataValidation!>! Validations, System.Collections.Generic.IReadOnlyList<string!>! NotRead) -> void
+ExGrid.Data.Xlsx.XlsxDataValidationType
+ExGrid.Data.Xlsx.XlsxDataValidationType.Custom = 7 -> ExGrid.Data.Xlsx.XlsxDataValidationType
+ExGrid.Data.Xlsx.XlsxDataValidationType.Date = 4 -> ExGrid.Data.Xlsx.XlsxDataValidationType
+ExGrid.Data.Xlsx.XlsxDataValidationType.Decimal = 2 -> ExGrid.Data.Xlsx.XlsxDataValidationType
+ExGrid.Data.Xlsx.XlsxDataValidationType.List = 3 -> ExGrid.Data.Xlsx.XlsxDataValidationType
+ExGrid.Data.Xlsx.XlsxDataValidationType.None = 0 -> ExGrid.Data.Xlsx.XlsxDataValidationType
+ExGrid.Data.Xlsx.XlsxDataValidationType.TextLength = 6 -> ExGrid.Data.Xlsx.XlsxDataValidationType
+ExGrid.Data.Xlsx.XlsxDataValidationType.Time = 5 -> ExGrid.Data.Xlsx.XlsxDataValidationType
+ExGrid.Data.Xlsx.XlsxDataValidationType.Whole = 1 -> ExGrid.Data.Xlsx.XlsxDataValidationType
 ExGrid.Data.Xlsx.XlsxDifferentialFont
 ExGrid.Data.Xlsx.XlsxDifferentialFont.<Clone>$() -> ExGrid.Data.Xlsx.XlsxDifferentialFont!
 ExGrid.Data.Xlsx.XlsxDifferentialFont.Bold.get -> bool?
@@ -298,8 +355,10 @@ ExGrid.Data.Xlsx.XlsxRowRun.Last.init -> void
 ExGrid.Data.Xlsx.XlsxRowRun.XlsxRowRun(int First, int Last) -> void
 ExGrid.Data.Xlsx.XlsxSheetReader.AutoFilter.get -> ExGrid.Data.Xlsx.XlsxAutoFilterRead?
 ExGrid.Data.Xlsx.XlsxSheetReader.ConditionalFormats.get -> ExGrid.Data.Xlsx.XlsxConditionalFormatsRead!
+ExGrid.Data.Xlsx.XlsxSheetReader.DataValidations.get -> ExGrid.Data.Xlsx.XlsxDataValidationsRead!
 ExGrid.Data.Xlsx.XlsxSheetReader.HiddenRowRuns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>!
 ExGrid.Data.Xlsx.XlsxSheetWriter.AddConditionalFormat(ExGrid.Data.Xlsx.XlsxConditionalFormat! format) -> void
+ExGrid.Data.Xlsx.XlsxSheetWriter.AddDataValidation(ExGrid.Data.Xlsx.XlsxDataValidation! validation) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AutoFilter(ExGrid.Data.Xlsx.XlsxAutoFilter! filter) -> void
 ExGrid.Data.Xlsx.XlsxTimePeriod
 ExGrid.Data.Xlsx.XlsxTimePeriod.Last7Days = 3 -> ExGrid.Data.Xlsx.XlsxTimePeriod
@@ -352,6 +411,12 @@ override ExGrid.Data.Xlsx.XlsxCustomFilters.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxDataBar.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxDataBar.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxDataBar.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxDataValidation.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxDataValidation.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxDataValidation.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxDataValidationsRead.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxDataValidationsRead.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxDataValidationsRead.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxDifferentialFont.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxDifferentialFont.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxDifferentialFont.ToString() -> string!
@@ -392,6 +457,10 @@ static ExGrid.Data.Xlsx.XlsxCustomFilters.operator !=(ExGrid.Data.Xlsx.XlsxCusto
 static ExGrid.Data.Xlsx.XlsxCustomFilters.operator ==(ExGrid.Data.Xlsx.XlsxCustomFilters? left, ExGrid.Data.Xlsx.XlsxCustomFilters? right) -> bool
 static ExGrid.Data.Xlsx.XlsxDataBar.operator !=(ExGrid.Data.Xlsx.XlsxDataBar? left, ExGrid.Data.Xlsx.XlsxDataBar? right) -> bool
 static ExGrid.Data.Xlsx.XlsxDataBar.operator ==(ExGrid.Data.Xlsx.XlsxDataBar? left, ExGrid.Data.Xlsx.XlsxDataBar? right) -> bool
+static ExGrid.Data.Xlsx.XlsxDataValidation.operator !=(ExGrid.Data.Xlsx.XlsxDataValidation? left, ExGrid.Data.Xlsx.XlsxDataValidation? right) -> bool
+static ExGrid.Data.Xlsx.XlsxDataValidation.operator ==(ExGrid.Data.Xlsx.XlsxDataValidation? left, ExGrid.Data.Xlsx.XlsxDataValidation? right) -> bool
+static ExGrid.Data.Xlsx.XlsxDataValidationsRead.operator !=(ExGrid.Data.Xlsx.XlsxDataValidationsRead? left, ExGrid.Data.Xlsx.XlsxDataValidationsRead? right) -> bool
+static ExGrid.Data.Xlsx.XlsxDataValidationsRead.operator ==(ExGrid.Data.Xlsx.XlsxDataValidationsRead? left, ExGrid.Data.Xlsx.XlsxDataValidationsRead? right) -> bool
 static ExGrid.Data.Xlsx.XlsxDifferentialFont.operator !=(ExGrid.Data.Xlsx.XlsxDifferentialFont? left, ExGrid.Data.Xlsx.XlsxDifferentialFont? right) -> bool
 static ExGrid.Data.Xlsx.XlsxDifferentialFont.operator ==(ExGrid.Data.Xlsx.XlsxDifferentialFont? left, ExGrid.Data.Xlsx.XlsxDifferentialFont? right) -> bool
 static ExGrid.Data.Xlsx.XlsxDifferentialFormat.operator !=(ExGrid.Data.Xlsx.XlsxDifferentialFormat? left, ExGrid.Data.Xlsx.XlsxDifferentialFormat? right) -> bool

@@ -1065,17 +1065,20 @@ Boolean, `null` a Blank, `{"error": "#N/A"}` an Error Value, which compares in f
 refused cell), `displays`, `texts`, `formulas`, `entryTexts`,
 `entries`, `numberFormats`, `alignments`, `fonts`, `fills`, `borders`, `widthOnEntry`, `spilledFrom`, `looks` (the
 Conditional Look its rules show on it, the parts it sets with the rest `null`, or `null` for none; ADR-0770) and
-`shownFormats` (its Cell Format with that look over it, as painted); per
+`shownFormats` (its Cell Format with that look over it, as painted), `choices` (what its Data Validation's drop-down offers, each
+`[text, value, format]`, or `null` for no list; ADR-0773) and `entryBreaks` (per text typed there, whether it would break the cell's
+Data Validation, the runner holding that judging it changed nothing); per
 text being typed, its caret marked `|`, `completions` (the Sheet's completion there, `{start, length, candidates}`, each
 candidate `{name, kind, insertText, description}`, or `null` for none); per text being edited, `references` (the References the Sheet answers in it, each `{start, length, cells, linkedColumn}`, `cells` a range
 and `linkedColumn` a `{table, column}`, the other `null`); per
-range, `cellFormats` (the Cell Formats it shows, each once), `looked` (its cells a Conditional Format shows something on), `entryAddressesIn` (its cells that hold an Entry, in row order) and `edgeLines` (the lines along each outer edge),
+range, `cellFormats` (the Cell Formats it shows, each once), `looked` (its cells a Conditional Format shows something on), `invalid` (its cells whose Value breaks their Data Validation), `entryAddressesIn` (its cells that hold an Entry, in row order) and `edgeLines` (the lines along each outer edge),
 each a set written in the ordinal order of its members' JSON text as `JSON.stringify` writes it; `alike`, groups of
 cells whose Values are one another's, a refusal alike only to a refusal, where the fact is that two Formulas answer the same
 and not what they answer; of
 the Sheet, `document`, `documentJson` (its Sheet Document's JSON text, which both engines write alike), `conditionalFormats`
 (its rules in their order, as its document records them), `judgedBy` (the Formula each of them is judged by at the corner of its
-ranges, `null` for one that reads them all), `columnWidths`, `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
+ranges, `null` for one that reads them all), `dataValidations` (its Data Validations, as its document records them), `validatedBy`
+(the Formula each of those is judged by at the corner of its ranges, `null` for a list and for any value; ADR-0773), `columnWidths`, `entryAddresses`, `valueAddresses` and `recalculationPasses` (how many passes its last recalculation made, ADR-0124); of the step, `change`,
 `changes` (what a step, an undo or a redo changed on each Sheet it reached, by the Sheet's name), `refusal`
 (a `check`'s), `isUndone`, `ranges`, `stepSheet` (the Sheet a step was done on or made), `changesSheets`, `sheetsReached` (the Sheets a step, an undo, a
 redo or a push reached, in order), `tableColumns` (what `readTable` read, `null` while the table waits), `heldTables` (each snapshot held, as it stands now), and
