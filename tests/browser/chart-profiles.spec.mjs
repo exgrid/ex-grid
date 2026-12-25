@@ -18,7 +18,11 @@ async function fractions(page) {
 /** Where the scale of a column stands across, as a fraction of the plot, from the middle of its name. */
 async function scaleOf(page, name) {
     const plot = await chartOf(page).locator('.ex-chart-hit').boundingBox();
-    const title = await chartOf(page).locator('.ex-chart-row-title', { hasText: name }).boundingBox();
+    // From the page: Playwright's own box of a text in an SVG is not where Safari's engine paints it.
+    const title = await chartOf(page).locator('.ex-chart-row-title', { hasText: name }).evaluate((e) => {
+        const { x, width } = e.getBoundingClientRect();
+        return { x, width };
+    });
     return (title.x + (title.width / 2) - plot.x) / plot.width;
 }
 

@@ -175,12 +175,14 @@ test('WR-7: a grid in a tab that was hidden paints correctly once its tab is sho
 
     // End: the last column, whole, against the readable edge — not under the vertical
     // scrollbar, whose width the grid could only know from the browser's report.
+    // To a Device Pixel: the box is a fraction of a pixel wide here, the client box is told in
+    // whole pixels, and Firefox puts a scroll offset on a step of its own (481.4 for 481.67).
     await page.keyboard.press('End');
     await expect(gridElement(history(page))).toHaveAttribute('aria-activedescendant', new RegExp(`-r2c${LAST_COLUMN}$`));
     await expect.poll(async () => {
         const now = await geometry(history(page), 2);
-        return now.focus[0] ? now.focus[0].right - now.client.right : undefined;
-    }, { message: 'the last column meets the readable edge' }).toBeCloseTo(0, 0);
+        return now.focus[0] ? Math.abs(now.focus[0].right - now.client.right) : undefined;
+    }, { message: 'the last column meets the readable edge, to a Device Pixel' }).toBeLessThan(1);
     expectFocusReadable(await geometry(history(page), 2), 'after End');
 
     // Ctrl+End: the far corner, clear of both scrollbars.
@@ -188,8 +190,8 @@ test('WR-7: a grid in a tab that was hidden paints correctly once its tab is sho
     await expect(gridElement(history(page))).toHaveAttribute('aria-activedescendant', new RegExp(`-r299c${LAST_COLUMN}$`));
     await expect.poll(async () => {
         const now = await geometry(history(page), 2);
-        return now.focus[0] ? now.focus[0].bottom - now.client.bottom : undefined;
-    }, { message: 'the last row meets the readable bottom edge' }).toBeCloseTo(0, 0);
+        return now.focus[0] ? Math.abs(now.focus[0].bottom - now.client.bottom) : undefined;
+    }, { message: 'the last row meets the readable bottom edge, to a Device Pixel' }).toBeLessThan(1);
     expectFocusReadable(await geometry(history(page), 2), 'after Ctrl+End');
 });
 

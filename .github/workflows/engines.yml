@@ -1,10 +1,11 @@
-# Layer 3 in the engines a pull request is not judged in, beside Chromium's (ci.yml, hunt.yml): WebKit, Safari's,
-# once a day (ADR-0017, "Desktop Safari"): each behaviour spec on the React host
-# and each Blazor spec on the WebAssembly host, once. Gates nothing, as the Hunt does (hunt.yml): what it finds is a
-# defect to fix. What a pull request is refused for is the check of the browser's features, `npm run compat` (ci.yml).
+# Layer 3 in the engines a pull request is not judged in, beside Chromium's (ci.yml, hunt.yml): WebKit, Safari's, and
+# Firefox, once a week (ADR-0017, "Desktop Safari" and "Desktop Firefox"): each behaviour spec on the React host and each Blazor
+# spec on the WebAssembly host, once. Chrome's and Edge's whole run of the week is ci.yml's, so all four are run whole
+# every week. Gates nothing, as the Hunt does (hunt.yml): what it finds is a defect to fix. What a pull request is refused
+# for is the check of the browser's features, `npm run compat` (ci.yml).
 #
-# Playwright's own build of WebKit, on Linux: not Safari on a Mac, whose scroll bars, fonts, clipboard permission and
-# input methods only that Mac has.
+# Playwright's own builds, on Linux: not Safari on a Mac, whose scroll bars, fonts, clipboard permission and input methods
+# only that Mac has, and not a desktop's Firefox.
 #
 # A pull request that changes this workflow, or how the suite reaches an engine, runs one small spec file a host, once,
 # so the jobs are seen to work: every push repeats it, and the runners are every pull request's.
@@ -12,8 +13,8 @@ name: Browser engines
 
 on:
   schedule:
-    # Daily, 02:11 UTC: off the hour, and done before the Hunt (04:23) asks for runners.
-    - cron: '11 2 * * *'
+    # Saturday 17:11 UTC, the night to Sunday in Tokyo, when nobody waits for a runner.
+    - cron: '11 17 * * 6'
   workflow_dispatch:
     inputs:
       specs:
@@ -87,7 +88,7 @@ jobs:
       # Never more than four of the organization's runners at once, however many engines the matrix holds.
       max-parallel: 4
       matrix:
-        project: [webkit]
+        project: [webkit, firefox]
         hosting: [react, wasm]
         shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1]' || '[1, 2]') }}
     env:
@@ -137,7 +138,7 @@ jobs:
           EXGRID_HOSTS: ${{ github.workspace }}/hosts
         run: >
           ./lanes.sh 4
-          ./counted-run.sh 1 ${{ steps.shard.outputs.tests }} --project=${{ matrix.project }}
+          ./counted-run.sh 1 ${{ steps.shard.outputs.tests }} ${{ matrix.project == 'firefox' && '--project=firefox --project=firefox-window' || '--project=webkit' }}
           --global-timeout=${RUN_BUDGET}
 
       - name: Keep the run's records

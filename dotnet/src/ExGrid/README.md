@@ -27,7 +27,7 @@ truncated, and a number that does not fit shows `####`.
 ## Requirements
 
 - **.NET 10 or .NET 11.** The package targets `net10.0` and `net11.0`. It gives the same results on both.
-- **Chrome, Edge, or Safari 26 or later on a Mac.** They are the supported browsers; Firefox is out of scope.
+- **Chrome, Edge, Firefox 153 or later, or Safari 26 or later on a Mac.** They are the supported browsers.
 - **An interactive render mode.** The grid handles keys, the pointer and the clipboard. It is
   verified under WebAssembly. Under Blazor Server every browser test also runs, against a
   Server host with a simulated round trip, but support is not declared until the last runs it

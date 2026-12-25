@@ -34,7 +34,7 @@ test('ADR-0751, CH-22, CH-29: a rise is painted hollow, a fall half filled and a
     await chart.scrollIntoViewIfNeeded();
     const tokens = await chart.evaluate((root) => {
         const style = getComputedStyle(root);
-        return { ground: style.getPropertyValue('--_ex-chart-background'), series: style.getPropertyValue('--_ex-chart-colour-0') };
+        return { ground: style.backgroundColor, series: style.getPropertyValue('--_ex-chart-colour-0') };
     });
     const ground = await exactColour(page, tokens.ground);
     const series = await exactColour(page, tokens.series);

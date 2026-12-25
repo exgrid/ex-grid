@@ -45,10 +45,11 @@ async function clipboardFlavour(items: readonly ClipboardItem[], type: string): 
 export interface BrowserReports {
     /** Hears the scroller's gutter and content box: once when it is first laid out, then on each change. */
     observeViewport(scroller: HTMLElement, tell: (report: ViewportReport) => void): () => void;
-    /** Hears the height the probe's tallest element is laid out at, the Layout Ceiling. `hear` is called inside the
-     * browser's observation, so before any scroll event that ceiling causes, and must paint nothing; `tell` from a
-     * task of its own after it, where the grid may paint. */
-    observeCeiling(probe: HTMLElement, hear: (ceilingPx: number) => void, tell: () => void): () => void;
+    /** Hears the Layout Ceiling: the height `tallest` is laid out at, or, where the browser lays that out at nothing, half
+     * the height of the tallest of `lower` that it lays out, because a browser that lays nothing out above its limit holds
+     * a sticky box to half of it. `hear` is called inside the browser's observation, so before any scroll event that
+     * ceiling causes, and must paint nothing; `tell` from a task of its own after it, where the grid may paint. */
+    observeCeiling(tallest: HTMLElement, lower: readonly HTMLElement[], hear: (ceilingPx: number) => void, tell: () => void): () => void;
     /** Hears the Device Pixel's size in `element`'s window, which need not be the script's (a window the page
      * opened has a scale of its own): at once, then whenever that window's scale or zoom moves it. The window is
      * the one `element` is in as this is called, which is as the grid is created: a grid moved into another
@@ -262,21 +263,25 @@ export const browserReports: BrowserReports = Object.freeze({
         observer.observe(scroller, { box: 'content-box' });
         return () => { observer.disconnect(); };
     },
-    observeCeiling(probe: HTMLElement, hear: (ceilingPx: number) => void, tell: () => void): () => void {
+    observeCeiling(tallest: HTMLElement, lower: readonly HTMLElement[], hear: (ceilingPx: number) => void, tell: () => void): () => void {
         let ceiling = -1;
         const told = toldAfterTheObservation(tell);
+        // An observation names the probes whose size moved, and the ceiling is read of them all.
+        const laidOut = new Map<Element, number>([tallest, ...lower].map(probe => [probe, 0]));
         const observer = new ResizeObserver(entries => {
-            const size = entries.at(-1)?.borderBoxSize[0];
+            for (const { target, borderBoxSize } of entries) for (const { blockSize } of borderBoxSize) laidOut.set(target, blockSize);
+            const whole = laidOut.get(tallest);
+            const heard = whole === undefined || whole === 0 ? Math.max(0, ...laidOut.values()) / 2 : whole;
             // A probe laid out at nothing is not laid out at all: taken out of the document, as a host's own
             // renderer does on navigation before the grid's dispose reaches it, or under display: none. The
             // browser's ceiling has not moved, so nothing is told; read as a ceiling it would leave no room for
             // a single row, and the grid would refuse its own Viewport (ADR-0053).
-            if (size === undefined || size.blockSize === 0 || size.blockSize === ceiling) return;
-            ceiling = size.blockSize;
+            if (heard === 0 || heard === ceiling) return;
+            ceiling = heard;
             hear(ceiling);
             told();
         });
-        observer.observe(probe);
+        for (const probe of laidOut.keys()) observer.observe(probe);
         return () => { observer.disconnect(); };
     },
     observeDevicePixel(element: HTMLElement, tell: (devicePixelRatio: number) => void): () => void {

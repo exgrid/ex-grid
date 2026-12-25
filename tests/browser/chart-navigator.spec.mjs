@@ -1,4 +1,4 @@
-import { test, expect, ownContext } from './fixtures.mjs';
+import { test, expect, expectPlotEnds, ownContext } from './fixtures.mjs';
 import { BASE_URL } from './hosting.mjs';
 
 // The whole drawn small under a chart's plots and the frame on it (ADR-0934), on /chart-navigator. What a drag, a press and a key come to, and when the page is
@@ -12,22 +12,6 @@ const handles = (chart) => chart.getByRole('group', { name: 'Range shown' }).get
 const ends = (chart) => handles(chart).evaluateAll(all => all.map(handle => handle.getAttribute('aria-valuetext')));
 const scrolled = (page) => page.evaluate(() => window.scrollY);
 
-/** The date at the pointer, as the tooltip names it. */
-const pointed = (chart) => chart.locator('.ex-chart-tooltip-position');
-
-/** The pointer at the plot's left edge, 0, or its right one, 1. */
-async function toEdge(page, chart, side) {
-    const { x, y, width, height } = await chart.locator('.ex-chart-hit').first().boundingBox();
-    await page.mouse.move(side === 0 ? x + 0.2 : x + width - 0.2, y + (height / 2));
-}
-
-/** That the plot's two edges are at these dates. */
-async function expectEdges(page, chart, dates) {
-    for (const [side, date] of dates.entries()) {
-        await toEdge(page, chart, side);
-        await expect(pointed(chart)).toHaveText(date);
-    }
-}
 
 /** The middle of a part of the strip, on screen. */
 async function middle(chart, part) {
@@ -51,7 +35,7 @@ test('ADR-0934, CH-72: the frame is dragged along the whole with the pointer far
     await expect(told(chart)).toContainText('Told 1 times: ');
     const moved = await ends(chart);
     expect(moved[1] < '2026-09-25').toBe(true);
-    await expectEdges(page, chart, moved);
+    await expectPlotEnds(page, chart, moved);
 
     // One end by its handle, to the end of the strip and past it.
     const to = await middle(chart, 'to');
@@ -61,7 +45,7 @@ test('ADR-0934, CH-72: the frame is dragged along the whole with the pointer far
     await page.mouse.move(x + width + 60, to.y, { steps: 6 });
     await page.mouse.up();
     await expect.poll(() => ends(chart)).toEqual([moved[0], '2026-12-24']);
-    await expectEdges(page, chart, [moved[0], '2026-12-24']);
+    await expectPlotEnds(page, chart, [moved[0], '2026-12-24']);
 
     // A press beside the frame brings its middle there.
     const at = x + (width * 0.3);
@@ -108,11 +92,7 @@ test('ADR-0934, CH-73: a chart read through a Chart Source keeps the whole on it
     await expect(told(chart)).toContainText(' to ');
     // The answer for the range is drawn: a dozen days of ticks a minute apart, some of them in every pixel.
     await expect(told(chart)).not.toContainText(read);
-    const minutes = (text) => Date.parse(`${text.replace(' ', 'T')}Z`) / 60_000;
-    for (const [side, end] of (await ends(chart)).entries()) {
-        await toEdge(page, chart, side);
-        await expect.poll(async () => Math.abs(minutes(await pointed(chart).textContent()) - minutes(end))).toBeLessThan(15);
-    }
+    await expectPlotEnds(page, chart, await ends(chart), { read: (text) => Date.parse(`${text.replace(' ', 'T')}Z`), within: 15 * 60_000, step: 60_000 });
     expect(await drawn()).toBe(whole);
     const frame = await strip(chart, 'frame').boundingBox();
     expect(Math.abs(frame.x - (x + (width * 0.4)))).toBeLessThan(2);

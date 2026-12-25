@@ -45,7 +45,7 @@ async function writeAndLeave(page) {
 const standsClear = (page, row, column) => grid(page).evaluate((root, id) => {
     const stood = root.querySelector(`[id$='${id}']`).getBoundingClientRect();
     const header = root.querySelector('.ex-header').getBoundingClientRect();
-    return { underHeader: stood.top >= header.bottom - 0.5, inside: stood.bottom <= root.getBoundingClientRect().bottom };
+    return { underHeader: stood.top >= header.bottom - 0.5, inside: stood.bottom <= root.getBoundingClientRect().bottom + 0.5 };
 }, `r${row}c${column}`);
 
 /** Undoes it, and reads the cell put back as painted: its text, the price beside it, and that it stands whole under the header. */

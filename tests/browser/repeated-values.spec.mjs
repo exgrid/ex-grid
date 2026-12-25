@@ -19,7 +19,8 @@ test('VZ-83: the cells of a Value Run are painted as one, over Row Stripes and i
     await scrollRowToTop(grid(page), 95);
     const from = await cell(page, 97, 0).boundingBox();
     const to = await cell(page, 102, 2).boundingBox();
-    const region = { x: from.x, y: from.y, width: to.x + to.width - from.x, height: to.y + to.height - from.y };
+    // From the device pixel the first row's edge is painted on, wherever between two the grid is scrolled to.
+    const region = { x: from.x, y: Math.round(from.y), width: to.x + to.width - from.x, height: to.y + to.height - from.y };
     const ground = await resolvedColour(page, 'rgb(255, 255, 255)');
     // The rows with a pixel that is not the ground's, at the right end of a cell, where no text stands.
     const down = async (picture, column) => {

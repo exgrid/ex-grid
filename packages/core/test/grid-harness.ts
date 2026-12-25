@@ -35,7 +35,7 @@ export class Told implements BrowserReports {
         return () => { this.#viewport = undefined; };
     }
 
-    observeCeiling(_probe: HTMLElement, hear: (px: number) => void, tell: () => void): () => void {
+    observeCeiling(_tallest: HTMLElement, _lower: readonly HTMLElement[], hear: (px: number) => void, tell: () => void): () => void {
         this.#ceiling = hear;
         this.#ceilingTold = tell;
         return () => { this.#ceiling = this.#ceilingTold = undefined; };

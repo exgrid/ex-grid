@@ -1,4 +1,4 @@
-import { test, expect, circuitQuiet, setRoundTrip, settled as gridSettled } from './fixtures.mjs';
+import { test, expect, circuitQuiet, setRoundTrip, settled as gridSettled, SHEET_COMPRESSED } from './fixtures.mjs';
 import { expectKeyboardOn, activeDescendant, expectTabStopTaken } from './keyboard.mjs';
 import { journalPress, pressFirstCell } from './press-journal.mjs';
 import { openSheet, sheet, pressCell, editor } from './sheet-helpers.mjs';
@@ -293,7 +293,8 @@ async function scrollUnderCovers(grid) {
 
 const intoView = (field) => field.evaluate((element) => { element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 
-test('KB-45b: the Cell Editor and the Keyboard Field, scrolled into view by the browser, stand clear of the header and the Pinned Columns (ADR-0204, #575) @behaviour', async ({ page }) => {
+test('KB-45b: the Cell Editor and the Keyboard Field, scrolled into view by the browser, stand clear of the header and the Pinned Columns (ADR-0204, #575) @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'firefox', SHEET_COMPRESSED);
     await page.setViewportSize({ width: 1280, height: 1000 });
     await openSheet(page);
     const grid = sheet(page);
@@ -355,7 +356,8 @@ async function wheelUnderCovers(page, grid) {
     await expect.poll(() => clearOfCovers(grid)).toEqual({ left: -30, top: -10 });
 }
 
-test('KB-45c: a key typed after the wheel left the cell under the header and the Pinned Columns brings the Cell Editor clear of them (ADR-0204, #575) @behaviour', async ({ page }) => {
+test('KB-45c: a key typed after the wheel left the cell under the header and the Pinned Columns brings the Cell Editor clear of them (ADR-0204, #575) @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'firefox', SHEET_COMPRESSED);
     await page.setViewportSize({ width: 1280, height: 1000 });
     await openSheet(page);
     const grid = sheet(page);

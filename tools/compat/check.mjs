@@ -1,5 +1,5 @@
-// `npm run compat`: refuses a script or a stylesheet the packages ship that uses what the oldest Safari supported
-// does not have (ADR-0017, ADR-0350 section 6). It is held to its fixtures first, as the lint is: an upgrade of the
+// `npm run compat`: refuses a script or a stylesheet the packages ship that uses what the oldest Safari or Firefox
+// supported does not have (ADR-0017, ADR-0350 section 6). It is held to its fixtures first, as the lint is: an upgrade of the
 // data or of the compiler that stopped it finding anything would otherwise pass everything.
 //
 // A finding is answered in one of two ways: write it another way, or, where a browser without it is still right, say
@@ -52,9 +52,14 @@ const allowed = new Map([
     ['overflow-anchor: none', 'a Safari before 27 takes no scroll anchors for it to keep out of'],
     ['-webkit-touch-callout', 'iOS\'s own, for its long press; no other browser has the callout it turns off'],
     ['text-decoration: wavy', '-webkit-text-decoration stands before it, which is how Safari has the style before 26.2'],
-    ['::-webkit-scrollbar-thumb', 'iOS draws its own scrollbars over the content, which take no room'],
-    ['::-webkit-scrollbar-corner', 'iOS draws its own scrollbars over the content, which take no room'],
+    ['::-webkit-scrollbar', 'Firefox takes the bar\'s colour from scrollbar-color, set for it, and keeps its own width, which it reports (ADR-0029)'],
+    ['::-webkit-scrollbar-thumb', 'iOS draws its own scrollbars over the content, which take no room; Firefox as the line above'],
+    ['::-webkit-scrollbar-corner', 'iOS draws its own scrollbars over the content, which take no room; Firefox as the line above'],
     ['scrollbar-color', 'read only where ::-webkit-scrollbar is not, and Safari has that'],
+    ['::spelling-error', 'Firefox marks a word with an underline and paints its text no second time, which is what the rule takes away (ADR-0057)'],
+    ['::grammar-error', 'Firefox marks no grammar'],
+    ['text-box-trim', 'a Firefox before 154 trims no label, so there is no trim to undo'],
+    ['text-box-trim: none', 'a Firefox before 154 trims no label, so there is no trim to undo'],
     ['::selection', 'on iOS a Reference\'s characters keep their colour while selected; the selection is still seen'],
 ]);
 
@@ -107,4 +112,4 @@ const unused = [...allowed.keys()].filter(feature => !used.has(feature));
 for (const feature of unused) console.error(`${feature}: allowed in tools/compat/check.mjs, and nothing uses it, or every supported browser has it now. Remove the allowance.`);
 if (refused.length > 0) console.error('Write it another way, or allow it in tools/compat/check.mjs with the reason that a browser without it is still right (ADR-0017).');
 if (refused.length > 0 || unused.length > 0) process.exit(1);
-console.log(`${scripts.length} scripts and ${styles.length} stylesheets use ${read[0].count + read[1].count} features of the browser's; every supported Safari has them, or is allowed for by name.`);
+console.log(`${scripts.length} scripts and ${styles.length} stylesheets use ${read[0].count + read[1].count} features of the browser's; every supported Safari and Firefox has them, or is allowed for by name.`);

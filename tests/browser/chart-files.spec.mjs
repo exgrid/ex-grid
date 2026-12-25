@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect } from './fixtures.mjs';
+import { test, expect, savedName } from './fixtures.mjs';
 
 // The files a chart saves on /chart (ADR-0282, CH-10, CH-12): CSV, SVG and PNG, each by one click,
 // under the chart's file name. A PNG is drawn at the Device Pixel, not scaled up from 100%: its tests
@@ -21,7 +21,7 @@ async function save(page, button) {
         page.waitForEvent('download'),
         exposure(page).locator(button).click(),
     ]);
-    return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
+    return { name: savedName(download), bytes: await readFile(await download.path()) };
 }
 
 test('ADR-0282, CH-12: one click saves the CSV of the visible series @behaviour', async ({ page }) => {
@@ -91,7 +91,7 @@ test('ADR-0282, ADR-0274, CH-10: the 3D surface saves its drawing as it stands, 
     await expect(surface.locator('.ex-chart-download-png')).toBeEnabled();
     const take = async (button) => {
         const [download] = await Promise.all([page.waitForEvent('download'), surface.locator(button).click()]);
-        return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
+        return { name: savedName(download), bytes: await readFile(await download.path()) };
     };
     const svg = await take('.ex-chart-download-svg');
     expect(svg.name).toBe('EURUSD volatility.svg');

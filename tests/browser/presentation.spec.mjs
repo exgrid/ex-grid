@@ -62,8 +62,11 @@ const PRESETS = {
 function paintedGeometry(page) {
     return grid(page).evaluate((g) => {
         const box = (el) => {
-            const r = el.getBoundingClientRect();
-            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+            // To 1/64 px, which Chrome and Safari lay out in, and between two of which no length of Firefox's, in sixtieths,
+            // falls halfway: a rect is single precision, and Firefox's shows it (32.00003).
+            const [left, top, right, bottom, width, height] = ['left', 'top', 'right', 'bottom', 'width', 'height']
+                .map((side) => Math.round(el.getBoundingClientRect()[side] * 64) / 64);
+            return { left, top, right, bottom, width, height };
         };
         const shown = (selector) => [...g.querySelectorAll(selector)].map(box).find((r) => r.width > 0) ?? null;
         const cell = g.querySelector('.ex-cell');

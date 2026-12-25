@@ -161,7 +161,7 @@ watch the trend in `spikes/render-bench/results/` instead):
 |---|---|---|
 | 1. Pure logic | Vitest for the Script Cores, xUnit for the .NET packages; the shared cases under [`tests/cases/`](tests/cases/) | Selection arithmetic, navigation, paste/copy rules, overflow, widths, formulas, aggregation |
 | 2. Component | Vitest with a DOM, bUnit (no browser) | Which rows render; whether row memoisation actually skips; what each adapter hands its Script Core |
-| 3. Browser | Playwright, on the installed Chrome and Edge, and daily on WebKit, Safari's engine | Capture-phase keys, clipboard, popovers, scrollbars, multi-instance independence |
+| 3. Browser | Playwright, on the installed Chrome and Edge, and weekly on WebKit, Safari's engine, and on Firefox | Capture-phase keys, clipboard, popovers, scrollbars, multi-instance independence |
 
 ```sh
 nix develop .#browser -c bash -c 'npm ci && npm run typecheck && npm run lint && npm run compat && npm run build && npm test'

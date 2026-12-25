@@ -1,4 +1,4 @@
-import { test, expect, scrollRowToTop, settled } from './fixtures.mjs';
+import { test, expect, revealRepainted, scrollRowToTop, settled } from './fixtures.mjs';
 import { chooseNumberFormat, expectCovers, expectSelectionIsCell, pressAt } from './sheet-helpers.mjs';
 
 // Excel's behaviours, observed beside ExSheet (docs/specs/exsheet/excel-behaviours.md). Each test
@@ -96,6 +96,9 @@ async function dragFillHandle(page, toA1) {
     // scrolled into view first, as a user scrolls before dragging. Nothing past that edge
     // receives the drag (/sheet's prose above the Sheet grew with ADR-0058, and E10 fell past it).
     await cell(page, toA1).scrollIntoViewIfNeeded();
+    // A browser that scrolls far here, as Firefox does, has the grid paint other columns, and the cells are read once it has.
+    await revealRepainted(page);
+    await settled(sheet(page));
     const handle = await sheet(page).locator('.ex-fill-handle').first().boundingBox();
     const target = await cell(page, toA1).boundingBox();
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
@@ -665,6 +668,8 @@ test('run 18a: a lone number over an empty cell, dragged right, goes on as a ser
     await expect(cell(page, 'G1')).toHaveText('3');
     await expect(cell(page, 'F1')).toHaveText('2');
     await expect(cell(page, 'F2')).toHaveText('');
+    // Bringing G2 into view may have left column E under column A, by as much as the browser chose to scroll.
+    await sheet(page).locator('.ex-scroller').evaluate((scroller) => { scroller.scrollLeft = 0; });
     await enter(page, 'E5', '1');
     await enter(page, 'E6', '5');
     await click(page, 'E5');

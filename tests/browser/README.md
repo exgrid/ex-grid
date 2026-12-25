@@ -24,13 +24,18 @@ npx playwright install webkit
 EXGRID_HOSTING=react npx playwright test --project=webkit
 ```
 
-CI runs it once a day on the React and the WebAssembly host (`.github/workflows/engines.yml`), and it gates nothing. A
-test that opens a DevTools session is skipped there by the call that opens it (`newContext` in `fixtures.mjs`), since
-only Chromium has one. A test of something Safari does not have, or that reads it in a way WebKit answers otherwise,
-says so itself: `test.skip(({ browserName }) => browserName === 'webkit', '<what, and why it is not a defect>')`. A
-test that fails in WebKit for any other reason has found a defect.
+**Firefox is two projects** (ADR-0017, "Desktop Firefox"), in Playwright's own build too (`npx playwright install
+firefox`): `firefox`, headless, and `firefox-window`, which runs in a window the few tests that need a scroll bar to take
+room, because Playwright hides a headless Firefox's. A test that fails there and reads `scrollbar` in its error may belong
+in `NEEDS_BARS` in `playwright.config.mjs`.
 
-A fourth project, `chrome-150`, runs at a real 150% the tests its `grep` in `playwright.config.mjs`
+CI runs both engines once a week on the React and the WebAssembly host (`.github/workflows/engines.yml`), and it gates nothing. A
+test that opens a DevTools session is skipped there by the call that opens it (`newContext` in `fixtures.mjs`), since
+only Chromium has one. A test of something Safari or Firefox does not have, or that reads it in a way the engine answers otherwise,
+says so itself: `test.skip(({ browserName }) => browserName === 'webkit', '<what, and why it is not a defect>')`. A
+test that fails in either for any other reason has found a defect.
+
+Another project, `chrome-150`, runs at a real 150% the tests its `grep` in `playwright.config.mjs`
 names. They are these, by file:
 
 - **What the Layout Ceiling broke (ADR-0053, VZ-15).** `virtualisation.spec.mjs`'s BIG-1, BIG-5

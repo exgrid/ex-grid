@@ -19,7 +19,7 @@ const ts = createRequire(require.resolve('@microsoft/api-extractor'))('typescrip
  * The browsers the check holds the packages to, by the name the data gives each, and the oldest version of it that
  * is supported (ADR-0017).
  */
-export const floors = Object.freeze({ safari: 26, safari_ios: 26 });
+export const floors = Object.freeze({ safari: 26, safari_ios: 26, firefox: 153 });
 
 const statementsOf = (compat, browser) => [compat.support[browser] ?? []].flat();
 const versionOf = version => (typeof version === 'string' && /^≤?\d/.test(version) ? Number.parseFloat(version.replace('≤', '')) : undefined);

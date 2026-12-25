@@ -51,7 +51,7 @@ function expectWholeFiguresFit(figures, sizePx) {
 }
 
 /** Every amount the grid shows whole fits its cell, and the amounts it hashes are the longest ones. */
-function expectWholeAmountsFit(amounts, sizePx) {
+function expectWholeAmountsFit(amounts, sizePx, filled = 0.9) {
     expect(amounts.length, 'every row is painted').toBe(30);
     expectWholeFiguresFit(amounts, sizePx);
     const whole = amounts.filter((a) => !a.hashed).map((a) => a.text.length);
@@ -64,7 +64,7 @@ function expectWholeAmountsFit(amounts, sizePx) {
     // signs are wider than its digits, a figure is hashed a little before it overflows (CI's Linux face at 11px:
     // -123456789012 is 87.95px in a 95px room). A font measured at the wrong size or family is hashed far earlier.
     const shortest = amounts.filter((a) => a.hashed).toSorted((x, y) => x.text.length - y.text.length)[0];
-    expect(shortest.wholeWidth, `${shortest.text} is hashed early`).toBeGreaterThan(shortest.room * 0.9);
+    expect(shortest.wholeWidth, `${shortest.text} is hashed early`).toBeGreaterThan(shortest.room * filled);
 }
 
 async function open(page) {
@@ -102,7 +102,7 @@ test('FN-12k: grids at 12px and 16px stand on one page, each judging #### by its
     expect(small.filter((a) => a.hashed).length).toBeLessThan(large.filter((a) => a.hashed).length);
 });
 
-test('FN-12k: a web face that arrives after the first paint is measured again, and #### follows the face painted (ADR-0630) @behaviour', async ({ page }) => {
+test('FN-12k: a web face that arrives after the first paint is measured again, and #### follows the face painted (ADR-0630) @behaviour', async ({ page, browserName }) => {
     await open(page);
     const grid = gridIn(page, 'font-web');
     await settled(grid);
@@ -114,7 +114,9 @@ test('FN-12k: a web face that arrives after the first paint is measured again, a
     const hashedBefore = before.filter((a) => a.hashed).length;
     await expect.poll(async () => (await amountsOf(grid)).filter((a) => a.hashed).length).toBeGreaterThan(hashedBefore);
     await settled(grid);
-    expectWholeAmountsFit(await amountsOf(grid), 16);
+    // The face has no bold of its own, and Firefox alone makes the one it draws instead wider, by half a pixel a glyph,
+    // which the estimate, over every weight a cell may be painted in, charges.
+    expectWholeAmountsFit(await amountsOf(grid), 16, browserName === 'firefox' ? 0.85 : 0.9);
 });
 
 test('FN-12k: ExSheet and ExPivot given 18px size their columns by it, and every figure shown whole fits (ADR-0630, #637) @behaviour', async ({ page }) => {

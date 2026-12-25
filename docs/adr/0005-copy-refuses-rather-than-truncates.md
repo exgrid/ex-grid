@@ -377,6 +377,9 @@ one mechanism, with one order, carries every product's.
   the browser's own text selection is what gets copied, which will not match the rectangular
   selection. The grid is made focusable and intercepts the keys
   ([ADR-0018](./0018-multiple-instances-must-be-independent.md) scopes that per instance).
+  *(2026-12-25: a key on the grid sets the page's text selection aside by leaving a caret in the element that holds the
+  keyboard, not by leaving no selection. Firefox aims the copy and the paste of a page without a selection at `body`, so
+  in a grid that only shows data, which has no Keyboard Field, Ctrl+C and Ctrl+V did nothing there.)*
 - **Copy follows the current column order and excludes hidden columns.** It depends on View State.
 - **Two formats go on the clipboard at once** — the **displayed format** in `text/plain`, the
   **raw value** in `text/html`. Excel prefers the HTML flavour, so Excel receives precision and

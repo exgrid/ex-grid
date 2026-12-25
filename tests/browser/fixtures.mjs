@@ -253,23 +253,28 @@ function leavesCircuits(context) {
     return context;
 }
 
-// WebKit asks nobody before a page writes the clipboard on a press, or reaches this machine, so Playwright knows neither
-// name there and refuses them. Only what it asks for is granted.
-const NOT_ASKED_BY_WEBKIT = ['clipboard-write', 'local-network-access'];
-const askedByWebKit = (permissions) => permissions.filter((name) => !NOT_ASKED_BY_WEBKIT.includes(name));
+// WebKit asks nobody before a page writes the clipboard on a press, or reaches this machine, and Firefox nobody before it
+// reads the clipboard either, so Playwright knows none of those names there and refuses them. Only what an engine asks for
+// is granted.
+const NEVER_ASKED = {
+    webkit: ['clipboard-write', 'local-network-access'],
+    firefox: ['clipboard-read', 'clipboard-write', 'local-network-access'],
+};
 
 /**
- * The context `browser` makes. In WebKit, Safari's engine, it is asked only what that engine knows (ADR-0017): the
- * permissions it has, and never the DevTools protocol, which is Chromium's. A test that reads or drives the browser
- * through that asks nothing Safari could answer, so the call that opens a session skips the test, saying so.
+ * The context `browser` makes. In WebKit, Safari's engine, and in Firefox it is asked only what that engine knows
+ * (ADR-0017): the permissions it has, and never the DevTools protocol, which is Chromium's. A test that reads or drives
+ * the browser through that asks nothing they could answer, so the call that opens a session skips the test, saying so.
  */
 async function newContext(browser, options) {
-    if (browser.browserType().name() !== 'webkit') {
+    const engine = browser.browserType().name();
+    if (engine === 'chromium') {
         return await browser.newContext(options);
     }
-    const context = await browser.newContext({ ...options, ...(options?.permissions ? { permissions: askedByWebKit(options.permissions) } : {}) });
+    const asked = (permissions) => permissions.filter((name) => !NEVER_ASKED[engine].includes(name));
+    const context = await browser.newContext({ ...options, ...(options?.permissions ? { permissions: asked(options.permissions) } : {}) });
     const grant = context.grantPermissions.bind(context);
-    context.grantPermissions = (permissions, ...rest) => grant(askedByWebKit(permissions), ...rest);
+    context.grantPermissions = (permissions, ...rest) => grant(asked(permissions), ...rest);
     context.newCDPSession = async () => {
         base.info().skip(true, 'it reads or drives the browser through the DevTools protocol, which is Chromium\'s alone');
     };
@@ -497,7 +502,7 @@ function listen(page, sinkOf) {
 
 // The console verdict every test ends with, and its entry in console.json. Soft: every check
 // is reported, and the record is written whatever the others found.
-function verdict({ messages, pageErrors: allPageErrors }, hostLog, { expectedHostLog, expectedWarnings, expectedErrors = [], expectedPageErrors = [] }, testInfo) {
+function verdict({ messages, pageErrors: allPageErrors }, hostLog, { expectedHostLog, expectedWarnings, expectedErrors = [], allowedErrors = [], expectedPageErrors = [] }, testInfo) {
     // An uncaught error a library raises by design, provoked on purpose by the test that pins it (Blazor's
     // send on a connection that is down, ADR-0240 section 11), is named by expectedPageErrors, as an error
     // the browser writes is by expectedErrors.
@@ -510,9 +515,10 @@ function verdict({ messages, pageErrors: allPageErrors }, hostLog, { expectedHos
     const pageErrors = allPageErrors.filter((text) => ![...expectedPageErrors, ...lateStylesheet].some((pattern) => pattern.test(text)));
     // A console error the browser writes by design, provoked on purpose by the test that pins it
     // (a script the import map's integrity refuses, ADR-0123), is named by expectedErrors: not a
-    // CON-1 failure, and asserted to appear. Any other error still fails the test.
+    // CON-1 failure, and asserted to appear. One that only some builds of a browser write, of
+    // themselves, is named by allowedErrors, and need not appear. Any other error still fails the test.
     const allErrors = messages.filter((m) => m.type === 'error');
-    const errors = allErrors.filter((m) => !expectedErrors.some((pattern) => pattern.test(m.text)));
+    const errors = allErrors.filter((m) => ![...expectedErrors, ...allowedErrors].some((pattern) => pattern.test(m.text)));
     // What a test names must appear, unless the test was skipped before it could be provoked.
     const ran = testInfo.status !== 'skipped';
     const warnings = messages.filter((m) => m.type === 'warning');
@@ -1467,6 +1473,7 @@ export const test = base.extend({
     // A console error the browser writes by design, provoked on purpose by the test that pins it,
     // and named here the same way: not a CON-1 failure, and asserted to appear.
     expectedErrors: [[], { option: true }],
+    allowedErrors: [[], { option: true }],
     // Uncaught errors a test provokes on purpose, by pattern; each must appear.
     expectedPageErrors: [[], { option: true }],
     // A change a test makes outside its own page without alterPage, provoked on purpose by the
@@ -1502,8 +1509,8 @@ export const test = base.extend({
         await use(context);
         await context.clearPermissions().catch(() => { });
     },
-    page: async ({ app, context, viewport, freshDocument, hostStreams, expectedHostLog, expectedWarnings, expectedErrors, expectedPageErrors, expectedLeaks }, use, testInfo) => {
-        const options = { expectedHostLog, expectedWarnings, expectedErrors, expectedPageErrors, expectedLeaks };
+    page: async ({ app, context, viewport, freshDocument, hostStreams, expectedHostLog, expectedWarnings, expectedErrors, allowedErrors, expectedPageErrors, expectedLeaks }, use, testInfo) => {
+        const options = { expectedHostLog, expectedWarnings, expectedErrors, allowedErrors, expectedPageErrors, expectedLeaks };
         wire.streams = hostStreams;
         try {
             if (viewport === null || freshDocument) {
@@ -1516,6 +1523,32 @@ export const test = base.extend({
         }
     },
 });
+
+/**
+ * Puts the pointer at a plot's left edge and then at its right one, and expects the tooltip to name `ends` there, times
+ * that `read` turns into milliseconds, no more than `within` out. Chromium takes the pointer to 0.2 px of an edge. The
+ * others take a whole pixel, up to one away, and the tooltip names the position nearest it: so there an end may be out by
+ * a pixel's worth of the plot and half of `step`, the longest time between two positions. A year on 650 px is half a day
+ * to the pixel, and the day before is the nearer.
+ */
+export async function expectPlotEnds(page, chart, ends, { read = Date.parse, within = 0, step = 3 * 86_400_000 } = {}) {
+    const { x, y, width, height } = await chart.locator('.ex-chart-hit').first().boundingBox();
+    const [from, to] = ends.map(read);
+    const whole = page.context().browser().browserType().name() !== 'chromium';
+    const slack = within + (whole ? ((to - from) / width) + (step / 2) : 0);
+    const inside = whole ? [Math.ceil(x), Math.ceil(x + width) - 1] : [x + 0.2, x + width - 0.2];
+    for (const [at, end] of [[inside[0], from], [inside[1], to]]) {
+        await page.mouse.move(at, y + (height / 2));
+        await expect.poll(async () => Math.abs(read(await chart.locator('.ex-chart-tooltip-position').textContent()) - end),
+            { message: `the plot's ${end === from ? 'left' : 'right'} edge is at ${end === from ? ends[0] : ends[1]}` }).toBeLessThanOrEqual(slack);
+    }
+}
+
+/** The name a page saves a file under. Playwright's WebKit for Ubuntu hands it on with `_` for each space; the page asks for the space. */
+export function savedName(download) {
+    const name = download.suggestedFilename();
+    return download.page().context().browser().browserType().name() === 'webkit' ? name.replaceAll('_', ' ') : name;
+}
 
 /**
  * Ticks or unticks a pivot box — a Field List entry, Defer Layout Update, a box in a Filter… panel —
@@ -1607,14 +1640,26 @@ export async function revealRepainted(page) {
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
+/** Why a test that scrolls the Sheet by a few pixels, and reads where a row then stands, is skipped in Firefox. */
+export const SHEET_COMPRESSED = 'Firefox holds a header a quarter as far down as Chrome does, so the Sheet\'s million rows are compressed there (ADR-0053) and move by more than the scroll';
+
+/**
+ * The Layout Ceiling a grid (its `.ex-grid` root) is told (ADR-0053), read off its probes: the first's height, or half the
+ * tallest of the others' in Firefox, which lays the first out at nothing. Read from layout: a rect is single precision, and
+ * that far down moves in steps.
+ */
+export const layoutCeiling = (grid) => grid.evaluate((root) => {
+    const [first, ...lower] = [...root.querySelectorAll(':scope > .ex-ceiling-probe > div')].map((probe) => probe.offsetHeight);
+    return first > 0 ? first : Math.max(...lower) / 2;
+});
+
 export async function layoutCeilingTold(grid) {
-    await expect.poll(() => grid.evaluate((root) => {
+    await expect.poll(async () => grid.evaluate((root, ceiling) => {
         const spacer = root.querySelector(':scope > .ex-scroller > .ex-spacer');
         // The custom property the height is declared through, which reads back as written (ADR-0590).
         const declared = Number(/(?:^|[;\s])--ex-spacer-height:\s*([\d.]+)px/.exec(spacer.getAttribute('style') ?? '')?.[1]);
-        const ceiling = root.querySelector(':scope > .ex-ceiling-probe > div').getBoundingClientRect().height;
         return declared <= ceiling;
-    }), { message: 'the grid was never told its Layout Ceiling (ADR-0053)', timeout: 10_000 }).toBe(true);
+    }, await layoutCeiling(grid)), { message: 'the grid was never told its Layout Ceiling (ADR-0053)', timeout: 10_000 }).toBe(true);
 }
 
 // The rows a grid's ARIA count holds before its first data row (ADR-0033, decided with the user

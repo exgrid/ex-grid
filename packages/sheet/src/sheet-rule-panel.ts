@@ -18,6 +18,7 @@ import {
 } from './sheet-rules';
 import type { SheetRuleAverage, SheetRuleLabel, SheetRuleSubject, SheetRuleType, SheetRuleWord, SheetWords } from './sheet-words';
 import { isImeKey } from './ime-key';
+import { wholeInView } from './whole-in-view';
 
 const ruleTypes: readonly SheetRuleType[] = ['colourScale', 'dataBar', 'iconSet', 'cells', 'top', 'average', 'duplicate', 'formula'];
 const subjects: readonly SheetRuleSubject[] = ['value', 'text', 'date', 'blank', 'notBlank', 'error', 'notError'];
@@ -622,8 +623,9 @@ export class SheetRulesManager {
 
     #focusRule(at: number): void {
         this.#choose(at);
-        // The browser's own focus scrolls the list to it.
-        this.#list.querySelectorAll<HTMLElement>('.ex-sheet-rules-row').item(at).focus();
+        const row = this.#list.querySelectorAll<HTMLElement>('.ex-sheet-rules-row').item(at);
+        row.focus({ preventScroll: true });
+        wholeInView(row);
     }
 
     #edit(): void {

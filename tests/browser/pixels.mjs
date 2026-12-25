@@ -68,11 +68,16 @@ export function decodePng(buffer) {
  * CSS px; `across` and `down` answer the device pixels along a line through the region.
  */
 export async function painted(page, { x, y, width, height }) {
-    // Chromium's picture begins at the fraction asked for. WebKit moves a clip to whole pixels and does not say which
-    // way, so it is asked for whole ones, around the region.
-    const whole = page.context().browser().browserType().name() === 'webkit';
+    // Chromium's picture begins at the fraction asked for. WebKit and Firefox move a clip to whole pixels and do not say
+    // which way, so they are asked for whole ones, around the region.
+    const engine = page.context().browser().browserType().name();
+    const whole = engine !== 'chromium';
     const [left, top] = whole ? [Math.floor(x), Math.floor(y)] : [x, y];
-    const clip = whole ? { x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top } : { x, y, width, height };
+    // Firefox 159 keeps a page scrolled to a fraction of a pixel, and from a half up the picture comes a pixel late.
+    const [lateX, lateY] = engine === 'firefox' ? await page.evaluate(() => [scrollX, scrollY].map((at) => Math.round(at) - Math.floor(at))) : [0, 0];
+    const clip = whole
+        ? { x: left + lateX, y: top + lateY, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top }
+        : { x, y, width, height };
     const image = decodePng(await page.screenshot({ clip, scale: 'device', animations: 'disabled', caret: 'hide' }));
     const scale = image.width / clip.width;
     const col = (px) => Math.min(image.width - 1, Math.max(0, Math.floor((px - left) * scale)));
@@ -115,7 +120,9 @@ export function runsOf(pixels, colour, tolerance = 48) {
 /** A CSS colour as the page resolves it, in sRGB bytes — whatever syntax the cascade kept it in. */
 export function resolvedColour(page, css) {
     return page.evaluate((colour) => {
-        const context = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+        // An element, not an OffscreenCanvas: a system colour means something to Firefox's only in a document.
+        const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+        const context = canvas.getContext('2d', { willReadFrequently: true });
         context.fillStyle = colour;
         context.fillRect(0, 0, 1, 1);
         return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));

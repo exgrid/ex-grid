@@ -79,6 +79,7 @@ reopened, as Excel's does. Ctrl+Enter is OK and Post, Escape is Cancel. Both are
 as the rule dialogs are. Each stands
 beside its cell, or under or over it where neither side has the width, as on a phone, so that the cell stays in view while it is written about,
 and across the grid where nothing around the cell has the room (ADR-0050 item 16's note of 2026-12-24). On a Protected Sheet the two keys open what is there to be read, with Close alone.
+The field a Comment is changed in is scrolled whole into view, as a rule of the Rules Manager is (ADR-0770 section 5's note of 2026-12-25).
 
 **What a panel does is taken against the cell as the panel shows it**, its Annotation and its Entry. A Consumer may put another person's reply on the
 cell while one is typed, so an edit under a panel does not close it, as it closes the dialogs. Post then changes nothing and says so, the thread

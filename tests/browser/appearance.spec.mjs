@@ -407,7 +407,8 @@ async function expectTwins(read, row, block, what) {
     }
     for (const offset of [LINED, BOTH]) {
         const { bottom } = await at(offset);
-        expect(bottom.some((pixel) => sameColour(pixel, BLACK, 2)), `${what}, ${block}: the dashes are black, over the tint`).toBe(true);
+        const darkest = bottom.toSorted((a, b) => luminance(a) - luminance(b))[0];
+        expect(sameColour(darkest, BLACK, 2), `${what}, ${block}: the dashes are black, over the tint (${darkest})`).toBe(true);
     }
     return { plain, filled };
 }

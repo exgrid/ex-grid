@@ -268,7 +268,7 @@ describe('a copy from the grid', () => {
         expect([event.defaultPrevented, data.size, listener.refusals]).toEqual([false, 0, []]);
     });
 
-    it('ADR-0005 CP-10: a key on the root drops the page\'s text selection, so Ctrl+C copies the grid\'s cell; one in the Keyboard Field keeps it', async () => {
+    it('ADR-0005 CP-10: a key on the root takes the page\'s text selection as a caret, so Ctrl+C copies the grid\'s cell in every browser; one in the Keyboard Field keeps it', async () => {
         const paragraph = document.createElement('p');
         paragraph.textContent = 'Text the user selected on the page';
         document.body.append(paragraph);
@@ -284,7 +284,8 @@ describe('a copy from the grid', () => {
             press(shown.root, 10, rowY(0));
             const onRoot = selectParagraph();
             key(shown.root, 'c', { ctrlKey: true });
-            expect(onRoot.rangeCount).toBe(0);
+            // A caret, not nothing: with no selection at all, Firefox sends the copy to the page's body.
+            expect([onRoot.toString(), onRoot.isCollapsed, shown.root.contains(onRoot.anchorNode)]).toEqual(['', true, true]);
 
             const editable = columns.map(column => ({ ...column, editable: true }));
             const intents: unknown[] = [];

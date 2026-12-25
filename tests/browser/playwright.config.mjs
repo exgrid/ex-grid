@@ -165,6 +165,13 @@ const apiServer = (lane) => {
 
 const webServer = lanes.flatMap((lane) => [...hostServers(lane), apiServer(lane)]);
 
+// The tests that judge the grid beside a scroll bar that occupies layout, which a headless Firefox does not show.
+const NEEDS_BARS = /with scrollbars that occupy layout|at every zoom level, after moving again|scrolled to R-40's PV, =, a press on it|a press on Id's header, → gives|paints a thumb in its gutter|WR-7: a (?:grid in a tab that was hidden|Drawer toggle)/;
+
+// Firefox lets a script read the clipboard only behind a menu the user answers, which no test can, unless its own test
+// preference is set; and on Linux it lays its scroll bars over the page unless told not to. What the grid does is the same.
+const FIREFOX = { firefoxUserPrefs: { 'dom.events.testing.asyncClipboard': true, 'widget.gtk.overlay-scrollbars.enabled': false } };
+
 export default defineConfig({
     testDir: '.',
     grepInvert: HOST_SPECS,
@@ -202,11 +209,17 @@ export default defineConfig({
         // page down, after its assertions had passed. The hub is the browser's own window furniture,
         // not the page's behaviour, so it is turned off; the download itself still runs.
         { name: 'msedge', use: { channel: 'msedge', launchOptions: { args: ['--disable-features=msDownloadsHub'] } } },
-        // Safari's engine (ADR-0017, "Desktop Safari"), which the daily run drives (engines.yml). Safari itself is a
+        // Safari's engine (ADR-0017, "Desktop Safari"), which the weekly run drives (engines.yml). Safari itself is a
         // Mac's, and Playwright drives its own build of WebKit instead, so this one browser is not the installed
         // one: `npx playwright install webkit` brings it, and a machine without it fails this project by name.
         // Headless, because on Linux the headed build is GTK's, with scroll bars and menus no Safari has.
         { name: 'webkit', use: { browserName: 'webkit', headless: true } },
+        // Firefox (ADR-0017, "Desktop Firefox"), in Playwright's own build of it (`npx playwright install firefox`). Headless, because a window of its on a
+        // display with no window manager never answers a change of size. Playwright hides the scroll bars of a headless
+        // one, so the tests that need them to take their room run in a window: `firefox-window`.
+        // A project's own `grepInvert` replaces the one above, so it names the other host's specs again.
+        { name: 'firefox', grepInvert: [HOST_SPECS, NEEDS_BARS].filter(Boolean), use: { browserName: 'firefox', headless: true, launchOptions: FIREFOX } },
+        { name: 'firefox-window', grep: NEEDS_BARS, use: { browserName: 'firefox', headless: false, launchOptions: FIREFOX } },
         // The Layout Ceiling at 150% (ADR-0053, VZ-15): Chrome with the display scale set
         // the way the OS sets it, on the command line, and the viewport left to the window.
         // Playwright's deviceScaleFactor does NOT reproduce this — it raises

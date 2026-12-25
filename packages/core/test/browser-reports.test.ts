@@ -6,19 +6,23 @@ import type { CellWeight, FontKey } from '../src/columns/measured-font';
 import { browserReports, type FontLoadReport } from '../src/dom/browser-reports';
 import { createGrid } from '../src/dom/create-grid';
 
-type Observed = (entries: { borderBoxSize: { blockSize: number; inlineSize: number }[] }[]) => void;
+type Observed = (entries: { target: Element; borderBoxSize: { blockSize: number; inlineSize: number }[] }[]) => void;
+
+const laid = (target: Element, blockSize: number): { target: Element; borderBoxSize: { blockSize: number; inlineSize: number }[] } =>
+    ({ target, borderBoxSize: [{ blockSize, inlineSize: 1 }] });
 
 // One ResizeObserver whose callback the test calls, as the browser would after a layout.
 function drivenObserver(): (blockSize: number, inlineSize?: number) => void {
     let observed: Observed | undefined;
+    let target: Element | undefined;
     vi.stubGlobal('ResizeObserver', class {
         constructor(callback: Observed) { observed = callback; }
-        observe(): void { /* the test calls the callback */ }
+        observe(element: Element): void { target = element; }
         disconnect(): void { /* nothing to let go of */ }
     });
     return (blockSize, inlineSize = 1) => {
-        if (observed === undefined) throw new Error('Nothing observes the probe.');
-        observed([{ borderBoxSize: [{ blockSize, inlineSize }] }]);
+        if (observed === undefined || target === undefined) throw new Error('Nothing observes the probe.');
+        observed([{ target, borderBoxSize: [{ blockSize, inlineSize }] }]);
     };
 }
 
@@ -33,7 +37,7 @@ describe('the Layout Ceiling report (ADR-0053)', () => {
         const lays = drivenObserver();
         const told: number[] = [];
         let heard = 0;
-        const stop = browserReports.observeCeiling(document.createElement('div'), ceilingPx => { heard = ceilingPx; }, () => { told.push(heard); });
+        const stop = browserReports.observeCeiling(document.createElement('div'), [], ceilingPx => { heard = ceilingPx; }, () => { told.push(heard); });
 
         lays(33_554_400);
         vi.runAllTimers();
@@ -46,6 +50,35 @@ describe('the Layout Ceiling report (ADR-0053)', () => {
         stop();
 
         expect(told).toEqual([33_554_400, 22_369_600]);
+    });
+
+    it('ADR-0053: the ceiling is half the tallest probe laid out, where a browser lays the first out at nothing and holds a sticky header so far', () => {
+        vi.useFakeTimers();
+        let observed: Observed | undefined;
+        const watched: Element[] = [];
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: Observed) { observed = callback; }
+            observe(probe: Element): void { watched.push(probe); }
+            disconnect(): void { /* nothing to let go of */ }
+        });
+        const told: number[] = [];
+        let heard = 0;
+        const [first, second, third] = [document.createElement('div'), document.createElement('div'), document.createElement('div')] as const;
+        const probes = [first, second, third];
+        const stop = browserReports.observeCeiling(first, [second, third], ceilingPx => { heard = ceilingPx; }, () => { told.push(heard); });
+        expect(watched).toEqual(probes);
+
+        // Firefox: nothing for a length past its own limit, and those below it whole, of which a sticky header goes half
+        // the way down. Then the page is zoomed, and an observation names the one probe whose size moved.
+        observed?.([laid(first, 0), laid(second, 16_777_216), laid(third, 8_388_608)]);
+        vi.runAllTimers();
+        observed?.([laid(second, 0)]);
+        vi.runAllTimers();
+        observed?.([laid(second, 16_777_216)]);
+        vi.runAllTimers();
+        stop();
+
+        expect(told).toEqual([8_388_608, 4_194_304, 8_388_608]);
     });
 });
 
@@ -133,10 +166,10 @@ describe('the Device Pixel report (ADR-0090)', () => {
     });
 
     it('ADR-0090, ADR-0018: a grid refused for a root that no window shows leaves no observer and no listener behind (#565)', () => {
-        let observing = 0;
+        const observing = new Set<object>();
         vi.stubGlobal('ResizeObserver', class {
-            observe(): void { observing++; }
-            disconnect(): void { observing--; }
+            observe(): void { observing.add(this); }
+            disconnect(): void { observing.delete(this); }
         });
         const unshown = document.implementation.createHTMLDocument('').createElement('div');
         // What the root hears, by event and phase, as the grid adds and removes it.
@@ -155,7 +188,7 @@ describe('the Device Pixel report (ADR-0090)', () => {
 
         expect(() => createGrid(unshown, { columns: [{ name: 'Book', type: 'text', value: (row: { readonly book: string }) => row.book }], rows: [{ book: 'Rates' }] }))
             .toThrow('The grid\'s element is in a document with no window: it has no Device Pixel.');
-        expect(observing).toBe(0);
+        expect(observing.size).toBe(0);
         expect(listening).toEqual([]);
     });
 });

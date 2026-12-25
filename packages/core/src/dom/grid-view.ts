@@ -1309,6 +1309,15 @@ function setAttribute(element: Element, name: string, value: string | undefined)
 }
 const defaultViewportHeightPx = 600;
 
+/**
+ * The heights the Layout Ceiling's probes are declared at (ADR-0053). Chrome and Safari lay the first out at the tallest
+ * they can, which is the ceiling. Firefox lays an element over 2^30 / 60 px (17,895,697) out at nothing, and lets a sticky
+ * element, as the header is, go half as far down: the ceiling there is half of the tallest of the others laid out. The
+ * second is for a page at its own size, the third and the fourth for one whose own CSS zoom is up to 2 and up to 4.
+ */
+const tallestProbePx = 33_554_432;
+const lowerProbesPx: readonly number[] = Object.freeze([16_777_216, 8_388_608, 4_194_304]);
+
 /** How long scrolling must have stood still before a fling's Placeholders are painted over (ADR-0004), and
  * a Selection before it is announced (ADR-0033). */
 const settleDelayMs = 150;
@@ -3369,11 +3378,10 @@ export class GridView<Row> {
         this.#scroller.append(this.#spacer);
         const announce = element('div', { class: 'ex-announce', role: 'status' });
         this.#announce = announce;
-        // The Layout Ceiling's probe (ADR-0053): an element declared 2^25 px tall, laid out at the tallest
-        // the browser can.
         const probe = element('div', { class: 'ex-ceiling-probe', 'aria-hidden': 'true' });
-        const tallest = element('div', { style: 'width: 1px; height: 33554432px' });
-        probe.append(tallest);
+        const ofHeight = (height: number): HTMLElement => element('div', { style: `position: absolute; top: 0; width: 1px; height: ${height}px` });
+        const [tallest, lower] = [ofHeight(tallestProbePx), lowerProbesPx.map(ofHeight)];
+        probe.append(tallest, ...lower);
         root.replaceChildren(stamp, notice, this.#scroller, announce, probe);
         this.#styles = new ColumnStyles(new ColumnGeometry({ widthsPx: [], pinnedCount: 0, viewportWidthPx: 1 }));
         this.#metaIsPrimary = reports.metaIsPrimary();
@@ -3500,7 +3508,7 @@ export class GridView<Row> {
                 this.#nameParentWithoutHeight(report.contentHeightPx);
                 this.#invalidate();
             }));
-            this.#stops.push(reports.observeCeiling(tallest, ceilingPx => { this.#hearCeiling(ceilingPx); }, () => { this.#invalidate(); }));
+            this.#stops.push(reports.observeCeiling(tallest, lower, ceilingPx => { this.#hearCeiling(ceilingPx); }, () => { this.#invalidate(); }));
             this.#stops.push(reports.observeDevicePixel(root, ratio => {
                 this.#devicePixelRatio = ratio;
                 this.#invalidate();
@@ -5764,11 +5772,12 @@ export class GridView<Row> {
             return;
         }
         // The page's text selection is never the grid's to copy (CP-10): a key on the root drops it before the
-        // browser runs the command it is the default of, so Ctrl+C fires its copy event on the root. Not from the
-        // Keyboard Field (ADR-0080), whose caret is the document's selection then, and which an IME needs.
-        if (this.#onGridElement(event.target)) {
-            const selection = this.#root.ownerDocument.getSelection();
-            if (selection !== null && selection.rangeCount > 0) selection.removeAllRanges();
+        // browser runs the command it is the default of, so Ctrl+C fires its copy event on the root. It leaves a caret
+        // in the element that holds the keyboard, since Firefox aims the copy and the paste of a page with no
+        // selection at the body, and the grid heard neither. Not from the Keyboard Field (ADR-0080), whose caret is
+        // the document's selection then, and which an IME needs.
+        if (this.#onGridElement(event.target) && isA(event.target, 'Node')) {
+            this.#root.ownerDocument.getSelection()?.collapse(event.target, 0);
         }
         const popover = this.#popover;
         const onGrid = this.#onGridElement(event.target) || event.target === this.#keyField;
