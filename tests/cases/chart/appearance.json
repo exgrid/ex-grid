@@ -78,6 +78,247 @@
           }
         }
       ]
+    },
+    "part": {
+      "axis": {
+        "values": "numbers",
+        "title": "Years"
+      },
+      "series": [
+        {
+          "id": "Credit",
+          "name": "Credit",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "id": "New",
+          "name": "New",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      ],
+      "firstKeys": [
+        {
+          "colour": "Rates"
+        },
+        {
+          "colour": "Credit"
+        },
+        {
+          "colour": "FX"
+        }
+      ]
+    },
+    "part of dashed and marked": {
+      "axis": {
+        "values": "numbers",
+        "title": "Years"
+      },
+      "series": [
+        {
+          "id": "b",
+          "name": "b",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          "keys": {
+            "colour": "B",
+            "lineStyle": "plan",
+            "marker": "m2"
+          }
+        }
+      ],
+      "firstKeys": [
+        {
+          "colour": "A",
+          "lineStyle": "actual",
+          "marker": "m1"
+        },
+        {
+          "colour": "B",
+          "lineStyle": "plan",
+          "marker": "m2"
+        }
+      ]
+    },
+    "part of twelve": {
+      "axis": {
+        "values": "numbers",
+        "title": "Years"
+      },
+      "series": [
+        {
+          "id": "d3",
+          "name": "d3",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "id": "d4",
+          "name": "d4",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      ],
+      "firstKeys": [
+        {
+          "colour": "d0"
+        },
+        {
+          "colour": "d1"
+        },
+        {
+          "colour": "d2"
+        },
+        {
+          "colour": "d3"
+        },
+        {
+          "colour": "d4"
+        },
+        {
+          "colour": "d5"
+        },
+        {
+          "colour": "d6"
+        },
+        {
+          "colour": "d7"
+        },
+        {
+          "colour": "d8"
+        },
+        {
+          "colour": "d9"
+        },
+        {
+          "colour": "d10"
+        },
+        {
+          "colour": "d11"
+        }
+      ]
+    },
+    "part of twelve that repeats": {
+      "axis": {
+        "values": "numbers",
+        "title": "Years"
+      },
+      "series": [
+        {
+          "id": "d1",
+          "name": "d1",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "id": "d11",
+          "name": "d11",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      ],
+      "firstKeys": [
+        {
+          "colour": "d0"
+        },
+        {
+          "colour": "d1"
+        },
+        {
+          "colour": "d2"
+        },
+        {
+          "colour": "d3"
+        },
+        {
+          "colour": "d4"
+        },
+        {
+          "colour": "d5"
+        },
+        {
+          "colour": "d6"
+        },
+        {
+          "colour": "d7"
+        },
+        {
+          "colour": "d8"
+        },
+        {
+          "colour": "d9"
+        },
+        {
+          "colour": "d10"
+        },
+        {
+          "colour": "d11"
+        }
+      ]
     }
   },
   "cases": [
@@ -1029,6 +1270,134 @@
         "colourSlots": 0
       },
       "throws": "outOfRange"
+    },
+    {
+      "name": "ADR-0936: a chart of a part keeps each key's look in the whole, and a key the whole did not have takes the next",
+      "definition": "part",
+      "appearance": {},
+      "expect": [
+        {
+          "at": "1",
+          "is": false
+        },
+        {
+          "at": "0.Credit.colour",
+          "is": 1
+        },
+        {
+          "at": "0.Credit.lineStyle",
+          "is": 0
+        },
+        {
+          "at": "0.Credit.marker",
+          "is": 0
+        },
+        {
+          "at": "0.New.colour",
+          "is": 3
+        },
+        {
+          "at": "0.New.lineStyle",
+          "is": 0
+        },
+        {
+          "at": "0.New.marker",
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: a line-style key and a marker key keep theirs too",
+      "definition": "part of dashed and marked",
+      "appearance": {},
+      "expect": [
+        {
+          "at": "1",
+          "is": false
+        },
+        {
+          "at": "0.b.colour",
+          "is": 1
+        },
+        {
+          "at": "0.b.lineStyle",
+          "is": 1
+        },
+        {
+          "at": "0.b.marker",
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: colours of a whole of more keys than slots do not repeat in a part whose keys stand in slots of their own",
+      "definition": "part of twelve",
+      "appearance": {},
+      "expect": [
+        {
+          "at": "1",
+          "is": false
+        },
+        {
+          "at": "0.d3.colour",
+          "is": 3
+        },
+        {
+          "at": "0.d3.lineStyle",
+          "is": 0
+        },
+        {
+          "at": "0.d3.marker",
+          "is": 0
+        },
+        {
+          "at": "0.d4.colour",
+          "is": 4
+        },
+        {
+          "at": "0.d4.lineStyle",
+          "is": 0
+        },
+        {
+          "at": "0.d4.marker",
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0936: colours repeat in a part two of whose keys share a slot in the whole",
+      "definition": "part of twelve that repeats",
+      "appearance": {},
+      "expect": [
+        {
+          "at": "1",
+          "is": true
+        },
+        {
+          "at": "0.d1.colour",
+          "is": 1
+        },
+        {
+          "at": "0.d1.lineStyle",
+          "is": 0
+        },
+        {
+          "at": "0.d1.marker",
+          "is": 0
+        },
+        {
+          "at": "0.d11.colour",
+          "is": 1
+        },
+        {
+          "at": "0.d11.lineStyle",
+          "is": 0
+        },
+        {
+          "at": "0.d11.marker",
+          "is": 0
+        }
+      ]
     }
   ]
 }

@@ -170,6 +170,7 @@ export interface WireDefinition {
     readonly eventMarks: readonly WireEventMark[];
     readonly stackLabels: Required<PointLabels> | null;
     readonly round: RoundShape | null;
+    readonly firstKeys: readonly NonNullable<WireSeries['keys']>[];
     readonly heatMap: { readonly centre: number | null; readonly title: string | null } | null;
     readonly notes: readonly string[];
 }
@@ -320,8 +321,7 @@ function interval(wire: WireInterval | null): SeriesInterval | undefined {
     };
 }
 
-function keys(wire: WireSeries['keys']): AppearanceKeys | undefined {
-    if (wire === null) return undefined;
+function keys(wire: NonNullable<WireSeries['keys']>): AppearanceKeys {
     return {
         colour: wire.colour,
         ...(wire.lineStyle === null ? {} : { lineStyle: wire.lineStyle }),
@@ -364,7 +364,7 @@ function series(s: WireSeries, calls: ScriptCalls): ChartSeriesOptions {
         ...(s.colourBy.centre === null ? {} : { centre: s.colourBy.centre }),
     };
     const sizeBy: PointSize | undefined = s.sizeBy === null ? undefined : { title: s.sizeBy.title, values: s.sizeBy.values.map(wireValue) };
-    const appearance = keys(s.keys);
+    const appearance = s.keys === null ? undefined : keys(s.keys);
     const xInterval = interval(s.xInterval);
     const yInterval = interval(s.interval);
     const sampled = sampler(s.sampler, calls, s.name);
@@ -476,6 +476,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.stackLabels === null ? {} : { stackLabels: wire.stackLabels }),
         ...(wire.round === null ? {} : { round: wire.round }),
         ...(wire.heatMap === null ? {} : { heatMap: heatMap(wire.heatMap) }),
+        firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,
     });
 }

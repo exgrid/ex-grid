@@ -48,6 +48,11 @@ export class LabelPositions {
         return this.#at.has(keyOf(path));
     }
 
+    /** Where `path` stands, or `undefined` where it was never met. */
+    find(path: readonly string[]): number | undefined {
+        return this.#at.get(keyOf(path));
+    }
+
     /** The position `at` named alone: `North America / Canada`. */
     nameOf(at: number): string {
         return elementAt(this.#paths, at).join(' / ');

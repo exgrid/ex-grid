@@ -69,8 +69,13 @@ public sealed class Bins
                 throw new ChartRefusedException($"{R(value)} is in none of the bins{(Length == 0 ? "" : $", which are from {Figure(From)} to {Figure(To)}")}: make them of every value that is counted.");
             held[(int)i]++;
         }
-        return held.Select((y, i) => new ChartPoint(OnGrid((_first + i + 0.5) * Width, Width), y)).ToArray();
+        return held.Select((y, i) => new ChartPoint(Middle(_first + i), y)).ToArray();
     }
+
+    /// <summary>The middle of the bin <paramref name="value"/> is counted in, where its bar stands: null for a missing value, which is counted nowhere.</summary>
+    public double? MiddleOf(ChartValue? value) => value is { } v ? Middle(IndexOf(v.ToDouble(), Width)) : null;
+
+    private double Middle(double index) => OnGrid((index + 0.5) * Width, Width);
 
     /// <summary>
     /// The bins of an axis for <paramref name="values"/>, a missing one being null: <paramref name="width"/> wide, or of the round width next above what

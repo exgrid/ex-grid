@@ -1612,7 +1612,7 @@
       "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\"}}, {\"id\": \"g\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}], \"layout\": [{\"views\": [\"q4\", \"g\"]}], \"links\": [{\"from\": \"q4\", \"to\": [\"g\"], \"on\": [\"desk\"]}]}",
       "refused": {
         "path": "links[0].from",
-        "message": "The link starts at view 'q4', a figure; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do."
+        "message": "The link starts at view 'q4', a figure; a link starts at a grid, whose selected rows narrow, a pivot, whose selected cells do, or a chart, whose selected points do."
       }
     },
     {

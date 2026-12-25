@@ -1,6 +1,7 @@
 // A bound Board's links and outputs (ADR-0340, Q5 and Q6), as ExBoard.Tests' BoardLinkTests and BoardOutputTests
 // hold the C# BoundBoard to them.
 import { describe, expect, it } from 'vitest';
+import type { SelectedPoint } from '@ex-grid/chart';
 import { BoardRefusedError, createSnapshot, ticksFromText, type Snapshot } from '@ex-grid/data';
 import { SnapshotPivotSource, textItemKey } from '@ex-grid/pivot-engine';
 import {
@@ -327,6 +328,110 @@ describe('a link by a pivot\'s filters (ADR-0884)', () => {
     it('ADR-0641: a pivot\'s cells stand for no row its filters leave out', () => {
         const bound = boardFiltered(january6.replace('01-06', '01-07'), '{"from": "byDesk", "to": ["blotter"], "on": ["desk"]}');
         expect(bound.cellCondition(link(bound.board), [{ row: [], column: [] }])?.values).toEqual([['Credit'], ['FX']]);
+    });
+});
+
+const day = (text: string) => Number(ticksFromText(text) / 864_000_000_000n);
+
+const at = (text: string): SelectedPoint => ({ seriesId: 'pnl', position: day(text) });
+
+function curveOf(bound: BoundBoard) {
+    const view = bound.view('curve');
+    if (view.kind !== 'chart') throw new Error('The curve is a chart.');
+    return view;
+}
+
+describe('a link that starts at a chart (ADR-0936)', () => {
+    it('narrows by the rows its selected points were read from, on a column that is not its axis\'', () => {
+        const reading = board('{"from": "curve", "to": ["other", "limits"], "on": ["desk"]}');
+        const bound = bindBoard(reading, data(reading));
+
+        expect(bound.selectPoints('curve', [at('2026-01-06')])).toBe(true);
+        expect(bound.conditionOf(link(reading))?.values).toEqual([['Credit']]);
+        expect(desks(bound, 'other')).toEqual(['Credit', 'Credit']);
+        expect(desks(bound, 'limits')).toEqual(['Credit']);
+        // Another day of the same desk narrows nothing again.
+        expect(bound.selectPoints('curve', [at('2026-01-06'), at('2026-01-08')])).toBe(false);
+        expect(bound.selectPoints('curve', [at('2026-01-06'), at('2026-01-05')])).toBe(true);
+        expect(desks(bound, 'limits')).toEqual(['rates', 'Credit']);
+
+        expect(bound.selectPoints('curve', [])).toBe(true);
+        expect(desks(bound, 'other')).toHaveLength(5);
+    });
+
+    it('compares the date and the desk of a point as one tuple', () => {
+        const reading = board('{"from": "curve", "to": ["other"], "on": ["day", "desk"]}');
+        const bound = bindBoard(reading, data(reading));
+
+        expect(bound.pointCondition(link(reading), [at('2026-01-05'), at('2026-01-06')])?.values)
+            .toEqual([[ticksFromText('2026-01-05'), 'Rates'], [ticksFromText('2026-01-06'), 'Credit']]);
+        expect(bound.pointCondition(link(reading), [])).toBeUndefined();
+        bound.selectPoints('curve', [at('2026-01-05')]);
+        expect(desks(bound, 'other')).toEqual(['Rates']);
+    });
+
+    it('lets no row through for a 0 read where there is no row (ADR-0905)', () => {
+        const stacked = '{"id": "curve", "chart": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "trades", "x": "month", "y": "pnl", "split": "desk", "stack": "All", "noRow": "zero"}]}}';
+        const reading = readBoard(`{"version": 1, ${inputs}, "views": [${other}, ${stacked}], "layout": [{"views": ["other", "curve"]}], "links": [{"from": "curve", "to": ["other"], "on": ["desk", "month"]}]}`);
+        const bound = bindBoard(reading, data(reading));
+
+        bound.selectPoints('curve', [{ seriesId: 'pnl/FX', position: 1 }]);
+        expect(desks(bound, 'other')).toEqual([]);
+        bound.selectPoints('curve', [{ seriesId: 'pnl/FX', position: 1 }, { seriesId: 'pnl/FX', position: 0 }]);
+        expect(desks(bound, 'other')).toEqual(['FX']);
+    });
+
+    it('lets go of its selection, and of what that narrowed, when the chart is narrowed itself (ADR-0011)', () => {
+        const reading = board('{"from": "blotter", "to": ["curve"], "on": ["desk"]}, {"from": "curve", "to": ["other"], "on": ["desk"]}');
+        const bound = bindBoard(reading, data(reading));
+        bound.selectPoints('curve', [at('2026-01-06')]);
+        expect(curveOf(bound).selected).toEqual([at('2026-01-06')]);
+        expect(desks(bound, 'other')).toEqual(['Credit', 'Credit']);
+
+        bound.select('blotter', rows(0));
+
+        expect(curveOf(bound).selected).toEqual([]);
+        expect(bound.conditionOf(link(reading, 1))).toBeUndefined();
+        expect(desks(bound, 'other')).toHaveLength(5);
+    });
+
+    it('draws each series of a chart it narrows in the colour it has in the whole (ADR-0936)', () => {
+        const stacked = `{"id": "curve", "chart": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "trades", "x": "day", "y": "pnl", "split": "desk", "stack": "all"}]}}`;
+        const reading = readBoard(`{"version": 1, ${inputs}, "views": [${other}, ${stacked}], "layout": [{"views": ["other", "curve"]}], "links": [{"from": "other", "to": ["curve"], "on": ["desk"]}]}`);
+        const bound = bindBoard(reading, data(reading));
+        const whole = curveOf(bound).reading;
+        const names = () => curveOf(bound).reading.definition.series.map(s => s.name);
+        expect(names()).toEqual(['Rates', 'Credit', 'FX']);
+
+        bound.select('other', rows(4));
+
+        expect(names()).toEqual(['FX']);
+        expect(curveOf(bound).reading.definition.firstKeys.map(k => k.colour)).toEqual(['Rates', 'Credit', 'FX']);
+        bound.select('other', none);
+        expect(curveOf(bound).reading).toBe(whole);
+    });
+
+    it('keeps its selection through a range, a hidden series and another axis, which change no row', () => {
+        const reading = board('{"from": "curve", "to": ["other"], "on": ["desk"]}');
+        const bound = bindBoard(reading, data(reading));
+        bound.selectPoints('curve', [at('2026-01-09')]);
+
+        curveOf(bound).changeRange({ to: day('2026-01-07') });
+        curveOf(bound).changeVisibility('pnl', true);
+        curveOf(bound).changeScale('categories');
+
+        expect(curveOf(bound).selected).toHaveLength(1);
+        expect(desks(bound, 'other')).toEqual(['FX']);
+    });
+
+    it('is read as points of a chart, and nothing else is', () => {
+        const reading = board('{"from": "blotter", "to": ["other"], "on": ["desk"]}, {"from": "curve", "to": ["other"], "on": ["desk"]}');
+        const bound = bindBoard(reading, data(reading));
+
+        expect(() => bound.pointCondition(link(reading, 0), [])).toThrow(RangeError);
+        expect(() => bound.gridCondition(link(reading, 1), none)).toThrow(RangeError);
+        expect(() => bound.cellCondition(link(reading, 1), [])).toThrow(RangeError);
+        expect(() => bound.selectPoints('blotter', [])).toThrow(RangeError);
     });
 });
 

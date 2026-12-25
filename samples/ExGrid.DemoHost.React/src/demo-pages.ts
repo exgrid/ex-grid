@@ -282,4 +282,8 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         route: 'board-sheet', title: 'A sheet on a Board', group: 'ExBoard',
         description: 'A sheet written in a Board\'s JSON, as an AI writes it: Excel\'s Formulas over the Board\'s input beside the grid of its rows, whose selection narrows what they sum; its cells are the user\'s to change (ADR-0800).',
     },
+    {
+        route: 'board-click', title: 'A Board narrowed from its charts', group: 'ExBoard',
+        description: 'Bars by desk, a stack a month and a histogram over the trades beneath: a click on a bar, or a box over a few, narrows the views its link reaches to the rows it was read from (ADR-0936).',
+    },
 ]);

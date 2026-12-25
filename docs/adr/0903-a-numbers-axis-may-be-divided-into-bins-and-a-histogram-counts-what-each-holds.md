@@ -33,6 +33,8 @@ across, an Event Mark over it, a down axis, a click.
 - **A bin of zero has no bar.** Elsewhere a zero is a line two pixels high on the axis, which says that somebody reported it (ADR-0750). Among counts it would read as
   one or two of them, and "nothing here" is what a histogram's gap says. One that is not zero keeps its two pixels, however small. A missing value has no bar
   either, so a note says which it is: `Days: 2 bins have no value.`
+- **An axis of whole heights has no tick between two of them.** A desk's eight trades stand in bins of one and two, and an axis of 0, 0.5, 1, 1.5 and 2 would
+  offer half a trade. Where every height over the bins is a whole number the axis steps by 1 at least, and by 2 where it would by 2.5. *(Added 2026-12-24.)*
 - **A drag from bin to bin narrows to whole ones**, from the lower edge of the first to the upper edge of the last, because half a bin has no count.
 - **A curve over the bars is read where they are**, at the bins' middles, whether the bars are shown or hidden in the legend.
 - **Several Amounts of a panel share the bin** side by side, with half a bar's room between two bins.

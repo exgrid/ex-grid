@@ -131,6 +131,17 @@ export function nice(min: number, max: number, target = 5): NiceTicks {
     if (step === undefined) {
         throw new Error(`Internal: no round step covers ${String(raw)}.`);
     }
+    return covering(lo, hi, step);
+}
+
+/** {@link nice} for counts, none of whose ticks is a part of one (ADR-0903): a step of 1 where it would be less, and of 2 where it
+ * would be 2.5, the one round step above 1 that is no whole number. */
+export function niceCounts(min: number, max: number, target = 5): NiceTicks {
+    const { step } = nice(min, max, target);
+    return covering(min, max === min ? min + 1 : max, Number.isInteger(step) ? step : step < 1 ? 1 : 2);
+}
+
+function covering(lo: number, hi: number, step: number): NiceTicks {
     return { min: Math.floor(lo / step + 1e-9) * step, max: Math.ceil(hi / step - 1e-9) * step, step };
 }
 

@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { thinChartData, type ChartHandle, type ChartOptions } from '@ex-grid/chart';
 import type { GridHandle, GridOptions, GridSelection } from '@ex-grid/core';
-import type { Snapshot } from '@ex-grid/data';
+import { ticksFromText, type Snapshot } from '@ex-grid/data';
 import type { PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
 import { readPivotLayoutJson, SnapshotPivotSource, textItemKey } from '@ex-grid/pivot-engine';
 import type { SheetHandle, SheetOptions } from '@ex-grid/sheet';
@@ -505,6 +505,35 @@ describe('createBoard (ADR-0340)', () => {
         expect(points()).toEqual([3]);
         call(pivot.options.onLayoutChanged, { layout });
         expect(status?.textContent).toBe('');
+    });
+
+    it('narrows by the points selected in a chart a link leaves, drawn selected, and lets go when the chart is narrowed (ADR-0936)', () => {
+        const fromChart = board(', "links": [{"from": "curve", "to": ["byDesk"], "on": ["desk"]}, {"from": "blotter", "to": ["curve"], "on": ["desk"]}]');
+        const { mounts, diffs } = draw({ board: fromChart });
+        const chart = only(mounts.charts);
+        const pivot = only(mounts.pivots);
+        const before = pivot.options.source;
+        const fx = { seriesId: 'pnl', position: Number(ticksFromText('2026-10-20') / 864_000_000_000n) };
+        expect(only(chart.options.definition.series).points.map(point => point.x)).toContain(fx.position);
+        expect(chart.options.selected).toEqual([]);
+
+        const { updates } = chart;
+        call(chart.options.onSelectionChanged, [fx]);
+        expect(chart.options.selected).toEqual([fx]);
+        expect(chart.updates).toBe(updates + 1);
+        expect(pivot.options.source).not.toBe(before);
+
+        call(only(mounts.grids).options.onSelectionChanged, rows(0));
+        expect(chart.options.selected).toEqual([]);
+        expect(pivot.options.source).toBe(before);
+        // A selection narrows the page while it is made, and is no change of the user's to keep.
+        expect(diffs).toEqual([]);
+    });
+
+    it('hears no selection from a chart no link leaves, which is then not offered', () => {
+        const { options } = only(draw({ board: board() }).mounts.charts);
+        expect(options.onSelectionChanged).toBeUndefined();
+        expect(options.selected).toBeUndefined();
     });
 
     it('hears no selection from a pivot no link leaves', () => {

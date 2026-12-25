@@ -2,7 +2,7 @@
 // own mounts, ExGrid's createGrid, ExPivot's createPivot and ExChart's createChart, laid out as the Board's rows.
 // Nothing of a Board that does not bind is drawn: a part drawn beside a refusal would look like the whole.
 
-import { createChart, type ChartChrome, type ChartHandle, type ChartOptions } from '@ex-grid/chart';
+import { createChart, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint } from '@ex-grid/chart';
 import { createGrid, EditorCompletion, type GridChrome, type GridHandle, type GridOptions, type PasteRefusalReason, type SelectionRange, type TemporalLike } from '@ex-grid/core';
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
 import { followPivotChart, type PivotChart, type PivotChartFollowing } from '@ex-grid/pivot-chart';
@@ -949,6 +949,8 @@ export class BoardDrawing {
         refusal.setAttribute('role', 'alert');
         refusal.style.height = `${row.height}px`;
         const stage = made('div', 'ex-board-chart');
+        const id = view.view.id;
+        const linked = bound.board.links.some(link => link.from === id);
         const changed = () => {
             if (this.#bound !== bound) return;
             chart.update(options());
@@ -959,6 +961,15 @@ export class BoardDrawing {
                 definition: view.reading.definition,
                 title: view.reading.title,
                 ...this.#chartOptions(bound, view, row, this.#share(row, cell, shares), changed),
+                // The points selected narrow the views the chart's links reach (ADR-0936); where none starts at it, selecting would do nothing, and is not offered.
+                ...(linked ? {
+                    selected: view.selected,
+                    onSelectionChanged: (points: readonly SelectedPoint[]) => {
+                        if (this.#bound !== bound) return;
+                        bound.selectPoints(id, points);
+                        redraw();
+                    },
+                } : {}),
             };
         };
         const chart = this.#mounts.chart(stage, options());
@@ -972,21 +983,22 @@ export class BoardDrawing {
             }
         };
         show();
-        const shownNow = () => ({ reading: view.reading, refusal: view.refusal, width: this.#options.width });
+        const shownNow = () => ({ reading: view.reading, refusal: view.refusal, width: this.#options.width, selected: view.selected });
         let drawn = shownNow();
         const drawAgain = () => {
             drawn = shownNow();
             chart.update(options());
             show();
         };
+        const redraw = () => {
+            // Told of every narrowing on the Board: only one that reached this chart, what is selected in it, or another width, redraws it.
+            const now = shownNow();
+            if (now.reading === drawn.reading && now.refusal === drawn.refusal && now.width === drawn.width && now.selected === drawn.selected) return;
+            drawAgain();
+        };
         return {
             destroy: () => { chart.destroy(); },
-            redraw: () => {
-                // Told of every narrowing on the Board: only one that reached this chart, or another width, redraws it.
-                const now = shownNow();
-                if (now.reading === drawn.reading && now.refusal === drawn.refusal && now.width === drawn.width) return;
-                drawAgain();
-            },
+            redraw,
             // Dressed again, it is drawn with all the Board now holds, so a width changed with the Chrome is not drawn twice.
             dress: drawAgain,
         };

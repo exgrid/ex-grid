@@ -60,6 +60,7 @@ export class Bins {
     get from(): number;
     get length(): number;
     get method(): string;
+    middleOf(value: ChartValue | null): number | undefined;
     get note(): string;
     static of(values: Iterable<ChartValue | null>, rule?: BinRule): Bins;
     get to(): number;
@@ -178,6 +179,7 @@ export class ChartDefinition {
     constructor(options: ChartDefinitionOptions);
     get axis(): ChartAxis;
     get eventMarks(): readonly EventMark[];
+    get firstKeys(): readonly AppearanceKeys[];
     get heatMap(): HeatMap | undefined;
     get notes(): readonly string[];
     get referenceLines(): readonly ReferenceLine[];
@@ -190,6 +192,7 @@ export class ChartDefinition {
 export interface ChartDefinitionOptions {
     readonly axis: ChartAxisOptions;
     readonly eventMarks?: readonly EventMark[];
+    readonly firstKeys?: readonly AppearanceKeys[];
     readonly heatMap?: HeatMap;
     readonly notes?: readonly string[];
     readonly referenceLines?: readonly ReferenceLine[];
@@ -316,6 +319,13 @@ export interface ChartPointClick {
     readonly position: number;
     readonly row?: unknown;
     readonly seriesId: string;
+}
+
+// @public
+export interface ChartPointRows {
+    readonly data: string;
+    readonly rows: readonly number[];
+    readonly table: ChartData;
 }
 
 // @public
@@ -494,8 +504,10 @@ export class ChartSpecReading {
     constructor(options: ChartSpecReadingOptions);
     get definition(): ChartDefinition;
     get remarks(): readonly string[];
+    rowsAt(point: SelectedPoint): ChartPointRows;
     get surface(): SurfaceDefinition | undefined;
     get title(): string;
+    withLooksOf(whole: ChartSpecReading): ChartSpecReading;
 }
 
 // @public
@@ -503,6 +515,7 @@ export type ChartSpecReadingOptions = {
     readonly title: string;
     readonly definition: ChartDefinition;
     readonly remarks?: readonly string[];
+    readonly rowsAt?: (point: SelectedPoint) => ChartPointRows;
 } | {
     readonly title: string;
     readonly surface: SurfaceDefinition;

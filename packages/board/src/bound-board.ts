@@ -4,14 +4,14 @@
 
 import {
     chartSourceOver, ChartSpecRefusedError, readChartSpec, readChartSpecThrough, type AxisScale, type ChartRange, type ChartSource, type ChartSourceReading,
-    type ChartSpecReading,
+    type ChartPointRows, type ChartSpecReading, type SelectedPoint,
 } from '@ex-grid/chart';
 import {
     engineFilterOf, FetchingGridSource, foldCase, GridViewState, GridViewStateJsonError, InMemoryGridSource, sameGridFilter, type ColumnViewState, type GridColumn, type GridFilter,
     type GridSelection, type GridSource, type TemporalLike,
 } from '@ex-grid/core';
 import {
-    BoardRefusedError, type BoardInput, type ComputedSnapshot, type DataShape, type DataShapeColumn, type EnteredColumn, type Snapshot, type SnapshotKind,
+    BoardRefusedError, shapeColumn, type BoardInput, type ComputedSnapshot, type DataShape, type DataShapeColumn, type EnteredColumn, type Snapshot, type SnapshotKind,
 } from '@ex-grid/data';
 import { localToday, SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
 import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, kindsOf, placed, type BoardSheetChange } from './board-diff';
@@ -33,7 +33,7 @@ import {
     checkedColumns, checkShapedPage, checkShownDigits, checkSortsShown, engineFilterAt, fetchedColumns, gatheringOf, resized, rowsOptions, shapedRows, totalled,
     type ShapedDetailRow, type ShapedGathering, type ShapedRow,
 } from './shaped-grid';
-import { boardValueOf, declaredChartData, gridValueOf } from './snapshot-values';
+import { boardValueOf, declaredChartData, gridValueOf, valueOfChart } from './snapshot-values';
 import { defined, elementAt, messageOf } from './must';
 import { taggedFilter } from './tagged-filter';
 import { quoted } from './words';
@@ -297,6 +297,7 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
         board.views.forEach((view, i) => { views.push(madeView(view, i)); });
         board.links.forEach((link, l) => {
             const from = board.views.find(view => view.id === link.from);
+            if (from?.kind === 'chart') checkChartLink(from, link, `links[${l}]`, held);
             if (from?.kind !== 'pivot') return;
             const source = held.get(from.input);
             if (source !== undefined && source.under === undefined) {
@@ -354,6 +355,19 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
     const figures = views.filter(view => view.kind === 'figure');
     for (const figure of figures) if (!figure.served) made.readFigure(figure);
     return { board: made, thinned, figures: figures.filter(figure => figure.served) };
+}
+
+// A chart read through its sources holds the points they kept and no rows, so of a point it knows its place alone (ADR-0936).
+function checkChartLink(chart: BoardChartView, link: BoardLink, path: string, held: ReadonlyMap<string, BoardSource>): void {
+    const served = chart.data.find(name => held.has(name));
+    if (served === undefined) return;
+    link.on.forEach((column, c) => {
+        const other = chart.series.find(s => s.x !== column);
+        if (other !== undefined) {
+            throw new BoardRefusedError(`${path}.on[${c}]`, `The link compares column '${column}', and chart '${chart.id}' is over input '${served}', held on a server, `
+                + `which answers its points and not its rows: a link from it compares the column they stand at, '${String(other.x)}', and no other.`);
+        }
+    });
 }
 
 function heldData(bound: ReadonlyMap<string, Snapshot>, name: string): Snapshot {
@@ -557,7 +571,13 @@ export class BoundBoard {
                     // filters narrow by a column that changed is read again for what they let through (ADR-0884).
                     if (view.view.input === name) view.refresh(read, changed, this.#linksFrom(id, 'filters').flatMap(link => link.on), () => { this.#narrowView(id); });
                     break;
-                case 'chart': if (view.view.data.includes(name)) this.#narrowView(id); break;
+                case 'chart':
+                    if (!view.view.data.includes(name)) break;
+                    // What is selected in it stands, as a grid's selection does, and narrows by what its rows now hold (ADR-0936).
+                    view.isDated = true;
+                    this.#readChart(view);
+                    if (view.selected.length > 0) this.selectPoints(id, view.selected);
+                    break;
                 // It is made again as its pivot's source or layout is.
                 case 'pivotChart': break;
                 case 'figure':
@@ -636,12 +656,12 @@ export class BoundBoard {
      * The condition `selection`, made in `link`'s grid, narrows by: the values in the link's columns of every row
      * the selection covers, in any column, read from the rows the grid shows, a group's row standing for its rows and the
      * grand total for every row, shown or not (ADR-0801); undefined when it selects nothing,
-     * which narrows nothing (ADR-0011), or reaches rows the grid does not hold. A link not the Board's, or one from a
-     * pivot, is refused with a `RangeError`.
+     * which narrows nothing (ADR-0011), or reaches rows the grid does not hold. A link not the Board's, or one from
+     * another view than a grid, is refused with a `RangeError`.
      */
     gridCondition(link: BoardLink, selection: SelectedRows): LinkCondition | undefined {
         const from = this.#linkFrom(link);
-        if (from.kind !== 'grid') throw new RangeError(`The link starts at pivot '${link.from}', whose selection narrows by the Items its cells stand for.`);
+        if (from.kind !== 'grid') throw new RangeError(`The link starts at ${from.kind} '${link.from}', and rows are selected in a grid.`);
         const selected = from.selected(selection);
         return selected === undefined ? undefined : conditionOn(link.on, selected.stoodFor).condition;
     }
@@ -649,13 +669,13 @@ export class BoundBoard {
     /**
      * The condition `cells`, selected in `link`'s pivot, narrows by (ADR-0340, Q5): the values in the link's columns
      * of every row of the pivot's data under any of the cells, read from the rows the pivot shows, as
-     * {@link valuesUnder} reads them. Undefined when no cell is selected. A link not the Board's, or one from a grid,
+     * {@link valuesUnder} reads them. Undefined when no cell is selected. A link not the Board's, or one from another view than a pivot,
      * is refused with a `RangeError`; one from a pivot over a source held on a server, whose rows are asked for there
      * ({@link BoundBoard.selectCellsThrough}), with an `Error`.
      */
     cellCondition(link: BoardLink, cells: readonly PivotCellItems[]): LinkCondition | undefined {
         const from = this.#linkFrom(link);
-        if (from.kind !== 'pivot') throw new RangeError(`The link starts at grid '${link.from}', whose selection narrows by its rows.`);
+        if (from.kind !== 'pivot') throw new RangeError(`The link starts at ${from.kind} '${link.from}', and cells are selected in a pivot.`);
         if (link.by !== 'selection') throw new RangeError(`The link narrows by the filters of pivot '${link.from}', not by its cells.`);
         return cells.length === 0 ? undefined : valuesUnder(from.shownData(), this.#under(from, cells, link, []));
     }
@@ -863,6 +883,49 @@ export class BoundBoard {
         for (const target of targets) this.#narrowView(target);
         if (targets.size > 0) this.#tell();
         return targets.size > 0;
+    }
+
+    /**
+     * The condition `points`, selected in `link`'s chart, narrows by (ADR-0936): the values in the link's columns of every row
+     * they were read from, as {@link @ex-grid/chart#ChartSpecReading.rowsAt} says them. Undefined when none is selected. A
+     * link not the Board's, or one from another view than a chart, is refused with a `RangeError`.
+     */
+    pointCondition(link: BoardLink, points: readonly SelectedPoint[]): LinkCondition | undefined {
+        const from = this.#linkFrom(link);
+        if (from.kind !== 'chart') throw new RangeError(`The link starts at ${from.kind} '${link.from}', and points are selected in a chart.`);
+        return this.#conditionUnder(link, from.rowsUnder(points));
+    }
+
+    /**
+     * Narrows by `points`, the whole of what is selected in chart view `from` now (ADR-0936): each link from it narrows by
+     * the rows they were read from, and each view they reach is narrowed once. None narrows nothing. Answers whether any
+     * view was narrowed.
+     */
+    selectPoints(from: string, points: readonly SelectedPoint[]): boolean {
+        const chart = this.view(from);
+        if (chart.kind !== 'chart') throw new RangeError(`View '${from}' is not a chart.`);
+        const under = chart.select(points);
+        const targets = new Set<string>();
+        for (const link of this.board.links.filter(l => l.from === from)) {
+            if (this.#set(link, this.#conditionUnder(link, under))) for (const target of link.to) targets.add(target);
+        }
+        for (const target of targets) this.#narrowView(target);
+        if (targets.size > 0) this.#tell();
+        return targets.size > 0;
+    }
+
+    // What the rows under the points of a chart hold in the link's columns: nothing lets none through, and no point is no condition.
+    #conditionUnder(link: BoardLink, under: readonly ChartPointRows[]): LinkCondition | undefined {
+        if (under.length === 0) return undefined;
+        return new LinkCondition(link.on, under.flatMap(({ data, table, rows }) => {
+            const { shape } = this.#input(data);
+            const columns = link.on.map(name => {
+                const column = shapeColumn(shape, name);
+                if (column === undefined) throw new Error(`Internal: the link compares column '${name}', which input '${data}' does not declare.`);
+                return column;
+            });
+            return rows.map(row => columns.map(({ name, kind }) => valueOfChart(table.value(name, row), kind, name)));
+        }));
     }
 
     /** Whether output `name` can be confirmed: its grid selects something, and no group without all of its rows; for one of what
@@ -1127,19 +1190,10 @@ export class BoundBoard {
                 break;
             }
             case 'chart': {
-                if (view.thinned) {
-                    // Asked again, handed the conditions, as a fetched grid is; drawn when the answer comes.
-                    if (this.#begun) void this.askChart(id);
-                    break;
-                }
-                const path = `views[${this.board.views.findIndex(v => v.id === id)}].chart`;
-                try {
-                    view.read(readChart(view.view, this.#read, this.#inputs, path,
-                        conditions.length === 0 ? undefined : name => narrowedPositions(heldData(this.#read, name), conditions)));
-                } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a chart its spec cannot draw from the rows let through says why in its place (spine rule 1)
-                    if (!(error instanceof BoardRefusedError)) throw error;
-                    view.refuse(`${error.path}: ${error.message}`);
-                }
+                // Its rows changed, so what is selected of them is dropped, and what they narrowed is let go now (ADR-0936).
+                view.select([]);
+                this.#letGo(id);
+                this.#readChart(view);
                 break;
             }
             // No link reaches it: its pivot is narrowed (ADR-0895).
@@ -1154,6 +1208,31 @@ export class BoundBoard {
                 view.narrowTo(conditions);
                 break;
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
+        }
+    }
+
+    // Reads a chart again from the rows its links let through, or asks its sources to.
+    #readChart(view: BoundChartView): void {
+        const { id } = view.view;
+        if (view.thinned) {
+            // Asked again, handed the conditions, as a fetched grid is; drawn when the answer comes.
+            if (this.#begun) void this.askChart(id);
+            return;
+        }
+        const conditions = this.narrowingOf(id);
+        const { whole } = view;
+        if (conditions.length === 0 && !view.isDated) {
+            view.read(whole);
+            return;
+        }
+        const path = `views[${this.board.views.findIndex(v => v.id === id)}].chart`;
+        try {
+            // Each series looks as it does in the whole: a colour that changed hands would name another desk (ADR-0936).
+            view.read(readChart(view.view, this.#read, this.#inputs, path,
+                conditions.length === 0 ? undefined : name => narrowedPositions(heldData(this.#read, name), conditions)).withLooksOf(whole));
+        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a chart its spec cannot draw from the rows let through says why in its place (spine rule 1)
+            if (!(error instanceof BoardRefusedError)) throw error;
+            view.refuse(`${error.path}: ${error.message}`);
         }
     }
 
@@ -1726,13 +1805,29 @@ export class BoundChartView {
     range: ChartRange | undefined;
     /** The axis the user switched to, or undefined for the declared one (ADR-0251). */
     scale: AxisScale | undefined;
+    /** The points the user selected, where a link starts at the chart (ADR-0936): a new array each time they change. */
+    selected: readonly SelectedPoint[] = Object.freeze([]);
+    // The rows each was read from, as they were when it was selected.
+    #under: ReadonlyMap<string, ChartPointRows> = new Map();
+    // The chart of every row, read as the Board was bound: what a narrowed one takes its looks from (ADR-0936).
+    readonly #whole: ChartSpecReading | undefined;
+    /** @internal Whether the user has filled in a value of an input it reads since the Board was bound (ADR-0806), so that the whole is read again. */
+    isDated = false;
 
     /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}: read, or, through its sources, read before the
      * Board is handed back. */
     constructor(view: BoardChartView, reading: ChartSpecReading | undefined) {
         this.view = view;
         this.#reading = reading;
+        this.#whole = reading;
         this.thinned = reading === undefined;
+    }
+
+    /** @internal The chart of every row, as they stood when the Board was bound. */
+    get whole(): ChartSpecReading {
+        const whole = this.#whole;
+        if (whole === undefined) throw new Error(`Internal: chart '${this.view.id}' is read through its sources, which hold the whole.`);
+        return whole;
     }
 
     /** The chart's title and definition, read from the rows its links let through; a new reading each time. */
@@ -1764,6 +1859,24 @@ export class BoundChartView {
     /** The axis switched under Chart Filters (ADR-0251). */
     changeScale(scale: AxisScale): void {
         this.scale = scale;
+    }
+
+    /** @internal The rows each of `points` was read from. One the user had selected before the chart was asked again, and whose answer now leaves it out
+     * (ADR-0344), keeps the row it was selected on: what narrows is what was chosen, not what the last answer kept. */
+    rowsUnder(points: readonly SelectedPoint[]): readonly ChartPointRows[] {
+        return points.map(point => {
+            const read = this.reading.rowsAt(point);
+            const held = this.#under.get(pointKey(point));
+            return read.rows.length > 0 || held === undefined ? read : held;
+        });
+    }
+
+    /** @internal Takes `points` as what is selected, and answers the rows under them. */
+    select(points: readonly SelectedPoint[]): readonly ChartPointRows[] {
+        const under = this.rowsUnder(points);
+        this.selected = Object.freeze([...points]);
+        this.#under = new Map(points.map((point, i) => [pointKey(point), elementAt(under, i)]));
+        return under;
     }
 
     /** @internal A part of a Diff already fitted to this view. */
@@ -1891,6 +2004,9 @@ function seriesHidden(were: readonly string[], key: string, hidden: boolean): re
     if (were.includes(key) === hidden) return were;
     return new BoardChartChange(hidden ? [...were, key] : were.filter(k => k !== key)).hiddenSeries;
 }
+
+// A point by what names it: a Chart Spec's Row Keys are text.
+const pointKey = ({ seriesId, position, row }: SelectedPoint): string => JSON.stringify([seriesId, position, row]);
 
 // A chart reads only what its inputs declare or compute: a column the source has beside them is not there for it (ADR-0341).
 function readChart(view: BoardChartView, bound: ReadonlyMap<string, Snapshot>, inputs: ReadonlyMap<string, BoardInput>, path: string,

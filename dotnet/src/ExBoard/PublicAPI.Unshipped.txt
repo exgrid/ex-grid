@@ -161,6 +161,21 @@ ExBoard.BoardLinkBy.Selection = 0 -> ExBoard.BoardLinkBy
 ExBoard.BoundBoard.ApplyFilters(string! from) -> bool
 ExBoard.BoundBoard.ApplyFiltersAsync(string! from, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 ExBoard.BoundPivotView.FilterFailure.get -> string?
+ExBoard.BoardChartSeries
+ExBoard.BoardChartSeries.<Clone>$() -> ExBoard.BoardChartSeries!
+ExBoard.BoardChartSeries.BoardChartSeries(string! Data, string? X) -> void
+ExBoard.BoardChartSeries.Data.get -> string!
+ExBoard.BoardChartSeries.Data.init -> void
+ExBoard.BoardChartSeries.Deconstruct(out string! Data, out string? X) -> void
+ExBoard.BoardChartSeries.Equals(ExBoard.BoardChartSeries? other) -> bool
+ExBoard.BoardChartSeries.X.get -> string?
+ExBoard.BoardChartSeries.X.init -> void
+ExBoard.BoardChartView.Series.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardChartSeries!>!
+ExBoard.BoardDiff.Since(ExBoard.BoardReading! drawn, ExBoard.BoardReading! board) -> ExBoard.BoardDiffReading!
+ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) -> ExBoard.BoardDiff!
+ExBoard.BoundBoard.ConditionOfPoints(ExBoard.BoardLink! link, System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>! points) -> ExBoard.LinkCondition?
+ExBoard.BoundBoard.SelectPoints(string! from, System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>! points) -> bool
+ExBoard.BoundChartView.Selected.get -> System.Collections.Generic.IReadOnlyList<ExChart.SelectedPoint!>!
 ExBoard.DataDescriptionAnswer
 ExBoard.DataDescriptionAnswer.<Clone>$() -> ExBoard.DataDescriptionAnswer!
 ExBoard.DataDescriptionAnswer.Accepted.get -> bool
@@ -359,6 +374,9 @@ override ExBoard.BoardSheetView.Data.get -> System.Collections.Generic.IReadOnly
 override ExBoard.BoardSheetView.Equals(object? obj) -> bool
 override ExBoard.BoardSheetView.GetHashCode() -> int
 override ExBoard.BoardSheetView.ToString() -> string!
+override ExBoard.BoardChartSeries.Equals(object? obj) -> bool
+override ExBoard.BoardChartSeries.GetHashCode() -> int
+override ExBoard.BoardChartSeries.ToString() -> string!
 override ExBoard.DataDescriptionAnswer.Equals(object? obj) -> bool
 override ExBoard.DataDescriptionAnswer.GetHashCode() -> int
 override ExBoard.DataDescriptionAnswer.ToString() -> string!
@@ -411,6 +429,8 @@ static ExBoard.BoardPivotChartView.operator !=(ExBoard.BoardPivotChartView? left
 static ExBoard.BoardPivotChartView.operator ==(ExBoard.BoardPivotChartView? left, ExBoard.BoardPivotChartView? right) -> bool
 static ExBoard.BoardSheetView.operator !=(ExBoard.BoardSheetView? left, ExBoard.BoardSheetView? right) -> bool
 static ExBoard.BoardSheetView.operator ==(ExBoard.BoardSheetView? left, ExBoard.BoardSheetView? right) -> bool
+static ExBoard.BoardChartSeries.operator !=(ExBoard.BoardChartSeries? left, ExBoard.BoardChartSeries? right) -> bool
+static ExBoard.BoardChartSeries.operator ==(ExBoard.BoardChartSeries? left, ExBoard.BoardChartSeries? right) -> bool
 static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn) -> ExBoard.BoardSpecAnswer!
 static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures) -> ExBoard.BoardSpecAnswer!
 static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures, double? width) -> ExBoard.BoardSpecAnswer!

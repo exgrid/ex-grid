@@ -1,6 +1,6 @@
 // Each series' look from its Appearance Keys (ADR-0256).
 import type { ChartDefinition } from './definition';
-import type { MarkerShape, SeriesLook } from './model';
+import type { AppearanceKeys, MarkerShape, SeriesLook } from './model';
 import { elementAt } from './must';
 
 /** The line-style slots the stylesheet defines: solid, dashed, dotted, dash-dot. */
@@ -50,7 +50,8 @@ function namedSlot(names: readonly string[], table: Map<string, number>, key: st
 /**
  * Each series' look by its identity, and whether more colour keys than `colourSlots` made colours repeat.
  * A key takes the next slot the first time any series of the definition names it, hidden series included,
- * so the same key keeps the same look when another series is hidden, filtered or added after it. A
+ * so the same key keeps the same look when another series is hidden, filtered or added after it. The keys the
+ * definition puts first ({@link ChartDefinition.firstKeys}) take theirs before any (ADR-0936). A
  * line-style key or a marker key that is a pattern's or a shape's own name takes that one. A series
  * that sets no line-style key is solid; one that sets no marker key takes a circle.
  */
@@ -62,12 +63,14 @@ export function appearanceOf(definition: ChartDefinition, colourSlots = defaultC
     const lines = new Map<string, number>();
     const marks = new Map<string, number>();
     const looks = new Map<string, SeriesLook>();
-    for (const s of definition.series) {
-        const k = s.effectiveKeys;
-        looks.set(s.id, seriesLook(
-            slot(colours, k.colour) % colourSlots,
-            k.lineStyle === undefined ? 0 : namedSlot(linePatterns, lines, k.lineStyle),
-            k.marker === undefined ? 0 : namedSlot(markerShapes, marks, k.marker)));
-    }
-    return Object.freeze({ looks, coloursRepeat: colours.size > colourSlots });
+    const lookOf = (k: AppearanceKeys): SeriesLook => seriesLook(
+        slot(colours, k.colour) % colourSlots,
+        k.lineStyle === undefined ? 0 : namedSlot(linePatterns, lines, k.lineStyle),
+        k.marker === undefined ? 0 : namedSlot(markerShapes, marks, k.marker));
+    for (const k of definition.firstKeys) lookOf(k);
+    for (const s of definition.series) looks.set(s.id, lookOf(s.effectiveKeys));
+    // Two keys of its own series in one slot: a key it only put first is drawn nowhere.
+    const own = new Set(definition.series.map(s => s.effectiveKeys.colour));
+    const taken = new Set([...looks.values()].map(l => l.colour));
+    return Object.freeze({ looks, coloursRepeat: own.size > taken.size });
 }

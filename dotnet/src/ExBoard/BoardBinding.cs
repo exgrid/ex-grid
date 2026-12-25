@@ -127,13 +127,13 @@ public sealed class BoundBoard
     /// when it reaches rows the grid does not hold, which a grid over a source held on a server has not
     /// fetched (ADR-0343).
     /// </summary>
-    /// <exception cref="ArgumentException"><paramref name="link"/> is not one of the Board's, or starts at a pivot.</exception>
+    /// <exception cref="ArgumentException"><paramref name="link"/> is not one of the Board's, or starts at another view than a grid.</exception>
     public LinkCondition? ConditionOf(BoardLink link, GridSelection selection)
     {
         ArgumentNullException.ThrowIfNull(selection);
         return LinkFrom(link) is BoundGridView grid
             ? SelectedIn(grid, selection) is { } selected ? ConditionOn(link.On, selected.StoodFor).Condition : null
-            : throw new ArgumentException($"The link starts at pivot '{link.From}', whose selection narrows by the Items its cells stand for.", nameof(link));
+            : throw StartsAt(link, "rows are selected in a grid");
     }
 
     /// <summary>
@@ -144,7 +144,7 @@ public sealed class BoundBoard
     /// every row; an Item the pivot hides is under none. Null when no cell is selected, which narrows
     /// nothing (ADR-0011).
     /// </summary>
-    /// <exception cref="ArgumentException"><paramref name="link"/> is not one of the Board's, or starts at a grid.</exception>
+    /// <exception cref="ArgumentException"><paramref name="link"/> is not one of the Board's, or starts at another view than a pivot.</exception>
     public LinkCondition? ConditionOf(BoardLink link, IReadOnlyList<PivotCellItems> cells)
     {
         ArgumentNullException.ThrowIfNull(cells);
@@ -152,8 +152,33 @@ public sealed class BoundBoard
             throw new ArgumentException($"The link narrows by the filters of pivot '{link.From}', not by its cells.", nameof(link));
         return LinkFrom(link) is BoundPivotView pivot
             ? CellCondition(pivot, link.On, cells)
-            : throw new ArgumentException($"The link starts at grid '{link.From}', whose selection narrows by its rows.", nameof(link));
+            : throw StartsAt(link, "cells are selected in a pivot");
     }
+
+    /// <summary>
+    /// The condition <paramref name="points"/>, selected in <paramref name="link"/>'s chart, narrows by (ADR-0936): the values in the
+    /// link's columns of every row they were read from, as <see cref="ChartSpecReading.RowsAt"/> says them. Null when none is
+    /// selected, which narrows nothing (ADR-0011); points with no row, as a 0 read where there is none, let no row through.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="link"/> is not one of the Board's, or starts at another view than a chart.</exception>
+    public LinkCondition? ConditionOfPoints(BoardLink link, IReadOnlyList<SelectedPoint> points)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+        return LinkFrom(link) is BoundChartView chart
+            ? ConditionUnder(link, chart.RowsUnder(points))
+            : throw StartsAt(link, "points are selected in a chart");
+    }
+
+    private ArgumentException StartsAt(BoardLink link, string selected) =>
+        new($"The link starts at {BoardSpec.KindOf(this[link.From].View)} '{link.From}', and {selected}.", nameof(link));
+
+    // What the rows under the points of a chart hold in the link's columns: nothing lets none through, and no point is no condition.
+    private LinkCondition? ConditionUnder(BoardLink link, IReadOnlyList<ChartPointRows> under) => under.Count == 0 ? null : new LinkCondition(link.On, under.SelectMany(point =>
+    {
+        var shape = Board.Input(point.Data)!.Shape;
+        var columns = link.On.Select(name => shape.Columns.First(c => c.Name == name)).ToArray();
+        return point.Rows.Select(row => columns.Select(c => ChartValues.Read(point.Table.Value(c.Name, row), c.Kind, c.Name)).ToArray());
+    }));
 
     // The grand total's cell, which stands for every row a pivot shows.
     private static readonly PivotCellItems[] EveryRow = [new([], [])];
@@ -412,6 +437,31 @@ public sealed class BoundBoard
         return targets.Count > 0;
     }
 
+    /// <summary>
+    /// Narrows by <paramref name="points"/>, the whole of what is selected in chart view <paramref name="from"/> now (ADR-0936): each
+    /// link from it narrows by the condition the points make (<see cref="ConditionOfPoints"/>), and each view they reach is narrowed
+    /// once. None narrows nothing.
+    /// </summary>
+    /// <returns>Whether any view was narrowed again.</returns>
+    /// <exception cref="ArgumentException">View <paramref name="from"/> is not a chart.</exception>
+    public bool SelectPoints(string from, IReadOnlyList<SelectedPoint> points)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(points);
+        if (this[from] is not BoundChartView chart)
+            throw new ArgumentException($"View '{from}' is not a chart.", nameof(from));
+        var under = chart.Select(points);
+        var targets = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var link in Board.Links.Where(l => l.From == from))
+        {
+            if (Set(link, ConditionUnder(link, under)))
+                targets.UnionWith(link.To);
+        }
+        foreach (var target in targets)
+            NarrowView(target);
+        return targets.Count > 0;
+    }
+
     /// <summary>Whether output <paramref name="name"/> can be confirmed: its grid selects something; for one of what the user
     /// filled in, whether anything is (ADR-0806).</summary>
     public bool CanConfirm(string name) => Board.Outputs.FirstOrDefault(output => output.Name == name) is { Entered: true } filled
@@ -419,6 +469,7 @@ public sealed class BoundBoard
         : _taken.ContainsKey(name);
 
     private string InputOf(BoardOutputDeclaration output) => ((BoardGridView)Board.View(output.From)!).Grid.Data;
+
     /// <summary>
     /// Narrows by the filters of pivot view <paramref name="from"/> as its layout has them now (ADR-0884): each link
     /// from it by <see cref="BoardLinkBy.Filters"/> narrows by the values in its columns of the rows the pivot shows,
@@ -611,16 +662,25 @@ public sealed class BoundBoard
                 Refilter(id);
                 break;
             case BoundChartView { Thinned: true } chart:
+                LetGo(chart, id);
                 // Asked again, handed the conditions, as a fetched grid is; drawn when the answer comes.
                 if (_begun)
                     _ = AskAsync(chart, default);
                 break;
             case BoundChartView chart:
+                LetGo(chart, id);
+                if (conditions.Length == 0)
+                {
+                    chart.Reading = chart.Whole;
+                    chart.Refusal = null;
+                    break;
+                }
                 var path = $"views[{Board.Views.ToList().FindIndex(v => v.Id == id)}].chart";
                 try
                 {
+                    // Each series looks as it does in the whole: a colour that changed hands would name another desk (ADR-0936).
                     chart.Reading = ReadChart((BoardChartView)chart.View, _read, Board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal), path,
-                        conditions.Length == 0 ? null : name => Narrowing.Positions(_read[name], conditions));
+                        name => Narrowing.Positions(_read[name], conditions)).WithLooksOf(chart.Whole);
                     chart.Refusal = null;
                 }
                 catch (BoardRefusedException refused)
@@ -748,6 +808,14 @@ public sealed class BoundBoard
         grid.Withheld = null;
         foreach (var output in Board.Outputs.Where(o => o.From == id))
             _taken.Remove(output.Name);
+        foreach (var link in Board.Links.Where(l => l.From == id))
+            Narrow(link, null);
+    }
+
+    // A chart's rows changed, so what is selected of them is dropped, and what they narrowed is let go now (ADR-0936).
+    private void LetGo(BoundChartView chart, string id)
+    {
+        chart.Select([]);
         foreach (var link in Board.Links.Where(l => l.From == id))
             Narrow(link, null);
     }
@@ -1027,6 +1095,8 @@ public sealed class BoundBoard
         }
         for (var l = 0; l < board.Links.Count; l++)
         {
+            if (board.View(board.Links[l].From) is BoardChartView from)
+                CheckChartLink(from, board.Links[l], $"links[{l}]", held);
             if (board.View(board.Links[l].From) is BoardPivotView pivot && held.TryGetValue(pivot.Input, out var source) && source.Under is null)
             {
                 throw new BoardRefusedException($"links[{l}].from",
@@ -1102,6 +1172,21 @@ public sealed class BoundBoard
                 + "draw the line along a date or a number, or the values as a chart.");
         }
         return new BoundFigureView(view, served, culture ?? CultureInfo.InvariantCulture);
+    }
+
+    // A chart read through its sources holds the points they kept and no rows, so of a point it knows its place alone (ADR-0936).
+    private static void CheckChartLink(BoardChartView chart, BoardLink link, string path, Dictionary<string, BoardSource> held)
+    {
+        if (chart.Data.FirstOrDefault(held.ContainsKey) is not { } served)
+            return;
+        for (var c = 0; c < link.On.Count; c++)
+        {
+            if (chart.Series.FirstOrDefault(s => s.X != link.On[c]) is { } other)
+            {
+                throw new BoardRefusedException($"{path}.on[{c}]", $"The link compares column '{link.On[c]}', and chart '{chart.Id}' is over input '{served}', held on a server, "
+                    + $"which answers its points and not its rows: a link from it compares the column they stand at, '{other.X}', and no other.");
+            }
+        }
     }
 
     // Each fetch hands the source the grid's query and the narrowing the view holds when it is asked.
@@ -1390,7 +1475,15 @@ public sealed class BoundPivotView : BoundView
 public sealed class BoundChartView : BoundView
 {
     internal BoundChartView(BoardChartView view, ChartSpecReading reading)
-        : base(view) => Reading = reading;
+        : base(view)
+    {
+        Reading = reading;
+        Whole = reading;
+    }
+
+    // The chart of every row, read as the Board was bound, whose looks a narrowed one takes (ADR-0936). Not asked of a chart read
+    // through its sources.
+    internal ChartSpecReading Whole { get; }
 
     /// <summary>The chart's title and definition, read from the rows its links let through.</summary>
     public ChartSpecReading Reading { get; internal set; }
@@ -1404,6 +1497,29 @@ public sealed class BoundChartView : BoundView
 
     /// <summary>The axis the user switched to, or null for the declared one.</summary>
     public AxisScale? Scale { get; private set; }
+
+    /// <summary>The points the user selected, where a link starts at the chart (ADR-0936): a new list each time they change.</summary>
+    public IReadOnlyList<SelectedPoint> Selected { get; private set; } = [];
+
+    // The rows each was read from, as they were when it was selected.
+    private Dictionary<SelectedPoint, ChartPointRows> _under = [];
+
+    // The rows each of the points was read from. One the user had selected before the chart was asked again, and whose answer now
+    // leaves it out (ADR-0344), keeps the row it was selected on: what narrows is what was chosen, not what the last answer kept.
+    internal IReadOnlyList<ChartPointRows> RowsUnder(IReadOnlyList<SelectedPoint> points) => [.. points.Select(point =>
+    {
+        var read = Reading.RowsAt(point.SeriesId, point.Position, point.Row);
+        return read.Rows.Count == 0 && _under.TryGetValue(point, out var held) ? held : read;
+    })];
+
+    // Takes the points as what is selected, and answers the rows under them.
+    internal IReadOnlyList<ChartPointRows> Select(IReadOnlyList<SelectedPoint> points)
+    {
+        var under = RowsUnder(points);
+        Selected = Array.AsReadOnly([.. points]);
+        _under = points.Zip(under).DistinctBy(p => p.First).ToDictionary(p => p.First, p => p.Second);
+        return under;
+    }
 
     /// <summary>What the user changed, or null where nothing is.</summary>
     public BoardChartChange? Change => HiddenSeries.Count == 0 && Range is null && Scale is null ? null : new BoardChartChange(HiddenSeries, Range, Scale);
@@ -1728,4 +1844,36 @@ internal sealed class DeclaredChartData(IChartData data, BoardInput input, IRead
     /// every digit it is handed and takes no format, and a quotient's digits do not end. <paramref name="value"/> is canonical,
     /// as a Snapshot hands it out, and so is the answer.</summary>
     internal static decimal ComputedChartValue(decimal value) => FifteenDigits.Of(value);
+}
+
+/// <summary>What a chart's table answers, in the form a Snapshot hands its values out (ADR-0936).</summary>
+internal static class ChartValues
+{
+    // A source of the host's own may answer a decimal or an integer as a double, which is then the one its text says; a value of
+    // another kind is refused, since it would match no row, quietly.
+    public static object? Read(object? value, SnapshotKind kind, string column) => (kind, value) switch
+    {
+        (_, null) => null,
+        (SnapshotKind.Text, string) or (SnapshotKind.Boolean, bool) or (SnapshotKind.Date, DateTime)
+            or (SnapshotKind.Double, double) or (SnapshotKind.Integer, long) or (SnapshotKind.Decimal, decimal) => value,
+        (SnapshotKind.Date, DateOnly day) => day.ToDateTime(TimeOnly.MinValue),
+        (SnapshotKind.Double, float number) => (double)number,
+        (SnapshotKind.Double, int number) => (double)number,
+        (SnapshotKind.Double, long number) => (double)number,
+        (SnapshotKind.Integer, int number) => (long)number,
+        (SnapshotKind.Integer, double number) when Math.Abs(number) <= MostExact && Math.Truncate(number) == number => (long)number,
+        (SnapshotKind.Decimal, int number) => (decimal)number,
+        (SnapshotKind.Decimal, long number) => (decimal)number,
+        (SnapshotKind.Decimal, double number) when Shortest(number) is { } read => read,
+        _ => throw new InvalidOperationException($"The chart's column '{column}' is declared a {BoardInput.NameOf(kind)}, and its source answered a {value!.GetType().Name} there."),
+    };
+
+    // The largest whole number below which a double holds every one.
+    private const double MostExact = 9007199254740991;
+
+    // A double as the decimal its shortest text names, 200.5 as 200.5 (never the runtime's cast, ADR-0560), or null where a decimal
+    // holds no such number.
+    private static decimal? Shortest(double number) =>
+        decimal.TryParse(number.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var read)
+        && double.Parse(read.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture).Equals(number) ? read : null;
 }

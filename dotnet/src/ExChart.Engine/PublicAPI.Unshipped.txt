@@ -17,6 +17,7 @@ ExChart.Engine.Bins.Count(System.Collections.Generic.IEnumerable<ExChart.Engine.
 ExChart.Engine.Bins.From.get -> double
 ExChart.Engine.Bins.Length.get -> int
 ExChart.Engine.Bins.Method.get -> string!
+ExChart.Engine.Bins.MiddleOf(ExChart.Engine.ChartValue? value) -> double?
 ExChart.Engine.Bins.Note.get -> string!
 ExChart.Engine.Bins.To.get -> double
 ExChart.Engine.Bins.Width.get -> double
@@ -47,6 +48,8 @@ ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
 ExChart.Engine.ChartAxis.Groups.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
 ExChart.Engine.ChartAxis.Groups.init -> void
+ExChart.Engine.ChartDefinition.FirstKeys.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.AppearanceKeys!>!
+ExChart.Engine.ChartDefinition.FirstKeys.init -> void
 ExChart.Engine.ChartDefinition.HeatMap.get -> ExChart.Engine.HeatMap?
 ExChart.Engine.ChartDefinition.HeatMap.init -> void
 ExChart.Engine.ChartDefinition.Round.get -> ExChart.Engine.RoundShape?
@@ -55,6 +58,17 @@ ExChart.Engine.ChartDefinition.StackLabels.get -> ExChart.Engine.PointLabels?
 ExChart.Engine.ChartDefinition.StackLabels.init -> void
 ExChart.Engine.ChartPoint.Part.get -> ExChart.Engine.WalkPart
 ExChart.Engine.ChartPoint.Part.init -> void
+ExChart.Engine.ChartPointRows
+ExChart.Engine.ChartPointRows.<Clone>$() -> ExChart.Engine.ChartPointRows!
+ExChart.Engine.ChartPointRows.ChartPointRows(string! Data, ExChart.Engine.IChartData! Table, System.Collections.Generic.IReadOnlyList<int>! Rows) -> void
+ExChart.Engine.ChartPointRows.Data.get -> string!
+ExChart.Engine.ChartPointRows.Data.init -> void
+ExChart.Engine.ChartPointRows.Deconstruct(out string! Data, out ExChart.Engine.IChartData! Table, out System.Collections.Generic.IReadOnlyList<int>! Rows) -> void
+ExChart.Engine.ChartPointRows.Equals(ExChart.Engine.ChartPointRows? other) -> bool
+ExChart.Engine.ChartPointRows.Rows.get -> System.Collections.Generic.IReadOnlyList<int>!
+ExChart.Engine.ChartPointRows.Rows.init -> void
+ExChart.Engine.ChartPointRows.Table.get -> ExChart.Engine.IChartData!
+ExChart.Engine.ChartPointRows.Table.init -> void
 ExChart.Engine.ChartReading.Totals.get -> ExChart.Engine.EquatableList<ExChart.Engine.ReadingTotal!>!
 ExChart.Engine.ChartReading.Totals.init -> void
 ExChart.Engine.ChartScene.Circles.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedCircle!>!
@@ -97,6 +111,8 @@ ExChart.Engine.ChartSpan.To.get -> ExChart.Engine.ChartValue?
 ExChart.Engine.ChartSpan.To.init -> void
 ExChart.Engine.ChartSpan.X.get -> double
 ExChart.Engine.ChartSpan.X.init -> void
+ExChart.Engine.ChartSpecReading.RowsAt(string! seriesId, double position, object? row = null) -> ExChart.Engine.ChartPointRows!
+ExChart.Engine.ChartSpecReading.WithLooksOf(ExChart.Engine.ChartSpecReading! whole) -> ExChart.Engine.ChartSpecReading!
 ExChart.Engine.Cumulative
 ExChart.Engine.Cumulative.Note.get -> string!
 ExChart.Engine.Cumulative.Points.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPoint>!
@@ -589,6 +605,9 @@ ExChart.Engine.WhiskerRule.Fences = 0 -> ExChart.Engine.WhiskerRule
 override ExChart.Engine.ChangeKeyEntry.Equals(object? obj) -> bool
 override ExChart.Engine.ChangeKeyEntry.GetHashCode() -> int
 override ExChart.Engine.ChangeKeyEntry.ToString() -> string!
+override ExChart.Engine.ChartPointRows.Equals(object? obj) -> bool
+override ExChart.Engine.ChartPointRows.GetHashCode() -> int
+override ExChart.Engine.ChartPointRows.ToString() -> string!
 override ExChart.Engine.ChartSpan.Equals(object? obj) -> bool
 override ExChart.Engine.ChartSpan.GetHashCode() -> int
 override ExChart.Engine.ChartSpan.ToString() -> string!
@@ -665,6 +684,8 @@ static ExChart.Engine.ChangeKeyEntry.operator !=(ExChart.Engine.ChangeKeyEntry? 
 static ExChart.Engine.ChangeKeyEntry.operator ==(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
 static ExChart.Engine.ChartAxis.PositionOf(System.DateOnly date) -> double
 static ExChart.Engine.ChartAxis.PositionOf(System.DateTime time) -> double
+static ExChart.Engine.ChartPointRows.operator !=(ExChart.Engine.ChartPointRows? left, ExChart.Engine.ChartPointRows? right) -> bool
+static ExChart.Engine.ChartPointRows.operator ==(ExChart.Engine.ChartPointRows? left, ExChart.Engine.ChartPointRows? right) -> bool
 static ExChart.Engine.ChartReadings.OfCell(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int cell) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartReadings.OfSlice(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int slice) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartSeries.Between(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartSpan!>! spans, ExChart.Engine.SpanEnds? ends = null) -> ExChart.Engine.ChartSeries!

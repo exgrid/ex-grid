@@ -30,6 +30,42 @@ export function chartValueAt(column: SnapshotColumn, row: number): unknown {
     return ticks === null ? null : plainDateTimeOf(ticks);
 }
 
+/** A value a chart read from a column of `kind`, in the form a Snapshot hands it out (ADR-0936): {@link chartValueAt} read back. A source of
+ * the host's own may answer a decimal or an integer as a number, which is then the one its text says; a value of another kind is
+ * refused with a `TypeError`, since it would match no row, quietly. */
+export function valueOfChart(value: unknown, kind: SnapshotKind, column: string): BoardValue {
+    if (value === null) return null;
+    switch (kind) {
+        case 'text': if (typeof value === 'string') return value; break;
+        case 'boolean': if (typeof value === 'boolean') return value; break;
+        case 'date': {
+            const ticks = typeof value === 'object' ? ticksOfTemporal(value) : undefined;
+            if (ticks !== undefined) return ticks;
+            break;
+        }
+        case 'double':
+            if (typeof value === 'number') return value;
+            if (typeof value === 'bigint') return Number(value);
+            break;
+        case 'integer':
+            if (typeof value === 'bigint') return value;
+            if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+            break;
+        case 'decimal':
+            if (isDecimal(value)) return value;
+            if (typeof value === 'bigint') return { mantissa: value, scale: 0 };
+            if (typeof value === 'number' && Number.isFinite(value)) {
+                const decimal = decimalOfNumber(value);
+                if (decimal !== undefined) return decimal;
+            }
+            break;
+        default: throw new Error(`Internal: ${String(kind satisfies never)} is not a kind.`);
+    }
+    throw new TypeError(`The chart's column '${column}' is declared a ${kind}, and its source answered a ${typeof value} there.`);
+}
+
+const isDecimal = (value: unknown): value is SnapshotDecimal => typeof value === 'object' && value !== null && 'mantissa' in value && 'scale' in value;
+
 /** @internal A Decimal the Board computed as a chart holds it, and C#'s ComputedChartValue (ADR-0802): of more than fifteen
  * significant digits it is rounded to fifteen, half to even, and never before its point. A chart writes every digit it is
  * handed and takes no format, and a quotient's digits do not end. */

@@ -10,7 +10,7 @@ import {
 } from '@ex-grid/data';
 import { linePatterns, markerShapes } from './appearance';
 import { exactSum } from './bars';
-import { binsOf, mostBins, type BinRule } from './bins';
+import { binsOf, mostBins, type BinRule, type Bins } from './bins';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
 import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfTicks, readMoment } from './day-numbers';
@@ -26,6 +26,7 @@ import { LabelPositions, gathered } from './label-positions';
 import { elementAt, itemAt } from './must';
 import { candlePeriods } from './price-ranges';
 import { figure, rankOrder, rankingNote, reachedAlong, reachedNote } from './ranking';
+import type { SelectedPoint } from './selected-points';
 import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
 import { ChartRefusedError, readCode, toNumber } from './values';
 
@@ -55,6 +56,8 @@ export type ChartSpecReadingOptions =
         readonly definition: ChartDefinition;
         /** What reading the spec against its tables found to say (ADR-0812), which the chart's Notes say too; none by default. */
         readonly remarks?: readonly string[];
+        /** What answers {@link ChartSpecReading.rowsAt} (ADR-0936): the reader's own, over the tables it read. */
+        readonly rowsAt?: (point: SelectedPoint) => ChartPointRows;
     }
     | {
         /** The surface's title, or empty when the spec gives none. */
@@ -69,6 +72,7 @@ export class ChartSpecReading {
     readonly #definition: ChartDefinition | undefined;
     readonly #surface: SurfaceDefinition | undefined;
     readonly #remarks: readonly string[];
+    readonly #rowsAt: ((point: SelectedPoint) => ChartPointRows) | undefined;
 
     /** A spec of series, or of a 3D surface, read. */
     constructor(options: ChartSpecReadingOptions) {
@@ -77,10 +81,12 @@ export class ChartSpecReading {
             this.#definition = undefined;
             this.#surface = options.surface;
             this.#remarks = Object.freeze([]);
+            this.#rowsAt = undefined;
         } else {
             this.#definition = options.definition;
             this.#surface = undefined;
             this.#remarks = Object.freeze(options.remarks === undefined ? [] : [...options.remarks]);
+            this.#rowsAt = options.rowsAt;
         }
     }
 
@@ -113,6 +119,50 @@ export class ChartSpecReading {
     get remarks(): readonly string[] {
         return this.#remarks;
     }
+
+    /**
+     * The rows `point`, one the user selected in this chart, was read from (ADR-0936), and the table they are in: the row at
+     * its position, those its bin counts or its box is worked out from, or every row of the walk its last bar adds up.
+     * None for a 0 the spec reads where there is no row, and where the chart has no such point. A series the chart does
+     * not have is refused with a `RangeError`; a spec of a 3D surface, and a reading made with no tables, with an `Error`.
+     */
+    rowsAt(point: SelectedPoint): ChartPointRows {
+        if (this.#rowsAt === undefined) {
+            throw new Error(this.#surface === undefined ? 'This reading was made with no tables, so it cannot say which rows a point was read from.'
+                : 'This Chart Spec is of a 3D surface, whose points are not selected.');
+        }
+        return this.#rowsAt(point);
+    }
+
+    /**
+     * This chart, read from a part of the rows `whole` was read from, with each series looking as it does there (ADR-0936): a
+     * desk narrowed to alone keeps its colour, and does not take the first one's. A spec of a 3D surface throws an `Error`.
+     */
+    withLooksOf(whole: ChartSpecReading): ChartSpecReading {
+        const { axis, series, notes, referenceLines, eventMarks, stackLabels, round, heatMap } = this.definition;
+        return new ChartSpecReading({
+            title: this.#title,
+            definition: new ChartDefinition({
+                axis, series, notes, referenceLines, eventMarks,
+                ...(stackLabels === undefined ? {} : { stackLabels }),
+                ...(round === undefined ? {} : { round }),
+                ...(heatMap === undefined ? {} : { heatMap }),
+                firstKeys: whole.definition.series.map(s => s.effectiveKeys),
+            }),
+            remarks: this.#remarks,
+            ...(this.#rowsAt === undefined ? {} : { rowsAt: this.#rowsAt }),
+        });
+    }
+}
+
+/** The rows a point of a Chart Spec's chart was read from (ADR-0936). */
+export interface ChartPointRows {
+    /** The Data Handle of the table they are in. */
+    readonly data: string;
+    /** The table, as the spec was read from it. */
+    readonly table: ChartData;
+    /** Their positions in it, in its order: none for a 0 the spec reads where there is no row (ADR-0905). */
+    readonly rows: readonly number[];
 }
 
 /** The version of the Chart Spec this reader reads. */
@@ -387,6 +437,27 @@ interface SeriesRead {
     readonly against: TargetElsewhere | undefined;
     // The Data Handle its rows are of.
     readonly handle: string;
+    // Where those rows are, and what says which point each was read into (ADR-0936).
+    readonly origin: SeriesOrigin;
+}
+
+// The table a series was read from, and the columns that say which of its points a row was read into; `x` is absent where its rows are the slices of one
+// circle, named by `stack` (ADR-0902).
+interface SeriesOrigin {
+    readonly table: ChartData;
+    readonly x: string | undefined;
+    readonly split: string | undefined;
+    readonly key: string | undefined;
+    readonly stack: string | undefined;
+    // Which end of a Span each row is, or `null` for a row that is neither and so none of the series' (ADR-0908).
+    readonly endOf: readonly ('from' | 'to' | null)[] | undefined;
+}
+
+// The rows of a series that one of its points was read from: all of them, and those at each position and of each Row Key.
+interface RowsOfPoints {
+    readonly all: number[];
+    readonly at: Map<number, number[]>;
+    readonly keyed: Map<unknown, number[]>;
 }
 
 // The values of a target that a series' own rows do not hold (ADR-0909).
@@ -413,6 +484,9 @@ interface PlacedSeries {
     readonly sum: string | undefined;
     /** What the rows hold that it counts in bins (ADR-0903). */
     readonly counted: readonly (ChartValue | null)[] | undefined;
+    /** The series of the spec it is, and of its split the value: `undefined` for one with no split, and for a line of the whole's shares. */
+    readonly own: SeriesRead;
+    readonly value: string | undefined;
 }
 
 class Reader {
@@ -478,7 +552,7 @@ class Reader {
         const order = orderOfAxis(axisElement, values, seriesArray);
         this.#gather(seriesArray);
         const read = this.#ordered(this.#targeted(this.#filled(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule)))), order);
-        const { binWidth, placed: counted } = this.#counted(this.#summed(placedSeries(read)), rule);
+        const { bins, placed: counted } = this.#counted(this.#summed(placedSeries(read)), rule);
         // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
         const whole = this.#reached(counted, read);
         const placed = this.#kept(whole, order);
@@ -495,7 +569,7 @@ class Reader {
             ...(this.#groupColumns.length === 0 ? {} : { groups: this.#labels.groups }),
             packed: packed === undefined ? false : packed,
             down: down === undefined ? false : down,
-            ...(binWidth === undefined ? {} : { binWidth }),
+            ...(bins === undefined ? {} : { binWidth: bins.width }),
             ...(formatCode === undefined ? {} : { formatCode }),
         };
         // A format code is refused at its own path (ADR-0810).
@@ -537,6 +611,7 @@ class Reader {
             title: title === undefined ? '' : title,
             definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, eventMarks, ...totals, ...shaped })),
             remarks,
+            rowsAt: this.#rowsUnder(placed, bins, values),
         });
     }
 
@@ -1120,7 +1195,8 @@ class Reader {
     }
 
     // The line that says how much of what `own`, one series of the spec, comes to is reached at each position, on the axis the bars leave free.
-    #line({ series, split }: SeriesRead, name: string, own: readonly PlacedSeries[], placed: readonly PlacedSeries[], path: string): PlacedSeries {
+    #line(of: SeriesRead, name: string, own: readonly PlacedSeries[], placed: readonly PlacedSeries[], path: string): PlacedSeries {
+        const { series, split } = of;
         const panel = series.panel === undefined ? '' : series.panel;
         const others = placed.filter(p => !own.includes(p) && (p.series.panel === undefined ? '' : p.series.panel) === panel);
         if (split !== undefined && series.stack === undefined) {
@@ -1139,7 +1215,7 @@ class Reader {
         // Written as the amount is; a code that cannot be read is refused at its own path.
         const code = series.formatCode === undefined ? '' : readCode(series.formatCode);
         this.#remarks.add(reachedNote(`"${name}"`, reached, value => (typeof code === 'string' ? figure(value) : code.format(value, 'invariant'))));
-        return { path, sum: undefined, counted: undefined, series: { id: `${series.id}/cumulative`, name, kind: 'level', points: reached.points, panel, axis, formatCode: '0.0%' } };
+        return { path, sum: undefined, counted: undefined, own: of, value: undefined, series: { id: `${series.id}/cumulative`, name, kind: 'level', points: reached.points, panel, axis, formatCode: '0.0%' } };
     }
 
     // The names `most` keeps, and what every series has there (ADR-0904).
@@ -1177,13 +1253,64 @@ class Reader {
     }
 
     // The series that count their rows, each counted in one set of bins made of what they all hold, whose note says the width and the rule (ADR-0903).
-    #counted(placed: readonly PlacedSeries[], rule: BinRule | undefined): { readonly binWidth?: number; readonly placed: readonly PlacedSeries[] } {
+    #counted(placed: readonly PlacedSeries[], rule: BinRule | undefined): { readonly bins?: Bins; readonly placed: readonly PlacedSeries[] } {
         if (rule === undefined) {
             return { placed };
         }
         const bins = defined('axis.bins', () => binsOf(placed.flatMap(p => (p.counted === undefined ? [] : p.counted)), rule));
         this.#remarks.add(bins.note);
-        return { binWidth: bins.width, placed: placed.map(p => (p.counted === undefined ? p : { ...p, series: { ...p.series, points: bins.count(p.counted) } })) };
+        return { bins, placed: placed.map(p => (p.counted === undefined ? p : { ...p, series: { ...p.series, points: bins.count(p.counted) } })) };
+    }
+
+    // The rows each point was read from (ADR-0936), sought for a series the first time one of its points is asked about: a chart nobody selects in seeks none.
+    #rowsUnder(placed: readonly PlacedSeries[], bins: Bins | undefined, values: AxisValues): (point: SelectedPoint) => ChartPointRows {
+        const sought = new Map<string, RowsOfPoints>();
+        return ({ seriesId, position, row: rowKey }) => {
+            const of = placed.find(p => p.series.id === seriesId);
+            if (of === undefined) {
+                throw new RangeError(`This chart has no series '${seriesId}'.`);
+            }
+            const { handle, origin: { table, key } } = of.own;
+            let stood = sought.get(seriesId);
+            if (stood === undefined) {
+                stood = { all: [], at: new Map(), keyed: new Map() };
+                sought.set(seriesId, stood);
+                for (let row = 0; row < table.rowCount; row++) {
+                    const at = this.#placeOf(of, row, bins, values);
+                    if (at !== undefined) {
+                        stood.all.push(row);
+                        addTo(stood.at, at, row);
+                        if (key !== undefined) {
+                            addTo(stood.keyed, keyOf(cell(table, key, row, handle), '', handle, row), row);
+                        }
+                    }
+                }
+            }
+            // The bar a walk adds after its last row is all of them added up (ADR-0751), and a point that has a Row Key is known by it (ADR-0935).
+            const rows = of.sum !== undefined && this.#labels.find([of.sum]) === position ? stood.all
+                : rowKey === undefined || key === undefined ? stood.at.get(position) : stood.keyed.get(rowKey);
+            return Object.freeze({ data: handle, table, rows: Object.freeze(rows === undefined ? [] : [...rows]) });
+        };
+    }
+
+    // Where along the axis a row of the series stands, or `undefined` for one none of its points was read from.
+    #placeOf({ own, value }: PlacedSeries, row: number, bins: Bins | undefined, values: AxisValues): number | undefined {
+        const { handle, counted, origin: { table, x, split, stack, endOf } } = own;
+        if (endOf !== undefined && elementAt(endOf, row) === null) {
+            return undefined;
+        }
+        if (value !== undefined && split !== undefined && splitText(cell(table, split, row, handle), '', handle, row) !== value) {
+            return undefined;
+        }
+        if (x === undefined) {
+            return stack === undefined ? undefined : this.#labels.find([stack]);
+        }
+        if (counted !== undefined) {
+            return bins?.middleOf(itemAt(counted, row));
+        }
+        const at = cell(table, x, row, handle);
+        return values === 'labels' && typeof at === 'string' ? this.#labels.find([...groupNames(table, this.#groupColumns, row, handle), at])
+            : this.#position(at, values, '', handle, row);
     }
 
     #series(s: JsonValue, path: string, values: AxisValues, round: RoundShape | undefined, rule: BinRule | undefined): SeriesRead {
@@ -1477,7 +1604,8 @@ class Reader {
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against: targeted?.against, handle };
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against: targeted?.against, handle,
+            origin: { table, x, split: splitColumn, key, stack, endOf } };
     }
 
     // What each bar is read against (ADR-0909): a column of the series' own rows, one a row; or another table's or the spec's values, whose places are found later.
@@ -2172,6 +2300,15 @@ const splitRefuses: readonly (readonly [key: string, why: string])[] = [
     ['size', 'each value would be drawn on a size scale of its own'],
 ];
 
+function addTo<K>(rows: Map<K, number[]>, key: K, row: number): void {
+    const own = rows.get(key);
+    if (own === undefined) {
+        rows.set(key, [row]);
+    } else {
+        own.push(row);
+    }
+}
+
 // A split column's values in the order the data first shows them, each with its rows (ADR-0811).
 function splitValues(table: ChartData, column: string, path: string, handle: string, meant: (row: number) => boolean): readonly SplitValue[] {
     const values = new Map<string, number[]>();
@@ -2179,13 +2316,7 @@ function splitValues(table: ChartData, column: string, path: string, handle: str
         if (!meant(r)) {
             continue;
         }
-        const value = splitText(cell(table, column, r, handle), path, handle, r);
-        const rows = values.get(value);
-        if (rows === undefined) {
-            values.set(value, [r]);
-        } else {
-            rows.push(r);
-        }
+        addTo(values, splitText(cell(table, column, r, handle), path, handle, r), r);
     }
     if (values.size > mostSplit) {
         throw refuse(path, `${path}: "${column}" of "${handle}" holds ${String(values.size)} values, and a split draws at most ${String(mostSplit)} series: name a column of fewer values, or narrow the rows first.`);
@@ -2309,7 +2440,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
         if (split === undefined) {
             const colour = colourAs === undefined ? series.id : colourOfSeries(read, colourAs, path);
             const keys = { colour, ...(line === undefined ? {} : { lineStyle: line }), ...(marker === undefined ? {} : { marker }) };
-            return [{ path, sum, counted, series: colourAs === undefined && line === undefined && marker === undefined ? series : { ...series, keys } }];
+            return [{ path, sum, counted, own, value: undefined, series: colourAs === undefined && line === undefined && marker === undefined ? series : { ...series, keys } }];
         }
         if (colourAs !== undefined) {
             throw refuse(`${path}.colourAs`, `${path}.colourAs is not said beside split: each value of the split has a colour of its own.`);
@@ -2323,7 +2454,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
         const lineStyle = !drawnAsBars && line === undefined && nth > 0 ? elementAt(linePatterns, nth % linePatterns.length) : line;
         // No rows, as where a Board checks a spec against what its inputs declare: the series stands, with no points.
         if (split.length === 0) {
-            return [{ path, sum, counted, series }];
+            return [{ path, sum, counted, own, value: undefined, series }];
         }
         return split.map(({ value, rows }) => {
             const shape = marker === undefined && series.kind === 'observation' ? value : marker;
@@ -2333,6 +2464,8 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
             return {
                 path,
                 sum,
+                own,
+                value,
                 counted: counted === undefined ? undefined : rows.map(r => itemAt(counted, r)),
                 series: {
                     ...boxed(rowsOf(series, rows), own, rows),

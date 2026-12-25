@@ -102,6 +102,20 @@ public sealed record ChartDefinition
         }
     }
 
+    /// <summary>
+    /// Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this chart
+    /// draws a part of, so that what is left of it looks as it did there. None by default.
+    /// </summary>
+    public IReadOnlyList<AppearanceKeys> FirstKeys
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+        }
+    } = [];
+
     // Held whichever of the four is said last (ADR-0902, ADR-0906).
     private void CheckDrawnAs()
     {

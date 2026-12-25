@@ -615,7 +615,7 @@
       "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"columns\": [{\"field\": \"quarter\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"bars\", \"chart\": {\"pivot\": \"byDesk\"}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\"}]}}], \"layout\": [{\"views\": [\"byDesk\", \"bars\"]}, {\"views\": [\"blotter\"]}], \"links\": [{\"from\": \"bars\", \"to\": [\"blotter\"], \"on\": [\"desk\"]}]}",
       "refused": {
         "path": "links[0].from",
-        "message": "The link starts at view 'bars', a chart; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do."
+        "message": "The link starts at view 'bars', the chart of a pivot; start it at the pivot, whose selected cells narrow."
       }
     },
     {

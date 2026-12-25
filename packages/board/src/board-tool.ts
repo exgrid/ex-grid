@@ -996,7 +996,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         },
         "links": {
           "type": "array",
-          "description": "A selection in a grid's rows or a pivot's cells narrows other views to the rows whose values in 'on' it selects. With \"by\": \"filters\", a pivot's own filters, its slicers and timelines among them, do instead, from the start and as the user changes them: put in 'on' the columns those filters are on.",
+          "description": "A selection of a grid's rows, a pivot's cells or a chart's points (each bar, slice, cell or dot the user clicks) narrows other views to the rows whose values in 'on' it selects. With \"by\": \"filters\", a pivot's own filters, its slicers and timelines among them, do instead, from the start and as the user changes them: put in 'on' the columns those filters are on.",
           "items": {
             "type": "object",
             "required": ["from", "to", "on"],

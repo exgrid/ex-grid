@@ -95,8 +95,9 @@ here so they are not re-derived:
   handed the condition instead. A pivot's narrowed Snapshot is a copy, made once per change of
   condition (a selection moving within the same values narrows nothing again), so its cost is the
   input's size; a large input belongs on a server, where the copy is not made.
-- **A link starts at a grid or a pivot** (a pivot since ticket 11, below). A chart's selection does
-  not narrow.
+- **A link starts at a grid, a pivot or a chart** (a pivot since ticket 11, below; a chart since
+  2026-12-24, whose selected points narrow by the rows they were read from,
+  [ADR-0936](0936-a-boards-link-may-start-at-a-chart-whose-selected-points-narrow-by-the-rows-they-were-read-from.md)).
 - **Links run one way**: a link that would let a view narrow, directly or along other links, the
   view that narrows it is refused. Such a view would drop its own selection each time it was
   narrowed. Along a chain, a narrowing that changes a grid's rows drops that grid's selection

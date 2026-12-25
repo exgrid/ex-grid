@@ -202,7 +202,7 @@
 
     <DocsSection Title="Links narrow by values">
         <p>
-            A link names a grid or a pivot, the views it narrows and the columns it compares:
+            A link names a grid, a pivot or a chart, the views it narrows and the columns it compares:
             <code>{"from": "blotter", "to": ["byTrader", "daily"], "on": ["desk"]}</code>. Select rows in the grid, in any
             column, and each view the link reaches shows only the rows whose values in those columns are the selected
             rows' values. In the Board above, select an FX trade: the pivot shows FX's traders and the chart FX's days.
@@ -213,7 +213,7 @@
             keeps its meaning when the data moves on. On two columns it lets through the selected rows' own pairs:
             rows (Rates, Jan) and (Credit, Feb) let through no (Rates, Feb). Text is compared as a grid's value list
             compares it, without regard to case. A narrowed grid keeps the sort and the filter set on it; a pivot is
-            computed again over the rows let through, and a chart drawn from them. When the selection is dropped,
+            computed again over the rows let through, and a chart drawn from them, each series in the colour it had. When the selection is dropped,
             because the grid was sorted or filtered or the selection cleared, the narrowing goes with it: a view is
             never left narrowed by a selection that is no longer there.
         </p>
@@ -228,9 +228,35 @@
             the pivot rather than narrowing by part of it.
         </p>
         <p>
-            Reading refuses a link that starts at a chart, compares a field a pivot does not place in its rows or
-            columns, narrows its own view, names a view or a column that is not there, compares a column of one type with one of another, or
+            Reading refuses a link that starts at a figure, a sheet or the chart of a pivot, compares a field a pivot does not place in its rows or columns, narrows its own view, names a view or a column that is not there, compares a column of one type with one of another, or
             would close a loop: links run one way.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Click a chart to narrow the rest">
+        <p>
+            A chart whose view starts a link lets the user select its points
+            (<MudLink Href="exchart/tooltip#selecting-points">selecting points</MudLink>), and what is selected
+            narrows the views the link reaches. Click a bar for its rows, Ctrl or Cmd and click for one more, hold Shift and
+            drag a box over several, or press <strong>Select points</strong> and use a finger. <strong>Clear selection</strong>,
+            or a click on the only point selected, takes the narrowing away.
+        </p>
+        <p>
+            A point stands for the rows it was read from. A bar of a stack is its row, a bar of a histogram every row in its
+            bin, a box every row it was worked out from. So a link may compare any column the chart's input declares, not only
+            the one along the axis: below, the histogram narrows the trades by <code>id</code>, and a box over its left end
+            lists the losses. A chart of several inputs starts a link on the columns all its series' inputs declare.
+        </p>
+        <DocsExample Builtin="typeof(ClickBoardBuiltin)" Mud="typeof(ClickBoardMud)" Files="@(["Examples/Board/ClickBoard.cs"])" />
+        <p>
+            When another link narrows the chart, its rows are others: its selection is dropped, and what it narrowed is let
+            go. A range narrowed on the chart, or a series hidden, drops nothing. A chart over an input held on a server holds
+            the points its source kept and not their rows, so a link from it compares the column along its axis and no other;
+            binding refuses one that compares more, by its path.
+        </p>
+        <p>
+            A page of your own with no Board asks the same of a chart's spec: <code>ChartSpecReading.RowsAt</code>
+            (<code>rowsAt</code> in TypeScript) answers a selected point with the table and the rows under it.
         </p>
     </DocsSection>
 
