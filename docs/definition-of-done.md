@@ -485,6 +485,14 @@ The grid renders the filter UI and never evaluates a filter.
 | **FL-20** | MUST | The box shows the Search in force whoever set it, and what is being typed stands until it is asked (ADR-0852) | Layer 2 | the field's text after the handle, a sort and the clear button |
 | **FL-21** | MUST | A Search over the columns shown follows them as they are hidden and shown; one over a Consumer's own list is left alone; with no column to search the box is off and the handle throws (ADR-0852) | Layer 2 | the Search's columns after each change |
 | **FL-22** | MUST | The Search crosses to .NET inside the Filter, both cores answer it alike, and it is written as version 2 of the JSON only while there is one (ADR-0852) | Layer 1 cases on both cores; layer 3 on Blazor | `query/search.json`, `view-state/search.json` |
+| **FL-23** | MUST | A Filter Row's text reads as one condition: a bare text is contained in a text column's cells and equal to any other's; `=`, `<>`, `>`, `>=`, `<`, `<=` compare; a star at an end of a text says where it stands; `=` and `<>` alone are the Blanks and the rest (ADR-0853) | Layer 1 | the condition for each text, in two cultures |
+| **FL-24** | MUST | A day typed on a column of dates and times is the whole of that day under every sign (ADR-0853) | Layer 1 | the bounds for each sign |
+| **FL-25** | MUST | A field shows only a text that reads back as the condition in force, and otherwise says the condition read-only (ADR-0853) | Layer 1 | the round trip, and undefined where there is none |
+| **FL-26** | MUST | `showFilterRow` stands a row of fields under the header, a header row high, taken off the declared height and counted among the grid's rows; it goes with a hidden header (ADR-0853) | Layer 2, and layer 3 for its place | the Viewport's top, `aria-rowindex` and `aria-rowcount` with it and without |
+| **FL-27** | MUST | A field asks as typing rests and at once on Enter, beside the other columns' conditions and the Search, and `data-ex-settled` is away meanwhile (ADR-0853) | Layer 2; layer 3 at machine speed | the Filter and the row count |
+| **FL-28** | MUST | A text that reads as no condition is marked with its reason, said on Enter, asks nothing, and gives way to the condition in force as the field is left (ADR-0853) | Layer 2 | `aria-invalid`, the live region, the Filter unchanged |
+| **FL-29** | MUST | A condition set in the menu or by the Consumer shows in the field; one no line can say opens the column's menu on a press and goes on Delete; a boolean's field is a choice (ADR-0853) | Layer 2 | the field's text and state after each |
+| **FL-30** | MUST | Tab goes from field to field, revealing the column, then to the grid; Escape takes back what waits, then leaves; the field that holds the keyboard stays while its column is scrolled away (ADR-0853) | Layer 2; layer 3 for the reveal | the active element after each |
 
 ---
 

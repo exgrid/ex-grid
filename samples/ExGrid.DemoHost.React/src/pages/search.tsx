@@ -33,8 +33,8 @@ export function Search(): ReactElement {
         <>
             <DemoNav route="search" />
             <h1>Search</h1>
-            <p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852).</p>
-            <ExGrid source={source} columns={columns} showSearchBox rowHeight={28} viewportHeight={360} viewportWidth={560} />
+            <p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852), and one under each header holds its column's condition (ADR-0853).</p>
+            <ExGrid source={source} columns={columns} showSearchBox showFilterRow rowHeight={28} viewportHeight={360} viewportWidth={560} />
         </>
     );
 }

@@ -135,6 +135,7 @@ import { barElements, iconElement, markElement } from './cell-drawing';
 import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-paint';
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace } from './header-button';
+import { FilterRow, type FilterRowField, type FilterRowOptions } from './filter-row';
 import { SearchBox, type SearchBoxOptions } from './search-box';
 import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type FormulaBarHooks, type FormulaBarOptions } from './formula-bar';
 import type { ColumnType } from '../query/columns';
@@ -448,7 +449,7 @@ export interface FontProblem {
 }
 
 /** What a grid is drawn from. Rows reach it only through a Grid Source; `rows` is `GridSource.from(rows)`. */
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions {
     /** The columns, in display order. */
     readonly columns: readonly GridColumn<Row>[];
     /** Where the rows come from. Exactly one of `source` and `rows` is given. */
@@ -1438,6 +1439,7 @@ interface Taken<Row> {
     readonly formulaBar: FormulaBarDeclarations<Row>;
     readonly grouping: GroupPanelDeclarations | undefined;
     readonly showSearchBox: boolean;
+    readonly showFilterRow: boolean;
     readonly referenceOutlines: ReferenceOutlineOptions;
     readonly point: PointOptions;
     readonly completeEditorText: CompleteEditorText | undefined;
@@ -2591,6 +2593,8 @@ export class GridView<Row> {
     #paintedMarks: PaintedHeadingMarks | undefined;
     // The placeholder rows on screen, by position: a position still waiting keeps its element (ADR-0003).
     #placeholders = new Map<number, HTMLElement>();
+    // How many rows of the tree the header stood for as the rows were last painted.
+    #rowsPaintedUnder: number | undefined;
     readonly #written = new Map<string, string>();
     #layoutId = 0;
     #paintId = 0;
@@ -2690,6 +2694,11 @@ export class GridView<Row> {
     // The Search Box, its band on the root only while it is declared (ADR-0852).
     readonly #searchBox: SearchBox;
     #showSearchBox = false;
+    // The Filter Row, in the scroll content only while it is declared, and the column whose field Tab owes the keyboard
+    // once the pass that reveals it has painted it (ADR-0853).
+    readonly #filterRow: FilterRow;
+    #showFilterRow = false;
+    #filterFieldOwed: string | undefined;
     #barRead: BarReading<Row> | undefined;
     readonly #appearances = new RowAppearances<Row>();
     #appearanceStyle: OwnStyleSheet | undefined;
@@ -2996,6 +3005,22 @@ export class GridView<Row> {
         this.#bar.band.addEventListener('mouseup', this.#onBarCaret);
         this.#bar.band.addEventListener('compositionend', this.#onEditComposed);
         this.#hearSurface(this.#bar.band);
+        this.#filterRow = new FilterRow(doc, `${this.#ids}filters`, reports.clock, {
+            ask: (name, spec) => {
+                this.#source.setFilter(filterWith(this.#state.filter, name, spec));
+                this.#invalidate();
+            },
+            refused: sentence => { this.#sayRefusal(sentence); },
+            move: (name, step) => this.#moveFilterField(name, step),
+            toGrid: () => {
+                this.#takeKeyboard();
+                this.#answered += 1;
+                this.#invalidate();
+            },
+            menu: name => { if (!this.#hideColumnMenu) this.#toggleColumnMenu(name); },
+            waited: () => { this.#lookSettled(); },
+            focused: () => { this.#onNameBoxFocused(); },
+        });
         this.#searchBox = new SearchBox(doc, reports.clock, {
             ask: text => { this.search(text); },
             toGrid: () => {
@@ -3437,6 +3462,7 @@ export class GridView<Row> {
         this.#loadingSlot.hide();
         this.#bar.dispose();
         this.#searchBox.dispose();
+        this.#filterRow.dispose();
         // Every Template cell's content is taken away with the grid (ADR-0020).
         for (const byColumn of this.#templates.values()) {
             for (const mounted of byColumn.values()) this.#unmount(mounted);
@@ -3777,7 +3803,10 @@ export class GridView<Row> {
         // The band comes off the scroll budget, and the refusal names the band (ADR-0032): a Viewport that
         // cannot hold it and one row shows headers and no data, which reads as an empty result.
         // A hidden header takes no band (ADR-0050, item 1).
-        const bandPx = hideHeader === true ? 0 : bandHeightPxOf(headerLayout, metrics);
+        const { showFilterRow }: { readonly showFilterRow?: unknown } = options;
+        if (showFilterRow !== undefined && typeof showFilterRow !== 'boolean') throw new TypeError('showFilterRow is true or false.');
+        const filterPx = showFilterRow === true && hideHeader !== true ? metrics.headerHeightPx : 0;
+        const bandPx = filterPx + (hideHeader === true ? 0 : bandHeightPxOf(headerLayout, metrics));
         const formulaBar = formulaBarDeclarations(options);
         // The Formula Bar takes its band of the declared height as well, and the rows what both leave (ADR-0051).
         // So does the Group Panel, the header row's height (ADR-0862).
@@ -3794,6 +3823,9 @@ export class GridView<Row> {
         if (barPx > 0 && height !== 'stretch' && height <= barPx + bandPx + metrics.rowHeightPx) {
             throw new RangeError(`viewportHeight (${height}px) must exceed the ${barPx}px of ${bars.filter(([, px]) => px > 0).map(([name]) => name).join(' and ')}, the header band's `
                 + `${bandPx}px and one row of ${metrics.rowHeightPx}px: each takes its band of it (ADR-0051, ADR-0028).`);
+        }
+        if (filterPx > 0 && height !== 'stretch' && height <= bandPx + metrics.rowHeightPx) {
+            throw new RangeError(`viewportHeight (${height}px) must exceed the header band's ${bandPx}px, the Filter Row's ${filterPx}px of it, plus one row of ${metrics.rowHeightPx}px (ADR-0853).`);
         }
         if (headerLayout.tierCount > 0 && hideHeader !== true && height !== 'stretch' && height <= bandPx + metrics.rowHeightPx) {
             throw new RangeError(`viewportHeight (${height}px) must exceed the header band — ${headerRowsOf(headerLayout)} tiers × `
@@ -3824,7 +3856,7 @@ export class GridView<Row> {
             onPinnedCountChanged: options.onPinnedCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
-            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true,
+            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, showFilterRow: filterPx > 0,
             rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowNumber: options.rowNumber, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
             dataEdge: options.dataEdge, ...summary, referenceOutlines: referenceOutlineOptions(options),
             point: pointOptions(options), completeEditorText: checkedCompleteEditorText(options), pointedAt: checkedPointedAt(options.pointedAt),
@@ -4127,6 +4159,7 @@ export class GridView<Row> {
         this.#chrome = taken.chrome;
         this.#hideColumnMenu = taken.hideColumnMenu;
         this.#showSearchBox = taken.showSearchBox;
+        this.#showFilterRow = taken.showFilterRow;
         this.#headerDisplay = taken.headerDisplay;
         this.#onColumnHidden = taken.onColumnHidden;
         this.#onPinnedCountChanged = taken.onPinnedCountChanged;
@@ -4328,7 +4361,7 @@ export class GridView<Row> {
     // holds no row waits on the browser to grow the box, which nothing the grid does brings, so it is not owed.
     #lookSettled(): void {
         this.#showSettled(!this.#passOwed && this.#cancelSettle === undefined && this.#cancelAnnounce === undefined
-            && this.#cancelBoxTold === undefined && !this.#searchBox.waiting
+            && this.#cancelBoxTold === undefined && !this.#searchBox.waiting && !this.#filterRow.waiting && this.#filterFieldOwed === undefined
             && this.#repaint === undefined && this.#cancelMessage === undefined
             && (this.#followArmed === undefined || this.#visible === undefined)
             && this.#cancelFollow === undefined
@@ -4364,6 +4397,12 @@ export class GridView<Row> {
 
     // The header band: the header row and a tier per level of Header Groups above it (ADR-0032).
     get #bandHeightPx(): number {
+        return this.#headerPx + (this.#showFilterRow ? this.#metrics.headerHeightPx : 0);
+    }
+
+    // The header's own part of the band, which its presses are read in and its cells laid out in: the Filter Row stands under
+    // it, an element of its own (ADR-0853).
+    get #headerPx(): number {
         return this.#hideHeader ? 0 : bandHeightPxOf(this.#headerLayout, this.#metrics);
     }
 
@@ -4391,7 +4430,7 @@ export class GridView<Row> {
 
     // The rows the header stands for in the accessibility tree, ahead of the data rows (ADR-0033).
     get #headerRowCount(): number {
-        return this.#hideHeader ? 0 : headerRowsOf(this.#headerLayout);
+        return this.#hideHeader ? 0 : headerRowsOf(this.#headerLayout) + (this.#showFilterRow ? 1 : 0);
     }
 
     #resolve(): void {
@@ -4995,7 +5034,7 @@ export class GridView<Row> {
         // Ctrl+F and Ctrl+H on the grid, or anywhere in a popover of its own, its fields included: the find panel
         // takes the popover's place, and the browser's own find, which sees only the painted rows, stays shut. Taken
         // on every grid, and refused where nothing can search (ADR-0055, ADR-0332 §2).
-        if (onGrid || inPopover || event.target === this.#searchBox.field) {
+        if (onGrid || inPopover || event.target === this.#searchBox.field || this.#filterRow.owns(event.target)) {
             const { kind } = resolveKey(press);
             if (kind === 'find' || kind === 'replace') {
                 this.#taken(event);
@@ -5570,7 +5609,8 @@ export class GridView<Row> {
         const at = this.#columns.findIndex(({ column }) => column.name === place.column);
         if (at < 0) return undefined;
         const leftPx = this.#cellLeftPx(at);
-        const bottomPx = this.#bandHeightPx;
+        // The Filter Row stands under the headers, and is no part of one (ADR-0853).
+        const bottomPx = this.#headerPx;
         return { leftPx, rightPx: leftPx + geometry.widthPxOf(at), topPx: bottomPx - (layout.tierCount > 0 ? layout.leafTierSpanOf(at) * tierPx : bottomPx), bottomPx };
     }
 
@@ -9253,7 +9293,7 @@ export class GridView<Row> {
             if (column === undefined) return;
             const layout = this.#headerLayout;
             const tierPx = this.#metrics.headerHeightPx;
-            if (layout.tierCount > 0 && event.offsetY < this.#bandHeightPx - (layout.leafTierSpanOf(column) * tierPx)) {
+            if (layout.tierCount > 0 && event.offsetY < this.#headerPx - (layout.leafTierSpanOf(column) * tierPx)) {
                 const tier = layout.tierCount - Math.floor(event.offsetY / tierPx);
                 const group = layout.groups.find(candidate => column >= candidate.firstColumn && column < candidate.firstColumn + candidate.memberCount
                     && tier >= candidate.bottomTier && tier <= candidate.topTier);
@@ -9595,7 +9635,7 @@ export class GridView<Row> {
     // the keyboard while the user types in them: a hand-back leaves it there (ADR-0021, widened 2026-09-28).
     #onOwnField(): boolean {
         const active = this.#root.ownerDocument.activeElement;
-        return active !== null && (active === this.#bar.text || active === this.#bar.nameBox || active === this.#searchBox.field);
+        return active !== null && (active === this.#bar.text || active === this.#bar.nameBox || active === this.#searchBox.field || this.#filterRow.owns(active));
     }
 
     // A press or a key into the bar's text opens an edit on the Focus there, in Caret, its caret where the press
@@ -9806,6 +9846,70 @@ export class GridView<Row> {
     // The columns a Search of the grid's own names: those shown that the source may be asked about.
     get #searchedColumns(): readonly string[] {
         return searchedColumnsOf(this.#columns);
+    }
+
+    // The Filter Row's fields stand over the columns the header paints, and show each column's condition in force (ADR-0853).
+    #paintFilterRow(): void {
+        const row = this.#filterRow;
+        if (!this.#showFilterRow) {
+            if (row.element.contains(this.#root.ownerDocument.activeElement)) this.#takeKeyboard();
+            if (row.element.isConnected) row.dispose();
+            this.#filterFieldOwed = undefined;
+            return;
+        }
+        if (this.#header.nextSibling !== row.element) this.#header.after(row.element);
+        const { geometry } = this.#styles;
+        const stands = geometry.count === this.#columns.length;
+        const field = (c: number): FilterRowField => {
+            const { column, header } = itemAt(this.#columns, c);
+            const pinned = c < geometry.pinnedCount;
+            return {
+                name: column.name, index: c, pinned, style: pinned ? this.#styles.pinnedCell(c) : this.#styles.cell(c),
+                awayStyle: `position: absolute; left: ${geometry.offsetPxOf(c)}px; width: ${geometry.widthPxOf(c)}px`,
+                column: column.queryable === false ? undefined : { type: column.type, dateType: column.dateType, culture: this.#culture, temporal: this.#temporal },
+                spec: this.#filterOf(column.name),
+                label: filledWords(this.#labelOf(gridLabelIds.filterRowField), { label: header }),
+                textOf: value => textFor(column, value),
+            };
+        };
+        const scrollable = this.#scrollable;
+        const painted = Array.from({ length: geometry.pinnedCount }, (_, c) => c)
+            .concat(scrollable === undefined ? [] : Array.from({ length: scrollable.count }, (_, i) => scrollable.start + i));
+        row.paint({
+            topPx: this.#headerPx, heightPx: this.#metrics.headerHeightPx, rowIndex: headerRowsOf(this.#headerLayout) + 1,
+            lead: this.#rowHeadingStyle, gap: scrollable !== undefined && this.#styles.hasGap(scrollable.start) ? this.#styles.gap(scrollable.start) : undefined,
+            fields: stands ? painted.map(field) : [],
+            fieldOf: name => {
+                const c = stands ? this.#columnNamed(name) : undefined;
+                return c === undefined ? undefined : field(c);
+            },
+            words: id => this.#labelOf(id),
+        });
+        if (this.#filterFieldOwed !== undefined && row.focus(this.#filterFieldOwed)) {
+            this.#filterFieldOwed = undefined;
+            // The field left may stand for a column scrolled away, kept only while it held the keyboard.
+            this.#invalidate();
+        }
+    }
+
+    // Tab from one column's field to the next that has one, revealed first; past the last the keyboard is the grid's, and
+    // before the first the browser's own Shift+Tab goes on.
+    #moveFilterField(name: string, step: 1 | -1): boolean {
+        const from = this.#columnNamed(name);
+        if (from === undefined) return false;
+        let to = from + step;
+        while (to >= 0 && to < this.#columns.length && itemAt(this.#columns, to).column.queryable === false) to += step;
+        if (to < 0) return false;
+        this.#answered += 1;
+        if (to >= this.#columns.length) {
+            this.#takeKeyboard();
+        } else {
+            this.#revealOwed = undefined;
+            this.#revealHeaderOwed = { first: to, last: to };
+            this.#filterFieldOwed = itemAt(this.#columns, to).column.name;
+        }
+        this.#invalidate();
+        return true;
     }
 
     // The Search Box shows the words in force, whoever set them: the box, the handle, or a view brought back.
@@ -11225,8 +11329,8 @@ export class GridView<Row> {
         // Under Header Groups it stands on the column's own leaf, anchored to the band's bottom, never on a group's
         // label above it (ADR-0032).
         const layout = this.#headerLayout;
-        const leafPx = layout.tierCount === 0 ? this.#bandHeightPx : layout.leafTierSpanOf(column) * this.#metrics.headerHeightPx;
-        const topPx = this.#scrollTopPx + this.#bandHeightPx - (leafPx / 2) - (grabPx / 2);
+        const leafPx = layout.tierCount === 0 ? this.#headerPx : layout.leafTierSpanOf(column) * this.#metrics.headerHeightPx;
+        const topPx = this.#scrollTopPx + this.#headerPx - (leafPx / 2) - (grabPx / 2);
         writeStyle(handle.element, `left: ${leftPx - (grabPx / 2)}px; top: ${topPx}px; width: ${grabPx}px; height: ${grabPx}px; `
             + `--ex-selection-handle-dot: ${touchParameters.selectionHandleDotPx}px`);
     }
@@ -13626,7 +13730,7 @@ export class GridView<Row> {
     #beginReorder(event: MouseEvent): void {
         const column = this.#columnUnderHeader(event);
         if (column === undefined) return;
-        const grabbed = grabbedAt(this.#headerLayout, column, event.offsetY, this.#bandHeightPx, this.#metrics.headerHeightPx);
+        const grabbed = grabbedAt(this.#headerLayout, column, event.offsetY, this.#headerPx, this.#metrics.headerHeightPx);
         if (grabbed === undefined) return;
         const leaf = grabbed === 'leaf';
         this.#beginColumnGesture({
@@ -13837,7 +13941,7 @@ export class GridView<Row> {
         const column = this.#columnUnderHeader(event);
         if (column === undefined) return undefined;
         const layout = this.#headerLayout;
-        if (layout.tierCount > 0 && event.offsetY < this.#bandHeightPx - (layout.leafTierSpanOf(column) * this.#metrics.headerHeightPx)) {
+        if (layout.tierCount > 0 && event.offsetY < this.#headerPx - (layout.leafTierSpanOf(column) * this.#metrics.headerHeightPx)) {
             return undefined;
         }
         return column;
@@ -14790,6 +14894,7 @@ export class GridView<Row> {
         this.#findAllFollowCurrent();
         if (this.#popover?.kind === 'find') this.#popover.panel.offerFindAll(this.#canFindAll);
         this.#paintHeader();
+        this.#paintFilterRow();
         this.#paintViewport();
         this.#paintStatus();
         this.#paintMessage();
@@ -15325,7 +15430,7 @@ export class GridView<Row> {
         // The stylesheet lays a compact header out from this mark, and a standard one wears none (ADR-0500).
         this.#write(header, 'header', 'data-ex-header-display', compact ? 'compact' : undefined);
         this.#write(header, 'header', 'aria-rowindex', tiered ? undefined : '1');
-        this.#write(header, 'header', 'style', tiered ? `height: ${this.#bandHeightPx}px; line-height: ${tierPx}px` : undefined);
+        this.#write(header, 'header', 'style', tiered ? `height: ${this.#headerPx}px; line-height: ${tierPx}px` : undefined);
         const cells: HTMLElement[] = [];
         const headerCells: HeaderCell[] = [];
         // While tiers stand, a leaf is anchored to the band's bottom edge, as tall as the tiers no
@@ -15561,7 +15666,7 @@ export class GridView<Row> {
             if (this.#corner.className !== className) this.#corner.className = className;
         }
         const heightPx = this.#metrics.headerHeightPx;
-        const topPx = this.#bandHeightPx - heightPx;
+        const topPx = this.#headerPx - heightPx;
         const matches = this.#headerMatchesNow();
         const painted = this.#paintedMarks;
         if (!rebuilt && painted !== undefined && painted.marks === marks && painted.matches === matches && painted.styles === this.#styles
@@ -15675,7 +15780,7 @@ export class GridView<Row> {
         // below stays the Viewport's, where nothing follows the rows.
         const room = keptBelow === 0 ? '' : `; padding-bottom: ${keptBelow * rowPx}px`;
         // A hidden header moves where the rows begin too (ADR-0050, item 1).
-        this.#write(viewport, 'viewport', 'style', (this.#headerLayout.tierCount === 0 && !this.#hideHeader
+        this.#write(viewport, 'viewport', 'style', (this.#headerLayout.tierCount === 0 && !this.#hideHeader && !this.#showFilterRow
             ? transform : `top: ${this.#bandHeightPx}px; ${transform}`) + room);
         this.#write(this.#rows, 'rows', 'style', keptAbove === 0 ? undefined : `margin-top: ${keptAbove * rowPx}px`);
         this.#placeBands(topRows, bottomRows);
@@ -15868,6 +15973,13 @@ export class GridView<Row> {
         this.#painted = next;
         this.#armHighlightTimer(earliestHighlight);
         this.#placeholders = nextPlaceholders;
+        // A header that gained or lost a row moves every row's place in the tree, the rows painted before it did among them.
+        const headerRows = this.#headerRowCount;
+        if (this.#rowsPaintedUnder !== undefined && this.#rowsPaintedUnder !== headerRows) {
+            for (const { element, index } of next.values()) setAttribute(element, 'aria-rowindex', String(headerRows + index + 1));
+            for (const [index, element] of nextPlaceholders) setAttribute(element, 'aria-rowindex', String(headerRows + index + 1));
+        }
+        this.#rowsPaintedUnder = headerRows;
         this.#headingStates = nextStates;
         if (this.#cellPaint.cellAppearance !== undefined) this.#appearances.end();
         this.#paintAppearanceStyle();
@@ -15937,7 +16049,7 @@ export class GridView<Row> {
         arrange(viewport, viewportChildren);
         // What the grid element owns, in the order the rows are read: the header, then each box that stands (ADR-0610).
         // Only elements in the DOM are named, so the reference never points at a missing id (ADR-0033).
-        const owned = [this.#header, this.#bandTop.rows, ...heldBands.map(held => held.band.rows), this.#rows, this.#bandBottom.rows].filter(box => box.isConnected && this.#spacer.contains(box));
+        const owned = [this.#header, this.#filterRow.element, this.#bandTop.rows, ...heldBands.map(held => held.band.rows), this.#rows, this.#bandBottom.rows].filter(box => box.isConnected && this.#spacer.contains(box));
         this.#write(this.#table, 'table', 'aria-owns', owned.map(box => box.id).join(' '));
         if (fieldHeld && field.length > 0 && doc.activeElement !== this.#keyField) this.#keyField.focus({ preventScroll: true });
         if (editorHeld !== undefined && doc.activeElement !== editorHeld) editorHeld.focus({ preventScroll: true });

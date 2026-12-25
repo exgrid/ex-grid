@@ -5,9 +5,9 @@
 
 <h1>Search</h1>
 
-<p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852).</p>
+<p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852), and one under each header holds its column's condition (ADR-0853).</p>
 
-<ExGrid TRow="SearchedTrade" Source="_source" Columns="Columns" ShowSearchBox="true"
+<ExGrid TRow="SearchedTrade" Source="_source" Columns="Columns" ShowSearchBox="true" ShowFilterRow="true"
         RowHeight="28" ViewportHeight="360" ViewportWidth="560" />
 
 @code {

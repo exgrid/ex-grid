@@ -53,7 +53,8 @@ export function searchesEqual(a: GridSearch | null | undefined, b: GridSearch | 
     return named.size === other.size && [...other].every(name => named.has(name));
 }
 
-function specsEqual(x: FilterSpec, y: FilterSpec): boolean {
+/** Whether two columns' conditions are the same: their clauses in order, and how they combine. */
+export function specsEqual(x: FilterSpec, y: FilterSpec): boolean {
     // A spec the engine refuses is never the one in force, so it is a change, and the engine says why.
     if (isBlank(x.clauses) || isBlank(y.clauses)) return false;
     const other = y.clauses;

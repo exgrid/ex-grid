@@ -66,6 +66,46 @@
                      Files="@(["Examples/Data/Trade.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="A filter under each header">
+        <p>
+            <code>ShowFilterRow</code> (<code>showFilterRow</code> in React) puts a field under each header, so a column is
+            filtered without opening its menu. The field and the menu show one condition: what is typed in either is seen in
+            the other.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-reference-table">
+            <thead><tr><th>Typed</th><th>Keeps the rows where the column</th></tr></thead>
+            <tbody>
+                <tr><td><code>rat</code></td><td>contains it, on a text column; is that value, on a number or a date</td></tr>
+                <tr><td><code>=Rates</code> <code>&lt;&gt;Rates</code></td><td>is, or is not, exactly that</td></tr>
+                <tr><td><code>UST*</code> <code>*10Y</code> <code>&lt;&gt;*UST*</code></td><td>begins with, ends with, does not contain</td></tr>
+                <tr><td><code>&gt;1000</code> <code>&gt;=1000</code> <code>&lt;1000</code> <code>&lt;=1000</code></td><td>is over, at least, under, at most, for numbers and dates</td></tr>
+                <tr><td><code>=</code> <code>&lt;&gt;</code></td><td>is blank, or is not</td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <ul>
+            <li>
+                <strong>A day is the whole day.</strong> On a column of dates and times, <code>2026-12-24</code> keeps
+                every moment of it, and <code>&gt;2026-12-24</code> begins with the next day.
+            </li>
+            <li>
+                <strong>What does not read is said.</strong> Numbers and dates are read in the grid's culture, as in the
+                menu. A text that is none of these is outlined, with the reason on hover and on <kbd>Enter</kbd>, and the
+                rows stay as they were.
+            </li>
+            <li>
+                <strong>A condition too long for a line</strong>, a list of values or two conditions, is shown and not
+                typed over. A press on it opens the column's menu, and <kbd>Delete</kbd> clears it.
+            </li>
+            <li>
+                <strong>Keys.</strong> <kbd>Tab</kbd> goes to the next column's field. <kbd>↓</kbd> goes to the rows,
+                and <kbd>Esc</kbd> takes back what is not yet applied, then leaves. <kbd>Tab</kbd> into the grid does not
+                stop at the fields; <kbd>Alt</kbd>+<kbd>↓</kbd> on a cell opens the same condition in the menu.
+            </li>
+        </ul>
+        <DocsExample Title="A filter under each header" Builtin="typeof(FilterRow)" Mud="typeof(FilterRowMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Search every column">
         <p>
             <code>ShowSearchBox</code> (<code>showSearchBox</code> in React) puts one field above the header. What is

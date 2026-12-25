@@ -60,6 +60,13 @@ describe('a Header Button', () => {
         expect(view.readView().selection.isEmpty).toBe(true);
     });
 
+    it('ADR-0853: tells the header\'s own box over a Filter Row, which stands under it', async () => {
+        const { root, heard } = gridOf({ showFilterRow: true });
+        await painted();
+        click(button(root, 'Desk menu'));
+        expect(heard).toEqual([{ place: { column: 'Desk' }, box: { leftPx: 0, rightPx: 160, topPx: 0, bottomPx: 28 } }]);
+    });
+
     it('ADR-0911: stands on a Header Group by its id, whose name stays its label, and its box is the rectangle\'s', async () => {
         const { root, heard } = gridOf({ headerGroups: figures });
         await painted();

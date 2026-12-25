@@ -507,6 +507,11 @@ _Avoid_: quick filter, global filter, Find (that hides nothing)
 The band above the header with one field, whose text is the Filter's Search.
 _Avoid_: search bar, toolbar
 
+**Filter Row**:
+The row of fields under the header, one for each column that can be filtered, each holding that column's condition as a line of text
+([ADR-0853](./docs/adr/0853-the-filter-row-holds-each-columns-condition-as-a-line-of-text.md)).
+_Avoid_: floating filter, header filter, quick filter
+
 **Opaque Filter**:
 A condition only the Consumer understands. The grid renders no UI for it and passes it straight
 through.

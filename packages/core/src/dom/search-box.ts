@@ -43,7 +43,7 @@ export interface SearchBoxPaint {
 }
 
 /** How long typing rests before the rows are asked, in milliseconds. */
-const restMs = 250;
+export const restMs = 250;
 
 /** The band's elements and the listeners on them. */
 export class SearchBox {

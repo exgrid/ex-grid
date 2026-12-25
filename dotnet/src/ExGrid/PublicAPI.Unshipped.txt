@@ -238,6 +238,7 @@ const ExGrid.Chrome.ColumnEditorLabelIds.NotAChoice = "column-editor-not-a-choic
 const ExGrid.Chrome.ColumnEditorLabelIds.PreviousMonth = "column-editor-previous-month" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.ShownPlaceholder = "{shown}" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.TextPlaceholder = "{text}" -> string!
+const ExGrid.Chrome.GridLabelIds.FilterRowField = "filter-row-field" -> string!
 const ExGrid.Chrome.GridLabelIds.SearchBox = "search-box" -> string!
 const ExGrid.Chrome.GridLabelIds.SearchBoxClear = "search-box-clear" -> string!
 ExGrid.Cells.GridEditIntent<TRow>.IsRead.get -> bool
@@ -247,6 +248,8 @@ ExGrid.Cells.GridEditIntent<TRow>.Read.init -> void
 ExGrid.Chrome.ColumnEditorLabelIds
 ExGrid.ColumnEditor<TRow>
 ExGrid.Components.ExGrid<TRow>.SearchAsync(string! text) -> System.Threading.Tasks.Task!
+ExGrid.Components.ExGrid<TRow>.ShowFilterRow.get -> bool
+ExGrid.Components.ExGrid<TRow>.ShowFilterRow.set -> void
 ExGrid.Components.ExGrid<TRow>.ShowSearchBox.get -> bool
 ExGrid.Components.ExGrid<TRow>.ShowSearchBox.set -> void
 ExGrid.GridColumn<TRow>.Editor.get -> ExGrid.ColumnEditor<TRow>?
