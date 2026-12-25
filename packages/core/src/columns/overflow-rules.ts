@@ -42,14 +42,18 @@ export function hashesWhenOverflowing(type: ColumnType): boolean {
  * least one. The cell paints the run in a box that may break between any two `#`, one line tall, so
  * what it shows is exactly the `#` that fit in the face it is painted in (ADR-0016's note of 2026-10-02).
  * The text is already formatted: formats and culture are not this rule's business.
+ *
+ * `besidePx` is the room the cell keeps beside its text, an icon's or a button's. It is added to the text's
+ * estimate, as an Auto width adds it, and never taken off the width: a sum of fractions less one of them
+ * is not always the other, and the value a column grew for would be hashed.
  */
 export function decideOverflow(
-    type: ColumnType, formattedText: string, resolvedWidthPx: number, metrics: CellTextMetrics,
+    type: ColumnType, formattedText: string, resolvedWidthPx: number, metrics: CellTextMetrics, besidePx = 0,
 ): OverflowDecision {
     if (!Number.isFinite(resolvedWidthPx) || resolvedWidthPx < 0) {
         throw new RangeError(`A resolved width is a finite, non-negative number of pixels. (resolvedWidthPx: ${resolvedWidthPx})`);
     }
-    if (!hashesWhenOverflowing(type) || metrics.estimatePx(formattedText) <= resolvedWidthPx) {
+    if (!hashesWhenOverflowing(type) || metrics.estimatePx(formattedText) + besidePx <= resolvedWidthPx) {
         return Object.freeze({ isHashed: false, displayText: formattedText });
     }
     const hashCount = Math.max(1, Math.ceil(metrics.contentWidthPx(resolvedWidthPx) / (metrics.digitWidthPx / 2)));

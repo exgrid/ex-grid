@@ -591,3 +591,16 @@ does not fit is `####`, judged by its own cell's width, or by all the cells it i
 
 Where a cell's appearance names a `font`, its `####`, its lines, how far its text runs on and its share of an Auto width or of Size to fit are decided by that font's widths, measured as ADR-0630 measures a grid's. **A bold cell is now counted as bold** in an Auto width and in Size to fit, in any grid: both
 took the regular weight before, which is narrower, so a column sized to bold figures could be too narrow for them.
+
+## What stands beside a text is added to it, and never makes the cell wider *(2026-12-25)*
+
+A cell may keep room beside its text: a toggle's (ADR-0710), a Cell Button's (ADR-0734), a Cell Icon's (ADR-0771) and an indent's (ADR-0873). An Auto width adds that room to the text's estimate. Whether a number fits was asked the other way round, the estimate
+against the column less the room, and a cell carried the room as padding whatever its column's width was. Three things were wrong, all found on 2026-12-25 in a browser:
+
+- **The widest number of an Auto column could be `####`.** Where a font's widths are fractions of a pixel, as MudBlazor's Roboto's are, a sum less one of its terms can come out a hair under the other: about one number in twelve, tried over seven digit widths, beside a room of 20 px.
+- **A number whose room is wider than its column stopped the grid.** An indent of 12 on a number in a Sheet's column of 113 px left less than nothing, which this rule refuses as no width at all, and the grid painted nothing more: the figures on screen stayed as they were
+  while the Sheet went on.
+- **A cell grew to hold its padding, and pushed the rest of its row aside.** A text indented by 24 in a Sheet's column of 220 px put every figure right of it 247 px off, under other columns' headers.
+
+So the estimate and the room beside it are one sum, against the width the column declares, for an Auto width and for whether a number fits alike. And a cell is as wide as its column whatever stands beside its text: an indent gives way first
+([ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md), section 1), then the padding is cut to the width.

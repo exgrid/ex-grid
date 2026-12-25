@@ -153,7 +153,7 @@ import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SelectionSummary, type SummaryAnswerer } from './selection-summary';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { barElements, iconElement, markElement } from './cell-drawing';
-import { CellPaint, type CellLayout, type CellPaintOptions, type GridCellButton, type GridVerticalAlign } from './cell-paint';
+import { CellPaint, indentWithin, type CellLayout, type CellPaintOptions, type GridCellButton, type GridVerticalAlign } from './cell-paint';
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace } from './header-button';
 import { EmptyMessage } from './empty-message';
@@ -1373,12 +1373,23 @@ interface CellFit {
     readonly toggles: boolean;
     readonly button: GridCellButton | undefined;
     readonly layout: CellLayout;
+    /** The indent it is painted at. */
     readonly indentPx: number;
     /** The widths of the font its text is painted in (ADR-0875). */
     readonly widths: TextWidths;
+    /** The width its column declares, or its Merged Cell's columns do. */
+    readonly columnPx: number;
+    /** What stands beside its text there. */
+    readonly besidePx: number;
+    /** The one less the other. */
     readonly widthPx: number;
     readonly decision: OverflowDecision;
 }
+
+// What stands beside a cell's text, summed once for its Auto width and for whether it fits: a toggle's place (ADR-0710), the
+// band of a Cell Button (ADR-0734 section 2), a Cell Icon's room (ADR-0771 section 3) and the indent (ADR-0873).
+const besideTextPx = ({ togglePx, buttonPx, iconPx, indentPx }: { readonly togglePx: number; readonly buttonPx: number; readonly iconPx: number; readonly indentPx: number }): number =>
+    togglePx + buttonPx + iconPx + indentPx;
 
 // The pieces of a row no text runs over cells in (ADR-0874).
 const noOverhangs: ReadonlyMap<number, OverhangPiece> = new Map();
@@ -5237,8 +5248,10 @@ export class GridView<Row> {
     // ADR-0771, ADR-0873).
     #besideTextPx(row: Row, resolved: ResolvedColumn<Row>): number {
         const { column } = resolved;
-        return this.#toggleRoomPx(column.name, row) + this.#cellButtonRoomPx(row, resolved) + this.#cellIconRoomPx(row, column)
-            + this.#cellPaint.indentPxOf(row, column, this.#cellPaint.layoutOf(row, column));
+        return besideTextPx({
+            togglePx: this.#toggleRoomPx(column.name, row), buttonPx: this.#cellButtonRoomPx(row, resolved), iconPx: this.#cellIconRoomPx(row, column),
+            indentPx: this.#cellPaint.indentPxOf(row, column, this.#cellPaint.layoutOf(row, column)),
+        });
     }
 
     // What the header of the column at `index` needs now (ADR-0016): its label and what stands beside it under the
@@ -7139,8 +7152,8 @@ export class GridView<Row> {
             const { column: of } = itemAt(this.#columns, piece.of);
             return piece.isCut ? textFor(of, of.value(row)) : undefined;
         }
-        const { text, painted, decision, widths, widthPx } = this.#fitOf(row, target.column, [...this.#painted.values()].find(({ index }) => index === target.row)?.appearance, merged);
-        return text !== '' && (decision.isHashed || widths.metrics.estimatePx(painted) > widthPx) ? text : undefined;
+        const { text, painted, decision, widths, columnPx, besidePx } = this.#fitOf(row, target.column, [...this.#painted.values()].find(({ index }) => index === target.row)?.appearance, merged);
+        return text !== '' && (decision.isHashed || widths.metrics.estimatePx(painted) + besidePx > columnPx) ? text : undefined;
     }
 
     #onRest(x: number, y: number): void {
@@ -18034,7 +18047,7 @@ export class GridView<Row> {
         // It is in the grid's font whatever its cell's is: what an IME composes in it is the editor's at once.
         const row = over === undefined ? undefined : this.#rowAt(over.row)?.row;
         const style = over === undefined || row === undefined || span === undefined ? box.style : box.style
-            + this.#textPlaceStyle(row, itemAt(this.#columns, over.column).column, this.#placement.throughPx(span.topRow, bottomRow(span)), this.#metrics.rowHeightPx);
+            + this.#textPlaceStyle(row, itemAt(this.#columns, over.column).column, this.#placement.throughPx(span.topRow, bottomRow(span)), this.#metrics.rowHeightPx, this.#fieldWidthPx(over));
         this.#write(this.#keyField, 'keyField', 'style', this.#edit === undefined ? `${style}; scroll-margin: ${this.#scrollClearance(over, box.pinned)}` : style);
         this.#write(this.#keyField, 'keyField', 'readonly', this.#keyFieldTakesText() ? undefined : '');
         return this.#keyFieldLayer;
@@ -18148,11 +18161,11 @@ export class GridView<Row> {
     // What the place of a cell's text adds to the box of a field laid over it (ADR-0873), so that its one line stands where
     // the cell's does: how far down it is in a row taller than the others, and its indent. A field's text is aligned to
     // the left whatever its cell's is, so an indent from the right moves nothing in it.
-    #textPlaceStyle(row: Row, column: GridColumn<Row>, heightPx: number, linePx: number): string {
+    #textPlaceStyle(row: Row, column: GridColumn<Row>, heightPx: number, linePx: number, widthPx: number): string {
         if (this.#cellPaint.cellLayout === undefined) return '';
         const layout = this.#cellPaint.layoutOf(row, column);
         const shiftPx = textShiftPx(this.#fieldVertical(layout, heightPx), heightPx, linePx);
-        const indentPx = this.#editorIndentPx(row, column, layout);
+        const indentPx = this.#editorIndentPx(row, column, layout, widthPx);
         return (shiftPx === 0 ? '' : `; padding-top: ${shiftPx}px; padding-bottom: ${heightPx - linePx - shiftPx}px`)
             + (indentPx === 0 ? '' : `; padding-left: ${this.#metrics.cellPaddingXPx + indentPx}px`);
     }
@@ -18164,7 +18177,7 @@ export class GridView<Row> {
         const { heightPx, style } = this.#editorHeight(edit, linePx, grows);
         const row = this.#rowAt(edit.cell.row)?.row ?? edit.openedOn;
         return (linePx > this.#metrics.rowHeightPx ? `; line-height: ${Math.min(linePx, heightPx)}px` : '')
-            + this.#textPlaceStyle(row, itemAt(this.#columns, edit.cell.column).column, heightPx, linePx) + style;
+            + this.#textPlaceStyle(row, itemAt(this.#columns, edit.cell.column).column, heightPx, linePx, this.#fieldWidthPx(edit.cell)) + style;
     }
 
     // The widths the editor's text is laid out by: those of the font it is shown in, its cell's own where that has one.
@@ -18205,24 +18218,30 @@ export class GridView<Row> {
         return heightPx > this.#visibleHeightPx - this.#bandHeightPx ? 'top' : layout.vertical;
     }
 
-    // The indent a field over a cell keeps at its left: its cell's, where the cell's text is aligned there.
-    #editorIndentPx(row: Row, column: GridColumn<Row>, layout: CellLayout): number {
+    // The width declared for the cell a field lies over, or for its Merged Cell (ADR-0877).
+    #fieldWidthPx(at: CellPosition): number {
+        const span = this.#state.mergedCells?.at(at);
+        return span === undefined ? itemAt(this.#columns, at.column).spec.resolveWidthPx(itemAt(this.#autoWidths, at.column)) : declaredWidthPxOf(span, this.#styles.geometry);
+    }
+
+    // The indent a field over a cell `widthPx` wide keeps at its left: its cell's, where the cell's text is aligned there.
+    #editorIndentPx(row: Row, column: GridColumn<Row>, layout: CellLayout, widthPx: number): number {
         const { cellType } = this.#cellPaint;
         const align = this.#cellPaint.alignOf(row, column);
         const numeric = hashesWhenOverflowing(cellType === undefined ? column.type : cellType(row, column));
-        return align === 'left' || (align === 'auto' && !numeric) ? this.#cellPaint.indentPxOf(row, column, layout) : 0;
+        if (align !== 'left' && (align !== 'auto' || numeric)) return 0;
+        return indentWithin(this.#cellPaint.indentPxOf(row, column, layout), this.#metrics.cellMetrics.contentWidthPx(widthPx), this.#metrics.cellMetrics.fullWidthPx);
     }
 
     // What an editor of lines adds to its cell's box (ADR-0879): its lines a pitch apart from where the cell's first stands,
     // and room for all of them; past the room there is, it scrolls.
     #editorLinesStyle(edit: OpenEdit<Row>, grows: boolean): string {
         const { lines, lineMetrics } = this.#editorWidths(edit);
-        const { column, spec } = itemAt(this.#columns, edit.cell.column);
-        const span = this.#state.mergedCells?.at(edit.cell);
-        const widthPx = span === undefined ? spec.resolveWidthPx(itemAt(this.#autoWidths, edit.cell.column)) : declaredWidthPxOf(span, this.#styles.geometry);
+        const { column } = itemAt(this.#columns, edit.cell.column);
+        const widthPx = this.#fieldWidthPx(edit.cell);
         const row = this.#rowAt(edit.cell.row)?.row ?? edit.openedOn;
         const layout = this.#cellPaint.layoutOf(row, column);
-        const indentPx = this.#editorIndentPx(row, column, layout);
+        const indentPx = this.#editorIndentPx(row, column, layout, widthPx);
         const count = lineCount(this.#editorText(edit), lineMetrics.contentWidthPx(widthPx) - indentPx - edgePx, lineMetrics, Number.POSITIVE_INFINITY);
         const neededPx = lines.heightPxFor(count);
         const { heightPx, style } = this.#editorHeight(edit, neededPx, grows);
@@ -18744,22 +18763,29 @@ export class GridView<Row> {
         const { measure } = widths;
         // The declared width, not the one put on Device Pixels: an Auto column is exactly as wide as its
         // widest estimate, and rounding it must not hash the value it grew for (ADR-0090).
-        // Less the place a toggle keeps in its column's cells (ADR-0710).
+        const columnPx = merged === undefined ? this.#styles.geometry.declaredWidthPxOf(c) : merged.declaredWidthPx;
         const toggles = this.#rowToggle?.column === column.name;
-        // Less the band a Cell Button stands in (ADR-0734 section 2), and the room a Cell Icon takes (ADR-0771 section 3).
-        const drawing = appearance?.drawingOf(c);
         const button = this.#cellButtonOf(row, itemAt(this.#columns, c));
-        // Less its indent (ADR-0873).
         const layout = cellPaint.layoutOf(row, column);
-        const indentPx = cellPaint.indentPxOf(row, column, layout);
-        const widthPx = (merged === undefined ? this.#styles.geometry.declaredWidthPxOf(c) : merged.declaredWidthPx) - (toggles ? this.#toggleRoomPx(column.name, row) : 0)
-            - (button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx) - (drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx) - indentPx;
+        const beside = {
+            togglePx: toggles ? this.#toggleRoomPx(column.name, row) : 0, buttonPx: button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx,
+            iconPx: appearance?.drawingOf(c)?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx, indentPx: 0,
+        };
+        // A number is judged with its whole indent, and a text's gives way to its column (ADR-0873's note of 2026-12-25).
+        const declaredIndentPx = cellPaint.indentPxOf(row, column, layout);
+        const indentPx = numeric || declaredIndentPx === 0 ? declaredIndentPx
+            : indentWithin(declaredIndentPx, this.#metrics.cellMetrics.contentWidthPx(columnPx - besideTextPx(beside)), this.#metrics.cellMetrics.fullWidthPx);
+        // The same sum an Auto width adds to its estimate (#besideTextPx), so the value it grew for fits it whatever fractions
+        // its glyphs are charged.
+        const besidePx = besideTextPx({ ...beside, indentPx });
+        const widthPx = columnPx - besidePx;
         const given = cellPaint.paintedText?.(row, column, measure.contentWidthPx(widthPx), measure) ?? text;
         const filled = typeof given === 'string' ? undefined : given;
         const painted = typeof given === 'string' ? given : given.before + given.after;
-        return { value, text, painted, filled, numeric, toggles, button, layout, indentPx, widths, widthPx,
-            // A text is never hashed, and its font is not read to say so.
-            decision: numeric ? decideOverflow(type, painted, widthPx, widths.metrics) : { isHashed: false, displayText: painted } };
+        // A text is never hashed, and its font is not read to say so.
+        const decision = numeric ? decideOverflow(type, painted, columnPx, widths.metrics, besidePx) : { isHashed: false, displayText: painted };
+        // `####` says nothing of where its number would stand, so it has the indent's room too.
+        return { value, text, painted, filled, numeric, toggles, button, layout, indentPx: decision.isHashed ? 0 : indentPx, widths, columnPx, besidePx, widthPx, decision };
     }
 
     #cell(row: Row, index: number, c: number, pinned: boolean, marks: MatchMarks<Row> | undefined,
@@ -18884,7 +18910,23 @@ export class GridView<Row> {
             if (over !== undefined) cell.append(over);
             this.#draw(cell, over ?? cell, drawing, text, decision.displayText);
         }
+        this.#keepWidth(cell, c, {
+            leftPx: (toggles ? this.#toggleRoomPx(column.name, row) : 0) + (merged === undefined && drawing?.icon !== undefined ? this.#metrics.cellIconRoomPx : 0),
+            rightPx: button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx, indentPx: merged === undefined ? indentPx : 0,
+        });
         return { element: cell, mark };
+    }
+
+    // A box grows to hold its own padding, and one in a row pushes every cell after it out from under its header. So a cell
+    // narrower than what stands beside its text has its padding cut to its width (ADR-0016's note of 2026-12-25).
+    #keepWidth(cell: HTMLElement, c: number, { leftPx, rightPx, indentPx }: { readonly leftPx: number; readonly rightPx: number; readonly indentPx: number }): void {
+        if (leftPx + rightPx + indentPx === 0) return;
+        const widthPx = this.#styles.geometry.widthPxOf(c);
+        const { cellPaddingXPx } = this.#metrics;
+        if (leftPx + rightPx + indentPx + (2 * cellPaddingXPx) <= widthPx) return;
+        const keptPx = Math.min(rightPx + cellPaddingXPx, widthPx);
+        cell.style.paddingRight = `${String(keptPx)}px`;
+        cell.style.paddingLeft = `${String(widthPx - keptPx)}px`;
     }
 
     // A cell's bar and icon (ADR-0771): the bar beneath the text, the icon at its left, or where the text would stand when

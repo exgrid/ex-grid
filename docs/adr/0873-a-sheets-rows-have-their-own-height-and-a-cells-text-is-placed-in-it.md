@@ -36,6 +36,10 @@ hand on a cell that is neither sets Left with it, as Excel's button and dialog d
 **The toolbar's two buttons step each cell from its own indent**, as Excel's `InsertIndent` does: an outline indented 0, 1 and 2 becomes 1, 2 and 3, never one flat 1. In code it is `indentBy` in a `CellFormatChange`, from -250 to 250, which stops at 0 and at 250; it is never given together
 with `indent`. A step up sets Left as above.
 
+*(2026-12-25: **an indent wider than its column gives way to it.** Built without a limit, it widened the cell and pushed the rest of the row out from under its headers, and on a number it stopped the grid. A text keeps as much of its indent as leaves an em, where the ellipsis
+that says it is cut can stand, and its lines are broken in that room. A number is judged with its whole indent, and one that does not fit is `####` over the whole cell, with no indent, since `####` says nothing of where the number would stand. The recorded indent is as it was, and so is
+what an Auto width and Size to fit make room for.)*
+
 ### 2. A row's height is automatic, or set by hand
 
 - **Set by hand**: recorded in points, more than 0 and at most 409.5, Excel's unit and Excel's most. A drag of the Row Heading's edge, the Row height… form and `setRowHeight` record one. It is a step of the undo stack, as a column's

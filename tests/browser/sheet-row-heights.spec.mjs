@@ -103,6 +103,32 @@ for (const [chrome, host] of [['builtin', '@behaviour'], ['mud', '@blazor']]) {
     });
 }
 
+test('SH-216: an indent wider than its column gives way to it, so every cell of the row stands under its own header, the text cut and the number #### (ADR-0873, ADR-0016) @behaviour', async ({ page }) => {
+    await openSheet(page);
+    const grid = sheet(page);
+    await pressCell(grid, 'G3');
+    await page.keyboard.type('Late trades');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('1234');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('99');
+    await page.keyboard.press('Enter');
+    for (const [address, side] of [['G3', 'left'], ['H3', 'right']]) {
+        await pressCell(grid, address);
+        const frame = await openAlignment(page, grid);
+        await frame.getByRole('combobox', { name: 'Horizontal', exact: true }).selectOption(side);
+        await frame.getByRole('spinbutton', { name: 'Indent', exact: true }).fill('60');
+        await frame.getByRole('button', { name: 'OK', exact: true }).click();
+        await expect(frame).toHaveCount(0);
+    }
+    await expect(cell(grid, 'H3')).toHaveText(/^#+$/);
+    await settled(grid);
+    for (const column of ['G', 'H', 'I']) {
+        const [above, own] = [await boxOf(cell(grid, `${column}2`)), await boxOf(cell(grid, `${column}3`))];
+        expect([own.x, own.width].map(Math.round), `${column}3 under ${column}2`).toEqual([above.x, above.width].map(Math.round));
+    }
+});
+
 test('SH-216: under the Wrapper\'s Chrome, Format Cells\' Vertical, Indent and Wrap text place the text as they do under the built-in one (ADR-0873, ADR-0410) @blazor', async ({ page }) => {
     await openSheet(page, 'mud');
     const grid = sheet(page);
