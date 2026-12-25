@@ -258,10 +258,10 @@ function MantineCalculatedField({ context }: { readonly context: PivotCalculated
                 },
             }, field.label)))),
         createElement(Text<'div'>, { size, c: 'dimmed' }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         createElement('div', { className: 'mantine-ex-pivot-calculated-commands' }, ...view.commands.map(command => createElement(Button<'button'>, {
             key: command.id, type: 'button', size, variant: 'default', 'aria-disabled': !command.enabled, onClick: () => { context.press(command.id); }, ...claimsClick,
         }, command.label))),
-        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         panelActions(context, size));
 }
 

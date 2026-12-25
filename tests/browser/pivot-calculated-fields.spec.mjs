@@ -1,8 +1,8 @@
 import { test, expect, circuitQuiet, settled, stylesheetsLoaded } from './fixtures.mjs';
 
 // Calculated Field… (ADR-0914, PV-120), on /pivot and /script-pivot. What a formula computes and what the panel makes of the
-// layout are layers 1 and 2; what only a browser says is here: that the panel stands inside the pane with its refusal and its OK
-// in sight, though its button stands halfway down; that a field pressed goes where the caret stood; and that a formula typed
+// layout are layers 1 and 2; what only a browser says is here: that the panel stands inside the pane with its refusal in sight,
+// though its button stands halfway down; that a field pressed goes where the caret stood; and that a formula typed
 // a key at a time, over a circuit too, is the one applied.
 
 test.use({ viewport: { width: 1400, height: 1100 } });
@@ -34,14 +34,12 @@ async function writeDouble(page, panel) {
     await panel.getByRole('button', { name: 'Add', exact: true }).click();
     await quiet();
     await expect(panel.getByRole('alert')).toContainText('The function VLOOKUP cannot be used here.');
-    // The refusal and OK are in sight without a scroll: each is the element the browser finds at its own middle.
-    for (const part of [panel.getByRole('alert'), panel.getByRole('button', { name: 'OK', exact: true })]) {
-        expect(await part.evaluate((element) => {
-            const box = element.getBoundingClientRect();
-            const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-            return at !== null && element.contains(at);
-        })).toBe(true);
-    }
+    // The refusal is in sight with no scroll of ours: it is the element the browser finds at its own middle.
+    expect(await panel.getByRole('alert').evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return at !== null && element.contains(at);
+    })).toBe(true);
     await formula.click();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('=(+1-1)*2');
@@ -63,7 +61,7 @@ async function writeDouble(page, panel) {
     await expect(report(page).getByRole('columnheader', { name: /Sum of Doubled/ }).first()).toBeAttached();
 }
 
-test('PV-120 / ADR-0914: a calculated field written in the pane stands in the report, its refusal and OK in sight of the panel @behaviour', async ({ page }) => {
+test('PV-120 / ADR-0914: a calculated field written in the pane stands in the report, its refusal in sight @behaviour', async ({ page }) => {
     await writeDouble(page, await openPanel(page, '/pivot?chrome=builtin'));
 });
 

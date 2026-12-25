@@ -364,7 +364,8 @@ export function calculatedFieldPanel(document: Document, model: CalculatedFieldM
         if (now.refusal === undefined) refusal.remove();
         else {
             refusal.textContent = now.refusal;
-            done.before(refusal);
+            // Over the buttons, so it stands beside the one pressed whatever the pane's height.
+            commands.before(refusal);
         }
     };
     redraw();

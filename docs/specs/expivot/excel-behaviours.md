@@ -285,4 +285,11 @@ cell.
 87. **Top 10% and the average** over a Value Field: which figures they count, those of hidden Items and of empty cells above all.
 88. **Under Show Values As**, whether a rule judges the percentage shown or the figure beneath it.
 
+## Added by ADR-0914 (calculated fields)
+
+89. **`=IF(Quantity>0,Amount/Quantity,0)` at a cell with no record**: whether Excel shows nothing there, as ExPivot does, or the 0.
+90. **An empty field beside one with a sum**, `=Amount+Quantity` where no Quantity is there: whether it counts as 0.
+91. **A calculated field under Average, Max or Count**: that the figure is Sum's, which is why ExPivot offers Sum alone.
+92. **`=ROUND(Price,2)` of a double at 2.675**, and `=-2^2`: 2.68 and 4 in a worksheet, and whether a calculated field answers the same.
+
 ## Comments

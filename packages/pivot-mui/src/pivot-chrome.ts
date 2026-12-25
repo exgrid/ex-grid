@@ -299,10 +299,10 @@ function MuiCalculatedField({ context }: { readonly context: PivotCalculatedFiel
                 },
             }, field.label)))),
         createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary' }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
         createElement('div', { className: 'mui-ex-pivot-calculated-commands' }, ...view.commands.map(command => createElement(Button, {
             key: command.id, type: 'button', size, variant: 'outlined', 'aria-disabled': !command.enabled, onClick: () => { context.press(command.id); }, ...claimsClick,
         }, command.label))),
-        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
         panelActions(context, size));
 }
 

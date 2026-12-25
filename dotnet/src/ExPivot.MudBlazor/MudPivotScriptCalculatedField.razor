@@ -42,6 +42,10 @@
         </div>
     </div>
     <MudText Typo="Typo.caption" Class="mud-ex-pivot-note">@View.Note</MudText>
+    @if (View.Refusal is { } refusal)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Error" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
+    }
     <div class="mud-ex-pivot-calculated-commands">
         @foreach (var command in View.Commands)
         {
@@ -49,10 +53,6 @@
                        UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, command.Id).With("aria-disabled", command.Enabled ? null : "true")">@command.Label</MudButton>
         }
     </div>
-    @if (View.Refusal is { } refusal)
-    {
-        <MudText Typo="Typo.body2" Color="Color.Error" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
-    }
     <MudPivotScriptActions Ok="@View.OkLabel" Cancel="@View.CancelLabel" CanApply="true" />
 </div>
 
