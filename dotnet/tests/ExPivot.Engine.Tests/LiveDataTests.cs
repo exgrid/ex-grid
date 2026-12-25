@@ -30,7 +30,8 @@ public class LiveDataTests
         .Month("Month", of: "Date")
         .Boolean("Live", t => t.Live);
 
-    private const PivotParts All = PivotParts.Sum | PivotParts.Extremes | PivotParts.Product | PivotParts.Variance;
+    private const PivotParts All = PivotParts.Sum | PivotParts.Extremes | PivotParts.Product | PivotParts.Variance
+        | PivotParts.ItemTally | PivotParts.NumberTally;
 
     /// <summary>Questions that between them reach every part, every kind of Item on an axis — text
     /// in several spellings, exact and double numbers, dates, a date part, Booleans, #NUM! and
@@ -255,6 +256,7 @@ public class LiveDataTests
                     Assert.True(Bits(mine.MeanAt(leaf)) == Bits(theirs.MeanAt(other)), $"{field}: mean {mine.MeanAt(leaf):R} against {theirs.MeanAt(other):R}");
                     Assert.True(Bits(mine.M2At(leaf)) == Bits(theirs.M2At(other)), $"{field}: M2 {mine.M2At(leaf):R} against {theirs.M2At(other):R}");
                 }
+                Sources.SameTallies(mine, leaf, theirs, other, field);
             }
         }
     }

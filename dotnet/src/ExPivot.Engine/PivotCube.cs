@@ -185,7 +185,7 @@ internal sealed class PivotCube
         for (var v = 0; v < values.Length; v++)
         {
             var answered = answer.ValueColumns[v].Columns;
-            var columns = values[v] = new PartColumns(answer.ValueColumns[v].Parts, Math.Max(16, leafCount * 2));
+            var columns = values[v] = new PartColumns(answer.ValueColumns[v].Parts, Math.Max(16, leafCount * 2), answered.Figures);
             // A copy of memory: a piece of a few thousand cells is a moment's work.
             await slicer.ForAsync(leafCount, (from, to) => columns.CopyRange(answered, from, to), weight: 1).ConfigureAwait(false);
         }

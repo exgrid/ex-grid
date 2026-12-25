@@ -16,6 +16,7 @@
             <li><strong>Sum</strong>, <strong>Average</strong>, <strong>Max</strong>, <strong>Min</strong> and <strong>Product</strong> of the numbers.</li>
             <li><strong>Count</strong> counts every value that is not Blank, numbers or not (Excel's <code>COUNTA</code>); <strong>Count Numbers</strong> counts the numbers only (<code>COUNT</code>).</li>
             <li><strong>StdDev</strong> and <strong>Var</strong> are the sample statistics, of two or more numbers; <strong>StdDevp</strong> and <strong>Varp</strong> the population ones.</li>
+            <li><strong>Distinct Count</strong> and <strong>Median</strong> are <a href="expivot/values#distinct-count-and-median">below</a>.</li>
             <li>
                 A total is aggregated from its records, never from the totals below it: the Average of a
                 region is the average of its sales, not the average of its countries' averages.
@@ -54,6 +55,37 @@
             The English (UK) words for every reader, through <code>Label</code>: open a Value Field's menu for
             Value Field Settings… and its list.
         </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Distinct Count and Median">
+        <p>
+            <strong>Distinct Count</strong> counts each value once: how many customers bought, where Count says how many
+            orders there were. <strong>Median</strong> is the middle number, which a few very large sales do not move as
+            they move the average. Both are in Value Field Settings' list, for a source in the browser and one on a
+            server alike.
+        </p>
+        <ul>
+            <li>
+                A total is counted from its records too. A day with a sale in two regions is one day in the grand
+                total, so the total is less than the regions added up.
+            </li>
+            <li>
+                Values are the same where the report would show them as one Item: text whatever its case, numbers by
+                their value. <strong>Blank is not counted</strong>, as Count does not count it. Excel's own Distinct
+                Count, of a PivotTable on the Data Model, counts Blank as one more value.
+            </li>
+            <li>
+                The Median of an even number of records is the average of the two in the middle, exact for decimals.
+                Over values with no number among them it is <code>#NUM!</code>, as Excel's <code>MEDIAN</code> is, and
+                over Blanks alone it is empty.
+            </li>
+            <li>
+                A source on a server sends the values themselves with how often each occurs, so a field in which nearly every
+                record differs makes a large answer. A source of your own says in its <code>Features</code> which
+                Aggregations it answers, and the user is offered only those.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(DistinctAndMedian)" Mud="typeof(DistinctAndMedianMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Where the values stand">

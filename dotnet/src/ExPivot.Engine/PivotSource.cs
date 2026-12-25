@@ -272,7 +272,7 @@ public abstract class PivotSource
         {
             if (!Knows(value.Field))
                 return PivotSourceRefusal.UnknownField(value.Field);
-            foreach (var part in new[] { PivotParts.Sum, PivotParts.Extremes, PivotParts.Product, PivotParts.Variance })
+            foreach (var part in new[] { PivotParts.Sum, PivotParts.Extremes, PivotParts.Product, PivotParts.Variance, PivotParts.ItemTally, PivotParts.NumberTally })
             {
                 if ((value.Parts & part) != 0 && Features.MissingFor(part) is { Length: > 0 } missing)
                     return PivotSourceRefusal.AggregationNotOffered(value.Field, missing);

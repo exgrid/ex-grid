@@ -56,12 +56,12 @@ public class OneAggregationDefinitionTests
         Assert.Contains("AggregateAccumulator.Read", calls);
     }
 
-    [Fact] // ADR-0130 / DA-18: the two products name the same eleven Aggregations — one list, not two that may drift
-    public void DA18_the_pivot_names_exactly_the_eleven_aggregations_of_ExGrid_Data()
+    [Fact] // ADR-0130 / DA-18 / ADR-0880: the two products name the same eleven Aggregations, in one order; the pivot has two of its own after them
+    public void DA18_the_pivot_names_the_eleven_aggregations_of_ExGrid_Data_and_two_of_its_own()
     {
         Assert.Equal(11, Enum.GetValues<Aggregation>().Length);
         Assert.Equal(
-            Enum.GetNames<Aggregation>().Order(StringComparer.Ordinal),
-            Enum.GetNames<PivotAggregation>().Order(StringComparer.Ordinal));
+            [.. Enum.GetNames<Aggregation>(), nameof(PivotAggregation.DistinctCount), nameof(PivotAggregation.Median)],
+            Enum.GetNames<PivotAggregation>());
     }
 }

@@ -203,7 +203,8 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
     /// <summary>
     /// The parts an Aggregation reads besides the counts (ADR-0066): Sum and Average the sum;
     /// Max and Min the extremes; Product the product; StdDev, StdDevp, Var and Varp the running
-    /// variance; Count and Count Numbers nothing more.
+    /// variance; Distinct Count the Tally of Items and Median the Tally of numbers (ADR-0880); Count and
+    /// Count Numbers nothing more.
     /// </summary>
     public static PivotParts PartsOf(PivotAggregation aggregation) => aggregation switch
     {
@@ -211,6 +212,8 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
         PivotAggregation.Max or PivotAggregation.Min => PivotParts.Extremes,
         PivotAggregation.Product => PivotParts.Product,
         PivotAggregation.StdDev or PivotAggregation.StdDevp or PivotAggregation.Var or PivotAggregation.Varp => PivotParts.Variance,
+        PivotAggregation.DistinctCount => PivotParts.ItemTally,
+        PivotAggregation.Median => PivotParts.NumberTally,
         PivotAggregation.Count or PivotAggregation.CountNumbers => PivotParts.Counts,
         _ => throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Unknown PivotAggregation."),
     };
@@ -689,7 +692,8 @@ public sealed class PivotLevelRule : IEquatable<PivotLevelRule>
 /// for; the counts always travel.</summary>
 public sealed record PivotQueryValue
 {
-    private const PivotParts Known = PivotParts.Sum | PivotParts.Extremes | PivotParts.Product | PivotParts.Variance;
+    private const PivotParts Known = PivotParts.Sum | PivotParts.Extremes | PivotParts.Product | PivotParts.Variance
+        | PivotParts.ItemTally | PivotParts.NumberTally;
 
     /// <summary>Asks for one field's parts.</summary>
     /// <param name="field">The Pivot Field's name.</param>

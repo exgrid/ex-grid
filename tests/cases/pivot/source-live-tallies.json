@@ -1,0 +1,31 @@
+{
+  "about": "The Tallies under Change Batches (ADR-0880, ADR-0067): a value leaves with the last record that carries it, and comes with the first.",
+  "kind": "pivotSource",
+  "data": "live",
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0880: a batch takes values out of a Tally and brings others in",
+      "rows": [[1, "East", "LDN-1", {"decimal": "10"}, 1.0, true], [2, "East", "LDN-1", {"decimal": "20"}, 1.0, true], [3, "West", "LDN-1", {"decimal": "5"}, 3.0, true], [4, "East", "ldn-1", {"decimal": "10"}, 2.0, true]],
+      "asks": [
+        {"aggregate": {"rows": ["Desk"], "values": [{"field": "Book", "parts": ["itemTally"]}, {"field": "Amount", "parts": ["itemTally", "numberTally"]}, {"field": "Risk", "parts": ["numberTally"]}]}, "order": "any"},
+        {"apply": {"removedKeys": [2]}},
+        {"aggregate": {"rows": ["Desk"], "values": [{"field": "Book", "parts": ["itemTally"]}, {"field": "Amount", "parts": ["itemTally", "numberTally"]}, {"field": "Risk", "parts": ["numberTally"]}]}, "order": "any"},
+        {"apply": {"added": [[5, "East", "NYC-1", {"decimal": "40"}, 9.0, true], [6, "West", "TKY-1", {"decimal": "5"}, 4.0, true]]}},
+        {"aggregate": {"rows": ["Desk"], "values": [{"field": "Book", "parts": ["itemTally"]}, {"field": "Amount", "parts": ["itemTally", "numberTally"]}, {"field": "Risk", "parts": ["numberTally"]}]}, "order": "any"},
+        {"apply": {"removedKeys": [1, 4]}},
+        {"aggregate": {"rows": ["Desk"], "values": [{"field": "Book", "parts": ["itemTally"]}, {"field": "Amount", "parts": ["itemTally", "numberTally"]}, {"field": "Risk", "parts": ["numberTally"]}]}, "order": "any"}
+      ],
+      "expect": [
+        {"leaves": 2, "rows": [{"field": "Desk", "items": [{"kind": "text", "value": "East"}, {"kind": "text", "value": "West"}]}], "columns": [], "leaf": [{"at": [0], "records": 3}, {"at": [1], "records": 1}], "values": [{"field": "Book", "parts": ["itemTally"], "leaves": [{"values": 3, "numbers": 0, "distinctCount": 1, "itemTally": ["Text:LDN-1 x3"]}, {"values": 1, "numbers": 0, "distinctCount": 1, "itemTally": ["Text:LDN-1 x1"]}]}, {"field": "Amount", "parts": ["itemTally", "numberTally"], "leaves": [{"values": 3, "numbers": 3, "distinctCount": 2, "itemTally": ["Number:10 x2", "Number:20 x1"], "median": {"decimal": "10"}, "numberTally": [[{"decimal": "10"}, 2], [{"decimal": "20"}, 1]]}, {"values": 1, "numbers": 1, "distinctCount": 1, "itemTally": ["Number:5 x1"], "median": {"decimal": "5"}, "numberTally": [[{"decimal": "5"}, 1]]}]}, {"field": "Risk", "parts": ["numberTally"], "leaves": [{"values": 3, "numbers": 3, "median": 1, "numberTally": [[1, 2], [2, 1]]}, {"values": 1, "numbers": 1, "median": 3, "numberTally": [[3, 1]]}]}]},
+        {"applied": 1, "told": ["{version}"]},
+        {"leaves": 2, "rows": [{"field": "Desk", "items": [{"kind": "text", "value": "East"}, {"kind": "text", "value": "West"}]}], "columns": [], "leaf": [{"at": [0], "records": 2}, {"at": [1], "records": 1}], "values": [{"field": "Book", "parts": ["itemTally"], "leaves": [{"values": 2, "numbers": 0, "distinctCount": 1, "itemTally": ["Text:LDN-1 x2"]}, {"values": 1, "numbers": 0, "distinctCount": 1, "itemTally": ["Text:LDN-1 x1"]}]}, {"field": "Amount", "parts": ["itemTally", "numberTally"], "leaves": [{"values": 2, "numbers": 2, "distinctCount": 1, "itemTally": ["Number:10 x2"], "median": {"decimal": "10"}, "numberTally": [[{"decimal": "10"}, 2]]}, {"values": 1, "numbers": 1, "distinctCount": 1, "itemTally": ["Number:5 x1"], "median": {"decimal": "5"}, "numberTally": [[{"decimal": "5"}, 1]]}]}, {"field": "Risk", "parts": ["numberTally"], "leaves": [{"values": 2, "numbers": 2, "median": 1.5, "numberTally": [[1, 1], [2, 1]]}, {"values": 1, "numbers": 1, "median": 3, "numberTally": [[3, 1]]}]}]},
+        {"applied": 2, "told": ["{version}"]},
+        {"leaves": 2, "rows": [{"field": "Desk", "items": [{"kind": "text", "value": "East"}, {"kind": "text", "value": "West"}]}], "columns": [], "leaf": [{"at": [0], "records": 3}, {"at": [1], "records": 2}], "values": [{"field": "Book", "parts": ["itemTally"], "leaves": [{"values": 3, "numbers": 0, "distinctCount": 2, "itemTally": ["Text:LDN-1 x2", "Text:NYC-1 x1"]}, {"values": 2, "numbers": 0, "distinctCount": 2, "itemTally": ["Text:LDN-1 x1", "Text:TKY-1 x1"]}]}, {"field": "Amount", "parts": ["itemTally", "numberTally"], "leaves": [{"values": 3, "numbers": 3, "distinctCount": 2, "itemTally": ["Number:10 x2", "Number:40 x1"], "median": {"decimal": "10"}, "numberTally": [[{"decimal": "10"}, 2], [{"decimal": "40"}, 1]]}, {"values": 2, "numbers": 2, "distinctCount": 1, "itemTally": ["Number:5 x2"], "median": {"decimal": "5"}, "numberTally": [[{"decimal": "5"}, 2]]}]}, {"field": "Risk", "parts": ["numberTally"], "leaves": [{"values": 3, "numbers": 3, "median": 2, "numberTally": [[1, 1], [2, 1], [9, 1]]}, {"values": 2, "numbers": 2, "median": 3.5, "numberTally": [[3, 1], [4, 1]]}]}]},
+        {"applied": 3, "told": ["{version}"]},
+        {"leaves": 2, "rows": [{"field": "Desk", "items": [{"kind": "text", "value": "East"}, {"kind": "text", "value": "West"}]}], "columns": [], "leaf": [{"at": [0], "records": 1}, {"at": [1], "records": 2}], "values": [{"field": "Book", "parts": ["itemTally"], "leaves": [{"values": 1, "numbers": 0, "distinctCount": 1, "itemTally": ["Text:NYC-1 x1"]}, {"values": 2, "numbers": 0, "distinctCount": 2, "itemTally": ["Text:LDN-1 x1", "Text:TKY-1 x1"]}]}, {"field": "Amount", "parts": ["itemTally", "numberTally"], "leaves": [{"values": 1, "numbers": 1, "distinctCount": 1, "itemTally": ["Number:40 x1"], "median": {"decimal": "40"}, "numberTally": [[{"decimal": "40"}, 1]]}, {"values": 2, "numbers": 2, "distinctCount": 1, "itemTally": ["Number:5 x2"], "median": {"decimal": "5"}, "numberTally": [[{"decimal": "5"}, 2]]}]}, {"field": "Risk", "parts": ["numberTally"], "leaves": [{"values": 1, "numbers": 1, "median": 9, "numberTally": [[9, 1]]}, {"values": 2, "numbers": 2, "median": 3.5, "numberTally": [[3, 1], [4, 1]]}]}]}
+      ]
+    }
+  ]
+}

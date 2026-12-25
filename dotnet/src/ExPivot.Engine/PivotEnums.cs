@@ -84,6 +84,14 @@ public enum PivotAggregation
 
     /// <summary>The population variance.</summary>
     Varp,
+
+    /// <summary>How many different values there are, Blanks not counted: Excel's Distinct Count
+    /// (ADR-0880). Text is told apart ignoring case and a number by its value, as Items are.</summary>
+    DistinctCount,
+
+    /// <summary>The middle number, or the average of the two in the middle (ADR-0880); <c>#NUM!</c>
+    /// where there are values but none is a number, as Excel's <c>MEDIAN</c> answers.</summary>
+    Median,
 }
 
 /// <summary>How a Label Filter compares an Item's label with its operand: Excel's fourteen (ADR-0641).

@@ -351,7 +351,7 @@ export function* buildCubeSteps(query: PivotQuery, answer: PivotAnswer, meta: Re
     const values: PartColumns[] = [];
     for (const answered of answer.values) {
         const held = answerColumns(answered);
-        const columns = new PartColumns(held.parts);
+        const columns = new PartColumns(held.parts, held.figures);
         // A level answer's double sums carry their magnitudes, which its check reads.
         if (held.absolutes !== undefined) columns.trackAbsolutes();
         yield* inPieces(leafCount, 1, (from, to) => {

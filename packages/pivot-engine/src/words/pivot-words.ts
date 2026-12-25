@@ -79,6 +79,8 @@ function slug(aggregation: PivotAggregation): string {
         case 'stdDevp': return 'stddevp';
         case 'var': return 'var';
         case 'varp': return 'varp';
+        case 'distinctCount': return 'distinct-count';
+        case 'median': return 'median';
         default: return unreachable(aggregation);
     }
 }

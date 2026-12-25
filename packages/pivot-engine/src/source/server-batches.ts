@@ -5,7 +5,8 @@
 // kept only where subtraction and addition keep it as the server answers it; anything else is asked again.
 
 import { decimalCompare, decimalOfSum, wideAdd } from '../aggregates/exact-decimal';
-import { partExtremes, partProduct, partSum, partVariance } from '../aggregates/parts';
+import { partExtremes, partItemTally, partNumberTally, partProduct, partSum, partVariance } from '../aggregates/parts';
+import { tallyNumberId } from '../aggregates/tally';
 import { PivotAnswer, PivotAnswerBuilder, type PivotAnswerValues, type PivotNumber } from '../cube/answer';
 import { partBits, type PivotQuery } from '../cube/query';
 import type { PivotField } from '../fields/pivot-field';
@@ -138,6 +139,8 @@ function copyParts(builder: PivotAnswerBuilder, leaf: number, v: number, parts: 
     if ((parts & partExtremes) !== 0) builder.setExtremes(leaf, v, values.minAt(held.leaf), values.maxAt(held.leaf));
     if ((parts & partProduct) !== 0) builder.setProduct(leaf, v, values.productAt(held.leaf));
     if ((parts & partVariance) !== 0) builder.setVariance(leaf, v, values.meanAt(held.leaf), values.m2At(held.leaf));
+    if ((parts & partItemTally) !== 0) builder.setItemTally(leaf, v, values.itemTallyAt(held.leaf));
+    if ((parts & partNumberTally) !== 0) builder.setNumberTally(leaf, v, values.numberTallyAt(held.leaf));
 }
 
 // One field in Values at a leaf a batch touched: the counts by subtraction and addition, an exact sum while it
@@ -173,7 +176,35 @@ function foldValue(builder: PivotAnswerBuilder, leaf: number, v: number, parts: 
     if (base === undefined) return false;
     if ((parts & partProduct) !== 0) builder.setProduct(leaf, v, valuesOf(base, v).productAt(base.leaf));
     if ((parts & partVariance) !== 0) builder.setVariance(leaf, v, valuesOf(base, v).meanAt(base.leaf), valuesOf(base, v).m2At(base.leaf));
+    if ((parts & partItemTally) !== 0) {
+        const tally = foldedTally(held, lost, gained, at => valuesOf(at, v).itemTallyAt(at.leaf), publicKeyId);
+        if (tally === undefined) return false;
+        builder.setItemTally(leaf, v, tally);
+    }
+    if ((parts & partNumberTally) !== 0) {
+        const tally = foldedTally(held, lost, gained, at => valuesOf(at, v).numberTallyAt(at.leaf), tallyNumberId);
+        if (tally === undefined) return false;
+        builder.setNumberTally(leaf, v, tally);
+    }
     return true;
+}
+
+// held − lost + gained, value by value (ADR-0880); undefined where more records of a value are lost than were held.
+function foldedTally<T>(held: LeafAt | undefined, lost: LeafAt | undefined, gained: LeafAt | undefined,
+    tallyAt: (at: LeafAt) => readonly (readonly [T, number])[], idOf: (value: T) => string): readonly (readonly [T, number])[] | undefined {
+    const counts = new Map<string, readonly [T, number]>();
+    const fold = (at: LeafAt | undefined, sign: number): boolean => {
+        if (at === undefined) return true;
+        return tallyAt(at).every(([value, count]) => {
+            const id = idOf(value);
+            const known = counts.get(id);
+            const folded = (known === undefined ? 0 : known[1]) + sign * count;
+            if (folded === 0) counts.delete(id);
+            else counts.set(id, [known === undefined ? value : known[0], folded]);
+            return folded >= 0;
+        });
+    };
+    return fold(held, 1) && fold(lost, -1) && fold(gained, 1) ? [...counts.values()] : undefined;
 }
 
 const zero: PivotNumber = Object.freeze({ kind: 'exact', value: Object.freeze({ mantissa: 0n, scale: 0 }) });

@@ -1,0 +1,22 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" @bind-ShowFieldList="_showFieldList" ViewportHeight="260" />
+
+@code {
+    private bool _showFieldList;
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(4_000), Sales.Fields);
+
+    // The days that had a sale, each counted once however many sales it had, and the middle sale beside the average one.
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Region")],
+        Values =
+        [
+            new PivotValueField("Date", PivotAggregation.Count) { Caption = "Order lines", NumberFormat = "#,##0" },
+            new PivotValueField("Date", PivotAggregation.DistinctCount) { Caption = "Days with a sale", NumberFormat = "#,##0" },
+            new PivotValueField("Revenue", PivotAggregation.Average) { NumberFormat = "#,##0.00" },
+            new PivotValueField("Revenue", PivotAggregation.Median) { NumberFormat = "#,##0.00" },
+        ],
+    };
+}

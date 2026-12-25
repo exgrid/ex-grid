@@ -245,7 +245,7 @@ public class PivotJsonTests
         Assert.Throws<FormatException>(() => PivotJson.ReadAnswer(json.Replace("\"records\":[", "\"records\":[1,")));
         var tampered = JsonDocument.Parse(json).RootElement.GetProperty("rows")[0].GetProperty("leaves").GetRawText();
         Assert.Throws<FormatException>(() => PivotJson.ReadAnswer(json.Replace(tampered, tampered.Replace("[0", "[99"))));
-        Assert.Throws<FormatException>(() => PivotJson.ReadQuery("{\"version\":1,\"type\":\"query\",\"values\":[{\"field\":\"A\",\"parts\":[\"median\"]}]}"));
+        Assert.Throws<FormatException>(() => PivotJson.ReadQuery("{\"version\":1,\"type\":\"query\",\"values\":[{\"field\":\"A\",\"parts\":[\"mode\"]}]}"));
         Assert.Throws<FormatException>(() => PivotJson.ReadQuery("{\"version\":1,\"type\":\"query\",\"rows\":[{\"field\":\"A\"}],\"columns\":[{\"field\":\"A\"}]}"));
         Assert.Throws<FormatException>(() => PivotJson.ReadItemPage("{\"version\":1,\"type\":\"itemPage\",\"sourceVersion\":\"1\",\"items\":[{\"kind\":\"number\",\"value\":\"12,5\"}],\"total\":1}"));
     }

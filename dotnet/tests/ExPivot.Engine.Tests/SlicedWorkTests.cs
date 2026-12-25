@@ -608,6 +608,10 @@ public class SlicedWorkTests
                     Assert.Equal(Bits(products[i]), Bits(theirs.Products![j]));
                 if (mine.Variances is { } variances)
                     Assert.Equal((Bits(variances[i].Mean), Bits(variances[i].M2)), (Bits(theirs.Variances![j].Mean), Bits(theirs.Variances![j].M2)));
+                if (mine.ItemTallies is not null)
+                    Assert.Equal(mine.DistinctCountAt(i), theirs.DistinctCountAt(j));
+                if (mine.NumberTallies is not null)
+                    Assert.Equal(mine.MedianAt(i), theirs.MedianAt(j));
             }
         }
     }

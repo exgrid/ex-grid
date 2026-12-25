@@ -466,7 +466,7 @@ internal static class PivotLevelAnswers
             }
             axes[level] = new PivotAnswerAxis(axis.Field, [.. items], itemOfCell, count, levels: true, axis.WholeNumbers);
         }
-        var answerValues = leaves.ValueColumns.Select((v, i) => new PivotAnswerValues(v.Field, merged.Values[i], count)).ToArray();
+        var answerValues = leaves.ValueColumns.Select((v, i) => new PivotAnswerValues(v.Field, merged.Values[i].WithFigures(count), count)).ToArray();
         if (planned.Count == 0)
             return new PivotAnswer(leaves.SourceVersion, axes[..rows.Length], axes[rows.Length..], count, merged.Records, answerValues, levels: true);
         // Each window's parent's cell at the grand total, which places it.

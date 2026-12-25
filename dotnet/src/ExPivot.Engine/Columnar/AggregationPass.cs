@@ -90,7 +90,7 @@ internal sealed class AggregationPass
             .Where(each => each.f.HiddenPaths.Count > 0)
             .Select(each => (each.First, each.Last, ItemPaths.Of(each.f.HiddenPaths)))];
         _pathBuffers = [.. _paths.Select(each => new ItemKey[each.Last - each.First + 1])];
-        _values = [.. query.Values.Select(v => new ValueAccumulator(bindings[v.Field], v.Parts, 16, absolutes: levels))];
+        _values = [.. query.Values.Select(v => new ValueAccumulator(bindings[v.Field], v.Parts, 16, absolutes: levels, snapshot))];
         _items = new int[_axis.Length][];
         for (var level = 0; level < _items.Length; level++)
             _items[level] = new int[Chunk];
@@ -563,6 +563,8 @@ internal sealed class AggregationPass
             space.Refresh(after);
         foreach (var filter in _filters)
             filter.Refresh(after);
+        foreach (var values in _values)
+            values.Refresh(after);
         // A leaf that would pass the cap — empty leaves a batch left behind count too, until the
         // question is asked afresh — drops the pass, and the question is asked again.
         var added = _added = [];

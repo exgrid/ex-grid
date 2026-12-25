@@ -188,6 +188,8 @@ public class SnapshotSourceTests
             return null;
         if (aggregation == PivotAggregation.Count || aggregation == PivotAggregation.CountNumbers)
             return (decimal)values.Length;
+        if (aggregation == PivotAggregation.DistinctCount)
+            return (decimal)values.Select(v => PivotItemKey.For(v)).Distinct().Count();
         if (values.Any(v => v is double d && !double.IsFinite(d)))
             return "#NUM!";
         var exact = values.All(v => v is decimal or long);
@@ -206,6 +208,7 @@ public class SnapshotSourceTests
             PivotAggregation.Var => n < 2 ? "#DIV/0!" : m2 / (n - 1),
             PivotAggregation.StdDev => n < 2 ? "#DIV/0!" : Math.Sqrt(m2 / (n - 1)),
             PivotAggregation.Varp => m2 / n,
+            PivotAggregation.Median => LeafAggregateTests.Middle(values, exact),
             PivotAggregation.StdDevp => Math.Sqrt(m2 / n),
             _ => throw new ArgumentOutOfRangeException(nameof(aggregation)),
         };

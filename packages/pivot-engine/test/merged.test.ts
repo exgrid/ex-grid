@@ -33,6 +33,16 @@ describe('some leaves of an answer merged (ADR-0762)', () => {
         }
     });
 
+    it('reads the two only a pivot computes, Distinct Count and Median, off every value of the leaves (ADR-0880)', async () => {
+        const values = (['distinctCount', 'median'] as const).map(aggregation => createPivotValueField({ field: 'pnl', aggregation }));
+        const query = queryForLayout(createPivotLayout({ rows: [{ field: 'day' }], values }));
+        const answer = await source.aggregate(query);
+        const total = answer.merged(query, Array.from({ length: answer.leafCount }, (_, leaf) => leaf));
+        // 0.1, 0.2, 300.25, -400, 7, 7 and the largest: six of them different, and 7 in the middle.
+        expect(total.read(0, 'distinctCount')).toMatchObject({ kind: 'number', number: 6 });
+        expect(total.read(0, 'median')).toMatchObject({ kind: 'number', number: 7 });
+    });
+
     it('refuses an answer to another question, a refusal, and a field in Values the question has not', async () => {
         const query = pivotQuery({ rows: [{ field: 'day' }], values: [{ field: 'pnl', parts: ['sum'] }] });
         const answer = await source.aggregate(query);

@@ -264,7 +264,7 @@ function answerOf(leaves: PivotAnswer, merged: Merged, planned: readonly Planned
         return { axis: new PivotAnswerAxis(axis.field, items, Object.freeze(itemOfCell), axis.wholeNumbers), renumbered };
     });
     const axes = renumberings.map(r => r.axis);
-    const answerValuesOf = leaves.values.map((value, v) => answerValues(value.field, elementAt(merged.values, v), count));
+    const answerValuesOf = leaves.values.map((value, v) => answerValues(value.field, elementAt(merged.values, v).withFigures(), count));
     if (planned.length === 0) {
         return madeAnswer(leaves.sourceVersion, axes.slice(0, rowCount), axes.slice(rowCount), count, merged.records, answerValuesOf, true);
     }

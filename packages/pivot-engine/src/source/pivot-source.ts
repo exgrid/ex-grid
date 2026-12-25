@@ -328,9 +328,7 @@ export function queryRefusal(fields: readonly PivotField[], features: PivotSourc
     }
     for (const value of query.values) {
         if (!knows(fields, value.field)) return PivotRefusals.unknownField(value.field);
-        const parts = partBits(value.parts);
-        for (const part of [1, 2, 4, 8]) {
-            if ((parts & part) === 0) continue;
+        for (const part of value.parts.map(asked => partBits([asked]))) {
             const missing = features.missingFor(part);
             if (missing.length > 0) return PivotRefusals.aggregationNotOffered(value.field, missing);
         }

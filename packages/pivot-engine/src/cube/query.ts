@@ -7,16 +7,16 @@ import { pivotItemKey, publicKeyId, type PivotItemKey } from '../items/item-key'
 import { groupNamed, pivotFieldGroup, pivotFieldGroups, sameGroupOf, type PivotFieldGroup, type PivotFieldGroupInput } from '../layout/field-group';
 import { takenBaseField, valuesPlace, type PivotFieldPlacement, type PivotLayout } from '../layout/pivot-layout';
 import { pivotAggregations, type PivotAggregation } from '../layout/pivot-enums';
-import { partExtremes, partProduct, partSum, partVariance, partsOf } from '../aggregates/parts';
+import { partExtremes, partItemTally, partNumberTally, partProduct, partSum, partVariance, partsOf } from '../aggregates/parts';
 import { elementAt } from '../must';
 
 /** A part of a Leaf Aggregate beyond the counts, which always travel (ADR-0066). */
-export type PivotPart = 'sum' | 'extremes' | 'product' | 'variance';
+export type PivotPart = 'sum' | 'extremes' | 'product' | 'variance' | 'itemTally' | 'numberTally';
 
 /** The parts in their order. */
-export const pivotParts: readonly PivotPart[] = Object.freeze(['sum', 'extremes', 'product', 'variance']);
+export const pivotParts: readonly PivotPart[] = Object.freeze(['sum', 'extremes', 'product', 'variance', 'itemTally', 'numberTally']);
 
-const bitOf: Readonly<Record<PivotPart, number>> = Object.freeze({ sum: partSum, extremes: partExtremes, product: partProduct, variance: partVariance });
+const bitOf: Readonly<Record<PivotPart, number>> = Object.freeze({ sum: partSum, extremes: partExtremes, product: partProduct, variance: partVariance, itemTally: partItemTally, numberTally: partNumberTally });
 
 /** The parts as bits. */
 export function partBits(parts: readonly PivotPart[]): number {
