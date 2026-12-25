@@ -145,8 +145,9 @@ let instances = 0;
  * One grid in one element. Made by `createGrid`, which hands back its handle; nothing outside the core
  * holds it.
  *
- * It takes the options and the source, keeps the order the rows stand in, and makes the passes. All else a grid does is its
- * parts', each a class of its own made with the grid, which it sees as `GridHost`: what each of the members below is, stands there.
+ * It takes the options and the source, keeps the order the rows stand in, and makes the passes. All else a grid does is
+ * done by its parts, each a class of its own, made with the grid and seeing it as `GridHost`, which says what each of the
+ * members below is.
  */
 export class GridView<Row> implements GridHost<Row> {
     // What it stands in, what it was handed, and the order its rows stand in.
