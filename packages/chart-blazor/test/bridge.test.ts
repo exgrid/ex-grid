@@ -26,7 +26,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', held: null, axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, distribution: null, spans: null, ends: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
+        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
@@ -42,6 +42,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         panelHeights: {},
         round: null,
         heatMap: null,
+        profiles: null,
         firstKeys: [],
         notes: [],
         whole: null,
@@ -161,6 +162,18 @@ describe('a definition .NET wrote', () => {
         expect([3, -2, 4].map(v => read?.format?.(v))).toEqual(['3.00', '-2.00', '4']);
         expect(readDefinition(definition(series({ kind: 'span', x: [], y: [], names: null, rows: null, spans: [[0, 1, 2]] }))).series[0]?.ends).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.spans).toBeUndefined();
+    });
+
+    it('ADR-0949: Profiles cross as their values, a name and a Row Key, and with what is said of the columns they stand on', () => {
+        const wire = definition(series({ kind: 'profile', x: [], y: [], names: null, rows: null, profiles: [[[120, 0], 'Swap', 't1'], [[null, 1], null, null]] }));
+        const read = readDefinition({
+            ...wire, axis: { ...wire.axis, values: 'labels', labels: ['delta', 'rating'] },
+            profiles: { as: 'matrix', columns: [{ formatCode: '#,##0', names: null, reversed: false }, { formatCode: null, names: ['A', 'BBB'], reversed: true }] },
+        });
+        expect(read.series[0]?.profiles).toEqual([{ values: [120, 0], name: 'Swap', row: 't1' }, { values: [null, 1] }]);
+        expect(read.profiles).toEqual({ as: 'matrix', columns: [{ formatCode: '#,##0' }, { names: ['A', 'BBB'], reversed: true }] });
+        expect(readDefinition(definition()).profiles).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.profiles).toBeUndefined();
     });
 
     it('ADR-0943: a Price Range in boxes crosses with the size of one and what they are drawn as, and any other with none', () => {

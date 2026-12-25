@@ -167,6 +167,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Forty bonds chosen by a click, by Ctrl+click and by a box drawn with Shift held or with Select points on, their identifiers said under the chart, desks whose selection goes with their names as new figures rank them again, and a heat map\'s cells (ADR-0935).',
     },
     {
+        route: 'chart-profiles', title: 'Rows read on several columns', group: 'ExChart',
+        description: 'Sixty trades on five measures at once, each a line across a scale for every measure or a dot in a scatter of every two, narrowed by a drag along one scale and then another, those left said under the chart (ADR-0949).',
+    },
+    {
         route: 'chart-open', title: 'Bars that open', group: 'ExChart',
         description: 'The year\'s P&L by region, whose bars open into desks and then traders by a click, a second tap or Enter, with the names gone into above the plot as the way back, on a page of its own and on a Board, whose table follows (ADR-0937).',
     },

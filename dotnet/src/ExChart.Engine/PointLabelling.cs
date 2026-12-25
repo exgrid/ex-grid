@@ -85,6 +85,8 @@ internal static class PointLabelling
             return $"'{s.Name}' asks for Point Labels, but each of its boxes holds five values and those beyond: the tooltip says each.";
         if (s.Kind == SeriesKind.Span)
             return $"'{s.Name}' asks for Point Labels, but each of its spans has two values: the tooltip says both.";
+        if (s.Kind == SeriesKind.Profile)
+            return $"'{s.Name}' asks for Point Labels, but each of its rows has a value on every column: the tooltip says each.";
         if (s.Sampler is not null)
             return $"'{s.Name}' asks for Point Labels, but it is a function, which has no points of its own to label.";
         if (s.Kind == SeriesKind.Observation && labels.At.Any(a => a is LabelAt.First or LabelAt.Last))
@@ -105,9 +107,13 @@ internal static class PointLabelling
             : "The chart asks its Stacks for their totals, and none of its series is in a Stack: name one on the Amounts that add up.";
     }
 
+    /// <summary>What a row of a Profile series is called: its name, its Row Key, or its place among the rows, from 1 (ADR-0949).</summary>
+    public static string RowName(ChartSeries s, ChartPoint p) =>
+        p.Name ?? (p.Row is { } row ? Convert.ToString(row, CultureInfo.InvariantCulture) : null) ?? $"Row {p.X + 1} of {s.Name}";
+
     /// <summary>What the tooltip's heading and a label call a point: its name, a node's key, or its position as the axis writes it (ADR-0290, ADR-0321).</summary>
     public static string PointName(ChartSeries s, ChartAxis axis, ChartPoint p) =>
-        p.Name ?? (s.Edges.Count > 0 ? Convert.ToString(p.Row, CultureInfo.InvariantCulture) : null) ?? axis.Write(p.X);
+        s.Kind == SeriesKind.Profile ? RowName(s, p) : p.Name ?? (s.Edges.Count > 0 ? Convert.ToString(p.Row, CultureInfo.InvariantCulture) : null) ?? axis.Write(p.X);
 
     // A point as drawn, before anything is said of it. `Rank` is what it is the highest or the lowest by, or null for a total among
     // changes, which is neither (ADR-0817).

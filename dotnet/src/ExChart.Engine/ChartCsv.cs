@@ -29,6 +29,12 @@ public static partial class ChartCsv
     public static string Long(ChartDefinition definition, ChartMetrics metrics, ChartView? view = null, bool sanitizeFormulas = false)
     {
         var sb = new StringBuilder(Bom);
+        if (definition.Profiles is not null)
+        {
+            foreach (var row in LongRows(definition, metrics, view))
+                Row(sb, row, sanitizeFormulas);
+            return sb.ToString();
+        }
         var named = definition.Series.Any(s => s.Kind == SeriesKind.Observation);
         Row(sb, named ? ["Series", "Point", Title(definition.Axis), "Value", "Kind", "Method"] : ["Series", Title(definition.Axis), "Value", "Kind", "Method"], sanitizeFormulas);
         foreach (var (s, points) in Shown(definition, metrics, view ?? ChartView.All))
@@ -108,6 +114,8 @@ public static partial class ChartCsv
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(metrics);
+        if (definition.Profiles is { } drawing)
+            return RowsTable(definition, drawing, metrics, view);
         var shown = Shown(definition, metrics, view ?? ChartView.All);
         var events = ShownEvents(definition, metrics, view ?? ChartView.All);
         // A scatter's points share positions across, so its table is a row per point, never a column
@@ -152,6 +160,27 @@ public static partial class ChartCsv
         var rows = columns.SelectMany(c => c.Values.Keys).Distinct().Order()
             .Select(x => (IReadOnlyList<string>)[held.Contains(x) ? X(definition.Axis, x) : Place(definition.Axis, x), .. columns.Select(c => c.Values.GetValueOrDefault(x, ""))]).ToList();
         return new ChartTable([Title(definition.Axis), .. columns.Select(c => c.Header)], rows);
+    }
+
+    // A row a row, with a value on each column (ADR-0949), and what colours it in columns after them: files carry every value (ADR-0320).
+    private static ChartTable RowsTable(ChartDefinition d, ProfileDrawing drawing, ChartMetrics metrics, ChartView? view)
+    {
+        var visible = ChartScene.Frame(d, metrics, view ?? ChartView.All).Visible;
+        var colours = visible.Select(s => s.ColourBy?.Title).OfType<string>().Distinct().ToList();
+        // A name of a column of names, or every digit.
+        static string Held(ProfileColumn column, ChartValue? v) => v is not { } own ? "" : column.Names is null ? own.ToInvariantString() : Profiles.Write(column, own);
+        return new ChartTable(["Series", "Row", .. d.Axis.Labels.Select((_, i) => d.Axis.LabelName(i)), .. colours],
+            visible.SelectMany(s => Profiles.Of(s).Select((p, i) => (IReadOnlyList<string>)[s.Name, PointLabelling.RowName(s, s.Points[i]), .. p.Values.Select((v, c) => Held(drawing.Columns[c], v)),
+                .. colours.Select(title => s.ColourBy is { } c && c.Title == title ? c.Values[i]?.ToInvariantString() ?? "" : "")])).ToList());
+    }
+
+    // The same a value a row: a missing one is an empty Value.
+    private static IEnumerable<IReadOnlyList<string>> LongRows(ChartDefinition d, ChartMetrics metrics, ChartView? view)
+    {
+        var table = RowsTable(d, d.Profiles!, metrics, view);
+        var count = d.Axis.Labels.Count;
+        return table.Rows.SelectMany(row => row.Skip(2).Select((value, i) => (value, i)).Where(c => c.i < count || c.value.Length > 0)
+            .Select(c => (IReadOnlyList<string>)[row[0], row[1], table.Header[c.i + 2], c.value, c.i < count ? "profile" : "colour"])).Prepend(["Series", "Row", Title(d.Axis), "Value", "Kind"]);
     }
 
     private static List<(ChartSeries Series, IReadOnlyList<ChartPoint> Points)> Shown(ChartDefinition d, ChartMetrics metrics, ChartView view)

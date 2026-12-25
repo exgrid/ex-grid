@@ -127,6 +127,9 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
             return seriesDrawing([], [], { bars: [...barsOf([series], []).values()].flat() });
         case 'change':
             return seriesDrawing([], [], { bars: walkBars(series) });
+        case 'profile':
+            // Its rows stand at no position: `Profiles` lays them out (ADR-0949).
+            return seriesDrawing([], []);
         case 'distribution':
             return seriesDrawing([], [], { boxes: boxesOf(series) });
         case 'span':

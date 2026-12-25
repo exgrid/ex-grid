@@ -1,1 +1,194 @@
 #nullable enable
+ExChart.Engine.ChartDefinition.Profiles.get -> ExChart.Engine.ProfileDrawing?
+ExChart.Engine.ChartDefinition.Profiles.init -> void
+ExChart.Engine.ChartProfile
+ExChart.Engine.ChartProfile.<Clone>$() -> ExChart.Engine.ChartProfile!
+ExChart.Engine.ChartProfile.ChartProfile(System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>! Values, string? Name = null, object? Row = null) -> void
+ExChart.Engine.ChartProfile.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>! Values, out string? Name, out object? Row) -> void
+ExChart.Engine.ChartProfile.Equals(ExChart.Engine.ChartProfile? other) -> bool
+ExChart.Engine.ChartProfile.Name.get -> string?
+ExChart.Engine.ChartProfile.Name.init -> void
+ExChart.Engine.ChartProfile.Row.get -> object?
+ExChart.Engine.ChartProfile.Row.init -> void
+ExChart.Engine.ChartProfile.Values.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!
+ExChart.Engine.ChartProfile.Values.init -> void
+ExChart.Engine.ChartReading.Columns.get -> ExChart.Engine.EquatableList<ExChart.Engine.ReadingColumn!>!
+ExChart.Engine.ChartReading.Columns.init -> void
+ExChart.Engine.ChartScene.Profiles.get -> ExChart.Engine.PlacedProfiles?
+ExChart.Engine.ChartScene.Profiles.init -> void
+ExChart.Engine.ChartSeries.Profiles.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartProfile!>?
+ExChart.Engine.ChartSeries.Profiles.init -> void
+ExChart.Engine.LegendEntry.ByColour.get -> bool
+ExChart.Engine.LegendEntry.ByColour.init -> void
+ExChart.Engine.PlacedProfile
+ExChart.Engine.PlacedProfile.<Clone>$() -> ExChart.Engine.PlacedProfile!
+ExChart.Engine.PlacedProfile.Band.get -> int?
+ExChart.Engine.PlacedProfile.Band.init -> void
+ExChart.Engine.PlacedProfile.Count.get -> int
+ExChart.Engine.PlacedProfile.Count.init -> void
+ExChart.Engine.PlacedProfile.Deconstruct(out string! SeriesId, out int Point, out int Count, out int? Band, out bool Uncoloured, out ExChart.Engine.EquatableList<double?>! Heights) -> void
+ExChart.Engine.PlacedProfile.Equals(ExChart.Engine.PlacedProfile? other) -> bool
+ExChart.Engine.PlacedProfile.Heights.get -> ExChart.Engine.EquatableList<double?>!
+ExChart.Engine.PlacedProfile.Heights.init -> void
+ExChart.Engine.PlacedProfile.PlacedProfile(string! SeriesId, int Point, int Count, int? Band, bool Uncoloured, ExChart.Engine.EquatableList<double?>! Heights) -> void
+ExChart.Engine.PlacedProfile.Point.get -> int
+ExChart.Engine.PlacedProfile.Point.init -> void
+ExChart.Engine.PlacedProfile.SeriesId.get -> string!
+ExChart.Engine.PlacedProfile.SeriesId.init -> void
+ExChart.Engine.PlacedProfile.Uncoloured.get -> bool
+ExChart.Engine.PlacedProfile.Uncoloured.init -> void
+ExChart.Engine.PlacedProfiles
+ExChart.Engine.PlacedProfiles.<Clone>$() -> ExChart.Engine.PlacedProfiles!
+ExChart.Engine.PlacedProfiles.As.get -> ExChart.Engine.ProfileShape
+ExChart.Engine.PlacedProfiles.As.init -> void
+ExChart.Engine.PlacedProfiles.Colours.get -> ExChart.Engine.EquatableList<ExChart.Engine.ProfileColours!>!
+ExChart.Engine.PlacedProfiles.Colours.init -> void
+ExChart.Engine.PlacedProfiles.Deconstruct(out ExChart.Engine.ProfileShape As, out ExChart.Engine.EquatableList<ExChart.Engine.ProfileScale!>! Scales, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedScale!>! Placed, out ExChart.Engine.EquatableList<ExChart.Engine.ProfileTitle!>! Titles, out ExChart.Engine.EquatableList<ExChart.Engine.ProfileColours!>! Colours, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedProfile!>! Lines, out ExChart.Engine.EquatableList<(int Across, int Up)>! Pairs) -> void
+ExChart.Engine.PlacedProfiles.Equals(ExChart.Engine.PlacedProfiles? other) -> bool
+ExChart.Engine.PlacedProfiles.Lines.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedProfile!>!
+ExChart.Engine.PlacedProfiles.Lines.init -> void
+ExChart.Engine.PlacedProfiles.Pairs.get -> ExChart.Engine.EquatableList<(int Across, int Up)>!
+ExChart.Engine.PlacedProfiles.Pairs.init -> void
+ExChart.Engine.PlacedProfiles.Placed.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedScale!>!
+ExChart.Engine.PlacedProfiles.Placed.init -> void
+ExChart.Engine.PlacedProfiles.PlacedProfiles(ExChart.Engine.ProfileShape As, ExChart.Engine.EquatableList<ExChart.Engine.ProfileScale!>! Scales, ExChart.Engine.EquatableList<ExChart.Engine.PlacedScale!>! Placed, ExChart.Engine.EquatableList<ExChart.Engine.ProfileTitle!>! Titles, ExChart.Engine.EquatableList<ExChart.Engine.ProfileColours!>! Colours, ExChart.Engine.EquatableList<ExChart.Engine.PlacedProfile!>! Lines, ExChart.Engine.EquatableList<(int Across, int Up)>! Pairs) -> void
+ExChart.Engine.PlacedProfiles.Scales.get -> ExChart.Engine.EquatableList<ExChart.Engine.ProfileScale!>!
+ExChart.Engine.PlacedProfiles.Scales.init -> void
+ExChart.Engine.PlacedProfiles.Titles.get -> ExChart.Engine.EquatableList<ExChart.Engine.ProfileTitle!>!
+ExChart.Engine.PlacedProfiles.Titles.init -> void
+ExChart.Engine.PlacedScale
+ExChart.Engine.PlacedScale.<Clone>$() -> ExChart.Engine.PlacedScale!
+ExChart.Engine.PlacedScale.At.get -> double
+ExChart.Engine.PlacedScale.At.init -> void
+ExChart.Engine.PlacedScale.Column.get -> int
+ExChart.Engine.PlacedScale.Column.init -> void
+ExChart.Engine.PlacedScale.Deconstruct(out int Column, out bool Lies, out double At, out double Start, out double End, out ExChart.Engine.EquatableList<(double Value, double At, string? Label)>! Ticks) -> void
+ExChart.Engine.PlacedScale.End.get -> double
+ExChart.Engine.PlacedScale.End.init -> void
+ExChart.Engine.PlacedScale.Equals(ExChart.Engine.PlacedScale? other) -> bool
+ExChart.Engine.PlacedScale.Lies.get -> bool
+ExChart.Engine.PlacedScale.Lies.init -> void
+ExChart.Engine.PlacedScale.PlacedScale(int Column, bool Lies, double At, double Start, double End, ExChart.Engine.EquatableList<(double Value, double At, string? Label)>! Ticks) -> void
+ExChart.Engine.PlacedScale.Start.get -> double
+ExChart.Engine.PlacedScale.Start.init -> void
+ExChart.Engine.PlacedScale.Ticks.get -> ExChart.Engine.EquatableList<(double Value, double At, string? Label)>!
+ExChart.Engine.PlacedScale.Ticks.init -> void
+ExChart.Engine.ProfileColours
+ExChart.Engine.ProfileColours.<Clone>$() -> ExChart.Engine.ProfileColours!
+ExChart.Engine.ProfileColours.Deconstruct(out string! SeriesId, out double From, out double To) -> void
+ExChart.Engine.ProfileColours.Equals(ExChart.Engine.ProfileColours? other) -> bool
+ExChart.Engine.ProfileColours.From.get -> double
+ExChart.Engine.ProfileColours.From.init -> void
+ExChart.Engine.ProfileColours.ProfileColours(string! SeriesId, double From, double To) -> void
+ExChart.Engine.ProfileColours.SeriesId.get -> string!
+ExChart.Engine.ProfileColours.SeriesId.init -> void
+ExChart.Engine.ProfileColours.To.get -> double
+ExChart.Engine.ProfileColours.To.init -> void
+ExChart.Engine.ProfileColumn
+ExChart.Engine.ProfileColumn.<Clone>$() -> ExChart.Engine.ProfileColumn!
+ExChart.Engine.ProfileColumn.Equals(ExChart.Engine.ProfileColumn? other) -> bool
+ExChart.Engine.ProfileColumn.FormatCode.get -> string?
+ExChart.Engine.ProfileColumn.FormatCode.init -> void
+ExChart.Engine.ProfileColumn.Names.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExChart.Engine.ProfileColumn.Names.init -> void
+ExChart.Engine.ProfileColumn.ProfileColumn() -> void
+ExChart.Engine.ProfileColumn.Reversed.get -> bool
+ExChart.Engine.ProfileColumn.Reversed.init -> void
+ExChart.Engine.ProfileDrawing
+ExChart.Engine.ProfileDrawing.<Clone>$() -> ExChart.Engine.ProfileDrawing!
+ExChart.Engine.ProfileDrawing.As.get -> ExChart.Engine.ProfileShape
+ExChart.Engine.ProfileDrawing.As.init -> void
+ExChart.Engine.ProfileDrawing.Columns.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ProfileColumn!>!
+ExChart.Engine.ProfileDrawing.Columns.init -> void
+ExChart.Engine.ProfileDrawing.Equals(ExChart.Engine.ProfileDrawing? other) -> bool
+ExChart.Engine.ProfileDrawing.ProfileDrawing() -> void
+ExChart.Engine.ProfileScale
+ExChart.Engine.ProfileScale.<Clone>$() -> ExChart.Engine.ProfileScale!
+ExChart.Engine.ProfileScale.Deconstruct(out string! Name, out double From, out double To, out ExChart.Engine.EquatableList<(double Value, string! Label)>! Ticks) -> void
+ExChart.Engine.ProfileScale.Equals(ExChart.Engine.ProfileScale? other) -> bool
+ExChart.Engine.ProfileScale.From.get -> double
+ExChart.Engine.ProfileScale.From.init -> void
+ExChart.Engine.ProfileScale.Name.get -> string!
+ExChart.Engine.ProfileScale.Name.init -> void
+ExChart.Engine.ProfileScale.ProfileScale(string! Name, double From, double To, ExChart.Engine.EquatableList<(double Value, string! Label)>! Ticks) -> void
+ExChart.Engine.ProfileScale.Ticks.get -> ExChart.Engine.EquatableList<(double Value, string! Label)>!
+ExChart.Engine.ProfileScale.Ticks.init -> void
+ExChart.Engine.ProfileScale.To.get -> double
+ExChart.Engine.ProfileScale.To.init -> void
+ExChart.Engine.ProfileShape
+ExChart.Engine.ProfileShape.Lines = 0 -> ExChart.Engine.ProfileShape
+ExChart.Engine.ProfileShape.Matrix = 1 -> ExChart.Engine.ProfileShape
+ExChart.Engine.ProfileTitle
+ExChart.Engine.ProfileTitle.<Clone>$() -> ExChart.Engine.ProfileTitle!
+ExChart.Engine.ProfileTitle.Deconstruct(out ExChart.Engine.EquatableList<string!>! Lines, out double X, out double Y) -> void
+ExChart.Engine.ProfileTitle.Equals(ExChart.Engine.ProfileTitle? other) -> bool
+ExChart.Engine.ProfileTitle.Lines.get -> ExChart.Engine.EquatableList<string!>!
+ExChart.Engine.ProfileTitle.Lines.init -> void
+ExChart.Engine.ProfileTitle.ProfileTitle(ExChart.Engine.EquatableList<string!>! Lines, double X, double Y) -> void
+ExChart.Engine.ProfileTitle.X.get -> double
+ExChart.Engine.ProfileTitle.X.init -> void
+ExChart.Engine.ProfileTitle.Y.get -> double
+ExChart.Engine.ProfileTitle.Y.init -> void
+ExChart.Engine.ReadingColumn
+ExChart.Engine.ReadingColumn.<Clone>$() -> ExChart.Engine.ReadingColumn!
+ExChart.Engine.ReadingColumn.Deconstruct(out string! Name, out string? Value, out bool Read) -> void
+ExChart.Engine.ReadingColumn.Equals(ExChart.Engine.ReadingColumn? other) -> bool
+ExChart.Engine.ReadingColumn.Name.get -> string!
+ExChart.Engine.ReadingColumn.Name.init -> void
+ExChart.Engine.ReadingColumn.Read.get -> bool
+ExChart.Engine.ReadingColumn.Read.init -> void
+ExChart.Engine.ReadingColumn.ReadingColumn(string! Name, string? Value, bool Read) -> void
+ExChart.Engine.ReadingColumn.Value.get -> string?
+ExChart.Engine.ReadingColumn.Value.init -> void
+ExChart.Engine.SeriesKind.Profile = 10 -> ExChart.Engine.SeriesKind
+override ExChart.Engine.ChartProfile.Equals(object? obj) -> bool
+override ExChart.Engine.ChartProfile.GetHashCode() -> int
+override ExChart.Engine.ChartProfile.ToString() -> string!
+override ExChart.Engine.PlacedProfile.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedProfile.GetHashCode() -> int
+override ExChart.Engine.PlacedProfile.ToString() -> string!
+override ExChart.Engine.PlacedProfiles.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedProfiles.GetHashCode() -> int
+override ExChart.Engine.PlacedProfiles.ToString() -> string!
+override ExChart.Engine.PlacedScale.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedScale.GetHashCode() -> int
+override ExChart.Engine.PlacedScale.ToString() -> string!
+override ExChart.Engine.ProfileColours.Equals(object? obj) -> bool
+override ExChart.Engine.ProfileColours.GetHashCode() -> int
+override ExChart.Engine.ProfileColours.ToString() -> string!
+override ExChart.Engine.ProfileColumn.Equals(object? obj) -> bool
+override ExChart.Engine.ProfileColumn.GetHashCode() -> int
+override ExChart.Engine.ProfileColumn.ToString() -> string!
+override ExChart.Engine.ProfileDrawing.Equals(object? obj) -> bool
+override ExChart.Engine.ProfileDrawing.GetHashCode() -> int
+override ExChart.Engine.ProfileDrawing.ToString() -> string!
+override ExChart.Engine.ProfileScale.Equals(object? obj) -> bool
+override ExChart.Engine.ProfileScale.GetHashCode() -> int
+override ExChart.Engine.ProfileScale.ToString() -> string!
+override ExChart.Engine.ProfileTitle.Equals(object? obj) -> bool
+override ExChart.Engine.ProfileTitle.GetHashCode() -> int
+override ExChart.Engine.ProfileTitle.ToString() -> string!
+override ExChart.Engine.ReadingColumn.Equals(object? obj) -> bool
+override ExChart.Engine.ReadingColumn.GetHashCode() -> int
+override ExChart.Engine.ReadingColumn.ToString() -> string!
+static ExChart.Engine.ChartProfile.operator !=(ExChart.Engine.ChartProfile? left, ExChart.Engine.ChartProfile? right) -> bool
+static ExChart.Engine.ChartProfile.operator ==(ExChart.Engine.ChartProfile? left, ExChart.Engine.ChartProfile? right) -> bool
+static ExChart.Engine.ChartSeries.Rows(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartProfile!>! rows) -> ExChart.Engine.ChartSeries!
+static ExChart.Engine.PlacedProfile.operator !=(ExChart.Engine.PlacedProfile? left, ExChart.Engine.PlacedProfile? right) -> bool
+static ExChart.Engine.PlacedProfile.operator ==(ExChart.Engine.PlacedProfile? left, ExChart.Engine.PlacedProfile? right) -> bool
+static ExChart.Engine.PlacedProfiles.operator !=(ExChart.Engine.PlacedProfiles? left, ExChart.Engine.PlacedProfiles? right) -> bool
+static ExChart.Engine.PlacedProfiles.operator ==(ExChart.Engine.PlacedProfiles? left, ExChart.Engine.PlacedProfiles? right) -> bool
+static ExChart.Engine.PlacedScale.operator !=(ExChart.Engine.PlacedScale? left, ExChart.Engine.PlacedScale? right) -> bool
+static ExChart.Engine.PlacedScale.operator ==(ExChart.Engine.PlacedScale? left, ExChart.Engine.PlacedScale? right) -> bool
+static ExChart.Engine.ProfileColours.operator !=(ExChart.Engine.ProfileColours? left, ExChart.Engine.ProfileColours? right) -> bool
+static ExChart.Engine.ProfileColours.operator ==(ExChart.Engine.ProfileColours? left, ExChart.Engine.ProfileColours? right) -> bool
+static ExChart.Engine.ProfileColumn.operator !=(ExChart.Engine.ProfileColumn? left, ExChart.Engine.ProfileColumn? right) -> bool
+static ExChart.Engine.ProfileColumn.operator ==(ExChart.Engine.ProfileColumn? left, ExChart.Engine.ProfileColumn? right) -> bool
+static ExChart.Engine.ProfileDrawing.operator !=(ExChart.Engine.ProfileDrawing? left, ExChart.Engine.ProfileDrawing? right) -> bool
+static ExChart.Engine.ProfileDrawing.operator ==(ExChart.Engine.ProfileDrawing? left, ExChart.Engine.ProfileDrawing? right) -> bool
+static ExChart.Engine.ProfileScale.operator !=(ExChart.Engine.ProfileScale? left, ExChart.Engine.ProfileScale? right) -> bool
+static ExChart.Engine.ProfileScale.operator ==(ExChart.Engine.ProfileScale? left, ExChart.Engine.ProfileScale? right) -> bool
+static ExChart.Engine.ProfileTitle.operator !=(ExChart.Engine.ProfileTitle? left, ExChart.Engine.ProfileTitle? right) -> bool
+static ExChart.Engine.ProfileTitle.operator ==(ExChart.Engine.ProfileTitle? left, ExChart.Engine.ProfileTitle? right) -> bool
+static ExChart.Engine.ReadingColumn.operator !=(ExChart.Engine.ReadingColumn? left, ExChart.Engine.ReadingColumn? right) -> bool
+static ExChart.Engine.ReadingColumn.operator ==(ExChart.Engine.ReadingColumn? left, ExChart.Engine.ReadingColumn? right) -> bool

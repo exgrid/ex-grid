@@ -53,6 +53,35 @@
         <DocsExample Builtin="typeof(CurveFitting)" Mud="typeof(CurveFittingMud)" Files="@(["wwwroot/js/chart-formats.js"])" />
     </DocsSection>
 
+    <DocsSection Title="Rows read on many columns">
+        <p>
+            A scatter reads a row on two columns. Where the question is what the trades that lost have in common, over delta, gamma,
+            vega, the days left and a rating, a <strong>Profile</strong> series reads each row on all of them at once (ADR-0949). The chart's axis is
+            <code>ChartAxis.Categories</code> with the columns' names, <code>ChartSeries.Rows</code> takes a
+            <code>ChartProfile</code> for each row, its values in that order, and <code>Profiles</code> on the definition says how they are drawn:
+        </p>
+        <ul>
+            <li><strong>As lines</strong>, the default, also called parallel coordinates: a scale stands up for each column, and a row is a line from one to the next. Between two scales the line is no value; it is there to keep the row in sight.</li>
+            <li><strong>As a matrix</strong>, <code>As = ProfileShape.Matrix</code>: a small scatter for every two columns, each row a dot in all of them.</li>
+        </ul>
+        <p>
+            <strong>Drag to narrow the rows.</strong> The first drag chooses the rows in its box, and the next, over another scale or in another plot, leaves those of them that
+            are in it too; <kbd>Shift</kbd> with a drag chooses anew, and <kbd>Escape</kbd> lets them all go. The rows chosen are the
+            chart's <a href="exchart/tooltip#selecting-points">selected points</a>, each with its Row Key, so your page can add them up, as here, or show them in a grid.
+            On a phone, turn on Select points first. A chart whose <code>OnSelectionChanged</code> nobody hears takes no drag.
+        </p>
+        <p>
+            Pointing at a line or a dot shows its row on every scale or in every plot, and the tooltip gives its value on each column. <code>ColourBy</code> colours each row by one value more,
+            the P&amp;L here, about a centre if it has one. Hold the drag to the losses and the reason is on the screen: short gamma, with few days left.
+        </p>
+        <p>
+            Each column has a scale of its own, from its least value to its greatest over every row, and it stays where it is when a legend entry hides a series.
+            <code>Columns</code> gives a column its format code, runs it the other way with <code>Reversed</code>, as Days left here, or gives it <code>Names</code>, as a rating's grades: a value is then a place in them,
+            from 0. A row without a value on a column has no line to it, never one drawn past it, and the Notes count those rows.
+        </p>
+        <DocsExample Builtin="typeof(ManyColumns)" Mud="typeof(ManyColumnsMud)" Files="@(["Examples/Chart/OptionBook.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Many points on one pixel">
         <p>
             When two or more of a series' markers centre on the same device pixel, one marker is drawn, so every

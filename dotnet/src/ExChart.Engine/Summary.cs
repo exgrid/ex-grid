@@ -21,6 +21,12 @@ public static class ChartSummary
         var axis = definition.Axis;
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(title)) parts.Add(title.Trim().TrimEnd('.') + ".");
+        if (scene.Profiles is { } placed)
+        {
+            parts.AddRange(Rows(definition, scene, placed));
+            if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
+            return string.Join(" ", parts);
+        }
         parts.Add(scene.Round is { } shape && definition.Series.Count > 0 ? Circles(axis, scene, Round.Name(shape)) : $"{ChartCsv.Title(axis)}, {Across(axis, scene)}.");
         // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
         parts.AddRange(scene.Panels.SelectMany(p => p.ReferenceLines).Where(l => l.Axis == ReferenceAxis.Positions).Select(l => $"{l.Says}.").Distinct());
@@ -52,6 +58,19 @@ public static class ChartSummary
         }
         if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
         return string.Join(" ", parts);
+    }
+
+    // What a chart of Profiles shows (ADR-0949): its form, what each column holds of the rows drawn, and how many rows each series has.
+    private static IEnumerable<string> Rows(ChartDefinition definition, ChartScene scene, PlacedProfiles placed)
+    {
+        var ids = scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet();
+        var shown = definition.Series.Where(s => ids.Contains(s.Id)).ToList();
+        return
+        [
+            placed.As == ProfileShape.Lines ? $"Each row is a line across {placed.Scales.Count} scales." : $"Each row is a dot in a plot of every two of {placed.Scales.Count} columns.",
+            .. shown.Count == 0 ? ["No row is shown."] : Profiles.Said(placed, definition.Profiles!, shown),
+            .. shown.Select(s => $"{s.Name}, {(Profiles.Of(s).Count is var rows && rows == 1 ? "1 row" : $"{rows} rows")}."),
+        ];
     }
 
     // What a heat map shows (ADR-0906): its rows, what its colours run over, and the highest and the lowest of the cells in view, with the count of those that have no value.
@@ -287,7 +306,7 @@ public static class ChartSummary
     /// The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
     /// a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
     /// least and the greatest, each with its position and written as the series writes it, and what it comes to against its
-    /// target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map and a
+    /// target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles and a
     /// volume panel, what <see cref="Of"/> says of it, and after a panel's series what its Stacks add up to, in its words.
     /// </summary>
     /// <param name="definition">The chart.</param>
@@ -297,6 +316,7 @@ public static class ChartSummary
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(scene);
         if (scene.HeatMap is { } heat) return [.. Heat(definition, scene, heat)];
+        if (scene.Profiles is { } placed) return [.. Rows(definition, scene, placed)];
         var axis = definition.Axis;
         var byId = definition.Series.ToDictionary(s => s.Id);
         return [.. scene.Panels.SelectMany(panel =>

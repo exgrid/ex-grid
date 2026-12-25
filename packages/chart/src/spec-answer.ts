@@ -2,8 +2,10 @@
 // (ADR-0275) with how many pixels were thinned and how many points are missing. The port of the C# engine's
 // `ChartSpec.Answer`, held to it by the shared cases under tests/cases/chart/ (ADR-0370, section 3).
 import type { ChartData } from './chart-data';
+import type { ChartDefinition } from './definition';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics } from './metrics';
+import { profilesOf } from './profiles';
 import { buildScene, type ChartScene } from './scene';
 import { spansOf } from './spans';
 import { ChartSpecRefusedError, readChartSpec, type ChartSpecReading } from './spec';
@@ -64,15 +66,7 @@ export function answerChartSpec(
         }
         throw error;
     }
-    const parts = [chartSummary(definition, scene, reading.title)];
-    const thinned = scene.panels.reduce((sum, p) => sum + p.series.reduce((n, s) => n + s.thinned.length, 0), 0);
-    // What is thinned, merged or left out is that size's, and a page may draw the chart at another.
-    parts.push(`Laid out at ${roundTrip(metrics.width)} by ${roundTrip(metrics.height)} pixels, where ${thinned === 0 ? 'no pixel holds more than one point'
-        : `${String(thinned)} ${thinned === 1 ? 'pixel holds more than one point, and says its range' : 'pixels each hold more than one point, and say their range'}`}.`);
-    // A pair that has one of its two values is drawn, and the summary counts it; a range needs both (ADR-0908).
-    const missing = definition.series.reduce((sum, s) => sum + (s.kind === 'span' ? s.points.length - spansOf(s).length : s.points.filter(p => p.y === null).length), 0);
-    parts.push(missing === 0 ? 'No point is missing.'
-        : `${String(missing)} ${missing === 1 ? 'point is' : 'points are'} missing, drawn as ${missing === 1 ? 'a gap' : 'gaps'}.`);
+    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles === null ? pointsSaid(definition, scene, metrics) : rowsSaid(definition, scene, metrics))];
     // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
     const { opensInto } = reading;
     if (opensInto.length > 0) {
@@ -82,6 +76,29 @@ export function answerChartSpec(
     // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
     parts.push(...except(scene.notes, definition.notes.filter(n => !reading.remarks.includes(n))));
     return { accepted: true, text: parts.join(' '), reading };
+}
+
+const laidOut = ({ width, height }: ChartMetrics): string => `Laid out at ${roundTrip(width)} by ${roundTrip(height)} pixels, where`;
+
+// How much of the chart one pixel says of several points, and how many points are missing.
+function pointsSaid(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics): readonly string[] {
+    const thinned = scene.panels.reduce((sum, p) => sum + p.series.reduce((n, s) => n + s.thinned.length, 0), 0);
+    // What is thinned, merged or left out is that size's, and a page may draw the chart at another.
+    const said = `${laidOut(metrics)} ${thinned === 0 ? 'no pixel holds more than one point'
+        : `${String(thinned)} ${thinned === 1 ? 'pixel holds more than one point, and says its range' : 'pixels each hold more than one point, and say their range'}`}.`;
+    // A pair that has one of its two values is drawn, and the summary counts it; a range needs both (ADR-0908).
+    const missing = definition.series.reduce((sum, s) => sum + (s.kind === 'span' ? s.points.length - spansOf(s).length : s.points.filter(p => p.y === null).length), 0);
+    return [said, missing === 0 ? 'No point is missing.'
+        : `${String(missing)} ${missing === 1 ? 'point is' : 'points are'} missing, drawn as ${missing === 1 ? 'a gap' : 'gaps'}.`];
+}
+
+// How many of a chart of Profiles' lines or dots stand for several rows (ADR-0949). Its notes say which columns lack a value, and how often.
+function rowsSaid({ series, profiles }: ChartDefinition, { marks }: ChartScene, metrics: ChartMetrics): readonly string[] {
+    const merged = marks.filter(({ count }) => count > 1).length;
+    const drawn = profiles?.as === 'matrix' ? 'dot' : 'line';
+    const isWhole = series.every(s => profilesOf(s).every(row => row.values.every(v => v !== null)));
+    return [`${laidOut(metrics)} ${merged === 0 ? `no two rows are one ${drawn}` : merged === 1 ? `one ${drawn} stands for several rows` : `${String(merged)} ${drawn}s each stand for several rows`}.`,
+        ...(isWhole ? ['No value is missing.'] : [])];
 }
 
 // The distinct lines of `lines` that `said` does not hold, in their order, as C#'s `Except` gives them.

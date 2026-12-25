@@ -54,6 +54,12 @@ public enum SeriesKind
     /// zero (<see cref="ChartSeries.Spans"/>, ADR-0908).
     /// </summary>
     Span,
+
+    /// <summary>
+    /// One thing measured on several quantities, a value for each name of the axis: a line across their scales, or a dot in the plot of every two of them
+    /// (<see cref="ChartSeries.Profiles"/>, ADR-0949).
+    /// </summary>
+    Profile,
 }
 
 /// <summary>What a point of a Change is in its walk (ADR-0751).</summary>

@@ -201,7 +201,10 @@ export function pointScaleRefusal(s: ChartSeries): string | undefined {
     if (!keyed(s)) {
         return undefined;
     }
-    if (s.kind !== 'observation') {
+    if (s.kind === 'profile' && s.sizeBy !== undefined) {
+        return `'${s.name}' takes a size from a column, and a row of a Profile series is a line or many dots, which have none.`;
+    }
+    if (s.kind !== 'observation' && s.kind !== 'profile') {
         return `'${s.name}' takes a colour or a size from a column, which belongs to marks drawn one a row: an observation.`;
     }
     if (s.colourBy !== undefined) {

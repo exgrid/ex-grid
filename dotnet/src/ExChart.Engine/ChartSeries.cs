@@ -193,6 +193,22 @@ public sealed record ChartSeries
     private static ChartPoint[] EndsOf(IReadOnlyList<ChartSpan> spans, SpanEnds? ends) =>
         spans.Select(b => new ChartPoint(b.X, ends is null && b.From is null ? null : b.To)).ToArray();
 
+    /// <summary>
+    /// A Profile series' rows (ADR-0949), each with a value for every name of the axis. Setting them also sets <see cref="Points"/> to one a row, at its place
+    /// among them, from 0, and at no height.
+    /// </summary>
+    public IReadOnlyList<ChartProfile>? Profiles
+    {
+        get => _profiles;
+        init
+        {
+            _profiles = value;
+            if (value is not null) Points = value.Select((p, i) => new ChartPoint(i, null) { Name = p.Name, Row = p.Row }).ToArray();
+        }
+    }
+
+    private readonly IReadOnlyList<ChartProfile>? _profiles;
+
     /// <summary>What each bar of an Amount is read against (ADR-0909), or null.</summary>
     public SeriesTarget? Target { get; init; }
 
@@ -263,7 +279,7 @@ public sealed record ChartSeries
     public AppearanceKeys EffectiveKeys => Keys ?? new AppearanceKeys(Id);
 
     /// <summary>Whether its axis reaches zero, defaults applied.</summary>
-    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span ? FromZero == true : FromZero != false);
+    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile ? FromZero == true : FromZero != false);
 
     /// <summary>A series of points.</summary>
     public static ChartSeries Of(string id, string name, SeriesKind kind, IEnumerable<ChartPoint> points) =>
@@ -280,6 +296,10 @@ public sealed record ChartSeries
     /// <summary>The Spans between two values at each position (ADR-0908): ranges from the lower to the higher, or pairs either way round where <paramref name="ends"/> names their ends.</summary>
     public static ChartSeries Between(string id, string name, IEnumerable<ChartSpan> spans, SpanEnds? ends = null) =>
         new() { Id = id, Name = name, Kind = SeriesKind.Span, Ends = ends, Spans = spans.ToArray() };
+
+    /// <summary>The Profiles of these rows (ADR-0949): lines across a scale for each name of the axis, or dots in the plot of every two of them.</summary>
+    public static ChartSeries Rows(string id, string name, IEnumerable<ChartProfile> rows) =>
+        new() { Id = id, Name = name, Kind = SeriesKind.Profile, Profiles = rows.ToArray() };
 
     /// <summary>A series sampled from the Consumer's function over a range.</summary>
     public static ChartSeries Sampled(string id, string name, SeriesKind kind, double from, double to, Func<double, ChartValue?> valueAt) =>

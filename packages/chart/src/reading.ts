@@ -12,10 +12,11 @@ import { resolveMetrics, type ChartMetrics, type ChartMetricsResolved } from './
 import type { ChartAxis, ChartPoint, ChartSeries, ChartSpan, ChartValue, DistributionBox, ForecastPart, PriceBoxes, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy, greatest, least } from './numbers';
-import { pointName } from './point-labels';
+import { pointName, profileName } from './point-labels';
 import { boxesIn } from './price-boxes';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
-import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
+import { bandsOf, colourSaid, profilesOf, writeColumn, type PlacedProfiles } from './profiles';
+import { yOf, type ChartMark, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { pointedSlices } from './round';
 import { segmentAt } from './series-drawing';
 import { withoutShares, writeShare, type Shares } from './shares';
@@ -41,7 +42,7 @@ export interface ReadingLine {
     readonly stacked: boolean;
     /** Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908). */
     readonly paired: boolean;
-    /** The colour of its cell, which its swatch is filled with, where the chart is read by colour (ADR-0906); `null` on any other. */
+    /** The colour of its cell, which its swatch is filled with, where the chart is read by colour (ADR-0906), or of the row, where a column colours it (ADR-0949); `null` on any other. */
     readonly cell: ReadingCell | null;
     /** Its value at the position, written through the series' format; `null` when it has none there. */
     readonly value: string | null;
@@ -51,7 +52,7 @@ export interface ReadingLine {
     readonly y: number | null;
 }
 
-/** The colour of a heat map's cell in the tooltip (ADR-0906). */
+/** The colour of a heat map's cell (ADR-0906), or of a row coloured by a column (ADR-0949), in the tooltip. */
 export interface ReadingCell {
     /** The band of the scale, low to high, or `null` where the cell has no value. */
     readonly band: number | null;
@@ -81,12 +82,24 @@ export interface ReadingEvent {
     readonly tone: ReferenceTone | null;
 }
 
+/** What a row of a Profile series holds on one column, in the tooltip (ADR-0949). */
+export interface ReadingColumn {
+    /** The column's name. */
+    readonly name: string;
+    /** The row's value there, as the column writes it; `null` where it has none. */
+    readonly value: string | null;
+    /** Whether the plot of a matrix the row was read in is of this column. */
+    readonly read: boolean;
+}
+
 /** What the tooltip says at one position in one panel, over a mark, over an edge or over a dot of the strip (ADR-0270, ADR-0815). */
 export interface ChartReading {
     /** The position, written as the axis writes it, or what the mark or the edge is named by. */
     readonly position: string;
     /** The lines shown, top to bottom: the nearest to the pointer's height, as many as fit the plot. */
     readonly lines: readonly ReadingLine[];
+    /** What a row of a Profile series holds on each column, in their order (ADR-0949); its one line then names its series and has an empty value. None over anything else. */
+    readonly columns: readonly ReadingColumn[];
     /** How many series are not listed, which the tooltip says as "and M more series"; never a silent cut. */
     readonly more: number;
     /** The totals of the panel's Stacks at the position (ADR-0750), and where its walks stand after a change there (ADR-0751). */
@@ -260,6 +273,9 @@ export function readingOfMark(definition: ChartDefinition, scene: ChartScene, ma
     const look = lookOf(scene, m.panel, s.id);
     const p = elementAt(s.points, m.point);
     const axis = definition.axis;
+    if (scene.profiles !== null) {
+        return readingOfRow(definition, scene.profiles, s, m, look);
+    }
     const value = `${writePosition(axis, p.x)}, ${p.y === null ? '' : writeValue(s, p.y)}`;
     let note = join(join(observedBounds(s.interval, m.point, v => writeValue(s, v), s.xInterval === undefined ? '' : 'y '),
         observedBounds(s.xInterval, m.point, v => writePosition(axis, toNumber(v)), 'x ')),
@@ -280,6 +296,24 @@ export function readingOfMark(definition: ChartDefinition, scene: ChartScene, ma
     return reading(pointName(s, axis, p), [readingLine(s, s.name, look, value, note, m.y)], 0);
 }
 
+// What a line or a dot of a chart of Profiles says (ADR-0949): the row, and its value on every column wherever it is read.
+function readingOfRow({ axis, profiles }: ChartDefinition, placed: PlacedProfiles, s: ChartSeries, { point, count, panel, y }: ChartMark, look: SeriesLook): ChartReading {
+    const p = elementAt(s.points, point);
+    const { columns } = defined(profiles, 'how the Profiles are drawn');
+    const { values } = elementAt(profilesOf(s), point);
+    const note = join(count > 1 ? `${String(count)} rows here: ${profileName(s, p)} and ${String(count - 1)} more` : null, colourSaid(s, point));
+    const pair = placed.pairs[panel];
+    // The swatch has the row's own colour: the series' would be read as a value of the key.
+    const band = bandsOf(placed, s)(point);
+    const cell = band === undefined ? null : Object.freeze({ band, diverging: s.colourBy?.centre !== undefined });
+    return Object.freeze({
+        ...reading(pointName(s, axis, p), [Object.freeze({ ...readingLine(s, s.name, look, '', note, y), kind: placed.as === 'matrix' ? 'observation' : 'profile', cell })], 0),
+        columns: Object.freeze(values.map((v, i) => Object.freeze({
+            name: elementAt(placed.scales, i).name, value: v === null ? null : writeColumn(elementAt(columns, i), v), read: pair !== undefined && pair.includes(i),
+        }))),
+    });
+}
+
 /**
  * What the tooltip says over an edge (ADR-0321): its two keys. An edge has no value of its own, and nothing
  * about it is read from its nodes.
@@ -298,7 +332,7 @@ export function readingOfEdge(definition: ChartDefinition, scene: ChartScene, ed
 }
 
 function reading(position: string, lines: readonly ReadingLine[], more: number, totals: readonly ReadingTotal[] = [], events: readonly ReadingEvent[] = [], moreEvents = 0): ChartReading {
-    return Object.freeze({ position, lines: Object.freeze([...lines]), more, totals: Object.freeze([...totals]), events: Object.freeze([...events]), moreEvents });
+    return Object.freeze({ position, lines: Object.freeze([...lines]), columns: Object.freeze([]), more, totals: Object.freeze([...totals]), events: Object.freeze([...events]), moreEvents });
 }
 
 function readingLine(s: ChartSeries, name: string, look: SeriesLook, value: string | null, note: string | null, y: number | null): ReadingLine {

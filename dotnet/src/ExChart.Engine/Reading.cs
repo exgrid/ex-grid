@@ -24,7 +24,7 @@ public sealed record ReadingLine(string Id, string Name, SeriesLook Look, string
     public ReadingCell? Cell { get; init; }
 }
 
-/// <summary>The colour of a heat map's cell in the tooltip (ADR-0906).</summary>
+/// <summary>The colour of a heat map's cell (ADR-0906), or of a row coloured by a column (ADR-0949), in the tooltip.</summary>
 /// <param name="Band">The band of the scale, low to high, or null where the cell has no value.</param>
 /// <param name="Diverging">Whether the scale diverges from a centre.</param>
 public sealed record ReadingCell(int? Band, bool Diverging);
@@ -42,12 +42,21 @@ public sealed record ReadingTotal(string Name, string? Value, string? Note);
 /// <param name="Tone">Its tone, or null.</param>
 public sealed record ReadingEvent(string Name, string? Position, string? Text, ReferenceTone? Tone);
 
+/// <summary>What a row of a Profile series holds on one column, in the tooltip (ADR-0949).</summary>
+/// <param name="Name">The column's name.</param>
+/// <param name="Value">The row's value there, as the column writes it; null where it has none.</param>
+/// <param name="Read">Whether the plot of a matrix the row was read in is of this column.</param>
+public sealed record ReadingColumn(string Name, string? Value, bool Read);
+
 /// <summary>What the tooltip says at one position in one panel, over a mark, over an edge or over a dot of the strip (ADR-0270, ADR-0815).</summary>
 /// <param name="Position">The position, written as the axis writes it.</param>
 /// <param name="Lines">The lines shown, top to bottom: the nearest to the pointer's height, as many as fit the plot.</param>
 /// <param name="More">How many series are not listed, which the tooltip says as "and M more series"; never a silent cut.</param>
 public sealed record ChartReading(string Position, EquatableList<ReadingLine> Lines, int More)
 {
+    /// <summary>What a row of a Profile series holds on each column, in their order (ADR-0949); its one line then names its series and has an empty value. None over anything else.</summary>
+    public EquatableList<ReadingColumn> Columns { get; init; } = EquatableList<ReadingColumn>.Empty;
+
     /// <summary>The totals of the panel's Stacks at the position (ADR-0750), and where its walks stand after a change there (ADR-0751).</summary>
     public EquatableList<ReadingTotal> Totals { get; init; } = EquatableList<ReadingTotal>.Empty;
 
@@ -296,6 +305,8 @@ public static class ChartReadings
         var look = scene.Panels[m.Panel].Series.First(p => p.Id == s.Id).Look;
         var p = s.Points[m.Point];
         var axis = definition.Axis;
+        if (scene.Profiles is { } placed)
+            return OfRow(definition, placed, s, m, look);
         var value = $"{axis.Write(p.X)}, {(p.Y is { } y ? s.Write(y) : "")}";
         var note = Join(Join(ObservedBounds(s.Interval, m.Point, s.Write, s.XInterval is null ? "" : "y "), ObservedBounds(s.XInterval, m.Point, v => axis.Write(v.ToDouble()), "x ")),
             m.Count > 1 ? $"{m.Count} points here: {p.Name ?? "this one"} and {m.Count - 1} more" : null);
@@ -309,6 +320,26 @@ public static class ChartReadings
             note = Join(note, $"{d.Title} {d.Values[m.Point] ?? "has no value"}");
         // A node with no label is named by its key (ADR-0321).
         return new ChartReading(PointLabelling.PointName(s, axis, p), new[] { new ReadingLine(s.Id, s.Name, look, value, note, m.Y) { Kind = s.Kind } }.ToEquatableList(), 0);
+    }
+
+    // What a line or a dot of a chart of Profiles says (ADR-0949): the row, and its value on every column wherever it is read.
+    private static ChartReading OfRow(ChartDefinition definition, PlacedProfiles placed, ChartSeries s, ChartMark m, SeriesLook look)
+    {
+        var name = PointLabelling.RowName(s, s.Points[m.Point]);
+        var note = Join(m.Count > 1 ? $"{m.Count} rows here: {name} and {m.Count - 1} more" : null,
+            s.ColourBy is { } c ? $"{c.Title} {c.Values[m.Point]?.ToInvariantString() ?? "has no value"}" : null);
+        var matrix = placed.As == ProfileShape.Matrix;
+        var line = new ReadingLine(s.Id, s.Name, look, "", note, m.Y)
+        {
+            Kind = matrix ? SeriesKind.Observation : SeriesKind.Profile,
+            // The swatch has the row's own colour: the series' would be read as a value of the key.
+            Cell = s.ColourBy is { } by ? new ReadingCell(Profiles.BandsOf(placed.Colours, s)(m.Point).Band, by.Centre is not null) : null,
+        };
+        return new ChartReading(name, new[] { line }.ToEquatableList(), 0)
+        {
+            Columns = Profiles.Of(s)[m.Point].Values.Select((v, i) => new ReadingColumn(placed.Scales[i].Name, v is { } own ? Profiles.Write(definition.Profiles!.Columns[i], own) : null,
+                matrix && placed.Pairs[m.Panel] is var pair && (pair.Across == i || pair.Up == i))).ToEquatableList(),
+        };
     }
 
     /// <summary>

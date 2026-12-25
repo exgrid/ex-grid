@@ -26,7 +26,9 @@ export type SeriesKind =
     /** Many values at one position, said by their quartiles, their median and how far they reach: a box with whiskers (ADR-0907). */
     | 'distribution'
     /** Two values at one position and what lies between them: a bar from the lower to the higher, or two marks where its ends have names (ADR-0908). */
-    | 'span';
+    | 'span'
+    /** One thing measured on several quantities, a value for each name of the axis: a line across their scales, or a dot in the plot of every two of them (ADR-0949). */
+    | 'profile';
 
 /** What a point of a Change is in its walk (ADR-0751): a change; a total handed in, such as an opening or a closing value;
  * or a sum the chart adds up, whose point has no value. */
@@ -34,6 +36,37 @@ export type WalkPart = 'change' | 'total' | 'sum';
 
 /** The circle a chart draws its Stack of shares as (ADR-0902): whole, or with a hole in the middle. */
 export type RoundShape = 'pie' | 'donut';
+
+/** How a chart of Profiles is drawn (ADR-0949): a line a row across a scale for each column, or a plot for every two columns. */
+export type ProfileShape = 'lines' | 'matrix';
+
+/** A column of a chart of Profiles: how its values are written, and which way its scale runs (ADR-0949). */
+export interface ProfileColumn {
+    /** The Excel format code its values and its ticks are written with; as they are by default. */
+    readonly formatCode?: string;
+    /** What the column holds where it holds no quantity but one of these, in this order, such as a rating's grades: a value is then a place among them, from 0. */
+    readonly names?: readonly string[];
+    /** Whether its scale runs the other way, its least value at the top and at the right: for a column of which less is better. Not by default. */
+    readonly reversed?: boolean;
+}
+
+/** How the Profiles of a chart are drawn, and what is said of their columns (ADR-0949). */
+export interface ProfileDrawing {
+    /** The form; `lines` by default. */
+    readonly as?: ProfileShape;
+    /** What is said of each column, one for each name of the axis, in their order; nothing by default. */
+    readonly columns?: readonly ProfileColumn[];
+}
+
+/** A row of a Profile series: a value for each name of the chart's axis (ADR-0949). */
+export interface ChartProfile {
+    /** Its values, one for each column in the axis' order; `null` where it has none. */
+    readonly values: readonly (ChartValue | null)[];
+    /** What it is called in the tooltip and the files; its Row Key, or its place among the rows, by default. */
+    readonly name?: string;
+    /** Its Row Key, which a click and a selection carry; absent for a row known by its place alone. */
+    readonly row?: unknown;
+}
 
 /** How a chart reads its series by colour (ADR-0906): each a row, each of its values a cell. */
 export interface HeatMap {
@@ -577,6 +610,8 @@ export interface ChartSeriesOptions {
     readonly spans?: readonly ChartSpan[];
     /** What the two ends of its Spans are; without them a Span runs from its lower value to its higher (ADR-0908). */
     readonly ends?: SpanEnds;
+    /** A Profile series' rows (ADR-0949); its points then stand at each row's place among them, from 0, and hold no value. */
+    readonly profiles?: readonly ChartProfile[];
     /** What each bar of an Amount is read against (ADR-0909). */
     readonly target?: SeriesTarget;
     /** The vertical Interval (ADR-0303, ADR-0304). */
@@ -670,6 +705,8 @@ export interface ChartSeries {
     readonly spans?: readonly ChartSpan[];
     /** What the two ends of its Spans are, if they have names (ADR-0908). */
     readonly ends?: SpanEnds;
+    /** A Profile series' rows, if it is one (ADR-0949). */
+    readonly profiles?: readonly ChartProfile[];
     /** What each of its bars is read against, if anything (ADR-0909). */
     readonly target?: SeriesTarget;
     /** Its vertical Interval, if any. */

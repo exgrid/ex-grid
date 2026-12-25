@@ -43,6 +43,7 @@ public static class LatticeTables
         "earned" => DeskHeat.Table,
         "desk-days" => DeskSpread.Table,
         "desk-half-year" => DeskShapes.Table,
+        "option-book" => OptionBook.Table,
         "desk-risk" => DeskRisk.Table,
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
@@ -443,6 +444,26 @@ public static class LatticeTables
           "series": [
             { "id": "pnl", "name": "Daily P&L", "kind": "distribution", "data": "desk-half-year", "x": "desk", "y": "pnl",
               "outline": true, "dots": true, "format": "#,##0" }
+          ]
+        }
+        """;
+
+    /// <summary>A book's trades read on five columns at once, a line each, coloured by a sixth.</summary>
+    public const string BookSpec = """
+        {
+          "version": 1,
+          "title": "The option book, USD thousands",
+          "axis": { "values": "labels" },
+          "series": [
+            { "id": "trades", "name": "Trades", "kind": "profile", "data": "option-book", "label": "trade", "key": "trade",
+              "columns": [
+                { "column": "delta", "title": "Delta", "format": "#,##0" },
+                { "column": "gamma", "title": "Gamma", "format": "0.0" },
+                { "column": "vega", "title": "Vega", "format": "#,##0" },
+                { "column": "days", "title": "Days left", "reversed": true },
+                { "column": "rating", "title": "Rating", "names": ["AAA", "AA", "A", "BBB", "BB"], "reversed": true }
+              ],
+              "colour": { "column": "pnl", "scale": "diverging", "centre": 0, "title": "P&L" } }
           ]
         }
         """;

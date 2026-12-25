@@ -14,9 +14,9 @@
  * @packageDocumentation
  */
 export type {
-    AppearanceKeys, AxisBreak, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartPoint, ChartSeries,
+    AppearanceKeys, AxisBreak, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartPoint, ChartProfile, ChartSeries,
     ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, DistributionBox, EventMark, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, OutlinePlace, OutlineWidths, PixelSummary,
-    PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StepSide, TargetValue, WalkPart,
+    PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileColumn, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StepSide, TargetValue, WalkPart,
 } from './model';
 export type { LeftOut } from './axis-breaks';
 export type { BarRole } from './bars';
@@ -40,9 +40,10 @@ export type {
 } from './scene';
 export type { PlacedGroup } from './axis-groups';
 export { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from './reading';
+export type { PlacedProfile, PlacedProfiles, PlacedScale, ProfileColours, ProfileScale, ProfileTitle } from './profiles';
 export type { PlacedCircle, PlacedSlice } from './round';
 export type { HeatCell, HeatColumn, HeatKey, HeatRow, PlacedHeatMap } from './heat-map';
-export type { ChartReading, ReadingCell, ReadingEvent, ReadingLine, ReadingTotal } from './reading';
+export type { ChartReading, ReadingCell, ReadingColumn, ReadingEvent, ReadingLine, ReadingTotal } from './reading';
 export { chartFigures, chartSummary } from './summary';
 export { chartCsvLong, chartCsvWide, chartTable } from './csv';
 export type { ChartCsvOptions, ChartTable } from './csv';

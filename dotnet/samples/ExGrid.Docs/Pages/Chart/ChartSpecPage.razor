@@ -188,6 +188,13 @@
             <code>"outline": { "bandwidth": 5, "widths": "shared" }</code> asks for another bandwidth, in the values' own units, and for one scale of widths.
         </p>
         <p>
+            <code>"kind": "profile"</code> (ADR-0949) reads each row on <a href="exchart/scatter#rows-read-on-many-columns">many columns at once</a>. It names
+            <code>"columns"</code> in place of <code>x</code> and <code>y</code>, each by name or as <code>{ "column": "gamma", "title": "Gamma", "format": "0.0" }</code>, with
+            <code>"reversed": true</code> for a scale that runs the other way. A column of text stands in the order its rows first hold it, or in the one <code>"names"</code> gives. Each row is a line, as the
+            "A row on many columns" button shows; <code>"matrix": true</code> at the top of the spec draws a scatter of every two columns in their place. The answer gives each column's
+            range, and says how many lines stand for several rows, so an AI does not take a line for a count.
+        </p>
+        <p>
             A series of <code>"kind": "span"</code> (ADR-0908) draws the two values a position lies between, as
             <a href="exchart/series#ranges-and-dumbbells">a range or a dumbbell</a>. Where they are two columns of a row, name them:
             <code>"from": "low", "to": "high"</code>, with <code>"ends": ["2025", "2026"]</code> where the two are one quantity twice. Where one column holds both, a row each, as a query grouped by

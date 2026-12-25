@@ -722,6 +722,24 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, bar.GetProperty("spans").ValueKind);
     }
 
+    [Fact] // ADR-0949: Profiles cross as their values, a name and a Row Key, and with what is said of the columns they stand on
+    public void Profiles_reach_the_browser_half_as_their_rows_and_their_columns()
+    {
+        var chart = new ChartDefinition(ChartAxis.Categories(["delta", "rating"]), [ChartSeries.Rows("t", "Trades", [new([120.5m, 0m], "Swap", "t1"), new([null, 1m])])])
+        {
+            Profiles = new ProfileDrawing { As = ProfileShape.Matrix, Columns = [new() { FormatCode = "0.0" }, new() { Names = ["A", "BBB"], Reversed = true }] },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("profile", series.GetProperty("kind").GetString());
+        Assert.Equal("""[[[120.5,0],"Swap","t1"],[[null,1],null,null]]""", series.GetProperty("profiles").GetRawText());
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"as":"matrix","columns":[{"formatCode":"0.0","names":null,"reversed":false},{"formatCode":null,"names":["A","BBB"],"reversed":true}]}""", sent.GetProperty("profiles").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("profiles").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("profiles").ValueKind);
+    }
+
     [Fact] // ADR-0907: a Distribution crosses as its boxes and what they say, its medians made again in the browser half, and its figures' writing with it
     public void A_distribution_reaches_the_browser_half_as_its_boxes()
     {

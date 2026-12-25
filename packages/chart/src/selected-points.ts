@@ -3,9 +3,10 @@
 import { stackOf, standsBeside } from './bars';
 import type { ChartDefinition } from './definition';
 import { pointAt } from './held';
-import type { ChartAxis, ChartSeries } from './model';
+import type { ChartAxis, ChartProfile, ChartSeries } from './model';
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
+import { bandsOf, dotAt, heightsOf, isInBox, linePlace, profilesOf, type PlacedProfiles } from './profiles';
 import { onAxis, standingIn, yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { heightOfPoint } from './series-drawing';
 import { standingLevels, type StandingStack } from './stacked-areas';
@@ -13,7 +14,8 @@ import { labelName } from './values';
 
 /**
  * A point of a chart the user has chosen (ADR-0935): never a pixel nor a mark. A point that has a Row Key is known by it,
- * and any other by its series and its position, so two of one series at one position are selected together.
+ * and any other by its series and its position, so two of one series at one position are selected together. A row of a Profile
+ * series stands at no one position: its own is its place among the series' rows, from 0 (ADR-0949).
  */
 export interface SelectedPoint {
     /** The series' identity, as the Chart Definition gives it. */
@@ -39,8 +41,11 @@ export interface PointBox {
 }
 
 // Whether a series holds a value at the point `i`. A pair may have only its first (ADR-0908), where the point it is read at has none, and a sum of a walk
-// is added up by the chart (ADR-0751).
+// is added up by the chart (ADR-0751). A row of a Profile series holds one where it does on any column.
 function holds(s: ChartSeries, i: number): boolean {
+    if (s.profiles !== undefined) {
+        return elementAt(s.profiles, i).values.some(v => v !== null);
+    }
     const { y, part } = elementAt(s.points, i);
     const span = s.spans?.[i];
     return y !== null || part === 'sum' || (span !== undefined && (span.from !== null || span.to !== null));
@@ -105,6 +110,9 @@ const noneOf: ReadonlySet<number> = new Set();
 export const withPoints = (held: ChosenPoints, points: ChosenPoints): ChosenPoints =>
     chosen([...new Set([...held.keys(), ...points.keys()])].map(id => [id, new Set([held, points].flatMap(from => [...(from.get(id) ?? noneOf)]))]));
 
+/** Those chosen that are among `points`; what a drag over a chart of Profiles leaves of them (ADR-0949). */
+export const amongPoints = (held: ChosenPoints, points: ChosenPoints): ChosenPoints => chosen([...held].map(([id, own]) => [id, new Set([...own].filter(i => points.get(id)?.has(i) === true))]));
+
 /** Those chosen without `points`. */
 export const withoutPoints = (held: ChosenPoints, points: ChosenPoints): ChosenPoints =>
     chosen([...held].map(([id, own]) => [id, new Set([...own].filter(i => points.get(id)?.has(i) !== true))]));
@@ -141,6 +149,15 @@ export function carriedPoints(before: ChartAxis, after: ChartAxis, selected: rea
     }));
 }
 
+/** What stands of `selected` when a chart of Profiles gives way to another (ADR-0949): a row found by its Row Key, and one known by its place alone where the same row is still there. */
+export function carriedRows(before: ChartDefinition, after: ChartDefinition, selected: readonly SelectedPoint[]): readonly SelectedPoint[] {
+    const at = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartProfile | undefined => series.find(s => s.id === seriesId)?.profiles?.[position];
+    return Object.freeze(selected.filter(p => {
+        const [was, is] = [at(before, p), at(after, p)];
+        return p.row !== undefined || (was !== undefined && is !== undefined && was.name === is.name && was.values.length === is.values.length && was.values.every((v, i) => v === is.values[i]));
+    }));
+}
+
 const sameNames = (a: ChartAxis, b: ChartAxis): boolean =>
     a.values === b.values && a.labels.length === b.labels.length && a.labels.every((_, i) => labelName(a, i) === labelName(b, i));
 
@@ -162,6 +179,9 @@ export function pointsOfMark(definition: ChartDefinition, scene: ChartScene, mar
     const s = seriesOf(definition, m.seriesId);
     if (m.count === 1) {
         return chosen([[s.id, new Set([m.point])]]);
+    }
+    if (scene.profiles !== null) {
+        return chosen([[s.id, rowsOfMark(scene, scene.profiles, s, mark, devicePixelRatio)]]);
     }
     const place = placer(definition, s, elementAt(scene.panels, m.panel), scene);
     const pixel = (x: number, y: number): string => `${String(Math.floor(x * devicePixelRatio))},${String(Math.floor(y * devicePixelRatio))}`;
@@ -193,6 +213,9 @@ export function pointsInBox(definition: ChartDefinition, scene: ChartScene, pane
             .map(r => [r.seriesId, heldWhere(seriesOf(definition, r.seriesId), within(touched))]));
     }
     const p = elementAt(scene.panels, panel);
+    if (scene.profiles !== null) {
+        return rowsInBox(definition, scene.profiles, p, panel, box);
+    }
     const standing = standingStacks(definition, p);
     return chosen(p.series.map(piece => {
         const s = seriesOf(definition, piece.id);
@@ -205,6 +228,38 @@ export function pointsInBox(definition: ChartDefinition, scene: ChartScene, pane
             const at = place(i);
             return at !== null && at.x >= box.from - onEdge && at.x <= box.to + onEdge && at.y >= box.top - onEdge && at.y <= box.foot + onEdge;
         })];
+    }));
+}
+
+// Every row a line or a dot of a chart of Profiles stands for (ADR-0949): those whose own fall on the same device pixels, in the same colour.
+function rowsOfMark(scene: ChartScene, profiles: PlacedProfiles, s: ChartSeries, mark: number, devicePixelRatio: number): ReadonlySet<number> {
+    const { panel, point } = elementAt(scene.marks, mark);
+    const { plot } = elementAt(scene.panels, panel);
+    const bandOf = bandsOf(profiles, s);
+    const placeOf = (i: number): string | null => {
+        const row = elementAt(profilesOf(s), i);
+        const at = profiles.as === 'lines' ? linePlace(profiles, row, devicePixelRatio) : dotPlace(dotAt(profiles, panel, plot, row), devicePixelRatio);
+        return at === null ? null : `${String(bandOf(i))};${at}`;
+    };
+    const own = placeOf(point);
+    return new Set(profilesOf(s).flatMap((_, i) => (own !== null && placeOf(i) === own ? [i] : [])));
+}
+
+const dotPlace = (at: Place | null, dpr: number): string | null => (at === null ? null : `${String(Math.floor(at.x * dpr))},${String(Math.floor(at.y * dpr))}`);
+
+// The rows whose lines, or dots, a box over a chart of Profiles holds.
+function rowsInBox(definition: ChartDefinition, profiles: PlacedProfiles, { series, plot }: PanelScene, panel: number, box: PointBox): ChosenPoints {
+    const xs = profiles.placed.map(p => p.at);
+    const isIn = (row: ChartProfile): boolean => {
+        if (profiles.as === 'lines') {
+            return isInBox(xs, heightsOf(profiles, row), { left: box.from, right: box.to, top: box.top, foot: box.foot });
+        }
+        const at = dotAt(profiles, panel, plot, row);
+        return at !== null && at.x >= box.from - onEdge && at.x <= box.to + onEdge && at.y >= box.top - onEdge && at.y <= box.foot + onEdge;
+    };
+    return chosen(profiles.placed.length === 0 ? [] : series.map(({ id }) => {
+        const s = seriesOf(definition, id);
+        return [id, new Set(profilesOf(s).flatMap((row, i) => (holds(s, i) && isIn(row) ? [i] : [])))];
     }));
 }
 

@@ -140,6 +140,9 @@ public sealed record LegendEntry(string Id, string Name, SeriesLook Look, bool H
 
     /// <summary>Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908).</summary>
     public bool Paired { get; init; }
+
+    /// <summary>Whether its lines take their colour from a column and none is drawn in its own (ADR-0949), whose swatch has none either: it would be read as a value of the key.</summary>
+    public bool ByColour { get; init; }
 }
 
 /// <summary>What a way of filling a Change's bar means, said once beside a panel's legend and never a button (ADR-0751).</summary>

@@ -1,0 +1,41 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap" Class="mb-2">
+    <MudSwitch T="bool" Value="_shape == ProfileShape.Matrix" ValueChanged="m => Show(m ? ProfileShape.Matrix : ProfileShape.Lines, _byPnl)" Color="Color.Primary" Label="Every two columns, as a matrix" />
+    <MudSwitch T="bool" Value="_byPnl" ValueChanged="p => Show(_shape, p)" Color="Color.Primary" Label="Coloured by P&L" />
+</MudStack>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="_definition" Title="The option book, a line a trade" Width="760" Height="@(_shape == ProfileShape.Matrix ? 560 : 380)"
+             Selected="_selected" OnSelectionChanged="SelectionChanged" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<p class="docs-muted">@_said</p>
+
+@code {
+    private ProfileShape _shape = ProfileShape.Lines;
+    private bool _byPnl = true;
+    private ChartDefinition _definition = OptionBook.Chart(ProfileShape.Lines, true);
+    private ChartSelection _selected = ChartSelection.None;
+    private string _said = Asked;
+
+    private const string Asked = "Drag down the lower part of the Gamma scale, and then down the upper part of Days left.";
+
+    // The rows chosen are the page's. Coloured another way the trades are other series, whose points a selection names, so it is let go.
+    private void Show(ProfileShape shape, bool byPnl)
+    {
+        if (byPnl != _byPnl)
+            SelectionChanged(ChartSelection.None);
+        (_shape, _byPnl) = (shape, byPnl);
+        _definition = OptionBook.Chart(shape, byPnl);
+    }
+
+    private void SelectionChanged(ChartSelection selection)
+    {
+        _selected = selection;
+        var ids = selection.Points.Select(p => p.Row).OfType<string>().ToHashSet();
+        var trades = OptionBook.Trades.Where(t => ids.Contains(t.Id)).ToList();
+        _said = trades.Count == 0 ? Asked : $"{trades.Count} of {OptionBook.Trades.Length} trades, whose P&L comes to {trades.Sum(t => t.Pnl):#,##0} of {OptionBook.Trades.Sum(t => t.Pnl):#,##0}, USD k.";
+    }
+}

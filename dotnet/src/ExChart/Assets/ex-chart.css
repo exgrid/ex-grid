@@ -308,9 +308,31 @@
 .ex-chart-cell-over { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1.5; }
 .ex-chart-cell-over-halo { stroke: var(--_ex-chart-background); stroke-width: 4; }
 
+/* Rows read on several columns (ADR-0949): a scale for each, its labels over the lines on the background's halo, and a thin line a row. The row read is drawn
+   over every other, bold. */
+.ex-chart-row-scales { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1; }
+.ex-chart-row-title { fill: var(--_ex-chart-text); }
+.ex-chart-row-labels { stroke: var(--_ex-chart-background); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; font-variant-numeric: tabular-nums; }
+.ex-chart-row-lines { fill: none; stroke-width: 1; stroke-linejoin: round; }
+.ex-chart-line-1 .ex-chart-row-lines:not(.ex-chart-row-alone) { stroke-dasharray: var(--_ex-chart-dash-1); }
+.ex-chart-line-2 .ex-chart-row-lines:not(.ex-chart-row-alone) { stroke-dasharray: var(--_ex-chart-dash-2); }
+.ex-chart-line-3 .ex-chart-row-lines:not(.ex-chart-row-alone) { stroke-dasharray: var(--_ex-chart-dash-3); }
+.ex-chart-row-alone { stroke-width: 4; stroke-linecap: round; }
+.ex-chart-selected .ex-chart-row-lines:not(.ex-chart-row-alone) { stroke-width: 1.5; }
+.ex-chart-row-over { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.ex-chart-row-over-dots { fill: none; stroke-width: 7; stroke-linecap: round; }
+.ex-chart-row-over-halo { stroke: var(--_ex-chart-background); stroke-width: 6; }
+.ex-chart-row-over-dots.ex-chart-row-over-halo { stroke-width: 10; }
+.ex-chart-row-over-edge { stroke: var(--_ex-chart-text); stroke-width: 4; }
+.ex-chart-row-over-dots.ex-chart-row-over-edge { stroke-width: 8.5; }
+.ex-chart-row-ring { fill: none; stroke-width: 2; }
+
 /* What is not chosen recedes while any point is (ADR-0935), and the chosen are drawn again over it. Where colour is the value (a heat map's cells, marks
    coloured from a column) nothing is paled, a paler colour being another value, and the chosen are outlined. */
 .ex-chart-has-selection > :is(.ex-chart-series:not(.ex-chart-by-colour), .ex-chart-areas, .ex-chart-joins, .ex-chart-targets, .ex-chart-total) { opacity: 0.3; }
+/* Rows not chosen are grey where their colour is a value: the colour of the chosen is what is read, and the others are only where they are (ADR-0949). */
+.ex-chart-of-rows.ex-chart-has-selection > .ex-chart-by-colour path { stroke: color-mix(in srgb, var(--_ex-chart-muted) 24%, var(--_ex-chart-background)); }
+.ex-chart-of-rows.ex-chart-has-selection > .ex-chart-by-colour .ex-chart-markers:not(.ex-chart-markers-open) { fill: color-mix(in srgb, var(--_ex-chart-muted) 24%, var(--_ex-chart-background)); }
 /* The others of a panel while the user follows one series (ADR-0931): faint enough that twelve lines leave one to follow. While points are chosen, pale means
    "not chosen" and nothing else does. */
 .ex-chart-svg:not(.ex-chart-has-selection) .ex-chart-paler:not(.ex-chart-by-colour) { opacity: 0.2; }
@@ -345,6 +367,8 @@
 .ex-chart-label-leader { fill: none; stroke: currentColor; stroke-width: 1; }
 
 .ex-chart-legend-entry { cursor: pointer; }
+/* Lines coloured by a column have no colour of their series: a swatch in it would be read as a value of the key (ADR-0949). */
+.ex-chart-legend-entry.ex-chart-by-colour { color: var(--_ex-chart-muted); }
 .ex-chart-legend-entry:focus { outline: none; }
 .ex-chart-legend-entry:focus-visible .ex-chart-legend-hit { stroke: var(--ex-focus-outline, Highlight); stroke-width: 1.5; }
 .ex-chart-legend-hit { fill: transparent; }
@@ -437,6 +461,8 @@
 /* The series the arrow keys are on (ADR-0930). */
 .ex-chart-tooltip-current .ex-chart-tooltip-name,
 .ex-chart-tooltip-current .ex-chart-tooltip-value { font-weight: 700; }
+/* A row's value on each column, under its series (ADR-0949); the two its plot reads stand out. */
+.ex-chart-tooltip-column { flex-wrap: nowrap; }
 .ex-chart-tooltip-value { color: var(--_ex-chart-text); font-variant-numeric: tabular-nums; margin-left: auto; }
 .ex-chart-tooltip-note,
 .ex-chart-tooltip-more,
@@ -544,6 +570,8 @@
 /* A node's edges (ADR-0321): a line between positions, lighter than the marks it joins. */
 .ex-chart-edges { fill: none; stroke: currentColor; stroke-opacity: 0.45; stroke-width: 1; }
 .ex-chart-key-band { stroke: none; }
+/* The bands as a thin line has them, mixed with the text's colour (ADR-0949). */
+.ex-chart-key-ink { fill: var(--_ex-chart-text); fill-opacity: 0.3; }
 .ex-chart-key-frame { fill: none; stroke: var(--_ex-chart-axis); stroke-width: 1; }
 .ex-chart-key-size { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1; }
 .ex-chart-surface-bar-frame { fill: none; stroke: var(--_ex-chart-surface-mesh); stroke-width: 1; }

@@ -38,8 +38,8 @@ function updateRefusal(s: ChartSeries, points: readonly ChartPoint[] | undefined
         return s.kind === 'priceRange' ? `'${s.name}' is a Price Range, which is sent its rows (open, high, low, close), not points.`
             : `'${s.name}' is sent rows of open, high, low and close, but is not a Price Range.`;
     }
-    if (s.kind === 'distribution' || s.kind === 'span') {
-        return `'${s.name}' is a ${s.kind === 'span' ? 'Span series' : 'Distribution'}, and an update brings points and prices: hand in a new definition.`;
+    if (s.kind === 'distribution' || s.kind === 'span' || s.kind === 'profile') {
+        return `'${s.name}' is a ${s.kind === 'span' ? 'Span series' : s.kind === 'profile' ? 'Profile series' : 'Distribution'}, and an update brings points and prices: hand in a new definition.`;
     }
     if (s.sampler !== undefined) {
         return `'${s.name}' is a function, which has no points to add to.`;

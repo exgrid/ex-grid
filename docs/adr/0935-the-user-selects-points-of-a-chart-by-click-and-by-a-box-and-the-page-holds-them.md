@@ -79,3 +79,6 @@ it does not**: pale says one thing at a time. The series is bold in the tooltip 
 Point of an Amount per period was outlined, and taken by a box, at the height of its amount; it is at that of its amount a year, where it is drawn.
 
 *Note of 2026-12-25:* a click where nothing stands let the selection go only where the chart has an axis: a press beside the slices of a circle was never taken up. It now lets go there too, as this ADR says.
+
+*Note of 2026-12-25, [ADR-0949](./0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md):* a Selected Point of a Profile names its series, its Row Key and, as its position, its place in the series, since a Profile stands at no position. On a chart of Profiles there is no
+range to narrow, and a plain drag narrows what is chosen: it chooses where nothing is, and leaves the rows in the box where some are. Shift, Ctrl and *Select points* are as everywhere.

@@ -202,6 +202,7 @@ export class ChartDefinition {
     get heatMap(): HeatMap | undefined;
     get notes(): readonly string[];
     get panelHeights(): Readonly<Record<string, number>>;
+    get profiles(): Required<ProfileDrawing> | undefined;
     get referenceLines(): readonly ReferenceLine[];
     get round(): RoundShape | undefined;
     get series(): readonly ChartSeries[];
@@ -225,6 +226,7 @@ export interface ChartDefinitionOptions {
     readonly heatMap?: HeatMap;
     readonly notes?: readonly string[];
     readonly panelHeights?: Readonly<Record<string, number>>;
+    readonly profiles?: ProfileDrawing;
     readonly referenceLines?: readonly ReferenceLine[];
     readonly round?: RoundShape;
     readonly series: readonly ChartSeriesOptions[];
@@ -379,6 +381,13 @@ export interface ChartPointRows {
 }
 
 // @public
+export interface ChartProfile {
+    readonly name?: string;
+    readonly row?: unknown;
+    readonly values: readonly (ChartValue | null)[];
+}
+
+// @public
 export interface ChartRange {
     readonly from?: number;
     readonly period?: ChartPeriod;
@@ -389,6 +398,7 @@ export interface ChartRange {
 
 // @public
 export interface ChartReading {
+    readonly columns: readonly ReadingColumn[];
     readonly events: readonly ReadingEvent[];
     readonly lines: readonly ReadingLine[];
     readonly more: number;
@@ -415,6 +425,7 @@ export interface ChartScene {
     readonly notes: readonly string[];
     readonly panels: readonly PanelScene[];
     readonly positions: readonly PointerPosition[];
+    readonly profiles: PlacedProfiles | null;
     readonly rises: boolean;
     readonly round: RoundShape | null;
     readonly scatter: boolean;
@@ -454,6 +465,7 @@ export interface ChartSeries {
     readonly panel: string;
     readonly pointLabels?: Required<PointLabels>;
     readonly points: readonly ChartPoint[];
+    readonly profiles?: readonly ChartProfile[];
     readonly reachesZero: boolean;
     readonly sampler?: SeriesSampler;
     readonly segments: readonly Segment[];
@@ -492,6 +504,7 @@ export interface ChartSeriesOptions {
     readonly panel?: string;
     readonly pointLabels?: PointLabels;
     readonly points?: readonly ChartPoint[];
+    readonly profiles?: readonly ChartProfile[];
     readonly sampler?: SeriesSampler;
     readonly segments?: readonly Segment[];
     readonly share?: boolean;
@@ -1286,6 +1299,7 @@ export type LegendAlign = 'start' | 'centre' | 'end';
 // @public
 export interface LegendEntry {
     readonly box: Box;
+    readonly byColour: boolean;
     readonly hidden: boolean;
     readonly id: string;
     readonly kind: SeriesKind;
@@ -1532,6 +1546,27 @@ export interface PlacedLabel {
 }
 
 // @public
+export interface PlacedProfile {
+    readonly band: number | null;
+    readonly count: number;
+    readonly heights: readonly (number | null)[];
+    readonly point: number;
+    readonly seriesId: string;
+    readonly uncoloured: boolean;
+}
+
+// @public
+export interface PlacedProfiles {
+    readonly as: ProfileShape;
+    readonly colours: readonly ProfileColours[];
+    readonly lines: readonly PlacedProfile[];
+    readonly pairs: readonly (readonly [across: number, up: number])[];
+    readonly placed: readonly PlacedScale[];
+    readonly scales: readonly ProfileScale[];
+    readonly titles: readonly ProfileTitle[];
+}
+
+// @public
 export interface PlacedReferenceLine {
     readonly axis: ReferenceAxis;
     readonly band: Box | null;
@@ -1539,6 +1574,16 @@ export interface PlacedReferenceLine {
     readonly lines: readonly ReferenceStroke[];
     readonly says: string;
     readonly tone: ReferenceTone | null;
+}
+
+// @public
+export interface PlacedScale {
+    readonly at: number;
+    readonly column: number;
+    readonly end: number;
+    readonly lies: boolean;
+    readonly start: number;
+    readonly ticks: readonly (readonly [value: number, at: number, label: string | null])[];
 }
 
 // @public
@@ -1675,6 +1720,44 @@ export type PriceFormRule =
 };
 
 // @public
+export interface ProfileColours {
+    readonly from: number;
+    readonly seriesId: string;
+    readonly to: number;
+}
+
+// @public
+export interface ProfileColumn {
+    readonly formatCode?: string;
+    readonly names?: readonly string[];
+    readonly reversed?: boolean;
+}
+
+// @public
+export interface ProfileDrawing {
+    readonly as?: ProfileShape;
+    readonly columns?: readonly ProfileColumn[];
+}
+
+// @public
+export interface ProfileScale {
+    readonly from: number;
+    readonly name: string;
+    readonly ticks: readonly (readonly [value: number, label: string])[];
+    readonly to: number;
+}
+
+// @public
+export type ProfileShape = 'lines' | 'matrix';
+
+// @public
+export interface ProfileTitle {
+    readonly lines: readonly string[];
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
 export interface Ranking {
     readonly cumulative: Cumulative;
     readonly names: readonly string[];
@@ -1715,6 +1798,13 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
 export interface ReadingCell {
     readonly band: number | null;
     readonly diverging: boolean;
+}
+
+// @public
+export interface ReadingColumn {
+    readonly name: string;
+    readonly read: boolean;
+    readonly value: string | null;
 }
 
 // @public
@@ -1860,7 +1950,9 @@ export type SeriesKind =
 /** Many values at one position, said by their quartiles, their median and how far they reach: a box with whiskers (ADR-0907). */
 | 'distribution'
 /** Two values at one position and what lies between them: a bar from the lower to the higher, or two marks where its ends have names (ADR-0908). */
-| 'span';
+| 'span'
+/** One thing measured on several quantities, a value for each name of the axis: a line across their scales, or a dot in the plot of every two of them (ADR-0949). */
+| 'profile';
 
 // @public
 export interface SeriesLook {

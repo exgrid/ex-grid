@@ -159,17 +159,17 @@ export function heightAt(definition: ChartDefinition, scene: ChartScene, { panel
 }
 
 const said = (name: string, value: string | null, note: string | null): string =>
-    `${name}${value === null ? '' : ` ${value}`}${note === null ? '' : `, ${note}`}`;
+    `${name}${value === null || value === '' ? '' : ` ${value}`}${note === null ? '' : `, ${note}`}`;
 
 /**
  * A reading in one line of text, as a screen reader says it (ADR-0930): the position, then the value of `series`, or every line where that is
- * `null`, as a slice, a cell or a mark has one; then what happened there.
+ * `null`, as a slice, a cell or a mark has one; then a row's value on each column, and what happened there.
  */
-export function readingText({ position, lines, totals, events }: ChartReading, series: string | null): string {
+export function readingText({ position, lines, columns, totals, events }: ChartReading, series: string | null): string {
     const own = lines.filter(l => series === null || l.id === series).map(l => said(l.name, l.value, l.note));
     const sums = series === null ? totals.map(t => said(t.name, t.value, t.note)) : [];
     const happened = events.map(e => [e.name, e.position, e.text].filter(t => t !== null).join(', '));
-    const all = [...own, ...sums, ...happened];
+    const all = [...own, ...columns.map(c => `${c.name} ${c.value === null ? 'missing' : c.value}`), ...sums, ...happened];
     return all.length === 0 ? position : `${position}: ${all.join('; ')}`;
 }
 
