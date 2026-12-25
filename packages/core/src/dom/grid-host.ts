@@ -5,6 +5,7 @@
 import type { GridPasteIntent } from '../clipboard/paste-intent';
 import type { EditDiscardReason, EditVerdict } from '../cells/edit-intent';
 import type { PendingCommit, GridTurn } from './pending-commit';
+import type { RowMarkIntent, RowMarks } from '../rows/row-marks';
 import type { CellPosition, GridExtent } from '../selection/cell';
 import type { HeldSelection } from '../selection/held';
 import type { SelectionRange } from '../selection/range';
@@ -17,6 +18,7 @@ import type { BrowserReports } from './browser-reports';
 import type { ColumnStyles } from './column-styles';
 import type { VisualRect } from './menu-popover';
 import type { FindPlace } from './find-panel';
+import type { GridMarks, MarkPress } from './grid-marks';
 import type { WordedRefusal } from './grid-refusal';
 import type { ResolvedColumn } from './grid-column';
 import type { FormulaBar } from './formula-bar';
@@ -28,6 +30,7 @@ import type { UserWrite } from './user-writes';
 import type { OpenEdit } from './open-edit';
 import type { EditText } from './edit-text';
 import type { Pointing } from './pointing';
+import type { Pager } from './pager';
 import type { GridFillIntent } from '../selection/fill-intent';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
@@ -60,6 +63,8 @@ export interface GridHost<Row> {
     handedVersion(): number;
     /** How many rows the result holds, those outside the Window included. */
     readonly totalRows: number;
+    /** The pager (ADR-0015): the page shown, which the geometry runs over alone. */
+    readonly pager: Pager<Row>;
     /** The grid's rows and columns, and its Merged Cells. */
     readonly extent: GridExtent;
     /** The names of the columns the grid last reconciled with. A handler may have handed over others since, which
@@ -67,6 +72,8 @@ export interface GridHost<Row> {
     readonly columnNames: readonly string[];
     /** The rows the last pass resolved to paint, or none before the first. */
     readonly visible: RowRange | undefined;
+    /** Whether a cell is away from the rows painted (ADR-0011), or under a pager from the page (ADR-0015). */
+    cellAway(at: CellPosition, painted: RowRange): boolean;
     /** Whether an edit is open. */
     readonly editing: boolean;
     /** The edit that is open, or none. */
@@ -81,12 +88,26 @@ export interface GridHost<Row> {
     readonly referenceOutlines: ReferenceOutlines;
     /** The row at a position, where the Window holds it or the source hands it as a Pinned Row, or none. */
     rowAt(row: number): { readonly row: Row } | undefined;
+    /** The row in hand that answers for a cell: its own, or a Merged Cell's first row, held beyond the Window
+     * (ADR-0877). */
+    rowOf(at: CellPosition): { readonly row: Row } | undefined;
+    /** The cells the cell at a position takes: its own, or those of the Merged Cell it is part of (ADR-0877). */
+    spanOf(at: CellPosition): SelectionRange;
     /** The number the grid's words name a row by (ADR-0731): the Consumer's, else its place in the order, from 1. */
     rowNumberOf(index: number): number;
     /** That number as the words hold it. */
     rowNumbered(index: number): string;
     /** Where the column of a name stands, or none where the grid shows no such column. */
     columnNamed(name: string): number | undefined;
+    /** The Row Marks (ADR-0043): who holds them, and the header's checkbox. */
+    readonly rowMarks: GridMarks<Row>;
+    /** Whether a press on a mark that names rows by position still names them. Made on what a source since replaced
+     * painted, or under an order that has moved since, it marks nothing and is refused once, for the Consumer to word
+     * (MK-9). A click no press came before names what is there now. */
+    markPressHolds(press: MarkPress | undefined): boolean;
+    /** Hands one marking gesture to the marks as one intent, never one per row (ADR-0043, MK-3). They apply it in their
+     * own time, and the grid paints what they answer when they say they changed. */
+    raiseMark(marks: RowMarks<Row>, intent: RowMarkIntent<Row>): void;
     /** The box the rows are painted in, which a press on a cell is aimed at. */
     readonly viewport: HTMLElement;
     /** The header band. */
@@ -101,6 +122,9 @@ export interface GridHost<Row> {
     readonly bar: FormulaBar;
     /** How tall the bands above the header are together: the Formula Bar's, the Search Box's and the Group Panel's. */
     readonly barPx: number;
+    /** A popover's place below the bands above the header: its `top` is counted from the root's top edge, which the
+     * first of them starts. */
+    underBar(style: string): string;
     /** How tall the Formula Bar's is, or nothing while it is off. */
     readonly formulaBarPx: number;
     /** Where a cell's left edge is in the Viewport's readable box: a Pinned Column's stands still, any other's moves
@@ -118,6 +142,8 @@ export interface GridHost<Row> {
     readonly visibleHeightPx: number;
     /** The cell under a pointer on the rows, by arithmetic on its offsets (ADR-0012), or none. */
     cellUnder(event: MouseEvent): CellPosition | undefined;
+    /** The cell at a pair of offsets into the Viewport. */
+    cellAt(x: number, y: number): CellPosition | undefined;
     /** Where a pointer on the rows is in the content's coordinates, or none. */
     pointOf(event: MouseEvent): { readonly x: number; readonly y: number } | undefined;
     /** Where the readable area begins over the painted rows, for a handle held at its edge. */
@@ -125,13 +151,19 @@ export interface GridHost<Row> {
     /** The row at `px` down from the top of a band of Pinned Rows, or none past its rows (ADR-0600). */
     bandRowAt(band: RowRange, px: number): number | undefined;
     /** Whether a pointer on the rows or the header is over the Row Headings' strip, which names no column (ADR-0050). */
-    inRowHeadings(event: MouseEvent): boolean;
+    inRowHeadings(at: { readonly offsetX: number }): boolean;
     /** The column under a pointer on the header, whatever tier it is in: none in the corner, or past the last column. */
     columnUnderHeader(event: MouseEvent): number | undefined;
+    /** The column whose own header is under a pointer on the header: none under a Header Group's rectangle (ADR-0032). */
+    headerColumnAt(event: MouseEvent): number | undefined;
     /** Whether an event is on what holds the keyboard with no edit open: the grid's own, never a control's inside it. */
     onGridKeyboard(target: EventTarget | null): boolean;
+    /** Puts the keyboard where the grid holds it with no edit open (ADR-0080, ADR-0610). */
+    takeKeyboard(): void;
     /** Begins or ends a drag of the pointer. The end of one ends what every part of the grid was dragging. */
     setDragging(dragging: boolean): void;
+    /** Whether a drag of the pointer runs. */
+    readonly dragging: boolean;
     /** Whether touch is the presentation now: its Selection Handle stands, and the mouse's fill handle does not
      * (ADR-0700). */
     readonly touchHandles: boolean;
@@ -145,6 +177,9 @@ export interface GridHost<Row> {
     // The Selection, and what is brought into view.
 
     readonly selection: Selection;
+    /** Whether any rectangle of a Selection meets the painted rows and, on them, a pinned column or the painted slice
+     * of the others. Before the first pass nothing is known to be out of view. */
+    selectionInView(ranges: readonly SelectionRange[]): boolean;
     /** The Selection with the order its positions are written under. */
     readonly held: HeldSelection;
     /** Drops the Selection where the positions it is written in no longer mean what they meant (ADR-0011): read before a
@@ -182,6 +217,12 @@ export interface GridHost<Row> {
     say(sentence: string): void;
     /** Another pass is owed: something it paints from has changed. */
     invalidate(): void;
+    /** Works out anew what the Viewport shows, from the box, the offset and the page as they stand. */
+    resolve(): void;
+    /** Another page is shown from its top (ADR-0015): the offset is written with the rows the next pass paints. */
+    showFromTop(): void;
+    /** Stands a band in its place at the root's foot, where it is not: the loading indicator, the pager, the status line. */
+    standAtFoot(band: HTMLElement): void;
     /** The values summed may have moved: the next pass clears the Selection Summary and asks again (ADR-0130). */
     askSummaryAgain(): void;
     /** What follows an edit's text typed, or given back by its history: pointing ends, and the References and the
@@ -204,6 +245,12 @@ export interface GridHost<Row> {
     standFindPlace(panel: FindPlace): void;
     /** Closes the popover standing, and gives the keyboard back to the grid where `giveBack` says so (ADR-0039). */
     closePopover(giveBack: boolean): void;
+    /** Stands contents of the grid's own in the popover frame, in place of any popover that stands. */
+    standFrame(content: () => HTMLElement, label: string): void;
+    /** Closes the popover frame that holds an element, as Escape does, where that is what stands. */
+    closeFrameAround(element: HTMLElement): void;
+    /** What stands over the grid, one at a time (ADR-0040). */
+    readonly popoverKind: 'context' | 'column' | 'find' | 'consumer' | undefined;
     /** A control in a Chrome slot takes the keyboard (ADR-0390): `owed` where the grid owes it a focus, which it then
      * has wherever the keyboard stands. */
     takeChromeFocus(control: HTMLElement, preventScroll: boolean, owed: boolean): void;
@@ -225,6 +272,8 @@ export interface GridHost<Row> {
     /** Takes `step` behind the inputs held so far, where an answer is out; false where none is, and the caller takes it
      * now (ADR-0240 section 3). */
     stepInTurn(step: () => void): boolean;
+    /** The step to the next Error from the Focus, or to the one before it, F8's (ADR-0381 section 3). */
+    stepToError(backward: boolean): void;
     /** A step's answer is out (ADR-0451): the inputs made meanwhile wait until it has landed, and an Escape cancels it. */
     pendStep(landed: PromiseLike<void>, stepping: AbortController, cancelled: () => void): void;
     /** A commit's answer is out (ADR-0380 section 3): the inputs made meanwhile wait for it. `answered` takes it, against
@@ -251,6 +300,9 @@ export interface GridHost<Row> {
 
     /** The text a cell paints, which a write is told it saw and replaced (ADR-0142). */
     paintedTextAt(at: CellPosition): string;
+    /** The whole text of a cell painted cut or as `####`, or of a header whose label is cut, by the widths the grid
+     * decides both from: none where nothing is cut (ADR-0016, ADR-0859). */
+    cutText(target: CellPosition | { readonly header: number }): string | undefined;
     /** The text an edit of a cell opens on: the Consumer's where it declares one, as a Sheet's Entry (ADR-0051). */
     openingTextAt(at: CellPosition): string;
     /** What reading an entry needs of the grid, among `choices` where its column declares some (ADR-0850). */

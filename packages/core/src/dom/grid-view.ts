@@ -18,12 +18,10 @@ import {
     actionWithheldRefusalId, commitAlreadyLandedId, commitCancelledId, heldInputLostId, rowCommandRefusalId, typingNotTakenId,
 } from '../chrome/refusal-words';
 import { builtInCommandLabel } from '../chrome/command-labels';
-import { summaryLabelIds } from '../chrome/summary-words';
 import { columnWidthLabelIds } from '../chrome/column-width-words';
 import { computedColumnLabelIds } from '../chrome/computed-column-words';
 import { rowHeightLabelIds } from '../chrome/row-height-words';
 import { markLabelIds } from '../chrome/mark-words';
-import { selectionLabelIds } from '../chrome/selection-words';
 import { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from '../chrome/command-ids';
 import { filledWords } from '../chrome/filled-words';
 import { historyLabelIds } from '../chrome/history-words';
@@ -49,7 +47,6 @@ import { HeldTextCommit } from './held-text-commit';
 import { EditHistory, isHistoryInput } from './edit-history';
 import type { GridMetrics, GridHeaderDisplay } from '../grid-metrics';
 import type { CellAppearance, FilledText, CellTextMeasure } from '../cells/cell-appearance';
-import { frozenList } from '../frozen-list';
 import { defined, itemAt } from '../must';
 import { isThenable } from '../thenable';
 import { editingKeysByMode } from '../keys/editing-keys';
@@ -57,8 +54,7 @@ import {
     canonicalKey, copiesWithHeaders, errorStepOf, headerGroupKeyOf, resolveKey, rowEditKeyOf, rowPanelKeyOf, type GridKeyAction,
     type KeyPress,
 } from '../keys/grid-keys';
-import { ErrorCountBox, ErrorCountQuestions } from './error-count';
-import { cellClasses, type CellState, type CellTone, type MatchMark } from '../paint/cell-classes';
+import { cellClasses, type CellTone, type MatchMark } from '../paint/cell-classes';
 import { rowMarkStyles } from '../paint/heading-mark-styles';
 import { rowClasses, type RowKind } from '../paint/row-classes';
 import { rowMarkHeaderPress, rowMarkHeaderState, type MarkRefusalReason, type RowMarkIntent, type RowMarks } from '../rows/row-marks';
@@ -79,7 +75,6 @@ import { nextSort } from '../query/sort';
 import type { GridSource, GridSourceState } from '../source/grid-source';
 import { filterSearching, filterWhere, filtersEqual, filterWith, filterWithout, searchesEqual, specsEqual } from '../source/filters';
 import { InMemoryGridSource } from '../source/in-memory-source';
-import type { SummaryFigure } from '../summary/summary-accumulator';
 import { distinctKeyOf, refuseRepeatedRow, refuseRepeatedRows } from '../source/distinct-rows';
 import { keyOf, type RowKey, type RowKeyOf } from '../source/row-key';
 import { rowRange, type RowRange } from '../viewport/row-range';
@@ -117,20 +112,18 @@ import {
     besideCellStyle, underCellStyle, type CellBoxPx, type MenuKeyTable, type MenuPlace, type VisualRect,
 } from './menu-popover';
 import {
-    columnMenuExtra, ShownSlot, SlottedEditor, SlottedFilterPanel, SlottedMenu, type CellEditorView, type GridCellMessageSlotContext,
-    type GridChromeSlot, type GridLoadingIndicatorSlotContext, type GridMenuSlotContext,
+    columnMenuExtra, ShownSlot, SlottedEditor, SlottedFilterPanel, SlottedMenu, type CellEditorView, type GridChromeSlot,
+    type GridLoadingIndicatorSlotContext, type GridMenuSlotContext,
 } from './grid-chrome';
 import { FilterPanel, type FilterPlace, type FilterUi } from './filter-panel';
 import type { FindPlace } from './find-panel';
-import { GridMarks, rowMarkBox, rowsSelectedIn } from './grid-marks';
+import { GridMarks, rowMarkBox, rowsSelectedIn, type MarkPress } from './grid-marks';
 import type { ActionRefusalReason, GridRefusal } from './grid-refusal';
 import {
     headerOf, type GridAction, type GridColumn, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
 } from './grid-column';
 import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
 import { selectionLayers, type CellButtonPaint, type FillPaint, type LayerPiece, type SelectionLayers } from './selection-layers';
-import { SummaryMenu, toggledFigures } from './summary-menu';
-import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SummaryAnswerer } from './selection-summary';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { barElements, iconElement, markElement } from './cell-drawing';
 import { indentWithin, type CellPaint, type CellLayout, type GridCellButton, type GridVerticalAlign } from './cell-paint';
@@ -183,6 +176,9 @@ import { Pointing } from './pointing';
 import { ReferenceDrag } from './reference-drag';
 import { EntryHelp } from './entry-help';
 import { ColouredText } from './coloured-text';
+import { Pager } from './pager';
+import { StatusLine } from './status-line';
+import { CellMessage } from './cell-message';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -311,20 +307,6 @@ function checkPlace({ range, focus }: ViewPlace): void {
     }
 }
 
-/** The widest a cell's message lays out: emitted inline, never a stylesheet literal beside it (ADR-0027). */
-const messageMaxWidthPx = 320;
-
-/** The most of a cut text its box is given (ADR-0859): more than the box's twelve lines hold in any font a grid is read in.
- * The browser lays out all it is given, seen or not, and one word of 100,000 letters stopped the page for seven seconds. */
-const fullTextMaxLength = 4_000;
-
-/** What the box of a cut text is given: all of `text`, or its start and an ellipsis, never half of a surrogate pair. */
-function shownFullText(text: string): string {
-    if (text.length <= fullTextMaxLength) return text;
-    const last = text.charCodeAt(fullTextMaxLength - 1);
-    return `${text.slice(0, last >= 0xd800 && last <= 0xdbff ? fullTextMaxLength - 1 : fullTextMaxLength)}…`;
-}
-
 /** One of the core's own commands, frozen as a Consumer's would be handed it. */
 const coreCommand = (id: string, enabled: boolean, invoke: () => void | PromiseLike<void>): GridCommand => Object.freeze({ id, enabled, invoke });
 
@@ -381,10 +363,6 @@ const pointHeights = Object.freeze({
 const tallestProbePx = 33_554_432;
 const lowerProbesPx: readonly number[] = Object.freeze([16_777_216, 8_388_608, 4_194_304]);
 
-/** How long the Focus must stand on a cell, or the pointer rest over it, before its message opens (ADR-0034): the
- * intent to read, which is not the stillness the settle measures, so a number of its own. */
-const popoverDelayMs = 300;
-
 /** How often a drag held in an edge band scrolls a step (ADR-0008). */
 const edgeScrollTickMs = 50;
 
@@ -400,19 +378,6 @@ const longestHighlightWaitMs = 24 * 60 * 60 * 1000;
 
 /** What each instance's ids begin with, so two grids on a page never share one (ADR-0018). */
 let instances = 0;
-
-/** The cell a message is settled on, and what was last asked of it (ADR-0034). */
-interface SettledMessage<Row> {
-    readonly cell: CellPosition;
-    /** The row the question was about, or none while the Window holds no row at the cell: nothing was asked. */
-    readonly row: Row | undefined;
-    /** The name of the column the question was about, or none while no column is at the cell. */
-    readonly column: string | undefined;
-    /** The sentence answered, or none: nothing to say, nothing asked, or the answer still out. */
-    readonly text: string | undefined;
-    /** Whether the answer is still out. Until it comes the grid is not settled (ADR-0220). */
-    readonly awaited: boolean;
-}
 
 /** What a cell that paints its value holds, and how it fits (ADR-0016). */
 interface CellFit {
@@ -818,12 +783,6 @@ function stretchRootStyle(width: ViewportSize, height: ViewportSize): string {
         : '; display: flex; flex-direction: column; height: 100%; flex: 1 1 auto; min-height: 0';
 }
 
-/** A press on a mark of the grid's own, held to the order and source it was taken against (MK-9). */
-interface MarkPress {
-    readonly sequence: number;
-    readonly source: unknown;
-}
-
 /** A press on the header's checkbox: under a pager, the page it was pressed on too (ADR-0015). */
 interface HeaderMarkPress extends MarkPress {
     readonly paged: boolean;
@@ -968,33 +927,6 @@ export class GridView<Row> {
     // The order and source a press on the header's checkbox was made under, and, while a pager stood, the page it
     // named: `paged` with no `page` is a page that held no row (ADR-0043, ADR-0015).
     #headerMarkPress: HeaderMarkPress | undefined;
-    // The status line after the rows (ADR-0014): the marks' count and the Selection Summary, standing while either
-    // has its place in it.
-    readonly #status: HTMLElement;
-    // The off-screen indicator's sentence and its button (ADR-0014), one each for the grid's life.
-    readonly #offScreen: HTMLElement;
-    readonly #goToSelection: HTMLElement;
-    #statusShown: readonly HTMLElement[] = [];
-    // The figures menu while it stands, or since it last did (ADR-0130), and the figures it last reported, until the
-    // Consumer hands others back.
-    #summaryMenu: SummaryMenu | undefined;
-    #summaryChoice: readonly SummaryFigure[] | undefined;
-    // The Selection Summary (ADR-0130): the question in force, its box, and how many times the rows under a standing
-    // selection may have moved.
-    readonly #summary: SummaryQuestions;
-    readonly #summaryBox: SummaryBox;
-    #summaryRowsStamp = 0;
-    // The pager (ADR-0015): the page shown, transient view state as the scroll offset is, which the geometry runs over
-    // alone. The pager's buttons and count, the status line's offer of the whole result, and the Mark Column's, one each
-    // for the grid's life.
-    #pageIndex = 0;
-    readonly #pager: HTMLElement;
-    readonly #pageBack: HTMLButtonElement;
-    readonly #pageOn: HTMLButtonElement;
-    readonly #pageShown: HTMLElement;
-    readonly #selectWholeResult: HTMLElement;
-    readonly #markResult: HTMLElement;
-    #markResultPress: MarkPress | undefined;
     // The cell a secondary press on the rows landed on, and where, which the Context Menu its contextmenu raises opens
     // on: what that menu commits may move the page before the event arrives (ADR-0036, ADR-0240).
     #secondaryPress: { readonly at: CellPosition | undefined; readonly leftPx: number; readonly topPx: number | undefined } | undefined;
@@ -1022,25 +954,8 @@ export class GridView<Row> {
     // The visual viewport, reported while a frame placed against it stands, and how to stop hearing of it (ADR-0262).
     #visualViewport: VisualRect | undefined;
     #stopVisualViewport: (() => void) | undefined;
-    // How many times the marks have said they changed, and the page's checkbox state with what it was asked over, so a
-    // pass that changed none of it asks no row again (ADR-0027).
-    #marksStamp = 0;
-    #pageMarkedMemo: {
-        readonly window: readonly Row[]; readonly windowStart: number; readonly start: number; readonly count: number;
-        readonly rowKind: ((row: Row) => RowKind) | undefined; readonly marks: RowMarks<Row> | undefined; readonly stamp: number;
-        readonly checked: 'false' | 'true' | 'mixed';
-    } | undefined;
     // The row under the pointer, while the hover band is on and the pointer is over a row (ADR-0029).
     #hoverRow: number | undefined;
-    // The cell whose message is shown or asked for (ADR-0034), one at a time: settled on by the Focus standing or the
-    // pointer coming to rest, until the Focus moves, the pointer rests elsewhere or leaves, an edit opens or the Chrome
-    // closes it; and what was last asked of it (ADR-0034's note of 2026-12-09). While it stands its message is the one of
-    // the row and the column now at it: either being another than the one asked about, the cell is asked again.
-    #settledMessage: SettledMessage<Row> | undefined;
-    // The timers that settle on one: the Focus's, and the pointer's with where it was last seen moving.
-    #cancelMessage: (() => void) | undefined;
-    #cancelRest: (() => void) | undefined;
-    #restAt: { readonly x: number; readonly y: number; readonly movedAt: number } | undefined;
     // The next look at whether the day has turned under a period, and the Filter whose bounds were last asked for again.
     #cancelDayTurn: (() => void) | undefined;
     #staleFilter: GridFilter | undefined;
@@ -1077,11 +992,8 @@ export class GridView<Row> {
     #carried = 0;
     #imeKeyTold = false;
     readonly #editorPinned: HTMLElement;
-    readonly #message: HTMLElement;
     // The Size Tip (ADR-0052, 2026-09-29), painted while a drag across Headings covers more than one column or row.
     #sizeTip: HTMLElement | undefined;
-    // The Chrome's cellMessage slot, standing in the message while it draws it (ADR-0390).
-    readonly #messageSlot: ShownSlot<GridCellMessageSlotContext>;
     // The Chrome's loadingIndicator slot, at the root's foot while the Chrome has one (ADR-0390).
     readonly #loadingSlot: ShownSlot<GridLoadingIndicatorSlotContext>;
     // Whether the keyboard last came to the grid by a press, which a text field's :focus-visible cannot tell
@@ -1207,10 +1119,6 @@ export class GridView<Row> {
     #lastOptions: GridOptions<Row> | undefined;
     #fontReport: FontLoadReport | undefined;
     #fontWatch: { readonly fonts: ReadonlyMap<string, HeardFont>; readonly stop: () => void } | undefined;
-    // The Error Count (ADR-0381 section 3's note of 2026-11-01): the question in force and its button.
-    readonly #errorCount: ErrorCountQuestions;
-    readonly #errorCountBox: ErrorCountBox;
-    #errorCountColumns: { readonly of: unknown; readonly names: readonly string[] } = { of: undefined, names: [] };
     // The Formula Bar's band (ADR-0051), made once and in the root while it is shown.
     readonly #bar: FormulaBar;
     // The band that holds the columns the rows are grouped by (ADR-0862).
@@ -1223,9 +1131,6 @@ export class GridView<Row> {
     // The Filter Row, in the scroll content only while it is declared, and the column whose field Tab owes the keyboard
     // once the pass that reveals it has painted it (ADR-0853).
     readonly #filterRow: FilterRow;
-    // Where the pointer has come to rest (ADR-0859): a cell, or a column's header.
-    #restsOn: CellPosition | { readonly header: number } | undefined;
-    #stopEscape: (() => void) | undefined;
     readonly #empty = new EmptyMessage();
     #filterFieldOwed: string | undefined;
     #barRead: BarReading<Row> | undefined;
@@ -1352,9 +1257,11 @@ export class GridView<Row> {
             sequence: () => view.#sequence(),
             handedVersion: () => view.#handedVersion(),
             get totalRows() { return view.#totalRows; },
+            get pager() { return view.#pager; },
             get extent() { return view.#extent; },
             get columnNames() { return view.#columnNames; },
             get visible() { return view.#visible; },
+            cellAway: (at, painted) => view.#editorAway(at, painted),
             get editing() { return view.#edit !== undefined; },
             get openEdit() { return view.#edit; },
             away: edit => view.#away(edit),
@@ -1362,29 +1269,47 @@ export class GridView<Row> {
             get point() { return view.#point; },
             get referenceOutlines() { return view.#referenceOutlines; },
             rowAt: row => view.#rowAt(row),
+            rowOf: at => view.#rowOf(at),
+            spanOf: at => view.#spanOf(at),
             rowNumberOf: index => view.#rowNumberOf(index),
             rowNumbered: index => view.#rowNumbered(index),
             columnNamed: name => view.#columnNamed(name),
+            get rowMarks() { return view.#rowMarks; },
+            markPressHolds: press => view.#markPressHolds(press),
+            raiseMark: (marks, intent) => { view.#raiseMark(marks, intent); },
             get viewport() { return view.#viewport; },
             get header() { return view.#header; },
             get headerPx() { return view.#headerPx; },
+            get bandHeightPx() { return view.#bandHeightPx; },
             get styles() { return view.#styles; },
             get bar() { return view.#bar; },
+            get barPx() { return view.#barPx; },
+            underBar: style => view.#underBar(style),
+            get formulaBarPx() { return view.#formulaBarPx; },
+            cellLeftPx: column => view.#cellLeftPx(column),
             get geometry() { return view.#geometry; },
             get scrollLeftPx() { return view.#scrollLeftPx; },
+            get scrollTopPx() { return view.#scrollTopPx; },
+            get visibleWidthPx() { return view.#visibleWidthPx; },
+            get visibleHeightPx() { return view.#visibleHeightPx; },
             cellUnder: event => view.#cellUnder(event),
+            cellAt: (x, y) => view.#cellAt(x, y),
             pointOf: event => view.#pointOf(event),
             readableEdge: (visible, geometry) => view.#readableEdge(visible, geometry),
             bandRowAt: (band, px) => view.#bandRowAt(band, px),
             inRowHeadings: event => view.#inRowHeadings(event),
             columnUnderHeader: event => view.#columnUnderHeader(event),
+            headerColumnAt: event => view.#headerColumnAt(event),
             onGridKeyboard: target => view.#onGridKeyboard(target),
+            takeKeyboard: () => { view.#takeKeyboard(); },
             setDragging: dragging => { view.#setDragging(dragging); },
+            get dragging() { return view.#dragging; },
             get touchHandles() { return view.#touchHandles; },
             get visualViewport() { return view.#visualViewport; },
             hearVisualViewport: () => { view.#hearVisualViewport(); },
             releaseVisualViewport: () => { view.#releaseVisualViewport(); },
             get selection() { return view.#held.selection; },
+            selectionInView: ranges => view.#selectionInView(ranges),
             get held() { return view.#held; },
             reconcileSelection: () => { view.#reconcileSelection(); },
             get aimDropped() { return view.#aimDropped; },
@@ -1400,14 +1325,22 @@ export class GridView<Row> {
             refuse: (refusal, column, row) => { view.#live.refuse(refusal, column, row); },
             say: sentence => { view.#live.say(sentence); },
             invalidate: () => { view.#invalidate(); },
-            askSummaryAgain: () => { view.#askSummaryAgain(); },
+            resolve: () => { view.#resolve(); },
+            showFromTop: () => { view.#showFromTop(); },
+            standAtFoot: band => { view.#standAtFoot(band); },
+            askSummaryAgain: () => { view.#statusLine.askSummaryAgain(); },
             afterTyping: edit => { view.#afterTyping(edit); },
             askReferences: () => { view.#askReferences(); },
+            gateReferenceTexts: () => { view.#colouredText.gate(); },
             requestCompletion: (edit, listed, caret) => { view.#help.ask(edit, listed, caret); },
             closeCompletion: () => { view.#help.close(); },
+            holdEdit: (edit, message) => { view.#holdEdit(edit, message); },
             get findPlace() { return view.#findPlace; },
             standFindPlace: panel => { view.#standFindPlace(panel); },
             closePopover: giveBack => { view.#closePopover(giveBack); },
+            standFrame: (content, label) => { view.#standFrame(content, label, true); },
+            closeFrameAround: element => { view.#closeFrameAround(element); },
+            get popoverKind() { return view.#popoverKind; },
             takeChromeFocus: (control, preventScroll, owed) => { view.#takeChromeFocus(control, preventScroll, owed); },
             get slotsOwed() { return view.#settledHolds > 0; },
             slotsDrawn: () => view.#slotsDrawn(),
@@ -1416,13 +1349,17 @@ export class GridView<Row> {
             showSettled: settled => { view.#showSettled(settled); },
             lookSettled: () => { view.#lookSettled(); },
             stepInTurn: step => view.#stepInTurn(step),
+            stepToError: backward => { view.#errorStep.take(backward); },
             pendStep: (landed, stepping, cancelled) => { view.#pendStep(landed, stepping, cancelled); },
             pend: (answer, pending, retake, answered, failed) => { view.#pend(answer, pending, retake, answered, failed); },
             get answerOut() { return view.#answerOut; },
             get pendingUnderWay() { return view.#pendingUnderWay; },
             inOrder: handling => view.inOrder(handling),
             placeWork: work => { view.#placeOwnWork(work); },
+            commitEdit: (retake, judged) => view.#commitEdit(retake, judged),
+            commitCancelled: (edit, column) => { view.#commitCancelled(edit, column); },
             paintedTextAt: at => view.#paintedTextAt(at),
+            cutText: target => view.#cutText(target),
             openingTextAt: at => view.#openingTextAt(at),
             entryContext: choices => view.#entryContext(choices),
             verdictOf: (column, row, text, controller, pending, retake, again) => view.#verdictOf(column, row, text, controller, pending, retake, again),
@@ -1437,17 +1374,6 @@ export class GridView<Row> {
             intentAnswered: (intent, written, failed) => { view.#gate.answered(intent, written, failed); },
             asOneStep: write => view.#gate.asOneStep(write),
             raiseWrite: (intent, controller, targets, hear, landed) => { view.#gate.raise(intent, controller, targets, hear, landed); },
-            commitCancelled: (edit, column) => { view.#commitCancelled(edit, column); },
-            holdEdit: (edit, message) => { view.#holdEdit(edit, message); },
-            commitEdit: (retake, judged) => view.#commitEdit(retake, judged),
-            gateReferenceTexts: () => { view.#colouredText.gate(); },
-            get formulaBarPx() { return view.#formulaBarPx; },
-            get barPx() { return view.#barPx; },
-            get bandHeightPx() { return view.#bandHeightPx; },
-            get visibleHeightPx() { return view.#visibleHeightPx; },
-            cellLeftPx: column => view.#cellLeftPx(column),
-            get scrollTopPx() { return view.#scrollTopPx; },
-            get visibleWidthPx() { return view.#visibleWidthPx; },
         };
     }
 
@@ -1471,6 +1397,8 @@ export class GridView<Row> {
     readonly #errorStep = new ErrorStep<Row>(this.#host);
     // The copies made from the grid (ADR-0005), and the one outlined (ADR-0170).
     readonly #copies = new Copies<Row>(this.#host);
+    // The pager (ADR-0015).
+    readonly #pager: Pager<Row>;
     // Pastes into the grid (ADR-0014, ADR-0035).
     readonly #pastes = new Pastes<Row>(this.#host);
     // The open edit's text, over both the surfaces it is typed in (ADR-0051).
@@ -1483,6 +1411,10 @@ export class GridView<Row> {
     readonly #help: EntryHelp<Row>;
     // The text of the open edit in the colours of its References (ADR-0057): the layers beneath the Cell Editor and the Formula Bar's field.
     readonly #colouredText = new ColouredText<Row>(this.#host);
+    // The status line after the rows (ADR-0014, ADR-0043, ADR-0130, ADR-0381).
+    readonly #statusLine: StatusLine<Row>;
+    // What is said at a cell in a tooltip of its own (ADR-0034, ADR-0583).
+    readonly #message: CellMessage<Row>;
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1540,7 +1472,7 @@ export class GridView<Row> {
         // beside the rows are no children of the grid's.
         this.#table = element('div', { class: 'ex-table', id: `${this.#ids}grid`, role: 'grid', 'aria-multiselectable': 'true', tabindex: '0' });
         this.#rowMarks = new GridMarks(doc, () => {
-            this.#marksStamp += 1;
+            this.#statusLine.marksChanged();
             this.#invalidate();
         });
         this.#header = new HeaderBand(doc, `${this.#ids}header`, {
@@ -1575,46 +1507,13 @@ export class GridView<Row> {
         this.#bandFiller = element('div', { class: 'ex-pinned-rows-filler', 'aria-hidden': 'true' });
         // The message a Reject or a refusal holds the editor with (ADR-0034): a tooltip outside the scroller,
         // which the editor is described by. Not a live region: the root's says it once.
-        this.#message = element('div', { class: 'ex-message', id: `${this.#ids}message`, role: 'tooltip' });
-        this.#messageSlot = new ShownSlot('cellMessage', element('span', {}));
+        this.#message = new CellMessage<Row>(this.#host);
         this.#loadingSlot = new ShownSlot('loadingIndicator', element('div', { class: 'ex-loading-indicator' }));
         // The completion list and hint, beneath the surface typed in, outside the scroller as the message is (ADR-0051).
         this.#help = new EntryHelp<Row>(this.#host);
         this.#rowPanels = new RowPanelSlots(doc);
-        // The status line sits where the C# core's holds it (ADR-0014, ADR-0043, ADR-0130): after the rows, outside
-        // the scroller.
-        this.#status = element('div', { class: 'ex-status', role: 'presentation' });
-        this.#offScreen = element('span', {});
-        this.#goToSelection = element('button', { type: 'button', 'data-ex-claims': 'click' });
-        this.#goToSelection.addEventListener('click', this.#onGoToSelection);
-        this.#selectWholeResult = element('button', { type: 'button', 'data-ex-claims': 'click' });
-        this.#selectWholeResult.addEventListener('click', this.#onSelectWholeResult);
-        this.#markResult = element('button', { type: 'button', class: 'ex-mark-result', 'data-ex-claims': 'click' });
-        this.#markResult.addEventListener('mousedown', this.#onMarkResultPress);
-        this.#markResult.addEventListener('click', this.#onMarkResult);
-        // The pager stands after the rows, ahead of the status line, as the C# core's does (ADR-0015).
-        this.#pager = element('div', { class: 'ex-pager', role: 'presentation' });
-        const pagerButton = (text: string, turned: () => void): HTMLButtonElement => {
-            const button = doc.createElement('button');
-            Object.assign(button, { type: 'button', textContent: text });
-            button.setAttribute('data-ex-claims', 'click');
-            button.addEventListener('click', turned);
-            return button;
-        };
-        this.#pageBack = pagerButton('‹', this.#onPageBack);
-        this.#pageShown = element('span', {});
-        this.#pageOn = pagerButton('›', this.#onPageOn);
-        this.#pager.append(this.#pageBack, this.#pageShown, this.#pageOn);
-        this.#summary = new SummaryQuestions(() => {
-            this.#invalidate();
-        });
-        this.#summaryBox = new SummaryBox(doc);
-        this.#errorCount = new ErrorCountQuestions(() => {
-            this.#invalidate();
-        });
-        this.#errorCountBox = new ErrorCountBox(doc, this.#onErrorCountPressed);
-        this.#summaryBox.element.addEventListener('contextmenu', this.#onSummaryContextMenu);
-        this.#stops.push(() => { this.#summaryBox.element.removeEventListener('contextmenu', this.#onSummaryContextMenu); });
+        this.#pager = new Pager<Row>(this.#host);
+        this.#statusLine = new StatusLine<Row>(this.#host);
         this.#bar = new FormulaBar(doc, this.#barHooks, { text: undefined, nameBox: undefined });
         this.#groupPanel = new GroupPanel(doc, {
             pressed: (name, event) => {
@@ -1787,8 +1686,6 @@ export class GridView<Row> {
                 () => { root.removeEventListener('mouseleave', this.#onLeave); },
                 () => { root.removeEventListener('mousemove', this.#onHover); },
                 () => { root.removeEventListener('mouseleave', this.#dropHover); },
-                () => { root.removeEventListener('mousemove', this.#onRestMove); },
-                () => { root.removeEventListener('mouseleave', this.#onRestLeave); },
                 () => { root.removeEventListener('copy', this.#copies.onCopy); },
                 () => { root.removeEventListener('paste', this.#pastes.onPaste); },
             );
@@ -2038,15 +1935,12 @@ export class GridView<Row> {
     destroy(): void {
         if (this.#destroyed) return;
         this.#destroyed = true;
-        this.#hearEscape(false);
         this.#watchFonts([]);
         for (const drawn of this.#heldDrawn.splice(0)) drawn();
         this.#cancelSettle?.();
         this.#live.dropOwed();
         this.#cancelBoxTold?.();
         this.#cancelFollow?.();
-        this.#cancelMessage?.();
-        this.#cancelRest?.();
         this.#cancelDayTurn?.();
         this.#repaint?.cancel();
         this.#stopEdgeTimer();
@@ -2106,12 +2000,9 @@ export class GridView<Row> {
         this.#letGoOfRowFit();
         this.#letGoOfPosition();
         this.#rowMarks.destroy();
-        this.#summary.destroy();
-        this.#errorCount.destroy();
-        this.#errorCountBox.destroy();
-        this.#summaryBox.hide();
+        this.#statusLine.dispose();
         this.#help.dispose();
-        this.#messageSlot.hide();
+        this.#message.dispose();
         this.#loadingSlot.hide();
         this.#bar.dispose();
         this.#searchBox.dispose();
@@ -2222,18 +2113,8 @@ export class GridView<Row> {
         }
         this.#rowMarks.bind(taken.marks, taken.rowKind);
         if (taken.pageSize !== was?.pageSize) {
-            // A new size shows the first row shown before — the page's first, or the first painted without a pager —
-            // at the top of the page that holds it, kept inside the pages there are as the geometry is made.
-            // Nothing painted yet shows no row, and the first page is shown from its top.
-            const first = was?.pageSize === undefined ? this.#visible?.start : this.#pageIndex * was.pageSize;
-            this.#pageIndex = taken.pageSize === undefined || first === undefined ? 0 : Math.floor(first / taken.pageSize);
-            this.#topRowOwed = first;
+            this.#topRowOwed = this.#pager.resized(was?.pageSize);
             this.#viewScrollUnclamped = true;
-            if (taken.pageSize === undefined) {
-                this.#pager.remove();
-            } else if (!this.#pager.isConnected) {
-                this.#root.insertBefore(this.#pager, this.#status.isConnected ? this.#status : this.#live.element);
-            }
         }
         // A Placeholder wears its stripe too, and is painted again with it.
         if (taken.stripeRows !== was?.stripeRows) this.#placeholders = new Map();
@@ -2252,37 +2133,7 @@ export class GridView<Row> {
                 this.#hoverRow = undefined;
             }
         }
-        // The pointer is heard for a rest while its cell's whole text may be shown, or somebody asks why (ADR-0021's fifth entry).
-        const heardRest = was !== undefined && (was.cellMessage !== undefined || !was.hideFullText);
-        const hearsRest = taken.cellMessage !== undefined || !taken.hideFullText;
-        if (hearsRest && !heardRest) {
-            this.#root.addEventListener('mousemove', this.#onRestMove);
-            this.#root.addEventListener('mouseleave', this.#onRestLeave);
-        } else if (heardRest && !hearsRest) {
-            this.#root.removeEventListener('mousemove', this.#onRestMove);
-            this.#root.removeEventListener('mouseleave', this.#onRestLeave);
-            this.#dropRest();
-        }
-        if (taken.cellMessage !== was?.cellMessage) {
-            // A message opened before goes with the question.
-            if (taken.cellMessage === undefined) {
-                this.#closeMessage();
-                this.#cancelMessage?.();
-                this.#cancelMessage = undefined;
-            } else if (was?.cellMessage === undefined) {
-                // The Focus may already stand on a cell with something to say: it is asked as a Focus arriving is.
-                this.#scheduleMessage(this.#held.selection.focus);
-            } else {
-                // Another function is another judgement (a ruleset evaluated again): the cell settled on is asked
-                // again, and its message goes if it has nothing more to say (ADR-0034).
-                const settled = this.#settledMessage;
-                if (settled !== undefined) {
-                    this.#closeMessage();
-                    this.#askMessage(settled.cell);
-                    this.#invalidate();
-                }
-            }
-        }
+        this.#message.optionsTaken(was);
         if (taken.onRowHeightChanged === undefined) this.#endRowGesture();
         this.#lineKey = taken.lineFont?.key;
         this.#watchFonts(this.#heardFonts(taken));
@@ -2293,7 +2144,7 @@ export class GridView<Row> {
         }
         // A Placeholder wears its position's heading, and is painted again with new labels.
         if (taken.rowHeadings !== was?.rowHeadings || taken.rowHeadingGaps !== was?.rowHeadingGaps) this.#placeholders = new Map();
-        if (taken.summaryFigures !== was?.summaryFigures) this.#summaryChoice = undefined;
+        if (taken.summaryFigures !== was?.summaryFigures) this.#statusLine.figuresHandedBack();
         this.#point.review();
         if (taken.completeEditorText === undefined && was?.completeEditorText !== undefined) this.#help.close();
         this.#pointed.bind(taken.pointedAt);
@@ -2407,7 +2258,7 @@ export class GridView<Row> {
             this.#restoredOwed = restored;
         }
         this.#noteRowsLeft();
-        this.#noteRowsForSummary(previous);
+        this.#statusLine.rowsHanded(previous);
         this.#userWrites.takenIn(window, windowStart);
         this.#invalidate();
         this.#renewPeriods();
@@ -2442,17 +2293,6 @@ export class GridView<Row> {
         }
     }
 
-    // Notes whether the rows moved under the figures (ADR-0130). Walked only while a question stands, of this source
-    // and under this order; with none, nothing on screen can be wrong, and the stamp moves so that the next question
-    // asks afresh. A question asked under another order or of another source goes with the Selection (ADR-0011).
-    #noteRowsForSummary(previous: GridSourceState<Row>): void {
-        const question = this.#summary.standing;
-        if (question === undefined || question.binding !== this.#source || question.rowSequenceVersion !== this.#state.rowSequenceVersion
-            || rowsMovedUnder(question.ranges, previous, this.#state)) {
-            this.#summaryRowsStamp += 1;
-        }
-    }
-
     #onScroll(): void {
         // A reveal's repaint is the browser's business: meanwhile the grid stands where the reveal left the
         // scroller, and a scroll the user makes is read when the repaint yields to it (ADR-0012).
@@ -2474,7 +2314,7 @@ export class GridView<Row> {
         const focus = this.#held.selection.focus;
         if (this.#typingAwaitsRow && focus !== undefined) this.#revealTyped(focus);
         // A pointer at rest is over another cell now: the rest is waited for again from the next movement (ADR-0034).
-        this.#dropRest();
+        this.#message.dropRest();
         // The rows moved under a still pointer: the band would stand on a row the pointer is no longer over. It
         // goes, and the next movement brings it back. Panning sideways moves no row under it.
         if (top !== this.#scrollTopPx) this.#dropHover();
@@ -2524,7 +2364,7 @@ export class GridView<Row> {
         // message that stands is never taken down and put back for a read. The Consumer's answer may throw: the rows
         // are painted all the same, and the failure is the Consumer's to hear.
         try {
-            this.#followMessage();
+            this.#message.follow();
         } finally {
             this.#paintPass(revealed);
         }
@@ -2555,8 +2395,7 @@ export class GridView<Row> {
         this.#raiseSelection();
         this.#referenceOutlines.tellKeys(this.#colouring(), this.#options.referenceOutlines.onReferenceKeyColoursChanged);
         this.#point.tellOwed();
-        void this.#summary.settle(() => this.#summaryAnswerer, this.#options.onSelectionSummaryChanged);
-        void this.#errorCount.settle(this.#options.countErrors);
+        this.#statusLine.ask();
         this.#lookSettled();
     }
 
@@ -2566,14 +2405,14 @@ export class GridView<Row> {
     #lookSettled(): void {
         this.#showSettled(!this.#passOwed && this.#cancelSettle === undefined && !this.#live.owes
             && this.#cancelBoxTold === undefined && !this.#searchBox.waiting && !this.#filterRow.waiting && this.#filterFieldOwed === undefined
-            && this.#repaint === undefined && this.#cancelMessage === undefined
+            && this.#repaint === undefined
             && (this.#followArmed === undefined || this.#visible === undefined)
             && this.#cancelFollow === undefined
             && !this.#copies.writing && this.#viewportReport !== undefined && this.#ceilingPx !== undefined
             && !this.#ceilingUnpainted
             && !(this.#popover?.kind === 'column' && this.#popover.panel?.fetching === true)
-            && !this.#find.out && !this.#errorStep.out && !this.#errorCount.asking && this.#pending === undefined
-            && this.#settledMessage?.awaited !== true && this.#settledHolds === 0);
+            && !this.#find.out && !this.#errorStep.out && !this.#statusLine.countingErrors && this.#pending === undefined
+            && !this.#message.owed && this.#settledHolds === 0);
     }
 
     #showSettled(settled: boolean): void {
@@ -2638,6 +2477,15 @@ export class GridView<Row> {
         return this.#options.hideHeader ? 0 : headerRowsOf(this.#options.headerLayout) + (this.#options.showFilterRow ? 1 : 0);
     }
 
+    // Another page is shown from its top (ADR-0015): the offset is written with the rows the pass paints, and the
+    // pointer's band and rest go with the rows that moved from under it.
+    #showFromTop(): void {
+        this.#scrollTopPx = 0;
+        this.#scrollOwed = true;
+        this.#hoverRow = undefined;
+        this.#message.dropRest();
+    }
+
     #resolve(): void {
         const report = this.#viewportReport;
         const visibleWidthPx = this.#options.width === 'stretch'
@@ -2677,15 +2525,8 @@ export class GridView<Row> {
         // ceiling less the band (ADR-0013, ADR-0053). Under a pager the arithmetic runs over the page alone: the
         // scrollbar spans the page, and the page's edge is where a drag stops (ADR-0015).
         const size = this.#options.pageSize;
-        if (size !== undefined && this.#pageIndex > this.#pageCount - 1) {
-            // The result shrank under the page shown: its new last page is shown from its top, as a turn shows it.
-            this.#pageIndex = this.#pageCount - 1;
-            this.#scrollTopPx = 0;
-            this.#scrollOwed = true;
-            this.#hoverRow = undefined;
-            this.#dropRest();
-        }
-        const firstRow = size === undefined ? 0 : this.#pageIndex * size;
+        this.#pager.keepInResult();
+        const { firstRow } = this.#pager;
         const rows = {
             rowHeightPx: this.#options.metrics.rowHeightPx,
             viewportHeightPx: visibleHeightPx - band,
@@ -3184,7 +3025,7 @@ export class GridView<Row> {
         const before = this.#raised.focus;
         this.#raised = selection;
         const { focus } = selection;
-        if (before === undefined ? focus !== undefined : focus === undefined || !sameCell(before, focus)) this.#scheduleMessage(focus);
+        if (before === undefined ? focus !== undefined : focus === undefined || !sameCell(before, focus)) this.#message.focusMoved(focus);
         this.#live.follow(selection);
         this.#options.onSelectionChanged?.(selection);
     }
@@ -3701,7 +3542,7 @@ export class GridView<Row> {
         // meaning (ADR-0050, item 2).
         const edge = this.#options.dataEdge !== undefined && key.startsWith('Arrow') ? this.#options.dataEdge : undefined;
         const extent = this.#extent;
-        const move = moveByKey(action, this.#held.selection, extent, start, viewportRows, edge, this.#selectAllContext(extent));
+        const move = moveByKey(action, this.#held.selection, extent, start, viewportRows, edge, this.#pager.selectAllContext(extent));
         if (move === undefined) return;
         this.#apply(move.selection);
         this.#revealOwed = move.reveal;
@@ -3833,7 +3674,7 @@ export class GridView<Row> {
         const marks = this.#rowMarks.marks;
         if (marks === undefined || !this.#markPressHolds(press)) return;
         if (press === undefined ? this.#options.pageSize !== undefined : press.paged) {
-            const page = press === undefined ? this.#pageRows() : press.page;
+            const page = press === undefined ? this.#pager.rows() : press.page;
             if (page !== undefined) this.#raiseMark(marks, { kind: 'positions', ranges: [page], rowSequenceVersion: this.#state.rowSequenceVersion });
             return;
         }
@@ -4507,115 +4348,6 @@ export class GridView<Row> {
         this.#invalidate();
     };
 
-    // ---- A flagged cell's message (ADR-0034) -----------------------------------------------------------------
-
-    // The Focus moved: a message open belongs to the cell left and goes at once, and the cell reached is asked
-    // about only once the Focus has stood on it for the delay, so a run of arrows across flagged cells asks
-    // nothing. Until the delay has run the grid is not settled: whether a message opens is known only then.
-    #scheduleMessage(target: CellPosition | undefined): void {
-        if (this.#closeMessage()) this.#invalidate();
-        this.#cancelMessage?.();
-        this.#cancelMessage = undefined;
-        if (this.#options.cellMessage === undefined || target === undefined) return;
-        this.#cancelMessage = this.#reports.clock.setTimer(() => { this.#onMessageSettled(target); }, popoverDelayMs);
-    }
-
-    #onMessageSettled(target: CellPosition): void {
-        this.#cancelMessage = undefined;
-        if (this.#destroyed) return;
-        if (this.#askMessage(target)) this.#invalidate();
-        this.#lookSettled();
-    }
-
-    // The pointer is heard only for its rest (ADR-0021's fifth entry): each move puts the rest off, and only a
-    // pointer stopped over the rows asks about the cell under it. Over the header, a control of its own or the
-    // message itself nothing is asked, and what is open stands. A move records where and when; the one timer
-    // waits out what is left of the delay, so a pointer crossing the grid arms nothing per event.
-    readonly #onRestMove = (event: MouseEvent): void => {
-        const resting = this.#restsOn;
-        if (event.target !== this.#viewport) {
-            const header = this.#headerUnder(event);
-            if (header !== undefined && resting !== undefined && 'header' in resting && resting.header === header) return;
-            this.#dropRest();
-            if (header !== undefined && !this.#options.hideFullText) {
-                this.#cancelRest = this.#reports.clock.setTimer(() => {
-                    this.#cancelRest = undefined;
-                    if (!this.#destroyed) this.#restOn({ header });
-                }, popoverDelayMs);
-            }
-            return;
-        }
-        // What the pointer has left says no more of itself; the next is shown once it has rested there.
-        if (resting !== undefined) {
-            const cell = this.#cellUnder(event);
-            if (cell === undefined || 'header' in resting || !sameCell(cell, resting)) this.#restOn(undefined);
-        }
-        if (this.#restAt === undefined) this.#dropRestTimer();
-        this.#restAt = { x: event.offsetX, y: event.offsetY, movedAt: this.#reports.clock.now() };
-        this.#cancelRest ??= this.#reports.clock.setTimer(this.#onRestWaited, popoverDelayMs);
-    };
-
-    readonly #onRestWaited = (): void => {
-        this.#cancelRest = undefined;
-        const at = this.#restAt;
-        if (at === undefined || this.#destroyed) return;
-        const still = this.#reports.clock.now() - at.movedAt;
-        if (still < popoverDelayMs) {
-            this.#cancelRest = this.#reports.clock.setTimer(this.#onRestWaited, popoverDelayMs - still);
-            return;
-        }
-        this.#restAt = undefined;
-        this.#onRest(at.x, at.y);
-    };
-
-    #dropRest(): void {
-        this.#dropRestTimer();
-        this.#restAt = undefined;
-        this.#restOn(undefined);
-    }
-
-    #dropRestTimer(): void {
-        this.#cancelRest?.();
-        this.#cancelRest = undefined;
-    }
-
-    // The whole text of what the pointer rests on is read as it is painted (#paintMessage), so it follows the row, the
-    // width and the format under it, and goes where nothing is cut any more.
-    #restOn(target: CellPosition | { readonly header: number } | undefined): void {
-        if (this.#restsOn === target) return;
-        this.#restsOn = target;
-        // Where no whole text stands and none is to, nothing on screen moves: a pass would take the Settled Mark off for a
-        // pointer at rest, at whatever moment its delay ran out (ADR-0220).
-        if (this.#stopEscape !== undefined || (target !== undefined && this.#cutText(target) !== undefined)) this.#invalidate();
-    }
-
-    // A text on hover is dismissed without moving the pointer (WCAG 1.4.13, ADR-0583), wherever the keyboard is: the document
-    // is heard only while one stands, and the key does what it does besides.
-    #hearEscape(on: boolean): void {
-        if (on === (this.#stopEscape !== undefined)) return;
-        if (!on) {
-            this.#stopEscape?.();
-            this.#stopEscape = undefined;
-            return;
-        }
-        const heard = (event: KeyboardEvent): void => {
-            if (event.key === 'Escape') this.#dropRest();
-        };
-        const doc = this.#root.ownerDocument;
-        doc.addEventListener('keydown', heard, true);
-        this.#stopEscape = () => { doc.removeEventListener('keydown', heard, true); };
-    }
-
-    // The column whose header the pointer is over. A header's cells take no pointer of their own, so it is read by arithmetic, as a
-    // press on one is; the ▾ takes one, and in a column narrow enough it covers the label it stands beside.
-    #headerUnder(event: MouseEvent): number | undefined {
-        if (event.target === this.#header.element) return this.#headerColumnAt(event);
-        const button = isA(event.target, 'Element') ? event.target.closest('.ex-menu-button') : null;
-        const cell = button === null || !this.#header.element.contains(button) ? null : button.closest('.ex-header-cell');
-        const at = cell === null ? -1 : Number(cell.getAttribute('aria-colindex')) - 1;
-        return at >= 0 && at < this.#options.columns.length ? at : undefined;
-    }
-
     // The whole text of a cell painted cut or as `####`, or of a header whose label is cut, by the widths the grid decides
     // both from, never by a measurement (ADR-0016, ADR-0021): an estimate errs wide, so a text that is cut is never missed.
     #cutText(target: CellPosition | { readonly header: number }): string | undefined {
@@ -4639,98 +4371,6 @@ export class GridView<Row> {
         }
         const { text, painted, decision, widths, columnPx, besidePx } = this.#fitOf(row, target.column, [...this.#painted.values()].find(({ index }) => index === target.row)?.appearance, merged);
         return text !== '' && (decision.isHashed || widths.metrics.estimatePx(painted) + besidePx > columnPx) ? text : undefined;
-    }
-
-    #onRest(x: number, y: number): void {
-        if (this.#edit !== undefined || this.#dragging) return;
-        // Over a Row Heading there is no cell (ADR-0050, item 1).
-        if (this.#rowHeadingStyle !== undefined && this.#styles.geometry.isInLead(x, this.#scrollLeftPx)) return;
-        const cell = this.#cellAt(x, y);
-        if (!this.#options.hideFullText) this.#restOn(cell);
-        if (this.#options.cellMessage === undefined) return;
-        const settled = this.#settledMessage;
-        // Settled on already, whatever it said or has yet to say: a rest on the same cell asks nothing more.
-        if (cell === undefined || (settled !== undefined && sameCell(settled.cell, cell))) return;
-        // What was open belonged to the cell the pointer left, whether or not this one has anything to say.
-        if (this.#closeMessage()) this.#invalidate();
-        if (this.#askMessage(cell)) this.#invalidate();
-    }
-
-    // Leaving the grid takes the message with it, whichever way it opened.
-    readonly #onRestLeave = (): void => {
-        this.#dropRest();
-        if (this.#closeMessage()) this.#invalidate();
-    };
-
-    // The one place the Consumer is asked why (ADR-0034), never while painting, and only for the cell settled on.
-    // While an edit is open its own message outranks it, and mid-drag a message would sit under the release.
-    // Answers whether a sentence came at once, which the caller has painted.
-    #askMessage(target: CellPosition): boolean {
-        const ask = this.#options.cellMessage;
-        if (ask === undefined || this.#edit !== undefined || this.#dragging) return false;
-        const row = this.#rowOf(target)?.row;
-        const column = this.#options.columns[target.column]?.column;
-        // Settled on whatever it says, and before it is asked: a throw below must not have the next pass ask again.
-        // Its row not in hand, or no column there, nothing can be asked: it is asked once both are (#followMessage).
-        const settled = { cell: target, row, column: column?.name, text: undefined, awaited: false };
-        this.#settledMessage = settled;
-        if (row === undefined || column === undefined) return false;
-        const said: unknown = ask(row, column);
-        if (!isThenable(said)) return this.#answerMessage(settled, column, said);
-        // Answered later: opened once answered, where nothing has taken the question away meanwhile (the Focus moved,
-        // the pointer left, an edit opened, the cell was asked again about another row). Until then whether a message
-        // opens is not known, and the grid is not settled.
-        const awaited = { ...settled, awaited: true };
-        this.#settledMessage = awaited;
-        // oxlint-disable-next-line ex-grid/no-catch -- a failed answer leaves no question out, and the failure is rethrown
-        void Promise.resolve(said).then(answer => {
-            if (this.#settledMessage !== awaited || this.#destroyed) return;
-            // Answered mid-drag, it is as if not asked: the pass the release brings asks again.
-            this.#settledMessage = this.#dragging ? { ...settled, row: undefined } : settled;
-            this.#invalidate();
-            if (!this.#dragging) this.#answerMessage(settled, column, answer);
-        }, (error: unknown) => {
-            if (this.#settledMessage === awaited && !this.#destroyed) {
-                this.#settledMessage = settled;
-                this.#invalidate();
-            }
-            throw error;
-        });
-        return false;
-    }
-
-    // The answer about the cell settled on, and whether it is a sentence. A pass paints it only while the cell still
-    // holds the row and the column it is about, and asks again where it does not.
-    #answerMessage(settled: SettledMessage<Row>, column: GridColumn<Row>, said: unknown): boolean {
-        if (said === undefined || said === '') return false;
-        // From an untyped caller anything; a message that is not text would be painted as something it is not.
-        if (typeof said !== 'string') {
-            throw new TypeError(`Column '${column.name}': cellMessage answers a sentence or undefined, not ${typeof said} (ADR-0034).`);
-        }
-        this.#settledMessage = { ...settled, text: said };
-        return true;
-    }
-
-    // Whether the cell settled on still holds the row and the column it was last asked about.
-    #messageCurrent(settled: SettledMessage<Row>): boolean {
-        return this.#rowAt(settled.cell.row)?.row === settled.row && this.#options.columns[settled.cell.column]?.column.name === settled.column;
-    }
-
-    // Rows or columns read again under the cell settled on (ADR-0034's note of 2026-12-09): it is asked about what it
-    // holds now, at once, since the Focus or the pointer has already stood there for the delay. So what a user or a
-    // script reads under a Focus that did not move never depends on when a read landed (issue #587). Asked once for
-    // each row or column that comes to stand there, in the pass that paints it and before its paint.
-    #followMessage(): void {
-        const settled = this.#settledMessage;
-        if (settled === undefined || this.#messageCurrent(settled)) return;
-        this.#askMessage(settled.cell);
-    }
-
-    // Whether a message was open, or asked about, which it no longer is.
-    #closeMessage(): boolean {
-        const settled = this.#settledMessage;
-        this.#settledMessage = undefined;
-        return settled !== undefined && (settled.text !== undefined || settled.awaited);
     }
 
     // ---- The Cell Editor (ADR-0010, ADR-0034, ADR-0142) ------------------------------------------------------
@@ -4978,7 +4618,7 @@ export class GridView<Row> {
         // message, which the editor's own outranks from here on (ADR-0034).
         this.#copies.dropOutline();
         this.#live.editOpened();
-        this.#closeMessage();
+        this.#message.close();
         // The cell's own editor opens over its cell brought whole into the Viewport, clear of the header band and the
         // Pinned Columns, as Excel scrolls to the active cell when typing begins (ADR-0204's section of 2026-12-12): a
         // wheel or the scrollbar may have left the Focus under them, or away. Then it is followed as reaching its cell
@@ -7641,8 +7281,7 @@ export class GridView<Row> {
         if (focus === undefined || this.#geometry === undefined) return;
         // Under a pager the Focus may stand on another page, which the menu turns to and reveals the Focus on, as a
         // key that reveals it does (ADR-0015): the menu opens over the page that holds its cell.
-        const size = this.#options.pageSize;
-        if (size !== undefined && this.#turnPageTo(Math.floor(focus.row / size))) {
+        if (this.#pager.show(focus.row)) {
             this.#scrollTopPx = defined(this.#geometry, 'the geometry a page turn resolves').scrollTopToReveal(focus.row, 0);
             this.#resolve();
             this.#invalidate();
@@ -7879,6 +7518,17 @@ export class GridView<Row> {
                 this.#popoverGone(popover, held, giveBack);
             }
         }
+    }
+
+    // What stands over the grid, one at a time (ADR-0040).
+    get #popoverKind(): OpenPopover['kind'] | undefined {
+        return this.#popover?.kind;
+    }
+
+    // Closes the frame that holds an element, as Escape does, where that is what stands.
+    #closeFrameAround(element: HTMLElement): void {
+        const popover = this.#popover;
+        if (popover?.kind === 'consumer' && popover.element.contains(element)) this.#closePopover(true);
     }
 
     // The rest of a popover's closing, once its contents are gone.
@@ -8626,7 +8276,7 @@ export class GridView<Row> {
         this.#actionPress = undefined;
         this.#markPress = undefined;
         this.#headerMarkPress = undefined;
-        this.#markResultPress = undefined;
+        this.#statusLine.pressed();
         // Ended before the press is marked: the field left says the keyboard has gone (#onFocusLeft).
         if (this.#composing && event.button === 0) this.#keyField.blur();
         this.#keyboardByPress = true;
@@ -8653,7 +8303,7 @@ export class GridView<Row> {
     // (#releaseMarkPress), since it may stand over the checkbox a pass put in the pressed one's place.
     readonly #onRootRelease = (event: MouseEvent): void => {
         if (event.target !== this.#rowMarks.headerBox) this.#headerMarkPress = undefined;
-        if (event.target !== this.#markResult) this.#markResultPress = undefined;
+        this.#statusLine.released(event.target);
         if (!(isA(event.target, 'Node') && this.#viewport.contains(event.target))) this.#markPress = undefined;
         // Control with the primary button raises the Context Menu as it is pressed on macOS, and none elsewhere: released,
         // it is no press a later contextmenu (a long touch, the menu key) was raised by. The secondary button's raises
@@ -8818,8 +8468,7 @@ export class GridView<Row> {
         this.#dragging = dragging;
         // A drag over a Row Panel is over the row it is open under, not over what is in it (ADR-0876 section 1).
         this.#spacer.toggleAttribute('data-ex-dragging', dragging);
-        // A cell settled on is not asked mid-drag: read again meanwhile, it is asked in the pass the release brings.
-        if (!dragging && this.#settledMessage !== undefined) this.#invalidate();
+        if (!dragging) this.#message.dragEnded();
         if (dragging) {
             this.#viewport.addEventListener('mousemove', this.#onDrag);
             this.#header.element.addEventListener('mousemove', this.#onDrag);
@@ -8906,7 +8555,7 @@ export class GridView<Row> {
         if (event.target === this.#rowMarks.headerBox) {
             event.preventDefault();
             if (event.button === 0) {
-                this.#headerMarkPress = { sequence: this.#sequence(), source: this.#source, paged: this.#options.pageSize !== undefined, page: this.#pageRows() };
+                this.#headerMarkPress = { sequence: this.#sequence(), source: this.#source, paged: this.#options.pageSize !== undefined, page: this.#pager.rows() };
             }
             return;
         }
@@ -9419,7 +9068,7 @@ export class GridView<Row> {
     #selectAllFromCorner(): void {
         const extent = this.#extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) return;
-        let all = this.#held.selection.selectAll(extent, this.#selectAllContext(extent));
+        let all = this.#held.selection.selectAll(extent, this.#pager.selectAllContext(extent));
         const [whole] = all.ranges;
         const topLeft = this.#firstVisibleCell();
         if (whole !== undefined && topLeft !== undefined && rangeContains(whole, topLeft)) all = all.place(whole, topLeft, extent);
@@ -9427,8 +9076,8 @@ export class GridView<Row> {
     }
 
     // Whether a pointer on the rows or the header is over the Row Headings' strip, which names no column (ADR-0050, item 1).
-    #inRowHeadings(event: MouseEvent): boolean {
-        return this.#rowHeadingStyle !== undefined && this.#styles.geometry.isInLead(event.offsetX, this.#scrollLeftPx);
+    #inRowHeadings(at: { readonly offsetX: number }): boolean {
+        return this.#rowHeadingStyle !== undefined && this.#styles.geometry.isInLead(at.offsetX, this.#scrollLeftPx);
     }
 
     // A press on a Row Heading (ADR-0050, item 1): the whole row, with Shift whole rows from the Focus's, with Ctrl
@@ -9739,8 +9388,7 @@ export class GridView<Row> {
         // The keyboard crosses pages; dragging does not (ADR-0015): a cell carried past the page's edge turns the
         // page, and the reveal then places it in the new one. A page turn is the pager's scroll, so an extension the
         // view does not scroll down for turns none.
-        const size = this.#options.pageSize;
-        if (size !== undefined && !keepsRows) this.#turnPageTo(Math.floor(target.row / size));
+        if (!keepsRows) this.#pager.show(target.row);
         const geometry = defined(this.#geometry, 'the geometry a page turn resolves');
         let top = this.#scrollTopPx;
         if (keepsRows) {
@@ -10458,8 +10106,9 @@ export class GridView<Row> {
         this.#paintHeader();
         this.#paintFilterRow();
         this.#paintViewport();
-        this.#paintStatus();
-        this.#paintMessage();
+        this.#pager.paint();
+        this.#statusLine.paint();
+        this.#message.paint();
         this.#paintRowGuide();
         this.#paintSizeTip();
         this.#paintLoading();
@@ -10539,8 +10188,15 @@ export class GridView<Row> {
         const loading = this.#state.loading;
         const placeholderRows = this.#placeholderCount();
         this.#loadingSlot.show(mount, `${loading} ${placeholderRows}`, () => Object.freeze({ loading, placeholderRows }));
-        const before = this.#pager.parentNode === this.#root ? this.#pager : this.#status.parentNode === this.#root ? this.#status : this.#live.element;
-        if (box.nextSibling !== before) this.#root.insertBefore(box, before);
+        this.#standAtFoot(box);
+    }
+
+    // Stands a band in its place at the root's foot, where it is not: the Chrome's loading indicator, the pager and the
+    // status line, and the live region after them all (ADR-0010, ADR-0014, ADR-0015).
+    #standAtFoot(band: HTMLElement): void {
+        const bands: readonly HTMLElement[] = [this.#loadingSlot.element, this.#pager.element, this.#statusLine.element];
+        const before = bands.slice(bands.indexOf(band) + 1).find(other => other.parentNode === this.#root) ?? this.#live.element;
+        if (band.nextSibling !== before) this.#root.insertBefore(band, before);
     }
 
     // How many of the painted rows are Placeholders: every one while a fling paints them, and otherwise those the
@@ -10554,168 +10210,6 @@ export class GridView<Row> {
             if (this.#rowAt(row) === undefined) count += 1;
         }
         return count;
-    }
-
-    // A right-click on the status line opens the figures menu where a Consumer hears the choice (ADR-0130), and is
-    // the browser's otherwise. The grid's popover frame holds it, so it closes as any popover does.
-    // An open edit commits first, as for the Context Menu (ADR-0036), and one held by a Reject keeps the keyboard.
-    readonly #onSummaryContextMenu = (event: MouseEvent): void => {
-        if (this.#destroyed || this.#options.onSummaryFiguresChanged === undefined) return;
-        event.preventDefault();
-        event.stopPropagation();
-        this.#answer();
-        if (!this.#commitEdit()) return;
-        const menu = new SummaryMenu(this.#root.ownerDocument, figure => { this.#toggleSummaryFigure(menu, figure); });
-        menu.paint(this.#options.summaryFigures, id => this.#labelOf(id), this.#options.commandLabel);
-        this.#standFrame(() => menu.element, this.#labelOf(summaryLabelIds.menu), true);
-        this.#summaryMenu = menu;
-        this.#summaryChoice = undefined;
-    };
-
-    // A press in the figures menu reports the figures with that one ticked or unticked. Presses come faster than a
-    // Consumer may hand the figures back, so each builds on the choice last reported until the Consumer hands figures
-    // that differ from the ones shown: two presses report the same choices however the Consumer is timed (the spine's
-    // sixth rule).
-    #toggleSummaryFigure(menu: SummaryMenu, figure: SummaryFigure): void {
-        this.#answer();
-        const heard = this.#options.onSummaryFiguresChanged;
-        if (!menu.standing || heard === undefined) return;
-        const choice = toggledFigures(this.#summaryChoice ?? this.#options.summaryFigures, figure);
-        this.#summaryChoice = choice;
-        heard(choice);
-    }
-
-    // The status line after the rows, outside the scroller (ADR-0014): the header's checkbox and the marks' count
-    // from the counts the Consumer answers, standing while it says something (ADR-0043), and the Selection
-    // Summary, standing whenever the grid can summarise, figures or none, so the strip does not come and go with
-    // every selection (ADR-0130).
-    #paintStatus(): void {
-        this.#paintPager();
-        const paged = this.#options.pageSize !== undefined;
-        const count = this.#rowMarks.marks === undefined ? undefined
-            : this.#rowMarks.paint(id => this.#labelOf(id), paged ? this.#pageMarked() : undefined);
-        this.#reviewSummary();
-        const shown: HTMLElement[] = [...this.#selectionStatus()];
-        if (count !== undefined) shown.push(count);
-        // Under a pager the header's checkbox lines up the page, and the whole result is the explicit step past it
-        // (ADR-0015, ADR-0043).
-        if (paged && this.#rowMarks.marks !== undefined) {
-            const counts = this.#rowMarks.marks.counts;
-            // The rows the marks count in the result, and until they have counted, the result's rows, as the C# core
-            // says it (MarkableRows): the button is offered before the Consumer's first answer.
-            const rows = counts === undefined ? this.#totalRows : counts.rowsInResult;
-            const said = this.#labelOf(markLabelIds.markAllResultRows).replaceAll('{count}', String(rows));
-            if (this.#markResult.textContent !== said) this.#markResult.textContent = said;
-            shown.push(this.#markResult);
-        }
-        if (this.#options.showSelectionSummary && this.canSummarize) {
-            const summary = this.#summary.summary;
-            const focus = this.#held.selection.focus;
-            const column = focus === undefined ? undefined : this.#options.columns[focus.column]?.column;
-            this.#summaryBox.paint(summary, summaryFiguresShown(summary.result, column), id => this.#labelOf(id), this.#options.chrome?.selectionSummary);
-            this.#summaryBox.claimMenu(this.#options.onSummaryFiguresChanged !== undefined);
-            shown.push(this.#summaryBox.element);
-        } else {
-            this.#summaryBox.hide();
-        }
-        // The Error Count stands while it is asked for, zero included, so the line does not come and go with the last
-        // error (ADR-0381 section 3's note of 2026-11-01).
-        this.#reviewErrorCount();
-        if (this.#options.countErrors !== undefined) {
-            this.#errorCountBox.paint(this.#errorCount.count, this.#errorCount.failed, id => this.#labelOf(id));
-            shown.push(this.#errorCountBox.element);
-        }
-        // The menu's ticks are the figures handed back, which a press on it does not change by itself. It goes with
-        // the line it was opened on, or with the Consumer that heard it, rather than stand with presses that do nothing.
-        const menu = this.#summaryMenu;
-        if (menu?.standing !== true) {
-            this.#summaryMenu = undefined;
-        } else if (this.#options.onSummaryFiguresChanged === undefined || !shown.includes(this.#summaryBox.element)) {
-            this.#summaryMenu = undefined;
-            const popover = this.#popover;
-            if (popover?.kind === 'consumer' && popover.element.contains(menu.element)) this.#closePopover(true);
-        } else {
-            menu.paint(this.#options.summaryFigures, id => this.#labelOf(id), this.#options.commandLabel);
-        }
-        if (!sameItems(shown, this.#statusShown)) {
-            this.#status.replaceChildren(...shown);
-            this.#statusShown = shown;
-        }
-        if (shown.length === 0) {
-            this.#status.remove();
-        } else if (!this.#status.isConnected) {
-            this.#root.insertBefore(this.#status, this.#live.element);
-        }
-    }
-
-    // The off-screen indicator (ADR-0014, ADR-0015): a Selection none of whose rectangles meets what is painted is
-    // said, with its size, so a paste into it is never made unseen and unannounced, and a button brings it back.
-    // Judged against the offset the scroller is going to (ADR-0012), and with no row data. Under a pager the count
-    // stands whenever anything is selected, with the offer of the whole result, the explicit way past the page's
-    // context (ADR-0015).
-    #selectionStatus(): readonly HTMLElement[] {
-        const { ranges } = this.#held.selection;
-        const paged = this.#options.pageSize !== undefined;
-        if (ranges.length === 0) return [];
-        const inView = this.#selectionInView(ranges);
-        if (inView && !paged) return [];
-        const said = this.#labelOf(inView ? selectionLabelIds.selectedCells : selectionLabelIds.selectedOutsideView)
-            .replaceAll('{count}', String(this.#held.selection.cellCount));
-        if (this.#offScreen.textContent !== said) this.#offScreen.textContent = said;
-        const shown = [this.#offScreen];
-        if (!inView) {
-            const go = this.#labelOf(selectionLabelIds.goToSelection);
-            if (this.#goToSelection.textContent !== go) this.#goToSelection.textContent = go;
-            shown.push(this.#goToSelection);
-        }
-        if (paged) {
-            const all = this.#labelOf(selectionLabelIds.selectAllRows).replaceAll('{count}', String(this.#totalRows));
-            if (this.#selectWholeResult.textContent !== all) this.#selectWholeResult.textContent = all;
-            shown.push(this.#selectWholeResult);
-        }
-        return shown;
-    }
-
-    // The pager's count and its buttons, each disabled at its end (ADR-0015).
-    #paintPager(): void {
-        if (this.#options.pageSize === undefined) return;
-        const count = this.#pageCount;
-        const said = `${this.#pageIndex + 1} / ${count}`;
-        if (this.#pageShown.textContent !== said) this.#pageShown.textContent = said;
-        if (this.#pageBack.disabled !== (this.#pageIndex === 0)) this.#pageBack.disabled = this.#pageIndex === 0;
-        if (this.#pageOn.disabled !== (this.#pageIndex >= count - 1)) this.#pageOn.disabled = this.#pageIndex >= count - 1;
-    }
-
-    // What the header's checkbox shows under a pager (ADR-0043, ADR-0015): the page's rows, asked one by one, so
-    // nothing is guessed, as the C# core asks them. A page row not in hand claims neither none nor all; Group and Total
-    // rows take no mark. Asked again only when the page, the Window, the Row Kind or the marks moved.
-    #pageMarked(): 'false' | 'true' | 'mixed' {
-        const page = this.#pageRows();
-        if (page === undefined) return 'false';
-        const { window, windowStart } = this.#state;
-        const memo = this.#pageMarkedMemo;
-        const marks = this.#rowMarks.marks;
-        if (memo !== undefined && memo.window === window && memo.windowStart === windowStart && memo.start === page.start
-            && memo.count === page.count && memo.rowKind === this.#options.rowKind && memo.marks === marks && memo.stamp === this.#marksStamp) {
-            return memo.checked;
-        }
-        const checked = this.#askPageMarked(page, window, windowStart);
-        this.#pageMarkedMemo = { window, windowStart, start: page.start, count: page.count, rowKind: this.#options.rowKind, marks, stamp: this.#marksStamp, checked };
-        return checked;
-    }
-
-    #askPageMarked(page: RowRange, window: readonly Row[], windowStart: number): 'false' | 'true' | 'mixed' {
-        let marked = 0;
-        let rows = 0;
-        for (let row = page.start; row < page.start + page.count; row++) {
-            const slice = row - windowStart;
-            if (slice < 0 || slice >= window.length) return 'mixed';
-            const data = itemAt(window, slice);
-            if (this.#options.rowKind !== undefined && this.#options.rowKind(data) !== 'detail') continue;
-            rows += 1;
-            if (this.#rowMarks.isMarked(data)) marked += 1;
-        }
-        return marked === 0 ? 'false' : marked === rows ? 'true' : 'mixed';
     }
 
     // Whether any rectangle meets the painted rows and, on them, a pinned column or the painted slice of the others.
@@ -10732,157 +10226,10 @@ export class GridView<Row> {
                 || (scrollable !== undefined && range.leftColumn < scrollable.start + scrollable.count && rightColumn(range) >= scrollable.start)));
     }
 
-    // "Mark all N rows" under a pager (ADR-0015, ADR-0043): the explicit step past the page, every row of the result
-    // marked, judged against the order and source of its press as the header's is (MK-9).
-    readonly #onMarkResultPress = (event: MouseEvent): void => {
-        if (event.button === 0) this.#markResultPress = { sequence: this.#sequence(), source: this.#source };
-    };
-
-    readonly #onMarkResult = (): void => {
-        const press = this.#markResultPress;
-        this.#markResultPress = undefined;
-        const marks = this.#rowMarks.marks;
-        if (this.#destroyed || marks === undefined || !this.#commitEdit()) return;
-        this.#takeKeyboard();
-        if (!this.#markPressHolds(press)) return;
-        this.#raiseMark(marks, { kind: 'allRows', marked: true, rowSequenceVersion: this.#state.rowSequenceVersion });
-    };
-
-    // "Select all N rows" under a pager (ADR-0015): what Ctrl+A does without one, the explicit way past the page.
-    // An open edit is committed first, as a press on the corner commits it, and a Reject keeps the Selection.
-    readonly #onSelectWholeResult = (): void => {
-        if (this.#destroyed || !this.#commitEdit()) return;
-        this.#reconcileSelection();
-        const extent = this.#extent;
-        if (extent.rowCount <= 0 || extent.columnCount <= 0) return;
-        this.#apply(this.#held.selection.selectAll(extent));
-        this.#takeKeyboard();
-        this.#invalidate();
-    };
-
-    readonly #onPageBack = (): void => {
-        this.#turnPageBy(-1);
-    };
-
-    readonly #onPageOn = (): void => {
-        this.#turnPageBy(1);
-    };
-
-    // A page turned by the pager (ADR-0015): the same machinery as a scroll, the new page's slice resolved at its top
-    // and the Range Request raised if the Window does not cover it. The keyboard comes back to the grid, so an open
-    // edit is committed first: left standing, it would hold no keyboard on a page that does not show it, and a Reject
-    // keeps the page.
-    #turnPageBy(delta: number): void {
-        if (this.#destroyed || this.#options.pageSize === undefined || !this.#commitEdit()) return;
-        this.#turnPageTo(this.#pageIndex + delta);
-        this.#takeKeyboard();
-        this.#invalidate();
-    }
-
-    // Shows another page from its top, whether it turned. The offset is written with the rows the pass paints, and
-    // the pointer's band and rest go with the rows that moved from under it.
-    #turnPageTo(index: number): boolean {
-        const size = this.#options.pageSize;
-        if (size === undefined) return false;
-        const target = Math.min(Math.max(index, 0), this.#pageCount - 1);
-        if (target === this.#pageIndex) return false;
-        this.#pageIndex = target;
-        this.#scrollTopPx = 0;
-        this.#scrollOwed = true;
-        this.#hoverRow = undefined;
-        this.#dropRest();
-        this.#resolve();
-        return true;
-    }
-
-    get #pageCount(): number {
-        const size = this.#options.pageSize;
-        return size === undefined ? 1 : Math.max(1, Math.ceil(this.#totalRows / size));
-    }
-
-    // The rows of the page shown, as positions in the whole result: none while no pager stands or the page is empty.
-    #pageRows(): RowRange | undefined {
-        const size = this.#options.pageSize;
-        if (size === undefined) return undefined;
-        const first = this.#pageIndex * size;
-        const count = Math.min(size, this.#totalRows - first);
-        return count > 0 ? rowRange(first, count) : undefined;
-    }
-
-    // What Ctrl+A and the corner select under a pager (ADR-0015): the page, which reads as the world; with none, every
-    // row.
-    #selectAllContext(extent: GridExtent): { readonly firstRow: number; readonly rowCount: number } | undefined {
-        const size = this.#options.pageSize;
-        if (size === undefined) return undefined;
-        // The page the next pass shows: a result that shrank since the last keeps its last page.
-        const index = Math.min(this.#pageIndex, Math.max(0, Math.ceil(extent.rowCount / size) - 1));
-        const firstRow = Math.min(index * size, extent.rowCount - 1);
-        return { firstRow, rowCount: Math.min(extent.rowCount - firstRow, size) };
-    }
-
-    // Go to selection: the Focus is revealed, on its page under a pager, and the keyboard is the grid's again
-    // (ADR-0014, ADR-0015).
-    readonly #onGoToSelection = (): void => {
-        const focus = this.#held.selection.focus;
-        if (this.#destroyed || focus === undefined) return;
-        this.#reveal(focus);
-        this.#takeKeyboard();
-        this.#invalidate();
-    };
-
-    // The question the grid's state asks of the Error Count (ADR-0381 section 3's note of 2026-11-01), run as the
-    // status line paints: the judgement painted, the source, the order and the visible columns. A different one clears
-    // the count in this very pass and owes the asking to the pass's end.
-    #reviewErrorCount(): void {
-        if (this.#options.countErrors === undefined) {
-            this.#errorCount.review(undefined);
-            return;
-        }
-        // The names are read again only when the columns are other ones: this runs on every pass, scrolls included.
-        if (this.#errorCountColumns.of !== this.#options.columns) {
-            this.#errorCountColumns = { of: this.#options.columns, names: frozenList(this.#options.columns.map(({ column }) => column.name)) };
-        }
-        this.#errorCount.review({
-            binding: this.#source, rowSequenceVersion: this.#state.rowSequenceVersion, columns: this.#errorCountColumns.names,
-            cellState: this.#options.cellPaint.cellState, cellMessage: this.#options.cellMessage,
-        });
-    }
-
-    // A press on the count is the step forward from the Focus, F8's (ADR-0381 section 3's note of 2026-11-01).
-    readonly #onErrorCountPressed = (): void => {
-        // An edit left open commits first, as the line's other buttons commit it (ED-26): the step would otherwise move
-        // the Focus out from under it.
-        if (this.#destroyed || this.#options.findError === undefined || !this.#commitEdit()) return;
-        this.#takeKeyboard();
-        this.#errorStep.take(false);
-    };
-
     /** Whether anything can answer a Selection Summary (ADR-0130): `onSummarize`, or a source that summarises.
      * False: no figure ever appears. */
     get canSummarize(): boolean {
-        return this.#options.onSummarize !== undefined || this.#source.summarize !== undefined;
-    }
-
-    get #summaryAnswerer(): SummaryAnswerer | undefined {
-        if (this.#options.onSummarize !== undefined) return this.#options.onSummarize;
-        const source = this.#source;
-        if (source.summarize === undefined) return undefined;
-        return async (request, signal) => {
-            if (source.summarize === undefined) throw new Error('Internal: a source that summarised no longer does.');
-            return source.summarize(request, signal);
-        };
-    }
-
-    // The question the grid's state asks (ADR-0130), run as the status line paints: a different one from the question
-    // in force clears the figures in this very pass and owes the asking to the pass's end.
-    #reviewSummary(): void {
-        const selection = this.#held.selection;
-        const asks = this.canSummarize && (this.#options.showSelectionSummary || this.#options.onSelectionSummaryChanged !== undefined)
-            && this.#options.summaryFigures.length > 0 && selectsTwoCells(selection.ranges);
-        this.#summary.review(asks ? {
-            ranges: selection.ranges, focus: selection.focus, binding: this.#source, rowSequenceVersion: this.#state.rowSequenceVersion,
-            columns: this.#columnNames, figures: this.#options.summaryFigures, rowsStamp: this.#summaryRowsStamp,
-        } : undefined);
+        return this.#statusLine.canSummarize;
     }
 
     /**
@@ -10891,15 +10238,7 @@ export class GridView<Row> {
      * happens while no figure stands or is being asked for.
      */
     refreshSummary(): void {
-        if (this.#destroyed || this.#summary.standing === undefined) return;
-        this.#askSummaryAgain();
-    }
-
-    // The values summed may have moved, an edit the grid handed over or a change it was told of: the next pass clears
-    // the figures and asks again.
-    #askSummaryAgain(): void {
-        this.#summaryRowsStamp += 1;
-        this.#invalidate();
+        this.#statusLine.refreshSummary();
     }
 
     #scrollerStyle(): string {
@@ -11618,7 +10957,7 @@ export class GridView<Row> {
         const field = this.#editText.field(edit);
         if (field !== undefined) {
             writeAttribute(field, 'aria-invalid', edit.error === undefined ? undefined : 'true');
-            writeAttribute(field, 'aria-describedby', edit.error === undefined ? undefined : this.#message.id);
+            writeAttribute(field, 'aria-describedby', edit.error === undefined ? undefined : this.#message.element.id);
             writeAttribute(field, 'aria-label', this.#labelOf(gridLabelIds.cellEditor)
                 .replaceAll('{column}', itemAt(this.#options.columns, edit.cell.column).header).replaceAll('{row}', this.#rowNumbered(edit.cell.row)));
             writeAttribute(field, 'aria-description', this.#labelOf(editorModeLabelIds[edit.mode]));
@@ -11735,97 +11074,8 @@ export class GridView<Row> {
         if (edit !== undefined && this.#away(edit)) return true;
         // A Pinned Row stands in its band wherever the rows have scrolled (ADR-0600).
         if (this.#bandOf(at.row) !== undefined) return false;
-        const page = this.#pageRows();
+        const page = this.#pager.rows();
         return editorAway(at, painted) || (page !== undefined && (at.row < page.start || at.row >= page.start + page.count));
-    }
-
-    // The message an editor is held with, or the one a flagged cell says while no edit is open (ADR-0034): below
-    // its cell, never over the value it complains about, and only while that cell is painted.
-    #paintMessage(): void {
-        const edit = this.#edit;
-        const geometry = this.#geometry;
-        const visible = this.#visible;
-        // A message names the row and the column it was asked about: rows or columns moved under it take it out of
-        // this paint, rather than leave it under a cell it does not describe. The pass has asked the cell again
-        // already where it could (#followMessage); mid-drag, or with the row not in hand, it could not.
-        const settled = this.#settledMessage;
-        // Under a popover hung from a cell or from the header it would cover what the popover offers, so it gives way
-        // while one stands, and is back once it closes. The find panel stands while cells are gone through.
-        const givesWay = this.#popover !== undefined && this.#popover.kind !== 'find';
-        const shown = givesWay || settled?.text === undefined || settled.row === undefined || !this.#messageCurrent(settled) ? undefined
-            : { cell: settled.cell, text: settled.text, row: settled.row };
-        // An editor's message names the row the Window holds at its cell, or the row it opened on once the Window
-        // holds none there, as its verdict is judged against (ADR-0034).
-        const said = edit === undefined ? shown
-            : edit.error === undefined ? undefined : { cell: edit.cell, text: edit.error, row: this.#rowAt(edit.cell.row)?.row ?? edit.openedOn };
-        // In the editing dialog, the message is said in it, under its field (ADR-0700 section 9).
-        const dialog = edit?.dialog;
-        if (dialog !== undefined && said !== undefined) {
-            writeAttribute(this.#message, 'class', 'ex-message ex-message-error ex-message-framed');
-            writeAttribute(this.#message, 'style', undefined);
-            this.#sayMessage(said.cell, said.text, true, 'normal');
-            if (this.#message.parentNode !== dialog.said) dialog.said.append(this.#message);
-            return;
-        }
-        if (geometry === undefined || visible === undefined) {
-            this.#hideMessage();
-            return;
-        }
-        if (said === undefined) {
-            // While the Consumer is still asked about the cell, its sentence is waited for rather than drawn over.
-            const rests = edit !== undefined || this.#dragging || this.#popover !== undefined || this.#settledMessage?.awaited === true ? undefined : this.#restsOn;
-            const cut = rests === undefined ? undefined : this.#cutText(rests);
-            if (rests === undefined || cut === undefined || (!('header' in rests) && this.#editorAway(rests, visible))) this.#hideMessage();
-            else {
-                const whole = shownFullText(cut);
-                const columnAt = 'header' in rests ? rests.header : this.#spanOf(rests).leftColumn;
-                this.#placeMessage('ex-message ex-full-text', columnAt, 'header' in rests ? this.#bandHeightPx
-                    : this.#belowCellPx(rests, geometry),
-                    this.#options.metrics.cellMetrics.estimatePx(whole));
-                this.#sayMessage({ row: 'header' in rests ? -1 : rests.row, column: columnAt }, whole, false, 'normal');
-                if (this.#message.parentNode !== this.#root) this.#scroller.after(this.#message);
-                this.#hearEscape(true);
-            }
-            return;
-        }
-        if (this.#editorAway(said.cell, visible)) {
-            this.#hideMessage();
-            return;
-        }
-        // What the cell wears, asked as a painted cell's state is (ADR-0006). The box is the error's only where the
-        // message is one: what an editor is held with, or what an Error cell says. Any other sentence describes its
-        // cell, and is drawn so that nobody takes it for a Reject (ADR-0034's note of 2026-12-08).
-        const askState = this.#options.cellPaint.cellState;
-        const cellState = askState === undefined ? 'normal' : askState(said.row, itemAt(this.#options.columns, said.cell.column).column);
-        this.#placeMessage(edit !== undefined || cellState === 'error' ? 'ex-message ex-message-error' : 'ex-message', this.#spanOf(said.cell).leftColumn,
-            this.#belowCellPx(said.cell, geometry));
-        this.#sayMessage(said.cell, said.text, edit !== undefined, cellState);
-        if (this.#message.parentNode !== this.#root) this.#scroller.after(this.#message);
-    }
-
-    #hideMessage(): void {
-        this.#hearEscape(false);
-        this.#messageSlot.hide();
-        this.#message.remove();
-    }
-
-    // Where a message about a cell stands: under its row. A row taller than the others may end past the Viewport's bottom
-    // edge, where its message would not be seen, and is held at it (ADR-0870).
-    #belowCellPx(cell: CellPosition, geometry: ViewportGeometry): number {
-        // Below the whole of a Merged Cell (ADR-0877).
-        const span = this.#spanOf(cell);
-        const heightPx = geometry.rows.throughPx(span.topRow, bottomRow(span));
-        const below = this.#bandHeightPx + geometry.viewportTopPxOf(span.topRow, this.#scrollTopPx) + heightPx;
-        return heightPx > this.#options.metrics.rowHeightPx ? Math.min(below, this.#visibleHeightPx) : below;
-    }
-
-    // The message's box below the column's cell, kept inside the readable width: moved left by what its text may need, where
-    // that is known, and by the widest box otherwise.
-    #placeMessage(classes: string, column: number, top: number, needPx = messageMaxWidthPx): void {
-        writeAttribute(this.#message, 'class', classes);
-        const width = Math.min(messageMaxWidthPx, this.#visibleWidthPx);
-        const left = Math.min(Math.max(0, this.#cellLeftPx(column)), Math.max(0, this.#visibleWidthPx - Math.min(width, needPx)));
-        writeAttribute(this.#message, 'style', this.#underBar(`left: ${left}px; top: ${top}px; max-width: ${width}px`));
     }
 
     // Says that no row is there (ADR-0859), in the middle of where they would stand, and once aloud. Nothing is said while an
@@ -11850,31 +11100,6 @@ export class GridView<Row> {
             },
         });
         if (appeared) this.#live.say(said);
-    }
-
-    // Writes the message's text, or has the Chrome's cellMessage slot draw it (ADR-0390). The slot's close takes away
-    // the flagged cell's message it was mounted for, and nothing after another has taken its place.
-    #sayMessage(cell: CellPosition, text: string, editorError: boolean, cellState: CellState): void {
-        const mount = this.#options.chrome?.cellMessage;
-        if (mount === undefined) {
-            // The slot's element goes with its contents, whatever text it was left showing.
-            const slotted = this.#message.firstChild === this.#messageSlot.element;
-            this.#messageSlot.hide();
-            if (slotted || this.#message.textContent !== text) this.#message.textContent = text;
-            return;
-        }
-        const column = itemAt(this.#options.columns, cell.column).column.name;
-        const key = JSON.stringify([cell.row, column, text, editorError, cellState]);
-        this.#messageSlot.show(mount, key, standing => Object.freeze({
-            column, message: text, editorError, cellState,
-            close: () => {
-                if (this.#destroyed || !standing() || editorError) return;
-                if (this.#closeMessage()) this.#invalidate();
-            },
-        }));
-        if (this.#message.firstChild !== this.#messageSlot.element || this.#message.childNodes.length !== 1) {
-            this.#message.replaceChildren(this.#messageSlot.element);
-        }
     }
 
     // The editor takes the keyboard once it is painted, while the keyboard is this grid's: on opening, with
@@ -12095,7 +11320,7 @@ export class GridView<Row> {
     // edge of the Pinned Rows or a page's.
     #runsAcross(index: number): boolean {
         const geometry = defined(this.#geometry, 'the geometry rows are painted by');
-        const page = this.#pageRows();
+        const page = this.#pager.rows();
         const next = index + 1;
         return index >= 0 && this.#rowPanelHeightsNow()?.heightOf(index) === undefined && next !== geometry.leadingPinnedCount
             && (geometry.trailingPinnedCount === 0 || next !== geometry.firstTrailingRow) && next !== page?.start
