@@ -677,9 +677,11 @@ tools/            the workspace's lint and build scripts, the asset minifier, th
   MSBuild looks for `Directory.Build.props` upward from each project, so a C# project left outside
   `dotnet/` would lose `IsPackable=false` and `TreatWarningsAsErrors`, and the SDK and the tool
   manifest look for `global.json` and `dotnet-tools.json` upward from the directory a command runs in,
-  so a command run from the root would take whichever SDK is installed. Every dotnet command therefore
-  runs in `dotnet/`: CI's working directory, the path `.github/actions/dotnet` reads `global.json` from,
-  the directory layer 3 starts the Blazor hosts in, and the commands in `CLAUDE.md`. Today's
+  so a command run from the root would take whichever SDK is installed *(the tool manifest is in
+  `dotnet/.config/` since 2026-12-25: `dotnet` finds it from the same directory, and Dependabot looks for it
+  nowhere else, [ADR-0530](./0530-a-bot-moves-the-pins-a-weekly-watch-tries-what-is-not-pinned-and-a-range-moves-only-by-decision.md))*.
+  Every dotnet command therefore runs in `dotnet/`: CI's working directory, the path `.github/actions/dotnet`
+  reads `global.json` from, the directory layer 3 starts the Blazor hosts in, and the commands in `CLAUDE.md`. Today's
   `src/Directory.Build.props`, which turns packing back on, moves to `dotnet/src/`, so only `dotnet/src`
   packs (ADR-0042), as only `packages/` publishes.
 - **`tests/` holds only what judges both platforms.** The shared cases, layer 3, which runs the same

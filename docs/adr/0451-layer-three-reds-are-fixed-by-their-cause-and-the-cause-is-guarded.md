@@ -99,7 +99,9 @@ A scheduled task reads the night's Hunt and `main`'s CI each morning, sorts what
 cause where every spec that meets it is fixed with it and a guard stops its return, and opens a pull
 request that merges on its own green head. A red it cannot explain is recorded as such, never re-run until
 it passes ([ADR-0220](./0220-a-test-reads-once-the-grid-says-it-has-settled-and-a-red-is-never-settled-by-a-re-run.md) section 3).
-Per-push CI is not lengthened for this: the Hunt is where many passes run.
+Per-push CI is not lengthened for this: the Hunt is where many passes run. *(Since 2026-12-25 it reads every other run
+that failed and that no pull request started, the bot's among them: Dependabot's NuGet updater had failed for two weeks,
+and nothing said so but its own log, [ADR-0530](./0530-a-bot-moves-the-pins-a-weekly-watch-tries-what-is-not-pinned-and-a-range-moves-only-by-decision.md).)*
 
 ## The first widened night, 2026-11-04
 
@@ -444,7 +446,7 @@ finished had one red in layer 3, a race of the test's own:
 
 ## The first hunt in lanes, 2026-12-25
 
-The hunt of `main` at cc3acff5b (run 51779326422) had eight tests red, all of them widened: a round trip of 150 ms under
+The hunt of `main` at cc3acff5b (run 51779326422) had nine tests red. Eight were widened: a round trip of 150 ms under
 everything and a quarter of the CPU, now with four tests at once on a runner. One cause was the product's.
 
 1. **The box of a cut text was given all of the text** (`circuit.spec.mjs`, three large pastes, Server host, Chrome and
@@ -474,6 +476,11 @@ everything and a quarter of the CPU, now with four tests at once on a runner. On
    do. The walk judges what its steps put on, and 114 more classes brought by the features since October had never been
    met. ADR-0029 names them all now, and layer 1 reads the core's source for a class it does not name
    (`packages/core/test/class-names.test.ts`): none of the features' own runs had been told.
+
+7. **A row's own edge, 25 million pixels down, was read as if it were exact** (`virtualisation.spec.mjs`, VZ-15's zoom,
+   React host, Edge, two of the ten times). An offset that far down is held to a pixel or two, so at a zoom of 2 a pixel
+   of the row above was still in view and counted as the first row. The test stops half a row further down since #877,
+   which was in `main` before this was read.
 
 ## Still open
 
