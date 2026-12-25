@@ -171,9 +171,11 @@
         }
     };
 
-    // The row at the top of the Viewport, painted: what a scroll must have reached.
+    // The row at the top of the Viewport, painted: what a scroll must have reached. The header's rows are counted
+    // before the first row of data: a Pivot Report whose headers have dropdowns has two (ADR-0911).
+    const headerRows = () => [...root().querySelectorAll('[role=row]')].filter((r) => r.querySelector('[role=columnheader]') && !r.querySelector('[role=gridcell]')).length;
     const topPainted = () => {
-        const ariaRow = Math.floor(scroller().scrollTop / rowHeight()) + 2;
+        const ariaRow = Math.floor(scroller().scrollTop / rowHeight()) + headerRows() + 1;
         return () => rowAt(ariaRow) !== null && rowAt(ariaRow).querySelector('[role=gridcell]') !== null;
     };
     const scrolling = async (count) => {
