@@ -1,7 +1,7 @@
 import { test, expect, circuitQuiet, scrollRowToTop, setRoundTrip, settled as gridSettled, SHEET_COMPRESSED } from './fixtures.mjs';
 import { expectKeyboardOn, activeDescendant, expectTabStopTaken } from './keyboard.mjs';
 import { journalPress, pressFirstCell } from './press-journal.mjs';
-import { openSheet, sheet, pressCell, editor, cell, expectFocusAt } from './sheet-helpers.mjs';
+import { openSheet, sheet, pressCell, editor, cell, expectFocusAt, bar, clickBarEnd, clickCell } from './sheet-helpers.mjs';
 
 // The page follows what a move reveals, and a scripted focus asks whether the keyboard is still here
 // (ADR-0204, KB-45; SRV-5's popover and Template cases).
@@ -483,4 +483,41 @@ test('KB-45d: a number and Enter typed far from the cell wait for the row a serv
 test('KB-45d: .NET\'s source: a number and Enter typed far from the cell wait for the row a server sends, and are written into it, behind a round trip (ADR-0204, ADR-0240) @blazor', async ({ page }) => {
     await setRoundTrip(150);
     await typeFromFarAwayOverAServer(page);
+});
+
+// The Formula Bar is where a user looks once the cell itself is out of sight. It went blank with the row, and a Formula
+// pointed at cells a screen or more away was thrown away at its Enter (ADR-0051's section of 2026-12-25).
+test('DC-21b, ED-21b: far from the selected cell the Formula Bar goes on showing it and takes an edit of it, and a Formula pointed at a cell there is entered (ADR-0051, ADR-0142) @behaviour', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await openSheet(page);
+    const grid = sheet(page);
+    const firstRow = () => grid.locator('.ex-viewport').evaluate((viewport) => Number(viewport.getAttribute('data-ex-first-row')));
+
+    // The bar shows D2's Formula and takes an edit of it, the rows left where the wheel put them.
+    await pressCell(grid, 'D2');
+    await wheelFarAway(page, grid, 'D2');
+    const far = await firstRow();
+    expect(far).toBeGreaterThan(1000);
+    await expect(bar(grid)).toHaveValue('=B2*C2');
+    await clickBarEnd(grid);
+    await page.keyboard.type('+1');
+    await expect(bar(grid)).toHaveValue('=B2*C2+1');
+    await gridSettled(grid);
+    expect(await firstRow()).toBe(far);
+    await page.keyboard.press('Enter');
+    await expectFocusAt(grid, 'D3');
+    await page.keyboard.press('ArrowUp');
+    await expect(cell(grid, 'D2')).toHaveText('7');
+
+    // A Formula begun in E2 and pointed at a cell it cannot be seen beside.
+    await pressCell(grid, 'E2');
+    await page.keyboard.type('=5+');
+    await wheelFarAway(page, grid, 'E2');
+    const pointed = `C${await firstRow() + 5}`;
+    await clickCell(grid, pointed);
+    await expect(bar(grid)).toHaveValue(`=5+${pointed}`);
+    await page.keyboard.press('Enter');
+    await expectFocusAt(grid, 'E3');
+    await page.keyboard.press('ArrowUp');
+    await expect(cell(grid, 'E2')).toHaveText('5');
 });

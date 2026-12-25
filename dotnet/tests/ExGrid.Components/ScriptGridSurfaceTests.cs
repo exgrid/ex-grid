@@ -407,6 +407,58 @@ public class ScriptGridSurfaceTests : BunitContext
         Assert.False(Parsed(_grid.Invocations["state"][^1].Arguments[0]).TryGetProperty("beyond", out _));
     }
 
+    [Fact] // ADR-0051 / DC-21b: the Focus's row crosses past the rows sent, as it is now, once the rows asked for leave it out
+    public async Task ADR0051_the_row_the_focus_stands_on_crosses_beyond_the_rows_sent_and_follows_its_changes()
+    {
+        var rows = TestRows.Many(1000);
+        var columns = TestRows.Columns();
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps.Add(g => g.Rows, rows).Add(g => g.Columns, columns));
+        var generation = Attached().GetProperty("source").GetProperty("generation").GetInt32();
+        JsonElement Sent() => Parsed(_grid.Invocations["state"][^1].Arguments[0]);
+
+        // Told ahead of the range, while its row is among the rows sent: no state goes for it.
+        var states = _grid.Invocations["state"].Count;
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 2));
+        Assert.Equal(states, _grid.Invocations["state"].Count);
+
+        await cut.InvokeAsync(() => Bridge().NeedRange(generation, 800, 20));
+        var beyond = Assert.Single(Sent().GetProperty("beyond").EnumerateArray());
+        Assert.Equal(2, beyond.GetProperty("at").GetInt32());
+        Assert.True(Sent().GetProperty("windowStart").GetInt32() > 2);
+
+        // Back among the rows sent it stands in the Window alone.
+        await cut.InvokeAsync(() => Bridge().NeedRange(generation, 0, 20));
+        Assert.False(Sent().TryGetProperty("beyond", out _));
+
+        // Placed far from the rows sent, it goes at once.
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 999));
+        Assert.Equal(999, Assert.Single(Sent().GetProperty("beyond").EnumerateArray()).GetProperty("at").GetInt32());
+
+        // A position past the result, or of a source since replaced, names no row.
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 5000));
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation + 1, 999));
+        await cut.InvokeAsync(() => Bridge().NeedRange(generation, 0, 20));
+        Assert.False(Sent().TryGetProperty("beyond", out _));
+    }
+
+    [Fact] // ADR-0051, ADR-0440 section 5: the Focus's row and the row an edit follows by its key cross once each, and once together
+    public async Task ADR0051_the_focus_row_and_the_row_an_edit_follows_cross_beside_each_other()
+    {
+        var source = GridSource.From(TestRows.Many(1000), r => r.Book);
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps.Add(g => g.Source, source).Add(g => g.Columns, TestRows.Columns()));
+        var generation = Attached().GetProperty("source").GetProperty("generation").GetInt32();
+        var first = Window()[0].GetProperty("i").GetInt64();
+        int[] Beyond() => [.. Parsed(_grid.Invocations["state"][^1].Arguments[0]).GetProperty("beyond").EnumerateArray().Select(row => row.GetProperty("at").GetInt32())];
+
+        await cut.InvokeAsync(() => Bridge().HoldRow(generation, first));
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 0));
+        await cut.InvokeAsync(() => Bridge().NeedRange(generation, 500, 20));
+        Assert.Equal([0], Beyond());
+
+        await cut.InvokeAsync(() => Bridge().HoldPosition(generation, 1));
+        Assert.Equal([1, 0], Beyond());
+    }
+
     [Fact] // ADR-0130 / ADR-0440: a figure takes the Focus column's .NET format before it crosses, which the browser cannot run
     public async Task ADR0440_a_figure_crosses_in_the_focus_columns_format()
     {

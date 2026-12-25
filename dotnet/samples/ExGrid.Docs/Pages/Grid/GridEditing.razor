@@ -720,7 +720,8 @@ const source = GridSource.from(rows, { rowKey: row =&gt; row.id, history });
                 in the Window answers the key of the edited or pressed row. It may have left the data or only been
                 scrolled out of a pushed or fetched Window; bring it back into view and commit or press again, or
                 press <kbd>Escape</kbd>. Without a Row Key, an open edit whose row left the Window goes, and
-                <code>OnEditDiscarded</code> says <code>RowLeftTheWindow</code>. An editor that holds nothing typed —
+                <code>OnEditDiscarded</code> says <code>RowLeftTheWindow</code>. Rows in memory never leave the Window, so
+                an edit of one is entered however far the rows were scrolled since. An editor that holds nothing typed —
                 opened with <kbd>F2</kbd>, a double-click or a press into the Formula Bar, its text still the cell's
                 value — is not kept waiting for its row: it holds a copy of your data, which the grid does not keep,
                 so when a Window without its row comes in, it closes as <kbd>Escape</kbd> would close it. Without a Row

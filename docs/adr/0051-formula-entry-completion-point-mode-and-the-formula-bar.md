@@ -420,3 +420,44 @@ the run's case. It was F2.)*
 
 *(With [ADR-0879](./0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md).)* The bar stays one line high and holds the line breaks of
 its text, in a `textarea`: it shows the first line, and Alt+Enter breaks one where the cell is edited on lines.
+
+## The bar shows the Focus's cell however far the rows are scrolled *(2026-12-25)*
+
+The bar holds the Focus cell's text "at all times" ([ADR-0016](./0016-column-width-and-overflow.md)). It did so only
+while the grid held the Focus's row. A Sheet hands the grid the rows about a screen above and below the ones shown, and
+.NET sends the browser 128 rows or more either side of them, once past the first 256, so a wheel turned further took the row away and the bar went
+blank and read-only, just where a user looks once the cell itself is out of sight. Excel's bar goes on showing the active
+cell and takes an edit of it there.
+
+The same missing row cost more than a reading. An edit typed and then scrolled that far away was thrown away at its
+Enter: `=` typed, the wheel turned to the cell to point at, a press on it and Enter, which is how a Formula reaches a cell
+off the screen, entered nothing (measured on `/sheet`, Chrome, 60 rows away). The Sheet's notice said that the row had been
+scrolled too far away to be written, which was true of the grid and of no use to the user.
+
+- **The grid tells its source where the Focus stands** (`GridSource.holdPosition`, optional), and the source names the row
+  there in its state beside the Window that does not hold it, in `GridSourceState.beyond`, as it does the row of the key an
+  edit follows ([ADR-0440](./0440-over-the-script-core-what-a-grid-paints-comes-with-each-row-and-what-the-consumer-answers-later-is-asked-in-its-turn.md)
+  section 5). The row is the source's as it is now, so a cell recalculated or changed by a push while it is out of sight is
+  shown changed.
+- **The bar reads the cell there, and takes an edit there.** A press into it opens the edit with the rows left where they
+  are: the bar is in sight, so nothing has to be brought back to be typed in. Typing at the grid itself still goes back to
+  the cell ([ADR-0204](./0204-the-page-follows-what-a-move-reveals-and-a-scripted-focus-asks-whether-the-keyboard-is-still-here.md)'s
+  section of the same date), whose editor opens over it.
+- **An edit is entered wherever its row stands**, whichever surface it is in. The commit is judged and lands on the row as
+  it is now, and a change made to the cell meanwhile raises its Overwrite Notice, as with the row in sight
+  ([ADR-0142](./0142-a-write-lands-as-the-user-entered-it-and-a-change-under-the-editor-is-told.md)). An order that moved
+  still refuses it as `OrderMoved`.
+- **Nothing else reads the row.** It is painted nowhere, it opens no Cell Editor out of sight, and an untyped editor whose
+  row leaves the Window still closes (ST-2, [ADR-0007](./0007-edits-are-an-overlay-owned-by-the-consumer.md)), except one
+  opened in the bar on a row that was out of the Window already: it has none to lose, and stands while the source names
+  the row.
+- **ExSheet's source and .NET's name it.** `GridSource.from` holds every row and has nothing to name. .NET is told only once
+  the rows asked for leave the Focus's row out, ahead of that request, so an arrow held down tells it nothing.
+- **Over a source that fetches, `GridSource.fetch` and `GridSource.Fetch`, nothing changes**: the row is not held on this
+  side once the rows fetched no longer reach it, and the bar is empty until it is back. So it is over a source of the
+  Consumer's own whose Window has moved past the row and that names none.
+
+Rejected: **keeping the last row seen**, in the grid. The bar would go on showing a figure the source has since changed,
+which is quietly wrong, and the grid would hold a Consumer's row beyond its Window
+([ADR-0160](./0160-the-grid-holds-no-consumer-row-beyond-the-window-it-was-given.md)). **Asking `rows()` for it**, which
+answers later: the bar would be blank for a round trip after each scroll, and would have to ask again at every change.

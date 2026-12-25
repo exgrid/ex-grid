@@ -385,6 +385,32 @@ describe('rows let go', () => {
         expect(dotnet.calls.filter(call => call.method === 'HoldRow').map(call => call.args)).toEqual([[1, 2], [1, null]]);
     });
 
+    it('ADR-0051 / DC-21b: the Focus\'s position is told to .NET once the rows asked for leave it out, ahead of them, and not for a move among them', async () => {
+        const dotnet = new FakeDotNet();
+        const source = sourceOf(dotnet);
+        const told = (): unknown[] => dotnet.calls.filter(call => ['HoldPosition', 'NeedRange'].includes(call.method)).map(call => [call.method, ...call.args.slice(1)]);
+        await source.needRange({ start: 0, count: 20 });
+        source.holdPosition(2);
+        source.holdPosition(3);
+        expect(told()).toEqual([['NeedRange', 0, 20]]);
+        await source.needRange({ start: 400, count: 20 });
+        await source.needRange({ start: 800, count: 20 });
+        expect(told().slice(1)).toEqual([['HoldPosition', 3], ['NeedRange', 400, 20], ['NeedRange', 800, 20]]);
+
+        // Back at the row it stays held, for a state already on its way without it, until the Focus moves.
+        await source.needRange({ start: 0, count: 20 });
+        source.holdPosition(4);
+        expect(told().slice(4)).toEqual([['NeedRange', 0, 20], ['HoldPosition', null]]);
+
+        // Placed on a row outside the ones asked for, it is told at once.
+        source.holdPosition(900);
+        source.holdPosition(undefined);
+        source.holdPosition(901);
+        source.stop();
+        source.holdPosition(undefined);
+        expect(told().slice(6)).toEqual([['HoldPosition', 900], ['HoldPosition', null], ['HoldPosition', 901]]);
+    });
+
     it('ADR-0876: the Row Panels .NET has open come as its row heights do, beside them and under a version of their own', () => {
         const source = sourceOf(new FakeDotNet());
         source.take(state(1, [rates], { totalCount: 50, heights: 1, rowHeights: [2, 2, 60], panels: 2, panelHeights: [4, 1, 120] }));

@@ -252,7 +252,10 @@ a second, and the discard above threw the user's typing away each time.)*
 - **`OrderChanged` is no longer raised for an open editor.** The other discards stand: a change of
   columns, a column that stops being Editable, and, without a Row Key, a row that left the Window under the
   same order (`RowLeftTheWindow`). With a Row Key, a row that left the Window refuses the commit as
-  `RowLeftTheWindow` (named `RowGone` until 2026-10-08) and keeps the editor open (ADR-0142).
+  `RowLeftTheWindow` (named `RowGone` until 2026-10-08) and keeps the editor open (ADR-0142). *(2026-12-25: neither
+  happens while the source names the Focus's row beside its Window, as ExSheet's does and .NET's does for the rows its own
+  Window holds: the commit lands on it,
+  [ADR-0051](./0051-formula-entry-completion-point-mode-and-the-formula-bar.md)'s section of that date.)*
 - **The grid holds the Row Key of the row under an open editor while the editor is open**, the one row
   reference [ADR-0160](./0160-the-grid-holds-no-consumer-row-beyond-the-window-it-was-given.md) allows beyond the Window besides its two others.
 

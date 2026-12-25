@@ -163,6 +163,10 @@ export class DotNetSource implements GridSource<BlazorRow> {
     readonly setPinnedRows?: (leading: number, trailing: number) => void;
     /** Tells .NET what the wrapped columns' lines are counted by, where .NET's source fits its rows (ADR-0872). */
     readonly setRowFit?: (fit: GridRowFit<BlazorRow> | undefined) => void;
+    // The Focus's position, the rows the grid last asked for, and the position .NET was last told (ADR-0051).
+    #position: number | undefined;
+    #range: RowRange | undefined;
+    #positionTold: number | undefined;
     #stopped = false;
 
     constructor(dotnet: DotNetHandle, rows: RowSet, columns: ColumnSet, traits: WireSourceTraits, find: FindOf, summarize?: SummarizeOf, findAll?: FindAllOf) {
@@ -221,7 +225,7 @@ export class DotNetSource implements GridSource<BlazorRow> {
         const counts = state.markCounts;
         this.#markCounts = counts === undefined || counts === null ? undefined : new RowMarkCounts(counts);
         // The rows past the slice are read in the same message as the slice, so each row is one object whichever it is in.
-        const beyond = state.beyond ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- .NET sends none while no edit holds a key past the rows sent
+        const beyond = state.beyond ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- .NET sends none while the grid holds no row past the rows sent
         const pinned = state.pinned ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- .NET sends none where no Pinned Row lies past the rows sent
         const groups = state.groupSpans;
         const heads = groups === undefined ? [] : groups.spans.flatMap(({ at, row }) => (row === undefined ? [] : [{ at, row }]));
@@ -354,6 +358,27 @@ export class DotNetSource implements GridSource<BlazorRow> {
         void this.#dotnet.invokeMethodAsync('HoldRow', this.generation, row.id);
     }
 
+    /** Keeps where the Focus stands, and tells .NET while that is outside the rows the grid asked for: .NET then sends that
+     * row past the slice wherever its Window holds it (ADR-0051's section of 2026-12-25). A Focus moved among the rows asked
+     * for, as an arrow held down moves it, tells .NET nothing. */
+    holdPosition(position: number | undefined): void {
+        this.#position = position;
+        // A grid that has asked for no rows yet shows the ones .NET sent it first.
+        this.#tellPosition(this.#positionPast(this.#range === undefined ? { start: this.#sent.windowStart, count: this.#sent.window.length } : this.#range));
+    }
+
+    #positionPast({ start, count }: RowRange): number | undefined {
+        const position = this.#position;
+        return position === undefined || (position >= start && position < start + count) ? undefined : position;
+    }
+
+    #tellPosition(position: number | undefined): void {
+        // A grid that goes lets its source go: .NET, which let go of the grid, has done so already.
+        if (this.#positionTold === position || this.#stopped) return;
+        this.#positionTold = position;
+        void this.#dotnet.invokeMethodAsync('HoldPosition', this.generation, position === undefined ? null : position);
+    }
+
     setSorts(sorts: readonly SortSpec[]): void {
         this.#ask({ sorts: Object.freeze(sorts.map(sort => Object.freeze({ ...sort }))) }, 'SetSorts', sortsText(sorts));
     }
@@ -363,6 +388,11 @@ export class DotNetSource implements GridSource<BlazorRow> {
     }
 
     async needRange(range: RowRange): Promise<void> {
+        this.#range = range;
+        // Told before the range that leaves the Focus's row out, so the state that answers it names the row. Asked for
+        // again, the row stays held until the Focus moves: a state sent before the answer still needs it.
+        const past = this.#positionPast(range);
+        if (past !== undefined) this.#tellPosition(past);
         await this.#dotnet.invokeMethodAsync('NeedRange', this.generation, range.start, range.count);
     }
 

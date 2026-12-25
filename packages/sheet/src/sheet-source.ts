@@ -31,6 +31,8 @@ export class SheetSource implements GridSource<SheetRow> {
     #state: GridSourceState<SheetRow>;
     // How many leading rows the grid holds as Pinned Rows: the Sheet's Frozen Panes, or the Consumer's (ADR-0730 §3).
     #leading = 0;
+    // Where the Focus stands: its row is handed beside the Window that does not hold it (ADR-0051's section of 2026-12-25).
+    #heldAt: number | undefined;
     // The places of the Sheet the Pinned Rows handed last are of: renewed whenever another Sheet is shown or rows are
     // hidden or shown, since a position then names another row.
     #besideOf: SheetPlaces | undefined;
@@ -90,6 +92,18 @@ export class SheetSource implements GridSource<SheetRow> {
         const { window, windowStart, rowSequenceVersion } = this.#state;
         this.#state = this.#stateOf(window, windowStart, rowSequenceVersion);
         // Heard after the grid's pass that told the counts, never inside it.
+        void Promise.resolve().then(() => { this.#publish(); });
+    }
+
+    /** Where the Focus stands (ADR-0051's section of 2026-12-25): its row is handed beside the Window wherever that stands, so
+     * the Formula Bar shows the active cell and its edit is entered however far the rows are scrolled, as Excel's are. */
+    holdPosition(position: number | undefined): void {
+        this.#heldAt = position;
+        const { window, windowStart, rowSequenceVersion } = this.#state;
+        // In the Window it is in hand. A row held before stays handed until the next state, which is as true of it.
+        if (position === undefined || position < this.#leading || (position >= windowStart && position < windowStart + window.length)) return;
+        this.#state = this.#stateOf(window, windowStart, rowSequenceVersion);
+        // Heard after the grid's pass that told the position, never inside it.
         void Promise.resolve().then(() => { this.#publish(); });
     }
 
@@ -301,8 +315,8 @@ export class SheetSource implements GridSource<SheetRow> {
         return this.#rowHeights !== before;
     }
 
-    // The state over `window`. The rows handed beside it, Pinned Rows the Window does not hold and the first rows of Merged Cells
-    // begun above it, are each the one handed before where it is still of the Sheet shown, unless `renewBeside`.
+    // The state over `window`. The rows handed beside it, Pinned Rows the Window does not hold, the first rows of Merged Cells
+    // begun above it and the Focus's row, are each the one handed before where it is still of the Sheet shown, unless `renewBeside`.
     #stateOf(window: readonly SheetRow[], windowStart: number, version: number, renewBeside = false): GridSourceState<SheetRow> {
         const before = this.#state as GridSourceState<SheetRow> | undefined;
         const kept = renewBeside || this.#besideOf !== this.#places || before === undefined ? undefined : before;
@@ -316,11 +330,13 @@ export class SheetSource implements GridSource<SheetRow> {
             pinned.push(handed(kept?.pinned, position));
         }
         // The first row of a Merged Cell that runs on into the Window from above is handed too: the Formula Bar and an edit read
-        // the cell there while its lower rows are in sight (ADR-0877 section 4).
+        // the cell there while its lower rows are in sight (ADR-0877 section 4). So is the Focus's row (ADR-0051).
         const { mergedRanges } = this.#places;
         const above = window.length === 0 || mergedRanges.isEmpty ? [] : mergedRanges.touching({ topRow: windowStart, leftColumn: 0, rowCount: window.length, columnCount: this.#places.columnCount });
-        const first = new Set(above.map(({ topRow }) => topRow).filter(position => position < windowStart && position >= this.#leading));
-        const beyond = Array.from(first, position => handed(kept?.beyond, position));
+        const besides = new Set(above.map(({ topRow }) => topRow).filter(position => position < windowStart && position >= this.#leading));
+        const focus = this.#heldAt;
+        if (focus !== undefined && focus >= this.#leading && focus < this.#rowCount && (focus < windowStart || focus >= windowStart + window.length)) besides.add(focus);
+        const beyond = Array.from(besides, position => handed(kept?.beyond, position));
         const rowHeights = this.#rowHeights;
         return Object.freeze({
             ...(pinned.length === 0 ? {} : { pinned: Object.freeze(pinned) }),

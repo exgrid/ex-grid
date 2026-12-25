@@ -46,7 +46,8 @@ export interface GridSourceState<Row> {
     readonly filter: GridFilter | undefined;
     /** Rows the source's Window holds beyond the rows it hands over, each at its place in the result: a source that
      * hands over a slice of a Window it holds names here the row of the key the grid holds (`holdKey`), so an open
-     * edit follows its row there (ADR-0440 section 5, LV-20). One with `mergedCells` names the first row of each that
+     * edit follows its row there (ADR-0440 section 5, LV-20). One with `holdPosition` names the row at the position the
+     * grid holds (ADR-0051). One with `mergedCells` names the first row of each that
      * runs on into the Window from above it, so that cell is read and edited as any in sight (ADR-0877). The grid reads
      * them only to find a key and the row at a position, and never paints them. Left out by a source that hands over its whole Window. */
     readonly beyond?: readonly BeyondRow<Row>[];
@@ -162,6 +163,12 @@ export interface GridSource<Row> {
     /** Told the key an open edit follows, and `undefined` once none does (ADR-0440 section 5): a source that hands over
      * a slice of its Window names that key's row in `beyond` wherever its Window holds it outside the slice. */
     holdKey?(key: RowKey | undefined): void;
+    /** Told the position in the result the Focus stands at, told again when it moves, and `undefined` once there is none
+     * or the grid lets the source go (ADR-0051's section of 2026-12-25): the source names that row in `beyond`, as it is
+     * now, wherever its Window stands. So the Formula Bar goes on showing the cell the Focus is on, and an edit of it is
+     * entered, after the rows were scrolled away from it. Over a source without this member the bar is empty while the
+     * Window does not hold the row, and an edit scrolled that far away is given up. */
+    holdPosition?(position: number | undefined): void;
 }
 
 // A source made with a grouping has its groups for certain, so a page reads them without asking (ADR-0710), and one made with

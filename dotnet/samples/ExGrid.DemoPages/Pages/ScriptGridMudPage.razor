@@ -73,7 +73,7 @@
     private Func<ElementReference, Task> TakeKeyboard => _takeKeyboard ??=
         control => _grid is { } grid ? grid.HandKeyboardToAsync(control) : control.FocusAsync().AsTask();
 
-    private readonly IReadOnlyList<DemoTrade> _rows = DemoData.Window(200, 11);
+    private readonly IReadOnlyList<DemoTrade> _rows = DemoData.Window(600, 11);
     private string _hidden = "none";
 
     private string _edited = "none";
