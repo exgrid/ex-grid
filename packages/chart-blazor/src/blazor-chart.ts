@@ -24,7 +24,7 @@ export interface DotNetHandle {
 }
 
 /** The events .NET listens to: each one the component has a handler for, and no other. */
-export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'openedChanged';
+export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'openedChanged' | 'followedSeriesChanged';
 
 /** A chart's parameters, as the Script Core's options are spelt. .NET sends what the Consumer set and the Razor
  * component's defaults, so a chart drawn by either is drawn alike. */
@@ -54,6 +54,9 @@ export interface WireChartOptions {
     readonly opened: readonly string[];
     /** The name of the Chart Sync it was handed (ADR-0932), which no other has; `null` for none. */
     readonly sync: string | null;
+    /** Whether a series stands out while the user follows it (ADR-0931), and the one the page has stand out while the user follows none. */
+    readonly followsSeries: boolean;
+    readonly followedSeries: string | null;
     readonly fileName: string | null;
     /** Whether a saved CSV is made safe for a spreadsheet (ADR-0591). */
     readonly sanitizeFormulas: boolean;
@@ -530,7 +533,7 @@ class Selections {
     }
 }
 
-type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onOpenedChanged'>>;
+type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onOpenedChanged' | 'onFollowedSeriesChanged'>>;
 
 function generationOf(wire: { readonly generation?: number }): number {
     if (wire.generation === undefined) throw new Error('Internal: .NET sent a definition without its generation.');
@@ -550,6 +553,8 @@ function chartHandlers(send: Send, generation: () => number, ranges: Ranges, sel
         onSelectionChanged: (selected: readonly SelectedPoint[]) => { selections.raise(selected); },
         // Names, whole: they mean the same on data the Consumer has replaced since, so none is refused (ADR-0937).
         onOpenedChanged: (opened: readonly string[]) => { send('openedChanged', opened); },
+        // A series' identity, or null: about what is under the pointer now, and refused by nothing (ADR-0931).
+        onFollowedSeriesChanged: (series: string | null) => { send('followedSeriesChanged', series); },
     });
 }
 
@@ -583,9 +588,12 @@ function chartOptions(
         selected,
         opened: wire.opened,
         ...(sync === undefined ? {} : { sync }),
+        followsSeries: wire.followsSeries,
+        followedSeries: wire.followedSeries,
         ...(hears.has('pointClick') ? { onPointClick: handlers.onPointClick } : {}),
         ...(hears.has('selectionChanged') ? { onSelectionChanged: handlers.onSelectionChanged } : {}),
         ...(hears.has('openedChanged') ? { onOpenedChanged: handlers.onOpenedChanged } : {}),
+        ...(hears.has('followedSeriesChanged') ? { onFollowedSeriesChanged: handlers.onFollowedSeriesChanged } : {}),
     };
 }
 

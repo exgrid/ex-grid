@@ -101,10 +101,11 @@ const mostBeside = 3;
 /**
  * What the tooltip says at `position` in panel `panel` of `scene`, built from `definition` at `metrics`.
  * Past what fits the plot's height, the series nearest `pointerY` are listed and the rest counted; where the
- * positions run down, `pointerY` is how far across the pointer is (ADR-0753). The view is the scene's own: what it hides and the range it shows are already laid out in it.
+ * positions run down, `pointerY` is how far across the pointer is (ADR-0753). `followed`, the series the user follows (ADR-0931), is listed wherever its value
+ * is. The view is the scene's own: what it hides and the range it shows are already laid out in it.
  */
 export function readingAt(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, position: number, panel: number,
-    pointerY: number): ChartReading {
+    pointerY: number, followed: string | null = null): ChartReading {
     const p = scene.panels[panel];
     if (p === undefined) {
         throw new RangeError(`The scene has no panel ${String(panel)}; it has ${String(scene.panels.length)}.`);
@@ -119,7 +120,7 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
     const happened = beside(eventsNear(scene, position).map(e => readingEvent(definition, e, written)), m, Math.max(height / 2, height - lines.reduce((sum, l) => sum + linesTaken(l), 0)));
     const room = Math.max(1, Math.floor((height - happened.height) / greatest([1, ...lines.map(linesTaken)])));
     const shown = lines.length <= room ? lines
-        : lines.map((l, i) => ({ l, i, d: l.y === null ? Infinity : Math.abs(l.y - pointerY) }))
+        : lines.map((l, i) => ({ l, i, d: l.id === followed ? -1 : l.y === null ? Infinity : Math.abs(l.y - pointerY) }))
             .toSorted((a, b) => (a.d === b.d ? a.i - b.i : a.d < b.d ? -1 : 1)).slice(0, room).map(t => t.l);
     const ordered = shown.map(l => ({ l, i: lines.indexOf(l) }))
         .toSorted((a, b) => {

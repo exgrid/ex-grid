@@ -8,11 +8,33 @@
         <p>
             Move over a plot: a guide marks the position, and the tooltip lists every series of that panel there,
             written by the series' own <code>Format</code>. A date where a series has no point says "—". What
-            <a href="exchart/series#what-happened--and-when">happened there</a> follows the values, and pointing at its dot above the plot says it alone. A move
+            <a href="exchart/series#what-happened--and-when">happened there</a> follows the values, and pointing at its dot above the plot says it alone. With
+            more series than the plot has room to list, the tooltip lists those nearest the pointer's height, and says how many more there are. A move
             redraws the tooltip and the guide only, never the series. <kbd>Escape</kbd> dismisses the tooltip
             without moving the pointer, wherever the keyboard is, and it returns at the next position the pointer
             reads (WCAG 1.4.13).
         </p>
+    </DocsSection>
+
+    <DocsSection Title="Following one series">
+        <p>
+            Where many lines cross, point at one and the others turn pale until you leave it. A line counts within half a
+            line of text of it; a bar, a candle, an area and a slice count where you are inside them. Its name in the legend does
+            the same, under the mouse or reached with <kbd>Tab</kbd>, and so do the arrow keys
+            below and a tap on the line. Beside all of them nothing turns pale, and the tooltip reads every series.
+        </p>
+        <p>
+            <strong>Tie a chart to what stands beside it.</strong> <code>OnFollowedSeriesChanged</code> says the key of the
+            series the user points at, and nothing when they leave it; <code>FollowedSeries</code> is one the page picks out while
+            the user points at none. Below, stepping through the grid picks out the desk's line, and pointing at a line says its figures.
+        </p>
+        <p>
+            Only the series of one panel turn pale, and limits, targets and events never do. While <a href="exchart/tooltip#selecting-points">points
+            are selected</a> pale means "not selected", so the series pointed at is bold in the tooltip and no more; a heat map, or a
+            scatter coloured by a column, shows values by colour, and stays as it is. A saved picture shows every series
+            in full. <code>FollowsSeries="false"</code> turns the pointing off, for a chart whose series are read together.
+        </p>
+        <DocsExample Builtin="typeof(FollowingASeries)" Mud="typeof(FollowingASeriesMud)" Files="@(["Examples/Chart/DeskYear.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Reading by key and by touch">

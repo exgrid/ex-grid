@@ -296,6 +296,9 @@
 /* What is not chosen recedes while any point is (ADR-0935), and the chosen are drawn again over it. Where colour is the value (a heat map's cells, marks
    coloured from a column) nothing is paled, a paler colour being another value, and the chosen are outlined. */
 .ex-chart-has-selection > :is(.ex-chart-series:not(.ex-chart-by-colour), .ex-chart-areas, .ex-chart-joins, .ex-chart-targets, .ex-chart-total) { opacity: 0.3; }
+/* The others of a panel while the user follows one series (ADR-0931): faint enough that twelve lines leave one to follow. While points are chosen, pale means
+   "not chosen" and nothing else does. */
+.ex-chart-svg:not(.ex-chart-has-selection) .ex-chart-paler:not(.ex-chart-by-colour) { opacity: 0.2; }
 .ex-chart-selected-dots { fill: currentColor; stroke: var(--_ex-chart-background); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
 
 /* What happened (ADR-0815): a dot and a name in the strip above the plots, a hairline down to the axis or to a point, and a ring

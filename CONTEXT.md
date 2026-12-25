@@ -298,6 +298,12 @@ range it moves on with the data, where two dates stay; over dates a chart may of
 ([ADR-0939](./docs/adr/0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md)).
 _Avoid_: date preset, range selector, time window
 
+**Followed Series**:
+The series a user follows among the others of its panel, by its legend entry, by what the pointer is on or by the
+keys: the others are pale while it is followed
+([ADR-0931](./docs/adr/0931-the-series-the-user-points-at-stands-out-from-the-others.md)).
+_Avoid_: highlighted series, active series, Selected Point (what is chosen, and stays)
+
 **Navigator**:
 The strip under a chart's plots that shows the whole of it drawn small, with a frame round the range the plots
 show. The frame is moved and stretched to change that range

@@ -171,6 +171,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Charts with everything drawn small under their plots and a frame round what is shown, which is dragged along it, stretched by its ends and stepped by the arrow keys: two desks over three years, forty books, candles, a scatter, and ticks read through a Chart Source for the range alone (ADR-0934).',
     },
     {
+        route: 'chart-followed', title: 'One series among many', group: 'ExChart',
+        description: 'Twelve desks whose lines cross, one of them picked out while the pointer is on its line, on its name in the legend or on its row in a table, and the same among stacked bars and the slices of a ring (ADR-0931).',
+    },
+    {
         route: 'chart-bridge', title: 'Charting a selection', group: 'ExChart',
         description: 'A curve history charted from the grid\'s context menu: series in columns along the dates or in rows across the tenors, Add to chart, a refusal by name, a chart that keeps its rows through a recalculation and a deleted row, and a click that moves the grid\'s Focus (ADR-0258).',
     },

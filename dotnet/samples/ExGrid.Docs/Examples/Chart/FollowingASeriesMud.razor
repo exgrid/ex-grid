@@ -1,0 +1,40 @@
+@using ExChart.Components
+@using ExChart.MudBlazor
+@using ExGrid.Columns
+@using ExGrid.Selection
+
+<div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start">
+    <MudExGridPaper Elevation="0" Outlined="true">
+        <ExChart Definition="DeskYear.Definition" Title="P&L to date, USD millions" Width="600" Height="380"
+                 FollowedSeries="@_desk" OnFollowedSeriesChanged="Followed" Chrome="MudChartChrome.Default" />
+    </MudExGridPaper>
+    <MudExGridPaper Elevation="0" Outlined="true">
+        <ExGrid TRow="DeskYear.Desk" Rows="DeskYear.Desks" Columns="Columns" ViewportHeight="380" ViewportWidth="330" AriaLabel="Desks"
+                SelectionChanged="SelectionChanged" HighlightFocusRow="true" Chrome="MudGridChrome.Default" />
+    </MudExGridPaper>
+</div>
+<p class="docs-muted">@_said</p>
+
+@code {
+    private static readonly GridColumn<DeskYear.Desk>[] Columns =
+    [
+        new("Name", ColumnType.Text, d => d.Name, "Desk", new ColumnWidthSpec(ColumnWidth.Fixed(110))),
+        new("Now", ColumnType.Number, d => d.Now, width: new ColumnWidthSpec(ColumnWidth.Fixed(75)), format: v => ((double)v).ToString("0.0")),
+        new("Worst", ColumnType.Number, d => d.WorstWeek, "Worst week", new ColumnWidthSpec(ColumnWidth.Fixed(130)), format: v => ((double)v).ToString("0.0")),
+    ];
+
+    private string? _desk;
+    private string _said = "Point at a line or at its name, or step through the grid with the arrow keys.";
+
+    // The desk the grid's Focus is on is the one the chart follows while the user points at none.
+    private void SelectionChanged(GridSelection selection) => _desk = selection.IsEmpty ? null : DeskYear.Desks[selection.Focus.Row].Id;
+
+    // The one the user points at, or none.
+    private void Followed(string? series)
+    {
+        if (DeskYear.Desks.FirstOrDefault(d => d.Id == series) is { } desk)
+        {
+            _said = $"{desk.Name}: {desk.Now:0.0} now, {desk.WorstWeek:0.0} in its worst week.";
+        }
+    }
+}

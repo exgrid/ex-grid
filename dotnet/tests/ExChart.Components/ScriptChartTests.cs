@@ -223,6 +223,26 @@ public class ScriptChartTests : BunitContext
         Assert.Empty(raised!);
     }
 
+    [Fact] // ADR-0931: the series the user follows is raised, and null when it is let go; the page's and whether any is followed cross
+    public async Task ADR0931_the_followed_series_is_raised_and_the_pages_crosses()
+    {
+        var raised = new List<string?>();
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds(P(0, 1), P(1, 2))).Add(c => c.OnFollowedSeriesChanged, (string? series) => raised.Add(series)));
+        var options = Attached(_module, "attachChart").GetProperty("options");
+        Assert.Equal("""["followedSeriesChanged"]""", options.GetProperty("hears").GetRawText());
+        Assert.True(options.GetProperty("followsSeries").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, options.GetProperty("followedSeries").ValueKind);
+
+        await Bridge("attachChart").Value.Heard("followedSeriesChanged", Parsed("\"bonds\""));
+        await Bridge("attachChart").Value.Heard("followedSeriesChanged", Parsed("null"));
+        Assert.Equal(["bonds", null], raised);
+
+        cut.Render(ps => ps.Add(c => c.FollowsSeries, false).Add(c => c.FollowedSeries, "bonds"));
+        options = Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options");
+        Assert.False(options.GetProperty("followsSeries").GetBoolean());
+        Assert.Equal("bonds", options.GetProperty("followedSeries").GetString());
+    }
+
     [Fact] // ADR-0932: charts handed one Chart Sync are told one name, which no other has, and one handed none is told none
     public void ADR0932_charts_handed_one_sync_are_told_one_name()
     {

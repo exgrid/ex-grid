@@ -71,3 +71,6 @@ would take away what was chosen since: the browser numbers them, and holds what 
 
 What a selection does to the rest of a page is the page's. In a Board a link ties it to the other views
 ([ADR-0936](0936-a-boards-link-may-start-at-a-chart-whose-selected-points-narrow-by-the-rows-they-were-read-from.md)).
+
+*Note of 2026-12-24, [ADR-0931](./0931-the-series-the-user-points-at-stands-out-from-the-others.md):* a series picked out pales the others as well, and **while points are selected
+it does not**: pale says one thing at a time. The series is bold in the tooltip meanwhile.

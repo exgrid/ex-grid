@@ -26,6 +26,7 @@ import { ChartBridge } from './pages/chart-bridge';
 import { ChartCandles } from './pages/chart-candles';
 import { ChartOpen } from './pages/chart-open';
 import { ChartSyncPage } from './pages/chart-sync';
+import { ChartFollowed } from './pages/chart-followed';
 import { ChartNavigatorPage } from './pages/chart-navigator';
 import { ChartPeriodsPage } from './pages/chart-periods';
 import { ChartZoomPage } from './pages/chart-zoom';
@@ -93,7 +94,7 @@ declare global {
 
 window.exDemo = Object.freeze({ navigateTo });
 
-const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live-local': GridLiveLocal, features: Features, 'editable-rows': EditableRows, 'column-editors': ColumnEditors, search: Search, undo: Undo, 'undo-server': UndoServer, 'pinned-rows': PinnedRows, 'computed-columns': ComputedColumnsPage, 'row-groups': RowGroupsPage, 'group-toggle': GroupToggle, 'filter-panel': FilterPanel, cells: Cells, chart: Chart, 'chart-amounts': ChartAmounts, 'chart-lying': ChartLying, 'chart-walk': ChartWalk, 'chart-groups': ChartGroups, 'chart-select': ChartSelect, 'chart-open': ChartOpen, 'chart-sync': ChartSyncPage, 'chart-zoom': ChartZoomPage, 'chart-periods': ChartPeriodsPage, 'chart-navigator': ChartNavigatorPage, 'chart-bridge': ChartBridge, 'chart-candles': ChartCandles, scatter: Scatter, 'chart-spec': ChartSpecPage, surface: Surface,
+const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live-local': GridLiveLocal, features: Features, 'editable-rows': EditableRows, 'column-editors': ColumnEditors, search: Search, undo: Undo, 'undo-server': UndoServer, 'pinned-rows': PinnedRows, 'computed-columns': ComputedColumnsPage, 'row-groups': RowGroupsPage, 'group-toggle': GroupToggle, 'filter-panel': FilterPanel, cells: Cells, chart: Chart, 'chart-amounts': ChartAmounts, 'chart-lying': ChartLying, 'chart-walk': ChartWalk, 'chart-groups': ChartGroups, 'chart-select': ChartSelect, 'chart-open': ChartOpen, 'chart-sync': ChartSyncPage, 'chart-zoom': ChartZoomPage, 'chart-periods': ChartPeriodsPage, 'chart-navigator': ChartNavigatorPage, 'chart-followed': ChartFollowed, 'chart-bridge': ChartBridge, 'chart-candles': ChartCandles, scatter: Scatter, 'chart-spec': ChartSpecPage, surface: Surface,
     'chart-showcase/exposure': ExposureShowcase, 'chart-showcase/cds-spread': CdsSpreadShowcase,
     'chart-showcase/fx-volatility': FxVolatilityShowcase, 'chart-showcase/equity-index': EquityIndexShowcase,
     'chart-showcase/binomial-lattice': BinomialLatticeShowcase, 'chart-showcase/curves': CurvesShowcase,
