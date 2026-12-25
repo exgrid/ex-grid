@@ -31,7 +31,8 @@ internal static class SheetWords
         // ADR-0520: a column that asks the row. A Sheet's columns ask none, so these are said for truth's sake.
         PasteRefusalReason.TargetCellNotEditable => "Nothing was pasted: the selection covers cells that cannot be written.",
         PasteRefusalReason.TargetRowsUnavailable => "Nothing was pasted: the cells of the selection could not be read.",
-        PasteRefusalReason.TooLarge => "Nothing was pasted: the clipboard holds more than a paste reads at once.",
+        // Of a paste and of a fill key alike: what a fill would read, or a target's cells to ask, may be too large too.
+        PasteRefusalReason.TooLarge => "Nothing was changed: that is more than the Sheet reads at once. Use a smaller block.",
         PasteRefusalReason.Unreadable => "Nothing was pasted: the clipboard could not be read. Paste again.",
         PasteRefusalReason.Cancelled => "Nothing was pasted: the paste was cancelled.",
         // ADR-0460: {0} is the Sheet's last cell, XFD1048576 or the Sheet Size's, which the Sheet fills in.

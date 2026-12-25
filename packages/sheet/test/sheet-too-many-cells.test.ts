@@ -125,6 +125,18 @@ describe('a write over more cells than one edit writes (ADR-0050 item 10)', () =
     });
 
     it.each([
+        [false, 'Nothing was changed: that is more than the Sheet reads at once. Use a smaller block.'],
+        [true, '何も変更されませんでした: 一度に読み込める量を超えています。より小さな範囲を使ってください。'],
+    ])('ADR-0035: Ctrl+R over Ctrl+A, whose left column is more than a fill reads, is refused in words that name no clipboard (japanese: %s)', async (japanese, words) => {
+        const { element, sheet } = await sheetOf({ japanese });
+        pressFirst(element);
+        key('a', { ctrlKey: true });
+        key('r', { ctrlKey: true });
+        await vi.waitFor(() => { expect(noticeOf(element)).toBe(words); });
+        expect([held(sheet), sheet.canUndo]).toEqual([asOpened, false]);
+    });
+
+    it.each([
         ['ja-JP', '何も変更されませんでした: 1 回の操作で書き込めるのは 1,048,576 個のセルまでですが、これはそれを超えます。選択するセルを減らしてください。'],
         ['de-DE', 'Nothing was changed: one edit writes at most 1.048.576 cells, and this would write more. Select fewer cells.'],
     ] as const)('SH-260: under %s the number is written as the Sheet writes one', async (culture, words) => {
