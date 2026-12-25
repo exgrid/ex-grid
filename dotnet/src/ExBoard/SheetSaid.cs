@@ -63,15 +63,40 @@ internal static class SheetSaid
     public static string SayChange(BoardSheetChange change)
     {
         var cells = SheetViewWorkbook.ChangedCells(change.Written, change.Workbook);
-        if (cells.Count == 0)
+        var deleted = change.Written.Sheets.Select(sheet => sheet.Name)
+            .Where(name => !change.Workbook.Sheets.Any(sheet => string.Equals(sheet.Name, name, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (cells.Count == 0 && deleted.Count == 0)
             return "no cell, but its formats, widths or rows and columns";
         var several = change.Workbook.Sheets.Count > 1;
-        return Told([.. cells.Select(cell =>
+        return Told([.. deleted.Select(name => $"the Sheet '{name}' is deleted"), .. cells.Select(cell =>
         {
             var name = several ? FormulaEntry.ReferenceText(new CellRange(cell.Address), cell.Sheet) : cell.Address.ToString();
             return cell.Json == "null" ? $"{name} is now empty" : $"{name} is now {cell.Json}";
         })]);
     }
+
+    /// <summary>Why cells the user changed do not stand in the sheet a Board writes now (ADR-0804).</summary>
+    /// <param name="change">The changes laid over it, which hold what the Board writes.</param>
+    /// <param name="user">The Workbook as the user left it.</param>
+    /// <param name="conflicts">What does not stand.</param>
+    public static string SayConflicts(BoardSheetChange change, WorkbookDocument user, IReadOnlyList<SheetConflict> conflicts)
+    {
+        var (mine, sent) = (Workbook.Open(user), Workbook.Open(change.Written));
+        var several = mine.Sheets.Count > 1 || sent.Sheets.Count > 1;
+        string Cell(string sheet, string at) =>
+            $"{(several ? FormulaEntry.ReferenceText(new CellRange(CellAddress.Parse(at)), sheet) : at)}, which the user set to {Held(mine, sheet, at)}";
+        return Told([.. conflicts.Select(conflict => conflict switch
+        {
+            SheetConflict.Removed(var sheet) => $"the Sheet '{sheet}', which the user changed and the Board leaves out",
+            SheetConflict.Deleted(var sheet) => $"the Sheet '{sheet}', which the user deleted and the Board changes",
+            SheetConflict.Both(var sheet, var at) => $"{Cell(sheet, at)} and the Board to {Held(sent, sheet, at)}",
+            SheetConflict.Label(var sheet, var at, var place, var was, var now) => $"{Cell(sheet, at)} {place} {was} and the Board puts {place} {now}",
+            _ => throw new InvalidOperationException($"Internal: {conflict.GetType().Name} is no kind of conflict."),
+        })]);
+    }
+
+    private static string Held(Workbook workbook, string sheet, string at) =>
+        workbook.Find(sheet) is { } found && SheetViewWorkbook.CellJson(found, CellAddress.Parse(at)) is var json && json != "null" ? json : "empty";
 
     private static string Told(IReadOnlyList<string> items)
     {

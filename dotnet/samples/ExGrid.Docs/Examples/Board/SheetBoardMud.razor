@@ -26,8 +26,8 @@
 
     protected override void OnInitialized() => _onDiff = EventCallback.Factory.Create<BoardDiff>(this, diff => _changed = diff);
 
-    // The Board is sent again whole, with what the user changed on the Board drawn: a sheet the user typed into is
-    // kept as it stands, and a call that writes it anew is refused, naming what it would lose (ADR-0800).
+    // The Board is sent again whole, with what the user changed on the Board drawn: what the user
+    // typed into a sheet is laid over the new one, and a cell both changed is refused by its address (ADR-0804).
     private void Send()
     {
         var answered = SheetBoard.Answer(_call, _changed, _bound.Board);

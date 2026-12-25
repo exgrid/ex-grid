@@ -4,7 +4,9 @@
 import { decimalToNumber, jsonDoubleText, type BoardInput, type Snapshot, type SnapshotColumn } from '@ex-grid/data';
 import { Culture, SheetEdit, Value, Workbook, type CellAddress, type Sheet, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import type { BoardReading, BoardSheetView } from './board-spec';
+import { BoardSheetChange } from './board-diff';
 import { defined, elementAt, unreachable } from './must';
+import { mergeWorkbooks, type SheetConflict } from './sheet-merge';
 import { readsAsText, type SheetViewSpecReading } from './sheet-view-spec';
 
 /** The rows of one Board Input as a sheet's Linked Table takes them (ADR-0049): each a Value for each column the input
@@ -131,9 +133,15 @@ export function sameWorkbook(a: WorkbookDocument, b: WorkbookDocument): boolean 
     return a === b || comparable(a) === comparable(b);
 }
 
-/** Whether `view` of `board` writes the sheet `document` holds, whatever culture either was written under. */
-export function writesSheet(board: BoardReading, view: BoardSheetView, document: WorkbookDocument): boolean {
-    return sameWorkbook(document, writtenBy(view.sheet, new Map(board.inputs.map(input => [input.name, input])), Culture.invariant));
+/** The user's changes to a sheet laid over what `view` of `board` writes now, whatever culture either was written under
+ * (ADR-0804), with what of them it does not hold; undefined where the user moved cells, and the Board writes the sheet
+ * otherwise, so that no cell can be told. */
+export function sheetOver(board: BoardReading, view: BoardSheetView, change: BoardSheetChange): { readonly change: BoardSheetChange; readonly conflicts: readonly SheetConflict[] } | undefined {
+    const sent = writtenBy(view.sheet, new Map(board.inputs.map(input => [input.name, input])), Culture.invariant);
+    if (sameWorkbook(change.written, sent)) return { change, conflicts: [] };
+    if (change.moved) return undefined;
+    const { document, conflicts } = mergeWorkbooks(change.written, change.workbook, sent);
+    return { change: new BoardSheetChange(sent, document), conflicts };
 }
 
 function comparable(document: WorkbookDocument): string {
@@ -172,8 +180,8 @@ function sameEntry(sheet: Sheet, before: Sheet | undefined, address: CellAddress
     return now === undefined ? was === undefined : now.equals(was);
 }
 
-// What the cell holds, in the JSON a Board writes a cell in, so that an AI told of it writes it back as it stands.
-function cellJson(sheet: Sheet, address: CellAddress): string {
+/** What the cell holds, in the JSON a Board writes a cell in, so that an AI told of it writes it back as it stands. */
+export function cellJson(sheet: Sheet, address: CellAddress): string {
     const entry = sheet.getEntry(address);
     if (entry === undefined) return 'null';
     if (entry.formula !== undefined) return JSON.stringify(entry.formula);

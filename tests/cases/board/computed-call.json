@@ -89,12 +89,12 @@
       "text": "The Board: 1 view in 1 row. trades, by value: 5 rows; pnl sums to 1525.25; budget sums to 1175; notional sums to 28000. trades computes variance as [@pnl]-[@budget] and margin as [@pnl]/[@notional]. blotter is a grid of 5 rows over trades, showing Desk, Variance and Margin; Variance toned by its sign. No view narrows another, and nothing is handed on. Kept of the user's changes: blotter sorted by Variance descending and filtered on Variance.\nFigures, as the views show them:\n- blotter: 2 of 5 rows; Variance sums to 540.50, from 250.50 to 290.00; Margin from 5.0% to 50.0%."
     },
     {
-      "name": "ADR-0802: a sheet the user has changed is refused where its input computes a column more, since its Linked Table gains it",
+      "name": "ADR-0804: a sheet the user has changed keeps it where its input computes a column more, which its Linked Table gains",
       "call": "{\"board\":{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}],\"computed\":[{\"name\":\"variance\",\"formula\":\"=[@pnl]-[@budget]\"}]}},\"views\":[{\"id\":\"plan\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=SUM(trades[pnl])\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{\"trades\":[[\"120\",\"100\"],[\"50\",\"70\"]]}}",
       "drawn": "{\"board\":{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"plan\",\"sheet\":{\"data\":[\"trades\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"=SUM(trades[pnl])\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{\"trades\":[[\"120\",\"100\"],[\"50\",\"70\"]]}}",
       "diff": "{\"version\":1,\"views\":{\"plan\":{\"sheet\":{\"written\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"linkedTables\":[{\"name\":\"trades\",\"columns\":[\"pnl\",\"budget\"]}],\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=SUM(trades[pnl])\"}]}]},\"workbook\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"linkedTables\":[{\"name\":\"trades\",\"columns\":[\"pnl\",\"budget\"]}],\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=SUM(trades[pnl])\"},{\"at\":\"B1\",\"number\":5}]}]}}}}}",
-      "accepted": false,
-      "text": "board.views[0].sheet: The user has changed this sheet since it was drawn, and the call writes it anew: B1 is now 5. Write what is to stay into the new sheet and name 'plan' in 'reset', or send the sheet as it was drawn, which keeps the user's changes."
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. trades, by value: 2 rows; pnl sums to 170; budget sums to 170. trades computes variance as [@pnl]-[@budget]. plan is a sheet over trades: Plan, A1:B1 with 1 Formula. No view narrows another, and nothing is handed on. Kept of the user's changes: plan, changed by the user: B1 is now 5.\nFigures, as the views show them:\n- plan: A1 170."
     }
   ]
 }

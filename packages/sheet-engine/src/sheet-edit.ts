@@ -12,6 +12,7 @@ import { NumberFormat } from './number-format';
 import { rulesAfterFill, rulesAfterPaste, rulesWritten, ruleWithout, type RangedRule } from './ranged-rule';
 import { Sheet, type AddressedState, type EntryOfCell, type FillDirection, type Rewritten, type SheetBlock, type SheetRules, SheetStep, type TypedCell } from './sheet';
 import { SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
+import type { SheetDocument } from './sheet-document';
 import { SheetSize } from './sheet-size';
 import type { SortLevel, SortOptions } from './sort-order';
 import type { Workbook } from './workbook';
@@ -436,6 +437,22 @@ export abstract class SheetEdit {
         return [];
     }
 
+    /**
+     * Whether the operation moves cells, so that an address names other cells after it than before: rows or columns
+     * inserted or deleted, a sort, and a Sheet renamed (ADR-0804). @internal
+     */
+    get movesCells(): boolean {
+        return false;
+    }
+
+    /**
+     * The Sheet made to record what `document` does of its cells, the formats of its rows and columns, and the widths given
+     * its columns, exactly; a width an entry widened a column to stays where the document gives none (ADR-0804). @internal
+     */
+    static revise(document: SheetDocument): SheetEdit {
+        return new ReviseEdit(document);
+    }
+
     /** The smallest range holding every one of `cells`; none for no cells. @internal */
     static bounding(cells: Iterable<CellAddress>): CellRange[] {
         let top = Number.MAX_SAFE_INTEGER;
@@ -641,6 +658,10 @@ class SortEdit extends SheetEdit {
 
     readonly options: Required<SortOptions>;
 
+    override get movesCells(): boolean {
+        return true;
+    }
+
     constructor(range: CellRange, levels: readonly SortLevel[], options: Required<SortOptions>) {
         super();
         this.range = range;
@@ -824,9 +845,31 @@ class ColumnWidthEdit extends SheetEdit {
     }
 }
 
+/** A Sheet made to record what a document does (ADR-0804), undone by what each part it changed recorded before. */
+class ReviseEdit extends SheetEdit {
+    readonly #document: SheetDocument;
+
+    constructor(document: SheetDocument) {
+        super();
+        this.#document = document;
+    }
+
+    override checkProtected(sheet: Sheet): SheetRefusal | undefined {
+        return sheet.protectedRefusal();
+    }
+
+    apply(sheet: Sheet): SheetStep {
+        return sheet.revise(this.#document);
+    }
+}
+
 /** A rename: undone by the old name and the Formulas it rewrote put back. */
 class RenameEdit extends SheetEdit {
     readonly name: string;
+
+    override get movesCells(): boolean {
+        return true;
+    }
 
     constructor(name: string) {
         super();
@@ -1017,6 +1060,10 @@ class RefusedEdit extends SheetEdit {
  */
 class StructureEdit extends SheetEdit {
     readonly edit: StructuralEdit;
+
+    override get movesCells(): boolean {
+        return true;
+    }
 
     constructor(edit: StructuralEdit) {
         super();

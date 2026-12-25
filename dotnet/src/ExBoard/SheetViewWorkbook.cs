@@ -92,10 +92,19 @@ internal static class SheetViewWorkbook
     public static bool Same(WorkbookDocument a, WorkbookDocument b) =>
         ReferenceEquals(a, b) || string.Equals(Comparable(a), Comparable(b), StringComparison.Ordinal);
 
-    /// <summary>Whether <paramref name="view"/> of <paramref name="board"/> writes the sheet <paramref name="document"/>
-    /// holds, whatever culture either was written under.</summary>
-    public static bool Writes(BoardReading board, BoardSheetView view, WorkbookDocument document) =>
-        Same(document, WrittenBy(view.Sheet, board.Inputs.ToDictionary(input => input.Name, StringComparer.Ordinal), CultureInfo.InvariantCulture));
+    /// <summary>The user's changes to a sheet laid over what <paramref name="view"/> of <paramref name="board"/> writes now,
+    /// whatever culture either was written under (ADR-0804), with what of them it does not hold; null where the user moved
+    /// cells, and the Board writes the sheet otherwise, so that no cell can be told.</summary>
+    public static (BoardSheetChange Change, IReadOnlyList<SheetConflict> Conflicts)? Over(BoardReading board, BoardSheetView view, BoardSheetChange change)
+    {
+        var sent = WrittenBy(view.Sheet, board.Inputs.ToDictionary(input => input.Name, StringComparer.Ordinal), CultureInfo.InvariantCulture);
+        if (Same(change.Written, sent))
+            return (change, []);
+        if (change.Moved)
+            return null;
+        var (document, conflicts) = SheetMerge.Merge(change.Written, change.Workbook, sent);
+        return (new BoardSheetChange(sent, document), conflicts);
+    }
 
     // The document's own JSON, without what is not compared.
     private static string Comparable(WorkbookDocument document)
@@ -150,8 +159,9 @@ internal static class SheetViewWorkbook
         return changed;
     }
 
-    // What the cell holds, in the JSON a Board writes a cell in, so that an AI told of it writes it back as it stands.
-    private static string CellJson(Sheet sheet, CellAddress address)
+    /// <summary>What the cell holds, in the JSON a Board writes a cell in, so that an AI told of it writes it back as it
+    /// stands.</summary>
+    public static string CellJson(Sheet sheet, CellAddress address)
     {
         if (sheet.GetEntry(address) is not { } entry)
             return "null";

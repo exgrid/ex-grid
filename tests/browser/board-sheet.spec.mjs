@@ -38,6 +38,34 @@ test('ADR-0800: what is typed into a Board\'s sheet reaches .NET as its Board Di
     await keptWhenDrawnAgain(page);
 });
 
+/** The AI's next Board changes the sheet the user typed into: what was typed stays, and one Ctrl+Z takes back the AI's change alone. */
+async function changedInPlace(page) {
+    await page.goto('/board-sheet');
+    await typesGrowth(page);
+    await expect(page.locator('#diff')).toContainText('"workbook"');
+    await page.locator('#change').click();
+    await expect(cell(page, 9, 1)).toHaveText('Next year, a month');
+    await expect(cell(page, 3, 3)).toHaveText('350,000');
+    await expect(cell(page, 7, 2)).toHaveText('10.0%');
+    await expect(cell(page, 8, 2)).toHaveText('1,520,828');
+
+    await press(page, cell(page, 8, 3));
+    await page.keyboard.press('Control+z');
+    await expect(cell(page, 3, 3)).toHaveText('300,000');
+    await expect(cell(page, 9, 1)).toHaveText('');
+    await expect(cell(page, 7, 2)).toHaveText('10.0%');
+    await page.keyboard.press('Control+z');
+    await expect(cell(page, 8, 2)).toHaveText('1,451,699');
+}
+
+test('ADR-0804: a Board sent again changes a sheet in place, keeps what was typed, and is one step of undo @behaviour', async ({ page }) => {
+    await changedInPlace(page);
+});
+
+test('ADR-0804: a Board sent again through .NET changes a sheet in place, keeps what was typed, and is one step of undo @blazor', async ({ page }) => {
+    await changedInPlace(page);
+});
+
 test('ADR-0800: a link narrows the rows a sheet\'s Formulas read, and what was typed stays @behaviour', async ({ page }) => {
     await page.goto('/board-sheet');
     await typesGrowth(page);

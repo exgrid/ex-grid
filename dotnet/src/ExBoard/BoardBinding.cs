@@ -847,7 +847,7 @@ public sealed class BoundBoard
                     chart.LayOver(change);
                     break;
                 case BoundSheetView sheet when fitted.Diff.Sheets.TryGetValue(sheet.View.Id, out var change):
-                    sheet.Edit(change.Workbook);
+                    sheet.Edit(change.Workbook, change.Moved);
                     break;
             }
         }
@@ -1317,6 +1317,7 @@ public sealed class BoundSheetView : BoundView
     private IReadOnlyList<LinkCondition> _conditions = [];
     private Dictionary<string, IReadOnlyList<IReadOnlyList<Value?>>>? _tables;
     private Workbook? _computed;
+    private bool _moved;
 
     internal BoundSheetView(BoardSheetView view, Dictionary<string, BoardInput> inputs, IReadOnlyDictionary<string, Snapshot> snapshots, CultureInfo culture, string path)
         : base(view)
@@ -1348,16 +1349,21 @@ public sealed class BoundSheetView : BoundView
         StringComparer.Ordinal);
 
     /// <summary>The user changed the Workbook: what it now is.</summary>
-    public void Edit(WorkbookDocument document)
+    public void Edit(WorkbookDocument document) => Edit(document, false);
+
+    /// <summary>The user changed the Workbook: what it now is, and whether any of its cells were moved
+    /// (<see cref="BoardSheetChange.Moved"/>).</summary>
+    public void Edit(WorkbookDocument document, bool moved)
     {
         ArgumentNullException.ThrowIfNull(document);
+        _moved = moved;
         Document = document;
         _computed = null;
     }
 
     /// <summary>The user's changes, or null where the Workbook is as the Board writes it. A width ExSheet gave a column by
     /// itself is no change of the user's.</summary>
-    public BoardSheetChange? Change => SheetViewWorkbook.Same(Document, Written) ? null : new BoardSheetChange(Written, Document);
+    public BoardSheetChange? Change => SheetViewWorkbook.Same(Document, Written) ? null : new BoardSheetChange(Written, Document, _moved);
 
     internal void NarrowTo(IReadOnlyList<LinkCondition> conditions)
     {

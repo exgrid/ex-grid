@@ -1272,6 +1272,8 @@ export class Sheet {
     //
     // @internal
     restructure(edit: StructuralEdit, formatInserted?: boolean): StructuralOutcome;
+    // @internal
+    revise(document: SheetDocument): SheetStep;
     static readonly rowCount = 1048576;
     // @internal
     ruleAnswer(formula: Node_2, at: CellAddress, rows: number, columns: number): Value | undefined;
@@ -1602,6 +1604,8 @@ export abstract class SheetEdit {
     static insertColumns(column: number, count?: number): SheetEdit;
     static insertRows(row: number, count?: number): SheetEdit;
     static insertSheet(name?: string, before?: boolean): SheetEdit;
+    // @internal
+    get movesCells(): boolean;
     static moveSheet(index: number): SheetEdit;
     static paste(block: SheetBlock, at: CellAddress | CellRange | Iterable<CellRange>): SheetEdit;
     static pasteFields(fields: Iterable<TypedCell>, entries?: Iterable<EntryOfCell>): SheetEdit;
@@ -1609,6 +1613,8 @@ export abstract class SheetEdit {
     // @internal
     get ranges(): readonly CellRange[];
     static rename(name: string): SheetEdit;
+    // @internal
+    static revise(document: SheetDocument): SheetEdit;
     static setAlignment(range: CellRange, alignment: HorizontalAlignment): SheetEdit;
     static setAlignmentOf(addresses: Iterable<CellAddress>, alignment: HorizontalAlignment): SheetEdit;
     static setAnnotations(cells: Iterable<AnnotatedCell>): SheetEdit;
@@ -1893,6 +1899,8 @@ export class Workbook {
     // @internal
     renameSheet(sheet: Sheet, name: string): SheetRename;
     resize(size: SheetSize): WorkbookChange;
+    // @internal
+    revise(document: WorkbookDocument): readonly WorkbookStep[] | undefined;
     // Warning: (ae-forgotten-export) The symbol "CustomAnswer" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -1968,9 +1976,11 @@ export class WorkbookDocument {
 // @public
 export class WorkbookStep {
     // @internal
-    constructor(sheet: Sheet, change: WorkbookChange, undo: () => WorkbookChange, redo: () => WorkbookChange, ranges: readonly CellRange[]);
+    constructor(sheet: Sheet, change: WorkbookChange, undo: () => WorkbookChange, redo: () => WorkbookChange, ranges: readonly CellRange[], movesCells?: boolean);
     readonly change: WorkbookChange;
     get isUndone(): boolean;
+    // @internal
+    readonly movesCells: boolean;
     readonly ranges: readonly CellRange[];
     redo(): WorkbookChange;
     readonly sheet: Sheet;

@@ -5,6 +5,7 @@ using ExChart.Engine;
 using ExGrid;
 using ExGrid.Data;
 using ExPivot.Engine;
+using ExSheet.Engine;
 using static ExBoard.Words;
 
 namespace ExBoard;
@@ -38,7 +39,7 @@ public static partial class BoardSpec
         + "Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot's report, a grid's sums and its groups', what a sheet's formulas come to and a "
         + "chart's first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot or grouped grid is told by its first ten items, "
         + "so sort it by its value to be told the greatest. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
-        + "and the answer says what was kept and dropped; name views in 'reset' to drop the user's changes on them.",
+        + "and the answer says what was kept and dropped; name views or a sheet's cells in 'reset' to drop the user's changes on them.",
         Schema);
 
     /// <summary>
@@ -111,8 +112,8 @@ public static partial class BoardSpec
             var (board, data, byValue, reset) = ReadCall(json, tables);
             // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
             // lose is not said.
-            var resetting = diff is null ? [] : reset.Where(diff.Has).ToList();
-            var laid = diff?.Without(reset);
+            var resetting = diff is null ? [] : reset.Views.Where(diff.Has).ToList();
+            var laid = diff is null ? null : WithoutCells(diff.Without(reset.Views), reset.Cells, resetting);
             if (laid is not null)
                 CheckSheetsKept(board, laid);
             BoundBoard bound;
@@ -139,21 +140,68 @@ public static partial class BoardSpec
         }
     }
 
-    // What the user typed into a sheet is data, not a way of looking at it: a call that writes such a sheet anew is refused
-    // with what it would lose, so that the AI writes it into the new one or asks (ADR-0800).
+    // Cells of a sheet view a call's `reset` names (ADR-0804), as `plan!C3:C8`: `Text` as the call wrote it.
+    private sealed record ResetCells(string View, string Sheet, CellRange Range, string Text, string Path);
+
+    // What a call's `reset` names: views, and cells of sheet views.
+    private sealed record Reset(IReadOnlyList<string> Views, IReadOnlyList<ResetCells> Cells);
+
+    // The Diff without what the user changed in the cells a call resets (ADR-0804), each set of them that held a change named
+    // in `resetting`.
+    private static BoardDiff WithoutCells(BoardDiff diff, IReadOnlyList<ResetCells> cells, List<string> resetting)
+    {
+        var sheets = diff.Sheets.ToDictionary(StringComparer.Ordinal);
+        foreach (var (view, sheet, range, text, path) in cells)
+        {
+            if (!sheets.TryGetValue(view, out var change))
+                continue;
+            if (change.Moved)
+            {
+                throw new BoardRefusedException(path,
+                    $"The user has moved cells of '{view}', so its addresses no longer name the cells the call wrote: name '{view}' to drop all the user changed in it.");
+            }
+            var workbook = SheetMerge.Revert(change.Written, change.Workbook,
+                (name, address) => string.Equals(name, sheet, StringComparison.OrdinalIgnoreCase) && range.Contains(address));
+            if (SheetViewWorkbook.Same(workbook, change.Workbook))
+                continue;
+            resetting.Add(text);
+            sheets[view] = new BoardSheetChange(change.Written, workbook);
+        }
+        return new BoardDiff(diff.Grids, diff.Pivots, diff.Charts, sheets);
+    }
+
+    // How the call has its own way in what a refusal names: by the cell, the first of them as 'reset' names it, or by the view.
+    private static string SayReset(BoardSheetView view, IReadOnlyList<SheetConflict> conflicts)
+    {
+        var whole = $"'{view.Id}' in 'reset' drops all the user changed in the sheet.";
+        return conflicts.FirstOrDefault(conflict => conflict.Cell is not null) is { } cell
+            ? $"To have the call's in a cell, name it in 'reset', such as '{view.Id}!{(view.Sheet.Sheets.Count == 1 ? cell.Cell : $"{cell.Sheet}!{cell.Cell}")}'; {whole}"
+            : whole;
+    }
+
+    // What the user typed into a sheet is data, not a way of looking at it: a call that would write over some of it is refused
+    // with what it would lose, so that the AI writes it into the new one, says it is to go, or asks (ADR-0800, ADR-0804).
     private static void CheckSheetsKept(BoardReading board, BoardDiff diff)
     {
         for (var i = 0; i < board.Views.Count; i++)
         {
-            if (board.Views[i] is not BoardSheetView view || !diff.Sheets.TryGetValue(view.Id, out var change) || SheetViewWorkbook.Writes(board, view, change.Written))
+            if (board.Views[i] is not BoardSheetView view || !diff.Sheets.TryGetValue(view.Id, out var change))
                 continue;
+            if (SheetViewWorkbook.Over(board, view, change) is var (laid, conflicts))
+            {
+                if (conflicts.Count == 0)
+                    continue;
+                throw new BoardRefusedException($"board.views[{i}].sheet",
+                    $"The user has changed cells of this sheet that the call would write over: {SheetSaid.SayConflicts(laid, change.Workbook, conflicts)}. "
+                    + $"Write what the user set where it now belongs. {SayReset(view, conflicts)}");
+            }
             throw new BoardRefusedException($"board.views[{i}].sheet",
-                $"The user has changed this sheet since it was drawn, and the call writes it anew: {SheetSaid.SayChange(change)}. "
+                $"The user has moved cells of this sheet since it was drawn, and the call writes it anew: {SheetSaid.SayChange(change)}. "
                 + $"Write what is to stay into the new sheet and name '{view.Id}' in 'reset', or send the sheet as it was drawn, which keeps the user's changes.");
         }
     }
 
-    private static (BoardReading Board, Dictionary<string, Snapshot> Data, List<string> ByValue, List<string> Reset) ReadCall(string json, Func<string, Snapshot?> tables)
+    private static (BoardReading Board, Dictionary<string, Snapshot> Data, List<string> ByValue, Reset Reset) ReadCall(string json, Func<string, Snapshot?> tables)
     {
         JsonDocument document;
         try
@@ -209,12 +257,13 @@ public static partial class BoardSpec
         }
     }
 
-    // The views a call's `reset` names (ADR-0722): each one of the Board's, named once.
-    private static List<string> ResetOf(JsonElement root, BoardReading board)
+    // The views a call's `reset` names (ADR-0722), and the cells of its sheets (ADR-0804): each of the Board's, named once.
+    private static Reset ResetOf(JsonElement root, BoardReading board)
     {
         var ids = new List<string>();
+        var cells = new List<ResetCells>();
         if (!root.TryGetProperty("reset", out var reset))
-            return ids;
+            return new Reset(ids, cells);
         if (reset.ValueKind != JsonValueKind.Array)
             throw new BoardRefusedException("reset", "'reset' is a list of the ids of the views whose changes by the user are dropped.");
         var i = 0;
@@ -223,14 +272,32 @@ public static partial class BoardSpec
             if (item.ValueKind != JsonValueKind.String)
                 throw new BoardRefusedException($"reset[{i}]", "A view to reset is named by its id, a string.");
             var id = item.GetString()!;
-            if (board.View(id) is null)
-                throw new BoardRefusedException($"reset[{i}]", $"The Board has no view '{id}'.");
             if (ids.Contains(id))
                 throw new BoardRefusedException($"reset[{i}]", $"View '{id}' is named twice.");
-            ids.Add(id);
+            if (board.View(id) is null)
+                cells.Add(CellsOf(id, board, $"reset[{i}]"));
+            else
+                ids.Add(id);
             i++;
         }
-        return ids;
+        return new Reset(ids, cells);
+    }
+
+    // `plan!C3`, `plan!C3:C8` or `plan!Costs!C3`: cells of a sheet view, whose id may hold a `!` too.
+    private static ResetCells CellsOf(string text, BoardReading board, string path)
+    {
+        var named = board.Views.Where(view => text.StartsWith($"{view.Id}!", StringComparison.Ordinal)).MaxBy(view => view.Id.Length)
+            ?? throw new BoardRefusedException(path, $"The Board has no view '{text}'.");
+        if (named is not BoardSheetView view)
+            throw new BoardRefusedException(path, $"View '{named.Id}' is not a sheet, so it has no cells to name: name '{named.Id}'.");
+        var rest = text[(view.Id.Length + 1)..];
+        var sheets = view.Sheet.Sheets;
+        var at = rest.LastIndexOf('!');
+        if (at < 0 && sheets.Count > 1)
+            throw new BoardRefusedException(path, $"View '{view.Id}' writes {Count(sheets.Count, "Sheet")}: name the cells' own, as '{view.Id}!{sheets[0].Name}!{rest}'.");
+        return CellRange.TryParse(rest[(at + 1)..], out var range)
+            ? new ResetCells(view.Id, at < 0 ? sheets[0].Name : rest[..at], range, text, path)
+            : throw new BoardRefusedException(path, $"'{rest[(at + 1)..]}' is not a cell or a range of cells.");
     }
 
     /// <summary>The Board said in words, as the tool answers an accepted one: what its inputs compute and how many of their
@@ -780,7 +847,7 @@ public static partial class BoardSpec
             "reset": {
               "type": "array",
               "items": { "type": "string" },
-              "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort."
+              "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort. Cells of a sheet, as plan!C3, plan!C3:C8 or, where it holds several Sheets, plan!Costs!C3: what the user typed there gives way to yours."
             }
           },
           "$defs": {

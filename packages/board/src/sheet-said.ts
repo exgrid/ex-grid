@@ -1,11 +1,12 @@
 // What draw_board's answer says of a sheet (ADR-0800): what stands on it, what its Formulas come to, and what the user
 // has changed. C#'s SheetSaid, held to the same words by the shared cases.
 
-import { CellAddress, CellRange, Culture, referenceText, type Sheet, type Value, type Workbook } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, Culture, referenceText, type Sheet, type Value, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import type { BoardSheetChange } from './board-diff';
 import type { BoundSheetView } from './bound-sheet';
-import { defined } from './must';
-import { changedCells } from './sheet-workbook';
+import { defined, unreachable } from './must';
+import type { SheetConflict } from './sheet-merge';
+import { cellJson, changedCells } from './sheet-workbook';
 import { and, count, label } from './words';
 
 /** How many cells of a sheet an answer names, whatever it says of them. */
@@ -56,12 +57,39 @@ export function sheetFigures(view: BoundSheetView): string {
  * nothing but its looks have changed. */
 export function saySheetChange(change: BoardSheetChange): string {
     const cells = changedCells(change.written, change.workbook);
-    if (cells.length === 0) return 'no cell, but its formats, widths or rows and columns';
+    const deleted = change.written.sheets.map(sheet => sheet.name).filter(name => !change.workbook.sheets.some(sheet => sheet.name.toUpperCase() === name.toUpperCase()));
+    if (cells.length === 0 && deleted.length === 0) return 'no cell, but its formats, widths or rows and columns';
     const several = change.workbook.sheets.length > 1;
-    return told(cells.map(({ sheet, address, json }) => {
+    return told([...deleted.map(name => `the Sheet '${name}' is deleted`), ...cells.map(({ sheet, address, json }) => {
         const name = several ? referenceText(new CellRange(address), sheet) : address.toString();
         return json === 'null' ? `${name} is now empty` : `${name} is now ${json}`;
+    })]);
+}
+
+/** Why cells the user changed do not stand in the sheet a Board writes now (ADR-0804): `change` holds both. */
+export function sayConflicts(change: BoardSheetChange, user: WorkbookDocument, conflicts: readonly SheetConflict[]): string {
+    const [mine, sent] = [Workbook.open(user), Workbook.open(change.written)];
+    const several = mine.sheets.length > 1 || sent.sheets.length > 1;
+    return told(conflicts.map(conflict => {
+        const { sheet } = conflict;
+        switch (conflict.kind) {
+            case 'removed': return `the Sheet '${sheet}', which the user changed and the Board leaves out`;
+            case 'deleted': return `the Sheet '${sheet}', which the user deleted and the Board changes`;
+            case 'both': case 'label': {
+                const { at } = conflict;
+                const cell = `${several ? referenceText(new CellRange(CellAddress.parse(at)), sheet) : at}, which the user set to ${held(mine, sheet, at)}`;
+                return conflict.kind === 'both' ? `${cell} and the Board to ${held(sent, sheet, at)}`
+                    : `${cell} ${conflict.place} ${conflict.was} and the Board puts ${conflict.place} ${conflict.now}`;
+            }
+            default: return unreachable(conflict);
+        }
     }));
+}
+
+function held(workbook: Workbook, sheet: string, at: string): string {
+    const found = workbook.find(sheet);
+    const json = found === undefined ? 'null' : cellJson(found, CellAddress.parse(at));
+    return json === 'null' ? 'empty' : json;
 }
 
 function told(items: readonly string[]): string {

@@ -7,7 +7,8 @@
 
 @* A Board whose sheet an AI wrote (/board-sheet, ADR-0800), the Board of the React DemoHost's page: Excel's Formulas over the
    Board's input, which the user works in. The Board crosses as JSON and the sheet is computed in the browser; what the user
-   changes comes back as its Board Diff, and "Draw again" binds the Board afresh with it laid over. *@
+   changes comes back as its Board Diff, and "Draw again" binds the Board afresh with it laid over. "The AI changes
+   the sheet" lays its next Board over what the user typed, in the sheet where it stands (ADR-0804). *@
 <DemoChromeAssets>
     <Head>
         <ExPivotStylesheet />
@@ -17,13 +18,15 @@
 </DemoChromeAssets>
 
 <h1>A sheet on a Board</h1>
-<ExBoard.Components.ExBoard Board="Reading" Data="_data" Width="1100" Diff="_laid" OnDiff="Changed" />
+<ExBoard.Components.ExBoard Board="_drawn" Data="_data" Width="1100" Diff="_laid" OnDiff="Changed" />
 <button type="button" id="again" @onclick="DrawAgain">Draw again with these changes</button>
+<button type="button" id="change" @onclick="Change">The AI changes the sheet</button>
 <pre id="diff" role="log" style="white-space: pre-wrap">@_diff</pre>
 
 @code {
     private string? _diff;
     private BoardDiff? _laid;
+    private BoardReading _drawn = Reading;
     private IReadOnlyDictionary<string, Snapshot> _data = Data;
 
     private void Changed(BoardDiff diff) => _diff = diff.ToJson();
@@ -33,6 +36,15 @@
     {
         _laid = _diff is null ? null : BoardDiff.Read(_diff);
         _data = new Dictionary<string, Snapshot>(Data);
+    }
+
+    // The Board sent again: bound against the Board drawn, so that what the user typed is laid over the new sheet.
+    private void Change()
+    {
+        var bound = BoundBoard.Bind(Next, Data, null, _diff is null ? BoardDiff.Empty : BoardDiff.Read(_diff), _drawn);
+        _drawn = bound.Board;
+        _laid = bound.Diff;
+        _diff = bound.Diff.ToJson();
     }
 
     private const string Json = """
@@ -63,5 +75,11 @@
         """;
 
     private static readonly BoardReading Reading = BoardSpec.Read(Json);
+
+    // The Board the AI sends next: another budget for FX, and a row more.
+    private static readonly BoardReading Next = BoardSpec.Read(Json
+        .Replace("[\"FX\", null, 300000]", "[\"FX\", null, 350000]", StringComparison.Ordinal)
+        .Replace("\"B8\": \"=B5*(1+B7)\"", "\"B8\": \"=B5*(1+B7)\", \"A9\": \"Next year, a month\", \"B9\": \"=B8/12\"", StringComparison.Ordinal)
+        .Replace("\"range\": \"B2:D8\"", "\"range\": \"B2:D9\"", StringComparison.Ordinal));
     private static readonly IReadOnlyDictionary<string, Snapshot> Data = new Dictionary<string, Snapshot> { ["trades"] = Reading.Inputs[0].FromJson(Rows) };
 }

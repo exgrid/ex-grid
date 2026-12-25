@@ -228,6 +228,88 @@ describe('fitColumns (ADR-0800)', () => {
     });
 });
 
+/** A Workbook as `sheet`'s stands with `edits` done on it. */
+const documentAfter = (sheet: SheetHandle, ...edits: readonly (readonly [string, SheetEdit])[]) => {
+    const workbook = Workbook.open(sheet.workbook.toDocument());
+    for (const [name, edit] of edits) workbook.do(name, edit);
+    return workbook;
+};
+
+/** What a cell of `sheet`'s Workbook holds. */
+const entryAt = (sheet: SheetHandle, address: string, name = 'Sheet1') => sheet.workbook.find(name)?.getEntry(CellAddress.parse(address))?.toString();
+
+describe('revise (ADR-0804)', () => {
+    it('does all a document changes as one step, over what the user typed, which an undo brings back and another takes away', () => {
+        const documents: unknown[] = [];
+        const { sheet } = sheetOf({ document: documentOf({ A1: '1', B1: '2' }), onWorkbookChanged: document => { documents.push(document); } });
+        sheet.do(SheetEdit.enter(CellAddress.parse('B1'), '5'));
+        const typed = sheet.workbook.toDocument().toJson();
+        const wanted = documentAfter(sheet, ['Sheet1', SheetEdit.enter(CellAddress.parse('C1'), '=A1+B1')], ['Sheet1', SheetEdit.setEntries([[CellAddress.parse('A1'), undefined]])],
+            ['Sheet1', SheetEdit.setCellFormat([CellRange.parse('B:B')], new CellFormatChange({ bold: true }))], ['Sheet1', SheetEdit.setColumnWidth(CellRange.parse('A:A'), 20)],
+            ['Sheet1', SheetEdit.insertSheet('Costs')], ['Costs', SheetEdit.enter(CellAddress.parse('A1'), '=Sheet1!C1')], ['Costs', SheetEdit.moveSheet(0)]).toDocument();
+        documents.length = 0;
+
+        expect(sheet.revise(wanted)).toBe(true);
+
+        expect(documents).toHaveLength(1);
+        expect(sheet.workbook.toDocument().toJson()).toBe(wanted.toJson());
+        expect(sheet.workbook.find('Costs')?.getValue(CellAddress.parse('A1'))?.toString()).toBe('5');
+        expect(sheet.cellsMoved).toBe(false);
+        sheet.undo();
+        expect(sheet.workbook.toDocument().toJson()).toBe(typed);
+        // A redo shows the Sheet it puts back, as the redo of any Sheet added does (ADR-0331 section 3).
+        sheet.redo();
+        expect(sheet.workbook.toDocument().toJson()).toBe(wanted.toJson().replace('"shown":"Sheet1"', '"shown":"Costs"'));
+        sheet.undo();
+        sheet.undo();
+        expect(entryAt(sheet, 'B1')).toBe(Workbook.open(documentOf({ B1: '2' })).find('Sheet1')?.getEntry(CellAddress.parse('B1'))?.toString());
+    });
+
+    it('takes a Sheet away and freezes panes, which an undo leaves', () => {
+        const { sheet } = sheetOf({ document: documentOf({ A1: '1' }) });
+        sheet.do('Sheet1', SheetEdit.insertSheet('Costs'));
+        const wanted = documentAfter(sheet, ['Costs', SheetEdit.deleteSheet()]);
+        wanted.freezePanes('Sheet1', 1, 0);
+
+        expect(sheet.revise(wanted.toDocument())).toBe(true);
+        expect(sheet.workbook.sheets.map(one => one.name)).toEqual(['Sheet1']);
+        sheet.undo();
+        expect(sheet.workbook.sheets.map(one => one.name)).toEqual(['Sheet1', 'Costs']);
+        expect(sheet.workbook.find('Sheet1')?.frozenRows).toBe(1);
+    });
+
+    it('changes nothing where no edits come to the document: a Linked Table it does not declare, a Protected Sheet', () => {
+        const { sheet } = sheetOf({ document: documentOf({ A1: '1' }) });
+        const bare = documentAfter(sheet).toDocument();
+        const isProtected = documentAfter(sheet);
+        isProtected.protect('Sheet1');
+        sheet.declareLinkedTable('Positions', ['Id']);
+        const before = sheet.workbook.toDocument().toJson();
+        expect(sheet.revise(bare)).toBe(false);
+        isProtected.declareLinkedTable('Positions', ['Id']);
+        expect(sheet.revise(isProtected.toDocument())).toBe(false);
+        expect(sheet.workbook.toDocument().toJson()).toBe(before);
+        expect(sheet.canUndo).toBe(false);
+    });
+
+    it('says whether the user moved cells: rows inserted, a sort, a Sheet renamed, and none once it is undone', () => {
+        const { sheet } = sheetOf({ document: documentOf({ A1: '2', A2: '1' }) });
+        sheet.do(SheetEdit.enter(CellAddress.parse('A3'), '3'));
+        expect(sheet.cellsMoved).toBe(false);
+        for (const edit of [SheetEdit.insertRows(1), SheetEdit.sort(CellRange.parse('A1:A3'), [{ column: 0, descending: false }]), SheetEdit.rename('Plan')]) {
+            sheet.do(edit);
+            expect(sheet.cellsMoved).toBe(true);
+            sheet.undo();
+            expect(sheet.cellsMoved).toBe(false);
+        }
+        // Protecting a Sheet empties the undo stack; the cells it moved are moved still.
+        sheet.do(SheetEdit.insertRows(1));
+        sheet.protectSheet();
+        expect(sheet.canUndo).toBe(false);
+        expect(sheet.cellsMoved).toBe(true);
+    });
+});
+
 describe('Linked Tables (ADR-0049)', () => {
     it('ADR-0049: a declared table\'s readers wait for its first snapshot, which repaints them; the document hears the declaration, never the rows, and neither is a step to undo', async () => {
         const documents: unknown[] = [];

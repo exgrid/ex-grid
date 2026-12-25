@@ -9,7 +9,7 @@ import type { Snapshot } from '@ex-grid/data';
 import type { PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
 import { readPivotLayoutJson, SnapshotPivotSource, textItemKey } from '@ex-grid/pivot-engine';
 import type { SheetHandle, SheetOptions } from '@ex-grid/sheet';
-import { CellAddress, SheetEdit, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
+import { CellAddress, Culture, SheetEdit, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import { BoardDrawing, type BoardMounts, type BoardOptions } from '../src/create-board';
 import {
     boardInput, BoardDiff, narrowedPositions, narrowedSnapshot, readBoard, valuesUnder, type BoardOutput, type BoardReading, type BoardSource, type LinkCondition,
@@ -81,6 +81,9 @@ const slot = () => () => () => undefined;
 /** A member of a handle the Board never calls. */
 const unused = (what: string) => () => { throw new Error(`The Board does not ${what}.`); };
 
+/** The documents whose Sheets say the user moved cells of them. */
+const moved = new WeakSet<object>();
+
 class StandIns implements BoardMounts {
     readonly grids: Mounted<GridOptions<ShapedRow>>[] = [];
     readonly pivots: Mounted<PivotViewOptions>[] = [];
@@ -135,8 +138,12 @@ class StandIns implements BoardMounts {
         const made = new Mounted(element, options);
         this.sheets.push(made);
         // The one member a Board calls beside the handle's own: a table's rows, whole.
-        const members: Pick<SheetHandle, 'update' | 'destroy' | 'pushLinkedTable' | 'fitColumns'> = {
+        const workbook = Workbook.open(options.document ?? new Workbook(Culture.invariant).toDocument());
+        const members: Pick<SheetHandle, 'update' | 'destroy' | 'pushLinkedTable' | 'fitColumns' | 'workbook' | 'cellsMoved' | 'revise'> = {
             ...made.handle(),
+            workbook,
+            get cellsMoved() { return options.document !== undefined && moved.has(options.document); },
+            revise: document => workbook.revise(document) !== undefined,
             pushLinkedTable: (name, held) => { this.pushed.push([name, [...held]]); },
             fitColumns: () => undefined,
         };
@@ -744,6 +751,35 @@ describe('a sheet view drawn (ADR-0800)', () => {
 
         call(only(mounts.sheets).options.onWorkbookChanged, typedInto(typed, 'A1', 'Rates'));
         expect(diffs.at(-1)?.isEmpty).toBe(true);
+    });
+
+    it('ADR-0804: keeps the Sheet for the next Board that draws the view, with its element and what that Board changes done on it', () => {
+        const { mounts, view, options, element } = draw({ board: sheets() });
+        const sheet = only(mounts.sheets);
+        view.update({ ...options, board: sheets(', {"name": "Notes", "cells": {"A1": "x"}}') });
+
+        expect(only(mounts.sheets)).toBe(sheet);
+        expect(sheet.destroyed).toBe(false);
+        expect(element.contains(sheet.element)).toBe(true);
+        expect(sheet.options.showSheetTabs).toBe(true);
+        expect(planOf(view).change).toBeUndefined();
+        view.destroy();
+        expect(sheet.destroyed).toBe(true);
+    });
+
+    it('ADR-0804: draws the Sheet anew where the user moved cells of it and the Board writes another, and lets it go where no view is left for it, or in another locale', () => {
+        const { mounts, view, options } = draw({ board: sheets() });
+        const { document } = only(mounts.sheets).options;
+        if (document === undefined) throw new Error('The Sheet was given no document.');
+        moved.add(document);
+        view.update({ ...options, board: sheets() });
+        expect(mounts.sheets).toHaveLength(1);
+        view.update({ ...options, board: sheets(', {"name": "Notes", "cells": {"A1": "x"}}') });
+        expect(mounts.sheets.map(sheet => sheet.destroyed)).toEqual([true, false]);
+        view.update({ ...options, board: sheets(), locale: 'de-DE' });
+        expect(mounts.sheets.map(sheet => sheet.destroyed)).toEqual([true, true, false]);
+        view.update({ ...options, board: board() });
+        expect(mounts.sheets.map(sheet => sheet.destroyed)).toEqual([true, true, true]);
     });
 
     it('is computed over the rows shown, a column that holds no sheet number named with how many', () => {

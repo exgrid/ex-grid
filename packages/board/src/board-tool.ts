@@ -11,19 +11,21 @@ import {
     type SnapshotDecimal,
 } from '@ex-grid/data';
 import { aggregationTitle } from '@ex-grid/pivot-engine';
-import { sameSorts, type BoardDiff } from './board-diff';
+import { CellAddress, CellRange } from '@ex-grid/sheet-engine';
+import { BoardDiff, BoardSheetChange, sameSorts } from './board-diff';
 import { sayFigures } from './board-figures';
 import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundGridView, type BoundView } from './bound-board';
-import { boardInput, boardVersion, readBoard, type BoardReading } from './board-spec';
+import { boardInput, boardVersion, readBoard, type BoardReading, type BoardSheetView } from './board-spec';
 import { declarationOf, surfaceRefusal } from './chart-view';
 import { members } from './json-members';
 import {
     figureName, keptText, measureName, trendAxis, whereText, type DifferenceTone, type FigureMeasure, type FigurePart,
 } from './figure-spec';
 import { specColumn } from './grid-view-spec';
-import { defined, unreachable } from './must';
-import { saySheet, saySheetChange } from './sheet-said';
-import { writesSheet } from './sheet-workbook';
+import { defined, elementAt, unreachable } from './must';
+import { revertCells, type SheetConflict } from './sheet-merge';
+import { sayConflicts, saySheet, saySheetChange } from './sheet-said';
+import { sameWorkbook, sheetOver } from './sheet-workbook';
 import { and, count, grouped, oneLine } from './words';
 
 /** The tool an AI calls with a Board, as a host hands it to a model: the counterpart of C#'s `BoardSpecTool`. */
@@ -136,8 +138,9 @@ export function answerBoardSpec(
         const { locale, diff, drawn, figures = true } = options;
         // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
         // lose is not said.
-        const resetting = diff === undefined ? [] : reset.filter(id => diff.has(id));
-        const laid = diff?.without(reset);
+        const resetting = diff === undefined ? [] : reset.views.filter(id => diff.has(id));
+        const kept = diff?.without(reset.views);
+        const laid = kept === undefined ? undefined : withoutCells(kept, reset.cells, resetting);
         if (laid !== undefined) checkSheetsKept(board, laid);
         let bound: BoundBoard;
         try {
@@ -160,16 +163,66 @@ export function answerBoardSpec(
     }
 }
 
-// What the user typed into a sheet is data, not a way of looking at it: a call that writes such a sheet anew is refused
-// with what it would lose, so that the AI writes it into the new one or asks (ADR-0800).
+// The Diff without what the user changed in the cells a call resets (ADR-0804), each set of them that held a change named
+// in `resetting`.
+function withoutCells(diff: BoardDiff, cells: readonly ResetCells[], resetting: string[]): BoardDiff {
+    const sheets = new Map(diff.sheets);
+    for (const { view, sheet, range, text, path } of cells) {
+        const change = sheets.get(view);
+        if (change === undefined) continue;
+        if (change.moved) {
+            throw new BoardRefusedError(path, `The user has moved cells of '${view}', so its addresses no longer name the cells the call wrote: name '${view}' to drop all the user changed in it.`);
+        }
+        const workbook = revertCells(change.written, change.workbook,
+            (name, row, column) => name.toUpperCase() === sheet.toUpperCase() && range.contains(new CellAddress(row - 1, column - 1)));
+        if (sameWorkbook(workbook, change.workbook)) continue;
+        resetting.push(text);
+        sheets.set(view, new BoardSheetChange(change.written, workbook));
+    }
+    return new BoardDiff({ grids: diff.grids, pivots: diff.pivots, charts: diff.charts, sheets });
+}
+
+// What the user typed into a sheet is data, not a way of looking at it: a call that would write over some of it is refused
+// with what it would lose, so that the AI writes it into the new one, says it is to go, or asks (ADR-0800, ADR-0804).
 function checkSheetsKept(board: BoardReading, diff: BoardDiff): void {
     board.views.forEach((view, i) => {
         const change = view.kind === 'sheet' ? diff.sheets.get(view.id) : undefined;
-        if (view.kind !== 'sheet' || change === undefined || writesSheet(board, view, change.written)) return;
+        if (view.kind !== 'sheet' || change === undefined) return;
+        const laid = sheetOver(board, view, change);
+        if (laid !== undefined && laid.conflicts.length === 0) return;
+        if (laid !== undefined) {
+            throw new BoardRefusedError(`board.views[${i}].sheet`,
+                `The user has changed cells of this sheet that the call would write over: ${sayConflicts(laid.change, change.workbook, laid.conflicts)}. `
+                + `Write what the user set where it now belongs. ${sayReset(view, laid.conflicts)}`);
+        }
         throw new BoardRefusedError(`board.views[${i}].sheet`,
-            `The user has changed this sheet since it was drawn, and the call writes it anew: ${saySheetChange(change)}. `
+            `The user has moved cells of this sheet since it was drawn, and the call writes it anew: ${saySheetChange(change)}. `
             + `Write what is to stay into the new sheet and name '${view.id}' in 'reset', or send the sheet as it was drawn, which keeps the user's changes.`);
     });
+}
+
+// How the call has its own way in what a refusal names: by the cell, the first of them as 'reset' names it, or by the view.
+function sayReset(view: BoardSheetView, conflicts: readonly SheetConflict[]): string {
+    const cell = conflicts.find(conflict => 'at' in conflict);
+    const whole = `'${view.id}' in 'reset' drops all the user changed in the sheet.`;
+    if (cell === undefined) return whole;
+    return `To have the call's in a cell, name it in 'reset', such as '${view.id}!${view.sheet.sheets.length === 1 ? cell.at : `${cell.sheet}!${cell.at}`}'; ${whole}`;
+}
+
+/** Cells of a sheet view a call's `reset` names (ADR-0804), as `plan!C3:C8`. */
+interface ResetCells {
+    readonly view: string;
+    readonly sheet: string;
+    readonly range: CellRange;
+    /** As the call wrote it. */
+    readonly text: string;
+    readonly path: string;
+}
+
+/** What a call's `reset` names: views, and cells of sheet views. */
+interface Reset {
+    readonly views: readonly string[];
+    readonly cells: readonly ResetCells[];
 }
 
 interface CallRead {
@@ -177,8 +230,8 @@ interface CallRead {
     readonly data: Readonly<Record<string, Snapshot>>;
     /** The inputs the call bound by value, in the order it wrote them (ADR-0720). */
     readonly byValue: readonly string[];
-    /** The views whose user changes the call drops (ADR-0722), in the order it wrote them. */
-    readonly reset: readonly string[];
+    /** The views, and the cells of sheets, whose user changes the call drops (ADR-0722, ADR-0804), in the order it wrote them. */
+    readonly reset: Reset;
 }
 
 function readCall(json: string, tables: (handle: string) => Snapshot | undefined): CallRead {
@@ -227,18 +280,36 @@ function readCall(json: string, tables: (handle: string) => Snapshot | undefined
     return { board, data: Object.fromEntries(data), byValue, reset: resetOf(jsonMember(root, 'reset'), board) };
 }
 
-// The views a call's `reset` names (ADR-0722): each one of the Board's, named once.
-function resetOf(node: JsonValue | undefined, board: BoardReading): readonly string[] {
-    if (node === undefined) return [];
+// The views a call's `reset` names (ADR-0722), and the cells of its sheets (ADR-0804): each of the Board's, named once.
+function resetOf(node: JsonValue | undefined, board: BoardReading): Reset {
+    const cells: ResetCells[] = [];
+    if (node === undefined) return { views: [], cells };
     if (!isJsonArray(node)) throw new BoardRefusedError('reset', "'reset' is a list of the ids of the views whose changes by the user are dropped.");
     const ids: string[] = [];
     node.forEach((id, i) => {
         if (typeof id !== 'string') throw new BoardRefusedError(`reset[${String(i)}]`, 'A view to reset is named by its id, a string.');
-        if (!board.views.some(view => view.id === id)) throw new BoardRefusedError(`reset[${String(i)}]`, `The Board has no view '${id}'.`);
         if (ids.includes(id)) throw new BoardRefusedError(`reset[${String(i)}]`, `View '${id}' is named twice.`);
-        ids.push(id);
+        if (board.views.some(view => view.id === id)) ids.push(id);
+        else cells.push(cellsOf(id, board, `reset[${String(i)}]`));
     });
-    return ids;
+    return { views: ids, cells };
+}
+
+// `plan!C3`, `plan!C3:C8` or `plan!Costs!C3`: cells of a sheet view, whose id may hold a `!` too.
+function cellsOf(text: string, board: BoardReading, path: string): ResetCells {
+    const view = board.views.filter(one => text.startsWith(`${one.id}!`)).toSorted((a, b) => b.id.length - a.id.length)[0];
+    if (view === undefined) throw new BoardRefusedError(path, `The Board has no view '${text}'.`);
+    if (view.kind !== 'sheet') throw new BoardRefusedError(path, `View '${view.id}' is not a sheet, so it has no cells to name: name '${view.id}'.`);
+    const rest = text.slice(view.id.length + 1);
+    const { sheets } = view.sheet;
+    const at = rest.lastIndexOf('!');
+    const named = at < 0 ? undefined : rest.slice(0, at);
+    if (named === undefined && sheets.length > 1) {
+        throw new BoardRefusedError(path, `View '${view.id}' writes ${count(sheets.length, 'Sheet')}: name the cells' own, as '${view.id}!${elementAt(sheets, 0).name}!${rest}'.`);
+    }
+    const range = CellRange.tryParse(rest.slice(at + 1));
+    if (range === undefined) throw new BoardRefusedError(path, `'${rest.slice(at + 1)}' is not a cell or a range of cells.`);
+    return { view: view.id, sheet: named === undefined ? elementAt(sheets, 0).name : named, range, text, path };
 }
 
 /**
@@ -508,7 +579,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         + 'Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot\'s report, a grid\'s sums and its groups\', what a sheet\'s formulas come to and a '
         + 'chart\'s first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot or grouped grid is told by its first ten items, '
         + 'so sort it by its value to be told the greatest. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, '
-        + 'and the answer says what was kept and dropped; name views in \'reset\' to drop the user\'s changes on them.',
+        + 'and the answer says what was kept and dropped; name views or a sheet\'s cells in \'reset\' to drop the user\'s changes on them.',
     inputSchema: String.raw`{
   "type": "object",
   "required": ["board", "data"],
@@ -753,7 +824,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
     "reset": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort."
+      "description": "Views, by id, whose changes by the user are dropped as the Board is drawn again: to show again what the user hid, or undo their sort. Cells of a sheet, as plan!C3, plan!C3:C8 or, where it holds several Sheets, plan!Costs!C3: what the user typed there gives way to yours."
     }
   },
   "$defs": {
