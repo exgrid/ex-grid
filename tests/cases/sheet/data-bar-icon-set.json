@@ -50,6 +50,20 @@
       ]
     },
     {
+      "name": "ADR-0772 (SH-122): the longest bars of both signs end at the cell's edges, whatever rounding on the way gives and however far apart they are",
+      "steps": [
+        {"do": {"enter": {"A1": "-31000", "A2": "42000"}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A2"], "when": {"kind": "dataBar", "min": {"at": "auto"}, "max": {"at": "auto"}, "color": "#638EC6", "gradient": true, "axis": "automatic", "axisColor": "#000000", "direction": "context", "showsValue": true, "minLength": 0, "maxLength": 100}}]}, "expect": {"drawings": {"A1": {"bar": {"from": 0, "to": 0.424657534247}}, "A2": {"bar": {"from": 0.424657534247, "to": 1}}}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A2"], "when": {"kind": "dataBar", "min": {"at": "auto"}, "max": {"at": "auto"}, "color": "#638EC6", "gradient": true, "axis": "automatic", "axisColor": "#000000", "direction": "rightToLeft", "showsValue": true, "minLength": 0, "maxLength": 100}}]}, "expect": {"drawings": {"A1": {"bar": {"from": 0.575342465753, "to": 1}}, "A2": {"bar": {"from": 0, "to": 0.575342465753}}}}},
+        {"do": {"enter": {"A1": "-1", "A2": "5"}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A2"], "when": {"kind": "dataBar", "min": {"at": "auto"}, "max": {"at": "auto"}, "color": "#638EC6", "gradient": true, "axis": "automatic", "axisColor": "#000000", "direction": "context", "showsValue": true, "minLength": 0, "maxLength": 100}}]}, "expect": {"drawings": {"A1": {"bar": {"from": 0, "to": 0.166666666667}}, "A2": {"bar": {"from": 0.166666666667, "to": 1}}}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A2"], "when": {"kind": "dataBar", "min": {"at": "auto"}, "max": {"at": "auto"}, "color": "#638EC6", "gradient": true, "axis": "automatic", "axisColor": "#000000", "direction": "rightToLeft", "showsValue": true, "minLength": 0, "maxLength": 100}}]}, "expect": {"drawings": {"A1": {"bar": {"from": 0.833333333333, "to": 1}}, "A2": {"bar": {"from": 0, "to": 0.833333333333}}}}},
+        {"do": {"enter": {"A1": "-9E+307", "A2": "9E+307"}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A2"], "when": {"kind": "dataBar", "min": {"at": "auto"}, "max": {"at": "auto"}, "color": "#638EC6", "gradient": true, "axis": "automatic", "axisColor": "#000000", "direction": "context", "showsValue": true, "minLength": 0, "maxLength": 100}}]}, "expect": {"drawings": {"A1": {"bar": {"from": 0, "to": 0.5}}, "A2": {"bar": {"from": 0.5, "to": 1}}}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A2"], "when": {"kind": "dataBar", "min": {"at": "auto"}, "max": {"at": "auto"}, "color": "#638EC6", "gradient": true, "axis": "none", "axisColor": "#000000", "direction": "context", "showsValue": true, "minLength": 0, "maxLength": 100}}]}, "expect": {"drawings": {"A1": {"bar": {"from": 0, "to": 0}}, "A2": {"bar": {"from": 0, "to": 1}}}}}
+      ]
+    },
+    {
       "name": "ADR-0772 (SH-122): a bar lies between the shortest length and the longest, and its ends are numbers, percents, percentiles or Formulas; a number past one has that end's",
       "steps": [
         {"do": {"enter": {"A1": "10", "A2": "20", "A3": "30", "A4": "40", "A5": "50", "C1": "40"}}},

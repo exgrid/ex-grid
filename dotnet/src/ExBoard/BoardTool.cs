@@ -254,6 +254,9 @@ public static partial class BoardSpec
         }
     }
 
+    private const string NotesAreKept =
+        "A call writes no notes and no comments: leave the cell of one where it stood, or ask the user before 'reset' drops it. ";
+
     // How the call has its own way in what a refusal names: by the cell, the first of them as 'reset' names it, or by the view.
     private static string SayReset(BoardSheetView view, IReadOnlyList<SheetConflict> conflicts)
     {
@@ -277,7 +280,7 @@ public static partial class BoardSpec
                     continue;
                 throw new BoardRefusedException($"board.views[{i}].sheet",
                     $"The user has changed cells of this sheet that the call would write over: {SheetSaid.SayConflicts(laid, change.Workbook, conflicts)}. "
-                    + $"Write what the user set where it now belongs. {SayReset(view, conflicts)}");
+                    + $"Write what the user set where it now belongs. {(conflicts.Any(conflict => conflict is SheetConflict.Note) ? NotesAreKept : "")}{SayReset(view, conflicts)}");
             }
             throw new BoardRefusedException($"board.views[{i}].sheet",
                 $"The user has moved cells of this sheet since it was drawn, and the call writes it anew: {SheetSaid.SayChange(change)}. "

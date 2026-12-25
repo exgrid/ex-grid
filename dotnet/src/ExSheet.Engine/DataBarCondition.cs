@@ -101,6 +101,8 @@ public sealed record DataBarCondition(CellColour Colour) : FormatCondition
     internal ShownDataBar? Placed(double number, double low, double high)
     {
         if (low > high) return null;
+        // Ends too far apart for a number to say how far: half of each has the same shares.
+        if (double.IsPositiveInfinity(high - low)) return Placed(number / 2, low / 2, high / 2);
         // Where the axis stands, which side of it the bar runs to, and the bar's share of that side.
         var axis = 0.0;
         var isLeft = false;
@@ -130,7 +132,8 @@ public sealed record DataBarCondition(CellColour Colour) : FormatCondition
         var isAxisDrawn = Axis == DataBarAxis.Middle || (Axis == DataBarAxis.Automatic && low < 0 && high > 0);
         var room = isLeft ? axis : 1 - axis;
         var length = room * (MinLength + ((MaxLength - MinLength) * share)) / 100;
-        var (from, to) = isLeft ? (axis - length, axis) : (axis, axis + length);
+        // Rounding may end the longest bar a hair past the cell, which the grid refuses (ADR-0771): it ends at the edge.
+        var (from, to) = isLeft ? (Math.Max(0, axis - length), axis) : (axis, Math.Min(1, axis + length));
         var isMirrored = Direction == DataBarDirection.RightToLeft;
         var isNegative = number < 0;
         return new ShownDataBar(

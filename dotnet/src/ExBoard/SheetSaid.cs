@@ -74,7 +74,7 @@ internal static class SheetSaid
         var deleted = change.Written.Sheets.Select(sheet => sheet.Name)
             .Where(name => !change.Workbook.Sheets.Any(sheet => string.Equals(sheet.Name, name, StringComparison.OrdinalIgnoreCase))).ToList();
         if (cells.Count == 0 && deleted.Count == 0)
-            return "no cell, but its formats, widths or rows and columns";
+            return "no cell, but its formats, widths, rules, notes or rows and columns";
         var several = change.Workbook.Sheets.Count > 1;
         return Told<string>([.. deleted.Select(name => $"the Sheet '{name}' is deleted"), .. cells.Select(cell =>
         {
@@ -91,14 +91,16 @@ internal static class SheetSaid
     {
         var (mine, sent) = (Workbook.Open(user), Workbook.Open(change.Written));
         var several = mine.Sheets.Count > 1 || sent.Sheets.Count > 1;
-        string Cell(string sheet, string at) =>
-            $"{(several ? FormulaEntry.ReferenceText(new CellRange(CellAddress.Parse(at)), sheet) : at)}, which the user set to {Held(mine, sheet, at)}";
+        string Name(string sheet, string at) => several ? FormulaEntry.ReferenceText(new CellRange(CellAddress.Parse(at)), sheet) : at;
+        string Cell(string sheet, string at) => $"{Name(sheet, at)}, which the user set to {Held(mine, sheet, at)}";
         return Told<string>([.. conflicts.Select(conflict => conflict switch
         {
             SheetConflict.Removed(var sheet) => $"the Sheet '{sheet}', which the user changed and the Board leaves out",
             SheetConflict.Deleted(var sheet) => $"the Sheet '{sheet}', which the user deleted and the Board changes",
             SheetConflict.Both(var sheet, var at) => $"{Cell(sheet, at)} and the Board to {Held(sent, sheet, at)}",
             SheetConflict.Label(var sheet, var at, var place, var was, var now) => $"{Cell(sheet, at)} {place} {was} and the Board puts {place} {now}",
+            SheetConflict.Note(var sheet, var at, var what, var place, var was, var now) =>
+                $"the {what} on {Name(sheet, at)}, which the user wrote {place} {was} and the Board puts {place} {now}",
             _ => throw new InvalidOperationException($"Internal: {conflict.GetType().Name} is no kind of conflict."),
         })], text => text);
     }

@@ -238,7 +238,7 @@ public sealed partial class Sheet
     {
         ArgumentNullException.ThrowIfNull(culture);
         if (!_cells.TryGetValue(address, out var cell) || cell.Value is not { } value) return GetDisplay(address);
-        var (text, cannotShow, colour) = GetNumberFormat(address).Format(value, HeldCulture.Of(culture));
+        var (text, cannotShow, colour) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, HeldCulture.Of(culture));
         return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour);
     }
 

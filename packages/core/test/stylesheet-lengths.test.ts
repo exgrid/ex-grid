@@ -56,6 +56,8 @@ const bareLengths = new Map<string, string>([
     ['.ex-cell-bar, .ex-cell-bar-axis | --ex-cell-bar-inset | 2px', 'a Cell Bar\'s painted inset in its cell, absolutely placed: it moves no box and takes no room from the text (ADR-0771)'],
     ['.ex-cell-mark | width | 0.5em', 'a Cell Mark\'s side, half its cell\'s text: absolutely placed, it moves no box and takes no room (ADR-0775)'],
     ['.ex-cell-mark | height | 0.5em', 'a Cell Mark\'s side, half its cell\'s text: absolutely placed, it moves no box and takes no room (ADR-0775)'],
+    ['.ex-cell.ex-cell-mark-cell:is(.ex-state-modified, .ex-state-generated)::after | right | 0.5em', 'a state\'s painted mark beside a Cell Mark, by the mark\'s own width and a gap: absolutely placed, it moves no box and takes no room (ADR-0775)'],
+    ['.ex-cell.ex-cell-mark-cell:is(.ex-state-modified, .ex-state-generated)::after | right | 3px', 'a state\'s painted mark beside a Cell Mark, by the mark\'s own width and a gap: absolutely placed, it moves no box and takes no room (ADR-0775)'],
     ['.ex-cell-icon-alone > .ex-cell-icon | top | 0.5ex', 'half the height of the text a Cell Icon stands in place of, which it is centred on: it moves the drawing and no box (ADR-0771)'],
     ['.ex-menu-button::before | left | 24px', 'WCAG 2.5.8\'s minimum target: the band a press on the ▾ takes, inside the header cell\'s padding, which no arithmetic reads (ADR-0583)'],
     ['.ex-grid:has(> .ex-scroller > .ex-spacer > .ex-table:focus-visible), .ex-grid[data-ex-focus-visible] | outline-offset | 1px', outline],

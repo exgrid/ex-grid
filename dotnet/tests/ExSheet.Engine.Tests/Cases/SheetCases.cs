@@ -229,13 +229,17 @@ internal static class SheetCases
     {
         ["bar"] = drawing.Bar is not { } bar ? null : new JsonObject
         {
-            ["from"] = Math.Round(bar.From, 12), ["to"] = Math.Round(bar.To, 12), ["color"] = Colour(bar.Colour),
+            ["from"] = Share(bar.From), ["to"] = Share(bar.To), ["color"] = Colour(bar.Colour),
             ["fade"] = bar.Fade == DataBarFade.None ? null : Camel(bar.Fade), ["border"] = bar.BorderColour is { } border ? Colour(border) : null,
-            ["axis"] = bar.Axis is { } axis ? new JsonObject { ["at"] = Math.Round(axis, 12), ["color"] = Colour(bar.AxisColour) } : null,
+            ["axis"] = bar.Axis is { } axis ? new JsonObject { ["at"] = Share(axis), ["color"] = Colour(bar.AxisColour) } : null,
         },
         ["icon"] = drawing.Icon is { } icon ? new JsonObject { ["set"] = IconSetCondition.NameOf(icon.Set), ["index"] = icon.Index } : null,
         ["value"] = drawing.ShowsValue,
     };
+
+    // Read before it is rounded: the grid refuses a share past the cell's edge by any amount (ADR-0771).
+    private static double Share(double value) =>
+        value is >= 0 and <= 1 ? Math.Round(value, 12) : throw new InvalidOperationException($"A bar's end or axis at {value:R} is no share of a cell, 0 to 1.");
 
     internal static JsonObject CellFormatJson(CellFormat format) => new()
     {
