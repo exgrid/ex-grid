@@ -547,6 +547,56 @@ export interface DataBarParts {
 }
 
 // @public
+export class DataValidation {
+    readonly corner: CellAddress;
+    covers(address: CellAddress): boolean;
+    // @internal
+    coversExactly(ranges: readonly CellRange[]): boolean;
+    readonly dropDown: boolean;
+    equals(other: DataValidation): boolean;
+    readonly errorAlert: ValidationAlert;
+    readonly ignoreBlank: boolean;
+    readonly inputMessage: ValidationMessage;
+    get isEmpty(): boolean;
+    // @internal
+    get judged(): Node_2 | undefined;
+    get judgedBy(): string | undefined;
+    static of(ranges: Iterable<CellRange>, rule: ValidationRule, options?: DataValidationOptions): DataValidation;
+    // @internal
+    get operands(): readonly Node_2[];
+    over(ranges: readonly CellRange[]): DataValidation;
+    readonly raisesErrorAlert: boolean;
+    readonly ranges: readonly CellRange[];
+    // @internal
+    get readsItsRanges(): boolean;
+    // @internal
+    restructured(edit: StructuralEdit, sheet: LocalReferences): DataValidation | undefined;
+    // @internal
+    rewritten(map: (reference: Reference) => Reference | undefined, requalify?: (sheet: string) => string | undefined): DataValidation;
+    readonly rule: ValidationRule;
+    saysAs(other: DataValidation): boolean;
+    readonly showsInputMessage: boolean;
+    // @internal
+    get source(): Node_2 | undefined;
+    with(parts: {
+        readonly ranges?: Iterable<CellRange>;
+        readonly rule?: ValidationRule;
+    } & DataValidationOptions): DataValidation;
+    // @internal
+    without(cut: CellRange): DataValidation | undefined;
+}
+
+// @public
+export interface DataValidationOptions {
+    readonly dropDown?: boolean;
+    readonly errorAlert?: ValidationAlert;
+    readonly ignoreBlank?: boolean;
+    readonly inputMessage?: ValidationMessage;
+    readonly raisesErrorAlert?: boolean;
+    readonly showsInputMessage?: boolean;
+}
+
+// @public
 export class DeclaredFunction {
     static get all(): readonly DeclaredFunction[];
     readonly arguments: string;
@@ -595,6 +645,9 @@ export class Entry {
 
 // @public
 export type EntryOfCell = readonly [CellAddress, Entry | undefined];
+
+// @public
+export function entryText(constant: Value, format: NumberFormat, culture: Culture): string;
 
 // @public
 export type ErrorValue = '#NULL!' | '#DIV/0!' | '#VALUE!' | '#REF!' | '#NAME?' | '#NUM!' | '#N/A' | '#GETTING_DATA' | '#CIRC!' | '#SPILL!' | '#CALC!' | '#FIELD!' | '#BLOCKED!' | '#CONNECT!' | '#UNKNOWN!';
@@ -957,6 +1010,7 @@ export class Sheet {
         readonly values: readonly string[];
         readonly blanks: boolean;
     };
+    breaksValidation(address: CellAddress): boolean;
     // Warning: (ae-forgotten-export) The symbol "Cell" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -995,6 +1049,8 @@ export class Sheet {
         readonly cell: CellAddress;
         readonly rows: readonly (readonly Value[])[];
     }[];
+    dataValidationAt(address: CellAddress): DataValidation | undefined;
+    get dataValidations(): readonly DataValidation[];
     // @internal
     declare(name: string, columns: readonly string[], key: readonly string[], order?: number): void;
     // @internal
@@ -1129,6 +1185,10 @@ export class Sheet {
     // @internal
     putConditionalFormats(rules: readonly ConditionalFormat[]): SheetChange;
     // @internal
+    putDataValidations(validations: readonly DataValidation[]): SheetChange;
+    // @internal
+    putRules(rules: SheetRules): SheetChange;
+    // @internal
     qualifiedFormulas(): CellAddress[];
     // @internal
     get randomReaders(): SheetCell[];
@@ -1160,6 +1220,10 @@ export class Sheet {
     static readonly rowCount = 1048576;
     // @internal
     ruleAnswer(formula: Node_2, at: CellAddress, rows: number, columns: number): Value | undefined;
+    // Warning: (ae-forgotten-export) The symbol "SheetRules" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    get rules(): SheetRules;
     // @internal
     setAlignment(range: CellRange, alignment: HorizontalAlignment): SheetChange;
     // @internal
@@ -1239,6 +1303,7 @@ export class Sheet {
     unregisterAllRemote(): void;
     // @internal
     unrestructure(edit: StructuralEdit, outcome: StructuralOutcome): SheetChange;
+    validationChoices(address: CellAddress): readonly ValidationChoice[] | undefined;
     get valueAddresses(): CellAddress[];
     // @internal
     valuesIn(ranges: readonly CellRange[]): Value[];
@@ -1269,12 +1334,13 @@ export class SheetAutoFilter {
 // @public
 export class SheetBlock {
     // @internal
-    constructor(source: CellRange, cells: readonly CellState[], conditionalFormats?: readonly ConditionalFormat[]);
+    constructor(source: CellRange, cells: readonly CellState[], rules?: SheetRules);
     // @internal
     at(row: number, column: number): CellState;
     cellFormatAt(row: number, column: number): CellFormat;
     get columnCount(): number;
     readonly conditionalFormats: readonly ConditionalFormat[];
+    readonly dataValidations: readonly DataValidation[];
     entryAt(row: number, column: number): Entry | undefined;
     get rowCount(): number;
     readonly source: CellRange;
@@ -1340,7 +1406,8 @@ export class SheetDocument {
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly conditionalFormats: readonly ConditionalFormat[];
     readonly culture: string;
-    static readonly currentVersion = 16;
+    static readonly currentVersion = 17;
+    readonly dataValidations: readonly DataValidation[];
     readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
     readonly frozenColumns: number;
@@ -1426,6 +1493,7 @@ export interface SheetDocumentLayout {
     readonly columns?: readonly SheetDocumentAxisFormat[];
     readonly columnWidths?: readonly SheetDocumentColumnWidth[];
     readonly conditionalFormats?: readonly ConditionalFormat[];
+    readonly dataValidations?: readonly DataValidation[];
     readonly filteredRows?: HiddenPositions;
     readonly frozenColumns?: number;
     readonly frozenRows?: number;
@@ -1461,6 +1529,7 @@ export abstract class SheetEdit {
     checkProtected(_sheet: Sheet): SheetRefusal | undefined;
     static clear(ranges: Iterable<CellRange>): SheetEdit;
     static clearConditionalFormats(ranges?: Iterable<CellRange>): SheetEdit;
+    static clearDataValidations(ranges?: Iterable<CellRange>): SheetEdit;
     static copySheet(index?: number): SheetEdit;
     static deleteColumns(column: number, count?: number): SheetEdit;
     static deleteRows(row: number, count?: number): SheetEdit;
@@ -1486,6 +1555,8 @@ export abstract class SheetEdit {
     static setCellFormat(ranges: Iterable<CellRange>, change: CellFormatChange): SheetEdit;
     static setColumnWidth(columns: CellRange, width: number | undefined): SheetEdit;
     static setConditionalFormats(rules: Iterable<ConditionalFormat>): SheetEdit;
+    static setDataValidation(validation: DataValidation): SheetEdit;
+    static setDataValidations(validations: Iterable<DataValidation>): SheetEdit;
     static setEntries(entries: Iterable<EntryOfCell>): SheetEdit;
     static setNumberFormat(range: CellRange, format: NumberFormat | undefined): SheetEdit;
     static setNumberFormatOf(addresses: Iterable<CellAddress>, format: NumberFormat | undefined): SheetEdit;
@@ -1581,6 +1652,63 @@ export function structuredReferenceText(table: string, column: string): string;
 export type TypedCell = readonly [CellAddress, string];
 
 // @public
+export interface ValidationAlert extends ValidationMessage {
+    readonly style: ValidationAlertStyle;
+}
+
+// @public
+export type ValidationAlertStyle = 'stop' | 'warning' | 'information';
+
+// @public
+export const validationAlertStyles: readonly ValidationAlertStyle[];
+
+// @public
+export interface ValidationChoice {
+    readonly format: NumberFormat;
+    readonly text: string;
+    readonly value: Value;
+}
+
+// @public
+export const validationLimits: Readonly<{
+    title: 32;
+    inputText: 255;
+    alertText: 224;
+    list: 255;
+}>;
+
+// @public
+export interface ValidationMessage {
+    readonly text: string;
+    readonly title: string;
+}
+
+// @public
+export type ValidationNumberKind = 'whole' | 'decimal' | 'date' | 'time' | 'textLength';
+
+// @public
+export const validationNumberKinds: readonly ValidationNumberKind[];
+
+// @public
+export type ValidationRule = {
+    readonly kind: 'any';
+} | {
+    readonly kind: ValidationNumberKind;
+    readonly operator: ConditionOperator;
+    readonly first: string;
+    readonly second?: string;
+} | {
+    readonly kind: 'list';
+    readonly items: readonly string[];
+} | {
+    readonly kind: 'listFrom';
+    readonly source: string;
+} | {
+    readonly kind: 'custom';
+    readonly formula: string;
+};
+
+// @public
 export class Value {
     get boolean(): boolean;
     equals(other: Value): boolean;
@@ -1613,6 +1741,8 @@ export class Workbook {
         readonly values: readonly string[];
         readonly blanks: boolean;
     };
+    // @internal
+    get calledAtEveryChange(): readonly string[];
     get changes(): number;
     check(sheet: string, edit: SheetEdit): SheetRefusal | undefined;
     // @internal
@@ -1666,6 +1796,7 @@ export class Workbook {
     };
     // @internal
     inTabOrder(reference: Reference): Reference;
+    judgeEntry(sheet: string, address: CellAddress, typed: string): DataValidation | undefined;
     linkedTableColumns(name: string): readonly (readonly (Value | undefined)[])[] | undefined;
     get linkedTables(): LinkedTable[];
     // @internal
@@ -1691,6 +1822,8 @@ export class Workbook {
     //
     // @internal
     putBack(sheet: Sheet, index: number, rewritten: Rewritten, shown: boolean): SheetChange;
+    // @internal
+    readMoment(): SheetMoment | undefined;
     reapplyAutoFilter(sheet: string): WorkbookChange;
     recalculateFunctions(names: readonly string[]): WorkbookChange;
     recalculateVolatile(): WorkbookChange;
