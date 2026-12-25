@@ -63,6 +63,8 @@ internal static class Round
             return $"{a}'s positions do not open: a slice is a series, and a circle is every slice of it.";
         if (series.FirstOrDefault(s => !s.Share) is { } value)
             return $"{a} is drawn of shares, and '{value.Name}' is none: name the stack it is a part of and draw it as its share.";
+        if (series.FirstOrDefault(s => s.Mirrored) is { } mirrored)
+            return $"'{mirrored.Name}' is mirrored, and a {Name(shape)} has no other side.";
         if (series.FirstOrDefault(s => s.Stack != series[0].Stack || s.Panel != series[0].Panel) is { } other)
             return other.Stack == series[0].Stack ? $"{a} is one panel's, and '{other.Name}' is in another than '{series[0].Name}'."
                 : $"{a} is of one stack, and this chart has '{series[0].Stack}' and '{other.Stack}'.";

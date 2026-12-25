@@ -514,6 +514,7 @@ internal static class ChartWire
         w.WriteString("panel", s.Panel);
         WriteOptional(w, "stack", s.Stack);
         w.WriteBoolean("share", s.Share);
+        w.WriteBoolean("mirrored", s.Mirrored);
         WriteOptional(w, "formatCode", s.FormatCode);
         WriteScript(w, "formatScript", s.FormatScript);
         w.WritePropertyName("keys");

@@ -1,0 +1,5704 @@
+{
+  "about": "Bars that stand back to back (ADR-0955): where a mirrored Amount's bars stand beside, on top of and opposite the others, the axis of lengths, the labels, a value below zero, shares, bins, the tooltip, the summary and the files, and what is refused.",
+  "kind": "chart",
+  "definitions": {
+    "chain": {
+      "axis": {
+        "values": "labels",
+        "title": "Strike",
+        "labels": [
+          "90",
+          "95",
+          "100",
+          "105",
+          "110"
+        ]
+      },
+      "series": [
+        {
+          "id": "c",
+          "name": "Calls",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              120
+            ],
+            [
+              1,
+              340
+            ],
+            [
+              2,
+              900
+            ],
+            [
+              3,
+              1300
+            ],
+            [
+              4,
+              700
+            ]
+          ]
+        },
+        {
+          "id": "p",
+          "name": "Puts",
+          "kind": "amount",
+          "mirrored": true,
+          "points": [
+            [
+              0,
+              1100
+            ],
+            [
+              1,
+              1500
+            ],
+            [
+              2,
+              800
+            ],
+            [
+              3,
+              260
+            ],
+            [
+              4,
+              90
+            ]
+          ]
+        }
+      ]
+    },
+    "chainDown": {
+      "axis": {
+        "values": "labels",
+        "title": "Strike",
+        "labels": [
+          "90",
+          "95",
+          "100",
+          "105",
+          "110"
+        ],
+        "down": true
+      },
+      "series": [
+        {
+          "id": "c",
+          "name": "Calls",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              120
+            ],
+            [
+              1,
+              340
+            ],
+            [
+              2,
+              900
+            ],
+            [
+              3,
+              1300
+            ],
+            [
+              4,
+              700
+            ]
+          ]
+        },
+        {
+          "id": "p",
+          "name": "Puts",
+          "kind": "amount",
+          "mirrored": true,
+          "points": [
+            [
+              0,
+              1100
+            ],
+            [
+              1,
+              1500
+            ],
+            [
+              2,
+              800
+            ],
+            [
+              3,
+              260
+            ],
+            [
+              4,
+              90
+            ]
+          ]
+        }
+      ]
+    },
+    "short": {
+      "axis": {
+        "values": "labels",
+        "title": "Age",
+        "labels": [
+          "0-19",
+          "20-39"
+        ]
+      },
+      "series": [
+        {
+          "id": "m",
+          "name": "Men",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              40
+            ],
+            [
+              1,
+              60
+            ]
+          ]
+        },
+        {
+          "id": "w",
+          "name": "Women",
+          "kind": "amount",
+          "mirrored": true,
+          "points": [
+            [
+              0,
+              38
+            ],
+            [
+              1,
+              null
+            ]
+          ]
+        }
+      ]
+    },
+    "below": {
+      "axis": {
+        "values": "labels",
+        "title": "Desk",
+        "labels": [
+          "Rates",
+          "Credit",
+          "FX"
+        ]
+      },
+      "series": [
+        {
+          "id": "b",
+          "name": "Bought",
+          "kind": "amount",
+          "stack": "In",
+          "points": [
+            [
+              0,
+              50
+            ],
+            [
+              1,
+              -20
+            ],
+            [
+              2,
+              30
+            ]
+          ]
+        },
+        {
+          "id": "t",
+          "name": "Taken over",
+          "kind": "amount",
+          "stack": "In",
+          "points": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              10
+            ],
+            [
+              2,
+              10
+            ]
+          ]
+        },
+        {
+          "id": "s",
+          "name": "Sold",
+          "kind": "amount",
+          "mirrored": true,
+          "points": [
+            [
+              0,
+              40
+            ],
+            [
+              1,
+              -5
+            ],
+            [
+              2,
+              -8
+            ]
+          ]
+        }
+      ]
+    },
+    "shares": {
+      "axis": {
+        "values": "labels",
+        "title": "Year",
+        "labels": [
+          "2025",
+          "2026"
+        ]
+      },
+      "series": [
+        {
+          "id": "a",
+          "name": "Calls, near",
+          "kind": "amount",
+          "stack": "Calls",
+          "share": true,
+          "points": [
+            [
+              0,
+              30
+            ],
+            [
+              1,
+              20
+            ]
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Calls, far",
+          "kind": "amount",
+          "stack": "Calls",
+          "share": true,
+          "points": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              60
+            ]
+          ]
+        },
+        {
+          "id": "c",
+          "name": "Puts, near",
+          "kind": "amount",
+          "stack": "Puts",
+          "share": true,
+          "mirrored": true,
+          "points": [
+            [
+              0,
+              50
+            ],
+            [
+              1,
+              20
+            ]
+          ]
+        },
+        {
+          "id": "d",
+          "name": "Puts, far",
+          "kind": "amount",
+          "stack": "Puts",
+          "share": true,
+          "mirrored": true,
+          "points": [
+            [
+              0,
+              50
+            ],
+            [
+              1,
+              60
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0955: a mirrored Amount's bars run the other way from zero, on one scale of lengths",
+      "definition": "chain",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.3",
+          "near": 1e-06,
+          "is": {
+            "x": 441.88,
+            "halfWidth": 25.02,
+            "baseY": 148.5,
+            "endY": 68.875,
+            "point": 3,
+            "rows": 1,
+            "from": 3,
+            "to": 3,
+            "role": "amount",
+            "forecast": false
+          }
+        },
+        {
+          "at": "panels.0.series.1.bars.1",
+          "near": 1e-06,
+          "is": {
+            "x": 241.72,
+            "halfWidth": 25.02,
+            "baseY": 148.5,
+            "endY": 240.375,
+            "point": 1,
+            "rows": 1,
+            "from": 1,
+            "to": 1,
+            "role": "amount",
+            "forecast": false
+          }
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            1300
+          ],
+          "near": 1e-06,
+          "sameAs": "panels.0.series.0.bars.3.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            -1500
+          ],
+          "near": 1e-06,
+          "sameAs": "panels.0.series.1.bars.1.endY"
+        },
+        {
+          "at": "panels.0.series.1.bars.1.baseY",
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "2000",
+            "1000",
+            "0",
+            "1000",
+            "2000"
+          ]
+        },
+        {
+          "at": "panels.0.left.min",
+          "is": -2000
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": 2000
+        },
+        {
+          "at": "panels.0.left.backToBack",
+          "is": true
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: on positions that run down the page they lie to the left of zero and to its right",
+      "definition": "chainDown",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.3",
+          "near": 1e-06,
+          "is": {
+            "x": 197.5,
+            "halfWidth": 12.25,
+            "baseY": 300,
+            "endY": 462.63,
+            "point": 3,
+            "rows": 1,
+            "from": 3,
+            "to": 3,
+            "role": "amount",
+            "forecast": false
+          }
+        },
+        {
+          "at": "panels.0.series.1.bars.1",
+          "near": 1e-06,
+          "is": {
+            "x": 99.5,
+            "halfWidth": 12.25,
+            "baseY": 300,
+            "endY": 112.35,
+            "point": 1,
+            "rows": 1,
+            "from": 1,
+            "to": 1,
+            "role": "amount",
+            "forecast": false
+          }
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "2000",
+            "1000",
+            "0",
+            "1000",
+            "2000"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: each side is as long as its own values need",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                110
+              ],
+              [
+                1,
+                150
+              ],
+              [
+                2,
+                80
+              ],
+              [
+                3,
+                26
+              ],
+              [
+                4,
+                9
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.min",
+          "is": -500
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": 1500
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: the first of one side faces the first of the other, and the second the second",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "c2",
+            "name": "Calls, a week ago",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                100
+              ],
+              [
+                1,
+                300
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.0.x",
+          "near": 1e-06,
+          "sameAs": "panels.0.series.2.bars.0.x"
+        },
+        {
+          "at": "panels.0.series.1.bars.0.x",
+          "above": {
+            "at": "panels.0.series.0.bars.0.x"
+          }
+        },
+        {
+          "at": "panels.0.series.0.bars.0.halfWidth",
+          "near": 1e-06,
+          "is": 16.68
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: a Stack runs one way, each part on the ones before it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Calls, near",
+            "kind": "amount",
+            "stack": "Calls",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p1",
+            "name": "Puts, near",
+            "kind": "amount",
+            "stack": "Puts",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          },
+          {
+            "id": "p2",
+            "name": "Puts, far",
+            "kind": "amount",
+            "stack": "Puts",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                100
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                400
+              ],
+              [
+                4,
+                500
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.2.bars.0.baseY",
+          "sameAs": "panels.0.series.1.bars.0.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            -1200
+          ],
+          "near": 1e-06,
+          "sameAs": "panels.0.series.2.bars.0.endY"
+        },
+        {
+          "at": "panels.0.totals",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: with one side hidden the other keeps its way and its scale of lengths",
+      "definition": "chain",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        },
+        "view": {
+          "hidden": [
+            "c"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series",
+          "map": "id",
+          "is": [
+            "p"
+          ]
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": 0
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "1500",
+            "1000",
+            "500",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: a mirrored zero is two pixels on its own side",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                1500
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.1.bars.0.endY",
+          "above": {
+            "at": "panels.0.zeroY"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: a value below zero is drawn on neither side, a Stack that holds one has no total, and the Notes count both",
+      "definition": "below",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "point",
+          "is": [
+            0,
+            2
+          ]
+        },
+        {
+          "at": "panels.0.series.2.bars",
+          "map": "point",
+          "is": [
+            0
+          ]
+        },
+        {
+          "at": "panels.0.series.1.bars.1.baseY",
+          "sameAs": "panels.0.zeroY"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Bought: 1 value below zero is not drawn; it would lie on the other side.",
+            "Sold: 2 values below zero are not drawn; they would lie on the other side.",
+            "In: 1 stack lacks a bar, so it has no total."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: shares are of each side's own Stack, from the whole on the one side to the whole on the other",
+      "definition": "shares",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.min",
+          "is": -1
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": 1
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "100%",
+            "50%",
+            "0%",
+            "50%",
+            "100%"
+          ]
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            -1
+          ],
+          "near": 1e-06,
+          "sameAs": "panels.0.series.3.bars.0.endY"
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            -0.5
+          ],
+          "near": 1e-06,
+          "sameAs": "panels.0.series.2.bars.0.endY"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Calls: drawn as shares of its total.",
+            "Puts: drawn as shares of its total."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: a mirrored bar's value stands past its end, on the far side of zero, and a mirrored Stack's total too",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ],
+            "pointLabels": {
+              "at": [
+                "highest"
+              ]
+            }
+          },
+          {
+            "id": "p1",
+            "name": "Puts, near",
+            "kind": "amount",
+            "stack": "Puts",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          },
+          {
+            "id": "p2",
+            "name": "Puts, far",
+            "kind": "amount",
+            "stack": "Puts",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                100
+              ],
+              [
+                1,
+                200
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                400
+              ],
+              [
+                4,
+                500
+              ]
+            ]
+          }
+        ],
+        "stackLabels": {
+          "at": [
+            "highest"
+          ]
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.labels",
+          "map": "text",
+          "is": [
+            "1700",
+            "1300"
+          ]
+        },
+        {
+          "at": "panels.0.labels.0.y",
+          "above": {
+            "at": "panels.0.series.2.bars.1.endY"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: a whole's label has its room past the whole on both sides",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Year",
+          "labels": [
+            "2025",
+            "2026"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Calls, near",
+            "kind": "amount",
+            "stack": "Calls",
+            "share": true,
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                20
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Calls, far",
+            "kind": "amount",
+            "stack": "Calls",
+            "share": true,
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                60
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Puts, near",
+            "kind": "amount",
+            "stack": "Puts",
+            "share": true,
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                50
+              ],
+              [
+                1,
+                20
+              ]
+            ]
+          },
+          {
+            "id": "d",
+            "name": "Puts, far",
+            "kind": "amount",
+            "stack": "Puts",
+            "share": true,
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                50
+              ],
+              [
+                1,
+                60
+              ]
+            ]
+          }
+        ],
+        "stackLabels": {
+          "at": [
+            "all"
+          ]
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.labels",
+          "map": "text",
+          "is": [
+            "40",
+            "80",
+            "100",
+            "80"
+          ]
+        },
+        {
+          "at": "panels.0.left.min",
+          "near": 1e-06,
+          "is": -1.172249
+        },
+        {
+          "at": "panels.0.left.max",
+          "near": 1e-06,
+          "is": 1.172249
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "100%",
+            "50%",
+            "0%",
+            "50%",
+            "100%"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: a chart narrowed to a stretch of the mirrored side writes its lengths",
+      "definition": "chain",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        },
+        "view": {
+          "yFrom": -1500,
+          "yTo": -500
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "1400",
+            "1200",
+            "1000",
+            "800",
+            "600"
+          ]
+        },
+        {
+          "at": "panels.0.series.0.bars",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: in bins, two counts of one table stand back to back over one another's bins",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "P&L",
+          "binWidth": 10
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "2025",
+            "kind": "amount",
+            "points": [
+              [
+                5,
+                2
+              ],
+              [
+                15,
+                6
+              ],
+              [
+                25,
+                3
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "2026",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                5,
+                4
+              ],
+              [
+                15,
+                3
+              ],
+              [
+                25,
+                0
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars.0.x",
+          "sameAs": "panels.0.series.1.bars.0.x"
+        },
+        {
+          "at": "panels.0.series.0.bars.0.halfWidth",
+          "near": 1e-06,
+          "is": 82.833333
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "4",
+            "2",
+            "0",
+            "2",
+            "4",
+            "6"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: bars narrower than a device pixel are the columns they paint together, on each side its own",
+      "definition": {
+        "axis": {
+          "values": "numbers",
+          "title": "Price"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "Bids",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                7
+              ],
+              [
+                2,
+                14
+              ],
+              [
+                3,
+                21
+              ],
+              [
+                4,
+                28
+              ],
+              [
+                5,
+                35
+              ],
+              [
+                6,
+                42
+              ],
+              [
+                7,
+                49
+              ],
+              [
+                8,
+                6
+              ],
+              [
+                9,
+                13
+              ],
+              [
+                10,
+                20
+              ],
+              [
+                11,
+                27
+              ],
+              [
+                12,
+                34
+              ],
+              [
+                13,
+                41
+              ],
+              [
+                14,
+                48
+              ],
+              [
+                15,
+                5
+              ],
+              [
+                16,
+                12
+              ],
+              [
+                17,
+                19
+              ],
+              [
+                18,
+                26
+              ],
+              [
+                19,
+                33
+              ],
+              [
+                20,
+                40
+              ],
+              [
+                21,
+                47
+              ],
+              [
+                22,
+                4
+              ],
+              [
+                23,
+                11
+              ],
+              [
+                24,
+                18
+              ],
+              [
+                25,
+                25
+              ],
+              [
+                26,
+                32
+              ],
+              [
+                27,
+                39
+              ],
+              [
+                28,
+                46
+              ],
+              [
+                29,
+                3
+              ],
+              [
+                30,
+                10
+              ],
+              [
+                31,
+                17
+              ],
+              [
+                32,
+                24
+              ],
+              [
+                33,
+                31
+              ],
+              [
+                34,
+                38
+              ],
+              [
+                35,
+                45
+              ],
+              [
+                36,
+                2
+              ],
+              [
+                37,
+                9
+              ],
+              [
+                38,
+                16
+              ],
+              [
+                39,
+                23
+              ],
+              [
+                40,
+                30
+              ],
+              [
+                41,
+                37
+              ],
+              [
+                42,
+                44
+              ],
+              [
+                43,
+                1
+              ],
+              [
+                44,
+                8
+              ],
+              [
+                45,
+                15
+              ],
+              [
+                46,
+                22
+              ],
+              [
+                47,
+                29
+              ],
+              [
+                48,
+                36
+              ],
+              [
+                49,
+                43
+              ],
+              [
+                50,
+                0
+              ],
+              [
+                51,
+                7
+              ],
+              [
+                52,
+                14
+              ],
+              [
+                53,
+                21
+              ],
+              [
+                54,
+                28
+              ],
+              [
+                55,
+                35
+              ],
+              [
+                56,
+                42
+              ],
+              [
+                57,
+                49
+              ],
+              [
+                58,
+                6
+              ],
+              [
+                59,
+                13
+              ],
+              [
+                60,
+                20
+              ],
+              [
+                61,
+                27
+              ],
+              [
+                62,
+                34
+              ],
+              [
+                63,
+                41
+              ],
+              [
+                64,
+                48
+              ],
+              [
+                65,
+                5
+              ],
+              [
+                66,
+                12
+              ],
+              [
+                67,
+                19
+              ],
+              [
+                68,
+                26
+              ],
+              [
+                69,
+                33
+              ],
+              [
+                70,
+                40
+              ],
+              [
+                71,
+                47
+              ],
+              [
+                72,
+                4
+              ],
+              [
+                73,
+                11
+              ],
+              [
+                74,
+                18
+              ],
+              [
+                75,
+                25
+              ],
+              [
+                76,
+                32
+              ],
+              [
+                77,
+                39
+              ],
+              [
+                78,
+                46
+              ],
+              [
+                79,
+                3
+              ],
+              [
+                80,
+                10
+              ],
+              [
+                81,
+                17
+              ],
+              [
+                82,
+                24
+              ],
+              [
+                83,
+                31
+              ],
+              [
+                84,
+                38
+              ],
+              [
+                85,
+                45
+              ],
+              [
+                86,
+                2
+              ],
+              [
+                87,
+                9
+              ],
+              [
+                88,
+                16
+              ],
+              [
+                89,
+                23
+              ],
+              [
+                90,
+                30
+              ],
+              [
+                91,
+                37
+              ],
+              [
+                92,
+                44
+              ],
+              [
+                93,
+                1
+              ],
+              [
+                94,
+                8
+              ],
+              [
+                95,
+                15
+              ],
+              [
+                96,
+                22
+              ],
+              [
+                97,
+                29
+              ],
+              [
+                98,
+                36
+              ],
+              [
+                99,
+                43
+              ],
+              [
+                100,
+                0
+              ],
+              [
+                101,
+                7
+              ],
+              [
+                102,
+                14
+              ],
+              [
+                103,
+                21
+              ],
+              [
+                104,
+                28
+              ],
+              [
+                105,
+                35
+              ],
+              [
+                106,
+                42
+              ],
+              [
+                107,
+                49
+              ],
+              [
+                108,
+                6
+              ],
+              [
+                109,
+                13
+              ],
+              [
+                110,
+                20
+              ],
+              [
+                111,
+                27
+              ],
+              [
+                112,
+                34
+              ],
+              [
+                113,
+                41
+              ],
+              [
+                114,
+                48
+              ],
+              [
+                115,
+                5
+              ],
+              [
+                116,
+                12
+              ],
+              [
+                117,
+                19
+              ],
+              [
+                118,
+                26
+              ],
+              [
+                119,
+                33
+              ],
+              [
+                120,
+                40
+              ],
+              [
+                121,
+                47
+              ],
+              [
+                122,
+                4
+              ],
+              [
+                123,
+                11
+              ],
+              [
+                124,
+                18
+              ],
+              [
+                125,
+                25
+              ],
+              [
+                126,
+                32
+              ],
+              [
+                127,
+                39
+              ],
+              [
+                128,
+                46
+              ],
+              [
+                129,
+                3
+              ],
+              [
+                130,
+                10
+              ],
+              [
+                131,
+                17
+              ],
+              [
+                132,
+                24
+              ],
+              [
+                133,
+                31
+              ],
+              [
+                134,
+                38
+              ],
+              [
+                135,
+                45
+              ],
+              [
+                136,
+                2
+              ],
+              [
+                137,
+                9
+              ],
+              [
+                138,
+                16
+              ],
+              [
+                139,
+                23
+              ],
+              [
+                140,
+                30
+              ],
+              [
+                141,
+                37
+              ],
+              [
+                142,
+                44
+              ],
+              [
+                143,
+                1
+              ],
+              [
+                144,
+                8
+              ],
+              [
+                145,
+                15
+              ],
+              [
+                146,
+                22
+              ],
+              [
+                147,
+                29
+              ],
+              [
+                148,
+                36
+              ],
+              [
+                149,
+                43
+              ],
+              [
+                150,
+                0
+              ],
+              [
+                151,
+                7
+              ],
+              [
+                152,
+                14
+              ],
+              [
+                153,
+                21
+              ],
+              [
+                154,
+                28
+              ],
+              [
+                155,
+                35
+              ],
+              [
+                156,
+                42
+              ],
+              [
+                157,
+                49
+              ],
+              [
+                158,
+                6
+              ],
+              [
+                159,
+                13
+              ],
+              [
+                160,
+                20
+              ],
+              [
+                161,
+                27
+              ],
+              [
+                162,
+                34
+              ],
+              [
+                163,
+                41
+              ],
+              [
+                164,
+                48
+              ],
+              [
+                165,
+                5
+              ],
+              [
+                166,
+                12
+              ],
+              [
+                167,
+                19
+              ],
+              [
+                168,
+                26
+              ],
+              [
+                169,
+                33
+              ],
+              [
+                170,
+                40
+              ],
+              [
+                171,
+                47
+              ],
+              [
+                172,
+                4
+              ],
+              [
+                173,
+                11
+              ],
+              [
+                174,
+                18
+              ],
+              [
+                175,
+                25
+              ],
+              [
+                176,
+                32
+              ],
+              [
+                177,
+                39
+              ],
+              [
+                178,
+                46
+              ],
+              [
+                179,
+                3
+              ],
+              [
+                180,
+                10
+              ],
+              [
+                181,
+                17
+              ],
+              [
+                182,
+                24
+              ],
+              [
+                183,
+                31
+              ],
+              [
+                184,
+                38
+              ],
+              [
+                185,
+                45
+              ],
+              [
+                186,
+                2
+              ],
+              [
+                187,
+                9
+              ],
+              [
+                188,
+                16
+              ],
+              [
+                189,
+                23
+              ],
+              [
+                190,
+                30
+              ],
+              [
+                191,
+                37
+              ],
+              [
+                192,
+                44
+              ],
+              [
+                193,
+                1
+              ],
+              [
+                194,
+                8
+              ],
+              [
+                195,
+                15
+              ],
+              [
+                196,
+                22
+              ],
+              [
+                197,
+                29
+              ],
+              [
+                198,
+                36
+              ],
+              [
+                199,
+                43
+              ],
+              [
+                200,
+                0
+              ],
+              [
+                201,
+                7
+              ],
+              [
+                202,
+                14
+              ],
+              [
+                203,
+                21
+              ],
+              [
+                204,
+                28
+              ],
+              [
+                205,
+                35
+              ],
+              [
+                206,
+                42
+              ],
+              [
+                207,
+                49
+              ],
+              [
+                208,
+                6
+              ],
+              [
+                209,
+                13
+              ],
+              [
+                210,
+                20
+              ],
+              [
+                211,
+                27
+              ],
+              [
+                212,
+                34
+              ],
+              [
+                213,
+                41
+              ],
+              [
+                214,
+                48
+              ],
+              [
+                215,
+                5
+              ],
+              [
+                216,
+                12
+              ],
+              [
+                217,
+                19
+              ],
+              [
+                218,
+                26
+              ],
+              [
+                219,
+                33
+              ],
+              [
+                220,
+                40
+              ],
+              [
+                221,
+                47
+              ],
+              [
+                222,
+                4
+              ],
+              [
+                223,
+                11
+              ],
+              [
+                224,
+                18
+              ],
+              [
+                225,
+                25
+              ],
+              [
+                226,
+                32
+              ],
+              [
+                227,
+                39
+              ],
+              [
+                228,
+                46
+              ],
+              [
+                229,
+                3
+              ],
+              [
+                230,
+                10
+              ],
+              [
+                231,
+                17
+              ],
+              [
+                232,
+                24
+              ],
+              [
+                233,
+                31
+              ],
+              [
+                234,
+                38
+              ],
+              [
+                235,
+                45
+              ],
+              [
+                236,
+                2
+              ],
+              [
+                237,
+                9
+              ],
+              [
+                238,
+                16
+              ],
+              [
+                239,
+                23
+              ],
+              [
+                240,
+                30
+              ],
+              [
+                241,
+                37
+              ],
+              [
+                242,
+                44
+              ],
+              [
+                243,
+                1
+              ],
+              [
+                244,
+                8
+              ],
+              [
+                245,
+                15
+              ],
+              [
+                246,
+                22
+              ],
+              [
+                247,
+                29
+              ],
+              [
+                248,
+                36
+              ],
+              [
+                249,
+                43
+              ],
+              [
+                250,
+                0
+              ],
+              [
+                251,
+                7
+              ],
+              [
+                252,
+                14
+              ],
+              [
+                253,
+                21
+              ],
+              [
+                254,
+                28
+              ],
+              [
+                255,
+                35
+              ],
+              [
+                256,
+                42
+              ],
+              [
+                257,
+                49
+              ],
+              [
+                258,
+                6
+              ],
+              [
+                259,
+                13
+              ],
+              [
+                260,
+                20
+              ],
+              [
+                261,
+                27
+              ],
+              [
+                262,
+                34
+              ],
+              [
+                263,
+                41
+              ],
+              [
+                264,
+                48
+              ],
+              [
+                265,
+                5
+              ],
+              [
+                266,
+                12
+              ],
+              [
+                267,
+                19
+              ],
+              [
+                268,
+                26
+              ],
+              [
+                269,
+                33
+              ],
+              [
+                270,
+                40
+              ],
+              [
+                271,
+                47
+              ],
+              [
+                272,
+                4
+              ],
+              [
+                273,
+                11
+              ],
+              [
+                274,
+                18
+              ],
+              [
+                275,
+                25
+              ],
+              [
+                276,
+                32
+              ],
+              [
+                277,
+                39
+              ],
+              [
+                278,
+                46
+              ],
+              [
+                279,
+                3
+              ],
+              [
+                280,
+                10
+              ],
+              [
+                281,
+                17
+              ],
+              [
+                282,
+                24
+              ],
+              [
+                283,
+                31
+              ],
+              [
+                284,
+                38
+              ],
+              [
+                285,
+                45
+              ],
+              [
+                286,
+                2
+              ],
+              [
+                287,
+                9
+              ],
+              [
+                288,
+                16
+              ],
+              [
+                289,
+                23
+              ],
+              [
+                290,
+                30
+              ],
+              [
+                291,
+                37
+              ],
+              [
+                292,
+                44
+              ],
+              [
+                293,
+                1
+              ],
+              [
+                294,
+                8
+              ],
+              [
+                295,
+                15
+              ],
+              [
+                296,
+                22
+              ],
+              [
+                297,
+                29
+              ],
+              [
+                298,
+                36
+              ],
+              [
+                299,
+                43
+              ],
+              [
+                300,
+                0
+              ],
+              [
+                301,
+                7
+              ],
+              [
+                302,
+                14
+              ],
+              [
+                303,
+                21
+              ],
+              [
+                304,
+                28
+              ],
+              [
+                305,
+                35
+              ],
+              [
+                306,
+                42
+              ],
+              [
+                307,
+                49
+              ],
+              [
+                308,
+                6
+              ],
+              [
+                309,
+                13
+              ],
+              [
+                310,
+                20
+              ],
+              [
+                311,
+                27
+              ],
+              [
+                312,
+                34
+              ],
+              [
+                313,
+                41
+              ],
+              [
+                314,
+                48
+              ],
+              [
+                315,
+                5
+              ],
+              [
+                316,
+                12
+              ],
+              [
+                317,
+                19
+              ],
+              [
+                318,
+                26
+              ],
+              [
+                319,
+                33
+              ],
+              [
+                320,
+                40
+              ],
+              [
+                321,
+                47
+              ],
+              [
+                322,
+                4
+              ],
+              [
+                323,
+                11
+              ],
+              [
+                324,
+                18
+              ],
+              [
+                325,
+                25
+              ],
+              [
+                326,
+                32
+              ],
+              [
+                327,
+                39
+              ],
+              [
+                328,
+                46
+              ],
+              [
+                329,
+                3
+              ],
+              [
+                330,
+                10
+              ],
+              [
+                331,
+                17
+              ],
+              [
+                332,
+                24
+              ],
+              [
+                333,
+                31
+              ],
+              [
+                334,
+                38
+              ],
+              [
+                335,
+                45
+              ],
+              [
+                336,
+                2
+              ],
+              [
+                337,
+                9
+              ],
+              [
+                338,
+                16
+              ],
+              [
+                339,
+                23
+              ],
+              [
+                340,
+                30
+              ],
+              [
+                341,
+                37
+              ],
+              [
+                342,
+                44
+              ],
+              [
+                343,
+                1
+              ],
+              [
+                344,
+                8
+              ],
+              [
+                345,
+                15
+              ],
+              [
+                346,
+                22
+              ],
+              [
+                347,
+                29
+              ],
+              [
+                348,
+                36
+              ],
+              [
+                349,
+                43
+              ],
+              [
+                350,
+                0
+              ],
+              [
+                351,
+                7
+              ],
+              [
+                352,
+                14
+              ],
+              [
+                353,
+                21
+              ],
+              [
+                354,
+                28
+              ],
+              [
+                355,
+                35
+              ],
+              [
+                356,
+                42
+              ],
+              [
+                357,
+                49
+              ],
+              [
+                358,
+                6
+              ],
+              [
+                359,
+                13
+              ],
+              [
+                360,
+                20
+              ],
+              [
+                361,
+                27
+              ],
+              [
+                362,
+                34
+              ],
+              [
+                363,
+                41
+              ],
+              [
+                364,
+                48
+              ],
+              [
+                365,
+                5
+              ],
+              [
+                366,
+                12
+              ],
+              [
+                367,
+                19
+              ],
+              [
+                368,
+                26
+              ],
+              [
+                369,
+                33
+              ],
+              [
+                370,
+                40
+              ],
+              [
+                371,
+                47
+              ],
+              [
+                372,
+                4
+              ],
+              [
+                373,
+                11
+              ],
+              [
+                374,
+                18
+              ],
+              [
+                375,
+                25
+              ],
+              [
+                376,
+                32
+              ],
+              [
+                377,
+                39
+              ],
+              [
+                378,
+                46
+              ],
+              [
+                379,
+                3
+              ],
+              [
+                380,
+                10
+              ],
+              [
+                381,
+                17
+              ],
+              [
+                382,
+                24
+              ],
+              [
+                383,
+                31
+              ],
+              [
+                384,
+                38
+              ],
+              [
+                385,
+                45
+              ],
+              [
+                386,
+                2
+              ],
+              [
+                387,
+                9
+              ],
+              [
+                388,
+                16
+              ],
+              [
+                389,
+                23
+              ],
+              [
+                390,
+                30
+              ],
+              [
+                391,
+                37
+              ],
+              [
+                392,
+                44
+              ],
+              [
+                393,
+                1
+              ],
+              [
+                394,
+                8
+              ],
+              [
+                395,
+                15
+              ],
+              [
+                396,
+                22
+              ],
+              [
+                397,
+                29
+              ],
+              [
+                398,
+                36
+              ],
+              [
+                399,
+                43
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Asks",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                22
+              ],
+              [
+                3,
+                33
+              ],
+              [
+                4,
+                4
+              ],
+              [
+                5,
+                15
+              ],
+              [
+                6,
+                26
+              ],
+              [
+                7,
+                37
+              ],
+              [
+                8,
+                8
+              ],
+              [
+                9,
+                19
+              ],
+              [
+                10,
+                30
+              ],
+              [
+                11,
+                1
+              ],
+              [
+                12,
+                12
+              ],
+              [
+                13,
+                23
+              ],
+              [
+                14,
+                34
+              ],
+              [
+                15,
+                5
+              ],
+              [
+                16,
+                16
+              ],
+              [
+                17,
+                27
+              ],
+              [
+                18,
+                38
+              ],
+              [
+                19,
+                9
+              ],
+              [
+                20,
+                20
+              ],
+              [
+                21,
+                31
+              ],
+              [
+                22,
+                2
+              ],
+              [
+                23,
+                13
+              ],
+              [
+                24,
+                24
+              ],
+              [
+                25,
+                35
+              ],
+              [
+                26,
+                6
+              ],
+              [
+                27,
+                17
+              ],
+              [
+                28,
+                28
+              ],
+              [
+                29,
+                39
+              ],
+              [
+                30,
+                10
+              ],
+              [
+                31,
+                21
+              ],
+              [
+                32,
+                32
+              ],
+              [
+                33,
+                3
+              ],
+              [
+                34,
+                14
+              ],
+              [
+                35,
+                25
+              ],
+              [
+                36,
+                36
+              ],
+              [
+                37,
+                7
+              ],
+              [
+                38,
+                18
+              ],
+              [
+                39,
+                29
+              ],
+              [
+                40,
+                0
+              ],
+              [
+                41,
+                11
+              ],
+              [
+                42,
+                22
+              ],
+              [
+                43,
+                33
+              ],
+              [
+                44,
+                4
+              ],
+              [
+                45,
+                15
+              ],
+              [
+                46,
+                26
+              ],
+              [
+                47,
+                37
+              ],
+              [
+                48,
+                8
+              ],
+              [
+                49,
+                19
+              ],
+              [
+                50,
+                30
+              ],
+              [
+                51,
+                1
+              ],
+              [
+                52,
+                12
+              ],
+              [
+                53,
+                23
+              ],
+              [
+                54,
+                34
+              ],
+              [
+                55,
+                5
+              ],
+              [
+                56,
+                16
+              ],
+              [
+                57,
+                27
+              ],
+              [
+                58,
+                38
+              ],
+              [
+                59,
+                9
+              ],
+              [
+                60,
+                20
+              ],
+              [
+                61,
+                31
+              ],
+              [
+                62,
+                2
+              ],
+              [
+                63,
+                13
+              ],
+              [
+                64,
+                24
+              ],
+              [
+                65,
+                35
+              ],
+              [
+                66,
+                6
+              ],
+              [
+                67,
+                17
+              ],
+              [
+                68,
+                28
+              ],
+              [
+                69,
+                39
+              ],
+              [
+                70,
+                10
+              ],
+              [
+                71,
+                21
+              ],
+              [
+                72,
+                32
+              ],
+              [
+                73,
+                3
+              ],
+              [
+                74,
+                14
+              ],
+              [
+                75,
+                25
+              ],
+              [
+                76,
+                36
+              ],
+              [
+                77,
+                7
+              ],
+              [
+                78,
+                18
+              ],
+              [
+                79,
+                29
+              ],
+              [
+                80,
+                0
+              ],
+              [
+                81,
+                11
+              ],
+              [
+                82,
+                22
+              ],
+              [
+                83,
+                33
+              ],
+              [
+                84,
+                4
+              ],
+              [
+                85,
+                15
+              ],
+              [
+                86,
+                26
+              ],
+              [
+                87,
+                37
+              ],
+              [
+                88,
+                8
+              ],
+              [
+                89,
+                19
+              ],
+              [
+                90,
+                30
+              ],
+              [
+                91,
+                1
+              ],
+              [
+                92,
+                12
+              ],
+              [
+                93,
+                23
+              ],
+              [
+                94,
+                34
+              ],
+              [
+                95,
+                5
+              ],
+              [
+                96,
+                16
+              ],
+              [
+                97,
+                27
+              ],
+              [
+                98,
+                38
+              ],
+              [
+                99,
+                9
+              ],
+              [
+                100,
+                20
+              ],
+              [
+                101,
+                31
+              ],
+              [
+                102,
+                2
+              ],
+              [
+                103,
+                13
+              ],
+              [
+                104,
+                24
+              ],
+              [
+                105,
+                35
+              ],
+              [
+                106,
+                6
+              ],
+              [
+                107,
+                17
+              ],
+              [
+                108,
+                28
+              ],
+              [
+                109,
+                39
+              ],
+              [
+                110,
+                10
+              ],
+              [
+                111,
+                21
+              ],
+              [
+                112,
+                32
+              ],
+              [
+                113,
+                3
+              ],
+              [
+                114,
+                14
+              ],
+              [
+                115,
+                25
+              ],
+              [
+                116,
+                36
+              ],
+              [
+                117,
+                7
+              ],
+              [
+                118,
+                18
+              ],
+              [
+                119,
+                29
+              ],
+              [
+                120,
+                0
+              ],
+              [
+                121,
+                11
+              ],
+              [
+                122,
+                22
+              ],
+              [
+                123,
+                33
+              ],
+              [
+                124,
+                4
+              ],
+              [
+                125,
+                15
+              ],
+              [
+                126,
+                26
+              ],
+              [
+                127,
+                37
+              ],
+              [
+                128,
+                8
+              ],
+              [
+                129,
+                19
+              ],
+              [
+                130,
+                30
+              ],
+              [
+                131,
+                1
+              ],
+              [
+                132,
+                12
+              ],
+              [
+                133,
+                23
+              ],
+              [
+                134,
+                34
+              ],
+              [
+                135,
+                5
+              ],
+              [
+                136,
+                16
+              ],
+              [
+                137,
+                27
+              ],
+              [
+                138,
+                38
+              ],
+              [
+                139,
+                9
+              ],
+              [
+                140,
+                20
+              ],
+              [
+                141,
+                31
+              ],
+              [
+                142,
+                2
+              ],
+              [
+                143,
+                13
+              ],
+              [
+                144,
+                24
+              ],
+              [
+                145,
+                35
+              ],
+              [
+                146,
+                6
+              ],
+              [
+                147,
+                17
+              ],
+              [
+                148,
+                28
+              ],
+              [
+                149,
+                39
+              ],
+              [
+                150,
+                10
+              ],
+              [
+                151,
+                21
+              ],
+              [
+                152,
+                32
+              ],
+              [
+                153,
+                3
+              ],
+              [
+                154,
+                14
+              ],
+              [
+                155,
+                25
+              ],
+              [
+                156,
+                36
+              ],
+              [
+                157,
+                7
+              ],
+              [
+                158,
+                18
+              ],
+              [
+                159,
+                29
+              ],
+              [
+                160,
+                0
+              ],
+              [
+                161,
+                11
+              ],
+              [
+                162,
+                22
+              ],
+              [
+                163,
+                33
+              ],
+              [
+                164,
+                4
+              ],
+              [
+                165,
+                15
+              ],
+              [
+                166,
+                26
+              ],
+              [
+                167,
+                37
+              ],
+              [
+                168,
+                8
+              ],
+              [
+                169,
+                19
+              ],
+              [
+                170,
+                30
+              ],
+              [
+                171,
+                1
+              ],
+              [
+                172,
+                12
+              ],
+              [
+                173,
+                23
+              ],
+              [
+                174,
+                34
+              ],
+              [
+                175,
+                5
+              ],
+              [
+                176,
+                16
+              ],
+              [
+                177,
+                27
+              ],
+              [
+                178,
+                38
+              ],
+              [
+                179,
+                9
+              ],
+              [
+                180,
+                20
+              ],
+              [
+                181,
+                31
+              ],
+              [
+                182,
+                2
+              ],
+              [
+                183,
+                13
+              ],
+              [
+                184,
+                24
+              ],
+              [
+                185,
+                35
+              ],
+              [
+                186,
+                6
+              ],
+              [
+                187,
+                17
+              ],
+              [
+                188,
+                28
+              ],
+              [
+                189,
+                39
+              ],
+              [
+                190,
+                10
+              ],
+              [
+                191,
+                21
+              ],
+              [
+                192,
+                32
+              ],
+              [
+                193,
+                3
+              ],
+              [
+                194,
+                14
+              ],
+              [
+                195,
+                25
+              ],
+              [
+                196,
+                36
+              ],
+              [
+                197,
+                7
+              ],
+              [
+                198,
+                18
+              ],
+              [
+                199,
+                29
+              ],
+              [
+                200,
+                0
+              ],
+              [
+                201,
+                11
+              ],
+              [
+                202,
+                22
+              ],
+              [
+                203,
+                33
+              ],
+              [
+                204,
+                4
+              ],
+              [
+                205,
+                15
+              ],
+              [
+                206,
+                26
+              ],
+              [
+                207,
+                37
+              ],
+              [
+                208,
+                8
+              ],
+              [
+                209,
+                19
+              ],
+              [
+                210,
+                30
+              ],
+              [
+                211,
+                1
+              ],
+              [
+                212,
+                12
+              ],
+              [
+                213,
+                23
+              ],
+              [
+                214,
+                34
+              ],
+              [
+                215,
+                5
+              ],
+              [
+                216,
+                16
+              ],
+              [
+                217,
+                27
+              ],
+              [
+                218,
+                38
+              ],
+              [
+                219,
+                9
+              ],
+              [
+                220,
+                20
+              ],
+              [
+                221,
+                31
+              ],
+              [
+                222,
+                2
+              ],
+              [
+                223,
+                13
+              ],
+              [
+                224,
+                24
+              ],
+              [
+                225,
+                35
+              ],
+              [
+                226,
+                6
+              ],
+              [
+                227,
+                17
+              ],
+              [
+                228,
+                28
+              ],
+              [
+                229,
+                39
+              ],
+              [
+                230,
+                10
+              ],
+              [
+                231,
+                21
+              ],
+              [
+                232,
+                32
+              ],
+              [
+                233,
+                3
+              ],
+              [
+                234,
+                14
+              ],
+              [
+                235,
+                25
+              ],
+              [
+                236,
+                36
+              ],
+              [
+                237,
+                7
+              ],
+              [
+                238,
+                18
+              ],
+              [
+                239,
+                29
+              ],
+              [
+                240,
+                0
+              ],
+              [
+                241,
+                11
+              ],
+              [
+                242,
+                22
+              ],
+              [
+                243,
+                33
+              ],
+              [
+                244,
+                4
+              ],
+              [
+                245,
+                15
+              ],
+              [
+                246,
+                26
+              ],
+              [
+                247,
+                37
+              ],
+              [
+                248,
+                8
+              ],
+              [
+                249,
+                19
+              ],
+              [
+                250,
+                30
+              ],
+              [
+                251,
+                1
+              ],
+              [
+                252,
+                12
+              ],
+              [
+                253,
+                23
+              ],
+              [
+                254,
+                34
+              ],
+              [
+                255,
+                5
+              ],
+              [
+                256,
+                16
+              ],
+              [
+                257,
+                27
+              ],
+              [
+                258,
+                38
+              ],
+              [
+                259,
+                9
+              ],
+              [
+                260,
+                20
+              ],
+              [
+                261,
+                31
+              ],
+              [
+                262,
+                2
+              ],
+              [
+                263,
+                13
+              ],
+              [
+                264,
+                24
+              ],
+              [
+                265,
+                35
+              ],
+              [
+                266,
+                6
+              ],
+              [
+                267,
+                17
+              ],
+              [
+                268,
+                28
+              ],
+              [
+                269,
+                39
+              ],
+              [
+                270,
+                10
+              ],
+              [
+                271,
+                21
+              ],
+              [
+                272,
+                32
+              ],
+              [
+                273,
+                3
+              ],
+              [
+                274,
+                14
+              ],
+              [
+                275,
+                25
+              ],
+              [
+                276,
+                36
+              ],
+              [
+                277,
+                7
+              ],
+              [
+                278,
+                18
+              ],
+              [
+                279,
+                29
+              ],
+              [
+                280,
+                0
+              ],
+              [
+                281,
+                11
+              ],
+              [
+                282,
+                22
+              ],
+              [
+                283,
+                33
+              ],
+              [
+                284,
+                4
+              ],
+              [
+                285,
+                15
+              ],
+              [
+                286,
+                26
+              ],
+              [
+                287,
+                37
+              ],
+              [
+                288,
+                8
+              ],
+              [
+                289,
+                19
+              ],
+              [
+                290,
+                30
+              ],
+              [
+                291,
+                1
+              ],
+              [
+                292,
+                12
+              ],
+              [
+                293,
+                23
+              ],
+              [
+                294,
+                34
+              ],
+              [
+                295,
+                5
+              ],
+              [
+                296,
+                16
+              ],
+              [
+                297,
+                27
+              ],
+              [
+                298,
+                38
+              ],
+              [
+                299,
+                9
+              ],
+              [
+                300,
+                20
+              ],
+              [
+                301,
+                31
+              ],
+              [
+                302,
+                2
+              ],
+              [
+                303,
+                13
+              ],
+              [
+                304,
+                24
+              ],
+              [
+                305,
+                35
+              ],
+              [
+                306,
+                6
+              ],
+              [
+                307,
+                17
+              ],
+              [
+                308,
+                28
+              ],
+              [
+                309,
+                39
+              ],
+              [
+                310,
+                10
+              ],
+              [
+                311,
+                21
+              ],
+              [
+                312,
+                32
+              ],
+              [
+                313,
+                3
+              ],
+              [
+                314,
+                14
+              ],
+              [
+                315,
+                25
+              ],
+              [
+                316,
+                36
+              ],
+              [
+                317,
+                7
+              ],
+              [
+                318,
+                18
+              ],
+              [
+                319,
+                29
+              ],
+              [
+                320,
+                0
+              ],
+              [
+                321,
+                11
+              ],
+              [
+                322,
+                22
+              ],
+              [
+                323,
+                33
+              ],
+              [
+                324,
+                4
+              ],
+              [
+                325,
+                15
+              ],
+              [
+                326,
+                26
+              ],
+              [
+                327,
+                37
+              ],
+              [
+                328,
+                8
+              ],
+              [
+                329,
+                19
+              ],
+              [
+                330,
+                30
+              ],
+              [
+                331,
+                1
+              ],
+              [
+                332,
+                12
+              ],
+              [
+                333,
+                23
+              ],
+              [
+                334,
+                34
+              ],
+              [
+                335,
+                5
+              ],
+              [
+                336,
+                16
+              ],
+              [
+                337,
+                27
+              ],
+              [
+                338,
+                38
+              ],
+              [
+                339,
+                9
+              ],
+              [
+                340,
+                20
+              ],
+              [
+                341,
+                31
+              ],
+              [
+                342,
+                2
+              ],
+              [
+                343,
+                13
+              ],
+              [
+                344,
+                24
+              ],
+              [
+                345,
+                35
+              ],
+              [
+                346,
+                6
+              ],
+              [
+                347,
+                17
+              ],
+              [
+                348,
+                28
+              ],
+              [
+                349,
+                39
+              ],
+              [
+                350,
+                10
+              ],
+              [
+                351,
+                21
+              ],
+              [
+                352,
+                32
+              ],
+              [
+                353,
+                3
+              ],
+              [
+                354,
+                14
+              ],
+              [
+                355,
+                25
+              ],
+              [
+                356,
+                36
+              ],
+              [
+                357,
+                7
+              ],
+              [
+                358,
+                18
+              ],
+              [
+                359,
+                29
+              ],
+              [
+                360,
+                0
+              ],
+              [
+                361,
+                11
+              ],
+              [
+                362,
+                22
+              ],
+              [
+                363,
+                33
+              ],
+              [
+                364,
+                4
+              ],
+              [
+                365,
+                15
+              ],
+              [
+                366,
+                26
+              ],
+              [
+                367,
+                37
+              ],
+              [
+                368,
+                8
+              ],
+              [
+                369,
+                19
+              ],
+              [
+                370,
+                30
+              ],
+              [
+                371,
+                1
+              ],
+              [
+                372,
+                12
+              ],
+              [
+                373,
+                23
+              ],
+              [
+                374,
+                34
+              ],
+              [
+                375,
+                5
+              ],
+              [
+                376,
+                16
+              ],
+              [
+                377,
+                27
+              ],
+              [
+                378,
+                38
+              ],
+              [
+                379,
+                9
+              ],
+              [
+                380,
+                20
+              ],
+              [
+                381,
+                31
+              ],
+              [
+                382,
+                2
+              ],
+              [
+                383,
+                13
+              ],
+              [
+                384,
+                24
+              ],
+              [
+                385,
+                35
+              ],
+              [
+                386,
+                6
+              ],
+              [
+                387,
+                17
+              ],
+              [
+                388,
+                28
+              ],
+              [
+                389,
+                39
+              ],
+              [
+                390,
+                10
+              ],
+              [
+                391,
+                21
+              ],
+              [
+                392,
+                32
+              ],
+              [
+                393,
+                3
+              ],
+              [
+                394,
+                14
+              ],
+              [
+                395,
+                25
+              ],
+              [
+                396,
+                36
+              ],
+              [
+                397,
+                7
+              ],
+              [
+                398,
+                18
+              ],
+              [
+                399,
+                29
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 200,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.series.0.bars",
+          "map": "rows",
+          "sum": true,
+          "is": 400
+        },
+        {
+          "at": "panels.0.series.1.bars",
+          "map": "rows",
+          "sum": true,
+          "is": 400
+        },
+        {
+          "at": "panels.0.series.1.thinned.0",
+          "is": {
+            "from": 0,
+            "to": 3,
+            "min": 0,
+            "max": 33,
+            "count": 4
+          }
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: the tooltip says a mirrored value as it is, at the end of its bar, and nothing worked out between the sides",
+      "definition": "chain",
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        },
+        "view": {},
+        "at": {
+          "position": 1,
+          "panel": 0,
+          "pointerY": 200
+        }
+      },
+      "expect": [
+        {
+          "at": "lines",
+          "map": "name",
+          "is": [
+            "Calls",
+            "Puts"
+          ]
+        },
+        {
+          "at": "lines",
+          "map": "value",
+          "is": [
+            "340",
+            "1500"
+          ]
+        },
+        {
+          "at": "lines",
+          "map": "note",
+          "is": [
+            null,
+            null
+          ]
+        },
+        {
+          "at": "lines",
+          "map": "y",
+          "near": 1e-06,
+          "is": [
+            127.675,
+            240.375
+          ]
+        },
+        {
+          "at": "totals",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: the tooltip has a value that is not drawn, and says so",
+      "definition": "below",
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        },
+        "view": {},
+        "at": {
+          "position": 1,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "lines",
+          "map": "name",
+          "is": [
+            "Taken over",
+            "Bought",
+            "Sold"
+          ]
+        },
+        {
+          "at": "lines",
+          "map": "value",
+          "is": [
+            "10",
+            "-20",
+            "-5"
+          ]
+        },
+        {
+          "at": "lines",
+          "map": "note",
+          "is": [
+            null,
+            "below zero, not drawn",
+            "below zero, not drawn"
+          ]
+        },
+        {
+          "at": "totals.0.note",
+          "is": "no bar for Bought"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955, ADR-0275: the summary says the lengths of both sides and which series is mirrored",
+      "definition": "chain",
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        },
+        "view": {},
+        "title": "Open interest"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Open interest. Strike, 90 to 110. Left axis, 0 to 2000 and the other way 0 to 2000. Calls: maximum 1300 at 105. Puts (mirrored): maximum 1500 at 95."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955, ADR-0275: the summary of a stretch of one side alone says that stretch",
+      "definition": "chain",
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        },
+        "view": {
+          "yFrom": -1500,
+          "yTo": -500
+        },
+        "title": "Open interest"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Open interest. Strike, 90 to 110. Left axis, 500 to 1500. Calls: maximum 1300 at 105. Puts (mirrored): maximum 1500 at 95."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955, ADR-0275: the summary says the shares of each side",
+      "definition": "shares",
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Year, 2025 to 2026. Left axis, 0% to 100% and the other way 0% to 100%. Calls, near (share of Calls): maximum 75% at 2025, minimum 25% at 2026. Calls, far (share of Calls): maximum 75% at 2026, minimum 25% at 2025. Puts, near (share of Puts, mirrored): maximum 50% at 2025, minimum 25% at 2026. Puts, far (share of Puts, mirrored): maximum 75% at 2026, minimum 50% at 2025. Calls total: maximum 80 at 2026. Puts total: maximum 100 at 2025."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955, ADR-0761: the figures an AI is told say which series is mirrored, and every value as it is",
+      "definition": "chain",
+      "figures": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Calls: 5 values, first 120 at 90, last 700 at 110, least 120 at 90, greatest 1300 at 105.",
+            "Puts (mirrored): 5 values, first 1100 at 90, last 90 at 110, least 90 at 110, greatest 1500 at 95."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: the files have every value as it is, a missing one an empty field",
+      "definition": "short",
+      "csv": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        },
+        "view": {},
+        "form": "wide"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Age,Men,Women\r\n0-19,40,38\r\n20-39,60,\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0955: a series that is no Amount is not mirrored",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Implied volatility",
+            "kind": "level",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Implied volatility' is mirrored, but is not an Amount: only bars run the other way from zero."
+    },
+    {
+      "name": "ADR-0955: another kind of series does not stand in the panel",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          },
+          {
+            "id": "v",
+            "name": "Implied volatility",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Implied volatility' is not an Amount, and stands with 'Puts', which is mirrored: only bars stand back to back. Put it in a panel of its own."
+    },
+    {
+      "name": "ADR-0955: the two sides have one axis",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "axis": "right",
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Calls' is on the left axis and 'Puts' on the right, and their bars stand back to back: both sides have one scale."
+    },
+    {
+      "name": "ADR-0955: a Stack does not run both ways",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "stack": "All",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "stack": "All",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The stack 'All' has 'Puts', which is mirrored, and 'Calls', which is not: a stack runs one way."
+    },
+    {
+      "name": "ADR-0955: a bar on either side has no target",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Calls' is read against a target, Limit, and stands back to back: a target is drawn on bars that all run one way."
+    },
+    {
+      "name": "ADR-0955: a Reference Line on the values would not say its side",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 1000
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Limit' stands at a value, on bars that stand back to back, as 'Puts' is mirrored: it does not say on which side."
+    },
+    {
+      "name": "ADR-0955: no side leaves a stretch out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A break is asked for on the left axis, whose bars stand back to back to be compared by their length: neither side leaves anything out."
+    },
+    {
+      "name": "ADR-0955: a circle has no other side",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "stack": "All",
+            "share": true,
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "stack": "All",
+            "share": true,
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          }
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": "'Calls' is mirrored, and a pie has no other side."
+    },
+    {
+      "name": "ADR-0955: a colour has no other side",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          }
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": "'Puts' is mirrored, and a colour has no other side."
+    },
+    {
+      "name": "ADR-0955: a line at a position stands across both sides, and another panel has its own series and lines",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Strike",
+          "labels": [
+            "90",
+            "95",
+            "100",
+            "105",
+            "110"
+          ]
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Calls",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                120
+              ],
+              [
+                1,
+                340
+              ],
+              [
+                2,
+                900
+              ],
+              [
+                3,
+                1300
+              ],
+              [
+                4,
+                700
+              ]
+            ]
+          },
+          {
+            "id": "p",
+            "name": "Puts",
+            "kind": "amount",
+            "mirrored": true,
+            "points": [
+              [
+                0,
+                1100
+              ],
+              [
+                1,
+                1500
+              ],
+              [
+                2,
+                800
+              ],
+              [
+                3,
+                260
+              ],
+              [
+                4,
+                90
+              ]
+            ]
+          },
+          {
+            "id": "v",
+            "name": "Implied volatility",
+            "kind": "level",
+            "panel": "Volatility",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Spot",
+            "at": 2,
+            "axis": "positions"
+          },
+          {
+            "name": "Average",
+            "at": 1.5,
+            "panel": "Volatility"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.referenceLines",
+          "map": "says",
+          "is": [
+            "Spot: 100"
+          ]
+        },
+        {
+          "at": "panels.1.referenceLines",
+          "map": "says",
+          "is": [
+            "Average: 1.5",
+            "Spot: 100"
+          ]
+        },
+        {
+          "at": "panels.1.left.backToBack",
+          "is": false
+        }
+      ]
+    }
+  ]
+}

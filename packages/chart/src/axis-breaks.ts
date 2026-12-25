@@ -83,6 +83,9 @@ export function breaksRefusal(breaks: readonly AxisBreak[], series: readonly Cha
         if (series.some(s => s.panel === panel && s.axis !== axis)) {
             return `A break is asked for on ${where}, and series read on the other axis beside it: the break runs across the plot, and they leave nothing out.`;
         }
+        if (own.some(s => s.mirrored)) {
+            return `A break is asked for on ${where}, whose bars stand back to back to be compared by their length: neither side leaves anything out.`;
+        }
         if (own.some(s => s.share)) {
             return `A break is asked for on ${where}, which is one of shares: a whole with a piece left out is not one.`;
         }

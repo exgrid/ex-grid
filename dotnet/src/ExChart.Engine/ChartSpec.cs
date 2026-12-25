@@ -203,7 +203,7 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "held", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "outline", "dots", "from", "to", "ends", "target", "columns", "levels"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "outline", "dots", "from", "to", "ends", "target", "columns", "levels", "mirrored"];
 
     // What is said of a chart of Profiles, of its axis and of its series, which stand on scales of their own and at no positions (ADR-0949).
     internal static readonly string[] ProfileRootKeys = ["version", "title", "axis", "series", "matrix", "notes"];
@@ -281,7 +281,7 @@ public static class ChartSpec
         "Draws a chart of data a capability already made. Name each table by the Data Handle the capability returned, and its columns; "
         + "never copy its values into the spec. Every series says its kind: level (a quantity at an instant), rateOverInterval "
         + "(a rate constant over an interval), amountPerPeriod (a total over its interval), amount (a quantity that "
-        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position, or the sum of the rows under it with the axis' drill; on an axis with bins, how many rows each bin holds, a histogram; the largest few with the axis' order, and a Pareto chart with its cumulative as well), change (what a position "
+        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position, or the sum of the rows under it with the axis' drill; on an axis with bins, how many rows each bin holds, a histogram; the largest few with the axis' order, and a Pareto chart with its cumulative as well; two quantities back to back with one of them mirrored), change (what a position "
         + "adds to the ones before it, such as what a risk factor added to a book's value: a bar from where they had come to, "
         + "a waterfall, its totals marked in a column or added up by the chart), observation (one thing "
         + "measured on two quantities, never joined), profile (one thing measured on several, whose columns take the place of x and y: a line across a scale for each), "
@@ -651,6 +651,7 @@ public static class ChartSpec
                 "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
                 "stack": { "type": "string", "description": "The stack of an amount or a level, for quantities that add up: a panel's series naming the same one stand on top of one another, amounts as bars and levels as areas, and their total is said under this name." },
                 "share": { "type": "boolean", "description": "Whether a series of a stack is drawn as its share of the stack's total, on an axis from 0% to 100%: give it to every series of the stack. Leave it out where the total matters as well." },
+                "mirrored": { "anyOf": [{ "type": "boolean" }, { "type": "array", "items": { "type": "string" }, "minItems": 1 }], "description": "On an amount, whether its bars run the other way from zero, so that a panel's two quantities stand back to back and each keeps its shape, as calls and puts by strike, bids and offers by price, or women and men by age, a population pyramid: true, or beside split a list of its values whose bars do, such as [\"Put\"]. Hand its values in as they are, never below zero for the picture's sake: every value is written as it is. Both sides share one axis of lengths, nothing is totalled between them, and that panel holds amounts alone, with no target and no reference line on its values." },
                 "total": { "type": "string", "description": "A change's column of true and false, true where the row is a total the running value stands at, such as an opening or a closing value: y holds that total, and its bar is drawn from zero." },
                 "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
                 "cumulative": { "type": "string", "description": "On an amount, the name of a line the chart adds on the other vertical axis, the share of the whole reached at each position, such as \"Cumulative share\": with the axis' order a Pareto chart, and as well over bins or months." },
@@ -960,6 +961,9 @@ public static class ChartSpec
     {
         // What it asks to have computed along it (ADR-0940).
         public IReadOnlyList<IndicatorAsked> Indicators { get; init; } = [];
+
+        // The values of its split whose bars run the other way from zero (ADR-0955).
+        public IReadOnlyList<string> Mirrored { get; init; } = [];
 
         // The form its price is drawn in where it is not its own rows' (ADR-0943).
         public FormAsked? Form { get; init; }
@@ -2191,6 +2195,7 @@ public static class ChartSpec
                         // A bar has no pattern to tell a second split's from the first's by, so its values have colours of their own.
                         Keys = new AppearanceKeys(drawnAsBars && nth > 0 ? named : value, lineStyle, marker ?? (series.Kind is SeriesKind.Observation or SeriesKind.Profile ? value : null)),
                         Forecasts = expected is null ? [] : ForecastParts(positions, rows, expected),
+                        Mirrored = series.Mirrored || read[i].Mirrored.Contains(value),
                     }, path, sum, counted is null ? null : rows.ConvertAll(r => counted[r]), read[i], value));
                 }
             }
@@ -2322,6 +2327,24 @@ public static class ChartSpec
             var shown = string.Join(", ", held.Take(MostHeld).Select(h => $"\"{h}\""));
             foreach (var value in wanted.Where(w => !held.Contains(w)))
                 Remark($"No row's \"{column}\" is \"{value}\": it holds {shown}{(held.Count > MostHeld ? $" and {held.Count - MostHeld} more" : "")}.");
+        }
+
+        // Whether an amount's bars run the other way from zero (ADR-0955), and which values of its split have bars that do.
+        private (bool Whole, IReadOnlyList<string> Values) Mirrored(JsonElement s, string path, SeriesKind kind, string kindText, string? column, List<SplitValue>? split)
+        {
+            var at = $"{path}.mirrored";
+            if (!s.TryGetProperty("mirrored", out var said) || said.ValueKind == JsonValueKind.Null) return (false, []);
+            if (kind != SeriesKind.Amount)
+                throw Refuse(at, $"{at} belongs to an amount, whose bars it runs the other way from zero: kind \"{kindText}\" has none that start there.");
+            if (said.ValueKind is JsonValueKind.True or JsonValueKind.False) return (said.GetBoolean(), []);
+            if (said.ValueKind != JsonValueKind.Array || said.GetArrayLength() == 0)
+                throw Refuse(at, $"{at} is true or false, or beside split a list of its values whose bars run the other way, such as [\"Put\"].");
+            if (column is null || split is null)
+                throw Refuse(at, $"{at} lists values of split, and {path} names no column in split: say true for a series that runs the other way whole.");
+            var wanted = said.EnumerateArray().Select((v, i) => v.ValueKind == JsonValueKind.String ? v.GetString()!
+                : throw Refuse($"{at}[{i}]", $"{at}[{i}] is text: a value of split, as the series is named by it.")).ToList();
+            RemarkUnheld(column, wanted, split.ConvertAll(v => v.Value));
+            return (false, wanted);
         }
 
         // What the ends of a series' Spans are called, the column that says which end a row is, and which each is where one column holds both values: true for the
@@ -3398,6 +3421,7 @@ public static class ChartSpec
             var share = Bool(s, "share", path) == true;
             if (share && stack is null)
                 throw Refuse($"{path}.share", $"{path}.share draws a series as its share of what its stack comes to, and it names no stack.");
+            var (isMirrored, mirrored) = Mirrored(s, path, kind, kindText, splitColumn, split);
             TargetElsewhere? against = null;
             if (s.TryGetProperty("target", out var targetElement))
             {
@@ -3417,6 +3441,7 @@ public static class ChartSpec
                 Panel = panel,
                 Stack = stack,
                 Share = share,
+                Mirrored = isMirrored,
                 Axis = s.TryGetProperty("axis", out _)
                     ? Choice(s, "axis", path, Sides, "the vertical axis it reads on")
                     : AxisSide.Left,
@@ -3471,7 +3496,7 @@ public static class ChartSpec
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
             return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against, handle,
-                new SeriesOrigin(table, x, splitColumn, key, stack, twoEnds?.OfRows, summed)) { Indicators = indicators, Form = form, Depth = depth, Orders = orders };
+                new SeriesOrigin(table, x, splitColumn, key, stack, twoEnds?.OfRows, summed)) { Indicators = indicators, Form = form, Depth = depth, Orders = orders, Mirrored = mirrored };
         }
 
         // Until when, or since when, a level holds each of its values, where it says it does (ADR-0944).

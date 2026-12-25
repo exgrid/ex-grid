@@ -141,3 +141,5 @@ with what a Stack comes to written past its end.*
 
 *(2026-12-25: a date's tick under bars stands at the first bar of its step and says that bar's date. It stood at the calendar's place, so the bar of 30 September stood over `2025-10`
 ([ADR-0946](0946-a-dates-axis-may-say-each-year-once-under-its-months-and-a-bars-tick-is-its-own.md)).)*
+
+*Note of 2026-12-25, [ADR-0955](./0955-bars-may-stand-back-to-back-each-side-read-by-its-length.md):* an Amount may be `mirrored`: its bars run the other way from zero and its values stay as they are. The Amounts of such a panel are counted a side, so the first of one side faces the first of the other, and a value below zero has no bar there.

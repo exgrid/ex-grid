@@ -133,6 +133,9 @@ function notACell(s: ChartSeries): string | undefined {
     if (s.stack !== undefined) {
         return `is in the stack '${s.stack}', and colours do not add up: a heat map takes its series without one.`;
     }
+    if (s.mirrored) {
+        return 'is mirrored, and a colour has no other side.';
+    }
     if (s.axis === 'right') {
         return 'reads on the right axis, and a heat map has one scale, its colours\'.';
     }

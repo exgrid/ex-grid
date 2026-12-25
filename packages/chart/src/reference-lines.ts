@@ -48,6 +48,10 @@ export function referenceRefusal(line: ReferenceLine, series: readonly ChartSeri
         const instead = others.length === 0 ? '' : !others.includes('') ? `: name its panel, ${named}` : `: leave its panel out${named === '' ? '' : `, or name ${named}`}`;
         return `'${line.name}' stands on the ${String(axis)} axis${panel === undefined || panel === '' ? '' : ` of the panel '${panel}'`}, which no series reads on${instead}.`;
     }
+    const mirrored = own.find(s => s.mirrored);
+    if (mirrored !== undefined) {
+        return `'${line.name}' stands at a value, on bars that stand back to back, as '${mirrored.name}' is mirrored: it does not say on which side.`;
+    }
     const share = own.find(s => s.share);
     const beyond = share === undefined ? undefined : [at, from, to].find(v => v !== undefined && !(toNumber(v) >= 0 && toNumber(v) <= 1));
     if (share !== undefined && beyond !== undefined) {

@@ -53,7 +53,7 @@ internal sealed record Stack(string Name, IReadOnlyList<ChartSeries> Members)
 
 /// <summary>
 /// What a Stack holds at one position (ADR-0750): what its series add up to, or null where one of them has no
-/// value, for a missing value is not a zero; the names of those; and whether values of both signs stand there,
+/// value, or back to back no bar (ADR-0955), for a missing value is not a zero; the names of those; and whether values of both signs stand there,
 /// so that no bar ends at the total.
 /// </summary>
 internal sealed record StackAt(double X, ChartValue? Total, IReadOnlyList<string> Missing, bool Mixed);
@@ -102,7 +102,8 @@ internal static class Bars
 
     /// <summary>
     /// Each Amount's bars by its identity, in its points' order: positive values up from zero and negative ones down
-    /// from it, each on what the earlier series of its Stack, one of <paramref name="stacks"/>, reached there. A missing value is no bar.
+    /// from it, each on what the earlier series of its Stack, one of <paramref name="stacks"/>, reached there. A missing value is no bar,
+    /// and a mirrored Amount's bars run down (ADR-0955).
     /// </summary>
     public static Dictionary<string, IReadOnlyList<DrawnBar>> Of(IEnumerable<ChartSeries> members, IReadOnlyList<Stack> stacks)
     {
@@ -120,13 +121,13 @@ internal static class Bars
             for (var i = 0; i < s.Points.Count; i++)
             {
                 var p = s.Points[i];
-                if (p.Y is not { } y) continue;
+                if (p.Y is not { } y || BackToBack.Reach(s, y.ToDouble()) is not { } v) continue;
                 // A position no series of the Stack has reached yet is at zero, which is what the pair holds.
                 var at = reached.TryGetValue(p.X, out var so) ? so : (Up: 0d, Down: 0d);
-                var v = y.ToDouble();
-                var from = v < 0 ? at.Down : at.Up;
+                var down = s.Mirrored || v < 0;
+                var from = down ? at.Down : at.Up;
                 var end = from + v;
-                reached[p.X] = v < 0 ? (at.Up, end) : (end, at.Down);
+                reached[p.X] = down ? (at.Up, end) : (end, at.Down);
                 var whole = 1d;
                 // A Stack of shares has none where its whole is not known (ADR-0901).
                 if (wholes is null || wholes.TryGetValue(p.X, out whole))
@@ -140,22 +141,23 @@ internal static class Bars
     /// <summary>
     /// The place each Amount, Change, Distribution and Span among <paramref name="members"/> has at a position, by its identity, from 0, and how
     /// many places there are: one for each that stands alone, and one a Stack's series share, where the first of them stands.
+    /// Back to back, each side has its own, the first of one facing the first of the other (ADR-0955).
     /// </summary>
     public static (Dictionary<string, int> Places, int Count) PlacesOf(IEnumerable<ChartSeries> members)
     {
         var places = new Dictionary<string, int>(StringComparer.Ordinal);
         var stacks = new Dictionary<string, int>(StringComparer.Ordinal);
-        var count = 0;
+        var (plain, mirrored) = (0, 0);
         foreach (var s in members.Where(Beside))
         {
-            if (s.Stack is { } name && !stacks.TryAdd(name, count))
+            if (s.Stack is { } name && !stacks.TryAdd(name, s.Mirrored ? mirrored : plain))
             {
                 places[s.Id] = stacks[name];
                 continue;
             }
-            places[s.Id] = count++;
+            places[s.Id] = s.Mirrored ? mirrored++ : plain++;
         }
-        return (places, count);
+        return (places, Math.Max(plain, mirrored));
     }
 
     /// <summary>What <paramref name="stack"/> holds at <paramref name="x"/>, or null where none of its series has a value.</summary>
@@ -163,7 +165,7 @@ internal static class Bars
     {
         var held = new Dictionary<string, ChartValue>(StringComparer.Ordinal);
         foreach (var s in stack.Members)
-            if (Held.ValueAt(s, x) is { } y)
+            if (Held.ValueAt(s, x) is { } y && Adds(s, y))
                 held[s.Id] = y;
         return held.Count == 0 ? null : Holding(stack, x, held);
     }
@@ -177,12 +179,18 @@ internal static class Bars
         foreach (var s in stack.Members)
             foreach (var p in s.Points)
             {
-                if (p.Y is not { } y) continue;
+                if (p.Y is not { } y || !Adds(s, y)) continue;
                 if (!at.TryGetValue(p.X, out var held)) at[p.X] = held = new(StringComparer.Ordinal);
                 held[s.Id] = y;
             }
         return at.Select(a => Holding(stack, a.Key, a.Value)).ToList();
     }
+
+    /// <summary>What a series of <paramref name="stack"/> lacks where the Stack has no total: a value, or back to back a bar, which a value below zero has none of either (ADR-0955).</summary>
+    public static string LackOf(Stack stack) => stack.Members.Any(s => s.BackToBack) ? "bar" : "value";
+
+    // Whether a value is a part of its Stack: one below zero is none where bars stand back to back, and leaves the Stack without a total (ADR-0955).
+    private static bool Adds(ChartSeries s, ChartValue value) => BackToBack.Reach(s, value.ToDouble()) is not null;
 
     private static StackAt Holding(Stack stack, double x, Dictionary<string, ChartValue> held)
     {
@@ -257,6 +265,11 @@ internal static class Bars
                     }
                     if (s.Axis != first.Axis)
                         throw new ChartRefusedException($"The stack '{stack.Name}' has '{first.Name}' on the {Side(first)} axis and '{s.Name}' on the {Side(s)}: one stack is read on one axis.");
+                    if (s.Mirrored != first.Mirrored)
+                    {
+                        var (mirrored, plain) = s.Mirrored ? (s, first) : (first, s);
+                        throw new ChartRefusedException($"The stack '{stack.Name}' has '{mirrored.Name}', which is mirrored, and '{plain.Name}', which is not: a stack runs one way.");
+                    }
                     if (s.Share != first.Share)
                     {
                         var (share, value) = s.Share ? (s, first) : (first, s);

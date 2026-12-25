@@ -1,6 +1,7 @@
 // The pointer's place written on the axes (ADR-0818): which lines are drawn through it, and what stands in the boxes over the ticks.
 import type { ChartDefinition } from './definition';
 import { isLeftOut } from './axis-breaks';
+import { writtenOn } from './back-to-back';
 import { resolveMetrics, type Box, type ChartMetrics } from './metrics';
 import type { AxisSide } from './model';
 import { elementAt } from './must';
@@ -98,7 +99,7 @@ const grown = ({ x, y, width, height }: Box, by: number): Box => ({ x: x - by, y
 
 // The value at a height, with the decimals of the round step a pixel tells from the next: one that is pointed at as a multiple of it, and one that is read there as it is.
 function writeLevel(axis: VerticalAxis, y: number, { plot }: PanelScene, isRead: boolean): string {
-    const value = valueAt(axis, y, plot);
+    const value = writtenOn(axis, valueAt(axis, y, plot));
     if (isRead && axis.formatCode === undefined) {
         return writeReadValue(value, axis.logarithmic ? value : axis.max - axis.min);
     }

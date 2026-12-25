@@ -202,7 +202,7 @@ export function labelledTotals(stack: Stack, labels: Required<PointLabels>, axis
         }
         const total = toNumber(a.total);
         const { up, down } = defined(reached.get(a.x), `where '${stack.name}' stands`);
-        const below = total < 0 && stack.shares === undefined;
+        const below = first.mirrored || (total < 0 && stack.shares === undefined);
         const side = below ? 'below' : 'above';
         return [{ height: below ? down : up, from: a.x, to: a.x, point: -1, value: a.total, name: writePosition(axis, a.x), rank: total,
             side: at => (at === 'last' && stack.kind === 'level' && !inside ? 'right' : side), atBar: () => (stack.kind === 'level' ? null : 'past') }];
@@ -267,7 +267,7 @@ function barValues(s: ChartSeries, axis: ChartAxis, bars: readonly DrawnBar[], s
             throw new Error(`A bar of '${s.id}' has no value.`);
         }
         const value = shareOf(wholes, own, b.x);
-        const side = b.end < b.base ? 'below' : 'above';
+        const side = s.mirrored || b.end < b.base ? 'below' : 'above';
         return {
             height: stacked ? (b.base + b.end) / 2 : b.end, from: b.x, to: b.x, point: b.point, value, name: pointName(s, axis, p),
             rank: b.role === 'total' ? null : toNumber(value), side: () => side, atBar: () => (stacked ? 'middle' : 'end'),

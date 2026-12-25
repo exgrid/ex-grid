@@ -545,6 +545,10 @@ public class ScriptChartTests : BunitContext
         var shares = Parsed(ChartWire.Definition(new ChartDefinition(axis, [carry with { Share = true }, trading with { Share = true }, limit with { Axis = AxisSide.Right }])).Json).GetProperty("series");
         Assert.Equal([true, true, false], shares.EnumerateArray().Select(s => s.GetProperty("share").GetBoolean()));
         Assert.All(series.EnumerateArray(), s => Assert.False(s.GetProperty("share").GetBoolean()));
+        // ADR-0955: and so does whether its bars run the other way, its values as they are.
+        var sides = Parsed(ChartWire.Definition(new ChartDefinition(axis, [carry with { Stack = null }, trading with { Stack = null, Mirrored = true }])).Json).GetProperty("series");
+        Assert.Equal([false, true], sides.EnumerateArray().Select(s => s.GetProperty("mirrored").GetBoolean()));
+        Assert.Equal(series[1].GetProperty("y").ToString(), sides[1].GetProperty("y").ToString());
 
         var formatted = trading with { Format = v => $"{v} USD" };
         var refused = Assert.Throws<NotSupportedException>(() => ChartWire.Definition(new ChartDefinition(axis, [carry, formatted]))).Message;

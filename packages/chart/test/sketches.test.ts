@@ -192,6 +192,21 @@ describe('what a Sketch says (ADR-0942)', () => {
         expect(texts(measure({ at: elementAt(clock, 0), value: 1 }, { at: elementAt(clock, 2) + 1, value: 1 }), timed)).toEqual(['0 (0%)', 'over 1 days 6 h 15 min']);
     });
 
+    it('ADR-0955: back to back, lengths on either side of zero, the change between two of one side, and none between the sides', () => {
+        const chain = laid({ axis: { values: 'labels', labels: ['95', '100'] }, series: [level('c', [340, 900], { kind: 'amount' }), level('p', [1500, 800], { kind: 'amount', mirrored: true })] });
+        const from = { at: 0, name: '95' };
+        const to = { at: 1, name: '100' };
+        expect(chain.one(levelAt(-1200)).readings.map(r => r.text)).toEqual(['1200']);
+        expect(chain.one(levelAt(-1200)).says).toBe('Level at 1200');
+        expect(texts(measure({ ...from, value: -1500 }, { ...to, value: -800 }), chain)).toEqual(['-700 (-46.7%)']);
+        expect(texts(measure({ ...from, value: 340 }, { ...to, value: 900 }), chain)).toEqual(['+560 (+164.7%)']);
+        const across = chain.one(measure({ ...from, value: 340 }, { ...to, value: -800 }, { text: 'Both sides' }));
+        expect(across.texts.flatMap(t => t.lines.map(l => l.text))).toEqual(['Both sides']);
+        expect(chain.one(measure({ ...from, value: 340 }, { ...to, value: -800 })).texts).toEqual([]);
+        // The end of a mirrored bar is where its value is taken from, below zero, which says the side.
+        expect(chain.end(chain.x(0), chain.y(-1500))?.end.value).toBe(-1500);
+    });
+
     it('ADR-0942, CH-82: a retracement its seven levels back from its end, by value on either scale, and writes those with room for it', () => {
         const move = line({ at: march, value: 98 }, { at: march + 3, value: 110 }, { kind: 'retracement' });
         const own = chart.one(move);

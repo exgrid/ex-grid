@@ -42,7 +42,7 @@
             two vertical axes and one whose series are written by different format codes. In Blazor, write a stacked
             series with a <code>FormatCode</code>, not a <code>Format</code>: the total is a value your function was
             never handed. A click on a bar, stacked or not, raises <code>OnPointClick</code> with that bar's series and
-            position.
+            position. Two quantities to compare by their shapes, as puts and calls, may stand <a href="exchart/series#bars-back-to-back">back to back</a>.
         </p>
         <p>
             A missing value draws no bar, where a value of zero draws a line on the axis, and the tooltip says
@@ -508,6 +508,28 @@
             <a href="exchart/series#limits--targets-and-averages">limit</a> stands upright there, through the rows.
         </p>
         <DocsExample Builtin="typeof(AmountsDown)" Mud="typeof(AmountsDownMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Bars back to back">
+        <p>
+            Puts and calls at every strike, bids and offers at every price, men and women by age: two quantities, each with a shape of its own. Side by side the shapes are lost. Say
+            <code>Mirrored = true</code> on one of the two Amounts (<code>mirrored: true</code> in TypeScript, ADR-0955) and its bars run <strong>the other way from zero</strong>.
+        </p>
+        <p>
+            <strong>The values stay as they are.</strong> You hand in 41,500 puts, never −41,500, and that is what the labels, the tooltip, the table, the files and the answer an AI reads say. Only the bars turn
+            round. Both sides are read on <strong>one scale</strong>, so the axis writes how long a bar is on either side of zero, and a bar on the left may be compared with one on the right.
+        </p>
+        <p>
+            Several series may stand on a side, beside one another or in a <code>Stack</code>, as with "Stacked by expiry" here; a stack runs one way. The chart works out nothing between the two sides: where the net is what matters,
+            hand in values with a sign in <a href="exchart/series#amounts-as-bars">one stack</a>, whose total is drawn. <strong>A value below zero is not drawn</strong> back to back, since it would lie among the other side's bars;
+            a note counts such values, and the tooltip and the table have them. It works on names, dates, numbers and <a href="exchart/series#histograms">bins</a>, upright or
+            <a href="exchart/series#horizontal-bars">lying across</a>. A target, a limit and an axis break do not say which side they are on, and are refused by name.
+        </p>
+        <p>
+            <strong>A tornado chart</strong>, how far each input moves one result, is not two quantities but one, from its low to its high. Draw it as a <a href="exchart/series#ranges-and-dumbbells">Span</a> with today's value as a
+            reference line, and hand the inputs in widest first, as in the second chart. Its ends have names, so it also says which way each input moves the value.
+        </p>
+        <DocsExample Builtin="typeof(PutsAndCalls)" Mud="typeof(PutsAndCallsMud)" Files="@(["Examples/Chart/OpenInterest.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Waterfall">

@@ -52,8 +52,11 @@ ExChart.Engine.ChartScene.Parts.get -> ExChart.Engine.PlacedParts?
 ExChart.Engine.ChartScene.Parts.init -> void
 ExChart.Engine.ChartScene.Stages.get -> ExChart.Engine.PlacedStages?
 ExChart.Engine.ChartScene.Stages.init -> void
+ExChart.Engine.ChartSeries.BackToBack.get -> bool
 ExChart.Engine.ChartSeries.Flows.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartFlow!>?
 ExChart.Engine.ChartSeries.Flows.init -> void
+ExChart.Engine.ChartSeries.Mirrored.get -> bool
+ExChart.Engine.ChartSeries.Mirrored.init -> void
 ExChart.Engine.ChartSeries.Parts.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPart!>?
 ExChart.Engine.ChartSeries.Parts.init -> void
 ExChart.Engine.ChartSeries.Profiles.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartProfile!>?
@@ -468,6 +471,8 @@ ExChart.Engine.StageText.X.get -> double
 ExChart.Engine.StageText.X.init -> void
 ExChart.Engine.StageText.Y.get -> double
 ExChart.Engine.StageText.Y.init -> void
+ExChart.Engine.VerticalAxis.BackToBack.get -> bool
+ExChart.Engine.VerticalAxis.BackToBack.init -> void
 override ExChart.Engine.ChartProfile.Equals(object? obj) -> bool
 override ExChart.Engine.ChartProfile.GetHashCode() -> int
 override ExChart.Engine.ChartProfile.ToString() -> string!
