@@ -158,31 +158,61 @@ Server host, so a run that has its runners is done in about ten minutes.
 - [ADR-0017](./0017-target-chromium-browsers-only.md)'s requirement stands: passing in one browser does not satisfy a
   criterion of the Definition of Done, and the sign-off reads both browsers' runs.
 
-### 8. A stack's layer 3 is judged once, at its top
+### 8. A stack is judged once, at its top
 
-*(Put to the user on 2026-12-24 with the figures below; merging this section is their decision.)*
+*(The user chose on 2026-12-25 that a stack's layer 3 runs once, at its top. Rewritten the same day, when the first
+stack of twelve had gone through the queue: what was changed, and why, is at the end of this section. The rewrite was
+put to the user with its figures; merging it is their decision.)*
 
-**A pull request bound for `main` that another stands on runs layers 1 and 2 and the packages, and leaves layer 3 to the
-one above it**, whose tree holds both. The top is judged for every pull request under it: what it changes is counted
-from `main`, so the MudBlazor floor, the desktop rows and the repeats of changed specs see what the lower ones changed.
-A stack of seven costs one layer 3, where every pull request in it cost one, on its own run and again in the queue.
+**A pull request that another stands on, in a stack bound for `main`, judges nothing: the top of the stack is judged for
+all of it**, because its tree holds every pull request under it. What the top changes is counted from `main`, so the
+MudBlazor floor, the desktop rows and the repeats of changed specs see what the lower ones changed. Which pull request is
+the top is said by `tools/scripts/judged-by.mjs`, in the first job of each run.
 
-- **`main` still takes nothing that nobody judged.** In the queue, the group of a lower pull request waits for the run of
-  the group above, which GitHub builds on its very commit. It is green only when that one is, and red when that one is
-  red, called off or gone. Where the one above is not in the queue, the group is judged whole. What the queue merges
-  therefore ends, each time, on a tree judged whole.
-- **What it gives up.** A commit of `main` from inside a stack has passed layers 1 and 2 and the packages, not layer 3, and
-  a red at the top does not say which pull request of the stack caused it. The train had this rule (ADR-0690: ready pull
+- **On its own branch**, a pull request is judged by the highest of its stack whose branch holds its commit. One pushed
+  without those above it is held by none of them, and judges itself.
+- **In the queue**, GitHub starts a run for every pull request of a stack, has five of them unfinished at a time, and
+  merges none before those in front of it are green. So **the lowest waits for the run of the highest, and those between
+  are green at once**, which lets the queue go on up the stack. One runner waits, however tall the stack is.
+- **`main` still takes nothing that nobody judged.** The lowest is green only when the top's run is green, the top is
+  still in the queue, and a run has judged that very tree whole. Anything else makes it red, and GitHub takes the whole
+  stack out. Where nothing above it is in the queue, a pull request judges itself. One gap of seconds is left: a top that
+  a user takes out after its green and before the merge leaves `main` on what was judged with it, not by itself, and
+  `main`'s own run then judges that tree whole.
+- **The runs agree without a word between them.** Each asks at its own moment, and one that is green because the one
+  under it waits, while that one does not, would let into `main` what nobody judged. So who judges for whom is read from
+  two times that GitHub wrote down and never moves, when a pull request joined the queue and when a group's run began
+  (the spine's sixth rule). `tools/scripts/judged-by.test.mjs` runs the rule in a made-up queue, where stacks join
+  whole and in parts, are red, and lose a pull request on the way.
+- **What it gives up.** A commit of `main` from inside a stack has passed nothing by itself, not even a build, which a
+  `git bisect` may meet; and a red at the top does not say which pull request caused it. Each was judged on its own while
+  it was the top, where it was pushed before the next one stood on it. The train had this rule (ADR-0690: ready pull
   requests merge together, and CI judges them once).
-- **A green check on a lower pull request says less than one at the top.** Its run's summary names the pull request that
-  carries layer 3. The bypass, which merges a pull request green on its head, is for one that nothing stands on.
+- **A green check on a lower pull request says only that another is to be read**, and its run's summary names it. The
+  bypass, which merges a pull request green on its head, is for one that nothing stands on.
 - **It is for stacks of this repository's branches bound for `main`**, because the queue stands behind it. A pull request
-  into a release branch, or one that a fork's stands on, is judged whole.
+  into a release branch, or one that only a fork's stands on, judges itself.
+- **The queue has to have two groups or more under way at once.** With one, the lowest of a stack would wait for a top
+  that is never built, until its three hours are over.
 
-On 2026-12-24 ten stacks of 37 pull requests were waiting. As sections 1 to 6 leave it, they ask for 3,700 runner
-minutes, three hours of the organization's twenty runners, if one stack goes in after another; and for 5,200 in four
-waves of stacks that do not conflict, since the queue judges again every stack of a wave but its first. With this
-section it is 1,600 and 2,400, and with section 7 as well 1,200 and 1,800, an hour and a half.
+**Why it is judged once.** On 2026-12-24 ten stacks of 37 pull requests were waiting. As sections 1 to 6 leave it, they
+ask for 3,700 runner minutes, three hours of the organization's twenty runners, if one stack goes in after another; and
+for 5,200 in four waves of stacks that do not conflict, since the queue judges again every stack of a wave but its first.
+
+**What was changed on 2026-12-25.** As first merged, a lower pull request ran layers 1 and 2 and the packages, and left
+layer 3 alone to the one above it; and in the queue each group waited for the group above, or was judged whole where that
+was not built yet. The first tall stack to meet it had twelve pull requests (#729 to #761), stood on a `main` that had
+not moved, and its top had been judged. It still took 31 minutes 44 seconds in the queue. GitHub had started five of the
+twelve, so nothing stood on the fifth, and it was judged whole while the four under it waited; then the next five were
+started. Four of the twelve were judged whole that way, one after another. On their own branches the lower eleven had
+asked for 22 runner minutes each. The stacks on their way that day were 4 to 16 pull requests tall. The right column is
+reckoned, from a run that judges everything (60 runner minutes) and one that judges nothing (under one):
+
+| A stack of twelve | As first merged | Now |
+|---|---|---|
+| Runner minutes for a push of all of it | 300 | 70 |
+| Trees judged in the queue, where `main` has not moved | 4 | none |
+| Trees judged in the queue, where it has | 4 | 1 |
 
 ## What it came to
 
@@ -205,9 +235,12 @@ The run before it gave WebAssembly one runner a browser: 94 runner minutes, and 
 - **Every test dealt out singly (`fullyParallel`).** Each worker would boot the app of nearly every file, four
   boots a file for one.
 - **Fewer tests.** Nothing here needs it.
-- **A lower pull request's group green at once in the queue.** It would let that pull request into `main` unjudged
-  whenever the top falls out of the queue, so the group waits (section 8). The wait holds a runner, four at most, since
-  the queue builds five groups at a time.
+- **Every pull request under the top green at once in the queue, the lowest among them.** It would let them into `main`
+  unjudged whenever the top falls out of the queue, so the lowest waits (section 8).
+- **Each pull request in the queue waiting for the one above it**, as section 8 had it at first. Five waiting ones are all
+  that GitHub has under way at once, so a taller stack never got to its top.
+- **More groups under way at once, by the queue's own setting.** A stack one taller than the number would stand still
+  again, and every stack in the queue would be judged at the same moment, on runners there are twenty of.
 - **A lower pull request's own check waiting for the top's as well.** A push to a stack starts all of its runs at once, and
   a few stacks pushed together would hold every runner the organization has, waiting for runs that then find none.
 

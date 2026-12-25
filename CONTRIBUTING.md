@@ -173,8 +173,8 @@ nix develop -c bash -c 'cd dotnet && dotnet test ExGrid.slnx'
 three on every push to `main` and on every pull request. Layer 3 runs
 on Linux, headed under xvfb, on the runner's installed Chrome, against the React host and
 both Blazor hosts; Edge runs it every day, in [`hunt.yml`](.github/workflows/hunt.yml), and before a release. The soak and ST-1 at 10⁶ rows run weekly, or on demand from the Actions tab.
-A run on a tree an earlier run judged green judges nothing and names that run
-([ADR-0920](docs/adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md)).
+A run on a tree an earlier run judged green judges nothing and names that run, and a stack of pull requests is judged
+once, at its top ([ADR-0920](docs/adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md)).
 Coverage counts the shipped code only, and is reported, never gated: `main`'s runs carry the
 table in their summary, and the README's two badges, TypeScript's and .NET's, follow them (history on the `badges`
 branch). The rows once checked by hand, a Windows desktop at a fractional scale (VZ-14) and a real IME

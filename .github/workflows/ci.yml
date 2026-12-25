@@ -2,8 +2,8 @@
 # (ADR-0041). Layers 1 and 2; layer 3 on the runner's installed Chrome and Edge, headed under
 # xvfb, as ADR-0026 asks, split by host, browser and shard over runners that each drive four
 # lanes of it at once (ADR-0920). All three gate; coverage is reported, on main, never gated.
-# What a run has judged green is not judged again: the merge queue's group and main's push skip
-# what a run on the very same tree already judged (ADR-0920). The
+# What a run has judged green is not judged again, and a stack of pull requests is judged once, at
+# its top: the runs that judge nothing say which run does (ADR-0920, tools/scripts/judged-by.mjs). The
 # weekly run adds the soak and ST-1 at 10⁶ rows, and so does the release of a version
 # without a suffix or a release candidate (ADR-0205). The packages are packed and taken by
 # an application as a Consumer takes them (ADR-0042), NuGet's by the package job and npm's by the
@@ -60,110 +60,51 @@ env:
   COVERAGE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && !inputs.version }}
 
 jobs:
-  # What this run has to judge. Everything, unless a run has judged this very tree green already (ADR-0920),
-  # a pull request changes only documents (ADR-0041), or layer 3 is left to the pull request that stands on this
-  # one (ADR-0920 section 8).
+  # What this run has to judge. Everything, unless a run has judged this very tree green already (ADR-0920
+  # section 2) or the top of the stack this pull request is in is judged for all of it (its section 8). Not layer 3
+  # where a pull request changes only documents (ADR-0041).
   changes:
     name: What the change touches
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # The artifacts' names, which `judged` below reads, and the pull requests of a stack. release.yml's call grants
-    # both too.
+    # What `judge` below asks GitHub for: the artifacts and the runs, and the pull requests of a stack. release.yml's
+    # call grants both too.
     permissions:
       contents: read
       actions: read
       pull-requests: read
     outputs:
-      tree: ${{ steps.judged.outputs.tree }}
+      tree: ${{ steps.judge.outputs.tree }}
+      # 'true' for the one run of a stack in the merge queue that is green only once the stack's top is.
+      waits: ${{ steps.judge.outputs.waits }}
       # Layers 1 and 2 and the packages, and layer 3: 'true' where this run judges it.
       rest: ${{ steps.which.outputs.rest }}
       layer3: ${{ steps.which.outputs.layer3 }}
-      # The pull request that carries layer 3 for this one, and in the merge queue the commit its group is judged at.
-      above: ${{ steps.above.outputs.above }}
-      above-sha: ${{ steps.above.outputs.above-sha }}
       desktops: ${{ steps.which.outputs.desktops }}
       floor: ${{ steps.which.outputs.floor }}
       browsers: ${{ steps.browsers.outputs.browsers }}
       specs: ${{ steps.specs.outputs.specs }}
     steps:
-      # A pull request's history and the names in it, and no file's content but this one's: about a second. Written
+      # A pull request's history and the names in it, and no file's content but these: about a second. Written
       # this way round because 0, which asks for the whole history, reads as false in an expression.
       - uses: actions/checkout@v7
         with:
           fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github
+            tools/scripts
 
-      # A run every one of whose jobs passed leaves an artifact named for the tree it judged (the verdict job).
-      # The merge queue builds main plus the pull requests in front, and for the first stack in the queue that is
-      # the tree the pull request's own run judged, file for file; the push to main that follows is the queue's
-      # tree again. Such a run judges nothing new, and says which run did. The tree holds this file too, so equal
-      # trees mean equal jobs. The artifact is kept for three days, after which a runner's image and its browsers
-      # may have moved and the tree is judged afresh. A fork's artifacts are not believed: its pull request writes
-      # what it likes. A lookup that fails judges everything. Never on the weekly run, a dispatch or a release,
-      # each of which is asked to run.
-      - name: Whether a run has judged this tree green already
-        id: judged
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MAY_SKIP: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-        run: |
-          tree=$(git rev-parse 'HEAD^{tree}')
-          echo "tree=${tree}" >> "$GITHUB_OUTPUT"
-          if [ "${MAY_SKIP}" != true ]; then
-            exit 0
-          fi
-          # The run that left the artifact of a name, or nothing.
-          left_by() {
-            local run
-            run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=$1&per_page=100" --jq \
-              '[.artifacts[] | select(.expired | not) | .workflow_run | select(.head_repository_id == .repository_id) | .id] | first // empty') || run=
-            echo "${run}"
-          }
-          run=$(left_by "judged-${tree}")
-          if [ -n "${run}" ]; then
-            echo "judged=${run}" >> "$GITHUB_OUTPUT"
-            echo "Judged already: every job passed on this very tree, ${tree}, in [run ${run}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${run})." >> "$GITHUB_STEP_SUMMARY"
-          else
-            # All but layer 3, by a run that left that to the pull request above (next step).
-            echo "judged-below=$(left_by "judged-below-${tree}")" >> "$GITHUB_OUTPUT"
-          fi
-
-      # A stack bound for main has its layer 3 judged once, at its top (ADR-0920 section 8): a pull request with
-      # another standing on it leaves layer 3 to that one, whose tree holds both. In the merge queue the group of the
-      # one above is built on this group's commit and its branch is named for that commit; where there is no such
-      # branch, because the one above was not queued or is not built yet, this group is judged whole. A fork's pull
-      # request is in no stack here, and a lookup that fails judges everything.
-      - name: Whether a pull request stands on this one
-        id: above
-        if: steps.judged.outputs.judged == '' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+      # A tree that a run found green is not judged again: the push to main that follows the merge queue is the queue's
+      # tree, and where main has not moved, the queue's is the one the pull request's own run judged. A stack is judged
+      # at its top alone, whose tree holds every pull request under it. The tree holds this file too, so equal trees
+      # mean equal jobs. The weekly run, a dispatch and a release are asked to run, and judge everything.
+      - name: Which run judges this change
+        id: judge
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number }}
-          GROUP: ${{ github.event.merge_group.head_ref }}
-          GROUP_SHA: ${{ github.event.merge_group.head_sha }}
-        run: |
-          # The number, the branch and the base of every open pull request from this repository.
-          open=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" --jq \
-            ".[] | select(.head.repo.full_name == \"${GITHUB_REPOSITORY}\") | [.number, .head.ref, .base.ref] | @tsv") || exit 0
-          if [ -n "${GROUP}" ]; then NUMBER=$(sed -E 's#^.*/pr-([0-9]+)-[0-9a-f]+$#\1#' <<<"${GROUP}"); fi
-          branch=$(awk -F'\t' -v number="${NUMBER}" '$1 == number { print $2 }' <<<"${open}")
-          # Down the stack to what it is bound for. Only main has the queue, which judges a stack before it takes it.
-          target=${branch}
-          for _ in $(seq 100); do
-            next=$(awk -F'\t' -v branch="${target}" '$2 == branch { print $3; exit }' <<<"${open}")
-            if [ -z "${next}" ]; then break; fi
-            target=${next}
-          done
-          if [ "${target}" != main ]; then exit 0; fi
-          for above in $(awk -F'\t' -v branch="${branch}" '$3 == branch { print $1 }' <<<"${open}"); do
-            if [ -n "${GROUP}" ]; then
-              sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/gh-readonly-queue/main/pr-${above}-${GROUP_SHA}" --jq .object.sha) || continue
-              echo "above-sha=${sha}" >> "$GITHUB_OUTPUT"
-            fi
-            echo "above=${above}" >> "$GITHUB_OUTPUT"
-            echo "Layer 3 is judged with #${above}, which stands on this one." >> "$GITHUB_STEP_SUMMARY"
-            break
-          done
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node tools/scripts/judged-by.mjs look
 
       # A pull request that changes only documents (`docs/`, and Markdown at the root) changes nothing the browser
       # suite runs: the hosts it drives read no file there. Its hosts, its shards and its repeats are skipped, and
@@ -174,19 +115,13 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.base_ref }}
-          JUDGED: ${{ steps.judged.outputs.judged }}
-          JUDGED_BELOW: ${{ steps.judged.outputs.judged-below }}
-          ABOVE: ${{ steps.above.outputs.above }}
+          ELSEWHERE: ${{ steps.judge.outputs.judged || steps.judge.outputs.above }}
         run: |
-          if [ -n "${JUDGED}" ] || { [ -n "${ABOVE}" ] && [ -n "${JUDGED_BELOW}" ]; }; then
+          if [ -n "${ELSEWHERE}" ]; then
             printf 'rest=false\nlayer3=false\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "rest=true" >> "$GITHUB_OUTPUT"
-          if [ -n "${ABOVE}" ]; then
-            echo "layer3=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           if [ "${EVENT}" != pull_request ]; then
             echo "layer3=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -1216,17 +1151,18 @@ jobs:
       - mudblazor-range
     if: always()
     runs-on: ubuntu-24.04
-    # In the queue it may wait for the pull request above, whose run may wait for runners.
-    timeout-minutes: ${{ needs.changes.outputs.above-sha && 180 || 5 }}
-    # The runs, which it waits on.
+    # In the queue it may wait for the top of its stack, whose run may wait for runners.
+    timeout-minutes: ${{ needs.changes.outputs.waits && 180 || 5 }}
+    # The runs, and the pull requests of the stack: what it waits on.
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     steps:
       # Every job named above passed, or was skipped. Which skips are right is the changes job's to say: none when it
-      # failed itself; layer 3's when there was nothing for it to judge, or the pull request above carries it; the
-      # rest of the gates only for a tree judged already. The desktops, the MudBlazor floor and the repeats are left
-      # out of most runs, and a skip that comes from a job before them failing is that job's failure here.
+      # failed itself; layer 3's when there was nothing for it to judge; the rest of the gates only where another run
+      # judges this change. The desktops, the MudBlazor floor and the repeats are left out of most runs, and a skip
+      # that comes from a job before them failing is that job's failure here.
       - name: Every job passed, or had nothing to judge
         env:
           RESULTS: ${{ toJSON(needs) }}
@@ -1250,51 +1186,29 @@ jobs:
             exit 1
           fi
 
-      # In the queue, a pull request whose layer 3 the one above it carries is green when that one's run is, and red
-      # when that one's is anything else: main takes nothing on a verdict nobody gave. On a pull request nothing
-      # waits, because a push to a stack starts all of its runs at once and each would hold a runner: the summary
-      # says which pull request to read, and the queue judges the stack before main takes it.
-      - name: Layer 3, judged with the pull request above
-        if: github.event_name == 'merge_group' && needs.changes.outputs.above-sha != ''
+      # In the queue, the lowest pull request of a stack is green when the run of the highest is, and red when that is
+      # anything else: main takes nothing on a verdict nobody gave. On a pull request nothing waits, because a push to a
+      # stack starts all of its runs at once and each would hold a runner: the summary says which pull request to read,
+      # and the queue judges the stack before main takes it.
+      - if: needs.changes.outputs.waits
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/scripts
+      - name: The top of the stack is judged
+        if: needs.changes.outputs.waits
         env:
           GH_TOKEN: ${{ github.token }}
-          ABOVE: ${{ needs.changes.outputs.above }}
-          SHA: ${{ needs.changes.outputs.above-sha }}
-        run: |
-          while :; do
-            run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=merge_group&head_sha=${SHA}&per_page=1" --jq \
-              '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"') || run=
-            case "${run}" in
-              'completed success '*)
-                echo "Judged with #${ABOVE}: [its run](${run##* }) is green." >> "$GITHUB_STEP_SUMMARY"
-                exit 0 ;;
-              'completed '*)
-                echo "::error::Layer 3 was left to #${ABOVE}, and its run was not green: ${run##* }"
-                exit 1 ;;
-            esac
-            sleep 15
-          done
+        run: node tools/scripts/judged-by.mjs wait
 
-      # What the next run on this very tree looks for (the changes job): written only by a run that judged it whole,
-      # or all but the layer 3 it left to the pull request above, under another name. Not by one that skipped layer 3
-      # for documents alone, nor by one that skipped what another had judged.
+      # What the next run on this very tree looks for (the changes job): written only by a run that judged it whole. Not
+      # by one that skipped layer 3 for documents alone, nor by one that left its judging to another.
       - name: The tree this run judged
-        id: tree
-        env:
-          TREE: ${{ needs.changes.outputs.tree }}
-          REST: ${{ needs.changes.outputs.rest }}
-          LAYER3: ${{ needs.changes.outputs.layer3 }}
-          ABOVE: ${{ needs.changes.outputs.above }}
-        run: |
-          if [ "${REST}" != true ]; then exit 0; fi
-          if [ "${LAYER3}" = true ]; then echo "name=judged-${TREE}" >> "$GITHUB_OUTPUT"
-          elif [ -n "${ABOVE}" ]; then echo "name=judged-below-${TREE}" >> "$GITHUB_OUTPUT"
-          fi
-          echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > judged.txt
-      - if: steps.tree.outputs.name != ''
+        if: needs.changes.outputs.rest == 'true' && needs.changes.outputs.layer3 == 'true'
+        run: echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > judged.txt
+      - if: needs.changes.outputs.rest == 'true' && needs.changes.outputs.layer3 == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.tree.outputs.name }}
+          name: judged-${{ needs.changes.outputs.tree }}
           path: judged.txt
           overwrite: true
           retention-days: 3
