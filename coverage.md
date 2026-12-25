@@ -6,12 +6,12 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
 | ExGrid | 94.4% | 85.6% | 88.5% | 77% |
-| ExSheet | 94.6% | 84.8% | 89.5% | 84.7% |
+| ExSheet | 94.6% | 84.9% | 89.6% | 85.1% |
 | ExPivot | 93% | 82.6% | 84.4% | 81% |
 | ExChart | 92.9% | 84.5% | 91.2% | 85.8% |
 | ExBoard | 93.6% | 76.4% | 66.8% | 60.4% |
 | Data | 95.5% | 86.5% | 95.4% | 91% |
-| **Total** | **94.2%** | **84.6%** | **88%** | **82.8%** |
+| **Total** | **94.2%** | **84.6%** | **88%** | **83%** |
 
 <details><summary>TypeScript coverage per package</summary>
 
@@ -21,9 +21,9 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/react` | ExGrid | 88.8% | 83.6% | 198 |
 | `packages/mantine` | ExGrid | 83.5% | 73.7% | 97 |
 | `packages/mui` | ExGrid | 85.8% | 75.7% | 106 |
-| `packages/blazor` | ExGrid | 84.4% | 67.3% | 1544 |
+| `packages/blazor` | ExGrid | 84.4% | 67.4% | 1544 |
 | `packages/sheet` | ExSheet | 90.2% | 77.4% | 7149 |
-| `packages/sheet-engine` | ExSheet | 97.5% | 87.8% | 15415 |
+| `packages/sheet-engine` | ExSheet | 97.5% | 87.9% | 15508 |
 | `packages/sheet-xlsx` | ExSheet | 95.6% | 88.9% | 1855 |
 | `packages/sheet-react` | ExSheet | 89% | 84.7% | 229 |
 | `packages/sheet-mantine` | ExSheet | 80.8% | 75.4% | 172 |
@@ -55,19 +55,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/25/2026 - 05:23:17 |
+| Generated on: | 12/25/2026 - 05:45:39 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
-| Classes: | 1408 |
-| Files: | 605 |
-| **Line coverage:** | 88% (78478 of 89138) |
-| Covered lines: | 78478 |
-| Uncovered lines: | 10660 |
-| Coverable lines: | 89138 |
-| Total lines: | 134334 |
-| **Branch coverage:** | 82.8% (50446 of 60858) |
-| Covered branches: | 50446 |
-| Total branches: | 60858 |
+| Classes: | 1413 |
+| Files: | 606 |
+| **Line coverage:** | 88% (78673 of 89322) |
+| Covered lines: | 78673 |
+| Uncovered lines: | 10649 |
+| Coverable lines: | 89322 |
+| Total lines: | 134664 |
+| **Branch coverage:** | 83% (50815 of 61169) |
+| Covered branches: | 50815 |
+| Total branches: | 61169 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -461,8 +461,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.DisplayText|100%|87.5%|
 |ExGrid.DistinctRows|86.6%|83.3%|
 |ExGrid.FetchedShapedGrid|90.9%||
-|ExGrid.FetchingGridSource<TRow>|73.5%|62.5%|
 |ExGrid.FetchingGridSource<TRow>|96.5%|86.4%|
+|ExGrid.FetchingGridSource<TRow>|73.5%|62.5%|
 |ExGrid.FilterClause|100%||
 |ExGrid.FilterDocument|100%||
 |ExGrid.FilterEquality|93.7%|82.8%|
@@ -1234,7 +1234,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet.Engine**|**96.7%**|**86.8%**|
+|**ExSheet.Engine**|**96.7%**|**87.3%**|
 |ExGrid.Cultures.ConventionsName|100%|75%|
 |ExGrid.Cultures.CulturesWithConventions|100%||
 |ExGrid.Cultures.HeldCulture|93.8%|92.8%|
@@ -1337,11 +1337,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.FormulaText|100%|98.1%|
 |ExSheet.Engine.Formulas.FunctionCall|100%|95.8%|
 |ExSheet.Engine.Formulas.FunctionDefinition|100%||
-|ExSheet.Engine.Formulas.FunctionLibrary|97%|84.8%|
+|ExSheet.Engine.Formulas.FunctionLibrary|97.1%|85%|
 |ExSheet.Engine.Formulas.FunctionLibrary.Bond|100%||
 |ExSheet.Engine.Formulas.FunctionLibrary.CouponDays|100%||
 |ExSheet.Engine.Formulas.FunctionLibrary.CriteriaRange|79.1%|43.7%|
-|ExSheet.Engine.Formulas.FunctionLibrary.Criterion|96.7%|79.8%|
+|ExSheet.Engine.Formulas.FunctionLibrary.Criterion|98.6%|86.8%|
 |ExSheet.Engine.Formulas.FunctionLibrary.DoubleDouble|100%||
 |ExSheet.Engine.Formulas.FunctionLibrary.Failures|100%|100%|
 |ExSheet.Engine.Formulas.FunctionLibrary.Fit|100%||
@@ -1375,6 +1375,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.NameNode|100%|100%|
 |ExSheet.Engine.Formulas.Node|100%||
 |ExSheet.Engine.Formulas.NumberNode|100%||
+|ExSheet.Engine.Formulas.NumberSpelling|100%|86.8%|
 |ExSheet.Engine.Formulas.Operand|97.8%|91.6%|
 |ExSheet.Engine.Formulas.ParenthesesNode|100%||
 |ExSheet.Engine.Formulas.Parser|99%|89.6%|
@@ -1389,7 +1390,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.ReferenceNode|100%||
 |ExSheet.Engine.Formulas.ReferenceRewriter|100%|100%|
 |ExSheet.Engine.Formulas.ReferenceShift|100%|95.6%|
-|ExSheet.Engine.Formulas.RegularExpression|94.4%|78.3%|
+|ExSheet.Engine.Formulas.RegularExpression|94.4%|78.5%|
 |ExSheet.Engine.Formulas.RegularExpression.AgainNode|100%||
 |ExSheet.Engine.Formulas.RegularExpression.AgainStep|100%||
 |ExSheet.Engine.Formulas.RegularExpression.AnyNode|100%||
@@ -1419,7 +1420,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.StructuredReferenceNode|100%||
 |ExSheet.Engine.Formulas.TextNode|100%||
 |ExSheet.Engine.Formulas.TextOrder|100%|97.5%|
-|ExSheet.Engine.Formulas.TextSearch|89.8%|57.4%|
+|ExSheet.Engine.Formulas.TextSearch|95%|83.4%|
+|ExSheet.Engine.Formulas.TextSearch.Character|100%||
+|ExSheet.Engine.Formulas.TextSearch.Keys|100%||
+|ExSheet.Engine.Formulas.TextSearch.Piece|100%||
+|ExSheet.Engine.Formulas.TextSearch.Reading|100%||
 |ExSheet.Engine.Formulas.Token|100%||
 |ExSheet.Engine.Formulas.UnaryNode|100%||
 |ExSheet.Engine.Formulas.UnboundNameWalk|84.8%|95%|
