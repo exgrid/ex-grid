@@ -288,9 +288,9 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
   - **A test the change adds or rewrites runs locally before the push that opens or updates the
     pull request** — that test alone, picked with `--grep` (or `file:line`), never the whole file,
     on one host it runs on, `--project=chrome`, `--repeat-each=3`. Its first run is never CI's.
-    The rest of its file, the other host and Edge are CI's: `browser-repeat` runs every spec file
-    the push changed three times, on each host its tests' tags name, in both browsers, and the full
-    run takes the rest, in Chrome.
+    The rest of its file, the other host and Edge are CI's: `browser-repeat` runs every spec file the pull
+    request changes three times, on each host its tests' tags name, in both browsers, until it has passed that
+    as it stands, and the full run takes the rest, in Chrome.
     *(Decided with the user, 2026-10-06: the first CI run of #64 failed seventeen specs that had
     never run anywhere, on causes one local run shows at once — a page that threw on render, a
     click on a cell that does not take presses. Narrowed with the user, 2026-10-17: running whole
@@ -306,8 +306,8 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
     tag names: `@behaviour` on the React host, `@blazor` on both Blazor hosts (ADR-0370 section 11,
     `tests/browser/README.md`), and a new test names one. CI runs it on Linux, four tests at once on
     each runner ([ADR-0920](docs/adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md)),
-    in about ten minutes. One host on a Mac takes about twenty-five, and the worktree cannot be
-    rebuilt meanwhile, because a rebuild under a running DemoHost breaks it.
+    in about seven minutes once it has its runners. One host on a Mac takes about twenty-five, and the worktree
+    cannot be rebuilt meanwhile, because a rebuild under a running DemoHost breaks it.
   - **CI is also the judge of a failure seen only locally.** A Mac has failures of its own, so a
     local failure in a spec the change does not touch is left to CI, not settled by a full run
     of the base.

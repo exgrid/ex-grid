@@ -173,7 +173,7 @@ jobs:
       # A pull request, the queue's group and main's push are judged in Chrome; Edge takes every test ten times a day
       # in the hunt, and once in the weekly run, a dispatch and a release (ADR-0920 section 7). A pull request that
       # changes how layer 3 itself runs is judged in both, so that Edge's run is proved before a release first needs
-      # it. The specs a push changes are repeated in both browsers whatever this says.
+      # it. Changed specs are repeated in both browsers whatever this says.
       - name: Which browsers layer 3 runs in
         id: browsers
         env:
@@ -205,32 +205,31 @@ jobs:
           ' .github/layer3-shards.json)
           echo "shards=${shards}" >> "$GITHUB_OUTPUT"
 
-      # The spec files the pull request adds or changes against its base (its merge commit is
-      # HEAD here) that this push changed. A merge of the base brings the base's changes, which
-      # are not the pull request's and drop out. The push that opens the pull request, and one
-      # whose earlier head is not in the history, take all of the pull request's. Only what the
-      # push changed, so the job ends inside the full run's time: it first took every spec file
-      # the pull request changes, on every push, and on #42 that was 17 files and 1158 tests,
-      # longer than the full run (run 36952902974). Read here, once, so that a push which changes
-      # none starts no runner to say so.
-      - name: The spec files this push changes
+      # The spec files to repeat: of those the pull request adds or changes against its base (its merge commit is HEAD
+      # here), the ones that differ from the newest commit whose repeats passed, on this branch or on one it stands on.
+      # What main brought is not the pull request's and drops out. It is not what this push changed: a push calls off the
+      # run before it, and of 28 changes to a spec file that went into main on 2026-12-24 and 25, eleven had never been
+      # repeated as they were (ADR-0056 rule 4). Nor is it every one the pull request changes: on #42 that was 17 files
+      # and 1158 tests on every push, longer than the full run (run 36952902974). Read here, once, so that a push with
+      # nothing to repeat starts no runner to say so. judged-by.mjs believes a run by this step's name.
+      - name: The spec files still to repeat
         id: specs
         if: github.event_name == 'pull_request' && steps.which.outputs.layer3 == 'true'
         env:
-          BASE: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
           FROM: ${{ steps.which.outputs.from }}
-          BEFORE: ${{ github.event.action == 'synchronize' && github.event.before || '' }}
-          AFTER: ${{ github.event.pull_request.head.sha }}
         run: |
-          # A push to the top of a stack may bring what the ones under it change, which only this run repeats. One
-          # that opens the pull request brings its own: what is under it was repeated while that was the top.
-          if [ -n "${BEFORE}" ] && git fetch --quiet --filter=blob:none origin "${BEFORE}" 2>/dev/null; then
-            in_pr=$(git diff --name-only --diff-filter=AMR "${FROM}" HEAD -- 'tests/browser/*.spec.mjs')
-            in_push=$(git diff --name-only "${BEFORE}" "${AFTER}" -- 'tests/browser/*.spec.mjs')
-            changed=$(comm -12 <(printf '%s\n' "${in_pr}" | sort -u) <(printf '%s\n' "${in_push}" | sort -u))
-          else
-            FROM=$(git merge-base "origin/${BASE}" HEAD)
-            changed=$(git diff --name-only --diff-filter=AMR "${FROM}" HEAD -- 'tests/browser/*.spec.mjs')
+          changed=$(git diff --name-only --diff-filter=AMR "${FROM}" HEAD -- 'tests/browser/*.spec.mjs')
+          if [ -n "${changed}" ]; then
+            passed=$(node tools/scripts/judged-by.mjs repeated)
+            echo "Repeats passed up to: ${passed:-none of this branch, nor of one it stands on}"
+            # A commit that GitHub no longer has says nothing of what was repeated: then all of them are.
+            if [ -n "${passed}" ] && git fetch --quiet --filter=blob:none origin "${passed}"; then
+              since=$(git diff --name-only "${passed}" "${HEAD}" -- 'tests/browser/*.spec.mjs')
+              changed=$(comm -12 <(sort -u <<<"${changed}") <(sort -u <<<"${since}"))
+            fi
           fi
           # A file the pull request changes only in comments runs as it did on the base, so it is not
           # repeated: every line the pull request adds or removes in it is blank or a comment. On
@@ -248,10 +247,10 @@ jobs:
           specs=$(printf '%s\n' ${code} | sed '/^$/d; s#^tests/browser/##' | tr '\n' ' ')
           echo "specs=${specs% }" >> "$GITHUB_OUTPUT"
           echo "Repeated: ${specs:-none}"
-          # A push that changes no spec file in code, a helper alone among them, repeats nothing, and
-          # that is said where the run is read rather than only in its log.
+          # A push with nothing to repeat, one that changes a helper alone among them, says so where the run is read
+          # rather than only in its log.
           if [ -z "${specs}" ]; then
-            echo "Nothing repeated: this push changes no spec file of the pull request's in code." >> "$GITHUB_STEP_SUMMARY"
+            echo "Nothing repeated: no spec file that the pull request changes in code is still to pass its repeats." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   # Everything .NET built, and its layers 1 and 2, in two halves side by side, so that neither outlasts layer 3 (ADR-0920
@@ -1046,12 +1045,12 @@ jobs:
             done
           done
 
-  # The spec files a push to a pull request changes (the changes job lists them), each run three times over on
-  # each host and in both browsers (tests/browser/README.md, "Before a new or changed spec goes in"). A test that
-  # fails one time in a few fails here, on the branch that wrote it, rather than later on a
-  # branch that did not touch it. Only the files themselves: a change to a helper they import is
-  # the full run's to cover. retries stays 0 (ADR-0026), so a repeat that fails is a failure, and
-  # counted-run.sh fails the job unless every test the files list ran three times (ADR-0220).
+  # The spec files a pull request changes, until each has passed here as it is (the changes job lists them), run three
+  # times over on each host and in both browsers (tests/browser/README.md, "Before a new or changed spec goes in"). A
+  # test that fails one time in a few fails here, on the branch that wrote it, rather than later on a branch that did
+  # not touch it. Only the files themselves: a change to a helper they import is the full run's to cover. retries stays 0
+  # (ADR-0026), so a repeat that fails is a failure, and counted-run.sh fails the job unless every test the files list
+  # ran three times (ADR-0220).
   # Only on a pull request: a merge queue's group (ADR-0690) carries heads whose changed specs were
   # repeated on their own pull requests, and repeating them all again together is hours of runners.
   browser-repeat:
