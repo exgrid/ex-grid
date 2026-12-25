@@ -1,10 +1,11 @@
 // ExSheet's Context Menu commands (ADR-0036), C#'s SheetCommandIds and ContextCommandsFor: inserting and deleting the
-// rows or columns the Selection spans, hiding and unhiding them over whole rows or whole columns (ADR-0731), and Format
-// Cells (ADR-0071). A command carries no label: the menu asks the grid's `commandLabel` for the wording of an id, which
+// rows or columns the Selection spans, hiding and unhiding them over whole rows or whole columns (ADR-0731), what is
+// said about the Focus's cell (ADR-0776), and Format Cells (ADR-0071). A command carries no label: the menu asks the grid's `commandLabel` for the wording of an id, which
 // the Sheet answers from its words for its own ids.
 
 import type { GridCommand, GridExtent, SelectionRange } from '@ex-grid/core';
 import { SheetEdit, type CellRange } from '@ex-grid/sheet-engine';
+import type { SheetAnnotationCommand } from './sheet-annotations';
 import { sheetFindLabelIds } from './sheet-find-panel';
 import type { SheetPlaces } from './sheet-places';
 import type { SheetContextCommand, SheetFindWithinWord, SheetSortChoice, SheetWords } from './sheet-words';
@@ -22,12 +23,18 @@ export const sheetCommandIds: Readonly<Record<SheetContextCommand, string>> = Ob
     sortAscending: 'exsheet.sort-ascending',
     sortDescending: 'exsheet.sort-descending',
     customSort: 'exsheet.custom-sort',
+    newComment: 'exsheet.new-comment',
+    newNote: 'exsheet.new-note',
+    replyToComment: 'exsheet.reply-to-comment',
+    deleteComment: 'exsheet.delete-comment',
+    editNote: 'exsheet.edit-note',
+    deleteNote: 'exsheet.delete-note',
     formatCells: 'exsheet.format-cells',
 });
 
 const commands: readonly SheetContextCommand[] = [
     'insertRows', 'deleteRows', 'insertColumns', 'deleteColumns', 'hideRows', 'unhideRows', 'hideColumns', 'unhideColumns', 'sortAscending',
-    'sortDescending', 'customSort', 'formatCells',
+    'sortDescending', 'customSort', 'newComment', 'newNote', 'replyToComment', 'deleteComment', 'editNote', 'deleteNote', 'formatCells',
 ];
 const commandOfId: ReadonlyMap<string, SheetContextCommand> = new Map(commands.map(command => [sheetCommandIds[command], command]));
 
@@ -51,6 +58,8 @@ export interface SheetContextActions {
     /** Sort A to Z, Sort Z to A or Custom Sort… over the Selection, as the toolbar's Sort menu does it (ADR-0732). */
     readonly sort: (kind: SheetSortChoice) => void;
     readonly formatCells: () => void;
+    /** What the menu offers for what is said about the Focus's cell, by what it has now (ADR-0776 section 4). */
+    readonly annotation: readonly { readonly command: SheetAnnotationCommand; readonly invoke: () => void }[];
 }
 
 /**
@@ -95,6 +104,7 @@ export function sheetContextCommands(selection: readonly SelectionRange[], exten
         { id: sheetCommandIds.sortAscending, enabled: selection.length > 0, invoke: () => { actions.sort('ascending'); } },
         { id: sheetCommandIds.sortDescending, enabled: selection.length > 0, invoke: () => { actions.sort('descending'); } },
         { id: sheetCommandIds.customSort, enabled: selection.length > 0, invoke: () => { actions.sort('custom'); } },
+        ...actions.annotation.map(({ command, invoke }) => ({ id: sheetCommandIds[command], enabled: true, invoke })),
         { id: sheetCommandIds.formatCells, enabled: selection.length > 0, invoke: actions.formatCells },
     ];
 }

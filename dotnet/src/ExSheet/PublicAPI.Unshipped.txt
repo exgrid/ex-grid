@@ -1,12 +1,22 @@
 #nullable enable
 const ExSheet.SheetCommandIds.CustomSort = "exsheet.custom-sort" -> string!
+const ExSheet.SheetCommandIds.DeleteComment = "exsheet.delete-comment" -> string!
+const ExSheet.SheetCommandIds.DeleteNote = "exsheet.delete-note" -> string!
+const ExSheet.SheetCommandIds.EditNote = "exsheet.edit-note" -> string!
 const ExSheet.SheetCommandIds.HideColumns = "exsheet.hide-columns" -> string!
 const ExSheet.SheetCommandIds.HideRows = "exsheet.hide-rows" -> string!
+const ExSheet.SheetCommandIds.NewComment = "exsheet.new-comment" -> string!
+const ExSheet.SheetCommandIds.NewNote = "exsheet.new-note" -> string!
+const ExSheet.SheetCommandIds.ReplyToComment = "exsheet.reply-to-comment" -> string!
 const ExSheet.SheetCommandIds.SortAscending = "exsheet.sort-ascending" -> string!
 const ExSheet.SheetCommandIds.SortDescending = "exsheet.sort-descending" -> string!
 const ExSheet.SheetCommandIds.UnhideColumns = "exsheet.unhide-columns" -> string!
 const ExSheet.SheetCommandIds.UnhideRows = "exsheet.unhide-rows" -> string!
+ExSheet.CommentsItem
+ExSheet.CommentsItem.CommentsItem() -> void
 ExSheet.Components.ExSheet.ClearAutoFilterAsync(string? sheet = null) -> System.Threading.Tasks.Task<bool>!
+ExSheet.Components.ExSheet.CommentAuthor.get -> ExSheet.Engine.CommentAuthor?
+ExSheet.Components.ExSheet.CommentAuthor.set -> void
 ExSheet.Components.ExSheet.FilterColumnAsync(int column, ExSheet.Engine.AutoFilterCriterion? criterion, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 ExSheet.Components.ExSheet.FreezePanesAsync(int rows, int columns, string? sheet = null) -> System.Threading.Tasks.Task<bool>!
 *REMOVED*ExSheet.Components.ExSheet.PinnedColumnCount.get -> int

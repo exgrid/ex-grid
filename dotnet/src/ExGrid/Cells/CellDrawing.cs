@@ -132,3 +132,28 @@ public sealed record CellIcon
     /// <summary>Its shapes, drawn in their order.</summary>
     public IReadOnlyList<CellIconPath> Paths { get; }
 }
+
+/// <summary>
+/// A Cell Mark (<c>CONTEXT.md</c>; ADR-0775): a small triangle in the top-right corner of one cell, which says that there is
+/// more to be known about the cell than it shows. It takes no room from the text. What it is about is not the grid's: a
+/// Consumer's cell message answers a sentence for it, as for any cell.
+/// </summary>
+public sealed record CellMark
+{
+    /// <summary>A mark in <paramref name="colour"/> that says <paramref name="label"/>.</summary>
+    /// <param name="label">What it says, in the Consumer's words: a reader is told it after the cell's value.</param>
+    /// <param name="colour">Its colour.</param>
+    /// <exception cref="ArgumentException"><paramref name="label"/> is empty.</exception>
+    public CellMark(string label, RgbColour colour)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(label);
+        Label = label;
+        Colour = colour;
+    }
+
+    /// <summary>What it says, in the Consumer's words.</summary>
+    public string Label { get; }
+
+    /// <summary>Its colour.</summary>
+    public RgbColour Colour { get; }
+}

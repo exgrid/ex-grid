@@ -1214,6 +1214,12 @@ out from under it. It is no button: a press on it is a press on the cell
 ([ADR-0771](./docs/adr/0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)).
 _Avoid_: icon set (that is a Sheet's **Icon Set**, below), badge, glyph
 
+**Cell Mark**:
+A small triangle the Consumer declares in one cell's top-right corner, with the words a reader is told, for a cell that has
+something said about it. It takes no room from the text and is no button
+([ADR-0775](./docs/adr/0775-a-consumer-declares-a-mark-in-a-cells-corner-and-the-grid-draws-it.md)).
+_Avoid_: indicator, flag (that is an Edit Verdict), comment mark (a Sheet's **Annotation** is what one of them is for)
+
 **Template Column**:
 A column whose cell contents the Consumer paints with arbitrary markup. It costs whatever that
 markup costs — the fragment rides inside the row's own boundary rather than adding one per cell
@@ -1705,6 +1711,27 @@ What a **Data Validation** does about an entry that breaks it: **Stop** holds th
 on, **Information** tells of it. Its title and text are the rule's own, or Excel's words
 ([ADR-0773](./docs/adr/0773-a-sheets-data-validations-are-document-data-the-engine-judges-an-entry-with-it-in-and-the-sheet-asks-as-excel-does.md)).
 _Avoid_: error (that is a Cell State, and an Error Value), refusal (that judges the operation)
+
+**Annotation**:
+What is said about a cell and is not in it: a **Note** or a **Comment Thread**, one a cell at most. It goes where the cell's
+content goes, and it is document data, recorded in the Sheet Document and carried by `.xlsx`
+([ADR-0776](./docs/adr/0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)).
+_Avoid_: remark, comment for both (a **Comment** is one post of a thread), message (that is what the grid shows)
+
+**Note**:
+An **Annotation** of one voice: a text and the name of who wrote it, Excel's yellow box
+([ADR-0776](./docs/adr/0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)).
+_Avoid_: comment (Excel's own name for it before 2019), memo, sticky
+
+**Comment Thread**:
+An **Annotation** others may answer: a first **Comment**, its replies, and whether it is resolved
+([ADR-0776](./docs/adr/0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)).
+_Avoid_: conversation, discussion, comment on its own
+
+**Comment**:
+One post of a **Comment Thread**: its author, the moment it was posted, and its text
+([ADR-0776](./docs/adr/0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md)).
+_Avoid_: reply for the first one, message, Note
 
 **Locked**:
 The part of a Sheet's Cell Format that says a cell takes no change while its Sheet is a Protected

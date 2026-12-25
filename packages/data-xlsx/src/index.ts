@@ -14,6 +14,7 @@ export {
     type XlsxTimePeriod,
 } from './conditional-format';
 export type { XlsxDataValidation, XlsxDataValidationErrorStyle, XlsxDataValidationsRead, XlsxDataValidationType } from './data-validation';
+export type { XlsxComment, XlsxCommentsRead, XlsxCommentThread, XlsxNote, XlsxPerson } from './comments';
 export { columnName, formatCell, maxColumns, maxRows, parseCell, type XlsxPlaceOfCell } from './cell-reference';
 export {
     autoFilterReference, elementMaxChildren, elementMaxDepth, elementMaxText, isValidTableName, referenceOf, tableReference,

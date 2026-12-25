@@ -5153,10 +5153,10 @@
                     "reference": "B1:B9",
                     "type": "containsText",
                     "priority": 3,
-                    "text": "a & \"b\"",
                     "formulas": [
                       "NOT(ISERROR(SEARCH(\"a & \"\"b\"\"\",B1)))"
                     ],
+                    "text": "a & \"b\"",
                     "format": {
                       "numberFormat": "0.0",
                       "font": {
@@ -5171,10 +5171,10 @@
                     "reference": "B1:B9",
                     "type": "notContainsText",
                     "priority": 4,
-                    "text": "x",
                     "formulas": [
                       "ISERROR(SEARCH(\"x\",B1))"
                     ],
+                    "text": "x",
                     "format": {
                       "numberFormat": "#,##0\" kg\"",
                       "font": {
@@ -5186,10 +5186,10 @@
                     "reference": "B1:B9",
                     "type": "beginsWith",
                     "priority": 5,
-                    "text": "x",
                     "formulas": [
                       "LEFT(B1,LEN(\"x\"))=\"x\""
                     ],
+                    "text": "x",
                     "format": {
                       "border": {
                         "left": {
@@ -5222,10 +5222,10 @@
                     "reference": "B1:B9",
                     "type": "endsWith",
                     "priority": 6,
-                    "text": "x",
                     "formulas": [
                       "RIGHT(B1,LEN(\"x\"))=\"x\""
                     ],
+                    "text": "x",
                     "format": {
                       "fill": {
                         "pattern": "solid",
@@ -5244,10 +5244,10 @@
                     "reference": "B1:B9",
                     "type": "timePeriod",
                     "priority": 7,
-                    "timePeriod": "today",
                     "formulas": [
                       "FLOOR(B1,1)=TODAY()"
-                    ]
+                    ],
+                    "timePeriod": "today"
                   },
                   {
                     "reference": "D1:D9",
@@ -5590,7 +5590,6 @@
                     "type": "cellIs",
                     "priority": 1,
                     "operator": "lessThan",
-                    "isExtension": true,
                     "formulas": [
                       "Limits!$A$1"
                     ],
@@ -5609,13 +5608,13 @@
                           "value": "FFFFC7CE"
                         }
                       }
-                    }
+                    },
+                    "isExtension": true
                   },
                   {
                     "reference": "B1:B9 D1",
                     "type": "colorScale",
                     "priority": 3,
-                    "isExtension": true,
                     "colorScale": [
                       {
                         "type": "min",
@@ -5632,7 +5631,8 @@
                           "value": "FF63BE7B"
                         }
                       }
-                    ]
+                    ],
+                    "isExtension": true
                   }
                 ],
                 "notRead": []
@@ -5692,10 +5692,10 @@
                     "reference": "A1",
                     "type": "expression",
                     "priority": 1,
-                    "isExtension": true,
                     "formulas": [
                       "Sales!A1>0"
-                    ]
+                    ],
+                    "isExtension": true
                   }
                 ],
                 "notRead": []
@@ -6290,15 +6290,15 @@
                     "type": "dataBar",
                     "priority": 1,
                     "dataBar": {
-                      "color": {
-                        "kind": "rgb",
-                        "value": "FF638EC6"
-                      },
                       "min": {
                         "type": "autoMin"
                       },
                       "max": {
                         "type": "autoMax"
+                      },
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF638EC6"
                       },
                       "borderColor": {
                         "kind": "rgb",
@@ -6374,10 +6374,6 @@
                     "type": "dataBar",
                     "priority": 4,
                     "dataBar": {
-                      "color": {
-                        "kind": "rgb",
-                        "value": "FF63C384"
-                      },
                       "min": {
                         "type": "num",
                         "value": "0"
@@ -6385,6 +6381,10 @@
                       "max": {
                         "type": "formula",
                         "value": "$D$1&\"<\""
+                      },
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF63C384"
                       },
                       "minLength": 5,
                       "maxLength": 50,
@@ -6399,15 +6399,15 @@
                     "type": "dataBar",
                     "priority": 8,
                     "dataBar": {
-                      "color": {
-                        "kind": "rgb",
-                        "value": "FF638EC6"
-                      },
                       "min": {
                         "type": "min"
                       },
                       "max": {
                         "type": "max"
+                      },
+                      "color": {
+                        "kind": "rgb",
+                        "value": "FF638EC6"
                       },
                       "minLength": 10,
                       "maxLength": 90,
@@ -6418,7 +6418,6 @@
                     "reference": "C1:C9",
                     "type": "dataBar",
                     "priority": 5,
-                    "isExtension": true,
                     "dataBar": {
                       "min": {
                         "type": "min"
@@ -6427,24 +6426,24 @@
                         "type": "num",
                         "value": "Limits!$A$1"
                       },
-                      "minLength": 10,
-                      "maxLength": 90,
                       "color": {
                         "kind": "rgb",
                         "value": "FFFF555A"
                       },
+                      "minLength": 10,
+                      "maxLength": 90,
                       "axisPosition": "middle",
                       "axisColor": {
                         "kind": "rgb",
                         "value": "FF000000"
                       }
-                    }
+                    },
+                    "isExtension": true
                   },
                   {
                     "reference": "D1:D9",
                     "type": "iconSet",
                     "priority": 6,
-                    "isExtension": true,
                     "iconSet": {
                       "set": "3Stars",
                       "values": [
@@ -6461,13 +6460,13 @@
                           "value": "67"
                         }
                       ]
-                    }
+                    },
+                    "isExtension": true
                   },
                   {
                     "reference": "D1:D9",
                     "type": "iconSet",
                     "priority": 7,
-                    "isExtension": true,
                     "iconSet": {
                       "set": "3Arrows",
                       "values": [
@@ -6496,7 +6495,8 @@
                           "index": 4
                         }
                       ]
-                    }
+                    },
+                    "isExtension": true
                   }
                 ],
                 "notRead": []
@@ -7074,10 +7074,10 @@
                     "reference": "A1:A9",
                     "type": "expression",
                     "priority": 1,
-                    "isExtension": true,
                     "formulas": [
                       "Limits!$A$1>1"
-                    ]
+                    ],
+                    "isExtension": true
                   }
                 ],
                 "notRead": []
@@ -7087,37 +7087,37 @@
                   {
                     "reference": "B2:B9 D4",
                     "type": "whole",
+                    "formulas": [
+                      "1",
+                      "$F$1"
+                    ],
                     "allowBlank": true,
                     "showsInputMessage": true,
                     "showsErrorMessage": true,
                     "errorTitle": "Nights",
                     "error": "1 to 10.\nAsk <first>.",
                     "promptTitle": "Nights",
-                    "prompt": "A \"whole\" number.",
-                    "formulas": [
-                      "1",
-                      "$F$1"
-                    ]
+                    "prompt": "A \"whole\" number."
                   },
                   {
                     "reference": "A2:A1048576",
                     "type": "list",
-                    "allowBlank": true,
-                    "showsInputMessage": true,
-                    "showsErrorMessage": true,
                     "formulas": [
                       "\"open,held,\"\"closed\"\"\""
-                    ]
+                    ],
+                    "allowBlank": true,
+                    "showsInputMessage": true,
+                    "showsErrorMessage": true
                   },
                   {
                     "reference": "C2",
                     "type": "date",
                     "operator": "greaterThanOrEqual",
-                    "showsErrorMessage": true,
-                    "errorStyle": "warning",
                     "formulas": [
                       "TODAY()"
-                    ]
+                    ],
+                    "showsErrorMessage": true,
+                    "errorStyle": "warning"
                   },
                   {
                     "reference": "C4",
@@ -7129,25 +7129,25 @@
                   {
                     "reference": "C1",
                     "type": "list",
+                    "formulas": [
+                      "Lists!$A$1:$A$3"
+                    ],
                     "allowBlank": true,
                     "hidesDropDown": true,
                     "showsInputMessage": true,
                     "showsErrorMessage": true,
-                    "isExtension": true,
-                    "formulas": [
-                      "Lists!$A$1:$A$3"
-                    ]
+                    "isExtension": true
                   },
                   {
                     "reference": "C3",
                     "type": "textLength",
                     "operator": "notBetween",
-                    "errorStyle": "information",
-                    "isExtension": true,
                     "formulas": [
                       "1",
                       "Lists!$B$1"
-                    ]
+                    ],
+                    "errorStyle": "information",
+                    "isExtension": true
                   }
                 ],
                 "notRead": []
@@ -7310,6 +7310,1059 @@
               "customRowHeights": false,
               "hiddenRows": false,
               "frozenPanes": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0776 §6: Notes are written as Excel writes them: a comments part, the author's name on the first line in bold, and a drawing with a box beside each cell, hidden unless kept open; and all are read back",
+      "steps": [
+        {
+          "addSheet": "Plain"
+        },
+        {
+          "addSheet": "Orders",
+          "columns": [
+            {
+              "first": 1,
+              "last": 1,
+              "width": 20.7109375
+            },
+            {
+              "first": 2,
+              "last": 3,
+              "width": 3,
+              "hidden": true
+            }
+          ],
+          "hiddenRows": [
+            [
+              2,
+              4
+            ]
+          ]
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "number",
+            "value": "1"
+          }
+        },
+        {
+          "note": {
+            "at": "B2",
+            "author": "Mai",
+            "text": "Mai:\nAsk the desk\n first <today>"
+          }
+        },
+        {
+          "note": {
+            "at": "A1",
+            "author": "",
+            "text": "Nobody\u0007"
+          }
+        },
+        {
+          "note": {
+            "at": "XFD1048576",
+            "author": "R&D",
+            "text": "R&D: not a heading",
+            "isOpen": true
+          }
+        },
+        {
+          "note": {
+            "at": "C9",
+            "author": "Mai",
+            "text": ""
+          }
+        },
+        {
+          "note": {
+            "at": "C10",
+            "author": "Mai",
+            "text": "Mai:"
+          }
+        },
+        {
+          "note": {
+            "at": "D12",
+            "author": "Mai",
+            "text": "この行は箱の幅より長いので、何行かに折り返して書かれます。\nこの行は箱の幅より長いので、何行かに折り返して書かれます。\nこの行は箱の幅より長いので、何行かに折り返して書かれます。\nshort\nshort\nshort\nshort"
+          }
+        },
+        {
+          "dataValidation": {
+            "reference": "A1",
+            "type": "none",
+            "showsInputMessage": true,
+            "prompt": "x"
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "read": [
+        "comments"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"2\" max=\"2\" width=\"20.7109375\" customWidth=\"1\" /><col min=\"3\" max=\"4\" width=\"3\" customWidth=\"1\" hidden=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"3\" hidden=\"1\" /><row r=\"4\" hidden=\"1\" /><row r=\"5\" hidden=\"1\" /></sheetData><dataValidations count=\"1\"><dataValidation showInputMessage=\"1\" prompt=\"x\" sqref=\"A1\" /></dataValidations><legacyDrawing r:id=\"rId1\" /></worksheet>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><comments xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><authors><author>Mai</author><author /><author>R&amp;D</author></authors><commentList><comment ref=\"B2\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b /><sz val=\"9\" /><color indexed=\"81\" /><rFont val=\"Tahoma\" /><family val=\"2\" /></rPr><t>Mai:</t></r><r><rPr><sz val=\"9\" /><color indexed=\"81\" /><rFont val=\"Tahoma\" /><family val=\"2\" /></rPr><t xml:space=\"preserve\">\nAsk the desk\n first &lt;today&gt;</t></r></text></comment><comment ref=\"A1\" authorId=\"1\" shapeId=\"0\"><text><r><rPr><sz val=\"9\" /><color indexed=\"81\" /><rFont val=\"Tahoma\" /><family val=\"2\" /></rPr><t>Nobody_x0007_</t></r></text></comment><comment ref=\"XFD1048576\" authorId=\"2\" shapeId=\"0\"><text><r><rPr><sz val=\"9\" /><color indexed=\"81\" /><rFont val=\"Tahoma\" /><family val=\"2\" /></rPr><t>R&amp;D: not a heading</t></r></text></comment><comment ref=\"C9\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><sz val=\"9\" /><color indexed=\"81\" /><rFont val=\"Tahoma\" /><family val=\"2\" /></rPr><t></t></r></text></comment><comment ref=\"C10\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><b /><sz val=\"9\" /><color indexed=\"81\" /><rFont val=\"Tahoma\" /><family val=\"2\" /></rPr><t>Mai:</t></r></text></comment><comment ref=\"D12\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><sz val=\"9\" /><color indexed=\"81\" /><rFont val=\"Tahoma\" /><family val=\"2\" /></rPr><t xml:space=\"preserve\">この行は箱の幅より長いので、何行かに折り返して書かれます。\nこの行は箱の幅より長いので、何行かに折り返して書かれます。\nこの行は箱の幅より長いので、何行かに折り返して書かれます。\nshort\nshort\nshort\nshort</t></r></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\" /></o:shapelayout><v:shapetype id=\"_x0000_t202\" coordsize=\"21600,21600\" o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\" /><v:path gradientshapeok=\"t\" o:connecttype=\"rect\" /></v:shapetype><v:shape id=\"_x0000_s1025\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:168pt;margin-top:7.5pt;width:108pt;height:59.25pt;z-index:1;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>4, 15, 0, 10, 6, 31, 7, 9</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>1</x:Row><x:Column>1</x:Column></x:ClientData></v:shape><v:shape id=\"_x0000_s1026\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:2;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>1, 15, 0, 2, 4, 14, 7, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>0</x:Row><x:Column>0</x:Column></x:ClientData></v:shape><v:shape id=\"_x0000_s1027\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:786288.75pt;margin-top:15728535.75pt;width:108pt;height:59.25pt;z-index:3;visibility:visible\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>16381, 48, 1048572, 1, 16383, 64, 1048575, 20</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>1048575</x:Row><x:Column>16383</x:Column><x:Visible /></x:ClientData></v:shape><v:shape id=\"_x0000_s1028\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:168pt;margin-top:67.5pt;width:108pt;height:59.25pt;z-index:4;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>4, 15, 7, 10, 6, 31, 11, 9</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>8</x:Row><x:Column>2</x:Column></x:ClientData></v:shape><v:shape id=\"_x0000_s1029\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:168pt;margin-top:82.5pt;width:108pt;height:59.25pt;z-index:5;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>4, 15, 8, 10, 6, 31, 12, 9</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>9</x:Row><x:Column>2</x:Column></x:ClientData></v:shape><v:shape id=\"_x0000_s1030\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:168pt;margin-top:112.5pt;width:108pt;height:153.75pt;z-index:6;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>4, 15, 10, 10, 6, 31, 20, 15</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>11</x:Row><x:Column>3</x:Column></x:ClientData></v:shape></xml>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet2.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\" /></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Plain\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"Orders\" sheetId=\"2\" r:id=\"rId2\" /></sheets><calcPr calcId=\"191029\" /></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /><Override PartName=\"/xl/comments1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml\" /></Types>"
+          ]
+        ],
+        "read": {
+          "comments": [
+            {
+              "notes": [],
+              "threads": [],
+              "notRead": []
+            },
+            {
+              "notes": [
+                {
+                  "at": "B2",
+                  "author": "Mai",
+                  "text": "Mai:\nAsk the desk\n first <today>"
+                },
+                {
+                  "at": "A1",
+                  "author": "",
+                  "text": "Nobody\u0007"
+                },
+                {
+                  "at": "XFD1048576",
+                  "author": "R&D",
+                  "text": "R&D: not a heading",
+                  "isOpen": true
+                },
+                {
+                  "at": "C9",
+                  "author": "Mai",
+                  "text": ""
+                },
+                {
+                  "at": "C10",
+                  "author": "Mai",
+                  "text": "Mai:"
+                },
+                {
+                  "at": "D12",
+                  "author": "Mai",
+                  "text": "この行は箱の幅より長いので、何行かに折り返して書かれます。\nこの行は箱の幅より長いので、何行かに折り返して書かれます。\nこの行は箱の幅より長いので、何行かに折り返して書かれます。\nshort\nshort\nshort\nshort"
+                }
+              ],
+              "threads": [],
+              "notRead": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0776 §6: threads are written in parts of their own by the workbook's persons, each once, with what Excel leaves beside them for versions that know none; a comment with no id is given one made from its place, past any that is taken; and all are read back",
+      "steps": [
+        {
+          "addSheet": "Orders"
+        },
+        {
+          "addTable": {
+            "name": "Desks",
+            "headerRow": 0,
+            "firstColumn": 0,
+            "dataRows": 1,
+            "columns": [
+              "Desk"
+            ]
+          }
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "sharedString",
+            "text": "Desk"
+          }
+        },
+        {
+          "commentThread": {
+            "at": "C3",
+            "comments": [
+              {
+                "author": {
+                  "name": "Mai Ito",
+                  "userId": "S::mai@example.com::1f0c",
+                  "providerId": "AD"
+                },
+                "posted": "2026-12-24T10:30:00.00",
+                "text": "Is this rate right?",
+                "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+              },
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:31:05.1234567",
+                "text": "Yes."
+              },
+              {
+                "author": {
+                  "name": "Mai Ito",
+                  "userId": "S::mai@example.com::1f0c",
+                  "providerId": "AD"
+                },
+                "posted": "2026-12-24T10:32:00",
+                "text": "Thanks,\n<Ken> & co_x0041_"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "D4",
+            "isResolved": true,
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "0001-01-01T00:00:00",
+                "text": "",
+                "id": "{00000003-0003-4001-8000-000000000001}"
+              }
+            ]
+          }
+        },
+        {
+          "note": {
+            "at": "B2",
+            "author": "Mai",
+            "text": "A Note"
+          }
+        },
+        {
+          "flush": true
+        },
+        {
+          "addSheet": "Bare"
+        },
+        {
+          "addSheet": "Notes"
+        },
+        {
+          "note": {
+            "at": "A1",
+            "author": "Mai",
+            "text": "Second"
+          }
+        },
+        {
+          "addSheet": "More"
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Mai Ito"
+                },
+                "posted": "2024-02-29T23:59:59.9",
+                "text": "By a name alone"
+              }
+            ]
+          }
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "read": [
+        "comments"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row></sheetData><legacyDrawing r:id=\"rId2\" /><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet3.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /><legacyDrawing r:id=\"rId1\" /></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet4.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /><legacyDrawing r:id=\"rId1\" /></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"1\" uniqueCount=\"1\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Desk</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/tables/table1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"1\" name=\"Desks\" displayName=\"Desks\" ref=\"A1:A2\" totalsRowShown=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><autoFilter ref=\"A1:A2\" /><tableColumns count=\"1\"><tableColumn id=\"1\" name=\"Desk\" /></tableColumns><tableStyleInfo name=\"TableStyleMedium2\" showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\" /></table>"
+          ],
+          [
+            "xl/comments1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><comments xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><authors><author>tc={5A7F1C3E-0B2D-4E6F-8A91-000000000001}</author><author>tc={00000003-0003-4001-8000-000000000001}</author><author>Mai</author></authors><commentList><comment ref=\"C3\" authorId=\"0\" shapeId=\"0\" xr:uid=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text><t xml:space=\"preserve\">[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    Is this rate right?\nReply:\n    Yes.\nReply:\n    Thanks,\n&lt;Ken&gt; &amp; co_x005F_x0041_</t></text></comment><comment ref=\"D4\" authorId=\"1\" shapeId=\"0\" xr:uid=\"{00000003-0003-4001-8000-000000000001}\"><text><t xml:space=\"preserve\">[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    </t></text></comment><comment ref=\"B2\" authorId=\"2\" shapeId=\"0\"><text><r><rPr><sz val=\"9\" /><color indexed=\"81\" /><rFont val=\"Tahoma\" /><family val=\"2\" /></rPr><t>A Note</t></r></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/drawings/vmlDrawing1.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\" /></o:shapelayout><v:shapetype id=\"_x0000_t202\" coordsize=\"21600,21600\" o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\" /><v:path gradientshapeok=\"t\" o:connecttype=\"rect\" /></v:shapetype><v:shape id=\"_x0000_s1025\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:155.25pt;margin-top:22.5pt;width:108pt;height:266.25pt;z-index:1;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>3, 15, 1, 10, 5, 31, 19, 5</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>2</x:Row><x:Column>2</x:Column></x:ClientData></v:shape><v:shape id=\"_x0000_s1026\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:203.25pt;margin-top:37.5pt;width:108pt;height:198.75pt;z-index:2;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>4, 15, 2, 10, 6, 31, 15, 15</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>3</x:Row><x:Column>3</x:Column></x:ClientData></v:shape><v:shape id=\"_x0000_s1027\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:107.25pt;margin-top:7.5pt;width:108pt;height:59.25pt;z-index:3;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>2, 15, 0, 10, 4, 31, 4, 9</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>1</x:Row><x:Column>1</x:Column></x:ClientData></v:shape></xml>"
+          ],
+          [
+            "xl/threadedComments/threadedComment1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><ThreadedComments xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\"><threadedComment ref=\"C3\" dT=\"2026-12-24T10:30:00.00\" personId=\"{00000000-0000-4000-8000-000000000001}\" id=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Is this rate right?</text></threadedComment><threadedComment ref=\"C3\" dT=\"2026-12-24T10:31:05.1234567\" personId=\"{00000000-0000-4000-8000-000000000002}\" id=\"{00000003-0003-4001-8000-000000000002}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Yes.</text></threadedComment><threadedComment ref=\"C3\" dT=\"2026-12-24T10:32:00\" personId=\"{00000000-0000-4000-8000-000000000001}\" id=\"{00000003-0003-4001-8000-000000000003}\" parentId=\"{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\"><text>Thanks,\n&lt;Ken&gt; &amp; co_x005F_x0041_</text></threadedComment><threadedComment ref=\"D4\" dT=\"0001-01-01T00:00:00\" personId=\"{00000000-0000-4000-8000-000000000002}\" id=\"{00000003-0003-4001-8000-000000000001}\" done=\"1\"><text /></threadedComment></ThreadedComments>"
+          ],
+          [
+            "xl/comments2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><comments xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><authors><author>Mai</author></authors><commentList><comment ref=\"A1\" authorId=\"0\" shapeId=\"0\"><text><r><rPr><sz val=\"9\" /><color indexed=\"81\" /><rFont val=\"Tahoma\" /><family val=\"2\" /></rPr><t>Second</t></r></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/drawings/vmlDrawing2.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"2\" /></o:shapelayout><v:shapetype id=\"_x0000_t202\" coordsize=\"21600,21600\" o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\" /><v:path gradientshapeok=\"t\" o:connecttype=\"rect\" /></v:shapetype><v:shape id=\"_x0000_s2049\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:1;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>1, 15, 0, 2, 3, 31, 4, 1</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>0</x:Row><x:Column>0</x:Column></x:ClientData></v:shape></xml>"
+          ],
+          [
+            "xl/comments3.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><comments xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"xr\" xmlns:xr=\"http://schemas.microsoft.com/office/spreadsheetml/2014/revision\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><authors><author>tc={00000001-0001-4004-8000-000000000001}</author></authors><commentList><comment ref=\"A1\" authorId=\"0\" shapeId=\"0\" xr:uid=\"{00000001-0001-4004-8000-000000000001}\"><text><t xml:space=\"preserve\">[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\nComment:\n    By a name alone</t></text></comment></commentList></comments>"
+          ],
+          [
+            "xl/drawings/vmlDrawing3.vml",
+            "<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"3\" /></o:shapelayout><v:shapetype id=\"_x0000_t202\" coordsize=\"21600,21600\" o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\" /><v:path gradientshapeok=\"t\" o:connecttype=\"rect\" /></v:shapetype><v:shape id=\"_x0000_s3073\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:210pt;z-index:1;visibility:hidden\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\" /><v:shadow on=\"t\" color=\"black\" obscured=\"t\" /><v:path o:connecttype=\"none\" /><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells /><x:SizeWithCells /><x:Anchor>1, 15, 0, 2, 3, 31, 14, 2</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>0</x:Row><x:Column>0</x:Column></x:ClientData></v:shape></xml>"
+          ],
+          [
+            "xl/threadedComments/threadedComment2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><ThreadedComments xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\"><threadedComment ref=\"A1\" dT=\"2024-02-29T23:59:59.9\" personId=\"{00000000-0000-4000-8000-000000000003}\" id=\"{00000001-0001-4004-8000-000000000001}\"><text>By a name alone</text></threadedComment></ThreadedComments>"
+          ],
+          [
+            "xl/persons/person.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><personList xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments\"><person displayName=\"Mai Ito\" id=\"{00000000-0000-4000-8000-000000000001}\" userId=\"S::mai@example.com::1f0c\" providerId=\"AD\" /><person displayName=\"Ken Sato\" id=\"{00000000-0000-4000-8000-000000000002}\" userId=\"Ken Sato\" providerId=\"None\" /><person displayName=\"Mai Ito\" id=\"{00000000-0000-4000-8000-000000000003}\" /></personList>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/table\" Target=\"../tables/table1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing1.vml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments1.xml\" /><Relationship Id=\"rId4\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment1.xml\" /></Relationships>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet3.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing2.vml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments2.xml\" /></Relationships>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet4.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing\" Target=\"../drawings/vmlDrawing3.vml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"../comments3.xml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/threadedComment\" Target=\"../threadedComments/threadedComment2.xml\" /></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Orders\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"Bare\" sheetId=\"2\" r:id=\"rId2\" /><sheet name=\"Notes\" sheetId=\"3\" r:id=\"rId3\" /><sheet name=\"More\" sheetId=\"4\" r:id=\"rId4\" /></sheets><calcPr calcId=\"191029\" /></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet3.xml\" /><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet4.xml\" /><Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /><Relationship Id=\"rId6\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\" /><Relationship Id=\"rId7\" Type=\"http://schemas.microsoft.com/office/2017/10/relationships/person\" Target=\"persons/person.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Default Extension=\"vml\" ContentType=\"application/vnd.openxmlformats-officedocument.vmlDrawing\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet3.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet4.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\" /><Override PartName=\"/xl/tables/table1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml\" /><Override PartName=\"/xl/comments1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml\" /><Override PartName=\"/xl/comments2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml\" /><Override PartName=\"/xl/comments3.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml\" /><Override PartName=\"/xl/threadedComments/threadedComment1.xml\" ContentType=\"application/vnd.ms-excel.threadedcomments+xml\" /><Override PartName=\"/xl/threadedComments/threadedComment2.xml\" ContentType=\"application/vnd.ms-excel.threadedcomments+xml\" /><Override PartName=\"/xl/persons/person.xml\" ContentType=\"application/vnd.ms-excel.person+xml\" /></Types>"
+          ]
+        ],
+        "read": {
+          "comments": [
+            {
+              "notes": [
+                {
+                  "at": "B2",
+                  "author": "Mai",
+                  "text": "A Note"
+                }
+              ],
+              "threads": [
+                {
+                  "at": "C3",
+                  "comments": [
+                    {
+                      "author": {
+                        "name": "Mai Ito",
+                        "userId": "S::mai@example.com::1f0c",
+                        "providerId": "AD"
+                      },
+                      "posted": "2026-12-24T10:30:00.00",
+                      "text": "Is this rate right?",
+                      "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+                    },
+                    {
+                      "author": {
+                        "name": "Ken Sato",
+                        "userId": "Ken Sato",
+                        "providerId": "None"
+                      },
+                      "posted": "2026-12-24T10:31:05.1234567",
+                      "text": "Yes.",
+                      "id": "{00000003-0003-4001-8000-000000000002}"
+                    },
+                    {
+                      "author": {
+                        "name": "Mai Ito",
+                        "userId": "S::mai@example.com::1f0c",
+                        "providerId": "AD"
+                      },
+                      "posted": "2026-12-24T10:32:00",
+                      "text": "Thanks,\n<Ken> & co_x0041_",
+                      "id": "{00000003-0003-4001-8000-000000000003}"
+                    }
+                  ]
+                },
+                {
+                  "at": "D4",
+                  "comments": [
+                    {
+                      "author": {
+                        "name": "Ken Sato",
+                        "userId": "Ken Sato",
+                        "providerId": "None"
+                      },
+                      "posted": "0001-01-01T00:00:00",
+                      "text": "",
+                      "id": "{00000003-0003-4001-8000-000000000001}"
+                    }
+                  ],
+                  "isResolved": true
+                }
+              ],
+              "notRead": []
+            },
+            {
+              "notes": [],
+              "threads": [],
+              "notRead": []
+            },
+            {
+              "notes": [
+                {
+                  "at": "A1",
+                  "author": "Mai",
+                  "text": "Second"
+                }
+              ],
+              "threads": [],
+              "notRead": []
+            },
+            {
+              "notes": [],
+              "threads": [
+                {
+                  "at": "A1",
+                  "comments": [
+                    {
+                      "author": {
+                        "name": "Mai Ito"
+                      },
+                      "posted": "2024-02-29T23:59:59.9",
+                      "text": "By a name alone",
+                      "id": "{00000001-0001-4004-8000-000000000001}"
+                    }
+                  ]
+                }
+              ],
+              "notRead": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0776 §6: a Note or a thread the file cannot hold is refused, and the sheet is written on: outside the sheet, a second on its cell, half of a surrogate pair, no comment, no author, no moment, or an id that is no GUID or is another's",
+      "steps": [
+        {
+          "addSheet": "Orders"
+        },
+        {
+          "note": {
+            "at": [
+              1048576,
+              0
+            ],
+            "author": "",
+            "text": ""
+          }
+        },
+        {
+          "note": {
+            "at": [
+              0,
+              -1
+            ],
+            "author": "",
+            "text": ""
+          }
+        },
+        {
+          "note": {
+            "at": "A1",
+            "author": "",
+            "text": {
+              "utf16": "half \\uD800"
+            }
+          }
+        },
+        {
+          "note": {
+            "at": "A1",
+            "author": {
+              "utf16": "\\uDC00"
+            },
+            "text": ""
+          }
+        },
+        {
+          "commentThread": {
+            "at": [
+              0,
+              16384
+            ],
+            "comments": []
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": []
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "posted": "2026-12-24T10:30:00",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": ""
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "x",
+                  "userId": {
+                    "utf16": "\\uD800"
+                  }
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": {
+                  "utf16": "\\uD800"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00Z",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-02-29T10:30:00",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T24:00:00",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "0000-12-24T10:30:00",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x",
+                "id": "5"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x",
+                "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\n"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x",
+                "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+              },
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x",
+                "id": "{5a7f1c3e-0b2d-4e6f-8a91-000000000001}"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x",
+                "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+              }
+            ]
+          }
+        },
+        {
+          "note": {
+            "at": "A1",
+            "author": "",
+            "text": "second"
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A1",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x",
+                "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000002}"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A2",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x",
+                "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+              }
+            ]
+          }
+        },
+        {
+          "commentThread": {
+            "at": "A2",
+            "comments": [
+              {
+                "author": {
+                  "name": "Ken Sato",
+                  "userId": "Ken Sato",
+                  "providerId": "None"
+                },
+                "posted": "2026-12-24T10:30:00",
+                "text": "x",
+                "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000002}"
+              }
+            ]
+          }
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "number",
+            "value": "1"
+          }
+        },
+        {
+          "complete": true
+        },
+        {
+          "note": {
+            "at": "B1",
+            "author": "",
+            "text": ""
+          }
+        }
+      ],
+      "read": [
+        "comments"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          {
+            "kind": "argument",
+            "message": "A Note of the sheet 'Orders' is on the row 1048576 and the column 0, which no sheet has."
+          },
+          {
+            "kind": "argument",
+            "message": "A Note of the sheet 'Orders' is on the row 0 and the column -1, which no sheet has."
+          },
+          {
+            "kind": "argument",
+            "message": "The Note on A1 of the sheet 'Orders': its text holds a character XML cannot carry: half of a surrogate pair."
+          },
+          {
+            "kind": "argument",
+            "message": "The Note on A1 of the sheet 'Orders': its author's name holds a character XML cannot carry: half of a surrogate pair."
+          },
+          {
+            "kind": "argument",
+            "message": "A thread of the sheet 'Orders' is on the row 0 and the column 16384, which no sheet has."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': a thread has one comment at least."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': a comment has no author."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': a comment's author has no name."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': an author's user id holds a character XML cannot carry: half of a surrogate pair."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': a comment's text holds a character XML cannot carry: half of a surrogate pair."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': a comment has no moment."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': '2026-12-24T10:30:00Z' is not a moment in UTC as a file writes one, as 2026-12-24T10:30:00.00."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': '2026-02-29T10:30:00' is not a moment in UTC as a file writes one, as 2026-12-24T10:30:00.00."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': '2026-12-24T24:00:00' is not a moment in UTC as a file writes one, as 2026-12-24T10:30:00.00."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': '0000-12-24T10:30:00' is not a moment in UTC as a file writes one, as 2026-12-24T10:30:00.00."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': '2026-12-24' is not a moment in UTC as a file writes one, as 2026-12-24T10:30:00.00."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': '5' is not a GUID in braces, as a comment's id is."
+          },
+          {
+            "kind": "argument",
+            "message": "The comments on A1 of the sheet 'Orders': '{5A7F1C3E-0B2D-4E6F-8A91-000000000001}\n' is not a GUID in braces, as a comment's id is."
+          },
+          {
+            "kind": "argument",
+            "message": "A comment on A1 of the sheet 'Orders' has the id {5a7f1c3e-0b2d-4e6f-8a91-000000000001}, which another comment of the workbook has."
+          },
+          null,
+          {
+            "kind": "argument",
+            "message": "The cell A1 of the sheet 'Orders' already has a Note or a thread; a cell has one."
+          },
+          {
+            "kind": "argument",
+            "message": "The cell A1 of the sheet 'Orders' already has a Note or a thread; a cell has one."
+          },
+          {
+            "kind": "argument",
+            "message": "A comment on A2 of the sheet 'Orders' has the id {5A7F1C3E-0B2D-4E6F-8A91-000000000001}, which another comment of the workbook has."
+          },
+          null,
+          null,
+          null,
+          {
+            "kind": "invalidOperation",
+            "message": "The sheet 'Orders' is ended: another sheet was begun, or the workbook completed."
+          }
+        ],
+        "read": {
+          "comments": [
+            {
+              "notes": [],
+              "threads": [
+                {
+                  "at": "A1",
+                  "comments": [
+                    {
+                      "author": {
+                        "name": "Ken Sato",
+                        "userId": "Ken Sato",
+                        "providerId": "None"
+                      },
+                      "posted": "2026-12-24T10:30:00",
+                      "text": "x",
+                      "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000001}"
+                    }
+                  ]
+                },
+                {
+                  "at": "A2",
+                  "comments": [
+                    {
+                      "author": {
+                        "name": "Ken Sato",
+                        "userId": "Ken Sato",
+                        "providerId": "None"
+                      },
+                      "posted": "2026-12-24T10:30:00",
+                      "text": "x",
+                      "id": "{5A7F1C3E-0B2D-4E6F-8A91-000000000002}"
+                    }
+                  ]
+                }
+              ],
+              "notRead": []
             }
           ]
         }

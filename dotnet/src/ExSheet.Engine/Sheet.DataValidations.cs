@@ -8,15 +8,18 @@ namespace ExSheet.Engine;
 /// <param name="Format">The Number Format it comes with, General for none: given to a General cell it is entered in.</param>
 public sealed record ValidationChoice(string Text, Value Value, NumberFormat Format);
 
-/// <summary>The rules of a Sheet that apply to ranges: its Conditional Formats (ADR-0770) and its Data Validations (ADR-0773).</summary>
-internal readonly record struct SheetRules(IReadOnlyList<ConditionalFormat> Formats, IReadOnlyList<DataValidation> Validations)
+/// <summary>What a Sheet holds over its cells and not in them: its Conditional Formats (ADR-0770), its Data Validations (ADR-0773) and its Annotations (ADR-0776).</summary>
+internal readonly record struct SheetRules(IReadOnlyList<ConditionalFormat> Formats, IReadOnlyList<DataValidation> Validations, Annotations Annotations)
 {
-    /// <summary>Whether both lists hold the same rules in the same order.</summary>
-    public bool IsSameAs(SheetRules other) => Formats.SequenceEqual(other.Formats) && Validations.SequenceEqual(other.Validations);
+    /// <summary>None of any.</summary>
+    public static readonly SheetRules None = new([], [], Annotations.None);
+
+    /// <summary>Whether both hold the same, each list in the same order.</summary>
+    public bool IsSameAs(SheetRules other) => Formats.SequenceEqual(other.Formats) && Validations.SequenceEqual(other.Validations) && Annotations.IsSameAs(other.Annotations);
 
     /// <summary>The rules with their Formulas' References mapped.</summary>
     public SheetRules Rewritten(Func<Reference, Reference?> map, Func<string, string?> requalify) =>
-        new([.. Formats.Select(rule => rule.Rewritten(map, requalify))], [.. Validations.Select(rule => rule.Rewritten(map, requalify))]);
+        new([.. Formats.Select(rule => rule.Rewritten(map, requalify))], [.. Validations.Select(rule => rule.Rewritten(map, requalify))], Annotations);
 }
 
 /// <summary>The Sheet's Data Validations, what breaks one now, and what a list offers (ADR-0773).</summary>
@@ -137,14 +140,14 @@ public sealed partial class Sheet
     }
 
     /// <summary>The Sheet's rules, as one state.</summary>
-    internal SheetRules Rules => new(_conditionalFormats, _dataValidations);
+    internal SheetRules Rules => new(_conditionalFormats, _dataValidations, _annotations);
 
     /// <summary>Puts <paramref name="rules"/> in place of the Sheet's.</summary>
     internal SheetChange PutRules(SheetRules rules)
     {
-        var formats = PutConditionalFormats(rules.Formats);
-        var validations = PutDataValidations(rules.Validations);
-        return ReferenceEquals(validations, SheetChange.None) ? formats : ReferenceEquals(formats, SheetChange.None) ? validations : SheetChange.Merge([formats, validations]);
+        List<SheetChange> changes = [PutConditionalFormats(rules.Formats), PutDataValidations(rules.Validations), PutAnnotations(rules.Annotations)];
+        changes.RemoveAll(change => ReferenceEquals(change, SheetChange.None));
+        return changes.Count switch { 0 => SheetChange.None, 1 => changes[0], _ => SheetChange.Merge(changes) };
     }
 
     /// <summary>Puts <paramref name="validations"/> in place of the Sheet's: whether any was another. No Value and no Cell Format changes; a mark may.</summary>

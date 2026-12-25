@@ -16,6 +16,7 @@ public sealed class SheetBlock
         _cells = cells;
         ConditionalFormats = rules.Formats;
         DataValidations = rules.Validations;
+        Annotations = rules.Annotations.List;
     }
 
     /// <summary>Where the block was copied from; its References are relative to this place.</summary>
@@ -26,6 +27,9 @@ public sealed class SheetBlock
 
     /// <summary>The Data Validations that applied to a cell of the block at the copy, over all their ranges (ADR-0773 section 6).</summary>
     public IReadOnlyList<DataValidation> DataValidations { get; }
+
+    /// <summary>The Notes and Comment Threads on the cells of the block at the copy (ADR-0776 section 2).</summary>
+    public IReadOnlyList<AnnotatedCell> Annotations { get; }
 
     /// <summary>How many rows it spans.</summary>
     public int RowCount => Source.RowCount;

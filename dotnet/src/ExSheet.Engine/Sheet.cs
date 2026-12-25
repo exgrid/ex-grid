@@ -96,6 +96,7 @@ public sealed partial class Sheet
         (AutoFilter, FilteredRows) = (document.AutoFilter, document.FilteredRows);
         _conditionalFormats = [.. document.ConditionalFormats.Select(rule => rule.OpenedIn(Culture))];
         _dataValidations = document.DataValidations;
+        _annotations = ExSheet.Engine.Annotations.Of(document.Annotations);
         foreach (var run in document.Columns)
         {
             for (var column = run.First; column <= run.Last; column++) _columnFormats[column] = Opened(run.Level);
@@ -160,7 +161,7 @@ public sealed partial class Sheet
             TabColour = TabColour,
             IsHidden = IsHidden,
             ConditionalFormats = _conditionalFormats,
-            DataValidations = _dataValidations,
+            DataValidations = _dataValidations, Annotations = _annotations.List,
             Columns = Runs(_columnFormats),
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),

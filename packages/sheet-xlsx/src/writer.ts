@@ -9,6 +9,7 @@ import {
 import { autoFilterToFile, hiddenInFile } from './auto-filter-file';
 import { carries } from './carried-text';
 import { conditionalFormatsToFile } from './conditional-format-file';
+import { annotationsToFile, CommentIdsGiven } from './annotation-file';
 import { dataValidationsToFile } from './data-validation-file';
 import { FormatParts } from './format-parts';
 import { grouped, roundTrip } from './invariant';
@@ -239,6 +240,7 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, pac
     }
     const columnsOf = (name: string): readonly string[] | undefined => declared.get(foldCase(name));
     const hasSheet = (name: string): boolean => snapshot.sheetNames.has(foldCase(name));
+    const commentIds = new CommentIdsGiven();
     try {
         for (const { sheet, plan, cells: recorded, spills } of sheets) {
             const { frozenRows: rows, frozenColumns: columns } = sheet.document;
@@ -256,6 +258,10 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, pac
                 storedFormula(sheet.name, corner, defined(Entry.parse(formula, Culture.invariant), 'the Entry of a Formula'), hasSheet, columnsOf));
             for (const rule of conditionalFormatsToFile(sheet.document.conditionalFormats, snapshot.culture, stored)) added.addConditionalFormat(rule);
             for (const validation of dataValidationsToFile(sheet.document.dataValidations, sheet.name, stored)) added.addDataValidation(validation);
+            for (const each of annotationsToFile(sheet.document.annotations, sheet.name, commentIds)) {
+                if ('note' in each) added.addNote(each.note);
+                else added.addCommentThread(each.thread);
+            }
             pacer.sheet++;
         }
         for (const table of tables) {

@@ -6,6 +6,11 @@
 import { columnName, formatCell, maxColumns, maxRows } from './cell-reference';
 import { standsInExtension, type XlsxConditionalFormat, type XlsxDifferentialFormat } from './conditional-format';
 import { checkedConditionalFormat, writeConditionalFormats, writeDifferentialFormat, writeExtensionConditionalFormats, type PlacedConditionalFormat } from './conditional-format-write';
+import type { XlsxCommentThread, XlsxNote } from './comments';
+import {
+    checkedNote, checkedThread, CommentIds, hasThreads, placeOfComment, shapeBlocks, writeCommentsDrawing, writeCommentsPart, writeThreadedComments,
+    type PlacedComment, type SheetComments,
+} from './comments-write';
 import { checkedDataValidation, writeDataValidations, writeExtensionDataValidations, type XlsxDataValidation } from './data-validation';
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
@@ -13,12 +18,14 @@ import {
     type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
 } from './model';
 import {
-    contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace, relationshipsContent,
-    relationshipsNamespace, sharedStringsContent, sharedStringsType, sheetMetadataContent, sheetMetadataType, stylesContent, stylesType,
-    tableContent, tableType, workbookContent, worksheetContent, worksheetType,
+    commentsContent, commentsType, contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace,
+    personContent, personType, relationshipsContent, relationshipsNamespace, sharedStringsContent, sharedStringsType, sheetMetadataContent,
+    sheetMetadataType, stylesContent, stylesType, tableContent, tableType, threadedCommentsContent, threadedCommentType, vmlDrawingContent,
+    vmlDrawingType, workbookContent, worksheetContent, worksheetType,
 } from './names';
 import { defaultMaxUncompressedBytes } from './pacer';
 import { defaultStyles, firstCustomNumberFormat, type XlsxColor, type XlsxStyles } from './styles';
+import { writeText } from './string-item';
 import { writeColor, writeStyles } from './styles-writer';
 import { carries, encodeXString } from './x-string';
 import { XlsxError } from './xlsx-error';
@@ -82,28 +89,16 @@ function hasControl(text: string): boolean {
     return false;
 }
 
-/** `char.IsWhiteSpace`: Unicode's White_Space, which is not JavaScript's `\s`. */
-function isWhiteSpace(c: number): boolean {
-    return (c >= 0x09 && c <= 0x0D) || c === 0x20 || c === 0x85 || c === 0xA0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200A)
-        || c === 0x2028 || c === 0x2029 || c === 0x202F || c === 0x205F || c === 0x3000;
-}
-
-/** A string item's text (`<t>`), keeping its edges' white space, a line feed and a tab where it has them. */
-function writeText(w: XmlTextWriter, text: string): void {
-    w.start('t');
-    if (text.length > 0 && (isWhiteSpace(text.charCodeAt(0)) || isWhiteSpace(text.charCodeAt(text.length - 1)) || text.includes('\n') || text.includes('\t'))) {
-        w.attribute('xml:space', 'preserve');
-    }
-    w.text(encodeXString(text));
-    w.end();
-}
-
 /** What a sheet's writer asks of the workbook's. */
 interface WorkbookSide {
     readonly styles: XlsxStyles;
     share(text: string): number;
     dynamicArray(): void;
     addTable(sheet: number, table: XlsxTable): string;
+    /** Keeps the ids of a thread's comments, or refuses one that another comment of the workbook has, keeping none. */
+    takeCommentIds(ids: readonly string[], at: string): void;
+    /** Records what a sheet says about its cells, once it ends: the id of the relationship its `legacyDrawing` names. */
+    addComments(comments: SheetComments): string;
     /** Records the AutoFilter of the sheet `sheet`, whose `_xlnm._FilterDatabase` the workbook part names. */
     addAutoFilter(sheet: number, filter: XlsxAutoFilter): void;
     /** The index `format` has among the styles' differential formats, added where it is new. */
@@ -186,6 +181,20 @@ export interface XlsxSheetWriter {
      * outside the sheet, operands its type and operator do not take, or text the file cannot carry is refused.
      */
     addDataValidation(validation: XlsxDataValidation): void;
+    /**
+     * Adds a Note to a cell, at any time before the sheet ends (ECMA-376 Part 1, §18.7.3): a comment in the sheet's comments
+     * part, and in its drawing a box beside the cell, as high as the text needs, hidden unless `isOpen`. Where the text begins
+     * with the author's name and a colon on a line of their own, that line is in bold, as Excel begins one. A cell has one Note or
+     * one thread; a second, a cell outside the sheet, or text the file cannot carry is refused.
+     */
+    addNote(note: XlsxNote): void;
+    /**
+     * Adds a thread of comments to a cell, at any time before the sheet ends ([MS-XLSX] 2.6.204): in a part of its own, its
+     * authors in the workbook's list of persons, and in the comments part what Excel leaves there for versions that know no
+     * threads. A comment with no `id` is given one made from its place. A thread with no comment, a comment with no author or no
+     * moment, an id that is no GUID in braces or is another comment's in the workbook, or what `addNote` refuses is refused.
+     */
+    addCommentThread(thread: XlsxCommentThread): void;
     /** Begins `row` with the cell format of its own that its empty cells take (`customFormat`), after every row written
      * before it; the row's cells, if any, are then written as any others. A row written before, or one that already holds
      * a cell, is refused. */
@@ -212,6 +221,8 @@ class WorkbookWriter implements XlsxWriter {
     readonly #sharedIndex = new Map<string, number>();
     readonly #shared: string[] = [];
     readonly #tables: { readonly sheet: number; readonly table: XlsxTable }[] = [];
+    readonly #comments: SheetComments[] = [];
+    readonly #commentIds = new Set<string>();
     readonly #autoFilters = new Map<number, XlsxAutoFilter>();
     readonly #differential: XlsxDifferentialFormat[] = [];
     readonly #differentialAt = new Map<string, number>();
@@ -260,6 +271,15 @@ class WorkbookWriter implements XlsxWriter {
                 this.#dynamic = true;
             },
             addTable: (sheet, table) => this.#addTable(sheet, table),
+            takeCommentIds: (ids, at) => {
+                const twice = ids.find((id, i) => this.#commentIds.has(foldCase(id)) || ids.findIndex(other => foldCase(other) === foldCase(id)) < i);
+                if (twice !== undefined) throw new TypeError(`A comment on ${at} has the id ${twice}, which another comment of the workbook has.`);
+                for (const id of ids) this.#commentIds.add(foldCase(id));
+            },
+            addComments: comments => {
+                this.#comments.push(comments);
+                return `rId${String(this.#tables.filter(t => t.sheet === comments.sheet).length + 1)}`;
+            },
             addAutoFilter: (sheet, filter) => {
                 if (this.#definedNames.some(n => equalsIgnoreCase(n.name, filterDatabase) && n.localSheet === sheet)) {
                     throw new TypeError(`The sheet ${String(sheet)} is given its own ${filterDatabase}; the writer names the range of its AutoFilter itself.`);
@@ -373,7 +393,8 @@ class WorkbookWriter implements XlsxWriter {
             const id = i + 1;
             this.#part(`xl/tables/table${String(id)}.xml`, w => writeTable(w, table, id));
         });
-        for (const sheet of new Set(this.#tables.map(t => t.sheet))) {
+        this.#writeComments();
+        for (const sheet of new Set([...this.#tables, ...this.#comments].map(t => t.sheet))) {
             this.#part(`xl/worksheets/_rels/sheet${String(sheet + 1)}.xml.rels`, w => this.#writeSheetRelationships(w, sheet));
         }
         this.#part('xl/workbook.xml', w => this.#writeWorkbook(w));
@@ -415,10 +436,28 @@ class WorkbookWriter implements XlsxWriter {
         entry.write(bytes);
     }
 
-    #part(name: string, write: (w: XmlTextWriter) => void): void {
+    /** The parts of the sheets' Notes and threads, numbered in the order of the sheets that have any. */
+    #writeComments(): void {
+        if (this.#comments.length === 0) return;
+        const ids = new CommentIds(this.#comments);
+        let block = 1;
+        let threads = 0;
+        this.#comments.forEach((comments, i) => {
+            const at = String(i + 1);
+            const first = block;
+            block += shapeBlocks(comments.placed.length);
+            this.#part(`xl/comments${at}.xml`, w => writeCommentsPart(w, comments, ids));
+            // The drawing is the one part Excel writes with no declaration, as it is no part of the format's own.
+            this.#part(`xl/drawings/vmlDrawing${at}.vml`, w => writeCommentsDrawing(w, comments, ids, first), false);
+            if (hasThreads(comments)) this.#part(`xl/threadedComments/threadedComment${String(++threads)}.xml`, w => writeThreadedComments(w, comments, ids));
+        });
+        if (threads > 0) this.#part('xl/persons/person.xml', w => ids.writePersons(w));
+    }
+
+    #part(name: string, write: (w: XmlTextWriter) => void, declared = true): void {
         const entry = this.#zip.entry(name);
         const w = new XmlTextWriter();
-        w.startDocument();
+        if (declared) w.startDocument();
         write(w);
         this.#put(entry, w.take(), name, undefined);
         this.#closing.push(entry.close());
@@ -466,14 +505,24 @@ class WorkbookWriter implements XlsxWriter {
     #writeSheetRelationships(w: XmlTextWriter, sheet: number): void {
         w.start('Relationships', packageRelationshipsNamespace);
         let id = 1;
-        this.#tables.forEach((t, i) => {
-            if (t.sheet !== sheet) return;
+        const relationship = (type: string, target: string): void => {
             w.start('Relationship');
             w.attribute('Id', `rId${String(id++)}`);
-            w.attribute('Type', tableType);
-            w.attribute('Target', `../tables/table${String(i + 1)}.xml`);
+            w.attribute('Type', type);
+            w.attribute('Target', target);
             w.end();
+        };
+        this.#tables.forEach((t, i) => {
+            if (t.sheet === sheet) relationship(tableType, `../tables/table${String(i + 1)}.xml`);
         });
+        // The drawing first of the comments' parts: the sheet names it by the id after its tables'.
+        const at = this.#comments.findIndex(comments => comments.sheet === sheet);
+        if (at >= 0) {
+            relationship(vmlDrawingType, `../drawings/vmlDrawing${String(at + 1)}.vml`);
+            relationship(commentsType, `../comments${String(at + 1)}.xml`);
+            const threads = this.#comments.slice(0, at + 1).filter(hasThreads).length;
+            if (hasThreads(elementAt(this.#comments, at))) relationship(threadedCommentType, `../threadedComments/threadedComment${String(threads)}.xml`);
+        }
         w.end();
     }
 
@@ -539,6 +588,7 @@ class WorkbookWriter implements XlsxWriter {
         relationship(stylesType, 'styles.xml');
         if (this.#shared.length > 0) relationship(sharedStringsType, 'sharedStrings.xml');
         if (dynamic) relationship(sheetMetadataType, 'metadata.xml');
+        if (this.#comments.some(hasThreads)) relationship(personType, 'persons/person.xml');
         w.end();
     }
 
@@ -552,12 +602,17 @@ class WorkbookWriter implements XlsxWriter {
         };
         entry('Default', 'Extension', 'rels', relationshipsContent);
         entry('Default', 'Extension', 'xml', 'application/xml');
+        if (this.#comments.length > 0) entry('Default', 'Extension', 'vml', vmlDrawingContent);
         entry('Override', 'PartName', '/xl/workbook.xml', workbookContent);
         this.#sheets.forEach((_, i) => entry('Override', 'PartName', `/xl/worksheets/sheet${String(i + 1)}.xml`, worksheetContent));
         entry('Override', 'PartName', '/xl/styles.xml', stylesContent);
         if (this.#shared.length > 0) entry('Override', 'PartName', '/xl/sharedStrings.xml', sharedStringsContent);
         if (dynamic) entry('Override', 'PartName', '/xl/metadata.xml', sheetMetadataContent);
         this.#tables.forEach((_, i) => entry('Override', 'PartName', `/xl/tables/table${String(i + 1)}.xml`, tableContent));
+        this.#comments.forEach((_, i) => entry('Override', 'PartName', `/xl/comments${String(i + 1)}.xml`, commentsContent));
+        const threads = this.#comments.filter(hasThreads);
+        threads.forEach((_, i) => entry('Override', 'PartName', `/xl/threadedComments/threadedComment${String(i + 1)}.xml`, threadedCommentsContent));
+        if (threads.length > 0) entry('Override', 'PartName', '/xl/persons/person.xml', personContent);
         w.end();
     }
 }
@@ -805,6 +860,9 @@ class SheetWriter implements XlsxSheetWriter {
     #autoFilter: XlsxAutoFilter | undefined;
     readonly #conditional: PlacedConditionalFormat[] = [];
     readonly #validations: XlsxDataValidation[] = [];
+    readonly #columns: readonly XlsxColumnInput[];
+    readonly #comments: PlacedComment[] = [];
+    readonly #commented = new Set<string>();
     #rowOpen = false;
     #ended = false;
     #row = -1;
@@ -822,6 +880,7 @@ class SheetWriter implements XlsxSheetWriter {
         active: boolean, frozen: XlsxFrozenPanes | undefined, hidden: readonly XlsxRowRun[], tabColor: XlsxColor | undefined,
         closed: (closing: Promise<void>) => void) {
         this.#owner = owner;
+        this.#columns = columns;
         this.#hidden = hidden;
         const hiddenCount = hidden.reduce((sum, run) => sum + run.last - run.first + 1, 0);
         this.#zeroHeight = hiddenCount > maxRows - hiddenCount;
@@ -930,6 +989,29 @@ class SheetWriter implements XlsxSheetWriter {
     addDataValidation(validation: XlsxDataValidation): void {
         this.#checkOpen();
         this.#validations.push(checkedDataValidation(validation, this.name));
+    }
+
+    /** Adds a Note to a cell, at any time before the sheet ends (ECMA-376 Part 1, §18.7.3). */
+    addNote(note: XlsxNote): void {
+        this.#checkOpen();
+        this.#place({ note: checkedNote(note, this.name) }, []);
+    }
+
+    /** Adds a thread of comments to a cell, at any time before the sheet ends ([MS-XLSX] 2.6.204). */
+    addCommentThread(thread: XlsxCommentThread): void {
+        this.#checkOpen();
+        const copy = checkedThread(thread, this.name);
+        this.#place({ thread: copy }, copy.comments.flatMap(({ id }) => (id === undefined ? [] : [id])));
+    }
+
+    /** Puts a Note or a thread on its cell, which has one at most, and keeps the ids it was given. */
+    #place(placed: PlacedComment, ids: readonly string[]): void {
+        const { row, column } = placeOfComment(placed);
+        const at = formatCell(row, column);
+        if (this.#commented.has(at)) throw new TypeError(`The cell ${at} of the sheet '${this.name}' already has a Note or a thread; a cell has one.`);
+        this.#owner.takeCommentIds(ids, `${at} of the sheet '${this.name}'`);
+        this.#commented.add(at);
+        this.#comments.push(placed);
     }
 
     #checkOpen(): void {
@@ -1190,6 +1272,11 @@ class SheetWriter implements XlsxSheetWriter {
         if (filter !== undefined) writeAutoFilter(xml, filter);
         writeConditionalFormats(xml, this.#index, this.#conditional);
         writeDataValidations(xml, this.#validations);
+        if (this.#comments.length > 0) {
+            xml.start('legacyDrawing');
+            xml.attribute('r:id', this.#owner.addComments({ sheet: this.#index, placed: this.#comments, columns: this.#columns, hiddenRows: this.#hidden }));
+            xml.end();
+        }
         if (this.#tables.length > 0) {
             xml.start('tableParts');
             xml.attribute('count', String(this.#tables.length));

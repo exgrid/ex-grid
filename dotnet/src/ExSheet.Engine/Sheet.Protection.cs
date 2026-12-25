@@ -171,7 +171,7 @@ public sealed partial class Sheet
 
     /// <summary>The refusal of a change to a format, a width, or the rows and columns of this Protected Sheet (ADR-0650).</summary>
     internal SheetRefusal ProtectedRefusal() =>
-        new(SheetRefusalReason.SheetProtected, $"Nothing was changed: {Name} is protected, so its formats and rules, its column widths and its rows and columns stay as they are.");
+        new(SheetRefusalReason.SheetProtected, $"Nothing was changed: {Name} is protected, so its formats and rules, its notes and comments, its column widths and its rows and columns stay as they are.");
 
     /// <summary>Clears every Entry inside <paramref name="ranges"/>, formats left as they are, as Excel's Delete leaves them (ADR-0054, ADR-0650).</summary>
     internal SheetChange ClearEntries(IReadOnlyList<CellRange> ranges) =>

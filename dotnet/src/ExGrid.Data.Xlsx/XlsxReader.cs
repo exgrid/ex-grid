@@ -186,6 +186,22 @@ public sealed class XlsxReader : IDisposable
         };
     }
 
+    /// <summary>
+    /// Reads what the worksheet at <paramref name="index"/> says about its cells beside their values: its Notes and its threaded comments,
+    /// which stand in parts of their own. None of it refuses the file: a part of them that is not well-formed, and a comment on no cell,
+    /// is named in what is given and left out. A part past a limit refuses, as every part does.
+    /// </summary>
+    /// <param name="index">The sheet's index into <see cref="Sheets"/>.</param>
+    public XlsxCommentsRead ReadComments(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Sheets.Count);
+        var sheet = Sheets[index];
+        if (sheet.Part is null)
+            throw new InvalidOperationException($"The sheet '{sheet.Name}' is not a worksheet and holds no cells.");
+        return CommentsRead.Of(package, sheet.Part, WorkbookPartName);
+    }
+
     /// <summary>Disposes the package and its stream.</summary>
     public void Dispose() => package.Dispose();
 
@@ -235,7 +251,7 @@ public sealed class XlsxReader : IDisposable
         return memory;
     }
 
-    private readonly record struct Relationship(string Type, string Target);
+    internal readonly record struct Relationship(string Type, string Target);
 
     /// <summary>The workbook part, from the content types and the package's relationships; refused by name when the
     /// package is not a plain transitional workbook.</summary>
@@ -309,7 +325,7 @@ public sealed class XlsxReader : IDisposable
 
     /// <summary>The relationships of <paramref name="source"/> (the package itself when empty), by id, each target
     /// resolved to a part name.</summary>
-    private static Dictionary<string, Relationship> Relationships(Package package, string source)
+    internal static Dictionary<string, Relationship> Relationships(Package package, string source)
     {
         var dir = source.Length == 0 ? "" : Path.GetDirectoryName(source)!.Replace('\\', '/');
         var part = (dir.Length == 0 ? "" : dir + "/") + "_rels/" + Path.GetFileName(source) + ".rels";

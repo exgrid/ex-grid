@@ -43,7 +43,7 @@ function build(protect: boolean): WorkbookDocument {
 const freezeToolbar = ['default', { label: 'View', keyTip: 'W', items: ['freezePanes'] }] as const;
 
 // ?rules=1 (ADR-0770, ADR-0773): the default toolbar and a Format row holding Conditional Formatting and Data Validation.
-const rulesToolbar = ['default', { label: 'Format', items: ['conditionalFormat', 'dataValidation'] }] as const;
+const rulesToolbar = ['default', { label: 'Format', items: ['conditionalFormat', 'dataValidation', 'comments'] }] as const;
 
 /** The page /workbook of the Blazor hosts, WorkbookPage.razor: one ExSheet holding a Workbook of two Sheets behind
  * Sheet Tabs (ADR-0331). ?protect=1, the React host's alone, protects Claim with B2:C4 unlocked and offers Protect

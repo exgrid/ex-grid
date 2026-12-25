@@ -295,6 +295,33 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="A mark in a cell's corner">
+        <p>
+            A cell that has something said about it, a question, a note, a warning of yours, can wear a small triangle in its
+            top-right corner, as a commented cell does in Excel. It is one more part of the cell's appearance, a
+            <strong>Cell Mark</strong> (<code>Mark</code>, <code>mark</code> in React): a colour of yours, and a label a
+            screen reader is told after the cell's value, "98.40, has an open question". An empty label is refused by name.
+        </p>
+        <p>
+            The mark takes no room. The text stays where it was, a number that fitted still fits, and it shows beside a bar,
+            an icon or a Fill. It says that there is something to read and not what: answer the sentence from
+            <code>CellMessageOf</code> (<code>cellMessage</code> in React), and the grid shows it once the Focus or the
+            pointer rests on the cell. ExSheet marks its
+            <a href="exsheet/workbook#notes-and-comments">Notes and Comments</a> with it.
+        </p>
+        <p>
+            To let the user write what is said, declare a key of yours, <kbd>Shift+F2</kbd> as Excel does (it is no key of the
+            grid's), and in React open your own panel from it with
+            <code>openPopover(content, label, closed, 'besideFocus')</code> on the ref. The panel then stands beside the
+            Focus's cell, or under or over it in a grid as narrow as a phone, so the cell stays in sight.
+        </p>
+        <DocsExample Title="Questions on a desk's positions" Builtin="typeof(CornerMarks)" Mud="typeof(CornerMarksMud)"
+                     Files="@(["Examples/Grid/Position.cs"])">
+            Two prices have an open question and one quantity an answered one. Rest the pointer on a marked cell, or move the
+            Focus there with the arrow keys, to read it.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Dark scheme">
         <p>
             Untouched, the built-in grid paints with the system colours <code>Canvas</code> and <code>CanvasText</code>,

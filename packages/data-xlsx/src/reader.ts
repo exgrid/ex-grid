@@ -5,6 +5,8 @@
 
 import { grouped, parseHex32 } from './invariant';
 import { formatCell } from './cell-reference';
+import type { XlsxCommentsRead } from './comments';
+import { readComments } from './comments-read';
 import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxRow, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility } from './model';
 import {
     binaryContent, drawingNamespace, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, templateContent,
@@ -12,6 +14,7 @@ import {
 } from './names';
 import { classifyOle, isOle, isZip, Package } from './package';
 import { defaultMaxCells, defaultMaxUncompressedBytes, Pacer, type XlsxProgress, type XlsxReadOptions } from './pacer';
+import { relationships, type Relationship } from './relationships';
 import { XlsxSharedStrings } from './shared-strings';
 import { SheetReader, type SheetOwner, type XlsxSheetReader } from './sheet-reader';
 import { low, runSteps, type StepEnd } from './steps';
@@ -50,9 +53,11 @@ export interface XlsxWorksheet {
     readonly frozenPanes: boolean;
 }
 
-interface Relationship {
-    readonly type: string;
-    readonly target: string;
+/** A sheet that is a worksheet, with a part of its own. */
+type WorksheetInfo = XlsxSheetInfo & { readonly part: string };
+
+function isWorksheet(sheet: XlsxSheetInfo): sheet is WorksheetInfo {
+    return sheet.part !== null;
 }
 
 /** The shared strings read between two looks at the clock: a few microseconds' work. */
@@ -94,6 +99,12 @@ export interface XlsxReader {
     /** Reads the worksheet at `index` whole: its columns, its cells and what else it holds. For a sheet that is small, or a
      * test; a large one is read a batch at a time through `openSheet`. */
     readSheet(index: number): Promise<XlsxWorksheet>;
+    /**
+     * Reads what the worksheet at `index` says about its cells beside their values: its Notes and its threaded comments, which
+     * stand in parts of their own. None of it refuses the file: a part of them that is not well-formed, and a comment on no cell,
+     * is named in what is given and left out. A part past a limit refuses, as every part does.
+     */
+    readComments(index: number): Promise<XlsxCommentsRead>;
 }
 
 class WorkbookReader implements XlsxReader {
@@ -205,11 +216,7 @@ class WorkbookReader implements XlsxReader {
      * before opening the next.
      */
     async openSheet(index: number): Promise<XlsxSheetReader> {
-        if (!Number.isInteger(index) || index < 0 || index >= this.sheets.length) {
-            throw new RangeError(`The workbook has ${String(this.sheets.length)} sheets; ${String(index)} is not the index of one.`);
-        }
-        const sheet = elementAt(this.sheets, index);
-        if (sheet.part === null) throw new Error(`The sheet '${sheet.name}' is not a worksheet and holds no cells.`);
+        const sheet = this.#worksheet(index);
         if (this.#sheetOpen) throw new Error('Another worksheet is being read: close its reader first.');
         const opened = await this.#package.openXml(sheet.part, sheet.name);
         if (opened === undefined) {
@@ -246,6 +253,22 @@ class WorkbookReader implements XlsxReader {
         } finally {
             await reader.close();
         }
+    }
+
+    /** Reads the Notes and the threaded comments of the worksheet at `index`, from the parts it names. */
+    async readComments(index: number): Promise<XlsxCommentsRead> {
+        const sheet = this.#worksheet(index);
+        return readComments(this.#package, sheet.part, this.workbookPart);
+    }
+
+    /** The sheet at `index`, which is a worksheet. */
+    #worksheet(index: number): WorksheetInfo {
+        if (!Number.isInteger(index) || index < 0 || index >= this.sheets.length) {
+            throw new RangeError(`The workbook has ${String(this.sheets.length)} sheets; ${String(index)} is not the index of one.`);
+        }
+        const sheet = elementAt(this.sheets, index);
+        if (!isWorksheet(sheet)) throw new Error(`The sheet '${sheet.name}' is not a worksheet and holds no cells.`);
+        return sheet;
     }
 
     /**
@@ -419,79 +442,6 @@ async function readContentTypes(pkg: Package): Promise<{ defaults: Map<string, s
         throw error;
     }
     return { defaults, overrides };
-}
-
-/** The relationships of `source` (the package itself when empty), by id, each target resolved to a part name. */
-async function relationships(pkg: Package, source: string): Promise<Map<string, Relationship>> {
-    const slash = source.lastIndexOf('/');
-    const dir = slash < 0 ? '' : source.slice(0, slash);
-    const part = `${dir === '' ? '' : `${dir}/`}_rels/${source.slice(slash + 1)}.rels`;
-    const found = new Map<string, Relationship>();
-    const opened = await pkg.readXml(part);
-    if (opened === undefined) return found;
-    const xml = opened.xml;
-    try {
-        while (xml.read()) {
-            if (xml.nodeType() !== 'element' || xml.localName() !== 'Relationship') continue;
-            const id = xml.getAttribute('Id');
-            const type = xml.getAttribute('Type');
-            const target = xml.getAttribute('Target');
-            if (id === undefined || type === undefined || target === undefined || xml.getAttribute('TargetMode') === 'External') continue;
-            found.set(id, { type, target: resolve(dir, target) });
-        }
-    } catch (error) {
-        if (error instanceof XmlError) throw Package.refuse(error, opened, part);
-        throw error;
-    }
-    return found;
-}
-
-/** `Uri.UnescapeDataString`: each run of `%XX` escapes that spells UTF-8 decoded, and any other `%` left as it is. */
-function unescapeData(text: string): string {
-    return text.replace(/(?:%[0-9A-Fa-f]{2})+/g, run => {
-        const bytes = Uint8Array.from(run.match(/%[0-9A-Fa-f]{2}/g) ?? [], h => Number.parseInt(h.slice(1), 16)); // oxlint-disable-line ex-grid/no-stand-in-default -- the run matched the pattern, so it holds at least one escape
-        let out = '';
-        let at = 0;
-        while (at < bytes.length) {
-            const length = utf8Length(bytes, at);
-            if (length === 0) {
-                out += run.slice(at * 3, at * 3 + 3);
-                at++;
-            } else {
-                out += new TextDecoder().decode(bytes.subarray(at, at + length));
-                at += length;
-            }
-        }
-        return out;
-    });
-}
-
-/** The length of the well-formed UTF-8 sequence at `at`, or 0 when none starts there. */
-function utf8Length(bytes: Uint8Array, at: number): number {
-    const b = elementAt(bytes, at);
-    const length = b < 0x80 ? 1 : b >= 0xC2 && b < 0xE0 ? 2 : b >= 0xE0 && b < 0xF0 ? 3 : b >= 0xF0 && b < 0xF5 ? 4 : 0;
-    if (length === 0 || at + length > bytes.length) return 0;
-    for (let i = 1; i < length; i++) {
-        if ((elementAt(bytes, at + i) & 0xC0) !== 0x80) return 0;
-    }
-    const second = length > 1 ? elementAt(bytes, at + 1) : 0;
-    if ((b === 0xE0 && second < 0xA0) || (b === 0xED && second >= 0xA0) || (b === 0xF0 && second < 0x90) || (b === 0xF4 && second >= 0x90)) return 0;
-    return length;
-}
-
-function resolve(dir: string, given: string): string {
-    const target = unescapeData(given.replaceAll('\\', '/'));
-    const path = target.startsWith('/') ? target.replace(/^\/+/, '') : dir === '' ? target : `${dir}/${target}`;
-    const parts: string[] = [];
-    for (const segment of path.split('/')) {
-        if (segment === '' || segment === '.') continue;
-        if (segment === '..') {
-            parts.pop();
-            continue;
-        }
-        parts.push(segment);
-    }
-    return parts.join('/');
 }
 
 interface Workbook {

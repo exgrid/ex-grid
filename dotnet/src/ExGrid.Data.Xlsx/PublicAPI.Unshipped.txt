@@ -45,6 +45,45 @@ ExGrid.Data.Xlsx.XlsxColorScalePointType.Min = 3 -> ExGrid.Data.Xlsx.XlsxColorSc
 ExGrid.Data.Xlsx.XlsxColorScalePointType.Num = 0 -> ExGrid.Data.Xlsx.XlsxColorScalePointType
 ExGrid.Data.Xlsx.XlsxColorScalePointType.Percent = 1 -> ExGrid.Data.Xlsx.XlsxColorScalePointType
 ExGrid.Data.Xlsx.XlsxColorScalePointType.Percentile = 5 -> ExGrid.Data.Xlsx.XlsxColorScalePointType
+ExGrid.Data.Xlsx.XlsxComment
+ExGrid.Data.Xlsx.XlsxComment.<Clone>$() -> ExGrid.Data.Xlsx.XlsxComment!
+ExGrid.Data.Xlsx.XlsxComment.Author.get -> ExGrid.Data.Xlsx.XlsxPerson?
+ExGrid.Data.Xlsx.XlsxComment.Author.init -> void
+ExGrid.Data.Xlsx.XlsxComment.Deconstruct(out ExGrid.Data.Xlsx.XlsxPerson? Author, out string? Posted, out string! Text) -> void
+ExGrid.Data.Xlsx.XlsxComment.Equals(ExGrid.Data.Xlsx.XlsxComment? other) -> bool
+ExGrid.Data.Xlsx.XlsxComment.HasMentions.get -> bool
+ExGrid.Data.Xlsx.XlsxComment.HasMentions.init -> void
+ExGrid.Data.Xlsx.XlsxComment.Id.get -> string?
+ExGrid.Data.Xlsx.XlsxComment.Id.init -> void
+ExGrid.Data.Xlsx.XlsxComment.Posted.get -> string?
+ExGrid.Data.Xlsx.XlsxComment.Posted.init -> void
+ExGrid.Data.Xlsx.XlsxComment.Text.get -> string!
+ExGrid.Data.Xlsx.XlsxComment.Text.init -> void
+ExGrid.Data.Xlsx.XlsxComment.XlsxComment(ExGrid.Data.Xlsx.XlsxPerson? Author, string? Posted, string! Text) -> void
+ExGrid.Data.Xlsx.XlsxCommentsRead
+ExGrid.Data.Xlsx.XlsxCommentsRead.<Clone>$() -> ExGrid.Data.Xlsx.XlsxCommentsRead!
+ExGrid.Data.Xlsx.XlsxCommentsRead.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxNote!>! Notes, out System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxCommentThread!>! Threads, out System.Collections.Generic.IReadOnlyList<string!>! NotRead) -> void
+ExGrid.Data.Xlsx.XlsxCommentsRead.Equals(ExGrid.Data.Xlsx.XlsxCommentsRead? other) -> bool
+ExGrid.Data.Xlsx.XlsxCommentsRead.Notes.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxNote!>!
+ExGrid.Data.Xlsx.XlsxCommentsRead.Notes.init -> void
+ExGrid.Data.Xlsx.XlsxCommentsRead.NotRead.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.Xlsx.XlsxCommentsRead.NotRead.init -> void
+ExGrid.Data.Xlsx.XlsxCommentsRead.Threads.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxCommentThread!>!
+ExGrid.Data.Xlsx.XlsxCommentsRead.Threads.init -> void
+ExGrid.Data.Xlsx.XlsxCommentsRead.XlsxCommentsRead(System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxNote!>! Notes, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxCommentThread!>! Threads, System.Collections.Generic.IReadOnlyList<string!>! NotRead) -> void
+ExGrid.Data.Xlsx.XlsxCommentThread
+ExGrid.Data.Xlsx.XlsxCommentThread.<Clone>$() -> ExGrid.Data.Xlsx.XlsxCommentThread!
+ExGrid.Data.Xlsx.XlsxCommentThread.Column.get -> int
+ExGrid.Data.Xlsx.XlsxCommentThread.Column.init -> void
+ExGrid.Data.Xlsx.XlsxCommentThread.Comments.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxComment!>!
+ExGrid.Data.Xlsx.XlsxCommentThread.Comments.init -> void
+ExGrid.Data.Xlsx.XlsxCommentThread.Deconstruct(out int Row, out int Column, out System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxComment!>! Comments) -> void
+ExGrid.Data.Xlsx.XlsxCommentThread.Equals(ExGrid.Data.Xlsx.XlsxCommentThread? other) -> bool
+ExGrid.Data.Xlsx.XlsxCommentThread.IsResolved.get -> bool
+ExGrid.Data.Xlsx.XlsxCommentThread.IsResolved.init -> void
+ExGrid.Data.Xlsx.XlsxCommentThread.Row.get -> int
+ExGrid.Data.Xlsx.XlsxCommentThread.Row.init -> void
+ExGrid.Data.Xlsx.XlsxCommentThread.XlsxCommentThread(int Row, int Column, System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxComment!>! Comments) -> void
 ExGrid.Data.Xlsx.XlsxConditionalFormat
 ExGrid.Data.Xlsx.XlsxConditionalFormat.<Clone>$() -> ExGrid.Data.Xlsx.XlsxConditionalFormat!
 ExGrid.Data.Xlsx.XlsxConditionalFormat.AboveAverage.get -> bool
@@ -344,6 +383,35 @@ ExGrid.Data.Xlsx.XlsxIconSetType.ThreeSymbols2 = 7 -> ExGrid.Data.Xlsx.XlsxIconS
 ExGrid.Data.Xlsx.XlsxIconSetType.ThreeTrafficLights1 = 3 -> ExGrid.Data.Xlsx.XlsxIconSetType
 ExGrid.Data.Xlsx.XlsxIconSetType.ThreeTrafficLights2 = 4 -> ExGrid.Data.Xlsx.XlsxIconSetType
 ExGrid.Data.Xlsx.XlsxIconSetType.ThreeTriangles = 18 -> ExGrid.Data.Xlsx.XlsxIconSetType
+ExGrid.Data.Xlsx.XlsxNote
+ExGrid.Data.Xlsx.XlsxNote.<Clone>$() -> ExGrid.Data.Xlsx.XlsxNote!
+ExGrid.Data.Xlsx.XlsxNote.Author.get -> string!
+ExGrid.Data.Xlsx.XlsxNote.Author.init -> void
+ExGrid.Data.Xlsx.XlsxNote.Column.get -> int
+ExGrid.Data.Xlsx.XlsxNote.Column.init -> void
+ExGrid.Data.Xlsx.XlsxNote.Deconstruct(out int Row, out int Column, out string! Author, out string! Text) -> void
+ExGrid.Data.Xlsx.XlsxNote.Equals(ExGrid.Data.Xlsx.XlsxNote? other) -> bool
+ExGrid.Data.Xlsx.XlsxNote.IsOpen.get -> bool
+ExGrid.Data.Xlsx.XlsxNote.IsOpen.init -> void
+ExGrid.Data.Xlsx.XlsxNote.IsRich.get -> bool
+ExGrid.Data.Xlsx.XlsxNote.IsRich.init -> void
+ExGrid.Data.Xlsx.XlsxNote.Row.get -> int
+ExGrid.Data.Xlsx.XlsxNote.Row.init -> void
+ExGrid.Data.Xlsx.XlsxNote.Text.get -> string!
+ExGrid.Data.Xlsx.XlsxNote.Text.init -> void
+ExGrid.Data.Xlsx.XlsxNote.XlsxNote(int Row, int Column, string! Author, string! Text) -> void
+ExGrid.Data.Xlsx.XlsxPerson
+ExGrid.Data.Xlsx.XlsxPerson.<Clone>$() -> ExGrid.Data.Xlsx.XlsxPerson!
+ExGrid.Data.Xlsx.XlsxPerson.Deconstruct(out string! Name, out string? UserId, out string? ProviderId) -> void
+ExGrid.Data.Xlsx.XlsxPerson.Equals(ExGrid.Data.Xlsx.XlsxPerson? other) -> bool
+ExGrid.Data.Xlsx.XlsxPerson.Name.get -> string!
+ExGrid.Data.Xlsx.XlsxPerson.Name.init -> void
+ExGrid.Data.Xlsx.XlsxPerson.ProviderId.get -> string?
+ExGrid.Data.Xlsx.XlsxPerson.ProviderId.init -> void
+ExGrid.Data.Xlsx.XlsxPerson.UserId.get -> string?
+ExGrid.Data.Xlsx.XlsxPerson.UserId.init -> void
+ExGrid.Data.Xlsx.XlsxPerson.XlsxPerson(string! Name, string? UserId = null, string? ProviderId = null) -> void
+ExGrid.Data.Xlsx.XlsxReader.ReadComments(int index) -> ExGrid.Data.Xlsx.XlsxCommentsRead!
 ExGrid.Data.Xlsx.XlsxRowRun
 ExGrid.Data.Xlsx.XlsxRowRun.<Clone>$() -> ExGrid.Data.Xlsx.XlsxRowRun!
 ExGrid.Data.Xlsx.XlsxRowRun.Deconstruct(out int First, out int Last) -> void
@@ -357,8 +425,10 @@ ExGrid.Data.Xlsx.XlsxSheetReader.AutoFilter.get -> ExGrid.Data.Xlsx.XlsxAutoFilt
 ExGrid.Data.Xlsx.XlsxSheetReader.ConditionalFormats.get -> ExGrid.Data.Xlsx.XlsxConditionalFormatsRead!
 ExGrid.Data.Xlsx.XlsxSheetReader.DataValidations.get -> ExGrid.Data.Xlsx.XlsxDataValidationsRead!
 ExGrid.Data.Xlsx.XlsxSheetReader.HiddenRowRuns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxRowRun!>!
+ExGrid.Data.Xlsx.XlsxSheetWriter.AddCommentThread(ExGrid.Data.Xlsx.XlsxCommentThread! thread) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AddConditionalFormat(ExGrid.Data.Xlsx.XlsxConditionalFormat! format) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AddDataValidation(ExGrid.Data.Xlsx.XlsxDataValidation! validation) -> void
+ExGrid.Data.Xlsx.XlsxSheetWriter.AddNote(ExGrid.Data.Xlsx.XlsxNote! note) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AutoFilter(ExGrid.Data.Xlsx.XlsxAutoFilter! filter) -> void
 ExGrid.Data.Xlsx.XlsxTimePeriod
 ExGrid.Data.Xlsx.XlsxTimePeriod.Last7Days = 3 -> ExGrid.Data.Xlsx.XlsxTimePeriod
@@ -392,6 +462,15 @@ override ExGrid.Data.Xlsx.XlsxAutoFilterRead.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxColorScalePoint.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxColorScalePoint.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxColorScalePoint.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxComment.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxComment.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxComment.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxCommentsRead.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxCommentsRead.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxCommentsRead.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxCommentThread.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxCommentThread.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxCommentThread.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxConditionalFormat.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxConditionalFormat.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxConditionalFormat.ToString() -> string!
@@ -430,6 +509,12 @@ override ExGrid.Data.Xlsx.XlsxIcon.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxIconSet.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxIconSet.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxIconSet.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxNote.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxNote.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxNote.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxPerson.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxPerson.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxPerson.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxRowRun.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxRowRun.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxRowRun.ToString() -> string!
@@ -445,6 +530,12 @@ static ExGrid.Data.Xlsx.XlsxAutoFilterRead.operator !=(ExGrid.Data.Xlsx.XlsxAuto
 static ExGrid.Data.Xlsx.XlsxAutoFilterRead.operator ==(ExGrid.Data.Xlsx.XlsxAutoFilterRead? left, ExGrid.Data.Xlsx.XlsxAutoFilterRead? right) -> bool
 static ExGrid.Data.Xlsx.XlsxColorScalePoint.operator !=(ExGrid.Data.Xlsx.XlsxColorScalePoint? left, ExGrid.Data.Xlsx.XlsxColorScalePoint? right) -> bool
 static ExGrid.Data.Xlsx.XlsxColorScalePoint.operator ==(ExGrid.Data.Xlsx.XlsxColorScalePoint? left, ExGrid.Data.Xlsx.XlsxColorScalePoint? right) -> bool
+static ExGrid.Data.Xlsx.XlsxComment.operator !=(ExGrid.Data.Xlsx.XlsxComment? left, ExGrid.Data.Xlsx.XlsxComment? right) -> bool
+static ExGrid.Data.Xlsx.XlsxComment.operator ==(ExGrid.Data.Xlsx.XlsxComment? left, ExGrid.Data.Xlsx.XlsxComment? right) -> bool
+static ExGrid.Data.Xlsx.XlsxCommentsRead.operator !=(ExGrid.Data.Xlsx.XlsxCommentsRead? left, ExGrid.Data.Xlsx.XlsxCommentsRead? right) -> bool
+static ExGrid.Data.Xlsx.XlsxCommentsRead.operator ==(ExGrid.Data.Xlsx.XlsxCommentsRead? left, ExGrid.Data.Xlsx.XlsxCommentsRead? right) -> bool
+static ExGrid.Data.Xlsx.XlsxCommentThread.operator !=(ExGrid.Data.Xlsx.XlsxCommentThread? left, ExGrid.Data.Xlsx.XlsxCommentThread? right) -> bool
+static ExGrid.Data.Xlsx.XlsxCommentThread.operator ==(ExGrid.Data.Xlsx.XlsxCommentThread? left, ExGrid.Data.Xlsx.XlsxCommentThread? right) -> bool
 static ExGrid.Data.Xlsx.XlsxConditionalFormat.operator !=(ExGrid.Data.Xlsx.XlsxConditionalFormat? left, ExGrid.Data.Xlsx.XlsxConditionalFormat? right) -> bool
 static ExGrid.Data.Xlsx.XlsxConditionalFormat.operator ==(ExGrid.Data.Xlsx.XlsxConditionalFormat? left, ExGrid.Data.Xlsx.XlsxConditionalFormat? right) -> bool
 static ExGrid.Data.Xlsx.XlsxConditionalFormatsRead.operator !=(ExGrid.Data.Xlsx.XlsxConditionalFormatsRead? left, ExGrid.Data.Xlsx.XlsxConditionalFormatsRead? right) -> bool
@@ -471,6 +562,10 @@ static ExGrid.Data.Xlsx.XlsxIcon.operator !=(ExGrid.Data.Xlsx.XlsxIcon left, ExG
 static ExGrid.Data.Xlsx.XlsxIcon.operator ==(ExGrid.Data.Xlsx.XlsxIcon left, ExGrid.Data.Xlsx.XlsxIcon right) -> bool
 static ExGrid.Data.Xlsx.XlsxIconSet.operator !=(ExGrid.Data.Xlsx.XlsxIconSet? left, ExGrid.Data.Xlsx.XlsxIconSet? right) -> bool
 static ExGrid.Data.Xlsx.XlsxIconSet.operator ==(ExGrid.Data.Xlsx.XlsxIconSet? left, ExGrid.Data.Xlsx.XlsxIconSet? right) -> bool
+static ExGrid.Data.Xlsx.XlsxNote.operator !=(ExGrid.Data.Xlsx.XlsxNote? left, ExGrid.Data.Xlsx.XlsxNote? right) -> bool
+static ExGrid.Data.Xlsx.XlsxNote.operator ==(ExGrid.Data.Xlsx.XlsxNote? left, ExGrid.Data.Xlsx.XlsxNote? right) -> bool
+static ExGrid.Data.Xlsx.XlsxPerson.operator !=(ExGrid.Data.Xlsx.XlsxPerson? left, ExGrid.Data.Xlsx.XlsxPerson? right) -> bool
+static ExGrid.Data.Xlsx.XlsxPerson.operator ==(ExGrid.Data.Xlsx.XlsxPerson? left, ExGrid.Data.Xlsx.XlsxPerson? right) -> bool
 static ExGrid.Data.Xlsx.XlsxRowRun.operator !=(ExGrid.Data.Xlsx.XlsxRowRun? left, ExGrid.Data.Xlsx.XlsxRowRun? right) -> bool
 static ExGrid.Data.Xlsx.XlsxRowRun.operator ==(ExGrid.Data.Xlsx.XlsxRowRun? left, ExGrid.Data.Xlsx.XlsxRowRun? right) -> bool
 static ExGrid.Data.Xlsx.XlsxValueFilter.operator !=(ExGrid.Data.Xlsx.XlsxValueFilter? left, ExGrid.Data.Xlsx.XlsxValueFilter? right) -> bool

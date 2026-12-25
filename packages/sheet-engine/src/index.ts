@@ -25,6 +25,10 @@ export {
     type DataBarAxis, type DataBarDirection, type DataBarEnd, type DataBarParts, type ScalePlace, type ShownDataBar,
 } from './data-bar';
 export {
+    annotationTextLimit, sameAnnotation, sameCommentAuthor,
+    type AnnotatedCell, type CellAnnotation, type CellComment, type CellNote, type CommentAuthor, type CommentThread,
+} from './annotation';
+export {
     DataValidation, validationAlertStyles, validationLimits, validationNumberKinds,
     type DataValidationOptions, type ValidationAlert, type ValidationAlertStyle, type ValidationMessage, type ValidationNumberKind,
     type ValidationRule,

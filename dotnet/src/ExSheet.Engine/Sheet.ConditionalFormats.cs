@@ -162,7 +162,7 @@ public sealed partial class Sheet
         foreach (var sheet in Workbook.Sheets)
         {
             var rules = sheet.Rules;
-            var after = new SheetRules(After(rules.Formats), After(rules.Validations));
+            var after = new SheetRules(After(rules.Formats), After(rules.Validations), sheet == this ? rules.Annotations.Moved(edit.Move) : rules.Annotations);
             if (after.IsSameAs(rules)) continue;
             before.Add((sheet, rules));
             Workbook.Collect(sheet, sheet.PutRules(after));

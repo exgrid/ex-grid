@@ -94,8 +94,8 @@ internal static class SheetElements
             // Nothing a Sheet shows or prints: the used range, the sheet's default row (judged below), phonetic settings,
             // dismissed error marks, calculation flags.
             // The extension list's conditional formats and data validations are the file layer's to read, with the sheet's own
-            // (ADR-0770 section 6, ADR-0773 section 8).
-            case "dimension" or "phoneticPr" or "ignoredErrors" or "sheetCalcPr" or "conditionalFormattings" or "dataValidations":
+            // (ADR-0770 section 6, ADR-0773 section 8), and so is the drawing of the notes, with the notes themselves (ADR-0776 section 6).
+            case "dimension" or "phoneticPr" or "ignoredErrors" or "sheetCalcPr" or "conditionalFormattings" or "dataValidations" or "legacyDrawing":
                 break;
             case "sheetFormatPr":
                 // Rows hidden by default (zeroHeight) are carried as hidden rows, read by the file layer (ADR-0731 §1).
@@ -135,7 +135,6 @@ internal static class SheetElements
                 }
                 break;
             case "mergeCells": yield return (NotCarriedKind.MergedCells, null); break;
-            case "legacyDrawing": yield return (NotCarriedKind.NotesAndComments, null); break;
             case "hyperlinks": yield return (NotCarriedKind.Hyperlinks, null); break;
             case "drawing" or "picture" or "oleObjects" or "controls" or "legacyDrawingHF" or "sparklineGroups": yield return (NotCarriedKind.PicturesAndCharts, null); break;
             case "sheetProtection":

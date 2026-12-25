@@ -86,7 +86,12 @@ public enum NotCarriedKind
     /// </summary>
     DataValidation,
 
-    /// <summary>Notes and comments.</summary>
+    /// <summary>
+    /// What of the Sheet's Notes and Comments is not carried; they themselves are (ADR-0776). <see cref="NotCarried.Detail"/> says
+    /// which: <c>look</c> (a Note's text with a colour, a slant or the like, which opens plain), <c>shown</c> (a Note kept open over the
+    /// Sheet, which opens shown when rested on), <c>mention</c> (whom an <c>@</c> names; the name stays in the text), <c>author</c> (a
+    /// Comment whose writer the file does not name, who opens as "Author"), or <c>unread</c> (one that could not be read, which is left out).
+    /// </summary>
     NotesAndComments,
 
     /// <summary>Hyperlinks: the cells' text is carried.</summary>

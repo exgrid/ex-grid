@@ -9,7 +9,7 @@ export type { SelectionRange } from './selection/range';
 export type { GridSelection } from './selection/selection';
 export { createGrid } from './dom/create-grid';
 export type { GridHandle } from './dom/create-grid';
-export type { GridPopoverContext } from './dom/consumer-popover';
+export type { GridPopoverContext, GridPopoverPlace } from './dom/consumer-popover';
 export type { FontProblem, GridDeclaredKeyPress, GridHeaderGroup, GridOptions, GridTurn, GridViewRead, ViewPlace, ViewportSize } from './dom/grid-view';
 export { gridInputRoot } from './dom/grid-view';
 export type { HeaderGroupToggle, HiddenMark } from './columns/header-groups';
@@ -26,7 +26,7 @@ export type {
     GridPointArrow, GridPointDashes, GridPointedPress, GridPointedPressKind, GridPointedStep, GridPointedStepKind, PointedAtGrid,
 } from './dom/pointed-at';
 export type { BorderStyle, CellAppearance, CellBorder, CellTextMeasure, EdgeBorderOf } from './cells/cell-appearance';
-export type { CellBar, CellBarAxis, CellIcon, CellIconPath } from './cells/cell-drawing';
+export type { CellBar, CellBarAxis, CellIcon, CellIconPath, CellMark } from './cells/cell-drawing';
 export type { ActionRefusalReason, FindRefusalReason, GridRefusal, PlacementRefusalReason } from './dom/grid-refusal';
 export type { GridColumnWidthChange } from './dom/column-gestures';
 export type { GridCommand, GridContextMenuContext } from './dom/grid-command';

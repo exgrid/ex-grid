@@ -271,3 +271,11 @@ section 8: a worksheet's `<dataValidations>`, and those of its extension list, o
 written as Excel writes them. Before, every worksheet with some opened without them and with one `dataValidation` line in the
 Open Report. Now that line is said only for what is still not carried, its detail naming which: `formula`, `rule`, `message` or
 `imeMode`. A validation never refuses the file, for the reason a conditional format does not.
+
+## Notes and comments are carried *(2026-12-24)*
+
+[ADR-0776](./0776-a-cell-carries-a-note-or-a-comment-thread-and-the-file-keeps-both-as-excel-does.md) section 6: a worksheet's
+notes, and its threads of comments with the workbook's list of persons, open as the Sheet's Annotations and are written as Excel
+writes them. Before, every worksheet with some opened without them and with one `notesAndComments` line in the Open Report. Now
+that line is said only for what is still not carried, its detail naming which: `look`, `shown`, `mention`, `author` or `unread`.
+None refuses the file, a damaged part included, for the reason a conditional format does not.

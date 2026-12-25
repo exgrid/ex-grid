@@ -9,6 +9,8 @@ import { BorderChange, CellFormatChange, CellState } from './cell-format-change'
 import { CellRange } from './cell-range';
 import type { ConditionalFormat } from './conditional-format';
 import { readConditionalFormat, readConditionalFormats } from './conditional-format-json';
+import { Annotations } from './annotation';
+import { readAnnotatedCell, readAnnotations } from './annotation-json';
 import { readDataValidation, readDataValidations } from './data-validation-json';
 import { Entry } from './entry';
 import { FormatError } from './format-error';
@@ -215,6 +217,15 @@ function editOf(element: JsonElement): SheetEdit {
         case 'clearDataValidations':
             // null clears the whole Sheet's.
             return SheetEdit.clearDataValidations(argument.kind === 'null' ? undefined : items(argument, name).map(rangeOf));
+        case 'annotate': {
+            const { address, annotation } = asRules(() => readAnnotatedCell(argument));
+            return SheetEdit.annotate(address, annotation);
+        }
+        case 'setAnnotations':
+            return SheetEdit.setAnnotations(asRules(() => readAnnotations(argument)));
+        case 'clearAnnotations':
+            // null clears the whole Sheet's.
+            return SheetEdit.clearAnnotations(argument.kind === 'null' ? undefined : items(argument, name).map(rangeOf));
         case 'rename':
             return SheetEdit.rename(text(argument, 'rename'));
         case 'insertSheet': {
@@ -285,7 +296,8 @@ function borderChangeOf(element: JsonElement): BorderChange {
 }
 
 // A block copied inside ExSheet: the range it came from, each cell as copied, rows of columns, each part of its Cell
-// Format written only where the cell records it (ADR-0048, ADR-0071), and the Conditional Formats and Data Validations of its cells (ADR-0770, ADR-0773).
+// Format written only where the cell records it (ADR-0048, ADR-0071), and the Conditional Formats, Data Validations and
+// Annotations of its cells (ADR-0770, ADR-0773, ADR-0776).
 function blockOf(element: JsonElement): SheetBlock {
     const block = object(element, 'a block');
     const source = rangeOf(member(block, 'source'));
@@ -298,9 +310,11 @@ function blockOf(element: JsonElement): SheetBlock {
     });
     const formats = optional(block, 'conditionalFormats');
     const validations = optional(block, 'dataValidations');
+    const annotations = optional(block, 'annotations');
     return new SheetBlock(source, cells, {
         formats: formats === undefined ? [] : rulesOf(formats),
         validations: validations === undefined ? [] : asRules(() => readDataValidations(validations)),
+        annotations: annotations === undefined ? Annotations.none : Annotations.of(asRules(() => readAnnotations(annotations))),
     });
 }
 

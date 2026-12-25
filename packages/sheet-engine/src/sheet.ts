@@ -13,6 +13,7 @@ import { CellRange } from './cell-range';
 import { ConditionalLook, readsBeyondItsRow, type ConditionalFormat } from './conditional-format';
 import { ConditionalJudge, type ShownDrawing } from './conditional-judge';
 import { itemMatches, valuesMatch, type DataValidation } from './data-validation';
+import { Annotations, type AnnotatedCell, type CellAnnotation } from './annotation';
 import { isPlainNumber, parseConstantWithFormat } from './constant-parser';
 import { Culture } from './culture';
 import { compareOrdinal, equalsIgnoreCase, formatExponential, formatRoundTrip, ignoreCaseKey, isDigit, toUpperInvariant, trimWhiteSpace } from './dotnet';
@@ -70,10 +71,11 @@ export interface RewrittenEntry {
     readonly entry: Entry;
 }
 
-/** The rules of a Sheet that apply to ranges: its Conditional Formats (ADR-0770) and its Data Validations (ADR-0773). @internal */
+/** What a Sheet holds over its cells and not in them: its Conditional Formats (ADR-0770), its Data Validations (ADR-0773) and its Annotations (ADR-0776). @internal */
 export interface SheetRules {
     readonly formats: readonly ConditionalFormat[];
     readonly validations: readonly DataValidation[];
+    readonly annotations: Annotations;
 }
 
 /** A Sheet's rules as they were before an operation rewrote them. @internal */
@@ -307,6 +309,8 @@ export interface FillLevels {
 export interface SortPlan {
     readonly refusal: SheetRefusal | undefined;
     readonly states: readonly AddressedState[];
+    /** The row each row that moves is put on, by the row it came from. */
+    readonly rows: ReadonlyMap<number, number>;
 }
 
 export interface FillPlan {
@@ -379,12 +383,16 @@ export class SheetBlock {
     /** The Data Validations that applied to a cell of the range at the copy, over all their ranges (ADR-0773 section 6). */
     readonly dataValidations: readonly DataValidation[];
 
+    /** The Annotations on the cells of the range at the copy (ADR-0776 section 2). */
+    readonly annotations: readonly AnnotatedCell[];
+
     /** @internal */
-    constructor(source: CellRange, cells: readonly CellState[], rules: SheetRules = { formats: [], validations: [] }) {
+    constructor(source: CellRange, cells: readonly CellState[], rules: SheetRules = { formats: [], validations: [], annotations: Annotations.none }) {
         this.source = source;
         this.#cells = cells;
         this.conditionalFormats = rules.formats;
         this.dataValidations = rules.validations;
+        this.annotations = rules.annotations.list;
     }
 
 /** How many rows the block holds. */
@@ -721,6 +729,7 @@ export class Sheet {
     /** The Conditional Formats, first first (ADR-0770), and what they show, until a Value or a rule changes. */
     #conditionalFormats: readonly ConditionalFormat[] = [];
     #dataValidations: readonly DataValidation[] = [];
+    #annotations: Annotations = Annotations.none;
     #judge: { readonly version: number; readonly judge: ConditionalJudge } | undefined;
 
     /** How many passes the last recalculation made (ADR-0124). Layer 1 reads it. @internal */
@@ -748,6 +757,7 @@ export class Sheet {
         this.#filteredRows = document.filteredRows;
         this.#conditionalFormats = document.conditionalFormats.map(rule => rule.openedIn(this.culture));
         this.#dataValidations = document.dataValidations;
+        this.#annotations = Annotations.of(document.annotations);
         for (const run of document.columns) {
             for (let column = run.first; column <= run.last; column++) this.#columnFormats.set(column, this.#opened(run.level));
         }
@@ -1513,12 +1523,31 @@ export class Sheet {
 
     /** The Sheet's rules, as one state. @internal */
     get rules(): SheetRules {
-        return { formats: this.#conditionalFormats, validations: this.#dataValidations };
+        return { formats: this.#conditionalFormats, validations: this.#dataValidations, annotations: this.#annotations };
     }
 
-    /** Puts `rules` in place of the Sheet's: what `putConditionalFormats` and `putDataValidations` do. @internal */
+    /** Puts `rules` in place of the Sheet's: what `putConditionalFormats`, `putDataValidations` and `putAnnotations` do. @internal */
     putRules(rules: SheetRules): SheetChange {
-        return SheetChange.merge([this.putConditionalFormats(rules.formats), this.putDataValidations(rules.validations)]);
+        return SheetChange.merge([this.putConditionalFormats(rules.formats), this.putDataValidations(rules.validations), this.putAnnotations(rules.annotations)]);
+    }
+
+    // ---- Annotations (Sheet.Annotations.cs; ADR-0776) ----
+
+    /** The Sheet's Notes and Comment Threads, by row and then by column (ADR-0776). Change them through a `SheetEdit`. */
+    get annotations(): readonly AnnotatedCell[] {
+        return this.#annotations.list;
+    }
+
+    /** The Note or the Comment Thread on the cell at `address`, or `undefined` for a cell with neither (ADR-0776). */
+    annotationAt(address: CellAddress): CellAnnotation | undefined {
+        return this.#annotations.at(address);
+    }
+
+    /** Puts `annotations` in place of the Sheet's: whether any was another. No Value and no Cell Format changes; a mark may. @internal */
+    putAnnotations(annotations: Annotations): SheetChange {
+        if (this.#annotations.equals(annotations)) return SheetChange.none;
+        this.#annotations = annotations;
+        return SheetChange.none.reformattingUnnamedRows();
     }
 
     /** Puts `validations` in place of the Sheet's: whether any was another. No Value and no Cell Format changes; a mark may. @internal */
@@ -1853,7 +1882,7 @@ export class Sheet {
 
     /** The refusal of a change to a format, a width, or the rows and columns of this Protected Sheet (ADR-0650). @internal */
     protectedRefusal(): SheetRefusal {
-        return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its formats and rules, its column widths and its rows and columns stay as they are.`);
+        return new SheetRefusal('sheetProtected', `Nothing was changed: ${this.#name} is protected, so its formats and rules, its notes and comments, its column widths and its rows and columns stay as they are.`);
     }
 
     /** Why a Protected Sheet refuses a sort, which Excel's refuses on a protected sheet unless it allows sorting (ADR-0732). @internal */
@@ -3211,6 +3240,13 @@ export class Sheet {
                 return new SheetRefusal('entriesWouldLeaveSheet', `${capitalise(edit.describe())} would push ${cell.address.toString()}, which holds an Entry, off the Sheet.`);
             }
         }
+        // Nor is what somebody wrote about a cell dropped without a word (ADR-0776 section 2).
+        for (const { address } of this.#annotations.list) {
+            const moved = edit.move(address);
+            if (moved === undefined || !this.workbook.size.contains(moved)) {
+                return new SheetRefusal('entriesWouldLeaveSheet', `${capitalise(edit.describe())} would push ${address.toString()}, which has a note or a comment, off the Sheet.`);
+            }
+        }
         return undefined;
     }
 
@@ -3322,9 +3358,10 @@ export class Sheet {
                 ? {
                     formats: rules.formats.map(rule => rule.restructured(edit, this)).filter(rule => rule !== undefined),
                     validations: rules.validations.map(rule => rule.restructured(edit, this)).filter(rule => rule !== undefined),
+                    annotations: rules.annotations.moved(address => edit.move(address)),
                 }
-                : { formats: rules.formats.map(rule => rule.rewritten(elsewhere)), validations: rules.validations.map(rule => rule.rewritten(elsewhere)) };
-            if (sameInstances(after.formats, rules.formats) && sameInstances(after.validations, rules.validations)) continue;
+                : { formats: rules.formats.map(rule => rule.rewritten(elsewhere)), validations: rules.validations.map(rule => rule.rewritten(elsewhere)), annotations: rules.annotations };
+            if (sameInstances(after.formats, rules.formats) && sameInstances(after.validations, rules.validations) && after.annotations === rules.annotations) continue;
             before.push({ sheet, rules });
             this.workbook.collect(sheet, sheet.putRules(after));
         }
@@ -3495,7 +3532,7 @@ export class Sheet {
         }
         html += '</table>';
         const inRange = (rule: { readonly ranges: readonly CellRange[] }): boolean => rule.ranges.some(each => overlap(each, range) !== undefined);
-        const rules = { formats: this.#conditionalFormats.filter(inRange), validations: this.#dataValidations.filter(inRange) };
+        const rules = { formats: this.#conditionalFormats.filter(inRange), validations: this.#dataValidations.filter(inRange), annotations: this.#annotations.within(range) };
         return new SheetCopy(undefined, new SheetBlock(range, states, rules), text, html);
     }
 
@@ -3565,35 +3602,37 @@ export class Sheet {
             lastColumn = Math.max(lastColumn, address.column);
         }
         if (spilled !== undefined) {
-            return { refusal: new SheetRefusal('sortCutsArray', `${spilled.toString()} is part of a Spill Range; you can't change part of an array.`), states: [] };
+            return { refusal: new SheetRefusal('sortCutsArray', `${spilled.toString()} is part of a Spill Range; you can't change part of an array.`), states: [], rows: new Map() };
         }
         const top = range.first.row + (options.header === true ? 1 : 0);
         const rows: number[] = [];
         // Rows the Sheet hides, and rows its AutoFilter leaves out, keep their places (ADR-0733 section 5).
         for (let row = top; row <= lastRow; row++) if (!this.#hiddenRows.has(row) && !this.#filteredRows.has(row)) rows.push(row);
         if (rows.length === 0) {
-            return { refusal: new SheetRefusal('sortRangeEmpty', `${range.toString()} holds nothing to sort.`), states: [] };
+            return { refusal: new SheetRefusal('sortRangeEmpty', `${range.toString()} holds nothing to sort.`), states: [], rows: new Map() };
         }
         const keys = levels.map(level => ({ values: rows.map(row => this.getValue(new CellAddress(row, level.column))), descending: level.descending }));
         for (const [i, { values }] of keys.entries()) {
             const at = values.findIndex(value => value?.isError === true && value.error === '#GETTING_DATA');
             if (at >= 0) {
                 const waiting = new CellAddress(elementAt(rows, at), elementAt(levels, i).column);
-                return { refusal: new SheetRefusal('waitingForData', `${waiting.toString()} is waiting for a Linked Table's data (#GETTING_DATA), so where its row goes is not known.`), states: [] };
+                return { refusal: new SheetRefusal('waitingForData', `${waiting.toString()} is waiting for a Linked Table's data (#GETTING_DATA), so where its row goes is not known.`), states: [], rows: new Map() };
             }
         }
         const order = sortOrder(keys, rows.length, options.caseSensitive === true);
         const states: AddressedState[] = [];
+        const moved = new Map<number, number>();
         order.forEach((from, i) => {
             const source = elementAt(rows, from);
             const target = elementAt(rows, i);
             if (source === target) return;
+            moved.set(source, target);
             const cells: CellState[] = [];
             for (let column = firstColumn; column <= lastColumn; column++) cells.push(this.#carriedState(new CellAddress(source, column)));
             const block = new SheetBlock(new CellRange(new CellAddress(source, firstColumn), new CellAddress(source, lastColumn)), cells);
             states.push(...Sheet.place(block, new CellAddress(target, firstColumn)));
         });
-        return { refusal: undefined, states };
+        return { refusal: undefined, states, rows: moved };
     }
 
     // ---- The fill (Sheet.Fill.cs) ----

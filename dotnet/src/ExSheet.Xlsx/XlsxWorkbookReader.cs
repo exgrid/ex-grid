@@ -262,7 +262,8 @@ public static class XlsxWorkbookReader
             var conditional = ConditionalFormatFile.FromFile(sheet.ConditionalFormats, styles.Rgb, Reads);
             namesTheme |= conditional.NamesTheme;
             var validations = DataValidationFile.FromFile(sheet.DataValidations, reader.Date1904, Reads);
-            SheetElements(name, sheet, hidden, autoFilter, conditional, validations, richCells, firstRich, printNames, formats);
+            var annotations = AnnotationFile.FromFile(reader.ReadComments(index));
+            SheetElements(name, sheet, hidden, autoFilter, conditional, validations, annotations, richCells, firstRich, printNames, formats);
             var frozen = global::ExSheet.Xlsx.SheetElements.FrozenPanesOf(sheet.OtherElements);
             var rows = AutoFilterFile.SplitHidden(hidden.Rows, autoFilter.Filter);
             return new SheetDocument(culture, name, cells)
@@ -270,7 +271,7 @@ public static class XlsxWorkbookReader
                 Columns = columns.Runs, Rows = rowRuns, ColumnWidths = Widths(sheet.Columns), IsProtected = global::ExSheet.Xlsx.SheetElements.ProtectsSheet(sheet.OtherElements),
                 FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns, HiddenRows = rows.Hidden, HiddenColumns = hidden.Columns,
                 AutoFilter = autoFilter.Filter, FilteredRows = rows.Filtered, TabColour = TabColour(name, sheet.OtherElements), IsHidden = isHidden,
-                ConditionalFormats = conditional.Formats, DataValidations = validations.Validations,
+                ConditionalFormats = conditional.Formats, DataValidations = validations.Validations, Annotations = annotations.Annotations,
             };
         }
 
@@ -567,7 +568,7 @@ public static class XlsxWorkbookReader
         }
 
         /// <summary>What else a worksheet held, as the file layer reports it, said once per Sheet and kind.</summary>
-        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, DataValidationFile.FileDataValidations validations, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
+        private void SheetElements(string sheet, XlsxSheetReader read, FileHidden hidden, AutoFilterFile.FileAutoFilter autoFilter, ConditionalFormatFile.FileConditionalFormats conditional, DataValidationFile.FileDataValidations validations, AnnotationFile.FileAnnotations annotations, int richCells, string? firstRich, bool printNames, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var kinds = new List<(NotCarriedKind Kind, string? Detail)>();
             void Add(NotCarriedKind kind, string? detail = null)
@@ -588,6 +589,7 @@ public static class XlsxWorkbookReader
             foreach (var (kind, detail) in autoFilter.NotCarried) Add(kind, detail);
             foreach (var detail in conditional.NotCarried) Add(NotCarriedKind.ConditionalFormatting, detail);
             foreach (var detail in validations.NotCarried) Add(NotCarriedKind.DataValidation, detail);
+            foreach (var detail in annotations.NotCarried) Add(NotCarriedKind.NotesAndComments, detail);
             if (printNames) Add(NotCarriedKind.PrintSettings);
             if (richCells > 0) Add(NotCarriedKind.RichText, firstRich);
             foreach (var (kind, detail) in formats) Add(kind, detail);
@@ -632,6 +634,17 @@ public static class XlsxWorkbookReader
             _ => throw new InvalidOperationException("Internal: what of the data validation is not carried is always named."),
         };
 
+        /// <summary>What of a worksheet's notes and comments is not carried (ADR-0776 section 6); the others are.</summary>
+        private static string DescribeAnnotations(string sheet, string? detail) => detail switch
+        {
+            "look" => $"Notes of '{sheet}' have text with a look of its own (a colour, bold, a slant or the like), which is not carried; they open as plain text.",
+            "shown" => $"Notes of '{sheet}' are kept open over it in the file, which is not carried; each opens shown when its cell is rested on.",
+            "mention" => $"Comments of '{sheet}' name people by an @; the names stay in the text, and who they were is not carried.",
+            "author" => $"Comments of '{sheet}' are by people the file does not name; they open as written by \"Author\".",
+            "unread" => $"'{sheet}' has notes or comments that could not be read (on no cell, a second on one cell, a reply to nothing, with no date, longer than a cell's text may be, or in a part of the file that is damaged), which are not carried.",
+            _ => throw new InvalidOperationException("Internal: what of the notes and comments is not carried is always named."),
+        };
+
         private static string Describe(NotCarriedKind kind, string sheet, string? detail, int richCells) => kind switch
         {
             NotCarriedKind.RowHeights => $"Rows of '{sheet}' have heights of their own, which are not carried.",
@@ -644,7 +657,7 @@ public static class XlsxWorkbookReader
             NotCarriedKind.MergedCells => $"'{sheet}' has merged cells; each cell is carried on its own.",
             NotCarriedKind.ConditionalFormatting => DescribeConditional(sheet, detail),
             NotCarriedKind.DataValidation => DescribeValidation(sheet, detail),
-            NotCarriedKind.NotesAndComments => $"'{sheet}' has notes or comments, which are not carried.",
+            NotCarriedKind.NotesAndComments => DescribeAnnotations(sheet, detail),
             NotCarriedKind.Hyperlinks => $"'{sheet}' has hyperlinks; their cells' text is carried, the links are not.",
             NotCarriedKind.PicturesAndCharts => $"'{sheet}' has pictures, charts, shapes or controls, which are not carried.",
             // The protection itself is carried; these are the parts of it ExSheet's has no place for (ADR-0650).

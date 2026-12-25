@@ -6,8 +6,10 @@ namespace ExGrid.Data.Xlsx.Tests;
 
 /// <summary>
 /// A worksheet read as a stream (ADR-0330 §9): a batch at a time, never held as a document; the read reports its progress
-/// and yields between slices, and is cancelled between them.
+/// and yields between slices, and is cancelled between them. One test reads how much memory the process holds, which is every
+/// running test's, so no other class runs beside these.
 /// </summary>
+[Collection(nameof(ProcessMemory))]
 public class StreamingTests
 {
     private const int Rows = 100_000;
@@ -166,3 +168,7 @@ public class StreamingTests
         public void Report(XlsxProgress value) => report(value);
     }
 }
+
+/// <summary>What reads the memory of the process: its tests run while no other class does.</summary>
+[CollectionDefinition(nameof(ProcessMemory), DisableParallelization = true)]
+public sealed class ProcessMemory;

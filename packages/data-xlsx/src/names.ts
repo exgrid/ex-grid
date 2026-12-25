@@ -9,6 +9,10 @@ export const drawingNamespace = 'http://schemas.openxmlformats.org/drawingml/200
 /** What Excel 2010 added to a worksheet, in its extension list, and the Formulas and ranges written there. */
 export const spreadsheet2009Namespace = 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main';
 export const spreadsheetFormulaNamespace = 'http://schemas.microsoft.com/office/excel/2006/main';
+/** The threaded comments and persons of Excel 365, and the revision ids it gives what it writes. */
+export const threadedCommentsNamespace = 'http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments';
+export const revisionNamespace = 'http://schemas.microsoft.com/office/spreadsheetml/2014/revision';
+export const compatibilityNamespace = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 export const strictPrefix = 'http://purl.oclc.org/ooxml/';
 
 export const officeDocumentType = `${relationshipsNamespace}/officeDocument`;
@@ -18,6 +22,10 @@ export const stylesType = `${relationshipsNamespace}/styles`;
 export const themeType = `${relationshipsNamespace}/theme`;
 export const sheetMetadataType = `${relationshipsNamespace}/sheetMetadata`;
 export const tableType = `${relationshipsNamespace}/table`;
+export const commentsType = `${relationshipsNamespace}/comments`;
+export const vmlDrawingType = `${relationshipsNamespace}/vmlDrawing`;
+export const threadedCommentType = 'http://schemas.microsoft.com/office/2017/10/relationships/threadedComment';
+export const personType = 'http://schemas.microsoft.com/office/2017/10/relationships/person';
 
 export const workbookContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
 export const templateContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml';
@@ -27,6 +35,10 @@ export const sharedStringsContent = 'application/vnd.openxmlformats-officedocume
 export const stylesContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml';
 export const sheetMetadataContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml';
 export const tableContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml';
+export const commentsContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml';
+export const vmlDrawingContent = 'application/vnd.openxmlformats-officedocument.vmlDrawing';
+export const threadedCommentsContent = 'application/vnd.ms-excel.threadedcomments+xml';
+export const personContent = 'application/vnd.ms-excel.person+xml';
 export const relationshipsContent = 'application/vnd.openxmlformats-package.relationships+xml';
 export const vbaProjectContent = 'application/vnd.ms-office.vbaProject';
 

@@ -536,6 +536,37 @@
 .ex-sheet-rule :is(textarea, select):disabled { opacity: 0.5; }
 .ex-sheet-validation-clear { margin-right: auto; }
 
+/* The panels of a Note and of a Comment Thread (ADR-0776 section 4), narrower than a dialog, as they stand beside one cell. A long
+   thread scrolls in its own list, which gives first where the popover is low, and the field after it, so what is typed stays in
+   view above the buttons. It is as wide as its buttons in a row ask for, whatever the language, within the room it stands in. */
+.ex-sheet-annotation { box-sizing: border-box; width: max-content; max-width: min(34em, 100%); }
+.ex-popover-body:has(> .ex-sheet-annotation) { display: flex; flex-direction: column; min-height: 0; }
+.ex-popover-body > .ex-sheet-annotation { min-height: 0; }
+.ex-sheet-annotation > :not(.ex-sheet-comments, textarea) { flex-shrink: 0; }
+.ex-sheet-annotation > textarea { width: 25em; min-width: 100%; max-width: 100%; min-height: 2.2em; }
+.ex-sheet-annotation .ex-popover-actions { flex-wrap: wrap; }
+.ex-sheet-annotation .ex-popover-actions .ex-popover-actions { margin-left: auto; }
+.ex-sheet-annotation .ex-sheet-rule-button { white-space: nowrap; }
+.ex-sheet-annotation [hidden] { display: none; }
+.ex-sheet-comments {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 1000;
+    max-height: 16em;
+    min-height: 1.5em;
+    margin: 0;
+    padding: 2px;
+    overflow: auto;
+    list-style: none;
+}
+.ex-sheet-comment { display: flex; flex-direction: column; gap: 2px; }
+.ex-sheet-comment-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.ex-sheet-comment-author { font-weight: 600; overflow-wrap: anywhere; }
+.ex-sheet-comment-head time { font-size: 0.85em; }
+.ex-sheet-comment-head > button { margin-left: auto; font-size: 0.85em; padding: 0 6px; }
+.ex-sheet-comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* A cell's list of allowed values (ADR-0773 section 4). The height of a line and of the list arrive inline from the one number the
    list computes with. */
 .ex-sheet-list {

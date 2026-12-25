@@ -17,8 +17,7 @@ is read and written by `ExGrid.Data.Xlsx`.
   held, and nothing opens: a Formula the engine cannot read, a reference to a defined name, to
   another workbook or to an Excel Table, a legacy array formula, and every file the file layer
   refuses.
-- **The Open Report** lists what was not carried — merged cells, hyperlinks, notes,
-  hyperlinks, row heights, defined names and the rest — and
+- **The Open Report** lists what was not carried — merged cells, hyperlinks, row heights, defined names and the rest — and
   the cells whose Formulas name a function ExSheet does not support, which open as `#NAME?`. The
   package shows nothing; the application decides how to tell the user.
 
@@ -31,6 +30,9 @@ is read and written by `ExGrid.Data.Xlsx`.
 - **Data validation crosses both ways**: what may be typed, the lists, the input messages and the error
   alerts. A rule whose Formula ExSheet cannot read, or a list with an item that holds a comma, is left out
   and said the same way.
+- **Notes and comments cross both ways**: each cell's Note, and its thread with every reply, its author, its
+  moment and whether it is resolved. The look of a Note's text, a Note kept open over the Sheet and whom an
+  `@` names are left out and said the same way.
 - **Saving writes the Workbook as it stands**: every Sheet, each Formula with the Value it shows,
   Excel's prefixes put back, and the workbook marked to be calculated in full when Excel opens it,
   so a program that does not calculate still reads the Values the user saw. Each **Linked Table**

@@ -32,4 +32,9 @@
     <Using Include="ExGrid.Cultures" />
   </ItemGroup>
 
+  <!-- The family's own reading of a date (ADR-0560): the moment a Comment was posted (ADR-0776). -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
+  </ItemGroup>
+
 </Project>

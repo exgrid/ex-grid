@@ -3,7 +3,7 @@
 // holds, every width to the hundredth, and the writer's list of newer functions against every function the engine declares.
 // What a workbook carries, and what is refused, is held by the shared cases (sheet-xlsx-cases.test.ts).
 import { describe, expect, it } from 'vitest';
-import { CellAddress, CellRange, Culture, DataValidation, DeclaredFunction, Entry, SheetEdit, Value, Workbook } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, Culture, DataValidation, DeclaredFunction, Entry, SheetEdit, Value, Workbook, type CommentAuthor, type CommentThread } from '@ex-grid/sheet-engine';
 import { createXlsxWriter, openXlsx, type XlsxProgress } from '@ex-grid/data-xlsx';
 import { textsOf } from '../../data-xlsx/test/xlsx-case-io';
 import { maxLinkedTableRows, openXlsxWorkbook, saveXlsxWorkbook, XlsxSaveError, type XlsxSaveProgress } from '../src/index';
@@ -138,7 +138,26 @@ describe('saving', () => {
         await expect(refused).rejects.toMatchObject({ reason: 'text', sheet: 'Trades', cell: 'B1' });
         await expect(refused).rejects.toThrow('The cell\'s Data Validation holds half of a surrogate pair');
     });
+
+    it.each([
+        ['a Note\'s text', { kind: 'note', author: '', text: '\uD83D' }, 'note'],
+        ['a Note\'s author', { kind: 'note', author: '\uDC00', text: 'x' }, 'note'],
+        ['a Comment\'s text', thread('a\uDC00b', { name: 'Ken' }), 'thread of comments'],
+        ['an author\'s account', thread('x', { name: 'Ken', userId: '\uD83D', providerId: 'AD' }), 'thread of comments'],
+    ] as const)('ADR-0776 §6 (SH-175): %s with half of a surrogate pair refuses the save, at its cell', async (_, annotation, what) => {
+        const workbook = new Workbook(enUs, ['Trades']);
+        workbook.do('Trades', SheetEdit.annotate(CellAddress.parse('B2'), annotation));
+
+        const refused = saveXlsxWorkbook(workbook);
+        await expect(refused).rejects.toMatchObject({ reason: 'text', sheet: 'Trades', cell: 'B2' });
+        await expect(refused).rejects.toThrow(`The cell's ${what} holds half of a surrogate pair`);
+    });
 });
+
+/** A thread of one Comment. */
+function thread(text: string, author: CommentAuthor): CommentThread {
+    return { kind: 'thread', comments: [{ author, posted: '2026-12-24T10:30:00Z', text }], resolved: false };
+}
 
 /** A Workbook whose one Linked Table holds `rows` rows of one column. */
 function ids(rows: number): Workbook {

@@ -23,6 +23,10 @@ internal static class Names
     public const string ThemeType = Relationships + "/theme";
     public const string SheetMetadataType = Relationships + "/sheetMetadata";
     public const string TableType = Relationships + "/table";
+    public const string CommentsType = Relationships + "/comments";
+    public const string VmlDrawingType = Relationships + "/vmlDrawing";
+    public const string ThreadedCommentType = "http://schemas.microsoft.com/office/2017/10/relationships/threadedComment";
+    public const string PersonType = "http://schemas.microsoft.com/office/2017/10/relationships/person";
 
     public const string WorkbookContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
     public const string TemplateContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml";
@@ -32,8 +36,21 @@ internal static class Names
     public const string StylesContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml";
     public const string SheetMetadataContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml";
     public const string TableContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml";
+    public const string CommentsContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml";
+    public const string VmlDrawingContent = "application/vnd.openxmlformats-officedocument.vmlDrawing";
+    public const string ThreadedCommentsContent = "application/vnd.ms-excel.threadedcomments+xml";
+    public const string PersonContent = "application/vnd.ms-excel.person+xml";
     public const string RelationshipsContent = "application/vnd.openxmlformats-package.relationships+xml";
     public const string VbaProjectContent = "application/vnd.ms-office.vbaProject";
+
+    /// <summary>The threaded comments and persons of Excel 365.</summary>
+    public const string ThreadedComments = "http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments";
+
+    /// <summary>The revision ids Excel gives what it writes.</summary>
+    public const string Revision = "http://schemas.microsoft.com/office/spreadsheetml/2014/revision";
+
+    /// <summary>What says which of a part's namespaces a reader that does not know them may leave out.</summary>
+    public const string Compatibility = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
     /// <summary>What Excel 2010 added to a worksheet, in its extension list.</summary>
     public const string Spreadsheet2009 = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";

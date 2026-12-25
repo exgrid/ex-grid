@@ -16,6 +16,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The family's own reading of a date, the same on every .NET (ADR-0560). -->
+    <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
+    <Using Include="ExGrid.Readings" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ExSheet.Xlsx.Tests" />
   </ItemGroup>
 

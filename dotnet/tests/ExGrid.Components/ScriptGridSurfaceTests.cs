@@ -115,6 +115,18 @@ public class ScriptGridSurfaceTests : BunitContext
         Assert.Equal("""{"bar":{"from":0,"to":1,"colour":1}}""", window[1].GetProperty("a")[amount].GetRawText());
     }
 
+    [Fact] // ADR-0775: a cell's mark crosses with its row, and one of no words is refused where it is made
+    public void ADR0775_a_cells_mark_crosses_with_its_appearance()
+    {
+        var columns = TestRows.Columns();
+        Grid(ps => ps.Add(g => g.CellAppearance, (TestRow row, GridColumn<TestRow> column) =>
+            (row.Book, column.Name) == ("Alpha", "Amount") ? new CellAppearance { Mark = new CellMark("has a note", RgbColour.FromRgb(0xC00000)) } : CellAppearance.None), columns);
+
+        var amount = columns.ToList().FindIndex(column => column.Name == "Amount");
+        Assert.Equal("{\"mark\":{\"colour\":12582912,\"label\":\"has a note\"}}", Window()[0].GetProperty("a")[amount].GetRawText());
+        Assert.Throws<ArgumentException>(() => new CellMark(" ", RgbColour.Black));
+    }
+
     [Fact] // ADR-0771: a bar and an icon the grid could only draw as something else are refused where they are made
     public void ADR0771_a_bar_or_an_icon_that_is_none_is_refused_where_it_is_made()
     {

@@ -84,6 +84,15 @@ public sealed partial class Sheet
                     $"{Capitalise(edit.Describe())} would push {cell.Address}, which holds an Entry, off the Sheet.");
             }
         }
+        // Nor is what somebody wrote about a cell dropped without a word (ADR-0776 section 2).
+        foreach (var cell in _annotations.List)
+        {
+            if (edit.Move(cell.Address) is null)
+            {
+                return new SheetRefusal(SheetRefusalReason.EntriesWouldLeaveSheet,
+                    $"{Capitalise(edit.Describe())} would push {cell.Address}, which has a note or a comment, off the Sheet.");
+            }
+        }
         return null;
     }
 

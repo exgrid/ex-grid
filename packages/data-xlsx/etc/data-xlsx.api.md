@@ -247,6 +247,30 @@ export interface XlsxColumnInput {
 }
 
 // @public
+export interface XlsxComment {
+    readonly author?: XlsxPerson;
+    readonly hasMentions?: boolean;
+    readonly id?: string;
+    readonly posted?: string;
+    readonly text: string;
+}
+
+// @public
+export interface XlsxCommentsRead {
+    readonly notes: readonly XlsxNote[];
+    readonly notRead: readonly string[];
+    readonly threads: readonly XlsxCommentThread[];
+}
+
+// @public
+export interface XlsxCommentThread {
+    readonly column: number;
+    readonly comments: readonly XlsxComment[];
+    readonly isResolved?: boolean;
+    readonly row: number;
+}
+
+// @public
 export interface XlsxConditionalFormat {
     readonly aboveAverage?: boolean;
     readonly bottom?: boolean;
@@ -548,6 +572,23 @@ export interface XlsxIconSet {
 export type XlsxIconSetType = '3Arrows' | '3ArrowsGray' | '3Flags' | '3TrafficLights1' | '3TrafficLights2' | '3Signs' | '3Symbols' | '3Symbols2' | '4Arrows' | '4ArrowsGray' | '4RedToBlack' | '4Rating' | '4TrafficLights' | '5Arrows' | '5ArrowsGray' | '5Rating' | '5Quarters' | '3Stars' | '3Triangles' | '5Boxes';
 
 // @public
+export interface XlsxNote {
+    readonly author: string;
+    readonly column: number;
+    readonly isOpen?: boolean;
+    readonly isRich?: boolean;
+    readonly row: number;
+    readonly text: string;
+}
+
+// @public
+export interface XlsxPerson {
+    readonly name: string;
+    readonly providerId?: string;
+    readonly userId?: string;
+}
+
+// @public
 export interface XlsxPlace {
     readonly cell?: string | undefined;
     readonly part?: string | undefined;
@@ -584,6 +625,7 @@ export interface XlsxReader {
     readonly hasTheme: boolean;
     openSheet(index: number): Promise<XlsxSheetReader>;
     readonly parts: readonly string[];
+    readComments(index: number): Promise<XlsxCommentsRead>;
     readSheet(index: number): Promise<XlsxWorksheet>;
     readonly sharedStrings: XlsxSharedStrings;
     readonly sheetBytes: number;
@@ -694,8 +736,10 @@ export type XlsxSheetVisibility =
 
 // @public
 export interface XlsxSheetWriter {
+    addCommentThread(thread: XlsxCommentThread): void;
     addConditionalFormat(format: XlsxConditionalFormat): void;
     addDataValidation(validation: XlsxDataValidation): void;
+    addNote(note: XlsxNote): void;
     addTable(table: XlsxTable): void;
     autoFilter(filter: XlsxAutoFilter): void;
     flush(): Promise<void>;

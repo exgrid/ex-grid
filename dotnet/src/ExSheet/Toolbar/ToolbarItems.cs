@@ -122,6 +122,13 @@ public sealed class ConditionalFormatItem : ToolbarItemBase;
 /// </summary>
 public sealed class DataValidationItem : ToolbarItemBase;
 
+/// <summary>
+/// Comments (ADR-0776 section 4): Excel's Review tab's Comments and Notes, KeyTip C, holding New Comment, New Note, Delete, Previous and
+/// Next. What they write are the Sheet's Annotations: document data, undone with a step. It is not in
+/// <see cref="DefaultToolbarRow"/>; a Consumer places it.
+/// </summary>
+public sealed class CommentsItem : ToolbarItemBase;
+
 /// <summary>A gap between groups of Toolbar Items. It is never a tab stop and does nothing.</summary>
 public sealed class ToolbarSeparator : ToolbarItemBase;
 
