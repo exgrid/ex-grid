@@ -54,6 +54,7 @@ public class ScriptGridColumnEditorTests : BunitContext
             Amount with { Editor = ColumnEditor<TestRow>.Number(min: 0m, max: 1000.5m, step: 0.25m) },
             Active with { Editor = ColumnEditor<TestRow>.Checkbox },
             new("AsOf", ColumnType.Date, r => r.AsOf),
+            new("Due", ColumnType.Date, r => r.AsOf, editable: true) { Editor = ColumnEditor<TestRow>.Date(min: new(2026, 1, 1), max: new(2026, 12, 31)) },
         ]);
 
         var columns = Attached().GetProperty("options").GetProperty("columns");
@@ -61,6 +62,7 @@ public class ScriptGridColumnEditorTests : BunitContext
         Assert.Equal("""{"kind":"number","min":0,"max":1000.5,"step":0.25}""", columns[1].GetProperty("editor").GetRawText());
         Assert.Equal("""{"kind":"checkbox"}""", columns[2].GetProperty("editor").GetRawText());
         Assert.False(columns[3].TryGetProperty("editor", out _));
+        Assert.Equal("""{"kind":"date","min":"2026-01-01","max":"2026-12-31"}""", columns[4].GetProperty("editor").GetRawText());
     }
 
     [Fact] // ED-65: choices a row answers are asked of .NET for the row the edit opens on, now or later
@@ -85,6 +87,8 @@ public class ScriptGridColumnEditorTests : BunitContext
         { """,{"number":"1e-7"}""", true, 0.0000001m },
         { """,{"number":"79228162514264337593543950336"}""", false, null },
         { """,{"number":"1e-29"}""", false, null },
+        { """,{"ticks":"639028224000000000","dateOnly":true}""", true, new DateOnly(2026, 1, 1) },
+        { """,{"ticks":"639028224000000001","dateOnly":false}""", true, new DateTime(639028224000000001) },
         { """,{"value":true}""", true, true },
         { """,{"value":"Alpha"}""", true, "Alpha" },
         { """,{"value":null}""", true, null },
@@ -113,6 +117,11 @@ public class ScriptGridColumnEditorTests : BunitContext
         Assert.Throws<ArgumentException>(() => ColumnEditor<TestRow>.Choice([""]));
         Assert.Throws<ArgumentException>(() => ColumnEditor<TestRow>.Number(min: 2, max: 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => ColumnEditor<TestRow>.Number(step: 0));
+        Assert.Throws<ArgumentException>(() => ColumnEditor<TestRow>.Date(min: new(2026, 2, 1), max: new(2026, 1, 1)));
+        Assert.Contains("'Due'", Assert.Throws<ArgumentException>(() => new GridColumn<TestRow>("Due", ColumnType.Date, r => r.AsOf, editable: true, dateType: DateType.DateTimeOffset)
+        {
+            Editor = ColumnEditor<TestRow>.Date(),
+        }).Message);
         Assert.Contains("'Book'", Assert.Throws<ArgumentException>(() => Book with { Editor = ColumnEditor<TestRow>.Checkbox }).Message);
         Assert.Contains("'Book'", Assert.Throws<ArgumentException>(
             () => new GridColumn<TestRow>("Book", ColumnType.Text, r => r.Book) { Editor = ColumnEditor<TestRow>.Choice(["a"]) }).Message);

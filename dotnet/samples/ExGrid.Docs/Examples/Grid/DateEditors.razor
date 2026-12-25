@@ -1,0 +1,58 @@
+@using ExGrid.Cells
+@using ExGrid.Columns
+
+@* A calendar stands under each date as its edit opens (ADR-0851), and OnEdit is handed the date. *@
+<ExGrid TRow="DatedTrade" Source="_source" Columns="_columns" PinnedColumnCount="2" OnEdit="OnEdit"
+        ViewportHeight="380" ViewportWidth="ViewportSize.Stretch" />
+
+<p role="status" style="margin: 12px 0 0; font-size: 14px">@_message</p>
+
+@code {
+    private readonly InMemoryGridSource<DatedTrade> _source = GridSource.From<DatedTrade>(
+    [
+        new(1, "UST 10Y", new(2026, 12, 21), new(2026, 12, 22), new(2026, 12, 21, 9, 31, 5)),
+        new(2, "Bund 5Y", new(2026, 12, 21), new(2026, 12, 23), new(2026, 12, 21, 11, 2, 40)),
+        new(3, "Gilt 30Y", new(2026, 12, 22), new(2026, 12, 23), new(2026, 12, 22, 8, 15, 0)),
+        new(4, "JGB 10Y", new(2026, 12, 23), null, new(2026, 12, 23, 1, 45, 30)),
+        new(5, "CDX IG", new(2026, 12, 23), null, null),
+        new(6, "SPX Dec", null, null, null),
+    ]);
+    private string _message = "Press F2 or double-click a date.";
+
+    private readonly GridColumn<DatedTrade>[] _columns =
+    [
+        new("Id", ColumnType.Number, t => t.Id, width: Fixed(60), align: CellAlign.Left),
+        new("Instrument", ColumnType.Text, t => t.Instrument, width: Fixed(130)),
+        new("Traded", ColumnType.Date, t => t.Traded, width: Fixed(130), editable: true, dateType: DateType.DateOnly)
+        {
+            Editor = ColumnEditor<DatedTrade>.Date(),
+        },
+        // No day outside the quarter: the calendar strikes them out, and one typed is refused with the reason.
+        new("Settles", ColumnType.Date, t => t.Settles, width: Fixed(130), editable: true, dateType: DateType.DateOnly)
+        {
+            Editor = ColumnEditor<DatedTrade>.Date(min: new(2026, 12, 15), max: new(2027, 1, 15)),
+        },
+        // A date and time keeps its time as another day is chosen.
+        new("Booked", ColumnType.Date, t => t.Booked, width: Fixed(210), editable: true)
+        {
+            Editor = ColumnEditor<DatedTrade>.Date(),
+        },
+    ];
+
+    // Read is a DateOnly where the column holds days and a DateTime where it holds dates and times, or null for a Blank.
+    private void OnEdit(GridEditIntent<DatedTrade> edit)
+    {
+        _source.ReplaceRow(edit.Row, edit.Column switch
+        {
+            "Traded" => edit.Row with { Traded = (DateOnly?)edit.Read },
+            "Settles" => edit.Row with { Settles = (DateOnly?)edit.Read },
+            "Booked" => edit.Row with { Booked = (DateTime?)edit.Read },
+            _ => throw new InvalidOperationException($"No column {edit.Column} is editable."),
+        });
+        _message = $"Trade {edit.Row.Id}: {edit.Column} is {(edit.Value.Length == 0 ? "blank" : edit.Value)}.";
+    }
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+
+    private sealed record DatedTrade(int Id, string Instrument, DateOnly? Traded, DateOnly? Settles, DateTime? Booked);
+}

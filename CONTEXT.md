@@ -659,8 +659,8 @@ uncommitted text lives.
 _Avoid_: input, editing cell
 
 **Column Editor**:
-What a column declares about how its cells are written: a **choice** from a list, a **number**, or a
-**checkbox**. It says what stands beside the Cell Editor and how its text is read, and never replaces it; a
+What a column declares about how its cells are written: a **choice** from a list, a **number**, a **date**
+from a calendar ([ADR-0851](./docs/adr/0851-a-dates-editor-has-a-calendar-under-it-and-the-text-is-the-one-copy-of-the-day.md)), or a **checkbox**. It says what stands beside the Cell Editor and how its text is read, and never replaces it; a
 checkbox opens no Cell Editor, since its press is the write
 ([ADR-0850](./docs/adr/0850-a-column-declares-the-editor-its-cells-are-written-with.md)).
 _Avoid_: cell type, input type, widget, picker

@@ -7,7 +7,7 @@
 
 import {
     actionColumn, markColumn, type CellAlign, type CellAppearance, type CellState, type CellTone, type ColumnType, type ComputedColumnDefinition, type DateType, type EditVerdict, type FilterUi,
-    type CheckboxEditor, type ChoiceEditor, type ColumnEditor, type GridAction, type GridColumn, type GridColumnWidth, type NumberEditor, type GridTemplate, type RowKey, type RowKind,
+    type CheckboxEditor, type ChoiceEditor, type ColumnEditor, type DateEditor, type GridAction, type GridColumn, type GridColumnWidth, type NumberEditor, type GridTemplate, type RowKey, type RowKind,
 } from '@ex-grid/core';
 import { rowKeyOf, valueKey, valueOf } from './wire-values';
 
@@ -111,7 +111,7 @@ export interface WireColumn {
     readonly validates?: true;
     /** How the column's cells are written (ADR-0850): the core's own declaration, except that a list with no `choices` is
      * one .NET answers for the row an edit opens on. */
-    readonly editor?: NumberEditor | CheckboxEditor | (Omit<ChoiceEditor<BlazorRow>, 'choices'> & { readonly choices?: readonly string[] });
+    readonly editor?: NumberEditor | CheckboxEditor | DateEditor | (Omit<ChoiceEditor<BlazorRow>, 'choices'> & { readonly choices?: readonly string[] });
     readonly actions?: readonly GridAction[];
     /** Whether .NET answers which of the column's actions a row carries (ADR-0020's note of 2026-12-10): each row
      * carries the positions of those it withholds, as it carries a cell's state. */

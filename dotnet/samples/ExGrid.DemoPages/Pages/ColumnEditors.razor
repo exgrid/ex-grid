@@ -7,8 +7,8 @@
 
 <p>
     Each editable column says how its cells are written (ADR-0850): a side from a list, a venue from a
-    list its row decides and a task answers, a quantity between 100 and 10,000 in steps of 100, and a
-    checkbox. The page writes the value it is handed and parses no text. Order 3 is filled, and its
+    list its row decides and a task answers, a quantity between 100 and 10,000 in steps of 100, a
+    checkbox and a day from a calendar. The page writes the value it is handed and parses no text. Order 3 is filled, and its
     checkbox takes no press.
 </p>
 
@@ -24,11 +24,11 @@
         OnRefused="OnRefused"
         RowHeight="28"
         ViewportHeight="300"
-        ViewportWidth="560" />
+        ViewportWidth="690" />
 
 @code {
     /// <summary>An order whose cells are written through the editors of their columns.</summary>
-    public sealed record Order(int Id, string? Side, string? Venue, decimal? Quantity, bool? Live, bool Filled = false);
+    public sealed record Order(int Id, string? Side, string? Venue, decimal? Quantity, bool? Live, DateOnly? Settles = null, bool Filled = false);
 
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
@@ -40,12 +40,13 @@
         new("Venue", ColumnType.Text, o => o.Venue, width: Fixed(130), editable: true) { Editor = ColumnEditor<Order>.Choice(VenuesOf) },
         new("Quantity", ColumnType.Number, o => o.Quantity, width: Fixed(110), editable: true) { Editor = ColumnEditor<Order>.Number(min: 100, max: 10_000, step: 100) },
         new("Live", ColumnType.Boolean, o => o.Live, width: Fixed(80), editable: true) { Editor = ColumnEditor<Order>.Checkbox, EditableWhen = o => !o.Filled },
+        new("Settles", ColumnType.Date, o => o.Settles, width: Fixed(130), editable: true, dateType: DateType.DateOnly) { Editor = ColumnEditor<Order>.Date() },
     ];
 
     // The orders column-editors.tsx makes.
     private readonly InMemoryGridSource<Order> _source = GridSource.From<Order>(
     [
-        new(1, "Buy", "CME", 5000, true),
+        new(1, "Buy", "CME", 5000, true, new(2026, 12, 24)),
         new(2, "Sell", "Eurex", 2500, false),
         new(3, "Buy", "Tradeweb", 1200, false, Filled: true),
         new(4, null, null, null, null),
@@ -73,6 +74,7 @@
             "Venue" => edit.Row with { Venue = (string?)edit.Read },
             "Quantity" => edit.Row with { Quantity = (decimal?)edit.Read },
             "Live" => edit.Row with { Live = (bool?)edit.Read },
+            "Settles" => edit.Row with { Settles = (DateOnly?)edit.Read },
             _ => throw new InvalidOperationException($"No column {edit.Column} is editable."),
         });
         _editStatus = $"{edit.Row.Id} {edit.Column} {Said(edit.Read)}";
@@ -86,6 +88,7 @@
         null => "blank",
         string text => $"string {text}",
         decimal number => $"number {number.ToString(Invariant)}",
+        DateOnly day => $"day {day.ToString("yyyy-MM-dd", Invariant)}",
         bool flag => flag ? "boolean true" : "boolean false",
         _ => throw new InvalidOperationException($"A column's editor read a {read.GetType()}."),
     };

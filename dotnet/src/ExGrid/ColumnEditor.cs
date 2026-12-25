@@ -2,7 +2,7 @@ namespace ExGrid;
 
 /// <summary>
 /// How a column's cells are written (ADR-0850), set as <see cref="GridColumn{TRow}.Editor"/> on an Editable column: a list
-/// of choices, a number or a checkbox. The Cell Editor stays a text field and a commit still carries its text; the
+/// of choices, a number, a date or a checkbox. The Cell Editor stays a text field and a commit still carries its text; the
 /// declaration adds the list under the field, what the field opens holding, a reading and a judgement made in the browser
 /// before the column's own verdict, and the value the text reads as, which the Edit Intent carries
 /// (<see cref="Cells.GridEditIntent{TRow}.Read"/>).
@@ -54,6 +54,22 @@ public sealed class ColumnEditor<TRow>
     }
 
     /// <summary>
+    /// A date (ADR-0851): an edit opens with a calendar under it, from which a press or Alt+↓ and the arrows choose a day, and a
+    /// date may be typed as ever. A time the cell holds is kept as another day is chosen. For a Date column of
+    /// <see cref="DateType.DateOnly"/> or <see cref="DateType.DateTime"/>; the Edit Intent's value read is a <see cref="DateOnly"/>
+    /// or a <see cref="DateTime"/> with no kind.
+    /// </summary>
+    /// <param name="min">The first day a commit may write, or null for none.</param>
+    /// <param name="max">The last day a commit may write, or null for none.</param>
+    /// <exception cref="ArgumentException"><paramref name="min"/> is after <paramref name="max"/>.</exception>
+    public static ColumnEditor<TRow> Date(DateOnly? min = null, DateOnly? max = null)
+    {
+        if (min > max)
+            throw new ArgumentException(FormattableString.Invariant($"A date editor's min, {min:yyyy-MM-dd}, is after its max, {max:yyyy-MM-dd} (ADR-0851)."), nameof(min));
+        return new(ColumnEditorKind.Date) { FirstDay = min, LastDay = max };
+    }
+
+    /// <summary>
     /// A checkbox: each cell paints one in place of its text, and a press on it, or Space, writes the opposite, with no editor
     /// opened. A Blank is painted as neither, and becomes true. For a Boolean column.
     /// </summary>
@@ -73,11 +89,16 @@ public sealed class ColumnEditor<TRow>
 
     internal decimal? Step { get; private init; }
 
+    internal DateOnly? FirstDay { get; private init; }
+
+    internal DateOnly? LastDay { get; private init; }
+
     /// <summary>Whether the editor writes a column of <paramref name="type"/>.</summary>
     internal bool Writes(ColumnType type) => Kind switch
     {
         ColumnEditorKind.Choice => type is ColumnType.Text or ColumnType.Number,
         ColumnEditorKind.Number => type is ColumnType.Number,
+        ColumnEditorKind.Date => type is ColumnType.Date,
         ColumnEditorKind.Checkbox => type is ColumnType.Boolean,
         _ => throw new InvalidOperationException($"Internal: a column editor of the kind {Kind}."),
     };
@@ -103,5 +124,6 @@ internal enum ColumnEditorKind
 {
     Choice,
     Number,
+    Date,
     Checkbox,
 }

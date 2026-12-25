@@ -1,4 +1,4 @@
-// How a column says its cells are written (ADR-0850): a list of choices, a number, or a checkbox. The Cell Editor
+// How a column says its cells are written (ADR-0850): a list of choices, a number, a date, or a checkbox. The Cell Editor
 // stays one text field (ADR-0010) and a commit still leaves as text; what the declaration adds is the list under the
 // field, what the field opens holding, what a commit is judged by before the Consumer's verdict, and the value the
 // text reads as, handed over with the Edit Intent so the Consumer parses nothing.
@@ -10,7 +10,9 @@ import { operandText, readOperand, refusalText, type TemporalLike } from '../chr
 import type { GridCulture } from '../chrome/grid-culture';
 import { isThenable } from '../thenable';
 import { elementAt } from '../must';
-import type { ColumnType, QueryColumn } from '../query/columns';
+import type { ColumnType, DateType, QueryColumn } from '../query/columns';
+import { isoDay, type IsoDay } from '../query/dates';
+import { dayNamed, dayText } from './day-calendar';
 import { decimalAdd, decimalCompare, decimalOf, decimalText, type ExactDecimal } from '../summary/exact-decimal';
 
 /**
@@ -46,6 +48,20 @@ export interface NumberEditor {
 }
 
 /**
+ * A date (ADR-0851): an edit opens with a calendar under it, from which a press or Alt+↓ and the arrows choose a day, and
+ * a date may be typed as ever, in ISO's form or in the culture's numeric order. For a Date column of days or of dates
+ * and times; a time the cell holds is kept as another day is chosen.
+ */
+export interface DateEditor {
+    /** Says the editor is a date's. */
+    readonly kind: 'date';
+    /** The first day a commit may write, as `yyyy-MM-dd`; none unless given. */
+    readonly min?: string;
+    /** The last day a commit may write, as `yyyy-MM-dd`; none unless given. */
+    readonly max?: string;
+}
+
+/**
  * A checkbox (ADR-0850): each cell paints one in place of `true` and `false`, and a press on it, or Space, writes the
  * opposite, with no editor opened. A Blank is painted as neither, and becomes `true`. For a Boolean column.
  */
@@ -54,21 +70,21 @@ export interface CheckboxEditor {
     readonly kind: 'checkbox';
 }
 
-/** How an Editable column's cells are written (ADR-0850): a list of choices, a number or a checkbox. */
-export type ColumnEditor<Row> = ChoiceEditor<Row> | NumberEditor | CheckboxEditor;
+/** How an Editable column's cells are written (ADR-0850): a list of choices, a number, a date or a checkbox. */
+export type ColumnEditor<Row> = ChoiceEditor<Row> | NumberEditor | DateEditor | CheckboxEditor;
 
 const typesOf: Readonly<Record<ColumnEditor<unknown>['kind'], readonly ColumnType[]>> = Object.freeze({
-    choice: ['text', 'number'], number: ['number'], checkbox: ['boolean'],
+    choice: ['text', 'number'], number: ['number'], date: ['date'], checkbox: ['boolean'],
 });
 
 /** A column's editor, checked as an untyped caller may hand it (CONVENTIONS.md); none where it declares none. */
-export function checkedColumnEditor<Row>(column: { readonly name: string; readonly type: ColumnType; readonly editor?: ColumnEditor<Row> }, editable: boolean): ColumnEditor<Row> | undefined {
+export function checkedColumnEditor<Row>(column: { readonly name: string; readonly type: ColumnType; readonly dateType?: DateType; readonly editor?: ColumnEditor<Row> }, editable: boolean): ColumnEditor<Row> | undefined {
     const { name, type } = column;
     const given: unknown = column.editor;
     if (given === undefined) return undefined;
     const kind: unknown = typeof given === 'object' && given !== null ? Reflect.get(given, 'kind') : undefined;
-    if (kind !== 'choice' && kind !== 'number' && kind !== 'checkbox') {
-        throw new TypeError(`Column '${name}': an editor is { kind: 'choice' | 'number' | 'checkbox' } (ADR-0850).`);
+    if (kind !== 'choice' && kind !== 'number' && kind !== 'date' && kind !== 'checkbox') {
+        throw new TypeError(`Column '${name}': an editor is { kind: 'choice' | 'number' | 'date' | 'checkbox' } (ADR-0850).`);
     }
     if (!editable) throw new TypeError(`Column '${name}' declares an editor and is not editable: no cell of it takes a write (ADR-0850).`);
     if (!typesOf[kind].includes(type)) {
@@ -80,6 +96,14 @@ export function checkedColumnEditor<Row>(column: { readonly name: string; readon
     if (kind === 'choice') {
         if (typeof choices !== 'function') checkedChoices(choices, name);
         if (allowOther !== undefined && typeof allowOther !== 'boolean') throw new TypeError(`Column '${name}': allowOther is true or false (ADR-0850).`);
+    }
+    if (kind === 'date') {
+        // An instant's day depends on the zone it is read in, which a calendar would have to guess.
+        if (column.dateType === 'dateTimeOffset') throw new TypeError(`Column '${name}' holds instants: a date editor writes days, or dates and times (ADR-0851).`);
+        for (const [what, bound] of Object.entries({ min, max })) {
+            if (bound !== undefined && (typeof bound !== 'string' || dayNamed(bound) === undefined)) throw new RangeError(`Column '${name}': an editor's ${what} is a day as 'yyyy-MM-dd' (ADR-0851).`);
+        }
+        if (typeof min === 'string' && typeof max === 'string' && min > max) throw new RangeError(`Column '${name}': an editor's min, ${min}, is after its max, ${max} (ADR-0851).`);
     }
     if (kind === 'number') {
         for (const [what, bound] of Object.entries({ min, max, step })) {
@@ -157,7 +181,7 @@ export interface EntryContext {
  * Reads what a commit writes into a column that declares its editor (ADR-0850). An empty text is a Blank, `null`, which
  * no editor refuses: whether a cell may be Blank is the Consumer's to judge.
  */
-export function readEntry<Row>(editor: ColumnEditor<Row>, column: Pick<QueryColumn<Row>, 'type'>, text: string, context: EntryContext): EntryReading {
+export function readEntry<Row>(editor: ColumnEditor<Row>, column: Pick<QueryColumn<Row>, 'type' | 'dateType'>, text: string, context: EntryContext): EntryReading {
     const { culture, temporal, words } = context;
     const blank = text.trim() === '';
     if (blank) return { kind: 'read', value: null };
@@ -170,7 +194,7 @@ export function readEntry<Row>(editor: ColumnEditor<Row>, column: Pick<QueryColu
         const number = readOperand('number', text, culture);
         return { kind: 'read', value: number.refusal === 'none' ? number.value : text };
     }
-    const reading = readOperand(column.type, text, culture, undefined, temporal);
+    const reading = readOperand(column.type, text, culture, column.dateType, temporal);
     const refusal = refusalText(reading, text, culture, words);
     if (refusal !== undefined) return { kind: 'refused', message: refusal };
     if (editor.kind === 'number' && (typeof reading.value === 'number' || typeof reading.value === 'bigint')) {
@@ -178,13 +202,42 @@ export function readEntry<Row>(editor: ColumnEditor<Row>, column: Pick<QueryColu
         if (min !== undefined && reading.value < min) return { kind: 'refused', message: filledWords(words(columnEditorLabelIds.belowMin), { text, min: operandText(min, culture) }) };
         if (max !== undefined && reading.value > max) return { kind: 'refused', message: filledWords(words(columnEditorLabelIds.aboveMax), { text, max: operandText(max, culture) }) };
     }
+    if (editor.kind === 'date' && typeof reading.value === 'object' && reading.value !== null) {
+        const { min, max } = editor;
+        const read = isoDay(reading.value);
+        const day = read === undefined ? undefined : dayText(read);
+        if (min !== undefined && day !== undefined && day < min) return { kind: 'refused', message: filledWords(words(columnEditorLabelIds.beforeMin), { text, min }) };
+        if (max !== undefined && day !== undefined && day > max) return { kind: 'refused', message: filledWords(words(columnEditorLabelIds.afterMax), { text, max }) };
+    }
     return { kind: 'read', value: reading.value };
 }
 
-/** The text an edit opens on in a column that declares its editor: a number whole, in the form {@link readEntry} reads
+/** The day a date editor's text reads as, whatever its bounds; `undefined` where it reads as none. */
+export function dayOfEntry(column: { readonly dateType?: DateType }, text: string, context: EntryContext): IsoDay | undefined {
+    const { value } = readOperand('date', text, context.culture, column.dateType, context.temporal);
+    return typeof value === 'object' && value !== null ? isoDay(value) : undefined;
+}
+
+/** The text a date's editor holds once `day` is chosen over `text`: the day, with the time `text` read as, where it did. */
+export function entryOfDay(column: { readonly dateType?: DateType }, text: string, day: IsoDay, context: EntryContext): string {
+    const { value } = readOperand('date', text, context.culture, column.dateType, context.temporal);
+    const entry = dateEntry(value, context.culture);
+    return entry === undefined ? dayText(day) : `${dayText(day)}${entry.slice('yyyy-MM-dd'.length)}`;
+}
+
+const midnight = / 00:00:00$/u;
+
+// A date as its editor holds it: ISO's form, and a midnight, which a day typed alone reads as, not written.
+function dateEntry(value: unknown, culture: GridCulture): string | undefined {
+    const tag = Object.prototype.toString.call(value);
+    return tag === '[object Temporal.PlainDate]' || tag === '[object Temporal.PlainDateTime]' ? operandText(value, culture).replace(midnight, '') : undefined;
+}
+
+/** The text an edit opens on in a column that declares its editor: a number whole or a date in ISO's form, which {@link readEntry} reads
  * back, whatever the cell's format shows; `undefined` for the text any other cell opens on. */
 export function openingEntry<Row>(editor: ColumnEditor<Row>, value: unknown, culture: GridCulture): string | undefined {
     if (editor.kind === 'number' && ((typeof value === 'number' && Number.isFinite(value)) || typeof value === 'bigint')) return operandText(value, culture);
+    if (editor.kind === 'date') return dateEntry(value, culture);
     if (editor.kind === 'checkbox') return displayText(value);
     return undefined;
 }

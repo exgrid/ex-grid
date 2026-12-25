@@ -145,8 +145,10 @@ import { ComputedColumnForm, type ComputedFormColumn } from './computed-column-f
 import { isThenable } from '../thenable';
 import { columnEditorLabelIds } from '../chrome/column-editor-words';
 import {
-    checkedChoices, choiceNamed, choicesFor, choicesOf, mostChoicesListed, openingEntry, readEntry, steppedText, type EntryContext, type EntryReading,
+    checkedChoices, choiceNamed, choicesFor, choicesOf, dayOfEntry, entryOfDay, mostChoicesListed, openingEntry, readEntry, steppedText, type EntryContext, type EntryReading,
 } from './column-editor';
+import type { IsoDay } from '../query/dates';
+import { calendarCulture, CalendarBox, dayAllowed, dayByKey, dayWithin, monthAfter, type CalendarMonth } from './day-calendar';
 import { checkedCompleteEditorText, checkedCompletion, CompletionBox, completionKey, completionPlace, type CompleteEditorText, type CompletionPlace } from './completion';
 import { checkedRewrite, pointArrowOf, pointOptions, pointStep, type GridEditorRewrite, type GridPointState, type PointOptions } from './point-mode';
 import { GridPointedAt, type GridPointArrow, type GridPointedPress, type GridPointedStep, type PointedAtGrid } from './pointed-at';
@@ -1157,6 +1159,12 @@ const editorModeLabelIds: Readonly<Record<OpenEdit<unknown>['mode'], string>> = 
 // drawn on at 100%; Excel's own Column Width stops at 255 characters, about 1,790 px.
 const typedWidthCeilingPx = 4096;
 
+/** The day it is where the browser stands (ADR-0851). */
+function browserDay(): IsoDay {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+}
+
 function setAttribute(element: Element, name: string, value: string | undefined): void {
     if (name === 'style') {
         writeStyle(styledElement(element), value);
@@ -1575,6 +1583,16 @@ interface EditChoices {
     readonly asked: Promise<unknown> | undefined;
 }
 
+/** The calendar under a date's editor (ADR-0851): whether it stands, the month its buttons turned to, else the month of the
+ * day the text reads as, and while a day is being chosen by key, the text the choosing began on. */
+interface EditCalendar {
+    open: boolean;
+    month: CalendarMonth | undefined;
+    choosing: { readonly from: string } | undefined;
+    /** The browser's day as the edit opened, marked, and where a Blank's choosing begins. */
+    readonly today: IsoDay;
+}
+
 /** The rows' toggles as the options declare them (ADR-0710). */
 interface RowToggles<Row> {
     readonly column: string;
@@ -1722,6 +1740,8 @@ interface OpenEdit<Row> {
     readonly history: EditHistory;
     /** The choices it is made among, where its column declares them (ADR-0850). */
     readonly choices: EditChoices | undefined;
+    /** The calendar it is made with, where its column's editor is a date's (ADR-0851). */
+    readonly calendar: EditCalendar | undefined;
 }
 
 // A press handed over whose button is still down (ADR-0058): where it was, on a header or not, and where the pointer
@@ -2785,6 +2805,7 @@ export class GridView<Row> {
     #completionAsked = 0;
     #completionSeen: { readonly text: string; readonly caret: number } | undefined;
     readonly #completionBox: CompletionBox;
+    readonly #calendarBox: CalendarBox;
     // The declaration this grid is pointed at through (ADR-0058), and what stops hearing it.
     #pointedAt: GridPointedAt<Row> | undefined;
     #pointedAtStop: (() => void) | undefined;
@@ -2912,6 +2933,7 @@ export class GridView<Row> {
         this.#loadingSlot = new ShownSlot('loadingIndicator', element('div', { class: 'ex-loading-indicator' }));
         // The completion list and hint, beneath the surface typed in, outside the scroller as the message is (ADR-0051).
         this.#completionBox = new CompletionBox(doc, this.#ids, (index, answer) => { this.#acceptCandidate(index, answer); });
+        this.#calendarBox = new CalendarBox(doc, this.#ids, day => { this.#chooseDay(day); }, months => { this.#turnCalendar(months); });
         this.#rowMarks = new GridMarks(doc, () => {
             this.#marksStamp += 1;
             this.#invalidate();
@@ -6293,6 +6315,99 @@ export class GridView<Row> {
         return true;
     }
 
+    // ---- The calendar under a date's editor (ADR-0851) ------------------------------------------------------
+
+    // A key while a date is edited: Alt+↓ chooses from the calendar, opened again if it was closed, and the arrows and
+    // their kin then move the day, which is written to the field as they go; Escape ends it, giving back the text it
+    // began on. Every other key ends the choosing and is the editor's own. Whether the key was the calendar's.
+    #calendarKey(edit: OpenEdit<Row>, canonical: string): boolean {
+        const { calendar } = edit;
+        const { editor, column } = itemAt(this.#columns, edit.cell.column);
+        if (calendar === undefined || editor?.kind !== 'date') return false;
+        const text = this.#editorText(edit);
+        const context = this.#entryContext(undefined);
+        const read = dayOfEntry(column, text, context);
+        if (canonical === 'Alt+ArrowDown') {
+            calendar.open = true;
+            calendar.month = undefined;
+            calendar.choosing ??= { from: text };
+            this.#writeDay(edit, dayWithin(read ?? calendar.today, editor));
+            return true;
+        }
+        if (canonical === 'Escape' && calendar.open) {
+            const { choosing } = calendar;
+            calendar.open = false;
+            calendar.choosing = undefined;
+            if (choosing !== undefined && choosing.from !== text) this.#writeEditText(edit, choosing.from, choosing.from.length, choosing.from.length);
+            this.#invalidate();
+            return true;
+        }
+        const to = calendar.choosing === undefined || read === undefined ? undefined : dayByKey(canonical, read, calendarCulture(this.#culture.name).weekStart, editor);
+        if (to === undefined) return false;
+        calendar.month = undefined;
+        this.#writeDay(edit, to);
+        return true;
+    }
+
+    // Writes a day into the editor, the time its text held kept.
+    #writeDay(edit: OpenEdit<Row>, day: IsoDay): void {
+        const { column } = itemAt(this.#columns, edit.cell.column);
+        const text = this.#editorText(edit);
+        const next = entryOfDay(column, text, day, this.#entryContext(undefined));
+        if (next !== text) this.#writeEditText(edit, next, next.length, next.length);
+        this.#completionSeen = { text: next, caret: next.length };
+        this.#invalidate();
+    }
+
+    // A day pressed: written, as a press on a choice writes it, the Focus staying on its cell.
+    #chooseDay(day: IsoDay): void {
+        const edit = this.#edit;
+        if (edit?.calendar === undefined || this.#pending !== undefined) return;
+        this.#answered += 1;
+        this.#writeDay(edit, day);
+        this.#commitEdit(false);
+        this.#invalidate();
+    }
+
+    // A press on the calendar's button to another month: what is shown, and nothing of the edit.
+    #turnCalendar(months: number): void {
+        const edit = this.#edit;
+        if (edit?.calendar === undefined) return;
+        const to = monthAfter(this.#calendarMonth(edit, edit.calendar), months);
+        if (to === undefined) return;
+        edit.calendar.month = to;
+        this.#invalidate();
+    }
+
+    #calendarMonth(edit: OpenEdit<Row>, calendar: EditCalendar): CalendarMonth {
+        const { year, month } = calendar.month ?? dayOfEntry(itemAt(this.#columns, edit.cell.column).column, this.#editorText(edit), this.#entryContext(undefined)) ?? calendar.today;
+        return { year, month };
+    }
+
+    // The calendar, where the completion list would stand: the two never do together, a date's editor completing nothing.
+    #paintCalendar(): void {
+        const edit = this.#edit;
+        const box = this.#calendarBox;
+        const { editor, column } = edit === undefined ? { editor: undefined, column: undefined } : itemAt(this.#columns, edit.cell.column);
+        const place = edit?.calendar?.open === true ? this.#completionPlaceOf(edit) : undefined;
+        if (edit?.calendar === undefined || editor?.kind !== 'date' || column === undefined || place === undefined) {
+            box.element.remove();
+            return;
+        }
+        const chosen = dayOfEntry(column, this.#editorText(edit), this.#entryContext(undefined));
+        const { min, max } = editor;
+        box.paint({
+            month: this.#calendarMonth(edit, edit.calendar), chosen: chosen !== undefined && dayAllowed(chosen, editor) ? chosen : undefined, today: edit.calendar.today,
+            bounds: { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) }, culture: calendarCulture(this.#culture.name),
+            previousLabel: this.#labelOf(columnEditorLabelIds.previousMonth), nextLabel: this.#labelOf(columnEditorLabelIds.nextMonth),
+        });
+        this.#standUnderEditor(box.element, edit, place);
+        const field = this.#surfaceOf(edit);
+        if (field === undefined) return;
+        setAttribute(field, 'aria-controls', box.gridId);
+        if (edit.calendar.choosing !== undefined && chosen !== undefined) setAttribute(field, 'aria-activedescendant', box.dayId(chosen));
+    }
+
     // The entry a cell holds where the Consumer declares none: the painted text, or an unformatted number whole
     // (ADR-0006, note of 2026-10-26).
     #entryAt(at: CellPosition): string {
@@ -6439,6 +6554,7 @@ export class GridView<Row> {
             // Opened with the caret at the end of its text, where the editor puts it as it takes the keyboard.
             history: new EditHistory({ text, start: text.length, end: text.length }),
             choices: this.#askChoices(at, held.row),
+            calendar: itemAt(this.#columns, at.column).editor?.kind === 'date' ? { open: true, month: undefined, choosing: undefined, today: browserDay() } : undefined,
         };
         this.#edit = opened;
         // The editor takes the keyboard in the task that opened it, with the caret placed by the core at the end
@@ -6580,6 +6696,10 @@ export class GridView<Row> {
             this.#showChoices(edit, this.#editorText(edit));
             return;
         }
+        if (this.#calendarKey(edit, canonical)) {
+            this.#taken(event);
+            return;
+        }
         if (edit.mode === 'caret' && (canonical === 'ArrowUp' || canonical === 'ArrowDown') && this.#stepNumber(edit, canonical === 'ArrowUp')) {
             this.#taken(event);
             return;
@@ -6712,6 +6832,11 @@ export class GridView<Row> {
         }
         // The choice the list marks is what is written, and choices still on their way are waited for (ADR-0850).
         if (!this.#settleChoice(edit, retake, () => this.#edit === edit && this.#commitEdit(retake, judged))) return false;
+        // The calendar has said its day, and a reason the commit is held for stands where it stood (ADR-0851).
+        if (edit.calendar !== undefined) {
+            edit.calendar.open = false;
+            edit.calendar.choosing = undefined;
+        }
         const text = this.#committedText(edit);
         const entry = this.#entryReading(edit, column, text);
         if (entry?.kind === 'refused') {
@@ -7941,6 +8066,7 @@ export class GridView<Row> {
         const edit = this.#edit;
         if (edit === undefined) return;
         this.#edit = undefined;
+        this.#calendarBox.element.remove();
         // A mode named for an editor that is gone is no longer true: emptied, silently (ADR-0580, as A11Y-10's range).
         if (this.#describesMode) this.#say('');
         if (this.#endPointing() || this.#gripDrag !== undefined) this.#setDragging(false);
@@ -8714,6 +8840,18 @@ export class GridView<Row> {
      * Windows run).
      */
     #requestCompletion(edit: OpenEdit<Row>, listed = true, caret = this.#caretOf(edit)): void {
+        // A date typed is followed by its calendar, and ends the choosing by key (ADR-0851); a caret moved is not typing.
+        if (edit.calendar !== undefined) {
+            const text = this.#editorText(edit);
+            if (this.#completionSeen?.text !== text) {
+                edit.calendar.open = true;
+                edit.calendar.month = undefined;
+                edit.calendar.choosing = undefined;
+                this.#invalidate();
+            }
+            this.#completionSeen = { text, caret };
+            return;
+        }
         // A column's choices answer the text alone, whatever the caret does in it (ADR-0850).
         if (edit.choices !== undefined) {
             const text = this.#editorText(edit);
@@ -8826,6 +8964,21 @@ export class GridView<Row> {
         });
     }
 
+    // Stands a box beneath the surface typed in. A column's own, its choices or its calendar, stands in the editing
+    // dialog where there is one, under its field (ADR-0850): the dialog covers the cell it would hang from.
+    #standUnderEditor(element: HTMLElement, edit: OpenEdit<Row>, place: CompletionPlace): void {
+        const { leftPx, widths } = popoverAcross(place.leftPx, this.#visibleWidthPx);
+        const frame = edit.choices === undefined && edit.calendar === undefined ? undefined : edit.dialog;
+        setAttribute(element, 'style', frame !== undefined ? undefined : `left: ${leftPx}px; top: ${place.topPx}px; ${place.above ? 'transform: translateY(-100%); ' : ''}`
+            + `${widths}; max-height: ${place.roomPx}px`);
+        element.classList.toggle('ex-completion-framed', frame !== undefined);
+        if (frame !== undefined) {
+            if (element.parentNode !== frame.frame) frame.field.after(element);
+        } else if (element.parentNode !== this.#root) {
+            this.#scroller.after(element);
+        }
+    }
+
     // The list and the hint, and what the editor surfaces say of them to assistive technology: `aria-autocomplete`
     // where completion is declared, and while a list is shown, the list it controls and the chosen candidate on the
     // surface typed in.
@@ -8838,18 +8991,8 @@ export class GridView<Row> {
             box.hide();
             box.element.remove();
         } else {
-            const { leftPx, widths } = popoverAcross(place.leftPx, this.#visibleWidthPx);
-            const frame = edit?.choices === undefined ? undefined : edit.dialog;
-            setAttribute(box.element, 'style', frame !== undefined ? undefined : `left: ${leftPx}px; top: ${place.topPx}px; ${place.above ? 'transform: translateY(-100%); ' : ''}`
-                + `${widths}; max-height: ${place.roomPx}px`);
             box.paint(shown.answer, shown.selected, this.#chrome?.editorCompletion);
-            // Choices in the editing dialog stand in it, under its field (ADR-0850): it covers the cell they would hang from.
-            box.element.classList.toggle('ex-completion-framed', frame !== undefined);
-            if (frame !== undefined) {
-                if (box.element.parentNode !== frame.frame) frame.field.after(box.element);
-            } else if (box.element.parentNode !== this.#root) {
-                this.#scroller.after(box.element);
-            }
+            this.#standUnderEditor(box.element, defined(edit, 'the edit a list stands under'), place);
         }
         const listed = place !== undefined && this.#completionListOpen() ? shown : undefined;
         const typedIn = edit === undefined ? undefined : this.#surfaceOf(edit);
@@ -8862,6 +9005,7 @@ export class GridView<Row> {
             setAttribute(surface, 'aria-controls', controls === undefined ? undefined : box.listId);
             setAttribute(surface, 'aria-activedescendant', controls === undefined || controls.selected === -1 ? undefined : box.optionId(controls.selected));
         }
+        this.#paintCalendar();
     }
 
     // ---- The coloured text (ADR-0057) -----------------------------------------------------------------------
