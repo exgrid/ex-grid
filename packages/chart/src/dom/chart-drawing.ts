@@ -10,6 +10,7 @@ import type { PlacedLabel } from '../point-labels';
 import type { ChartReading } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
+import { onCircle, type PlacedCircle, type PlacedSlice } from '../round';
 import type { ChangeKeyEntry, ChartScene, HorizontalTick, LegendEntry, PanelScene, PlacedTotal, SeriesPiece, VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
@@ -515,9 +516,49 @@ export function sizeKeyMarkup(key: SizeKey, lineHeight: number): string {
     return element('g', [['class', 'ex-chart-key ex-chart-size-key'], ['data-series', key.seriesId]], out);
 }
 
+// A slice's outline, clockwise from its start: around the hole of a donut, or from the centre; a whole circle is two halves, an arc's ends being apart.
+function sliceOutline(circle: PlacedCircle, { from, to }: Pick<PlacedSlice, 'from' | 'to'>): string {
+    const { x, y, radius, hole } = circle;
+    const at = (r: number, turn: number): string => onCircle({ x, y }, r, turn).map(n).join(',');
+    const arc = (r: number, start: number, end: number): string => {
+        const half = (start + end) / 2;
+        const clockwise = end > start ? 1 : 0;
+        return [half, end].map(turn => `A${n(r)},${n(r)} 0 0 ${String(clockwise)} ${at(r, turn)}`).join('');
+    };
+    if (to - from >= 1) {
+        return `M${at(radius, 0)}${arc(radius, 0, 1)}Z${hole === 0 ? '' : `M${at(hole, 0)}${arc(hole, 1, 0)}Z`}`;
+    }
+    return `M${at(radius, from)}${arc(radius, from, to)}${hole === 0 ? `L${n(x)},${n(y)}` : `L${at(hole, to)}${arc(hole, to, from)}`}Z`;
+}
+
+/** The circles of a chart drawn round (ADR-0902): the ring each stands in, which shows where a slice is hidden or there are no shares, and its name. */
+function ringsMarkup(circles: readonly PlacedCircle[]): string {
+    return element('g', [['class', 'ex-chart-circles']], circles.map(c => element('circle', [['class', 'ex-chart-ring'], ['cx', n(c.x)], ['cy', n(c.y)], ['r', n(c.radius)]])
+        + (c.hole === 0 ? '' : element('circle', [['class', 'ex-chart-ring'], ['cx', n(c.x)], ['cy', n(c.y)], ['r', n(c.hole)]]))
+        + (c.name === null ? '' : element('text', [['class', 'ex-chart-tick ex-chart-circle-name'], ['x', n(c.x)], ['y', n(c.nameY)], ['dy', '0.35em'], ['text-anchor', 'middle']], escapeText(c.name)))).join(''));
+}
+
+/** One series' slices, a slice a circle, as one path and its forecast's as another (ADR-0902, CH-3). */
+function slicesMarkup(piece: SeriesPiece, circles: readonly PlacedCircle[]): string {
+    const d = (forecast: boolean): string => circles.flatMap(c => c.slices.filter(s => s.seriesId === piece.id && s.forecast === forecast && s.to > s.from).map(s => sliceOutline(c, s))).join('');
+    return element('g', [['class', `ex-chart-series ${lookClasses(piece.look)}`], ['data-series', piece.id]],
+        path('ex-chart-bars ex-chart-slices', d(false)) + path(`ex-chart-bars ex-chart-slices ex-chart-bars-forecast ex-chart-forecast-${String(piece.forecastLineStyle)}`, d(true)));
+}
+
+/** The outline of the slice the pointer is over (ADR-0902). */
+export const sliceGuideMarkup = (circle: PlacedCircle, slice: PlacedSlice): string => path('ex-chart-slice-over', sliceOutline(circle, slice));
+
 /** Every part of the panels, in drawing order and keyed as the screen keeps them: each panel's axes, series and legend, then the keys. */
 export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart[] {
     const parts: DrawingPart[] = [];
+    if (scene.round !== null) {
+        return scene.panels.flatMap(panel => [
+            { key: `circles:${panel.name}`, markup: ringsMarkup(scene.circles) },
+            ...panel.series.map(piece => ({ key: `slices:${piece.id}`, markup: slicesMarkup(piece, scene.circles) })),
+            ...(panel.labels.length === 0 ? [] : [{ key: `labels:${panel.name}`, markup: labelsMarkup(panel) }]),
+            { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) },
+        ]);
+    }
     scene.panels.forEach((panel, i) => {
         parts.push({ key: `axes:${panel.name}`, markup: scene.down
             ? lyingAxesMarkup(panel, scene.xTicks, scene.xGroups, i === 0, lineHeight)

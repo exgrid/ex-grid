@@ -16,7 +16,7 @@
 export type {
     AppearanceKeys, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
     ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
-    PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
+    PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
 } from './model';
 export type { BarRole } from './bars';
 export { ChartDefinition, meanLine, medianLine } from './definition';
@@ -38,7 +38,8 @@ export type {
     PlacedBar, PlacedCandle, PlacedJoin, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
 } from './scene';
 export type { PlacedGroup } from './axis-groups';
-export { readingAt, readingOfEdge, readingOfEvents, readingOfMark } from './reading';
+export { readingAt, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from './reading';
+export type { PlacedCircle, PlacedSlice } from './round';
 export type { ChartReading, ReadingEvent, ReadingLine, ReadingTotal } from './reading';
 export { chartFigures, chartSummary } from './summary';
 export { chartCsvLong, chartCsvWide, chartTable } from './csv';

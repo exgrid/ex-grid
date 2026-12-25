@@ -118,6 +118,24 @@ function pointer(type: string, told: Told): void {
     told.target.dispatchEvent(new PointerEvent(type, init));
 }
 
+// Two circles of three slices: Swaps from the top, then Options, then Futures; the second has no shares, a value missing (ADR-0902).
+function round(options: Partial<ChartDefinitionOptions> = {}): ChartDefinition {
+    return new ChartDefinition({
+        axis: { values: 'labels', title: 'Quarter', labels: ['Q1', 'Q2'] }, round: 'pie',
+        series: ([['swaps', 'Swaps', [50, 20]], ['options', 'Options', [30, null]], ['futures', 'Futures', [20, 5]]] as const).map(([id, name, ys]) =>
+            ({ id, name, kind: 'amount', stack: 'Exposure', share: true, points: ys.map((y, x) => ({ x, y })) })),
+        ...options,
+    });
+}
+
+// A pointer off a circle's centre by parts of its radius, as the browser reports it on the hit layer.
+function onRing(root: HTMLElement, circle: number, across: number, down: number): Told {
+    const ring = root.querySelectorAll('.ex-chart-ring')[circle];
+    const layer = hit(root);
+    const [cx, cy, r] = ['cx', 'cy', 'r'].map(a => Number(ring?.getAttribute(a))) as [number, number, number];
+    return { target: layer, offsetX: cx + across * r - parseFloat(layer.style.left), offsetY: cy + down * r - parseFloat(layer.style.top), bubbles: true, pointerId: 1 };
+}
+
 function drag(root: HTMLElement, from: number, to: number): void {
     pointer('pointermove', at(root, from));
     pointer('pointerdown', at(root, from));
@@ -767,6 +785,61 @@ describe('createChart', () => {
             pointer('pointerup', told);
         }
         expect(clicks).toEqual(['rates 0', 'credit 0', 'rates 1', 'credit 1', 'limit 0']);
+    });
+
+    it('ADR-0902, CH-51: a round chart is a ring and a name for each circle and a path of slices for each series, with no axis', () => {
+        const { root } = mount({ definition: round() });
+        expect([...root.querySelectorAll('.ex-chart-circle-name')].map(t => t.textContent)).toEqual(['Q1', 'Q2']);
+        expect(root.querySelectorAll('.ex-chart-ring')).toHaveLength(2);
+        expect(root.querySelectorAll('.ex-chart-plot, .ex-chart-tick-x, .ex-chart-grid')).toHaveLength(0);
+        // The second circle has no shares, so its ring stays empty.
+        expect([...root.querySelectorAll('.ex-chart-svg .ex-chart-slices')].filter(e => e.closest('.ex-chart-legend-entry') === null).map(e => [e.closest('[data-series]')?.getAttribute('data-series'), e.getAttribute('d')?.match(/Z/g)?.length]))
+            .toEqual([['swaps', 1], ['options', 1], ['futures', 1]]);
+        click(q(root, '.ex-chart-legend-entry[data-series="options"]'));
+        expect([...root.querySelectorAll('.ex-chart-svg .ex-chart-slices')].map(e => e.closest('[data-series]')?.getAttribute('data-series'))).toEqual(['swaps', 'futures']);
+        expect(root.querySelectorAll('.ex-chart-ring')).toHaveLength(2);
+    });
+
+    it('ADR-0902, CH-51: a series alone in its stack is a whole circle, and a donut has a ring inside', () => {
+        const alone = { id: 'a', name: 'All', kind: 'amount', stack: 'Exposure', share: true, points: points([5]) } as const;
+        const { root } = mount({ definition: round({ axis: { values: 'labels', labels: ['Q1'] }, round: 'donut', series: [alone] }) });
+        // An arc cannot come back to where it starts: around and around the hole, two halves each.
+        expect(q(root, '.ex-chart-slices').getAttribute('d')?.match(/A/g)).toHaveLength(4);
+        expect(root.querySelectorAll('.ex-chart-ring')).toHaveLength(2);
+    });
+
+    it('ADR-0902: the tooltip says the slice under the pointer, which is outlined, and a click names it; a drag does nothing', () => {
+        const clicks: string[] = [];
+        const ranges: unknown[] = [];
+        const { root } = mount({ definition: round(), onPointClick: c => { clicks.push(`${c.seriesId} ${String(c.position)}`); }, onRangeChanged: r => { ranges.push(r); } });
+        pointer('pointermove', onRing(root, 0, 0.5, 0));
+        expect(q(root, '.ex-chart-tooltip').textContent).toContain('Q1Swaps5050%Exposure total100');
+        expect(q(root, '.ex-chart-slice-over').getAttribute('d')).toBe(q(root, '.ex-chart-series[data-series="swaps"] .ex-chart-slices').getAttribute('d'));
+        pointer('pointermove', onRing(root, 0, -0.3, 0.4));
+        expect(q(root, '.ex-chart-tooltip').textContent).toContain('Options');
+        // It opens away from the circle, over none of the other slices.
+        const one = mount({ definition: round({ axis: { values: 'labels', labels: ['Q1'] }, series: round().series.map(s => ({ ...s, points: s.points.slice(0, 1) })) }) }).root;
+        const opens = (across: number, down: number): boolean => { pointer('pointermove', onRing(one, 0, across, down)); return q(one, '.ex-chart-tooltip', HTMLElement).style.right !== ''; };
+        expect([opens(0.5, 0), opens(-0.3, 0.4), opens(-0.2, -0.5)]).toEqual([false, true, true]);
+        // Over the ring with no shares the tooltip says why, and nothing is outlined.
+        pointer('pointermove', onRing(root, 1, 0, 0));
+        expect(q(root, '.ex-chart-tooltip').textContent).toContain('no value for Options');
+        expect(root.querySelector('.ex-chart-slice-over')).toBeNull();
+        pointer('pointerdown', onRing(root, 1, 0, 0));
+        pointer('pointerup', onRing(root, 1, 0, 0));
+        pointer('pointermove', onRing(root, 0, 0.9, 0.9));
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+        const swaps = onRing(root, 0, 0.5, 0);
+        const futures = onRing(root, 0, -0.2, -0.5);
+        for (const [from, to] of [[swaps, onRing(root, 0, 0.4, 0.1)], [swaps, onRing(root, 0, -0.3, 0.4)], [futures, futures]] as const) {
+            pointer('pointermove', from);
+            pointer('pointerdown', from);
+            pointer('pointermove', to);
+            pointer('pointerup', to);
+        }
+        expect(clicks).toEqual(['swaps 0', 'futures 0']);
+        expect(ranges).toEqual([]);
+        expect(root.querySelector('.ex-chart-band')).toBeNull();
     });
 
     it('ADR-0753: on a down axis the bars lie across, first at the top, with each name beside its bars and the values along the foot', () => {

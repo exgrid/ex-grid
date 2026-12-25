@@ -400,6 +400,14 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"at":["all"],"text":["value"]}""", Parsed(ChartWire.Definition(chart with { StackLabels = new([LabelAt.All]) }).Json).GetProperty("stackLabels").GetRawText());
     }
 
+    [Fact] // ADR-0902: the browser half is told that a chart is drawn round, and that any other is not
+    public void The_circle_a_chart_is_drawn_as_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Categories(["Q1", "Q2"]), [ChartSeries.Of("a", "Swaps", SeriesKind.Amount, [P(0, 1), P(1, 2)]) with { Stack = "Exposure", Share = true }]);
+        Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(chart).Json).GetProperty("round").ValueKind);
+        Assert.Equal("donut", Parsed(ChartWire.Definition(chart with { Round = RoundShape.Donut }).Json).GetProperty("round").GetString());
+    }
+
     [Fact] // ADR-0815: an Event Mark crosses member for member, each it does not give as null
     public void Event_marks_cross_member_for_member()
     {

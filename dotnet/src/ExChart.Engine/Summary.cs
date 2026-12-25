@@ -21,7 +21,7 @@ public static class ChartSummary
         var axis = definition.Axis;
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(title)) parts.Add(title.Trim().TrimEnd('.') + ".");
-        parts.Add($"{ChartCsv.Title(axis)}, {axis.Write(scene.XFrom)} to {axis.Write(scene.XTo)}.");
+        parts.Add(scene.Round is { } shape && definition.Series.Count > 0 ? Circles(axis, scene, Round.Name(shape)) : $"{ChartCsv.Title(axis)}, {axis.Write(scene.XFrom)} to {axis.Write(scene.XTo)}.");
         // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
         parts.AddRange(scene.Panels.SelectMany(p => p.ReferenceLines).Where(l => l.Axis == ReferenceAxis.Positions).Select(l => $"{l.Says}.").Distinct());
         if (EventMarks.Summary(definition, scene.EventStrip) is { } events) parts.Add(events);
@@ -47,6 +47,18 @@ public static class ChartSummary
         return string.Join(" ", parts);
     }
 
+    // What a round chart shows (ADR-0902): one circle, or how many and of what.
+    private static string Circles(ChartAxis axis, ChartScene scene, string shape)
+    {
+        var (from, to) = (axis.Write(scene.XFrom), axis.Write(scene.XTo));
+        return NamesIn(axis, scene) is 1 ? $"A {shape}{(string.IsNullOrWhiteSpace(from) ? "" : $" of {from}")}." : $"{NamesIn(axis, scene)} {shape}s, {(axis.Title.Length == 0 ? "" : $"{axis.Title}, ")}{from} to {to}.";
+    }
+
+    private static int NamesIn(ChartAxis axis, ChartScene scene) => axis.Labels.Where((_, i) => i >= scene.XFrom && i <= scene.XTo).Count();
+
+    // One circle alone has no highest or lowest position to name (ADR-0902).
+    private static bool IsOne(ChartAxis axis, ChartScene scene) => scene.Round is not null && NamesIn(axis, scene) == 1;
+
     private static string Series(ChartSeries s, ChartAxis axis, ChartScene scene, ChartDefinition definition)
     {
         if (s.Kind == SeriesKind.Observation)
@@ -67,7 +79,7 @@ public static class ChartSummary
         if (s.Kind == SeriesKind.Change) return Walk(s, axis, scene);
         var valued = SeenAlong(s, scene);
         if (valued.Count == 0) return $"{s.Name}: no value in range.";
-        if (s.Share) return OfShares(s, valued, axis, definition);
+        if (s.Share) return OfShares(s, valued, axis, definition, IsOne(axis, scene));
         var max = valued.MaxBy(p => p.Y!.Value.ToDouble());
         string At(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
         if (s.Kind == SeriesKind.Amount || StackedAreas.Is(s))
@@ -81,10 +93,12 @@ public static class ChartSummary
     }
 
     // A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.
-    private static string OfShares(ChartSeries s, List<ChartPoint> valued, ChartAxis axis, ChartDefinition definition)
+    private static string OfShares(ChartSeries s, List<ChartPoint> valued, ChartAxis axis, ChartDefinition definition, bool one)
     {
         var wholes = Bars.StackOf([s], s, definition.Series)!.Shares!.Wholes;
         var held = valued.Where(p => wholes.ContainsKey(p.X)).Select(p => (p.X, Share: p.Y!.Value.ToDouble() / wholes[p.X] + 0d)).ToList();
+        if (one)
+            return $"{s.Name}: {s.Write(valued[0].Y!.Value)}{(held.Count == 0 ? "" : $", {Shares.Write(held[0].Share)} of {s.Stack}")}{Expected(Forecasts.At(s, valued[0].X)?.Meaning)}.";
         var said = $"{s.Name} (share of {s.Stack})";
         if (held.Count == 0) return $"{said}: none in range.";
         string At((double X, double Share) p) => $"{Shares.Write(p.Share)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
@@ -130,15 +144,16 @@ public static class ChartSummary
             var at = Bars.Along(whole with { Members = shown }).Where(a => a.X >= scene.XFrom && a.X <= scene.XTo).ToList();
             var valued = at.Where(a => a.Total is not null).ToList();
             var lacking = at.Where(a => a.Total is null).ToList();
-            string Said(string which, StackAt a) => $"{which} {shown[0].Write(a.Total!.Value)} at {axis.Write(a.X)}{Expected(Forecasts.SumMeaning(shown, a.X))}";
+            var one = IsOne(axis, scene);
+            string Said(string which, StackAt a) => $"{(one ? shown[0].Write(a.Total!.Value) : $"{which} {shown[0].Write(a.Total!.Value)} at {axis.Write(a.X)}")}{Expected(Forecasts.SumMeaning(shown, a.X))}";
             var parts = new List<string>();
             if (valued.Count > 0)
             {
                 parts.Add(Said("maximum", valued.MaxBy(a => a.Total!.Value.ToDouble())!));
                 var min = valued.MinBy(a => a.Total!.Value.ToDouble())!;
-                if (min.Total!.Value.ToDouble() < 0) parts.Add(Said("minimum", min));
+                if (min.Total!.Value.ToDouble() < 0 && !one) parts.Add(Said("minimum", min));
             }
-            if (lacking.Count > 0) parts.Add($"none at {(lacking.Count == 1 ? axis.Write(lacking[0].X) : $"{lacking.Count} positions")}");
+            if (lacking.Count > 0) parts.Add(one ? "none" : $"none at {(lacking.Count == 1 ? axis.Write(lacking[0].X) : $"{lacking.Count} positions")}");
             if (parts.Count == 0) continue;
             var of = shown.Count < whole.Members.Count ? $" of {shown.Count} of {whole.Members.Count} series" : "";
             yield return $"{whole.Name} total{of}: {string.Join(", ", parts)}.";

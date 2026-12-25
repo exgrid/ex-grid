@@ -2,7 +2,7 @@
 // of its bars, is drawn as forecast, in which pattern, and what the chart says of it. ExChart forecasts nothing. The port of the C#
 // engine's `Forecasts`, held to it by the shared cases under tests/cases/chart/.
 import { linePatterns } from './appearance';
-import type { ChartSeries, ForecastPart, SeriesLook } from './model';
+import type { ChartSeries, ForecastPart, SeriesKind, SeriesLook } from './model';
 import { elementAt } from './must';
 import type { DrawnPoint } from './series-drawing';
 import { walkOf } from './walks';
@@ -173,9 +173,9 @@ export function forecastLineStyle(s: ChartSeries, all: readonly ChartSeries[], l
 const patternWords = ['solid', 'dashed', 'dotted', 'dash-dotted'];
 
 // How a series' forecast is drawn, as the Notes say it: a Change's bars keep their fill, which says a rise from a fall.
-function drawnAs(s: ChartSeries, style: number): string {
+function drawnAs(kind: SeriesKind, stacked: boolean, style: number): string {
     const pattern = elementAt(patternWords, style);
-    return s.kind === 'level' && s.stack !== undefined ? `paler with a ${pattern} edge` : s.kind === 'amount' ? (style === 0 ? 'paler' : `paler with a ${pattern} outline`) : s.kind === 'change' ? `with a ${pattern} outline` : pattern;
+    return kind === 'level' && stacked ? `paler with a ${pattern} edge` : kind === 'amount' ? (style === 0 ? 'paler' : `paler with a ${pattern} outline`) : kind === 'change' ? `with a ${pattern} outline` : pattern;
 }
 
 /** The narrowest an Amount's bar is outlined, in pixels: a pattern around a narrower one is a pattern of its own. */
@@ -183,9 +183,10 @@ export const narrowestOutlined = 4;
 
 /**
  * What the Notes say of the forecasts shown: a line for the series that share a part and its pattern, naming them unless every series of the
- * chart is one. `styleOf` answers the pattern a series' forecast is drawn in, or `undefined` where the series is not drawn.
+ * chart is one. `styleOf` answers the pattern a series' forecast is drawn in, or `undefined` where the series is not drawn. In a chart drawn
+ * `round` every series is slices, filled as bars are, whichever kind it is of (ADR-0902).
  */
-export function forecastNotes(visible: readonly ChartSeries[], styleOf: (s: ChartSeries) => number | undefined, write: (x: number) => string): string[] {
+export function forecastNotes(visible: readonly ChartSeries[], styleOf: (s: ChartSeries) => number | undefined, write: (x: number) => string, round: boolean): string[] {
     const said = new Map<string, string[]>();
     for (const s of visible) {
         const style = styleOf(s);
@@ -203,7 +204,7 @@ export function forecastNotes(visible: readonly ChartSeries[], styleOf: (s: Char
                 continue;
             }
             const reach = to === valued[valued.length - 1] ? `from ${write(from)}` : from === to ? `at ${write(from)}` : `from ${write(from)} to ${write(to)}`;
-            const line = `${f.meaning} ${reach}, drawn ${drawnAs(s, style)}`;
+            const line = `${f.meaning} ${reach}, drawn ${drawnAs(round ? 'amount' : s.kind, s.stack !== undefined, style)}`;
             const names = said.get(line);
             if (names === undefined) {
                 said.set(line, [s.name]);

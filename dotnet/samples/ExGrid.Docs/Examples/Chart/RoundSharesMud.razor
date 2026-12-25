@@ -1,0 +1,20 @@
+@using ExChart.Components
+@using ExChart
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="RegionalMix.Latest" Title="Exposure by region, Q2 2026, USD m" Width="640" Height="340" Chrome="MudChartChrome.Default" OnPointClick="Clicked" />
+    <p role="status">@_clicked</p>
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="RegionalMix.Donuts" Title="Exposure by region and quarter, USD m" Width="720" Height="300" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="RegionalMix.RoundNoWhole" Title="Income by desk, share of the quarter" Width="720" Height="300" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private string _clicked = "Click a slice.";
+
+    private void Clicked(ChartPointClick click) => _clicked = $"Clicked: {click.SeriesId}";
+}

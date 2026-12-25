@@ -37,16 +37,22 @@ ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
 ExChart.Engine.ChartAxis.Groups.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
 ExChart.Engine.ChartAxis.Groups.init -> void
+ExChart.Engine.ChartDefinition.Round.get -> ExChart.Engine.RoundShape?
+ExChart.Engine.ChartDefinition.Round.init -> void
 ExChart.Engine.ChartDefinition.StackLabels.get -> ExChart.Engine.PointLabels?
 ExChart.Engine.ChartDefinition.StackLabels.init -> void
 ExChart.Engine.ChartPoint.Part.get -> ExChart.Engine.WalkPart
 ExChart.Engine.ChartPoint.Part.init -> void
 ExChart.Engine.ChartReading.Totals.get -> ExChart.Engine.EquatableList<ExChart.Engine.ReadingTotal!>!
 ExChart.Engine.ChartReading.Totals.init -> void
+ExChart.Engine.ChartScene.Circles.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedCircle!>!
+ExChart.Engine.ChartScene.Circles.init -> void
 ExChart.Engine.ChartScene.Down.get -> bool
 ExChart.Engine.ChartScene.Down.init -> void
 ExChart.Engine.ChartScene.Rises.get -> bool
 ExChart.Engine.ChartScene.Rises.init -> void
+ExChart.Engine.ChartScene.Round.get -> ExChart.Engine.RoundShape?
+ExChart.Engine.ChartScene.Round.init -> void
 ExChart.Engine.ChartScene.XAngle.get -> int
 ExChart.Engine.ChartScene.XAngle.init -> void
 ExChart.Engine.ChartScene.XGroups.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedGroup!>!
@@ -129,6 +135,29 @@ ExChart.Engine.PlacedBar.To.get -> double
 ExChart.Engine.PlacedBar.To.init -> void
 ExChart.Engine.PlacedBar.X.get -> double
 ExChart.Engine.PlacedBar.X.init -> void
+ExChart.Engine.PlacedCircle
+ExChart.Engine.PlacedCircle.<Clone>$() -> ExChart.Engine.PlacedCircle!
+ExChart.Engine.PlacedCircle.Deconstruct(out double Position, out string? Name, out double X, out double Y, out double NameY, out double Radius, out double Hole, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedSlice>! Slices, out bool Whole) -> void
+ExChart.Engine.PlacedCircle.Equals(ExChart.Engine.PlacedCircle? other) -> bool
+ExChart.Engine.PlacedCircle.Hole.get -> double
+ExChart.Engine.PlacedCircle.Hole.init -> void
+ExChart.Engine.PlacedCircle.Name.get -> string?
+ExChart.Engine.PlacedCircle.Name.init -> void
+ExChart.Engine.PlacedCircle.NameY.get -> double
+ExChart.Engine.PlacedCircle.NameY.init -> void
+ExChart.Engine.PlacedCircle.PlacedCircle(double Position, string? Name, double X, double Y, double NameY, double Radius, double Hole, ExChart.Engine.EquatableList<ExChart.Engine.PlacedSlice>! Slices, bool Whole) -> void
+ExChart.Engine.PlacedCircle.Position.get -> double
+ExChart.Engine.PlacedCircle.Position.init -> void
+ExChart.Engine.PlacedCircle.Radius.get -> double
+ExChart.Engine.PlacedCircle.Radius.init -> void
+ExChart.Engine.PlacedCircle.Slices.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedSlice>!
+ExChart.Engine.PlacedCircle.Slices.init -> void
+ExChart.Engine.PlacedCircle.Whole.get -> bool
+ExChart.Engine.PlacedCircle.Whole.init -> void
+ExChart.Engine.PlacedCircle.X.get -> double
+ExChart.Engine.PlacedCircle.X.init -> void
+ExChart.Engine.PlacedCircle.Y.get -> double
+ExChart.Engine.PlacedCircle.Y.init -> void
 ExChart.Engine.PlacedGroup
 ExChart.Engine.PlacedGroup.<Clone>$() -> ExChart.Engine.PlacedGroup!
 ExChart.Engine.PlacedGroup.Away.get -> double
@@ -164,6 +193,21 @@ ExChart.Engine.PlacedLabel.Stack.get -> string?
 ExChart.Engine.PlacedLabel.Stack.init -> void
 ExChart.Engine.PlacedLabel.Tag.get -> ExChart.Engine.Box?
 ExChart.Engine.PlacedLabel.Tag.init -> void
+ExChart.Engine.PlacedSlice
+ExChart.Engine.PlacedSlice.Deconstruct(out string! SeriesId, out ExChart.Engine.SeriesLook Look, out double From, out double To, out bool Forecast) -> void
+ExChart.Engine.PlacedSlice.Equals(ExChart.Engine.PlacedSlice other) -> bool
+ExChart.Engine.PlacedSlice.Forecast.get -> bool
+ExChart.Engine.PlacedSlice.Forecast.init -> void
+ExChart.Engine.PlacedSlice.From.get -> double
+ExChart.Engine.PlacedSlice.From.init -> void
+ExChart.Engine.PlacedSlice.Look.get -> ExChart.Engine.SeriesLook
+ExChart.Engine.PlacedSlice.Look.init -> void
+ExChart.Engine.PlacedSlice.PlacedSlice() -> void
+ExChart.Engine.PlacedSlice.PlacedSlice(string! SeriesId, ExChart.Engine.SeriesLook Look, double From, double To, bool Forecast) -> void
+ExChart.Engine.PlacedSlice.SeriesId.get -> string!
+ExChart.Engine.PlacedSlice.SeriesId.init -> void
+ExChart.Engine.PlacedSlice.To.get -> double
+ExChart.Engine.PlacedSlice.To.init -> void
 ExChart.Engine.PlacedTotal
 ExChart.Engine.PlacedTotal.Deconstruct(out string! Stack, out double Position, out double X, out double HalfWidth, out double Y) -> void
 ExChart.Engine.PlacedTotal.Equals(ExChart.Engine.PlacedTotal other) -> bool
@@ -194,6 +238,9 @@ ExChart.Engine.ReadingTotal.Note.init -> void
 ExChart.Engine.ReadingTotal.ReadingTotal(string! Name, string? Value, string? Note) -> void
 ExChart.Engine.ReadingTotal.Value.get -> string?
 ExChart.Engine.ReadingTotal.Value.init -> void
+ExChart.Engine.RoundShape
+ExChart.Engine.RoundShape.Donut = 1 -> ExChart.Engine.RoundShape
+ExChart.Engine.RoundShape.Pie = 0 -> ExChart.Engine.RoundShape
 ExChart.Engine.SeriesDrawing.Bars.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.DrawnBar>!
 ExChart.Engine.SeriesDrawing.Bars.init -> void
 ExChart.Engine.SeriesKind.Amount = 6 -> ExChart.Engine.SeriesKind
@@ -223,10 +270,14 @@ override ExChart.Engine.PlacedArea.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedArea.GetHashCode() -> int
 override ExChart.Engine.PlacedArea.ToString() -> string!
 override ExChart.Engine.PlacedBar.GetHashCode() -> int
+override ExChart.Engine.PlacedCircle.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedCircle.GetHashCode() -> int
+override ExChart.Engine.PlacedCircle.ToString() -> string!
 override ExChart.Engine.PlacedGroup.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedGroup.GetHashCode() -> int
 override ExChart.Engine.PlacedGroup.ToString() -> string!
 override ExChart.Engine.PlacedJoin.GetHashCode() -> int
+override ExChart.Engine.PlacedSlice.GetHashCode() -> int
 override ExChart.Engine.PlacedTotal.GetHashCode() -> int
 override ExChart.Engine.ReadingTotal.Equals(object? obj) -> bool
 override ExChart.Engine.ReadingTotal.GetHashCode() -> int
@@ -235,6 +286,7 @@ static ExChart.Engine.ChangeKeyEntry.operator !=(ExChart.Engine.ChangeKeyEntry? 
 static ExChart.Engine.ChangeKeyEntry.operator ==(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
 static ExChart.Engine.ChartAxis.PositionOf(System.DateOnly date) -> double
 static ExChart.Engine.ChartAxis.PositionOf(System.DateTime time) -> double
+static ExChart.Engine.ChartReadings.OfSlice(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int slice) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.DrawnBar.operator !=(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.DrawnBar.operator ==(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.EventFrame.operator !=(ExChart.Engine.EventFrame? left, ExChart.Engine.EventFrame? right) -> bool
@@ -243,10 +295,14 @@ static ExChart.Engine.PlacedArea.operator !=(ExChart.Engine.PlacedArea? left, Ex
 static ExChart.Engine.PlacedArea.operator ==(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
 static ExChart.Engine.PlacedBar.operator !=(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
 static ExChart.Engine.PlacedBar.operator ==(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
+static ExChart.Engine.PlacedCircle.operator !=(ExChart.Engine.PlacedCircle? left, ExChart.Engine.PlacedCircle? right) -> bool
+static ExChart.Engine.PlacedCircle.operator ==(ExChart.Engine.PlacedCircle? left, ExChart.Engine.PlacedCircle? right) -> bool
 static ExChart.Engine.PlacedGroup.operator !=(ExChart.Engine.PlacedGroup? left, ExChart.Engine.PlacedGroup? right) -> bool
 static ExChart.Engine.PlacedGroup.operator ==(ExChart.Engine.PlacedGroup? left, ExChart.Engine.PlacedGroup? right) -> bool
 static ExChart.Engine.PlacedJoin.operator !=(ExChart.Engine.PlacedJoin left, ExChart.Engine.PlacedJoin right) -> bool
 static ExChart.Engine.PlacedJoin.operator ==(ExChart.Engine.PlacedJoin left, ExChart.Engine.PlacedJoin right) -> bool
+static ExChart.Engine.PlacedSlice.operator !=(ExChart.Engine.PlacedSlice left, ExChart.Engine.PlacedSlice right) -> bool
+static ExChart.Engine.PlacedSlice.operator ==(ExChart.Engine.PlacedSlice left, ExChart.Engine.PlacedSlice right) -> bool
 static ExChart.Engine.PlacedTotal.operator !=(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.PlacedTotal.operator ==(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.ReadingTotal.operator !=(ExChart.Engine.ReadingTotal? left, ExChart.Engine.ReadingTotal? right) -> bool
@@ -257,6 +313,8 @@ static ExChart.Engine.ReadingTotal.operator ==(ExChart.Engine.ReadingTotal? left
 ~override ExChart.Engine.PlacedBar.ToString() -> string
 ~override ExChart.Engine.PlacedJoin.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedJoin.ToString() -> string
+~override ExChart.Engine.PlacedSlice.Equals(object obj) -> bool
+~override ExChart.Engine.PlacedSlice.ToString() -> string
 ~override ExChart.Engine.PlacedTotal.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedTotal.ToString() -> string
 static ExChart.Engine.ChartSummary.Figures(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene) -> System.Collections.Generic.IReadOnlyList<string!>!

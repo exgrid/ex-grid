@@ -891,6 +891,10 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                         "$ref": "#/$defs/pointLabels",
                         "description": "What each stack comes to, written past its end; its series is the stack's name."
                       },
+                      "round": {
+                        "enum": ["pie", "donut"],
+                        "description": "Draws a stack of shares as circles, for the few parts of a whole: every series gives stack and share, split names the column whose values are the slices, and x the column whose values are a circle each, left out for one circle. Bars compare parts better."
+                      },
                       "notes": {
                         "type": "array",
                         "items": { "type": "string" },
@@ -1194,13 +1198,13 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
     "series": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "kind", "data", "x"],
+      "required": ["id", "name", "kind", "data"],
       "properties": {
         "id": { "type": "string", "description": "Its identity, unique in the chart." },
         "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
         "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange"] },
         "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
-        "x": { "type": "string", "description": "The column of its positions across." },
+        "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
         "y": { "type": "string", "description": "The column of its values; every kind but priceRange." },
         "open": { "type": "string", "description": "A priceRange's open column, optional." },
         "high": { "type": "string", "description": "A priceRange's high column." },

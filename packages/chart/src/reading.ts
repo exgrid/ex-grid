@@ -13,6 +13,7 @@ import { firstBy } from './numbers';
 import { pointName } from './point-labels';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
+import { pointedSlices } from './round';
 import { segmentAt } from './series-drawing';
 import { withoutShares, writeShare, type Shares } from './shares';
 import { isStackedLevel, standingAt } from './stacked-areas';
@@ -93,13 +94,7 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
         throw new RangeError(`The scene has no panel ${String(panel)}; it has ${String(scene.panels.length)}.`);
     }
     const axis = definition.axis;
-    const byId = new Map(definition.series.map(s => [s.id, s] as const));
-    const visible = p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`));
-    const lines = p.series.map(piece => {
-        const s = defined(byId.get(piece.id), `the series '${piece.id}'`);
-        return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : line(s, piece, p, axis, position, visible, definition.series);
-    });
-    const totals = p.volumeOf === null ? [...totalsAt(definition, p, visible, position), ...visible.flatMap(s => standsAt(s, axis, position))] : [];
+    const { lines, totals } = heldAt(definition, scene, position, p);
 
     // A header line, the lines, the "more" line and the totals, all inside the plot's height; what happened there takes what the lines leave, or half.
     const m = resolveMetrics(metrics);
@@ -138,6 +133,33 @@ export function readingOfEvents(definition: ChartDefinition, scene: ChartScene, 
         return i === 0 || height <= room;
     });
     return reading(position, [], 0, [], fitting, events.length - fitting.length);
+}
+
+// Every line and every total of a panel at a position, whatever has room.
+function heldAt(definition: ChartDefinition, scene: ChartScene, position: number, p: PanelScene): { readonly lines: readonly ReadingLine[]; readonly totals: readonly ReadingTotal[] } {
+    const axis = definition.axis;
+    const byId = new Map(definition.series.map(s => [s.id, s] as const));
+    const visible = p.series.map(piece => defined(byId.get(piece.id), `the series '${piece.id}'`));
+    const lines = p.series.map(piece => {
+        const s = defined(byId.get(piece.id), `the series '${piece.id}'`);
+        return s.kind === 'priceRange' ? candle(s, piece, p, scene, axis, position) : line(s, piece, p, axis, position, visible, definition.series);
+    });
+    return { lines, totals: p.volumeOf === null ? [...totalsAt(definition, p, visible, position), ...visible.flatMap(s => standsAt(s, axis, position))] : [] };
+}
+
+/**
+ * What the tooltip says over a slice of a chart drawn round (ADR-0902): its series and the whole's total, or over a ring with no shares every
+ * series and why. `index` counts the slices through the circles in their order, a ring with no shares as one.
+ */
+export function readingOfSlice(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    const { circle, slice } = defined(pointedSlices(scene.circles)[index], `the slice ${String(index)}`);
+    const { position, slices } = elementAt(scene.circles, circle);
+    const { lines, totals } = heldAt(definition, scene, position, elementAt(scene.panels, 0));
+    // A circle whose position has no name is called by its stack.
+    const written = writePosition(definition.axis, position);
+    // A slice is filled as a bar is, whichever kind its series is of.
+    return reading(written.trim() === '' ? String(elementAt(definition.series, 0).stack) : written,
+        lines.filter(l => slice === null || l.id === elementAt(slices, slice).seriesId).map(l => Object.freeze({ ...l, kind: 'amount', stacked: false })), 0, totals, [], 0);
 }
 
 // The Event Marks nearest to a position of the pointer, by index: each is read at one position, however few the series have (ADR-0815).

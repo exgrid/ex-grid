@@ -7,13 +7,14 @@ import { eventRefusal } from './event-marks';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, EventMark, PointLabels, ReferenceLine, SeriesInterval,
+    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, EventMark, PointLabels, ReferenceLine, RoundShape, SeriesInterval,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { pointLabelsRefusal, stackLabelsRefusal } from './point-labels';
 import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
+import { roundRefusal } from './round';
 import { partsWritten, writesDate } from './ticks';
 import { stackedLevelRefusal } from './stacked-areas';
 import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
@@ -265,6 +266,8 @@ export interface ChartDefinitionOptions {
     readonly eventMarks?: readonly EventMark[];
     /** What each Stack comes to, written past its end (ADR-0817); its `series` is the Stack's name. None by default. */
     readonly stackLabels?: PointLabels;
+    /** Whether its Stack of shares is drawn round, a circle at each name of its labels axis (ADR-0902); as bars or areas by default. */
+    readonly round?: RoundShape;
 }
 
 /**
@@ -279,6 +282,7 @@ export class ChartDefinition {
     readonly #referenceLines: readonly ReferenceLine[];
     readonly #eventMarks: readonly EventMark[];
     readonly #stackLabels: Required<PointLabels> | undefined;
+    readonly #round: RoundShape | undefined;
 
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
@@ -297,6 +301,11 @@ export class ChartDefinition {
             throw new ChartRefusedError(stackProblem);
         }
         this.#stackLabels = options.stackLabels === undefined ? undefined : labelled(options.stackLabels);
+        const roundProblem = options.round === undefined ? undefined : roundRefusal(options.round, this.#axis, this.#series, this.#referenceLines, this.#eventMarks);
+        if (roundProblem !== undefined) {
+            throw new ChartRefusedError(roundProblem);
+        }
+        this.#round = options.round;
     }
 
     /** The horizontal axis. */
@@ -327,6 +336,11 @@ export class ChartDefinition {
     /** The labels of its Stacks' totals, if it asks for them (ADR-0817). */
     get stackLabels(): Required<PointLabels> | undefined {
         return this.#stackLabels;
+    }
+
+    /** The circle its Stack of shares is drawn as, or `undefined` for bars or areas (ADR-0902). */
+    get round(): RoundShape | undefined {
+        return this.#round;
     }
 }
 

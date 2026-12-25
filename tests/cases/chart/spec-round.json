@@ -1,0 +1,549 @@
+{
+  "about": "A Chart Spec that draws a stack of shares round (ADR-0902): one circle without an x, a circle a value of it otherwise, and what is refused, each in words that say what to write.",
+  "kind": "chart",
+  "tables": {
+    "mix": {"region": ["Japan", "Europe", "Americas", "Rest of Asia"], "exposure": [171, 126, 180, 34]},
+    "quarters": {
+      "quarter": ["Q1", "Q1", "Q2", "Q2"],
+      "region": ["Japan", "Europe", "Japan", "Europe"],
+      "area": ["Asia", "EMEA", "Asia", "EMEA"],
+      "exposure": [30, 10, 20, 60]
+    },
+    "wide": {"quarter": ["Q1", "Q2"], "swaps": [30, 20], "options": [10, 60]},
+    "total": {"swaps": [30], "options": [10]}
+  },
+  "cases": [
+    {
+      "name": "ADR-0902: a spec with no x is one circle, a slice a row, named by its stack",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.round", "is": "pie"},
+        {"at": "definition.axis.labels", "is": ["Exposure"]},
+        {"at": "definition.series", "map": "name", "is": ["Japan", "Europe", "Americas", "Rest of Asia"]},
+        {"at": "definition.series", "map": "points.0.y", "is": [171, 126, 180, 34]},
+        {"at": "definition.series", "map": "share", "is": [true, true, true, true]}
+      ]
+    },
+    {
+      "name": "ADR-0902: a spec that names x is a circle a value of it",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "donut",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "quarters",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true,
+            "x": "quarter"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.round", "is": "donut"},
+        {"at": "definition.axis.labels", "is": ["Q1", "Q2"]},
+        {"at": "definition.series", "map": "name", "is": ["Japan", "Europe"]}
+      ]
+    },
+    {
+      "name": "ADR-0902: the slices may be columns, a series each",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "swaps",
+            "name": "Swaps",
+            "kind": "amount",
+            "data": "wide",
+            "y": "swaps",
+            "stack": "Exposure",
+            "share": true,
+            "x": "quarter"
+          },
+          {
+            "id": "options",
+            "name": "Options",
+            "kind": "amount",
+            "data": "wide",
+            "y": "options",
+            "stack": "Exposure",
+            "share": true,
+            "x": "quarter"
+          }
+        ]
+      },
+      "expect": [{"at": "definition.axis.labels", "is": ["Q1", "Q2"]}, {"at": "definition.series", "map": "name", "is": ["Swaps", "Options"]}]
+    },
+    {
+      "name": "ADR-0902: columns of one row are the slices of one circle",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {"id": "swaps", "name": "Exposure", "kind": "amount", "data": "total", "y": "swaps", "stack": "Exposure", "share": true},
+          {"id": "options", "name": "Options", "kind": "amount", "data": "total", "y": "options", "stack": "Exposure", "share": true}
+        ]
+      },
+      "expect": [{"at": "definition.axis.labels", "is": ["Exposure"]}, {"at": "definition.series", "map": "id", "is": ["swaps", "options"]}]
+    },
+    {
+      "name": "ADR-0902: the circles may stand in groups",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels", "groups": ["area"]},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "quarters",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true,
+            "x": "quarter"
+          }
+        ]
+      },
+      "expect": [{"at": "definition.axis.labels", "count": true, "is": 4}]
+    },
+    {
+      "name": "ADR-0902: levels are slices too, and a spec writes a circle's total",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "level",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "expect": [{"at": "definition.stackLabels.at", "is": ["all"]}, {"at": "definition.round", "is": "pie"}]
+    },
+    {
+      "name": "ADR-0902: a shape that is no circle is refused with those there are",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie3d",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "refused": {"path": "round", "message": "round \"pie3d\" is not known: it is one of pie, donut."}
+    },
+    {
+      "name": "ADR-0902: a surface is not drawn round",
+      "spec": {"version": 1, "title": "x", "round": "pie", "surface": {}},
+      "refused": {
+        "path": "round",
+        "message": "round belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    },
+    {
+      "name": "ADR-0902: circles on dates are refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "refused": {"path": "axis.values", "message": "axis.values is \"dates\", and a pie is a circle for each name of an axis of labels."}
+    },
+    {
+      "name": "ADR-0902: circles on numbers are refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "donut",
+        "axis": {"values": "numbers"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "refused": {"path": "axis.values", "message": "axis.values is \"numbers\", and a donut is a circle for each name of an axis of labels."}
+    },
+    {
+      "name": "ADR-0902: circles that run down are refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels", "down": true},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "refused": {"path": "axis.down", "message": "axis.down runs the names down an axis, and a pie has none."}
+    },
+    {
+      "name": "ADR-0902: lines are refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ],
+        "referenceLines": []
+      },
+      "refused": {"path": "referenceLines", "message": "referenceLines stand on an axis, and a pie has none."}
+    },
+    {
+      "name": "ADR-0902: events are refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ],
+        "eventMarks": []
+      },
+      "refused": {"path": "eventMarks", "message": "eventMarks stand on an axis, and a pie has none."}
+    },
+    {
+      "name": "ADR-0902: a kind that is no part of a whole is refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "change",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"change\" is no part of a whole: the slices of a pie are of kind amount or level."
+      }
+    },
+    {
+      "name": "ADR-0902: a kind that is not one is refused as anywhere",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "slice",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"slice\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange."
+      }
+    },
+    {
+      "name": "ADR-0902: a series that names no stack is told to",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [{"id": "m", "name": "Exposure", "kind": "amount", "data": "mix", "y": "exposure", "split": "region", "share": true}]
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack is missing: a pie is drawn of the shares of one stack, so every series names it, such as \"stack\": \"Exposure\"."
+      }
+    },
+    {
+      "name": "ADR-0902: a series that is no share is told to be one",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [{"id": "m", "name": "Exposure", "kind": "amount", "data": "mix", "y": "exposure", "split": "region", "stack": "Exposure"}]
+      },
+      "refused": {"path": "series[0].share", "message": "series[0].share is missing: a pie is drawn of shares, so every series says \"share\": true."}
+    },
+    {
+      "name": "ADR-0902: one series that is not split would draw every circle whole, and is refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "mix",
+            "y": "exposure",
+            "stack": "Exposure",
+            "share": true,
+            "x": "region"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].split",
+        "message": "series[0].split is missing: the slices of a pie are its series, so split names the column whose values are the slices, and x the column of the circles; without x there is one circle."
+      }
+    },
+    {
+      "name": "ADR-0902: some series with an x and some without are refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "swaps",
+            "name": "Swaps",
+            "kind": "amount",
+            "data": "wide",
+            "y": "swaps",
+            "stack": "Exposure",
+            "share": true,
+            "x": "quarter"
+          },
+          {"id": "options", "name": "Options", "kind": "amount", "data": "wide", "y": "options", "stack": "Exposure", "share": true}
+        ]
+      },
+      "refused": {
+        "path": "series[1].x",
+        "message": "series[1].x is missing: other series of the chart name theirs, and every series stands in the same circles."
+      }
+    },
+    {
+      "name": "ADR-0902: groups with no x are refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels", "groups": ["area"]},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "quarters",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "refused": {"path": "axis.groups", "message": "axis.groups says which groups the names in x stand in, and no series names x."}
+    },
+    {
+      "name": "ADR-0902: two rows of one slice in one circle are refused, and told of x",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "quarters",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x is left out, so its rows are the slices of one circle, and rows 1 and 3 of \"quarters\" are both the slice of region \"Japan\": name the column whose values are circles of their own in x, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0902: two rows of one series in one circle are refused",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {"id": "swaps", "name": "Exposure", "kind": "amount", "data": "wide", "y": "swaps", "stack": "Exposure", "share": true},
+          {"id": "options", "name": "Options", "kind": "amount", "data": "wide", "y": "options", "stack": "Exposure", "share": true}
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x is left out, so its rows are the slices of one circle, and rows 1 and 2 of \"wide\" are both one slice's: name the column whose values are circles of their own in x, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0902: a second stack is refused of the shape",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "round": "pie",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "swaps",
+            "name": "Swaps",
+            "kind": "amount",
+            "data": "wide",
+            "y": "swaps",
+            "stack": "Exposure",
+            "share": true,
+            "x": "quarter"
+          },
+          {
+            "id": "options",
+            "name": "Options",
+            "kind": "amount",
+            "data": "wide",
+            "y": "options",
+            "stack": "Costs",
+            "share": true,
+            "x": "quarter"
+          }
+        ]
+      },
+      "refused": {"path": "round", "message": "round: A pie is of one stack, and this chart has 'Exposure' and 'Costs'."}
+    },
+    {
+      "name": "ADR-0902: x is needed where nothing is drawn round",
+      "spec": {
+        "version": 1,
+        "title": "Exposure",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "m",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "mix",
+            "y": "exposure",
+            "split": "region",
+            "stack": "Exposure",
+            "share": true
+          }
+        ]
+      },
+      "refused": {"path": "series[0].x", "message": "series[0].x is missing: the column it is read from."}
+    }
+  ]
+}

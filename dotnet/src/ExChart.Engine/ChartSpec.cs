@@ -90,7 +90,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "eventMarks", "stackLabels", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "eventMarks", "stackLabels", "round", "surface", "notes"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
@@ -291,6 +291,7 @@ public static class ChartSpec
             "referenceLines": { "type": "array", "items": { "$ref": "#/$defs/referenceLine" }, "description": "What the values are read against: a limit, a target, an average, a quarter. Never a series of equal points." },
             "eventMarks": { "type": "array", "items": { "$ref": "#/$defs/eventMark" }, "description": "What happened along the axis, named above the chart: a rate cut, a limit raised, two trades booked twice." },
             "stackLabels": { "$ref": "#/$defs/pointLabels", "description": "What each stack comes to, written past its end; its series is the stack's name." },
+            "round": { "enum": ["pie", "donut"], "description": "Draws a stack of shares as circles, for the few parts of a whole: every series gives stack and share, split names the column whose values are the slices, and x the column whose values are a circle each, left out for one circle. Bars compare parts better." },
             "surface": { "$ref": "#/$defs/surface" },
             "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
           },
@@ -350,13 +351,13 @@ public static class ChartSpec
             "series": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["id", "name", "kind", "data", "x"],
+              "required": ["id", "name", "kind", "data"],
               "properties": {
                 "id": { "type": "string", "description": "Its identity, unique in the chart." },
                 "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
                 "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange"] },
                 "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
-                "x": { "type": "string", "description": "The column of its positions across." },
+                "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
                 "y": { "type": "string", "description": "The column of its values; every kind but priceRange." },
                 "open": { "type": "string", "description": "A priceRange's open column, optional." },
                 "high": { "type": "string", "description": "A priceRange's high column." },
@@ -612,7 +613,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "eventMarks", "stackLabels" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "eventMarks", "stackLabels", "round" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -636,11 +637,16 @@ public static class ChartSpec
                 : null;
             if (!root.TryGetProperty("series", out var seriesArray) || seriesArray.ValueKind != JsonValueKind.Array || seriesArray.GetArrayLength() == 0)
                 throw Refuse("series", "series is missing: a Chart Spec lists at least one series.");
+            RoundShape? round = root.TryGetProperty("round", out _)
+                ? Choice(root, "round", "", new Dictionary<string, RoundShape> { ["pie"] = RoundShape.Pie, ["donut"] = RoundShape.Donut }, "the shape a stack of shares is drawn in")
+                : null;
+            if (round is { } shape)
+                CheckRound(Round.Name(shape), root, axisElement, values, seriesArray);
             _groupColumns = GroupColumns(axisElement, values);
             Gather(seriesArray);
             var read = new List<SeriesRead>();
             foreach (var s in seriesArray.EnumerateArray())
-                read.Add(Series(s, $"series[{read.Count}]", values));
+                read.Add(Series(s, $"series[{read.Count}]", values, round is not null));
             var placed = Summed(Placed(read));
             var notes = Notes(root);
             var axis = new ChartAxis
@@ -668,6 +674,8 @@ public static class ChartSpec
                 Defined(path, () => new ChartDefinition(uncoded, [own]));
             }
             var series = placed.Select(p => p.Series).ToList();
+            if (round is not null)
+                Defined("round", () => new ChartDefinition(axis, series) { Round = round });
             IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement) ? ReferenceLinesOf(linesElement, values, read, series) : [];
             IReadOnlyList<EventMark> events = root.TryGetProperty("eventMarks", out var eventsElement) ? EventMarksOf(eventsElement, values, read, axis, series) : [];
             notes.AddRange(_remarks);
@@ -677,7 +685,38 @@ public static class ChartSpec
                 var chart = Defined("", () => new ChartDefinition(axis, series));
                 Defined("stackLabels", () => chart with { StackLabels = totals });
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, StackLabels = totals })) { Remarks = _remarks };
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, StackLabels = totals, Round = round })) { Remarks = _remarks };
+        }
+
+        // What a chart drawn round cannot be read with, refused by the path that says it (ADR-0902), before its rows are read.
+        private static void CheckRound(string shape, JsonElement root, JsonElement axis, AxisValues values, JsonElement list)
+        {
+            var a = $"a {shape}";
+            if (values != AxisValues.Labels)
+                throw Refuse("axis.values", $"axis.values is \"{(values == AxisValues.Dates ? "dates" : "numbers")}\", and {a} is a circle for each name of an axis of labels.");
+            if (Bool(axis, "down", "axis") == true)
+                throw Refuse("axis.down", $"axis.down runs the names down an axis, and {a} has none.");
+            foreach (var key in new[] { "referenceLines", "eventMarks" })
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} stand on an axis, and {a} has none.");
+            var own = list.EnumerateArray().Select((s, i) => (S: s, Path: $"series[{i}]")).Where(o => o.S.ValueKind == JsonValueKind.Object).ToList();
+            foreach (var (s, path) in own)
+            {
+                if (s.TryGetProperty("kind", out var said) && said.ValueKind == JsonValueKind.String && Kinds.TryGetValue(said.GetString()!, out var kind) && kind is not (SeriesKind.Amount or SeriesKind.Level))
+                    throw Refuse($"{path}.kind", $"{path}.kind \"{said.GetString()}\" is no part of a whole: the slices of {a} are of kind amount or level.");
+                if (String(s, "stack", path) is null)
+                    throw Refuse($"{path}.stack", $"{path}.stack is missing: {a} is drawn of the shares of one stack, so every series names it, such as \"stack\": \"Exposure\".");
+                if (Bool(s, "share", path) != true)
+                    throw Refuse($"{path}.share", $"{path}.share is missing: {a} is drawn of shares, so every series says \"share\": true.");
+            }
+            if (list.GetArrayLength() == 1 && own is [var first] && String(first.S, "split", first.Path) is null)
+                throw Refuse($"{first.Path}.split", $"{first.Path}.split is missing: the slices of {a} are its series, so split names the column whose values are the slices, and x the column of the circles; without x there is one circle.");
+            var placed = own.ConvertAll(o => (o.Path, Is: String(o.S, "x", o.Path) is not null));
+            var unplaced = placed.Find(o => !o.Is).Path;
+            if (unplaced is not null && placed.Any(o => o.Is))
+                throw Refuse($"{unplaced}.x", $"{unplaced}.x is missing: other series of the chart name theirs, and every series stands in the same circles.");
+            if (unplaced is not null && axis.TryGetProperty("groups", out _))
+                throw Refuse("axis.groups", "axis.groups says which groups the names in x stand in, and no series names x.");
         }
 
         private void Remark(string remark)
@@ -1151,7 +1190,7 @@ public static class ChartSpec
 
         // A line holds one value a position (ADR-0811): two rows at one are refused in the data's words, naming split,
         // since a long table read without it is the usual cause.
-        private void OnePosition(double[] positions, List<SplitValue>? split, string? column, AxisValues values, string kind, string path, string handle, bool splittable)
+        private void OnePosition(double[] positions, List<SplitValue>? split, string? column, AxisValues values, string kind, string path, string handle, bool splittable, bool placed)
         {
             var holds = $"{("aeiou".Contains(kind[0]) ? "an" : "a")} {kind} holds one value a position";
             // Two rows of one label may be two series' or two positions': the Other of two regions (ADR-0755).
@@ -1165,6 +1204,8 @@ public static class ChartSpec
                 {
                     if (seen.TryAdd(positions[r], r))
                         continue;
+                    if (!placed)
+                        throw Refuse($"{path}.x", $"{path}.x is left out, so its rows are the slices of one circle, and rows {seen[positions[r]] + 1} and {r + 1} of \"{handle}\" are both {(value is null ? "one slice's" : $"the slice of {column} \"{value}\"")}: name the column whose values are circles of their own in x, or aggregate them first.");
                     object at = values switch
                     {
                         AxisValues.Dates => Moments.Text(positions[r], Moments.ClockOf(positions[r])),
@@ -1473,7 +1514,7 @@ public static class ChartSpec
             var v => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds \"{Text(v)}\", which is not true or false."),
         };
 
-        private SeriesRead Series(JsonElement s, string path, AxisValues values)
+        private SeriesRead Series(JsonElement s, string path, AxisValues values, bool round)
         {
             if (s.ValueKind != JsonValueKind.Object)
                 throw Refuse(path, $"{path} is a JSON object.");
@@ -1487,12 +1528,15 @@ public static class ChartSpec
             var handle = String(s, "data", path) ?? throw Missing(path, "data", "the Data Handle of the table its values are read from");
             var answer = answers?[_series++];
             var table = answer?.Points ?? tables(handle) ?? throw Refuse($"{path}.data", $"{path}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
-            var x = Column(s, "x", path, handle, table, required: true)!;
-            CheckGroups(table, x, path, handle);
+            // A round chart may leave x out: its rows are the slices of one circle, named by their stack (ADR-0902).
+            var x = Column(s, "x", path, handle, table, required: !round);
+            if (x is not null)
+                CheckGroups(table, x, path, handle);
             var rows = table.RowCount;
             var positions = new double[rows];
             for (var r = 0; r < rows; r++)
-                positions[r] = values == AxisValues.Labels && table.Value(x, r) is string category
+                positions[r] = x is null ? _labels.At([String(s, "stack", path) ?? throw Missing(path, "stack", "the whole its shares are of")])
+                    : values == AxisValues.Labels && table.Value(x, r) is string category
                     ? _labels.At([.. GroupNames(table, r, handle), category])
                     : Position(table.Value(x, r), values, $"{path}.x", handle, r);
             string? label = Column(s, "label", path, handle, table, required: false);
@@ -1630,7 +1674,7 @@ public static class ChartSpec
             if (s.TryGetProperty("pointLabels", out var labelsElement))
                 result = result with { PointLabels = Labels(labelsElement, $"{path}.pointLabels", kind, kindText) };
             if (kind != SeriesKind.Observation)
-                OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null);
+                OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null, placed: x is not null);
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
@@ -1853,7 +1897,7 @@ public static class ChartSpec
 
         private static T Choice<T>(JsonElement o, string key, string path, Dictionary<string, T> choices, string what)
         {
-            var at = $"{path}.{key}";
+            var at = path.Length == 0 ? key : $"{path}.{key}";
             var text = String(o, key, path) ?? throw Refuse(at, $"{at} is missing: it says {what}, one of {string.Join(", ", choices.Keys)}.");
             return choices.TryGetValue(text, out var c) ? c : throw Refuse(at, $"{at} \"{text}\" is not known: it is one of {string.Join(", ", choices.Keys)}.");
         }

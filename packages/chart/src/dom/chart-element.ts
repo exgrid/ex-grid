@@ -22,13 +22,14 @@ import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
 import { eventMarkAt, type EventStrip } from '../event-marks';
-import { readingAt, readingOfEdge, readingOfEvents, readingOfMark, type ChartReading } from '../reading';
+import { readingAt, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
+import { pointedAt, pointedSlices, sliceAt } from '../round';
 import { buildScene, isInArea, legendMembers, positionAt, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { labelName } from '../values';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
-import { bandMarkup, drawingParts, guideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
+import { bandMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { readEnd, writeEnd } from './range-text';
@@ -125,6 +126,9 @@ const dragCell = 4;
 
 // The panel the pointer is said to be in over the strip above the plots (ADR-0815), whose dots are counted apart from any panel's positions.
 const stripPanel = -1;
+
+// The width, in lines of text, a side of a slice has to have for its tooltip to open there (ADR-0902): a tooltip's own is not known before it is drawn.
+const tooltipRoom = 12;
 
 // A summary's id, unique on the page even beside another copy of this package: random, as the Razor
 // component's is a GUID.
@@ -551,7 +555,7 @@ export class ChartElement {
 
         const scene = this.#scene;
         if (definitionChanged || !alike(previous.positions, scene.positions) || !alike(previous.marks, scene.marks)
-            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
+            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
             this.#version += 1;
             this.#clearPointer();
             // A pointer at rest is read against the drawing now shown, as the Razor component's script re-reported it.
@@ -624,6 +628,10 @@ export class ChartElement {
             this.#readMark(index);
             return;
         }
+        if (scene.round !== null) {
+            this.#readSlice(index);
+            return;
+        }
         if (index < 0 || index >= scene.positions.length || panel < 0 || panel >= scene.panels.length) {
             this.#clearPointer();
             return;
@@ -635,6 +643,19 @@ export class ChartElement {
         this.#reading = reading;
         // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
         this.#dots = reading.lines.flatMap(l => (l.y === null || isBars(l) ? [] : [{ y: l.y, look: l.look }]));
+    }
+
+    // On a round chart the pointer is over a slice, or a ring that has none (ADR-0902).
+    #readSlice(index: number): void {
+        if (index < 0 || index >= pointedSlices(this.#scene.circles).length) {
+            this.#clearPointer();
+            return;
+        }
+        this.#pointerIndex = index;
+        this.#pointerPanel = 0;
+        this.#readingY = 0;
+        this.#reading = readingOfSlice(this.#options.definition, this.#scene, index);
+        this.#dots = [];
     }
 
     // Over the strip the pointer is over the nearest dot, and reads its Event Marks and no series (ADR-0815).
@@ -761,6 +782,9 @@ export class ChartElement {
             const strip = this.#scene.eventStrip;
             return strip === null ? -1 : eventMarkAt(strip, point.x, point.y, this.#lineHeight, resolveMetrics(this.#metrics).textWidth);
         }
+        if (this.#scene.round !== null) {
+            return sliceAt(this.#scene.circles, point.x, point.y);
+        }
         return this.#scene.scatter ? this.#nearestMark(point) : this.#nearest(this.#laid(point).x);
     }
 
@@ -859,7 +883,7 @@ export class ChartElement {
             this.#dragAt = null;
             return;
         }
-        if (index < 0 || index >= scene.positions.length) {
+        if (index < 0 || (scene.round === null && index >= scene.positions.length)) {
             return;
         }
         this.#press = { version: this.#version, index };
@@ -901,6 +925,16 @@ export class ChartElement {
         this.#press = null;
         const scene = this.#scene;
         if (press === null) {
+            return;
+        }
+        if (scene.round !== null) {
+            this.#paintPointer();
+            // A click names the slice it was pressed and let go on; a drag from one to another narrows nothing, there being no axis (ADR-0902).
+            const at = press.version === this.#version && press.index === index ? pointedSlices(scene.circles)[index] : undefined;
+            if (at !== undefined && at.slice !== null) {
+                const { position, slices } = elementAt(scene.circles, at.circle);
+                this.#options.onPointClick?.({ seriesId: elementAt(slices, at.slice).seriesId, position });
+            }
             return;
         }
         if (press.version !== this.#version || index < 0 || index >= scene.positions.length) {
@@ -1575,12 +1609,13 @@ export class ChartElement {
 
         // A hit layer over each plot, and one over the strip, carrying its offsets, which the pointer's offsets are added to.
         const layers = [...scene.panels.map((p, i) => [i, p.plot] as const), ...(scene.eventStrip === null ? [] : [[stripPanel, scene.eventStrip.box] as const])];
-        const plots = layers.map(([i, box]) => `${String(i)},${n(box.x)},${n(box.y)},${n(box.width)},${n(box.height)}`).join(';');
+        const round = this.#scene.round !== null;
+        const plots = [String(round), ...layers.map(([i, box]) => `${String(i)},${n(box.x)},${n(box.y)},${n(box.width)},${n(box.height)}`)].join(';');
         if (plots !== this.#hitPlots) {
             this.#hits.forEach(hit => { hit.remove(); });
             this.#hits = layers.map(([i, box]) => {
                 const hit = document.createElement('div');
-                hit.className = i === stripPanel ? 'ex-chart-hit ex-chart-hit-events' : 'ex-chart-hit';
+                hit.className = i === stripPanel ? 'ex-chart-hit ex-chart-hit-events' : round ? 'ex-chart-hit ex-chart-hit-round' : 'ex-chart-hit';
                 hit.setAttribute('data-ex-panel', String(i));
                 hit.setAttribute('data-ex-x', n(box.x));
                 hit.setAttribute('data-ex-y', n(box.y));
@@ -1716,11 +1751,21 @@ export class ChartElement {
         if (strip !== null) {
             return elementAt(strip.marks, i).x;
         }
+        const circles = this.#scene.circles;
+        if (this.#scene.round !== null) {
+            return pointedAt(circles, elementAt(pointedSlices(circles), i))[0];
+        }
         return this.#scene.scatter ? this.#markAt(i).x : elementAt(this.#scene.positions, i)[1];
     }
 
     #guidePart(): DrawingPart {
         const i = this.#pointerIndex;
+        const { round, circles } = this.#scene;
+        if (round !== null) {
+            const at = i === null ? undefined : pointedSlices(circles)[i];
+            const circle = at === undefined ? undefined : elementAt(circles, at.circle);
+            return { key: 'guide', markup: circle === undefined || at === undefined || at.slice === null ? '' : sliceGuideMarkup(circle, elementAt(circle.slices, at.slice)) };
+        }
         const scatter = this.#scene.scatter && i !== null && this.#pointedStrip === null;
         const start = scatter ? this.#markAt(i).y : this.#plotsStart;
         const end = scatter ? this.#markAt(i).y : this.#plotsEnd;
@@ -1739,7 +1784,7 @@ export class ChartElement {
         }
         const p = this.#press;
         const i = this.#pointerIndex;
-        const span = p !== null && p.version === this.#version && i !== null && i !== p.index
+        const span = scene.round === null && p !== null && p.version === this.#version && i !== null && i !== p.index
             ? [elementAt(scene.positions, p.index)[1], elementAt(scene.positions, i)[1]] as const : null;
         return { key: 'band', markup: bandMarkup(span, this.#plotsStart, this.#plotsEnd, scene.down) };
     }
@@ -1749,8 +1794,18 @@ export class ChartElement {
         if (this.#scene.down) {
             return this.#tooltipBeside(x);
         }
-        const flip = x !== null && x > this.#width / 2;
         const half = this.#lineHeight / 2;
+        if (this.#scene.round !== null && x !== null && this.#pointerIndex !== null) {
+            // Off the slice and away from its circle, so the others are not covered, where that side has the width of a tooltip; and up or down to where
+            // there is more room (ADR-0902).
+            const at = elementAt(pointedSlices(this.#scene.circles), this.#pointerIndex);
+            const y = pointedAt(this.#scene.circles, at)[1];
+            const away = x < elementAt(this.#scene.circles, at.circle).x;
+            const flip = (away ? x : this.#width - x) < tooltipRoom * this.#lineHeight ? x > this.#width / 2 : away;
+            const above = y > this.#height / 2;
+            return { width: this.#width, left: flip ? x - half : x + half, top: above ? y - half : y + half, flip, above };
+        }
+        const flip = x !== null && x > this.#width / 2;
         return {
             width: this.#width,
             left: x === null ? 0 : flip ? x - half : x + half,

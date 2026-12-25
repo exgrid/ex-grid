@@ -18,7 +18,8 @@ import {
     Interpolant1D, Interpolant2D, interpolateBilinear, interpolateLinear, interpolateNaturalCubicSpline, interpolateTriangles,
 } from '../src/interpolation';
 import { candlePeriods, candlesOf } from '../src/price-ranges';
-import { readingAt, readingOfEdge, readingOfEvents, readingOfMark } from '../src/reading';
+import { readingAt, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from '../src/reading';
+import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
 import { buildScene, legendMembers, positionAt, yOf, type ChartScene, type LegendPlacement } from '../src/scene';
 import { drawSeries, marker, seriesDrawing, type DrawnPoint, type SeriesDrawing } from '../src/series-drawing';
@@ -68,7 +69,7 @@ type Operation = (typeof operations)[number];
 const caseKeys = ['name', 'build', 'definition', 'surface', 'throws', 'saying', 'expect', ...operations];
 
 const checkKeys = [
-    'at', 'yOf', 'positionAt', 'asked', 'of', 'where', 'sortBy', 'map', 'differences', 'sum', 'count',
+    'at', 'yOf', 'positionAt', 'sliceAt', 'asked', 'of', 'where', 'sortBy', 'map', 'differences', 'sum', 'count',
     'is', 'isNot', 'near', 'above', 'below', 'atLeast', 'atMost', 'sameAs', 'differsFrom', 'has', 'lacks', 'mentions', 'empty', 'evenlySpaced',
     'startsWith', 'each', 'then',
 ];
@@ -321,6 +322,9 @@ export class ChartCase {
                 if (isObject(at) && at['event'] !== undefined) {
                     return readingOfEvents(d, laid, metrics(a['metrics']), whole(allow(at, 'at', ['event'])['event'], 'event'));
                 }
+                if (isObject(at) && at['slice'] !== undefined) {
+                    return readingOfSlice(d, laid, whole(allow(at, 'at', ['slice'])['slice'], 'slice'));
+                }
                 const p = allow(at, 'at', ['position', 'panel', 'pointerY']);
                 return readingAt(d, laid, metrics(a['metrics']), position(p['position']), whole(p['panel'], 'panel'), number(p['pointerY']));
             }
@@ -483,7 +487,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         return new ChartDefinition({
             axis: axis(d['axis']),
@@ -491,6 +495,7 @@ export class ChartCase {
             ...optionalPart('referenceLines', optional(d, 'referenceLines', v => list(v, 'referenceLines').map(l => referenceLineOf(l, series)))),
             ...optionalPart('eventMarks', optional(d, 'eventMarks', v => list(v, 'eventMarks').map(eventMarkOf))),
             ...optionalPart('stackLabels', optional(d, 'stackLabels', pointLabelsOf)),
+            ...optionalPart('round', optional(d, 'round', v => oneOf(v, ['pie', 'donut'], 'RoundShape'))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
         });
     }
@@ -774,7 +779,7 @@ export class ChartCase {
     // What a check reads: a path, a vertical axis' height of a value, the position at a pixel across, or the
     // positions a sampled series was asked at.
     #subject(root: Json, scope: Json, check: JsonObject, where: string): Json {
-        const forms = ['at', 'yOf', 'positionAt', 'asked'].filter(k => check[k] !== undefined);
+        const forms = ['at', 'yOf', 'positionAt', 'sliceAt', 'asked'].filter(k => check[k] !== undefined);
         const [form] = forms;
         if (form === undefined || forms.length > 1) {
             throw new Error(`${where} reads ${String(forms.length)} things; a check reads one.`);
@@ -800,6 +805,10 @@ export class ChartCase {
         const scene = this.#scene(of, where);
         if (form === 'positionAt') {
             return positionAt(scene, this.#reference(root, scope, e['positionAt'], where));
+        }
+        if (form === 'sliceAt') {
+            const [x, y] = list(e['sliceAt'], 'sliceAt').map(v => this.#reference(root, scope, v, where));
+            return sliceAt(scene.circles, number(x), number(y));
         }
         const args = list(e['yOf'], 'yOf');
         const panel = scene.panels[whole(args[0], 'a panel')];

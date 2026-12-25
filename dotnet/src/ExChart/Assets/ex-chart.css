@@ -125,8 +125,9 @@
 .ex-chart-svg .ex-chart-legend-entry,
 .ex-chart-svg .ex-chart-legend-entry * { pointer-events: auto; }
 .ex-chart-hit { position: absolute; cursor: crosshair; touch-action: none; }
-/* Nothing is dragged in the strip that names what happened, so a finger there scrolls the page. */
-.ex-chart-hit-events { cursor: default; touch-action: auto; }
+/* Nothing is dragged in the strip that names what happened, nor over circles (ADR-0902), so a finger there scrolls the page. */
+.ex-chart-hit-events,
+.ex-chart-hit-round { cursor: default; touch-action: auto; }
 
 .ex-chart-plot { fill: none; stroke: var(--_ex-chart-axis); stroke-width: 1; }
 .ex-chart-grid { stroke: var(--_ex-chart-grid); stroke-width: 1; }
@@ -172,6 +173,12 @@
 .ex-chart-series .ex-chart-bars.ex-chart-forecast-1 { stroke-dasharray: var(--_ex-chart-dash-1); }
 .ex-chart-series .ex-chart-bars.ex-chart-forecast-2 { stroke-dasharray: var(--_ex-chart-dash-2); }
 .ex-chart-series .ex-chart-bars.ex-chart-forecast-3 { stroke-dasharray: var(--_ex-chart-dash-3); }
+/* A Stack's shares drawn round (ADR-0902): the slices take the bars' fills, parted by a line of the background; the ring shows where a
+   slice is hidden, or that there are no shares. */
+.ex-chart-slices { stroke: var(--_ex-chart-background); stroke-width: 1; stroke-linejoin: round; }
+.ex-chart-ring { fill: none; stroke: var(--_ex-chart-axis); stroke-width: 1; }
+.ex-chart-circle-name { fill: var(--_ex-chart-text); }
+.ex-chart-slice-over { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1.5; stroke-linejoin: round; }
 .ex-chart-joins { fill: none; stroke: currentColor; stroke-width: 1; }
 /* A stack's total where its bars do not end at it: the text's colour, in a halo of the background's. */
 .ex-chart-total { fill: none; stroke: var(--_ex-chart-text); stroke-width: 2; }

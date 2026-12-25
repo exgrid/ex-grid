@@ -15,7 +15,7 @@
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
     AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
-    IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
+    IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy, type ScriptCalls, type WireScript } from './scripts';
@@ -153,6 +153,7 @@ export interface WireDefinition {
     readonly referenceLines: readonly WireReferenceLine[];
     readonly eventMarks: readonly WireEventMark[];
     readonly stackLabels: Required<PointLabels> | null;
+    readonly round: RoundShape | null;
     readonly notes: readonly string[];
 }
 
@@ -450,6 +451,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         referenceLines: wire.referenceLines.map(referenceLine),
         eventMarks: wire.eventMarks.map(eventMark),
         ...(wire.stackLabels === null ? {} : { stackLabels: wire.stackLabels }),
+        ...(wire.round === null ? {} : { round: wire.round }),
         notes: wire.notes,
     });
 }

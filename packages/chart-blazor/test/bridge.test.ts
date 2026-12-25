@@ -36,6 +36,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         referenceLines: [],
         eventMarks: [],
         stackLabels: null,
+        round: null,
         notes: [],
     };
 }
@@ -93,6 +94,13 @@ describe('a definition .NET wrote', () => {
         const pnl = series({ kind: 'amount', stack: 'Desks', share: true, names: null, rows: null });
         expect(readDefinition(definition(pnl)).series[0]?.share).toBe(true);
         expect(readDefinition(definition()).series[0]?.share).toBe(false);
+    });
+
+    it('ADR-0902: a chart drawn round crosses as one, and any other as none', () => {
+        const wire = definition(series({ kind: 'amount', stack: 'Desks', share: true, x: [0, 1], y: [1, 2], names: null, rows: null }));
+        const named = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: ['Q1', 'Q2'], groups: [[], []] } };
+        expect(readDefinition({ ...named, round: 'donut' }).round).toBe('donut');
+        expect(readDefinition(named).round).toBeUndefined();
     });
 
     it('ADR-0753: an axis that runs down crosses as one, and any other as one that runs across', () => {
