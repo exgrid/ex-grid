@@ -1,6 +1,8 @@
 // What a grid is to its parts (ADR-0350). A part of the grid, such as Find or the clipboard, is a class of its own beside
 // GridView: it holds what is its own, and asks the grid for the rest here, naming the members it takes. A part never writes
-// a field of the grid's: what it brings about in the grid is a call the grid answers.
+// a field of the grid's: what it brings about in the grid is a call the grid answers. The grid handed to a part is GridView
+// itself and no object between the two, because a pass reads it hundreds of times: through getters made for each grid, a
+// scroll by one row took a third longer in script.
 
 import type { GridExtent } from '../selection/cell';
 import type { GridSource, GridSourceState } from '../source/grid-source';
@@ -245,7 +247,7 @@ export interface GridHost<Row> {
     readonly rowHeadings: RowHeadings<Row>;
     /** The Filter Row, the Search Box and the condition builder, in their bands (ADR-0852, ADR-0853). */
     readonly filterBands: FilterBands<Row>;
-    /** The Status Line, its counts and its summary. */
+    /** The Status Line after the rows, its counts and its summary (ADR-0014, ADR-0043, ADR-0130, ADR-0381). */
     readonly statusLine: StatusLine<Row>;
     /** What is said at a cell in a tooltip of its own (ADR-0034, ADR-0583). */
     readonly message: CellMessage<Row>;
@@ -261,13 +263,13 @@ export interface GridHost<Row> {
     readonly kept: KeptSelection<Row>;
     /** The Focus a toggle remembers for the columns or the rows that answer it (ADR-0011, ADR-0710). */
     readonly toggledFocus: ToggledFocus<Row>;
-    /** Find and Replace: what is searched for, and the matches as painted (ADR-0332). */
+    /** Find and Replace: what is searched for, and the matches as painted (ADR-0055, ADR-0332, ADR-0333). */
     readonly find: FindAndReplace<Row>;
     /** The step to the next Error from the Focus, or to the one before it (ADR-0381). */
     readonly errorStep: ErrorStep<Row>;
     /** Where a pointer event is among the cells and the headers, read from its own offsets (ADR-0012). */
     readonly pointer: PointerPlace<Row>;
-    /** Touch on the rows, which says whether touch's handles stand or the mouse's (ADR-0045, ADR-0700). */
+    /** Touch on the rows, which says whether touch's handles stand or the mouse's (ADR-0045, ADR-0260, ADR-0700). */
     readonly touch: TouchInput<Row>;
     /** Presses on the grid and the drag one begins (ADR-0012, ADR-0008). */
     readonly presses: GridPresses<Row>;
@@ -286,7 +288,7 @@ export interface GridHost<Row> {
     readonly headerControls: HeaderControls<Row>;
     /** Whole columns and rows selected by their Headings, and the Size Tip (ADR-0050, ADR-0052). */
     readonly headings: HeadingDrag<Row>;
-    /** A column's width or place, dragged. */
+    /** A column's width or place, dragged (ADR-0011, ADR-0016, ADR-0032, ADR-0700 section 10, ADR-0862). */
     readonly columnDrag: ColumnDrag<Row>;
     /** A row's height, dragged or typed (ADR-0871). */
     readonly rowResize: RowResize<Row>;
@@ -304,7 +306,7 @@ export interface GridHost<Row> {
     readonly popovers: Popovers<Row>;
     /** A column's menu: its commands and its filter (ADR-0010, ADR-0044). */
     readonly columnMenu: ColumnMenu<Row>;
-    /** The Context Menu (ADR-0036). */
+    /** The Context Menu (ADR-0036, ADR-0039, ADR-0040). */
     readonly contextMenu: ContextMenu<Row>;
     /** Opens the Column Panel (ADR-0856): an open edit is committed first, and the panel does not open where it could
      * not be. */
@@ -360,7 +362,7 @@ export interface GridHost<Row> {
     readonly userWrites: UserWrites<Row>;
     /** Delete and the fill keys (ADR-0054, ADR-0035). */
     readonly writeKeys: WriteKeys<Row>;
-    /** The fill handle, and a Fill by touch. */
+    /** The fill handle (ADR-0050, item 5), and a Fill by touch (ADR-0700 section 11). */
     readonly fillHandle: FillHandle<Row>;
     /** Rows asked for and rows asked away (ADR-0858). */
     readonly rowEdits: RowEdits<Row>;
