@@ -8,9 +8,10 @@ import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition'
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
 import type { ChartOptions, ChartPointClick, ChartRange, SeriesVisibility } from '../src/dom/chart-element';
 import type { ChartChrome, ChartCommand, ChartFiltersSlotContext, ChartMenuSlotContext, ChartToolbarSlotContext } from '../src/dom/chart-chrome';
-import { fileName, themeStyle, tokenNames } from '../src/dom/chart-files';
+import { fileName, fileNotes, themeStyle, tokenNames } from '../src/dom/chart-files';
 import { japaneseChartWords } from '../src/dom/chart-words';
 import { stylesheetStamp } from '../src/dom/shipped-stylesheet';
+import { wrappedText } from '../src/dom/wrapped-text';
 import { datePosition } from '../src/date-position';
 import { dayNumber } from '../src/day-numbers';
 import type { ChartPoint } from '../src/model';
@@ -43,6 +44,8 @@ function q(root: ParentNode, selector: string, kind: abstract new () => Element 
     return found;
 }
 
+// A width of one a letter.
+const letters = (text: string): number => text.length;
 const points = (ys: readonly number[]): ChartPoint[] => ys.map((y, x) => ({ x, y }));
 
 function definition(options: Partial<ChartDefinitionOptions> = {}): ChartDefinition {
@@ -1204,6 +1207,52 @@ describe('createChart', () => {
         expect(file.querySelector('.ex-chart-guide')).toBeNull();
         created.mockRestore();
         anchor.mockRestore();
+    });
+
+    it('ADR-0257, ADR-0282: a saved picture is taller by the Notes the page has under the chart, and holds every one', async () => {
+        const saved: Blob[] = [];
+        const created = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob: Blob | MediaSource) => {
+            if (blob instanceof Blob) {
+                saved.push(blob);
+            }
+            return 'blob:chart';
+        });
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+        const anchor = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+        const { root, chart } = mount({ width: 300, height: 200, definition: definition({
+            axis: { values: 'numbers' },
+            series: [{ id: 'a', name: 'P&L', kind: 'amount', points: points([30, 40]), stack: 'Desks' }, { id: 'b', name: 'Fees', kind: 'amount', points: [{ x: 0, y: -10 }, { x: 1, y: null }], stack: 'Desks' }],
+            notes: ['Zero rates, continuously compounded, ACT/365F, from the <closing> marks of the day before.'],
+        }) });
+        await expect(chart.download('svg')).resolves.toBe(true);
+        const svg = await saved[0]?.text();
+        if (svg === undefined) {
+            throw new Error('No SVG was saved.');
+        }
+        const file = new DOMParser().parseFromString(svg.replace(/<style>[^]*?<\/style>/, '<style/>'), 'image/svg+xml').documentElement;
+        const lines = [...file.querySelectorAll('.ex-chart-file-note')].map(t => t.textContent);
+        const onPage = [...root.querySelectorAll('.ex-chart-notes li')].map(li => li.textContent);
+        expect(onPage).toHaveLength(3);
+        expect(lines.filter(l => l === '•')).toHaveLength(3);
+        expect(lines.join(' ').split('•').map(l => l.trim()).filter(l => l !== '')).toEqual(onPage);
+        const height = Number(file.getAttribute('height'));
+        expect(height).toBeGreaterThan(200 + 3 * 18);
+        expect(file.getAttribute('viewBox')).toBe(`0 0 300 ${String(height)}`);
+        expect(file.querySelector('.ex-chart-file-background')?.getAttribute('height')).toBe(String(height));
+        created.mockRestore();
+        anchor.mockRestore();
+    });
+
+    it('ADR-0257: a chart with no Notes is saved at its own height', () => {
+        expect(fileNotes([], { width: 300, height: 200, fontSize: 13, lineHeight: 19 }, t => t.length, [])).toEqual({ markup: '', height: 0 });
+    });
+
+    it('ADR-0257: a Note breaks at its spaces, between letters written without them, and in a word wider than a line', () => {
+        expect(wrappedText('Labels left out: Plan 3 of 8.', 12, letters)).toEqual(['Labels left', 'out: Plan 3', 'of 8.']);
+        expect(wrappedText('金利は連続複利、終値による。', 7, letters)).toEqual(['金利は連続複', '利、終値によ', 'る。']);
+        expect(wrappedText('VaR は99%で測る。', 6, letters)).toEqual(['VaR は', '99%で測', 'る。']);
+        expect(wrappedText('see abcdefghijkl now', 5, letters)).toEqual(['see a', 'bcdef', 'ghijk', 'l now']);
+        expect(wrappedText('', 5, letters)).toEqual([]);
     });
 
     it('ADR-0282: a file name names a file, and the theme on screen is written on a file\'s root', () => {

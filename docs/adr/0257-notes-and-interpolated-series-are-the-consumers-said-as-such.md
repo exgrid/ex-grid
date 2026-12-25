@@ -15,6 +15,11 @@ compounded, ACT/365F"; "Forward delta, no premium adjustment"). They are shown u
 written into its SVG and PNG files. They are not written into the CSV, which Excel would then fail to
 read; the CSV says what it holds through its columns instead (ADR-0254).
 
+*(2026-12-24: the files did not hold them. The page had the Notes under the chart, and a picture sent in a mail had none, so its reader
+was not told that a limit stands above the range, that a stack lacks a value or which labels were left out. A file now carries every Note
+the page shows, the chart's own beside the Consumer's, and a 3D surface's too, in lines no wider than the drawing, and is taller by them.
+The drawing itself has the size it has on screen. `svgText` of a surface is that file.)*
+
 ## Interpolated series
 
 **ExChart never interpolates on its own** (ADR-0250, the user's rule of 2026-10-13). It draws the

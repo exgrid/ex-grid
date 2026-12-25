@@ -51,9 +51,9 @@ const line = (p: Drawn, q: Drawn, cls: string): string =>
 const text = (x: number, y: number, anchor: string | null, cls: string, content: string): string =>
     element('text', [['x', f1(x)], ['y', f1(y)], ...(anchor === null ? [] : [['text-anchor', anchor] as const]), ['class', cls]], escapeText(content));
 
-/** Draws `mesh` as seen from `view` in a box `width` by `height`, with `slice` drawn on it. */
+/** Draws `mesh` as seen from `view` in a box `width` by `height`, with `slice` drawn on it; `textWidth` is the font's estimate (ADR-0021). */
 export function drawSurface(mesh: SurfaceMesh, view: SurfaceView, slice: readonly (readonly SurfaceMeshPoint[])[] | null,
-    width: number, height: number): SurfaceDrawing {
+    width: number, height: number, textWidth: (text: string) => number): SurfaceDrawing {
     const nodes = mesh.nodes;
     if (nodes.length === 0 || width <= surfaceBarWidth || height <= 0) {
         return { markup: '', points: [], rows: [], columns: [], steps: null };
@@ -200,7 +200,11 @@ export function drawSurface(mesh: SurfaceMesh, view: SurfaceView, slice: readonl
     label(at(out(frontX, 0.26), 0.5, zMin), mesh.yTitle, 'ex-chart-surface-label ex-chart-surface-title');
     if (upright && mesh.zTitle !== '') {
         const p = at(backX, 1 - backY, zMax + (zMax - zMin) * 0.12);
-        labels += text(p[0] + (right ? 8 : -8), p[1] + 4, right ? 'start' : 'end', 'ex-chart-surface-label ex-chart-surface-title', mesh.zTitle);
+        // Moved in where it would run past the drawing's side, unless the edge it names stands past that side itself.
+        const wide = textWidth(mesh.zTitle);
+        const beside = p[0] + (right ? 8 : -8);
+        const x = p[0] < 0 || p[0] > plotW ? beside : right ? Math.min(beside, plotW - wide) : Math.max(beside, wide);
+        labels += text(x, p[1] + 4, right ? 'start' : 'end', 'ex-chart-surface-label ex-chart-surface-title', mesh.zTitle);
     }
     markup += element('g', [['class', 'ex-chart-surface-labels']], labels);
 

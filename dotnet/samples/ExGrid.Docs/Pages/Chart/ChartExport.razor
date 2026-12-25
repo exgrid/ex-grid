@@ -24,8 +24,9 @@
         <p>
             The toolbar's buttons save the chart's files, each on one click and nothing encoded before it:
             the CSV of the visible series, the SVG of the drawing on screen with its stylesheet inside it, and
-            a PNG painted from that SVG at the screen's Device Pixel. The files take the theme's colours as the
-            screen shows them, and are named after <code>FileName</code>, or the title. A page may save the same
+            a PNG painted from that SVG at the screen's Device Pixel. Both carry the notes the page shows under the
+            chart, so a picture in a mail still says what was left out, and are taller than the chart by them. The files take the
+            theme's colours as the screen shows them, and are named after <code>FileName</code>, or the title. A page may save the same
             files with <code>DownloadAsync</code>. A chart whose series were thinned by a Chart Source holds only the
             points kept, so it saves no CSV and shows no table, which would look like the data and not be it; its SVG
             and PNG save as drawn (ADR-0344).
