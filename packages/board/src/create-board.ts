@@ -10,8 +10,10 @@ import type { BoardDiff } from './board-diff';
 import type { BoardOutput } from './board-output';
 import type { BoardSource } from './board-source';
 import type { BoardCell, BoardReading, BoardRow } from './board-spec';
-import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundGridView, type BoundPivotView } from './bound-board';
-import { messageOf } from './must';
+import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotView } from './bound-board';
+import { emsOf, type FigureTrendPoint } from './figure';
+import { figureName, keptText } from './figure-spec';
+import { elementAt, messageOf } from './must';
 import type { ShapedRow } from './shaped-grid';
 
 /** The gap between views and between rows, in CSS pixels. */
@@ -373,10 +375,12 @@ export class BoardDrawing {
         const view = bound.view(cell.view);
         const section = made('section', 'ex-board-view');
         section.dataset['exView'] = cell.view;
-        section.setAttribute('aria-label', view.view.title === '' ? cell.view : view.view.title);
+        // A number nobody named says nothing, so a Figure View with no title is given what it is (ADR-0760, section 8).
+        const name = view.view.title === '' && view.kind === 'figure' ? figureName(view.view.figure) : view.view.title;
+        section.setAttribute('aria-label', name === '' ? cell.view : name);
         Object.assign(section.style, { flex: `${cell.width} 1 0`, minWidth: '0', display: 'flex', flexDirection: 'column' });
-        if (view.view.title !== '') {
-            const title = made('h3', 'ex-board-view-title', view.view.title);
+        if (name !== '') {
+            const title = made('h3', 'ex-board-view-title', name);
             Object.assign(title.style, {
                 margin: '0', height: `${boardTitleHeight}px`, lineHeight: `${boardTitleHeight}px`, fontSize: 'inherit', overflow: 'hidden',
                 whiteSpace: 'nowrap', textOverflow: 'ellipsis',
@@ -389,6 +393,7 @@ export class BoardDrawing {
             case 'grid': this.#mounted.push(this.#grid(bound, view, row, host, section)); break;
             case 'pivot': this.#mounted.push(this.#pivot(bound, view, row, host, section)); break;
             case 'chart': this.#mounted.push(this.#chart(bound, view, row, cell, shares, host)); break;
+            case 'figure': this.#mounted.push(drawnFigure(view, host, () => this.#share(row, cell, shares))); break;
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
         return section;
@@ -527,6 +532,12 @@ export class BoardDrawing {
         };
     }
 
+    // A view's share of its row at the Board's width, in pixels.
+    #share(row: BoardRow, cell: BoardCell, shares: number): number {
+        const { width = 1200 } = this.#options;
+        return Math.max(120, Math.floor((width - boardGap * (row.cells.length - 1)) * cell.width / shares));
+    }
+
     #chart(bound: BoundBoard, view: BoundChartView, row: BoardRow, cell: BoardCell, shares: number, host: HTMLElement): Mounted {
         const refusal = made('div', 'ex-board-refusal');
         refusal.setAttribute('role', 'alert');
@@ -538,11 +549,10 @@ export class BoardDrawing {
             this.#changed();
         };
         const options = (): ChartOptions => {
-            const { width = 1200 } = this.#options;
             return {
                 definition: view.reading.definition,
                 title: view.reading.title,
-                width: Math.max(120, Math.floor((width - boardGap * (row.cells.length - 1)) * cell.width / shares)),
+                width: this.#share(row, cell, shares),
                 height: row.height,
                 hiddenSeries: view.hiddenSeries,
                 // The chart's whole range is null; the view's, undefined.
@@ -605,6 +615,117 @@ export class BoardDrawing {
         const { locale = 'invariant' } = this.#options;
         return locale;
     }
+}
+
+// A Figure View (ADR-0760, section 8): its text, drawn by the Board itself, as tall as it is. The figure takes the size
+// the token gives, or the one its text fits its view at, in CSS alone; at the least size it wraps, and it is never cut.
+function drawnFigure(view: BoundFigureView, host: HTMLElement, share: () => number): Mounted {
+    const box = made('div', 'ex-board-figure');
+    box.style.setProperty('container-type', 'inline-size');
+    const value = made('div', 'ex-board-figure-value');
+    Object.assign(value.style, { fontWeight: '600', lineHeight: '1.25', overflowWrap: 'anywhere' });
+    box.append(value);
+    host.append(box);
+    const quiet = { fontSize: '13px', lineHeight: '1.5', overflowWrap: 'anywhere' };
+    let drawn: { readonly shown: BoundFigureView['shown']; readonly failure: string | undefined } | undefined;
+    const draw = (): void => {
+        // Sized by its view, its text holds nothing open, so in an element as wide as what it holds, as the Wrappers' is,
+        // it asks for its share of the Board's width, as a chart takes it.
+        box.style.setProperty('contain-intrinsic-inline-size', `${share()}px`);
+        const { shown, failure } = view;
+        // Told of every narrowing on the Board: only one that reached this figure draws it again.
+        if (drawn !== undefined && drawn.shown === shown && drawn.failure === failure) return;
+        drawn = { shown, failure };
+        if (failure !== undefined) {
+            const refusal = made('div', 'ex-board-refusal', failure);
+            refusal.setAttribute('role', 'alert');
+            box.removeAttribute('aria-busy');
+            box.replaceChildren(refusal);
+            return;
+        }
+        // While its source is asked under a new narrowing, the number of other rows is not shown as this one's.
+        const text = shown === undefined ? '…' : shown.text;
+        if (shown === undefined) box.setAttribute('aria-busy', 'true');
+        else box.removeAttribute('aria-busy');
+        value.textContent = text;
+        value.style.fontSize = `max(16px, min(var(--ex-board-figure-size, 34px), calc(100cqi / ${emsOf(text).toFixed(2)})))`;
+        toned(value, shown?.tone);
+        const lines: Element[] = [value];
+        for (const { label, text: compared, difference, tone } of shown === undefined ? [] : shown.compared) {
+            const line = made('div', 'ex-board-figure-compared', `${label} ${compared}`);
+            Object.assign(line.style, quiet);
+            if (difference !== undefined) {
+                const by = made('span', 'ex-board-figure-difference', difference);
+                by.style.marginLeft = '0.75em';
+                toned(by, tone);
+                // The space is for a reader who hears the line: 175-225 would be one figure.
+                line.append(' ', by);
+            }
+            lines.push(line);
+        }
+        if (shown?.trend !== undefined) {
+            if (shown.trend.points.length > 1 && shown.trend.points.some(point => point.value !== undefined)) lines.push(trendLine(shown.trend.points));
+            const scale = made('div', 'ex-board-figure-scale', shown.trend.scale);
+            Object.assign(scale.style, quiet, { fontSize: '12px', opacity: '0.75' });
+            lines.push(scale);
+        }
+        // What it keeps is said, so that a title claiming more than the rows do can be seen to.
+        const kept = keptText(view.view.figure);
+        if (kept !== '') {
+            const line = made('div', 'ex-board-figure-where', kept);
+            Object.assign(line.style, quiet, { fontSize: '12px', opacity: '0.75' });
+            lines.push(line);
+        }
+        box.replaceChildren(...lines);
+    };
+    draw();
+    return { destroy: () => { box.remove(); }, redraw: draw, dress: draw };
+}
+
+// A trend as a line in a box a hundred by a hundred, stretched to its view's width by the browser: nothing is measured. The
+// scale written under it is what a reader who sees no line reads, so the drawing itself is hidden from one.
+function trendLine(points: readonly FigureTrendPoint[]): SVGSVGElement {
+    const svg = drawnAs('svg', { class: 'ex-board-figure-trend', viewBox: '0 0 100 100', preserveAspectRatio: 'none', width: '100%', height: '40', 'aria-hidden': 'true' });
+    Object.assign(svg.style, { display: 'block', overflow: 'visible', margin: '6px 0' });
+    const values = points.flatMap(point => point.value === undefined ? [] : [point.value]);
+    const [least, greatest] = [Math.min(...values), Math.max(...values)];
+    const [from, to] = [elementAt(points, 0).position, elementAt(points, points.length - 1).position];
+    const x = (position: number) => ((position - from) / (to - from) * 100).toFixed(2);
+    // A line that never moved stands in the middle, not on a floor or a ceiling it was not measured against.
+    const y = (value: number) => (greatest === least ? 50 : 100 - (value - least) / (greatest - least) * 100).toFixed(2);
+    if (least < 0 && greatest > 0) svg.append(drawnAs('path', { d: `M0 ${y(0)}H100`, stroke: 'currentColor', 'stroke-opacity': '0.3', ...hairline }));
+    // A position with no value breaks the line. Each run starts with a line of no length, whose round ends are a dot, so
+    // that a value between two breaks is seen.
+    let path = '';
+    let joined = false;
+    for (const { position, value } of points) {
+        if (value === undefined) { joined = false; continue; }
+        path += joined ? `L${x(position)} ${y(value)}` : `M${x(position)} ${y(value)}h0`;
+        joined = true;
+    }
+    const line = drawnAs('path', { d: path, fill: 'none', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' });
+    line.style.stroke = 'var(--ex-board-trend-color, currentColor)';
+    svg.append(line);
+    return svg;
+}
+
+const hairline = { fill: 'none', 'stroke-width': '1', 'vector-effect': 'non-scaling-stroke' };
+
+function drawnAs<K extends 'svg' | 'path'>(name: K, attributes: Readonly<Record<string, string>>): SVGElementTagNameMap[K] {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+}
+
+// The theme's colour of a tone (ADR-0006), or the text's own where the theme sets none.
+function toned(element: HTMLElement, tone: 'positive' | 'negative' | undefined): void {
+    if (tone === undefined) {
+        element.style.removeProperty('color');
+        delete element.dataset['exTone'];
+        return;
+    }
+    element.style.color = `var(--ex-tone-${tone}-color, inherit)`;
+    element.dataset['exTone'] = tone;
 }
 
 // What is said under a grid: why its selection narrows nothing, or why its source did not answer; nothing otherwise.

@@ -1,0 +1,1635 @@
+{
+  "about": "A Board's Figure View read (ADR-0760): what it summarises, the rows it keeps and what it is compared with, and each refusal with its path and its words.",
+  "kind": "boardSpec",
+  "cases": [
+    {
+      "name": "ADR-0760: a figure is an Aggregation of a column, sum by default, in the format it gives",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "sum",
+              "where": [],
+              "format": "#,##0",
+              "compare": []
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760: a figure keeps rows by lists of values and by ranges, a date without a time its whole day",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": [\"Rates\", null], \"open\": [true], \"day\": {\"from\": \"2026-10-01\", \"to\": \"2026-12-31T12:00:00\"}, \"lots\": {\"from\": 10}, \"rate\": {\"to\": 0.25}, \"budget\": [1.5, 20]}, \"tone\": \"sign\", \"aggregation\": \"average\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "average",
+              "where": [
+                {
+                  "column": "desk",
+                  "values": [
+                    "Rates",
+                    null
+                  ]
+                },
+                {
+                  "column": "open",
+                  "values": [
+                    true
+                  ]
+                },
+                {
+                  "column": "day",
+                  "from": {
+                    "day": "2026-10-01T00:00:00"
+                  },
+                  "to": "2026-12-31T12:00:00"
+                },
+                {
+                  "column": "lots",
+                  "from": 10
+                },
+                {
+                  "column": "rate",
+                  "to": 0.25
+                },
+                {
+                  "column": "budget",
+                  "values": [
+                    "1.5",
+                    "20"
+                  ]
+                }
+              ],
+              "format": "#,##0",
+              "tone": "sign",
+              "compare": []
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760 section 4: a comparison takes what it leaves out from the figure, and replaces its conditions column by column",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": [\"Rates\"], \"quarter\": [\"Q4\"]}, \"tone\": \"negative\", \"compare\": {\"label\": \"Q3\", \"where\": {\"quarter\": [\"Q3\"]}, \"tone\": \"sign\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "sum",
+              "where": [
+                {
+                  "column": "desk",
+                  "values": [
+                    "Rates"
+                  ]
+                },
+                {
+                  "column": "quarter",
+                  "values": [
+                    "Q4"
+                  ]
+                }
+              ],
+              "format": "#,##0",
+              "tone": "negative",
+              "compare": [
+                {
+                  "label": "Q3",
+                  "data": "trades",
+                  "column": "pnl",
+                  "aggregation": "sum",
+                  "where": [
+                    {
+                      "column": "desk",
+                      "values": [
+                        "Rates"
+                      ]
+                    },
+                    {
+                      "column": "quarter",
+                      "values": [
+                        "Q3"
+                      ]
+                    }
+                  ],
+                  "tone": "sign"
+                }
+              ]
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760 section 4: a comparison over another input reads its own conditions alone",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": [\"Rates\"]}, \"compare\": {\"label\": \"Target\", \"data\": \"targets\", \"column\": \"target\", \"where\": {\"region\": [\"EMEA\"]}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades",
+              "targets"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "sum",
+              "where": [
+                {
+                  "column": "desk",
+                  "values": [
+                    "Rates"
+                  ]
+                }
+              ],
+              "format": "#,##0",
+              "compare": [
+                {
+                  "label": "Target",
+                  "data": "targets",
+                  "column": "target",
+                  "aggregation": "sum",
+                  "where": [
+                    {
+                      "column": "region",
+                      "values": [
+                        "EMEA"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760 section 3: a figure divided by another, which takes the figure's column, Aggregation and conditions but where it differs",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"0.0%\", \"where\": {\"desk\": [\"Rates\"], \"quarter\": [\"Q4\"]}, \"per\": {\"where\": {\"desk\": null}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "sum",
+              "where": [
+                {
+                  "column": "desk",
+                  "values": [
+                    "Rates"
+                  ]
+                },
+                {
+                  "column": "quarter",
+                  "values": [
+                    "Q4"
+                  ]
+                }
+              ],
+              "per": {
+                "data": "trades",
+                "column": "pnl",
+                "aggregation": "sum",
+                "where": [
+                  {
+                    "column": "quarter",
+                    "values": [
+                      "Q4"
+                    ]
+                  }
+                ]
+              },
+              "format": "0.0%",
+              "compare": []
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760 section 4: a comparison over other rows is divided as the figure is, and one of another column or input only as it says",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"0.0%\", \"per\": {\"column\": \"budget\"}, \"where\": {\"desk\": [\"Rates\"]}, \"compare\": [{\"label\": \"Every desk\", \"where\": {\"desk\": null}}, {\"label\": \"Lots\", \"column\": \"lots\"}, {\"label\": \"Lots a trade\", \"column\": \"lots\", \"per\": {\"aggregation\": \"count\"}}, {\"label\": \"Target\", \"data\": \"targets\", \"column\": \"target\", \"aggregation\": \"max\", \"tone\": \"reversed\"}]}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades",
+              "targets"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "sum",
+              "where": [
+                {
+                  "column": "desk",
+                  "values": [
+                    "Rates"
+                  ]
+                }
+              ],
+              "per": {
+                "data": "trades",
+                "column": "budget",
+                "aggregation": "sum",
+                "where": [
+                  {
+                    "column": "desk",
+                    "values": [
+                      "Rates"
+                    ]
+                  }
+                ]
+              },
+              "format": "0.0%",
+              "compare": [
+                {
+                  "label": "Every desk",
+                  "data": "trades",
+                  "column": "pnl",
+                  "aggregation": "sum",
+                  "where": [],
+                  "per": {
+                    "data": "trades",
+                    "column": "budget",
+                    "aggregation": "sum",
+                    "where": []
+                  }
+                },
+                {
+                  "label": "Lots",
+                  "data": "trades",
+                  "column": "lots",
+                  "aggregation": "sum",
+                  "where": [
+                    {
+                      "column": "desk",
+                      "values": [
+                        "Rates"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "Lots a trade",
+                  "data": "trades",
+                  "column": "lots",
+                  "aggregation": "sum",
+                  "where": [
+                    {
+                      "column": "desk",
+                      "values": [
+                        "Rates"
+                      ]
+                    }
+                  ],
+                  "per": {
+                    "data": "trades",
+                    "column": "lots",
+                    "aggregation": "count",
+                    "where": [
+                      {
+                        "column": "desk",
+                        "values": [
+                          "Rates"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "label": "Target",
+                  "data": "targets",
+                  "column": "target",
+                  "aggregation": "max",
+                  "where": [],
+                  "tone": "reversed"
+                }
+              ]
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760 section 6: a trend is drawn along a date by the day unless it says, over the figure's rows but where it differs",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": [\"Rates\"], \"day\": {\"from\": \"2026-12-01\"}}, \"per\": {\"column\": \"budget\"}, \"trend\": {\"by\": \"day\", \"where\": {\"day\": null}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "sum",
+              "where": [
+                {
+                  "column": "desk",
+                  "values": [
+                    "Rates"
+                  ]
+                },
+                {
+                  "column": "day",
+                  "from": {
+                    "day": "2026-12-01T00:00:00"
+                  }
+                }
+              ],
+              "per": {
+                "data": "trades",
+                "column": "budget",
+                "aggregation": "sum",
+                "where": [
+                  {
+                    "column": "desk",
+                    "values": [
+                      "Rates"
+                    ]
+                  },
+                  {
+                    "column": "day",
+                    "from": {
+                      "day": "2026-12-01T00:00:00"
+                    }
+                  }
+                ]
+              },
+              "format": "#,##0",
+              "compare": [],
+              "trend": {
+                "by": "day",
+                "every": "day",
+                "data": "trades",
+                "column": "pnl",
+                "aggregation": "sum",
+                "where": [
+                  {
+                    "column": "desk",
+                    "values": [
+                      "Rates"
+                    ]
+                  }
+                ],
+                "per": {
+                  "data": "trades",
+                  "column": "budget",
+                  "aggregation": "sum",
+                  "where": [
+                    {
+                      "column": "desk",
+                      "values": [
+                        "Rates"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760 section 6: a trend takes a date by the month, the quarter or the year, and a number or text as it stands",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"trend\": {\"by\": \"day\", \"every\": \"quarter\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "sum",
+              "where": [],
+              "format": "#,##0",
+              "compare": [],
+              "trend": {
+                "by": "day",
+                "every": "quarter",
+                "data": "trades",
+                "column": "pnl",
+                "aggregation": "sum",
+                "where": []
+              }
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760 section 6: a trend along text has no period",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"trend\": {\"by\": \"quarter\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "pnl",
+              "aggregation": "sum",
+              "where": [],
+              "format": "#,##0",
+              "compare": [],
+              "trend": {
+                "by": "quarter",
+                "data": "trades",
+                "column": "pnl",
+                "aggregation": "sum",
+                "where": []
+              }
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760: a count and an integer's sum are whole and need no format",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"desk\", \"aggregation\": \"count\", \"compare\": {\"label\": \"Lots\", \"column\": \"lots\", \"aggregation\": \"sum\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "quarter",
+                "type": "text"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "budget",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "rate",
+                "type": "double"
+              },
+              {
+                "name": "open",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "targets",
+            "columns": [
+              {
+                "name": "region",
+                "type": "text"
+              },
+              {
+                "name": "target",
+                "type": "decimal"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "q4",
+            "kind": "figure",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "figure": {
+              "data": "trades",
+              "column": "desk",
+              "aggregation": "count",
+              "where": [],
+              "format": "#,##0",
+              "compare": [
+                {
+                  "label": "Lots",
+                  "data": "trades",
+                  "column": "lots",
+                  "aggregation": "sum",
+                  "where": []
+                }
+              ]
+            }
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "q4",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a figure's spec that is not an object",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": []}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure",
+        "message": "A figure's spec is an object."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a member it does not have",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"numberFormat\": \"N0\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.numberFormat",
+        "message": "A figure's spec has no member 'numberFormat'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, no input named",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"column\": \"pnl\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.data",
+        "message": "A figure names the input it reads in 'data'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, an input the Board does not declare",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"orders\", \"column\": \"pnl\", \"format\": \"#,##0\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.data",
+        "message": "The figure reads input 'orders', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, no column named",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.column",
+        "message": "A figure names the column it summarises in 'column'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a column its input does not declare",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"profit\", \"format\": \"#,##0\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.column",
+        "message": "The figure summarises column 'profit', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, an Aggregation it does not know",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"aggregation\": \"median\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.aggregation",
+        "message": "An aggregation is one of sum, count, average, max, min, product, countNumbers, stdDev, stdDevp, var, varp."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a sum of text, which would be a 0 nobody meant",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"desk\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.aggregation",
+        "message": "Column 'desk' is text, and only its 'count' is a figure."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a decimal with no format, whose places are the composer's to choose",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.format",
+        "message": "Sum of pnl needs a format, such as \"#,##0\", \"0.0%\" or \"#,##0.00\": its places are chosen for what it says, never guessed from the type (ADR-0342)."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, an integer's average with no format",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"lots\", \"aggregation\": \"average\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.format",
+        "message": "Average of lots needs a format, such as \"#,##0\", \"0.0%\" or \"#,##0.00\": its places are chosen for what it says, never guessed from the type (ADR-0342)."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a comparison whose figure has places, with no format",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"lots\", \"compare\": {\"label\": \"Budget\", \"column\": \"budget\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.format",
+        "message": "Sum of budget needs a format, such as \"#,##0\", \"0.0%\" or \"#,##0.00\": its places are chosen for what it says, never guessed from the type (ADR-0342)."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a format that is not text",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": 0}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.format",
+        "message": "A figure's format is an Excel format code, as text."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a format code that cannot be read",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0;;;;\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.format",
+        "message": "The format code \"#,##0;;;;\" has more than three sections."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a date's format",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"yyyy-mm-dd\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.format",
+        "message": "A figure is a number, and \"yyyy-mm-dd\" formats dates."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a tone that is not one",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"tone\": \"green\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.tone",
+        "message": "A tone is \"sign\", a gain and a loss each toned, or \"negative\", a loss alone."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, conditions that are not an object",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": [\"Rates\"]}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where",
+        "message": "A figure's 'where' is an object of columns, each with the values or the range it keeps."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a condition on a column its input does not declare",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"book\": [\"A\"]}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.book",
+        "message": "The figure keeps rows by column 'book', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a condition that is neither a list nor a range",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": \"Rates\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.desk",
+        "message": "What is kept of column 'desk' is a list of values."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a number's condition that is neither",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"lots\": 5}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.lots",
+        "message": "What is kept of column 'lots' is a list of values, or a range, {\"from\": …, \"to\": …}."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, an empty list",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": []}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.desk",
+        "message": "The list of values kept of column 'desk' is empty, so no row would be."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a value not of the column's kind",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": [5]}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.desk[0]",
+        "message": "Column 'desk': 5 is not text."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a range of text",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": {\"from\": \"A\"}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.desk",
+        "message": "Column 'desk' is text and is kept by a list of values; a number or a date takes a range."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a date's list, whose times it would miss",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"day\": [\"2026-10-01\"]}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.day",
+        "message": "Column 'day' is a date and is kept by a range, {\"from\": …, \"to\": …}, both ends included; one day is from it to it."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a range with a member it does not have",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"day\": {\"from\": \"2026-10-01\", \"until\": \"2026-12-31\"}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.day.until",
+        "message": "The range of column 'day' has no member 'until'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a range with no end",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"day\": {}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.day",
+        "message": "The range of column 'day' has a 'from', a 'to' or both."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a range's end that is null",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"day\": {\"from\": null}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.day.from",
+        "message": "The range of column 'day' leaves out 'from' where it has none; it is not null."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a range's end that is not a date",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"day\": {\"from\": \"1 October\"}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.day.from",
+        "message": "Column 'day': \"1 October\" is not a date."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a range no value lies in",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"day\": {\"from\": \"2026-12-31\", \"to\": \"2026-10-01\"}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.day",
+        "message": "No value lies from 2026-12-31 to 2026-10-01."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a divisor that is not an object",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"per\": \"budget\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.per",
+        "message": "A figure's 'per', what it is divided by, is an object."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a divisor with nothing that differs",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"per\": {}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.per",
+        "message": "A figure's 'per' says what differs from the figure: its 'column', 'aggregation', 'where' or 'data'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a divisor with a member it does not have",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"per\": {\"column\": \"budget\", \"per\": {\"column\": \"lots\"}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.per.per",
+        "message": "A figure's 'per' has no member 'per'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a divisor of a column its input does not declare",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"per\": {\"column\": \"revenue\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.per.column",
+        "message": "The figure summarises column 'revenue', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a ratio with no format, which has places even of two counts",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"desk\", \"aggregation\": \"count\", \"per\": {\"where\": {\"desk\": [\"Rates\"]}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.format",
+        "message": "Count of desk / Count of desk needs a format, such as \"#,##0\", \"0.0%\" or \"#,##0.00\": its places are chosen for what it says, never guessed from the type (ADR-0342)."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a null that lifts the figure's own condition, which nothing else gave it",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": null}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.where.desk",
+        "message": "What is kept of column 'desk' is a list of values."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a null that lifts a condition the figure does not have",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"per\": {\"where\": {\"desk\": null}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.per.where.desk",
+        "message": "A null lifts the figure's condition on a column, and it has none on 'desk'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a null over another input, where no condition of the figure stands",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"where\": {\"desk\": [\"Rates\"]}, \"compare\": {\"label\": \"Target\", \"data\": \"targets\", \"column\": \"target\", \"where\": {\"region\": null}}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare.where.region",
+        "message": "A null lifts the figure's condition on a column, and it has none on 'region'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a trend that is not an object",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"trend\": \"day\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.trend",
+        "message": "A figure's trend is an object."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a trend along no column",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"trend\": {\"every\": \"month\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.trend.by",
+        "message": "A trend names the column it is drawn along in 'by'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a trend along a column its input does not declare",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"trend\": {\"by\": \"month\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.trend.by",
+        "message": "The trend is drawn along column 'month', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a trend along a Boolean",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"trend\": {\"by\": \"open\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.trend.by",
+        "message": "Column 'open' is boolean, and a trend is drawn along a date, a number or text."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a trend's period that is not one",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"trend\": {\"by\": \"day\", \"every\": \"week\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.trend.every",
+        "message": "A trend's 'every' is one of day, month, quarter, year."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a trend's period of a column that is not a date",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"trend\": {\"by\": \"quarter\", \"every\": \"month\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.trend.every",
+        "message": "Column 'quarter' is text, and 'every' groups dates."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a trend along a column the divisor's input does not declare",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"per\": {\"data\": \"targets\", \"column\": \"target\"}, \"trend\": {\"by\": \"day\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.trend.by",
+        "message": "The trend is drawn along column 'day', which input 'targets' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, an empty list of comparisons",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": []}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare",
+        "message": "The list of comparisons is empty."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a comparison of a list, by its place in it",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": [{\"label\": \"Budget\", \"column\": \"budget\"}, {\"label\": \"Again\"}]}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare[1]",
+        "message": "A comparison says what differs from the figure: its 'column', 'aggregation', 'per', 'where' or 'data'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a comparison that is not an object",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": \"Budget\"}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare",
+        "message": "A comparison is an object, or a list of them."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a comparison with no label",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": {\"column\": \"budget\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare.label",
+        "message": "A comparison says what it is with, such as Budget, in 'label'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a comparison with nothing that differs",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": {\"label\": \"Budget\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare",
+        "message": "A comparison says what differs from the figure: its 'column', 'aggregation', 'per', 'where' or 'data'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a comparison over an input the Board does not declare",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": {\"label\": \"Target\", \"data\": \"limits\", \"column\": \"limit\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare.data",
+        "message": "The figure reads input 'limits', which the Board does not declare."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a comparison over another input that names no column of it",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": {\"label\": \"Target\", \"data\": \"targets\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare.column",
+        "message": "The figure summarises column 'pnl', which input 'targets' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a comparison with a format of its own",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": {\"label\": \"Budget\", \"column\": \"budget\", \"format\": \"0\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare.format",
+        "message": "A comparison has no member 'format'."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a comparison's tone that is not one",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": {\"label\": \"Budget\", \"column\": \"budget\", \"tone\": \"red\"}}}], \"layout\": [{\"views\": [\"q4\"]}]}",
+      "refused": {
+        "path": "views[0].figure.compare.tone",
+        "message": "A comparison's tone is \"sign\", a rise and a fall each toned, \"negative\", a fall alone, or \"reversed\", a rise as a loss and a fall as a gain."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a link that starts at one",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\"}}, {\"id\": \"g\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}], \"layout\": [{\"views\": [\"q4\", \"g\"]}], \"links\": [{\"from\": \"q4\", \"to\": [\"g\"], \"on\": [\"desk\"]}]}",
+      "refused": {
+        "path": "links[0].from",
+        "message": "The link starts at view 'q4', a figure; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, a link to one whose comparison's input does not declare the column",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\", \"compare\": {\"label\": \"Target\", \"data\": \"targets\", \"column\": \"target\"}}}, {\"id\": \"g\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}], \"layout\": [{\"views\": [\"q4\", \"g\"]}], \"links\": [{\"from\": \"g\", \"to\": [\"q4\"], \"on\": [\"desk\"]}]}",
+      "refused": {
+        "path": "links[0].on[0]",
+        "message": "The link compares column 'desk', which input 'targets' of view 'q4' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0760: refused, an output handed on from one",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"budget\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"open\", \"type\": \"boolean\"}]}, \"targets\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"target\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"q4\", \"figure\": {\"data\": \"trades\", \"column\": \"pnl\", \"format\": \"#,##0\"}}, {\"id\": \"g\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}], \"layout\": [{\"views\": [\"q4\", \"g\"]}], \"outputs\": {\"o\": {\"from\": \"q4\", \"on\": [\"desk\"], \"confirm\": \"Send\"}}}",
+      "refused": {
+        "path": "outputs.o.from",
+        "message": "Output 'o' is taken from view 'q4', a figure; an output is taken from a grid's selected rows."
+      }
+    }
+  ]
+}

@@ -36,7 +36,7 @@ export type {
 export type { PlacedGroup } from './axis-groups';
 export { readingAt, readingOfEdge, readingOfMark } from './reading';
 export type { ChartReading, ReadingLine, ReadingTotal } from './reading';
-export { chartSummary } from './summary';
+export { chartFigures, chartSummary } from './summary';
 export { chartCsvLong, chartCsvWide, chartTable } from './csv';
 export type { ChartCsvOptions, ChartTable } from './csv';
 export { SurfaceAxis, SurfaceDefinition, defaultSurfaceView, trianglesMethod } from './surface';

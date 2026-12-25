@@ -1,0 +1,240 @@
+// A Figure View bound (ADR-0760) and the figures told to the AI (ADR-0761), where the shared cases, which bind every
+// input by value and select nothing, do not reach: links, servers and the host's own choice. ExBoard.Tests'
+// FigureViewTests hold C#'s to them.
+import { describe, expect, it } from 'vitest';
+import { thinChartData } from '@ex-grid/chart';
+import { createSnapshot, decimalFromText, ticksFromText, type Snapshot } from '@ex-grid/data';
+import { SnapshotPivotSource, type PivotSource } from '@ex-grid/pivot-engine';
+import {
+    answerBoardSpec, bindBoard, bindBoardThrough, narrowedPositions, narrowedSnapshot, readBoard, sayBoard, sayFigures, type BoardReading, type BoardSource,
+    type BoundBoard, type BoundFigureView, type LinkCondition,
+} from '../src/index';
+import { declaredChartData } from '../src/snapshot-values';
+
+const trades = createSnapshot({
+    columns: [
+        { name: 'desk', kind: 'text', values: ['Rates', 'FX', 'Rates', 'Credit'] },
+        { name: 'day', kind: 'date', values: ['2026-09-30', '2026-10-01', '2026-12-31T18:00:00', '2027-01-01'].map(ticksFromText) },
+        { name: 'pnl', kind: 'decimal', values: ['0.1', '0.2', '300', '-400'].map(decimalFromText) },
+        { name: 'budget', kind: 'decimal', values: ['100', '100', '100', '100'].map(decimalFromText) },
+        { name: 'lot', kind: 'integer', values: [1n, 2n, 3n, 4n] },
+    ],
+});
+const inputs = '"inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}, {"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}, {"name": "budget", "type": "decimal"}, {"name": "lot", "type": "integer"}]}}';
+const blotter = '{"id": "blotter", "grid": {"data": "trades", "columns": [{"column": "desk"}, {"column": "pnl", "format": "0.0"}]}}';
+const total = (more = '') => `{"id": "total", "figure": {"data": "trades", "column": "pnl", "format": "#,##0.0"${more}}}`;
+const link = '"links": [{"from": "blotter", "to": ["total"], "on": ["desk"]}]';
+
+function board(views: readonly string[], more = ''): BoardReading {
+    const ids = views.map(view => /"id": ("\w+")/u.exec(view)?.[1]);
+    return readBoard(`{"version": 1, ${inputs}, "views": [${views.join(', ')}], "layout": [{"views": [${ids.join(', ')}]}]${more === '' ? '' : `, ${more}`}}`);
+}
+
+function figure(bound: BoundBoard): BoundFigureView {
+    const view = bound.view('total');
+    if (view.kind !== 'figure') throw new Error('The total is not a figure.');
+    return view;
+}
+
+const rows = (...shown: number[]) => ({ ranges: shown.map(topRow => ({ topRow, leftColumn: 0, rowCount: 1, columnCount: 1 })) });
+
+describe('a Figure View bound (ADR-0760)', () => {
+    it('sums money exactly, and keeps the whole of a range\'s last day', () => {
+        const all = figure(bindBoard(board([total()]), { trades }));
+        const quarter = figure(bindBoard(board([total(', "where": {"day": {"from": "2026-10-01", "to": "2026-12-31"}}')]), { trades }));
+
+        // 0.1 + 0.2 + 300 - 400, which a double makes -99.70000000000005.
+        expect(all.shown).toMatchObject({ text: '-99.7', isNumber: true });
+        expect(all.shown?.rowCount).toBe(4);
+        expect(quarter.shown?.text).toBe('300.2');
+        expect(quarter.shown?.rowCount).toBe(2);
+    });
+
+    it('is computed again over the rows a link lets through, its comparison with it, and lets go when the selection is dropped', () => {
+        const bound = bindBoard(board([blotter, total(', "tone": "sign", "compare": {"label": "Budget", "column": "budget", "tone": "sign"}')], link), { trades });
+        const view = figure(bound);
+        const before = view.shown;
+
+        bound.select('blotter', rows(0));
+        expect(view.shown).toMatchObject({ text: '300.1', tone: 'positive', compared: [{ label: 'Budget', text: '200.0', difference: '+100.1 (+50.1%)', tone: 'positive' }] });
+        expect(sayFigures(bound)).toContain('- total: 300.1, over 2 rows; Budget 200.0, over 2 rows, difference +100.1 (+50.1%).');
+        bound.select('blotter', rows(3));
+        expect(view.shown).toMatchObject({ text: '-400.0', tone: 'negative', compared: [{ difference: '-500.0 (-500.0%)', tone: 'negative' }] });
+        bound.select('blotter', rows());
+        expect(view.shown).toEqual(before);
+        bound.dispose();
+    });
+
+    it('is divided by another figure once each is aggregated, and its comparison is divided as it is', () => {
+        const share = figure(bindBoard(readBoard(`{"version": 1, ${inputs}, "views": [{"id": "total", "figure": {"data": "trades", "column": "budget", "format": "0.0%",
+            "where": {"desk": ["Rates"]}, "per": {"where": {"desk": null}},
+            "compare": [{"label": "FX", "where": {"desk": ["FX"]}}, {"label": "Budget", "column": "budget", "aggregation": "max"}]}}], "layout": [{"views": ["total"]}]}`), { trades }));
+
+        expect(share.shown).toMatchObject({ text: '50.0%', rowCount: 2, compared: [{ text: '25.0%', difference: '+25.0 pt' }, { label: 'Budget', text: '10000.0%', difference: '-9950.0 pt' }] });
+    });
+
+    it('draws its history by the month a date lies in, over the rows a link lets through', () => {
+        const bound = bindBoard(board([blotter, total(', "where": {"day": {"from": "2026-12-01"}}, "trend": {"by": "day", "every": "month", "where": {"day": null}}')], link), { trades });
+        const view = figure(bound);
+
+        expect(view.shown?.trend?.points.map(({ at, text }) => [at, text])).toEqual([['2026-09', '0.1'], ['2026-10', '0.2'], ['2026-12', '300.0'], ['2027-01', '-400.0']]);
+        expect(view.shown?.trend?.scale).toBe('2026-09 to 2027-01, least -400.0, greatest 300.0');
+        bound.select('blotter', rows(0));
+        expect(view.shown?.trend?.points.map(point => point.at)).toEqual(['2026-09', '2026-12']);
+        bound.dispose();
+    });
+
+    it('draws no line past two thousand positions, and says so rather than a part of it (spine rule 1)', () => {
+        const days = createSnapshot({ columns: [
+            { name: 'desk', kind: 'text', values: Array.from({ length: 2_001 }, () => 'Rates') },
+            { name: 'day', kind: 'date', values: Array.from({ length: 2_001 }, (_, i) => ticksFromText('2020-01-01') + BigInt(i) * 864_000_000_000n) },
+            { name: 'pnl', kind: 'decimal', values: Array.from({ length: 2_001 }, () => decimalFromText('1')) },
+            { name: 'budget', kind: 'decimal', values: Array.from({ length: 2_001 }, () => decimalFromText('1')) },
+            { name: 'lot', kind: 'integer', values: Array.from({ length: 2_001 }, () => 1n) },
+        ] });
+        const by = (every: string) => figure(bindBoard(board([total(`, "trend": {"by": "day"${every}}`)]), { trades: days })).shown?.trend;
+
+        expect(by('')).toEqual({ points: [], scale: "Column 'day' has more than 2,000 values, too many for a small line: group them with 'every'." });
+        expect(by(', "every": "year"')?.points.map(point => point.at)).toEqual(['2020', '2021', '2022', '2023', '2024', '2025']);
+    });
+
+    it('is written in the Board\'s locale on the screen and in the invariant culture to the AI (ADR-0761)', () => {
+        const bound = bindBoard(board([total(', "where": {"desk": ["Credit"]}')]), { trades }, { locale: 'de-DE' });
+
+        expect(figure(bound).shown?.text).toBe('-400,0');
+        expect(sayFigures(bound)).toBe('Figures, as the views show them:\n- total: -400.0, over 1 row.');
+    });
+});
+
+/** `source`, its reports answered by `aggregate`. */
+function asked(source: PivotSource, aggregate: PivotSource['aggregate']): PivotSource {
+    return { fields: source.fields, features: source.features, items: source.items.bind(source), details: source.details.bind(source), aggregate };
+}
+
+function kept(narrowing: readonly LinkCondition[]): Snapshot {
+    return narrowedSnapshot(trades, narrowedPositions(trades, narrowing));
+}
+
+/** A server holding the trades, whose pivot source a test may gate or fail. */
+class Server {
+    readonly narrowings: (readonly LinkCondition[])[] = [];
+    through: (source: PivotSource) => PivotSource = source => source;
+
+    source(pivots = true): BoardSource {
+        return {
+            shape: () => Promise.resolve({ columns: trades.columns.map(({ name, kind }) => ({ name, kind })) }),
+            fetch: query => {
+                const held = kept(query.narrowing);
+                return Promise.resolve({ rows: held, start: 0, totalCount: held.rowCount });
+            },
+            thin: (query, signal) => {
+                signal.throwIfAborted();
+                const input = board([total()]).inputs[0];
+                if (input === undefined) throw new Error('No input.');
+                return Promise.resolve(thinChartData(declaredChartData(trades, input, narrowedPositions(trades, query.narrowing)), query.chart, trades.version));
+            },
+            ...(pivots ? {
+                pivot: narrowing => {
+                    this.narrowings.push(narrowing);
+                    return this.through(new SnapshotPivotSource(kept(narrowing)));
+                },
+            } : {}),
+        };
+    }
+}
+
+describe('a Figure View over a source held on a server (ADR-0760, section 10)', () => {
+    const compared = ', "where": {"desk": ["Rates", "FX"]}, "compare": {"label": "Budget", "column": "budget"}';
+
+    it('is asked of the source\'s pivot source, its lists handed on as a narrowing, and answered before the Board is handed back', async () => {
+        const server = new Server();
+        const bound = await bindBoardThrough(board([total(compared)]), {}, { trades: server.source() });
+
+        expect(figure(bound).shown).toMatchObject({ text: '300.3', compared: [{ text: '300.0', difference: '+0.3 (+0.1%)' }] });
+        expect(figure(bound).shown?.rowCount).toBeUndefined();
+        expect(server.narrowings.map(narrowing => narrowing.map(condition => [condition.on, condition.values]))).toEqual([
+            [[['desk'], [['Rates'], ['FX']]]], [[['desk'], [['Rates'], ['FX']]]],
+        ]);
+        expect(sayFigures(bound)).toContain('- total: 300.3; Budget 300.0, difference +0.3 (+0.1%).');
+        bound.dispose();
+    });
+
+    it('is asked again as a link narrows it, shows no number of other rows meanwhile, and draws the newest answer alone (spine rule 6)', async () => {
+        const server = new Server();
+        const bound = await bindBoardThrough(board([blotter, total()], link), {}, { trades: server.source() });
+        const view = figure(bound);
+        const grid = bound.view('blotter');
+        if (grid.kind !== 'grid') throw new Error('The blotter is a grid.');
+        await expect.poll(() => grid.source.snapshot().window.length).toBe(4);
+        const waiting: (() => void)[] = [];
+        server.through = source => asked(source, async (query, signal) => {
+            await new Promise<void>(resolve => { waiting.push(resolve); });
+            return source.aggregate(query, signal);
+        });
+
+        bound.select('blotter', rows(1));
+        expect(view.shown).toBeUndefined();
+        expect(sayFigures(bound)).toContain('- total: its source has not answered yet.');
+        bound.select('blotter', rows(3));
+        expect(waiting).toHaveLength(2);
+        for (const release of waiting.toReversed()) release();
+        await expect.poll(() => view.shown?.text).toBe('-400.0');
+        await Promise.resolve();
+        expect(view.shown?.text).toBe('-400.0');
+        bound.dispose();
+    });
+
+    it('says why in its place where the source fails, on the screen and to the AI', async () => {
+        const server = new Server();
+        server.through = source => asked(source, () => Promise.reject(new Error('the server is down')));
+        const bound = await bindBoardThrough(board([total()]), {}, { trades: server.source() });
+
+        expect(figure(bound).failure).toBe('The source did not answer the figure: the server is down');
+        expect(sayFigures(bound)).toContain('- total: no figure. The source did not answer the figure: the server is down');
+        bound.dispose();
+    });
+
+    it('refuses by path a range, which no source is handed, and a source that makes no pivot source', async () => {
+        const range = board([total(', "where": {"day": {"from": "2026-10-01"}}')]);
+
+        await expect(bindBoardThrough(range, {}, { trades: new Server().source() })).rejects.toMatchObject({
+            path: 'views[0].figure.where.day',
+            message: 'Input \'trades\' is held on a server, whose source is handed the values a figure keeps, and no range: keep \'day\' by a list of values, or a column that names the range.',
+        });
+        await expect(bindBoardThrough(board([total()]), {}, { trades: new Server().source(false) })).rejects.toMatchObject({
+            path: 'views[0].figure',
+            message: 'Input \'trades\' is held on a server, and its source makes no pivot source (BoardSource.pivot), which a figure is asked of.',
+        });
+    });
+
+    it('refuses a trend by path, which is computed over the rows the server holds', async () => {
+        await expect(bindBoardThrough(board([total(', "trend": {"by": "day"}')]), {}, { trades: new Server().source() })).rejects.toMatchObject({
+            path: 'views[0].figure.trend',
+            message: 'Input \'trades\' is held on a server, which holds the rows a trend is computed over: draw its history as a chart.',
+        });
+    });
+
+    it('tells the AI that a grid\'s, a pivot\'s and a chart\'s figures are computed on the server and are not told (ADR-0761, section 3)', async () => {
+        const pivot = '{"id": "byDesk", "pivot": {"data": "trades", "layout": {"version": 1, "rows": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum"}]}}}';
+        const chart = '{"id": "line", "chart": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "lot", "y": "pnl"}]}}';
+        const bound = await bindBoardThrough(board([blotter, pivot, chart]), {}, { trades: new Server().source() });
+
+        const untold = 'computed where its data is held, on a server, so its figures are not told here.';
+        expect(sayFigures(bound)).toBe(`Figures, as the views show them:\n- blotter: ${untold}\n- byDesk: ${untold}\n- line: ${untold}`);
+        bound.dispose();
+    });
+});
+
+describe('the figures in draw_board\'s answer (ADR-0761)', () => {
+    const call = `{"board": {"version": 1, ${inputs}, "views": [${total()}], "layout": [{"views": ["total"]}]}, "data": {"trades": "h-1"}}`;
+
+    it('are left out for a host that says so, and sayBoard never has them', () => {
+        const told = answerBoardSpec(call, () => trades);
+        const without = answerBoardSpec(call, () => trades, { figures: false });
+
+        if (!told.accepted || !without.accepted) throw new Error('Refused.');
+        expect(told.text).toBe(`${without.text}\n${sayFigures(told.bound)}`);
+        expect(without.text).not.toContain('-99.7');
+        expect(sayBoard(told.bound)).toBe(without.text);
+    });
+});

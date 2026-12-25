@@ -19,7 +19,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
         ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
-         "reading", "summary", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin"];
+         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -152,6 +152,12 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 Allow(args, "summary", [.. SceneKeys, "title", "description"]);
                 var d = Definition(op.GetProperty("definition"));
                 return ChartSummary.Of(d, Scene(d, args), View(args.GetProperty("view")), Text(args, "title"), Text(args, "description"));
+            }
+            case "figures":
+            {
+                Allow(args, "figures", SceneKeys);
+                var d = Definition(op.GetProperty("definition"));
+                return ChartSummary.Figures(d, Scene(d, args));
             }
             case "csv":
             {

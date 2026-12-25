@@ -5,7 +5,7 @@
 
 <MudTextField T="string" Label="The model's next draw_board call" Lines="10" Variant="Variant.Outlined" @bind-Value="_call" />
 <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="my-2" OnClick="Send">Send the call again</MudButton>
-<MudAlert Severity="@(_accepted ? Severity.Info : Severity.Warning)" Dense="true" Class="my-2" role="status">@_said</MudAlert>
+<MudAlert Severity="@(_accepted ? Severity.Info : Severity.Warning)" Dense="true" Class="my-2" Style="white-space: pre-wrap" role="status">@_said</MudAlert>
 @* The Wrapper's surface maps the views' colours, a tone's among them, onto the palette (ADR-0721). *@
 <MudExGridPaper Elevation="0" Class="mud-ex-chart">
     <ExBoard Board="_bound.Board" Data="_bound.Data" Diff="_diff" OnDiff="_onDiff" Width="900" Chrome="_chrome" PivotChrome="MudPivotChrome.Default" ChartChrome="MudChartChrome.Default" />

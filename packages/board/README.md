@@ -1,6 +1,6 @@
 # @ex-grid/board
 
-ExBoard in TypeScript: a Board, JSON an AI composes once and a workflow runs without AI, read, checked against its inputs' shapes, and laid out as rows of ExGrid, ExPivot and ExChart views, free of any UI framework.
+ExBoard in TypeScript: a Board, JSON an AI composes once and a workflow runs without AI, read, checked against its inputs' shapes, and laid out as rows of ExGrid, ExPivot and ExChart views and of single figures, free of any UI framework.
 
 It is one of the packages of the ExGrid family: Excel-like grids, sheets, pivot tables and charts for reading
 money and risk numbers, published to npm under `@ex-grid` and to NuGet for Blazor, at one shared version.

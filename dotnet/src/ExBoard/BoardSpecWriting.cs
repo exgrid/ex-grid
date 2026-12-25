@@ -1,8 +1,10 @@
 using System.Buffers;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ExGrid;
+using ExGrid.Data;
 using ExPivot.Engine;
 
 namespace ExBoard;
@@ -13,7 +15,8 @@ public static partial class BoardSpec
     /// A Board as its JSON (ADR-0340), which <see cref="Read(string)"/> reads back to the same Board: what Blazor's
     /// Script adapter hands ExBoard's Script Core, whose reader is the TypeScript one (ADR-0370 section 1). Each part is
     /// written by the writer of what it holds: a grid's columns and View State by <see cref="GridViewStateJson"/>, a
-    /// pivot's layout by <see cref="PivotLayoutJson"/>, and a chart's spec as it was written.
+    /// pivot's layout by <see cref="PivotLayoutJson"/>, a chart's spec as it was written, and a figure with each of its
+    /// parts saying what differs from it.
     /// </summary>
     internal static string Write(BoardReading board)
     {
@@ -100,10 +103,147 @@ public static partial class BoardSpec
                 json.WritePropertyName("chart");
                 json.WriteRawValue(chart.Spec);
                 break;
+            case BoardFigureView figure:
+                json.WritePropertyName("figure");
+                WriteFigure(json, figure.Figure);
+                break;
             default:
                 throw new InvalidOperationException($"Internal: a view of the type {view.GetType().Name}.");
         }
         json.WriteEndObject();
+    }
+
+    // A figure as a Board writes it (ADR-0760). A part's input, column and aggregation are written whether or not they are
+    // the figure's, and its conditions as they stand beside those of what it is a part of, so that it reads back the same.
+    private static void WriteFigure(Utf8JsonWriter json, FigureSpecReading figure)
+    {
+        json.WriteStartObject();
+        WriteMeasure(json, figure, null);
+        WritePer(json, figure);
+        json.WriteString("format", figure.Format);
+        if (figure.Tone is { } tone)
+            json.WriteString("tone", tone == ShapedTone.Sign ? "sign" : "negative");
+        if (figure.Compare.Count > 0)
+        {
+            json.WriteStartArray("compare");
+            foreach (var one in figure.Compare)
+            {
+                json.WriteStartObject();
+                json.WriteString("label", one.Label);
+                WriteMeasure(json, one, figure);
+                WritePer(json, one);
+                if (one.Tone is { } toned)
+                    json.WriteString("tone", FigureSpec.Written(toned));
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
+        if (figure.Trend is { } trend)
+        {
+            json.WriteStartObject("trend");
+            json.WriteString("by", trend.By);
+            if (trend.Every is { } every)
+                json.WriteString("every", FigureSpec.Written(every));
+            WriteWhere(json, trend, figure);
+            json.WriteEndObject();
+        }
+        json.WriteEndObject();
+    }
+
+    private static void WritePer(Utf8JsonWriter json, FigurePart part)
+    {
+        if (part.Per is not { } per)
+            return;
+        json.WriteStartObject("per");
+        WriteMeasure(json, per, part);
+        json.WriteEndObject();
+    }
+
+    private static void WriteMeasure(Utf8JsonWriter json, FigureMeasure measure, FigureMeasure? beside)
+    {
+        json.WriteString("data", measure.Data);
+        json.WriteString("column", measure.Column);
+        json.WriteString("aggregation", FigureSpec.Written(measure.Aggregation));
+        WriteWhere(json, measure, beside);
+    }
+
+    // The conditions of a measure beside another over the same input: one it took from the other is the other's own object
+    // and is left out, so that it is taken again, and one it does not have is lifted, as null.
+    private static void WriteWhere(Utf8JsonWriter json, FigureMeasure measure, FigureMeasure? beside)
+    {
+        IReadOnlyList<FigureCondition> standing = beside is not null && beside.Data == measure.Data ? beside.Where : [];
+        var lifted = standing.Where(c => !measure.Where.Any(own => own.Column == c.Column)).ToList();
+        var own = measure.Where.Where(c => !standing.Any(s => ReferenceEquals(s, c))).ToList();
+        if (lifted.Count + own.Count == 0)
+            return;
+        json.WriteStartObject("where");
+        foreach (var condition in lifted)
+            json.WriteNull(condition.Column);
+        foreach (var condition in own)
+        {
+            json.WritePropertyName(condition.Column);
+            switch (condition)
+            {
+                case FigureList list:
+                    json.WriteStartArray();
+                    foreach (var value in list.Values)
+                        WriteValue(json, value, day: false);
+                    json.WriteEndArray();
+                    break;
+                case FigureRange range:
+                    json.WriteStartObject();
+                    if (range.From is { } from)
+                    {
+                        json.WritePropertyName("from");
+                        WriteValue(json, from.Value, from.Day);
+                    }
+                    if (range.To is { } to)
+                    {
+                        json.WritePropertyName("to");
+                        WriteValue(json, to.Value, to.Day);
+                    }
+                    json.WriteEndObject();
+                    break;
+                default:
+                    throw new InvalidOperationException($"Internal: a condition of the type {condition.GetType().Name}.");
+            }
+        }
+        json.WriteEndObject();
+    }
+
+    // A value as data written in JSON writes one of its kind (ADR-0341): a decimal and an integer as text, which the
+    // browser reads exactly where a JSON number would pass through a double.
+    private static void WriteValue(Utf8JsonWriter json, object? value, bool day)
+    {
+        switch (value)
+        {
+            case null:
+                json.WriteNullValue();
+                break;
+            case string text:
+                json.WriteStringValue(text);
+                break;
+            case bool flag:
+                json.WriteBooleanValue(flag);
+                break;
+            case decimal number:
+                json.WriteStringValue(number.ToString(CultureInfo.InvariantCulture));
+                break;
+            case long number:
+                json.WriteStringValue(number.ToString(CultureInfo.InvariantCulture));
+                break;
+            case double number when double.IsFinite(number):
+                json.WriteNumberValue(number);
+                break;
+            case double number:
+                json.WriteStringValue(double.IsNaN(number) ? "NaN" : number > 0 ? "Infinity" : "-Infinity");
+                break;
+            case DateTime date:
+                json.WriteStringValue(date.ToString(day ? "yyyy-MM-dd" : "yyyy-MM-ddTHH:mm:ss.fffffff", CultureInfo.InvariantCulture));
+                break;
+            default:
+                throw new InvalidOperationException($"Internal: {value.GetType().Name} is no value a Snapshot holds.");
+        }
     }
 
     // A grid as a Board writes it: each column's header and format beside the width and pinning its View State holds,

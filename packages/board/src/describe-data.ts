@@ -8,6 +8,7 @@ import {
 } from '@ex-grid/data';
 import { members } from './json-members';
 import { unreachable } from './must';
+import { labelLength } from './words';
 
 /** A tool a host hands its model: its name, what it does, and the JSON Schema of its input. */
 export interface DescribeDataTool {
@@ -42,8 +43,6 @@ export const describeDataTool: DescribeDataTool = Object.freeze({
 }`,
 });
 
-/** The longest a text value is told in full; a longer one is cut there and ends in "...". */
-const told = 40;
 
 /** How many of a text column's most frequent values are told. */
 const frequent = 3;
@@ -123,7 +122,7 @@ function profile(column: SnapshotColumn, rows: number): string[] {
             const top = [...counts].map(([value, count], order) => ({ value, count, order }))
                 .toSorted((a, b) => (b.count === a.count ? a.order - b.order : b.count - a.count))
                 .slice(0, frequent)
-                .map(({ value, count }) => `[${jsonStringText(value.length > told ? `${value.slice(0, told)}...` : value)},${String(count)}]`);
+                .map(({ value, count }) => `[${jsonStringText(value.length > labelLength ? `${value.slice(0, labelLength)}...` : value)},${String(count)}]`);
             return [`"distinct":${String(counts.size)}`, `"top":[${top.join(',')}]`];
         }
         default:
@@ -141,7 +140,7 @@ function held<V>(column: { valueAt(row: number): V | null }, rows: number): V[] 
 }
 
 /** A date as a Board's data writes it, its time left out at midnight: `2026-10-14`, or `2026-10-14T09:30:00`. */
-function dayText(ticks: bigint): string {
+export function dayText(ticks: bigint): string {
     const text = ticksText(ticks);
     return text.endsWith('T00:00:00') ? text.slice(0, -'T00:00:00'.length) : text;
 }

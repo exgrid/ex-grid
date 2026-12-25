@@ -73,11 +73,7 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
     if (s.kind === 'change') {
         return walk(s, axis, scene);
     }
-    const f = s.sampler;
-    const points: readonly ChartPoint[] = f === undefined
-        ? s.points.filter(p => p.x >= scene.xFrom && p.x <= scene.xTo)
-        : scene.positions.filter(([position]) => position >= f.from && position <= f.to).map(([position]) => ({ x: position, y: f.valueAt(position) }));
-    const seen = valued(points);
+    const seen = seenAlong(s, scene);
     if (seen.length === 0) {
         return `${s.name}: no value in range.`;
     }
@@ -143,6 +139,55 @@ function totals(members: readonly ChartSeries[], visible: ReadonlySet<string>, a
         const shown = stack.members.length < whole.members.length ? ` of ${String(stack.members.length)} of ${String(whole.members.length)} series` : '';
         return parts.length === 0 ? [] : [`${stack.name} total${shown}: ${parts.join(', ')}.`];
     });
+}
+
+/**
+ * The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
+ * a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
+ * least and the greatest, each with its position and written as the series writes it; of an Observation, a Change and a
+ * volume panel, what {@link chartSummary} says of it, and after a panel's series what its Stacks add up to, in its words. The counterpart of C#'s `ChartSummary.Figures`.
+ */
+export function chartFigures(definition: ChartDefinition, scene: ChartScene): readonly string[] {
+    const { axis } = definition;
+    const byId = new Map(definition.series.map(s => [s.id, s] as const));
+    return Object.freeze(scene.panels.flatMap(panel => {
+        const said = panel.series.map(piece => {
+            const s = defined(byId.get(piece.id), `the series '${piece.id}'`);
+            if (panel.volumeOf !== null) {
+                return volume(s, axis, scene);
+            }
+            return s.kind === 'observation' || s.kind === 'change' ? series(s, axis, scene) : figures(s, axis, scene);
+        });
+        return panel.volumeOf !== null ? said
+            : [...said, ...totals(definition.series.filter(s => s.panel === panel.name), new Set(panel.series.map(p => p.id)), axis, scene)];
+    }));
+}
+
+function figures(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
+    const seen = seenAlong(s, scene);
+    const [first] = seen;
+    const last = seen.at(-1);
+    if (first === undefined || last === undefined) {
+        return `${s.name}: no value in range.`;
+    }
+    const said = (p: Valued) => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}`;
+    if (seen.length === 1) {
+        return `${s.name}: 1 value, ${said(first)}.`;
+    }
+    const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
+    const max = firstBy(seen, p => toNumber(p.y), (a, b) => a > b);
+    // A sampled series is read at the plot's own positions, whose number says nothing of the data.
+    const many = s.sampler === undefined ? `${String(seen.length)} values, ` : '';
+    return `${s.name}: ${many}first ${said(first)}, last ${said(last)}, least ${said(min)}, greatest ${said(max)}.`;
+}
+
+// The values a series read along the axis shows in the scene's range.
+function seenAlong(s: ChartSeries, scene: ChartScene): Valued[] {
+    const f = s.sampler;
+    const points: readonly ChartPoint[] = f === undefined
+        ? s.points.filter(p => p.x >= scene.xFrom && p.x <= scene.xTo)
+        : scene.positions.filter(([position]) => position >= f.from && position <= f.to).map(([position]) => ({ x: position, y: f.valueAt(position) }));
+    return valued(points);
 }
 
 // A volume panel says the volume, never its series' prices again (ADR-0300).

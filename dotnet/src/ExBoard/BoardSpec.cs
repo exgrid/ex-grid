@@ -23,7 +23,7 @@ public sealed record BoardReading(string Title, IReadOnlyList<BoardInput> Inputs
     public BoardView? View(string id) => Views.FirstOrDefault(v => v.Id == id);
 }
 
-/// <summary>A view of a Board: a grid, a pivot or a chart over its inputs.</summary>
+/// <summary>A view of a Board: a grid, a pivot, a chart or a figure over its inputs.</summary>
 public abstract record BoardView
 {
     private protected BoardView(string id, string title)
@@ -94,11 +94,29 @@ public sealed record BoardChartView : BoardView
     public override IReadOnlyList<string> Data { get; }
 }
 
+/// <summary>A Figure View (ADR-0760): one Aggregation of one column, large, with what it is compared with.</summary>
+public sealed record BoardFigureView : BoardView
+{
+    internal BoardFigureView(string id, string title, FigureSpecReading figure)
+        : base(id, title)
+    {
+        Figure = figure;
+        Data = FigureSpec.InputsOf(figure);
+    }
+
+    /// <summary>The figure's spec.</summary>
+    public FigureSpecReading Figure { get; }
+
+    /// <inheritdoc />
+    public override IReadOnlyList<string> Data { get; }
+}
+
 /// <summary>A row of a Board's layout: its views, left to right, each with its share of the row's
 /// width, and the height their data is drawn at.</summary>
 /// <param name="Cells">The views in the row.</param>
 /// <param name="Height">The height, in CSS pixels, of each view's data: a grid's or a pivot's viewport,
-/// a chart's stage. A view's title and a chart's toolbar stand above it.</param>
+/// a chart's stage. A view's title and a chart's toolbar stand above it, and a Figure View is as tall as its text
+/// (ADR-0760).</param>
 public sealed record BoardRow(IReadOnlyList<BoardCell> Cells, double Height);
 
 /// <summary>A view's place in a row.</summary>
@@ -114,19 +132,20 @@ public sealed record BoardCell(string View, int Width);
 ///  "inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}, …]}},
 ///  "views": [{"id": "blotter", "title": "Trades", "grid": {…}},
 ///            {"id": "byDesk", "pivot": {"data": "trades", "layout": {…}}},
-///            {"id": "curve", "chart": {…}}],
-///  "layout": [{"views": ["blotter", "byDesk"], "widths": [2, 1], "height": 360}, {"views": ["curve"]}],
+///            {"id": "curve", "chart": {…}}, {"id": "total", "figure": {…}}],
+///  "layout": [{"views": ["total"]}, {"views": ["blotter", "byDesk"], "widths": [2, 1], "height": 360}, {"views": ["curve"]}],
 ///  "links": [{"from": "blotter", "to": ["byDesk", "curve"], "on": ["desk"]}],
 ///  "outputs": {"chosen": {"from": "blotter", "on": ["tradeId"], "confirm": "Book these trades"}}}
 /// </code>
 /// A grid is <see cref="GridViewSpec"/>'s spec, a pivot names its input and holds a
-/// <see cref="PivotLayoutJson"/> layout, and a chart is a Chart Spec whose series name inputs in their
-/// <c>data</c>. The layout is rows of views, never free placement, and every view stands in it once.
+/// <see cref="PivotLayoutJson"/> layout, a chart is a Chart Spec whose series name inputs in their
+/// <c>data</c>, and a figure is one Aggregation of a column shown large (<see cref="FigureSpecReading"/>, ADR-0760).
+/// The layout is rows of views, never free placement, and every view stands in it once.
 /// <para>What reading refuses, with a <see cref="BoardRefusedException"/> naming the path and the reason
 /// in one sentence: text that is not JSON, or a member written twice; a version missing, or other than
 /// <see cref="Version"/>; a member the Board does not have; an input's declaration
-/// (<see cref="BoardInput.Read"/>); a view with no id, an id twice, or other than one of grid, pivot and
-/// chart; a view naming an input the Board does not declare, or a column or field the input does not
+/// (<see cref="BoardInput.Read"/>); a view with no id, an id twice, or other than one of grid, pivot,
+/// chart and figure; a view naming an input the Board does not declare, or a column or field the input does not
 /// declare; a pivot layout its reader refuses; a Chart Spec its reader refuses when read against the
 /// declarations, a column they do not declare included; and a layout that places a view twice, leaves one out,
 /// names one that is not there, or gives widths or heights that are no widths or heights; and a link
@@ -147,8 +166,8 @@ public static partial class BoardSpec
     private static readonly string[] RootKeys = ["version", "title", "inputs", "views", "layout", "links", "outputs"];
     private static readonly string[] OutputKeys = ["from", "on", "confirm"];
     private static readonly string[] LinkKeys = ["from", "to", "on"];
-    private static readonly string[] ViewKeys = ["id", "title", "grid", "pivot", "chart"];
-    private static readonly string[] Kinds = ["grid", "pivot", "chart"];
+    private static readonly string[] ViewKeys = ["id", "title", "grid", "pivot", "chart", "figure"];
+    private static readonly string[] Kinds = ["grid", "pivot", "chart", "figure"];
     private static readonly string[] PivotKeys = ["data", "layout"];
     private static readonly string[] RowKeys = ["views", "widths", "height"];
 
@@ -457,7 +476,9 @@ public static partial class BoardSpec
     {
         BoardGridView => "grid",
         BoardPivotView => "pivot",
-        _ => "chart",
+        BoardChartView => "chart",
+        BoardFigureView => "figure",
+        _ => throw new InvalidOperationException($"Internal: a view of the type {view.GetType().Name}."),
     };
 
     private static BoardView ReadView(JsonElement view, string path, Func<string, DataShape?> shape)
@@ -470,13 +491,14 @@ public static partial class BoardSpec
         var title = OptionalText(view, "title", $"{path}.title", $"View '{id}''s title");
         var kinds = Kinds.Where(k => view.TryGetProperty(k, out _)).ToArray();
         if (kinds.Length != 1)
-            throw new BoardRefusedException(path, $"View '{id}' is one of grid, pivot and chart{(kinds.Length == 0 ? "" : $", not {string.Join(" and ", kinds)}")}.");
+            throw new BoardRefusedException(path, $"View '{id}' is one of grid, pivot, chart and figure{(kinds.Length == 0 ? "" : $", not {string.Join(" and ", kinds)}")}.");
         var at = $"{path}.{kinds[0]}";
         var spec = view.GetProperty(kinds[0]);
         return kinds[0] switch
         {
             "grid" => new BoardGridView(id, title, GridViewSpec.Read(spec, shape, at)),
             "pivot" => ReadPivot(id, title, spec, at, shape),
+            "figure" => new BoardFigureView(id, title, FigureSpec.Read(spec, at, shape)),
             _ => ReadChart(id, title, spec, at, shape),
         };
     }
@@ -635,7 +657,7 @@ public static partial class BoardSpec
         return rows;
     }
 
-    private static void Members(JsonElement element, string[] keys, string path, string what)
+    internal static void Members(JsonElement element, string[] keys, string path, string what)
     {
         foreach (var member in element.EnumerateObject())
         {

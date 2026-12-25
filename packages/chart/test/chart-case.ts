@@ -19,7 +19,7 @@ import {
 } from '../src/interpolation';
 import { candlesOf } from '../src/price-ranges';
 import { readingAt, readingOfEdge, readingOfMark } from '../src/reading';
-import { chartSummary } from '../src/summary';
+import { chartFigures, chartSummary } from '../src/summary';
 import { buildScene, legendMembers, positionAt, yOf, type ChartScene, type LegendPlacement } from '../src/scene';
 import { drawSeries, marker, seriesDrawing, type DrawnPoint, type SeriesDrawing } from '../src/series-drawing';
 import { thin, thinnedThrough } from '../src/thinning';
@@ -56,7 +56,7 @@ export interface ChartFile {
 
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
-    'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'csv', 'surfaceSummary', 'curve',
+    'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
     'interpolate', 'sourceThin',
 ] as const;
 
@@ -325,6 +325,11 @@ export class ChartCase {
                 const title = optional(a, 'title', t => string(t, 'title'));
                 const description = optional(a, 'description', t => string(t, 'description'));
                 return chartSummary(d, laidOut(d, a), title, description);
+            }
+            case 'figures': {
+                const a = allow(args, 'figures', sceneKeys);
+                const d = this.#definition(op['definition']);
+                return chartFigures(d, laidOut(d, a));
             }
             case 'csv': {
                 const a = allow(args, 'csv', ['form', 'metrics', 'view', 'sanitizeFormulas']);

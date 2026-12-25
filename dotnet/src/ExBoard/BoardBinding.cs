@@ -404,7 +404,70 @@ public sealed class BoundBoard
                     chart.Refusal = $"{refused.Path}: {refused.Message}";
                 }
                 break;
+            case BoundFigureView { Served: true } figure:
+                // Asked again, handed the conditions; shown as asked until the answer comes (ADR-0760).
+                _ = AskFigureAsync(figure, default);
+                break;
+            case BoundFigureView figure:
+                ReadFigure(figure);
+                break;
         }
+    }
+
+    private IReadOnlyList<LinkCondition> NarrowingOf(string id) => [.. _conditions.Where(c => c.Key.To.Contains(id)).Select(c => c.Value)];
+
+    // Computes a figure over the Snapshots its inputs are bound to, under the narrowing it has now.
+    private void ReadFigure(BoundFigureView view)
+    {
+        var narrowing = NarrowingOf(view.View.Id);
+        var figure = view.Figure;
+        view.Show(new FigureAnswers(Figure.Over(name => Data[name], figure, narrowing),
+            [.. figure.Compare.Select(one => Figure.Over(name => Data[name], one, narrowing))],
+            figure.Trend is { } trend ? Figure.TrendOver(name => Data[name], trend, narrowing) : null));
+    }
+
+    // Asks a figure over a server input again, under the narrowing it has now, and shows the newest answer alone (spine
+    // rule 6). Until it comes the figure is shown as asked, never as the number of other rows; a source that fails says so
+    // in its place.
+    private async Task AskFigureAsync(BoundFigureView view, CancellationToken cancellationToken)
+    {
+        var asked = view.Ask();
+        var narrowing = NarrowingOf(view.View.Id);
+        var figure = view.Figure;
+        async Task<FigureAnswer> Measured(FigureMeasure measure) => Sources.TryGetValue(measure.Data, out var source)
+            ? await Figure.ThroughAsync(source.Pivot!([.. narrowing, .. Figure.ListsOf(measure)]), measure, cancellationToken)
+            : Figure.Over(Data[measure.Data], measure, narrowing);
+        async Task<FigureAnswer> Over(FigurePart part)
+        {
+            if (part.Per is not { } per)
+                return await Measured(part);
+            // Asked together, the one above and the one below.
+            var answered = await Task.WhenAll(Measured(part), Measured(per));
+            return Figure.Divided(answered[0], answered[1]);
+        }
+        FigureAnswers? answers = null;
+        string? failure = null;
+        try
+        {
+            // Resumed where the ask was made (no ConfigureAwait(false)): the figure shown is the renderer's.
+            var all = await Task.WhenAll(figure.Compare.Prepend<FigurePart>(figure).Select(Over));
+            answers = new FigureAnswers(all[0], all[1..], null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            failure = $"The source did not answer the figure: {e.Message}";
+        }
+        if (!view.Answers(asked))
+            return;
+        if (answers is not null)
+            view.Show(answers);
+        else
+            view.Fail(failure!);
+        view.RaiseAnswered();
     }
 
     // A grid's rows changed, so its selection is dropped (ADR-0011): what the selection held is let go
@@ -465,7 +528,7 @@ public sealed class BoundBoard
     /// every input binds and every view can be made. Over a source, a grid's rows are fetched a page at a
     /// time, each fetch handed the narrowing the Board's links put on it; a pivot's Pivot Source is made
     /// by the source, given that narrowing, and its report built over it; a chart is read through the source's <see cref="BoardSource.Thin"/>
-    /// (ADR-0344); and a link from a pivot asks its <see cref="BoardSource.Under"/> (ADR-0345). A chart or
+    /// (ADR-0344); a figure is asked of the source's Pivot Source, and waited for (ADR-0760); and a link from a pivot asks its <see cref="BoardSource.Under"/> (ADR-0345). A chart or
     /// such a link over a source that answers no such question is refused by path.
     /// </summary>
     /// <param name="board">The Board.</param>
@@ -500,6 +563,9 @@ public sealed class BoundBoard
             held[input.Name] = source;
         }
         var made = Make(board, BindData(board, data, held), held, culture, diff);
+        // A figure over a server input is asked with the charts, and waited for, so that the Board is drawn, and said to an
+        // AI, with its number; a source that fails one says so in its place, as a pivot's does (ADR-0760, section 10).
+        var figures = Task.WhenAll(made.Views.OfType<BoundFigureView>().Where(f => f.Served).Select(f => made.AskFigureAsync(f, cancellationToken)));
         // A chart over a server input is read from its sources' first answers before the Board is
         // drawn, and a spec they cannot draw is refused by path, as one over a Snapshot is.
         for (var i = 0; i < board.Views.Count; i++)
@@ -518,6 +584,7 @@ public sealed class BoundBoard
                 }
             }
         }
+        await figures.ConfigureAwait(false);
         return made;
     }
 
@@ -628,6 +695,7 @@ public sealed class BoundBoard
                 // Read through Chart Sources, the server's thinning where the data lives, once bound (ADR-0344).
                 BoardChartView chart when chart.Data.Any(held.ContainsKey) => new BoundChartView(chart, null!) { Thinned = true },
                 BoardChartView chart => new BoundChartView(chart, ReadChart(chart, bound, inputs, $"{path}.chart", null)),
+                BoardFigureView figure => FigureOf(figure, $"{path}.figure", held, culture),
                 var other => throw new InvalidOperationException($"Unknown view {other.GetType().Name}."),
             });
         }
@@ -658,7 +726,42 @@ public sealed class BoundBoard
         var made = new BoundBoard(board, bound, held, views, droppedSince is null ? fitted.Dropped : [.. droppedSince, .. fitted.Dropped]);
         foreach (var chart in views.OfType<BoundChartView>().Where(c => c.Thinned))
             chart.Ask = () => made.AskAsync(chart, default);
+        foreach (var figure in views.OfType<BoundFigureView>().Where(f => !f.Served))
+            made.ReadFigure(figure);
         return made;
+    }
+
+    // A figure, each of its parts over an input its source can answer (ADR-0760, section 10).
+    private static BoundFigureView FigureOf(BoardFigureView view, string path, Dictionary<string, BoardSource> held, CultureInfo? culture)
+    {
+        var figure = view.Figure;
+        var parts = new List<(FigureMeasure Measure, string Path)>();
+        void Add(FigurePart part, string at)
+        {
+            parts.Add((part, at));
+            if (part.Per is { } per)
+                parts.Add((per, $"{at}.per"));
+        }
+        Add(figure, path);
+        for (var c = 0; c < figure.Compare.Count; c++)
+            Add(figure.Compare[c], figure.Compare.Count == 1 ? $"{path}.compare" : $"{path}.compare[{c}]");
+        var served = false;
+        foreach (var (part, at) in parts)
+        {
+            if (!held.TryGetValue(part.Data, out var source))
+                continue;
+            served = true;
+            if (source.Pivot is null)
+                throw new BoardRefusedException(at, $"Input '{part.Data}' is held on a server, and its source makes no Pivot Source (BoardSource.Pivot), which a figure is asked of.");
+            if (part.Where.OfType<FigureRange>().FirstOrDefault() is { } range)
+            {
+                throw new BoardRefusedException($"{at}.where.{range.Column}", $"Input '{part.Data}' is held on a server, whose source is handed the values a figure keeps, "
+                    + $"and no range: keep '{range.Column}' by a list of values, or a column that names the range.");
+            }
+        }
+        if (figure.Trend is { } trend && new[] { trend.Data, trend.Per?.Data }.FirstOrDefault(name => name is not null && held.ContainsKey(name)) is { } remote)
+            throw new BoardRefusedException($"{path}.trend", $"Input '{remote}' is held on a server, which holds the rows a trend is computed over: draw its history as a chart.");
+        return new BoundFigureView(view, served, culture ?? CultureInfo.InvariantCulture);
     }
 
     // Each fetch hands the source the grid's query and the narrowing the view holds when it is asked.
@@ -986,6 +1089,77 @@ public sealed class BoundChartView : BoundView
     /// <summary>Why the chart is not drawn, naming the path, when its spec cannot draw the rows its links
     /// let through; null while it is drawn. <see cref="Reading"/> is then of other rows, and not shown.</summary>
     public string? Refusal { get; internal set; }
+}
+
+/// <summary>
+/// A Figure View (ADR-0760): its figure over the rows its <c>where</c> keeps of those its links let through, and what it is
+/// compared with; computed over Snapshots, or asked of the source its input is held at on a server.
+/// </summary>
+public sealed class BoundFigureView : BoundView
+{
+    private readonly CultureInfo _culture;
+    private FigureAnswers? _answers;
+    private int _asked;
+
+    internal BoundFigureView(BoardFigureView view, bool served, CultureInfo culture)
+        : base(view)
+    {
+        Figure = view.Figure;
+        Served = served;
+        _culture = culture;
+    }
+
+    /// <summary>The figure's spec, as the Board writes it.</summary>
+    public FigureSpecReading Figure { get; }
+
+    /// <summary>Whether its input, or that of one of its parts, is held on a server, whose source is asked again as it is
+    /// narrowed.</summary>
+    public bool Served { get; }
+
+    /// <summary>The figure as shown, a new object each time it is computed; null while its source has not answered yet, or
+    /// did not answer.</summary>
+    public FigureShown? Shown { get; private set; }
+
+    /// <summary>Why its source did not answer, or null.</summary>
+    public string? Failure { get; private set; }
+
+    /// <summary>Raised when an answer to the figure's source has been taken, or has said why there is none.</summary>
+    public event Action? Answered;
+
+    /// <summary>The figure as shown, its numbers written in the invariant culture, as an AI is told it.</summary>
+    internal FigureShown? Said => _answers is null ? null : ExBoard.Figure.Shown(Figure, _answers, CultureInfo.InvariantCulture);
+
+    internal void Show(FigureAnswers answers)
+    {
+        _answers = answers;
+        Shown = ExBoard.Figure.Shown(Figure, answers, _culture);
+        Failure = null;
+    }
+
+    internal void Fail(string failure)
+    {
+        LetGo();
+        Failure = failure;
+    }
+
+    // An ask begun, which lets go of the figure of other rows: its number.
+    internal int Ask()
+    {
+        LetGo();
+        return ++_asked;
+    }
+
+    // Whether ask `asked` is the newest, whose answer is shown.
+    internal bool Answers(int asked) => asked == _asked;
+
+    internal void RaiseAnswered() => Answered?.Invoke();
+
+    private void LetGo()
+    {
+        _answers = null;
+        Shown = null;
+        Failure = null;
+    }
 }
 
 /// <summary>A chart's table showing only the columns its input declares, and, while a link narrows

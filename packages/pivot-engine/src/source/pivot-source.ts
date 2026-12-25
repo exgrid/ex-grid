@@ -717,6 +717,49 @@ function detailOfValue(raw: unknown): PivotDetailValue {
     }
 }
 
+// A question answered in one go on the calling thread; past the cap, one with levels is answered with the cells it
+// shows (ADR-0370 section 3).
+function answerNow(snapshot: Snapshot, bindings: ReadonlyMap<string, FieldBinding>, query: PivotQuery, sourceVersion: string): PivotAnswer {
+    const pass = new AggregationPass(snapshot, bindings, query);
+    pass.step(pass.rowCount);
+    const answer = pass.answer(sourceVersion);
+    if (pass.refusal?.kind === 'tooManyLeaves' && query.levels !== undefined) {
+        return runWhole(levelAnswerSteps(snapshot, bindings, query, sourceVersion));
+    }
+    return answer;
+}
+
+/** @internal What a whole report is computed from on the calling thread: its fields, its Leaf Aggregates, and every
+ * Item of a field over all its data. */
+export interface PresentSource {
+    /** The fields. */
+    readonly fields: readonly PivotField[];
+    /** The Leaf Aggregates of a question, or a refusal. */
+    aggregateNow(query: PivotQuery): PivotAnswer;
+    /** Every Item of a field, in the order they were met. */
+    itemsNow(field: string): readonly ItemKey[];
+}
+
+/** @internal Records in memory as a {@link PresentSource}. */
+export function presentRecords<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[]): PresentSource {
+    const source = new RecordPivotSource(records, fields);
+    return { fields, aggregateNow: query => source.aggregateNow(query), itemsNow: field => allItemsOf(source, field) };
+}
+
+/** @internal A Snapshot as a {@link PresentSource}, one field per column. */
+export function presentSnapshot(snapshot: Snapshot): PresentSource {
+    const { fields, bindings } = bindSnapshot(snapshot, undefined);
+    const version = newIdentity();
+    return {
+        fields,
+        aggregateNow: query => {
+            const refusal = queryRefusal(fields, PivotSourceFeatures.all, query);
+            return refusal === undefined ? answerNow(snapshot, bindings, query, version) : PivotAnswer.refused(refusal);
+        },
+        itemsNow: field => itemsOfField(snapshot, defined(bindings.get(field), `the field '${field}' is bound`)),
+    };
+}
+
 let allItemsOfRecords: <TRecord>(source: RecordPivotSource<TRecord>, field: string) => readonly ItemKey[];
 
 /** Every Item of a field over all of a record source's records, in the order they were met. */
@@ -762,14 +805,7 @@ export class RecordPivotSource<TRecord> implements PivotSource {
         const refusal = queryRefusal(this.fields, this.features, query);
         if (refusal !== undefined) return PivotAnswer.refused(refusal);
         const { snapshot, bindings } = this.#read();
-        const pass = new AggregationPass(snapshot, bindings, query);
-        pass.step(pass.rowCount);
-        const answer = pass.answer(this.sourceVersion);
-        // Past the cap, a question with levels is answered with the cells it shows (ADR-0370 section 3).
-        if (pass.refusal?.kind === 'tooManyLeaves' && query.levels !== undefined) {
-            return runWhole(levelAnswerSteps(snapshot, bindings, query, this.sourceVersion));
-        }
-        return answer;
+        return answerNow(snapshot, bindings, query, this.sourceVersion);
     }
 
     // Every Item of a field over all the records, in the order they were met.

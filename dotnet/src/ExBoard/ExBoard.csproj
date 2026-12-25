@@ -4,7 +4,7 @@
     <!-- Single-target net10.0, like every shipped package (ADR-0022). -->
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <RootNamespace>ExBoard</RootNamespace>
-    <Description>ExBoard: a Board, JSON an AI composes once and a workflow runs without AI, laid out as rows of ExGrid, ExPivot and ExChart views over typed Board Inputs, each checked against its source's shape before anything is drawn.</Description>
+    <Description>ExBoard: a Board, JSON an AI composes once and a workflow runs without AI, laid out as rows of ExGrid, ExPivot and ExChart views and of single figures over typed Board Inputs, each checked against its source's shape before anything is drawn.</Description>
     <PackageTags>$(PackageTags);board;ai;workflow</PackageTags>
   </PropertyGroup>
 

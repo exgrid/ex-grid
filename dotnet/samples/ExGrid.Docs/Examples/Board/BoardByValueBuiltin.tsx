@@ -19,7 +19,7 @@ export default function BoardByValueBuiltin(): ReactElement {
         <>
             <textarea rows={12} style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }} value={call}
                       onChange={event => { setCall(event.target.value); }} onBlur={() => { setAnswered(answer(call)); }} />
-            <p role="status" style={{ fontSize: 13 }}>{answered.text}</p>
+            <p role="status" style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{answered.text}</p>
             <div style={tones}>
                 {answered.accepted && data !== undefined
                     ? <ExBoard board={answered.board} data={data} width={900} temporal={Temporal} />

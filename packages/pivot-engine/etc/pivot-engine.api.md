@@ -31,6 +31,9 @@ export function chooseLayout(layout: PivotLayout, choice: PivotLayoutChoice): Pi
 export function computePivot<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[], layout: PivotLayout, options?: PivotOptions): PivotReport;
 
 // @public
+export function computeSnapshotPivot(snapshot: Snapshot, layout: PivotLayout, options?: PivotOptions): PivotReport;
+
+// @public
 export function createPivotFieldPlacement(input: string | PivotFieldPlacementInput): PivotFieldPlacement;
 
 // @public

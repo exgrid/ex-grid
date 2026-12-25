@@ -15,11 +15,15 @@ import { SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type Pivot
 import { BoardChartChange, BoardDiff, BoardGridChange, BoardPivotChange, kindsOf, placed } from './board-diff';
 import { BoardOutput } from './board-output';
 import { valuesUnder, type BoardSource, type PivotCellItems } from './board-source';
-import { declaredInput, type BoardChartView, type BoardGridView, type BoardLink, type BoardPivotView, type BoardReading } from './board-spec';
+import {
+    declaredInput, type BoardChartView, type BoardFigureView, type BoardGridView, type BoardLink, type BoardPivotView, type BoardReading,
+} from './board-spec';
+import { divided, figureOver, figureShown, listsOf, measureThrough, trendOver, type FigureAnswer, type FigureAnswers, type FigureShown } from './figure';
+import type { FigureMeasure, FigurePart } from './figure-spec';
 import { LinkCondition, narrowedPositions, narrowedSnapshot, valueAt, type BoardValue } from './link-condition';
 import { checkShapedPage, checkSortsShown, engineFilterAt, fetchedColumns, resized, shapedColumns, shapedRows, type ShapedRow } from './shaped-grid';
 import { declaredChartData } from './snapshot-values';
-import { elementAt, messageOf } from './must';
+import { defined, elementAt, messageOf } from './must';
 import { taggedFilter } from './tagged-filter';
 
 /** What a grid's selection is read by: its rectangles, in the rows the grid shows; a {@link @ex-grid/core#GridSelection} is one. */
@@ -45,7 +49,7 @@ export interface BindBoardThroughOptions extends BindBoardOptions {
 }
 
 /** A view of a bound Board. */
-export type BoundView = BoundGridView | BoundPivotView | BoundChartView;
+export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundFigureView;
 
 /**
  * How many pixels a chart over a server input asks its source for (ADR-0344): the device pixels of a plot 1,024 CSS
@@ -102,6 +106,9 @@ export async function bindBoardThrough(board: BoardReading, data: Readonly<Recor
     // A binding dropped while its sources answered asks them nothing more: no grid fetches, no chart thins.
     options.signal?.throwIfAborted();
     const made = make(board, bindData(board, data, held), held, options);
+    // A figure over a server input is asked with the charts, and waited for, so that it is drawn, and said to an AI,
+    // with its number; a source that fails one says so in its place, as a pivot's does (ADR-0760, section 10).
+    const figures = Promise.all(made.figures.map(figure => made.board.askFigure(figure.view.id, options.signal)));
     try {
         // A chart over a server input is read from its sources' first answers before the Board is handed back, and a
         // spec they cannot draw is refused by path, as one over a Snapshot is. The charts are asked together.
@@ -115,6 +122,8 @@ export async function bindBoardThrough(board: BoardReading, data: Readonly<Recor
             }
         }));
         firstFailure(readings).forEach((reading, i) => { elementAt(made.thinned, i).chart.read(reading); });
+        await figures;
+        options.signal?.throwIfAborted();
     } catch (error) {
         // A Board that is not handed back lets go of the sources its grids already asked, and the failure goes on.
         made.board.dispose();
@@ -142,10 +151,12 @@ function bindData(board: BoardReading, data: Readonly<Record<string, Snapshot>>,
     return bound;
 }
 
-// The views made, the Diff laid over them, and each chart to be read through its sources, by its place in the Board.
+// The views made, the Diff laid over them, each chart to be read through its sources, by its place in the Board, and each
+// figure to be asked of one.
 function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: ReadonlyMap<string, BoardSource>, options: BindBoardOptions): {
     readonly board: BoundBoard;
     readonly thinned: readonly { readonly chart: BoundChartView; readonly at: number }[];
+    readonly figures: readonly BoundFigureView[];
 } {
     const { locale = 'invariant', diff: handed = BoardDiff.empty, drawn } = options;
     const since = drawn === undefined || drawn === board ? undefined : handed.since(drawn, board);
@@ -179,6 +190,31 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
                 // Read through Chart Sources, the server's thinning where the data lives, once bound (ADR-0344).
                 if (view.data.some(name => held.has(name))) return new BoundChartView(view, undefined);
                 return new BoundChartView(view, readChart(view, bound, inputs, `views[${i}].chart`, undefined));
+            }
+            case 'figure': {
+                const { figure } = view;
+                const at = `views[${i}].figure`;
+                const compares = figure.compare.map((one, c) => [one, figure.compare.length === 1 ? `${at}.compare` : `${at}.compare[${c}]`] as const);
+                const parts: readonly (readonly [FigureMeasure, string])[] = [[figure, at] as const, ...compares]
+                    .flatMap(([part, path]) => [[part, path] as const, ...(part.per === undefined ? [] : [[part.per, `${path}.per`] as const])]);
+                for (const [part, path] of parts) {
+                    const source = held.get(part.data);
+                    if (source === undefined) continue;
+                    if (source.pivot === undefined) {
+                        throw new BoardRefusedError(path, `Input '${part.data}' is held on a server, and its source makes no pivot source (BoardSource.pivot), which a figure is asked of.`);
+                    }
+                    const range = part.where.find(condition => !('values' in condition));
+                    if (range !== undefined) {
+                        throw new BoardRefusedError(`${path}.where.${range.column}`, `Input '${part.data}' is held on a server, whose source is handed the values a figure keeps, `
+                            + `and no range: keep '${range.column}' by a list of values, or a column that names the range.`);
+                    }
+                }
+                const { trend } = figure;
+                const remote = trend === undefined ? undefined : [trend.data, ...(trend.per === undefined ? [] : [trend.per.data])].find(name => held.has(name));
+                if (remote !== undefined) {
+                    throw new BoardRefusedError(`${at}.trend`, `Input '${remote}' is held on a server, which holds the rows a trend is computed over: draw its history as a chart.`);
+                }
+                return new BoundFigureView(view, parts.some(([part]) => held.has(part.data)), locale);
             }
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
@@ -219,6 +255,8 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
                 if (change !== undefined) view.layOver(change);
                 break;
             }
+            // The user changes nothing in a figure (ADR-0760, section 9).
+            case 'figure': break;
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
     }
@@ -226,7 +264,9 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
     for (const view of views) if (view.kind === 'grid') view.begin(() => { made.tellFailed(); });
     const thinned = views.flatMap((view, at) => view.kind === 'chart' && view.thinned ? [{ chart: view, at }] : []);
     for (const { chart } of thinned) chart.asks(() => made.askChart(chart.view.id));
-    return { board: made, thinned };
+    const figures = views.filter(view => view.kind === 'figure');
+    for (const figure of figures) if (!figure.served) made.readFigure(figure);
+    return { board: made, thinned, figures: figures.filter(figure => figure.served) };
 }
 
 function heldData(bound: ReadonlyMap<string, Snapshot>, name: string): Snapshot {
@@ -282,6 +322,7 @@ export class BoundBoard {
                 case 'grid': { const change = view.change; if (change !== undefined) grids.set(id, change); break; }
                 case 'pivot': { const change = view.change; if (change !== undefined) pivots.set(id, change); break; }
                 case 'chart': { const change = view.change; if (change !== undefined) charts.set(id, change); break; }
+                case 'figure': break;
                 default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
             }
         }
@@ -295,8 +336,8 @@ export class BoundBoard {
         return found;
     }
 
-    /** Hears each step that narrowed a view or changed what can be confirmed, each answer a chart's source gave, and
-     * each question a fetched grid's source failed; answers the call that stops it. */
+    /** Hears each step that narrowed a view or changed what can be confirmed, each answer a chart's or a
+     * figure's source gave, and each question a fetched grid's source failed; answers the call that stops it. */
     subscribe(listener: () => void): () => void {
         this.#listeners.add(listener);
         return () => { this.#listeners.delete(listener); };
@@ -309,7 +350,7 @@ export class BoundBoard {
         this.#disposed.abort();
         for (const view of this.views) {
             if (view.kind === 'grid') view.fetched?.dispose();
-            else if (view.kind === 'chart') view.stopAsking();
+            else if (view.kind === 'chart' || view.kind === 'figure') view.stopAsking();
         }
     }
 
@@ -546,6 +587,51 @@ export class BoundBoard {
         });
     }
 
+    /** @internal Computes a figure over the Snapshots its inputs are bound to, under the narrowing it has now. */
+    readFigure(view: BoundFigureView): void {
+        const narrowing = this.#narrowingOf(view.view.id);
+        const { figure } = view.view;
+        const data = (name: string): Snapshot => heldData(this.data, name);
+        view.show({
+            figure: figureOver(data, figure, narrowing), compared: figure.compare.map(one => figureOver(data, one, narrowing)),
+            trend: figure.trend === undefined ? undefined : { points: trendOver(data, figure.trend, narrowing) },
+        });
+    }
+
+    /** @internal Asks a figure over a server input again, under the narrowing it has now, and shows the newest answer
+     * alone (spine rule 6). Until it comes the figure is shown as asked, never as the number of other rows; a source that
+     * fails says so in its place. */
+    async askFigure(id: string, given?: AbortSignal): Promise<void> {
+        const view = this.view(id);
+        if (view.kind !== 'figure' || !view.served) throw new RangeError(`View '${id}' is not a figure asked of a source.`);
+        const { asked, signal } = view.ask(given === undefined ? this.#disposed.signal : AbortSignal.any([this.#disposed.signal, given]));
+        const narrowing = this.#narrowingOf(id);
+        const { figure } = view.view;
+        const measured = async (measure: FigureMeasure): Promise<FigureAnswer> => {
+            const source = this.sources.get(measure.data);
+            if (source === undefined) return figureOver(name => heldData(this.data, name), { ...measure, per: undefined }, narrowing);
+            const pivot = source.pivot?.bind(source);
+            if (pivot === undefined) throw new Error(`Internal: figure '${id}' is over a source that makes no pivot source.`);
+            return measureThrough(pivot([...narrowing, ...listsOf(measure)]), measure, signal);
+        };
+        const over = async (part: FigurePart): Promise<FigureAnswer> => {
+            const [above, below] = await Promise.all([measured(part), part.per === undefined ? undefined : measured(part.per)]);
+            return below === undefined ? above : divided(above, below);
+        };
+        let failure: string | undefined;
+        let answers: FigureAnswers | undefined;
+        try {
+            const [first, ...compared] = await Promise.all([over(figure), ...figure.compare.map(over)]);
+            answers = { figure: first, compared, trend: undefined };
+        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a figure its source does not answer says why in its place (spine rule 1)
+            failure = `The source did not answer the figure: ${messageOf(error)}`;
+        }
+        if (!view.answers(asked) || this.#disposed.signal.aborted) return;
+        if (answers !== undefined) view.show(answers);
+        else view.fail(defined(failure, 'why the figure was not answered'));
+        this.#tell();
+    }
+
     /** @internal A fetched grid's source failed a question, said in its {@link BoundGridView.failure}. */
     tellFailed(): void {
         this.#tell();
@@ -633,6 +719,11 @@ export class BoundBoard {
                     if (!(error instanceof BoardRefusedError)) throw error;
                     view.refuse(`${error.path}: ${error.message}`);
                 }
+                break;
+            }
+            case 'figure': {
+                if (view.served) void this.askFigure(id);
+                else this.readFigure(view);
                 break;
             }
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
@@ -1142,5 +1233,77 @@ function readChart(view: BoardChartView, bound: ReadonlyMap<string, Snapshot>, i
     } catch (error) {
         if (!(error instanceof ChartSpecRefusedError)) throw error;
         throw new BoardRefusedError(error.path === '' ? path : `${path}.${error.path}`, error.message, { cause: error });
+    }
+}
+
+/** A Figure View (ADR-0760): its figure over the rows its `where` keeps of those its links let through, and what it is
+ * compared with; computed over Snapshots, or asked of the source its input is held at on a server. */
+export class BoundFigureView {
+    readonly #locale: string;
+    #answers: FigureAnswers | undefined;
+    #asked = 0;
+    #controller: AbortController | undefined;
+
+    /** What kind of view it is. */
+    readonly kind = 'figure';
+    /** The view as the Board writes it. */
+    readonly view: BoardFigureView;
+    /** Whether its input, or its comparison's, is held on a server, whose source is asked again as it is narrowed. */
+    readonly served: boolean;
+    /** The figure as shown, a new object each time it is computed; undefined while its source has not answered yet, or
+     * did not answer. */
+    shown: FigureShown | undefined;
+    /** Why its source did not answer, or undefined. */
+    failure: string | undefined;
+
+    /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}. */
+    constructor(view: BoardFigureView, served: boolean, locale: string) {
+        this.view = view;
+        this.served = served;
+        this.#locale = locale;
+    }
+
+    /** @internal The figure as shown, its numbers written in the invariant culture, as an AI is told it. */
+    get said(): FigureShown | undefined {
+        return this.#answers === undefined ? undefined : figureShown(this.view.figure, this.#answers, 'invariant');
+    }
+
+    /** @internal Takes the figure, and what stands under it. */
+    show(answers: FigureAnswers): void {
+        this.#answers = answers;
+        this.shown = figureShown(this.view.figure, answers, this.#locale);
+        this.failure = undefined;
+    }
+
+    /** @internal Says why there is no figure. */
+    fail(failure: string): void {
+        this.#let();
+        this.failure = failure;
+    }
+
+    /** @internal An ask begun, which lets go of the figure of other rows: its number, and the signal that aborts it. */
+    ask(stop: AbortSignal): { readonly asked: number; readonly signal: AbortSignal } {
+        this.#controller?.abort();
+        const controller = new AbortController();
+        this.#controller = controller;
+        this.#let();
+        return { asked: ++this.#asked, signal: AbortSignal.any([controller.signal, stop]) };
+    }
+
+    /** @internal Whether ask `asked` is the newest, whose answer is shown. */
+    answers(asked: number): boolean {
+        return asked === this.#asked;
+    }
+
+    /** @internal Drops the ask on its way: the Board is let go. */
+    stopAsking(): void {
+        this.#controller?.abort();
+        this.#asked++;
+    }
+
+    #let(): void {
+        this.#answers = undefined;
+        this.shown = undefined;
+        this.failure = undefined;
     }
 }

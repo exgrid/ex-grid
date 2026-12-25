@@ -37,7 +37,7 @@ export default function BoardRedrawBuiltin(): ReactElement {
             <textarea rows={10} style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }} value={call}
                       onChange={event => { setCall(event.target.value); }} />
             <button type="button" onClick={send}>Send the call again</button>
-            <p role="status" style={{ fontSize: 13 }}>{said}</p>
+            <p role="status" style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{said}</p>
             <div style={tones}>
                 <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} width={900} temporal={Temporal} />
             </div>

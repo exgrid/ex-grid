@@ -322,19 +322,19 @@
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot and chart.",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot, chart and figure.",
       "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"x\"}], \"layout\": [{\"views\": [\"x\"]}]}",
       "refused": {
         "path": "views[0]",
-        "message": "View 'x' is one of grid, pivot and chart."
+        "message": "View 'x' is one of grid, pivot, chart and figure."
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot and chart, not grid and chart.",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot, chart and figure, not grid and chart.",
       "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"x\", \"grid\": {}, \"chart\": {}}], \"layout\": [{\"views\": [\"x\"]}]}",
       "refused": {
         "path": "views[0]",
-        "message": "View 'x' is one of grid, pivot and chart, not grid and chart."
+        "message": "View 'x' is one of grid, pivot, chart and figure, not grid and chart."
       }
     },
     {

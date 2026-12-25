@@ -11,7 +11,7 @@ internal static class LlmsText
     public const string Summary =
         "ExGrid is a family of Excel-like components for React and Blazor, MIT-licensed: ExGrid (a grid with a spreadsheet's " +
         "selection, keyboard and clipboard, virtualised on both axes), ExSheet (a sheet with Formulas), ExPivot (Excel's " +
-        "PivotTable), ExChart (charts drawn as SVG) and ExBoard (grids, pivots and charts laid out from JSON). It is built for " +
+        "PivotTable), ExChart (charts drawn as SVG) and ExBoard (grids, pivots, charts and figures laid out from JSON). It is built for " +
         "reading money and risk numbers, and refuses rather than guesses.";
 
     /// <summary>What to know before following a link.</summary>

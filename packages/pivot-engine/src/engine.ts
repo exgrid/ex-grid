@@ -2,6 +2,7 @@
 // builds from them the row and column trees and every total, and lays them out into a Pivot Report. Pure,
 // with no UI. The C# engine's PivotEngine.
 
+import type { Snapshot } from '@ex-grid/data';
 import type { PivotAnswer } from './cube/answer';
 import { buildCube, buildCubeSteps, cubeHoldsFields, cubeHoldsWindows, cubeParts, ItemRef, type PivotCube } from './cube/cube';
 import { defaultMaxLeaves, placedFields, queryForLayout, type PivotQuery } from './cube/query';
@@ -14,7 +15,7 @@ import { effectiveLayout, failingItems, labelFilteredPlacements } from './report
 import { failingPaths, hasValueFilters, valueFilterQuestion, valueFilterSteps, withJudged } from './report/value-filter';
 import { ItemLabels, ItemOrder, resolveOptions, type PivotOptions } from './report/labels';
 import { buildReport, buildReportSteps, type PivotReport, type PivotReportRow } from './report/report';
-import { allItemsOf, RecordPivotSource, type PivotItemPage } from './source/pivot-source';
+import { presentRecords, presentSnapshot, RecordPivotSource, type PivotItemPage, type PresentSource } from './source/pivot-source';
 import { Slicer, checkedSlicing, type PivotSlicing } from './source/slicing';
 
 /** One Item as Filter… lists it (ADR-0061): its key as a layout writes it, what it is painted as, and
@@ -102,13 +103,16 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
  * {@link validateLayout} refuses, and a field list that declares a name twice.
  */
 export function aggregatePivot<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[], layout: PivotLayout): PivotCube {
-    const source = new RecordPivotSource(records, fields);
-    const meta = fieldMetas(fields);
+    return aggregatePresent(presentRecords(records, fields), layout);
+}
+
+function aggregatePresent(source: PresentSource, layout: PivotLayout): PivotCube {
+    const meta = fieldMetas(source.fields);
     validateLayout(layout, meta);
     const query = queryForLayout(layout, Number.MAX_SAFE_INTEGER);
     const answer = source.aggregateNow(query);
     if (answer.refusal !== undefined) throw new Error(answer.refusal.message);
-    return buildCube(query, answer, meta, field => allItemsOf(source, field));
+    return buildCube(query, answer, meta, field => source.itemsNow(field));
 }
 
 /**
@@ -179,26 +183,35 @@ export function checkCubeHolds(cube: PivotCube, layout: PivotLayout): void {
 /** Aggregates and lays out in one step: {@link aggregatePivot} then {@link pivotReport}. */
 export function computePivot<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[], layout: PivotLayout,
     options?: PivotOptions): PivotReport {
+    return computePresent(presentRecords(records, fields), layout, options);
+}
+
+/** The whole report of a layout over a Snapshot, one field per column, on the calling thread: what {@link computePivot}
+ * computes over records, for a caller that says a report's figures rather than paints them. */
+export function computeSnapshotPivot(snapshot: Snapshot, layout: PivotLayout, options?: PivotOptions): PivotReport {
+    return computePresent(presentSnapshot(snapshot), layout, options);
+}
+
+function computePresent(source: PresentSource, layout: PivotLayout, options: PivotOptions | undefined): PivotReport {
     const filtered = labelFilteredPlacements(layout);
-    if (filtered.length === 0 && !hasValueFilters(layout)) return pivotReport(aggregatePivot(records, fields, layout), layout, options);
-    validateLayout(layout, fieldMetas(fields));
+    if (filtered.length === 0 && !hasValueFilters(layout)) return pivotReport(aggregatePresent(source, layout), layout, options);
+    const meta = fieldMetas(source.fields);
+    validateLayout(layout, meta);
     // A layout with Label Filters is computed as its effective layout (ADR-0641): the Items that fail each filter,
     // judged over all the records under the report's locale, are its Hidden Items.
-    const source = new RecordPivotSource(records, fields);
-    const meta = fieldMetas(fields);
     const resolved = resolveOptions(options);
     const hidden = new Map(filtered.map(placement => {
         const ofField = meta.get(placement.field);
         if (ofField === undefined) throw new Error(`The layout filters '${placement.field}', which is not declared.`);
-        return [placement.field, failingItems(placement, allItemsOf(source, placement.field).map(toPublicKey), ofField, resolved)] as const;
+        return [placement.field, failingItems(placement, source.itemsNow(placement.field).map(toPublicKey), ofField, resolved)] as const;
     }));
     // Then each Value Filter, outermost first, from a cube of its own over what the filters before it left.
     let effective = effectiveLayout(layout, hidden);
     for (const step of valueFilterSteps(effective)) {
         const question = valueFilterQuestion(effective, step, defaultMaxLeaves);
-        effective = withJudged(effective, step, failingPaths(effective, step, aggregatePivot(records, fields, question.layout)));
+        effective = withJudged(effective, step, failingPaths(effective, step, aggregatePresent(source, question.layout)));
     }
-    return pivotReport(aggregatePivot(records, fields, effective), effective, options);
+    return pivotReport(aggregatePresent(source, effective), effective, options);
 }
 
 /**

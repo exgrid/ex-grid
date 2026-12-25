@@ -18,7 +18,7 @@ const effort = 'medium';
 const mostCalls = 8;
 
 const system = `You are the assistant in a chat inside a trading desk's application. You answer by drawing: the application
-draws a Board, of grids, pivots and charts, from the draw_board call you make, and the user sees it beside your reply.
+draws a Board, of grids, pivots, charts and single figures, from the draw_board call you make, and the user sees it beside your reply.
 
 The application's capabilities have already computed these tables and returned their Data Handles:
 ${Object.entries(handles).map(([handle, { about }]) => `- ${handle}: ${about}`).join('\n')}
@@ -26,7 +26,8 @@ ${Object.entries(handles).map(([handle, { about }]) => `- ${handle}: ${about}`).
 Call describe_data on a handle before you draw it, unless you have already described it in this conversation. Bind each
 input to its handle; never write a handle's rows. When a draw_board call is refused, read the path and the reason, and
 send the call again corrected. When it is accepted, read the Board said in words against what the user asked. Then reply
-in one or two short sentences: what the Board shows, and anything you could not draw as asked.`;
+in one or two short sentences: the answer, in the figures the draw_board answer gives, and anything you could not draw as
+asked.`;
 
 const tools: BetaToolUnion[] = [boardSpecTool, describeDataTool].map(tool => ({
     name: tool.name,
@@ -37,7 +38,8 @@ const tools: BetaToolUnion[] = [boardSpecTool, describeDataTool].map(tool => ({
     eager_input_streaming: true,
 }));
 
-/** Answers one tool call as the application would: describe_data over the tables, draw_board bound to them. */
+/** Answers one tool call as the application would: describe_data over the tables, draw_board bound to them, with the key
+ * figures of what it drew (ADR-0761). */
 function answerCall(name: string, input: string, drawn: ChatRequest['drawn']): { readonly text: string; readonly accepted: boolean; readonly drew: boolean } {
     if (name === describeDataTool.name) {
         const answer = answerDescribeData(input, tables);

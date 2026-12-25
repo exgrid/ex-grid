@@ -2,13 +2,13 @@
 @using ExGrid.Docs.Examples.Board
 
 <DocsPage Product="ExBoard" Title="Overview"
-          Lead="A Board is JSON an AI composes once and a workflow runs again and again without AI: grids, pivots and charts laid out in rows over typed Board Inputs, each input checked against its data's shape before anything is drawn.">
+          Lead="A Board is JSON an AI composes once and a workflow runs again and again without AI: grids, pivots, charts and single figures laid out in rows over typed Board Inputs, each input checked against its data's shape before anything is drawn.">
 
     <DocsSection Title="Composed once, run without AI">
         <p>
-            The data a workflow obtains is not known until it runs: which columns, which types, a grid, a pivot or a
-            chart. A Board says it in JSON. Its <code>inputs</code> name the data and declare each column's type, written
-            while whoever composed it knew what the data means; its <code>views</code> are grids, pivots and charts over
+            The data a workflow obtains is not known until it runs: which columns, which types, a grid, a pivot, a
+            chart or one number. A Board says it in JSON. Its <code>inputs</code> name the data and declare each column's type, written
+            while whoever composed it knew what the data means; its <code>views</code> are grids, pivots, charts and figures over
             those inputs; its <code>layout</code> is rows of views, each its share of the row, never free placement. The
             Board is saved, and each run binds every input to that run's data. ExBoard holds no workflow: it reads the
             Board, checks its inputs, and draws it.
@@ -18,7 +18,8 @@
             and the reason, as a Chart Spec does: a version other than 1, a member a Board does not have, a view naming
             a column its input does not declare, a decimal column with no format, a layout that leaves a view out or
             places one twice. A grid view is <a href="exgrid/columns">a grid built at run time</a>, a pivot view holds a
-            Pivot Layout, and a chart view is a Chart Spec whose series name inputs in their <code>data</code>.
+            Pivot Layout, a chart view is a Chart Spec whose series name inputs in their <code>data</code>, and
+            <a href="exboard#one-large-figure">a figure view</a> is one number and what it is compared with.
         </p>
         <p>
             The <code>ExBoard</code> component draws a read Board with each input bound to a Snapshot. Binding checks the
@@ -30,6 +31,51 @@
             P&amp;L with no interval cannot be drawn as.
         </p>
         <DocsExample Builtin="typeof(DeskBoardBuiltin)" Mud="typeof(DeskBoardMud)" Files="@(["Examples/Board/DeskBoard.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="One large figure">
+        <p>
+            "Did we make the budget?" is answered by one number, not by a table to read it from. A view of the kind
+            <code>figure</code> shows one: an Aggregation of one column of an input,
+            <code>{"data": "results", "column": "pnl", "aggregation": "sum"}</code>, computed exactly as a pivot's grand total
+            and the Selection Summary compute it. Only <code>data</code> and <code>column</code> are needed, with a
+            <code>format</code> where the figure may have decimal places. Everything else is a part you add or leave out,
+            each on its own:
+        </p>
+        <ul>
+            <li><code>where</code> keeps some of the rows: a list of values, <code>{"desk": ["Rates", "FX"]}</code>, or a
+                range of a number or a date, <code>{"month": {"from": "2026-10-01", "to": "2026-12-31"}}</code>, whose ends
+                are both kept, the last day whole. What is kept is written small under the figure, so a title that claims
+                more than its rows do can be seen to.</li>
+            <li><code>per</code> divides the figure by another, each aggregated first: <code>"per": {"column": "revenue"}</code>
+                makes a margin of P&amp;L, <code>"per": {"where": {"desk": null}}</code> a desk's share of them all.</li>
+            <li><code>compare</code> puts one other figure beside it, or a list of them, against the budget and against the
+                quarter before: each with its label, the difference and its share. Between percents the difference is in
+                points, <code>-8.0 pt</code>.</li>
+            <li><code>tone</code> colours the figure by its sign in the theme's tone tokens, and a comparison's own colours
+                the difference; <code>"reversed"</code> tones a rise as a loss, for a cost or an error rate. Left out, nothing
+                claims that a rise is good.</li>
+            <li><code>trend</code> draws its history as a small line, the figure computed again for each day, month, quarter
+                or year of a date, or each value of another column, with its first and last position and its least and
+                greatest value written under it.</li>
+        </ul>
+        <p>
+            Each part says only what differs from the figure and takes the rest from it. A comparison of the Rates desk's
+            fourth quarter with <code>{"where": {"month": …}}</code> of the third is the Rates desk's third quarter;
+            <code>null</code> in its <code>where</code> lifts a condition the figure has. A link narrows a figure as it
+            narrows any view: below, select a desk in the pivot and every figure, its comparisons and its line are that
+            desk's. No row to sum is said as <em>No rows</em>, never shown as 0.
+        </p>
+        <DocsExample Builtin="typeof(FigureBoardBuiltin)" Mud="typeof(FigureBoardMud)" Files="@(["Examples/Board/FigureBoard.cs"])" />
+        <p>
+            The figure's size is yours: <code>--ex-board-figure-size</code>, 34px unless set, shrinks in CSS as its view
+            narrows and wraps at the smallest, so a long number is never cut to a shorter one. The line takes
+            <code>--ex-board-trend-color</code>, and each part is an element of its own to dress, <code>ex-board-figure-value</code>,
+            <code>-compared</code>, <code>-difference</code>, <code>-trend</code>, <code>-scale</code> and <code>-where</code>. A row
+            of figures is a row of the layout and is as tall as they are. Over <a href="exboard#a-board-over-a-server">an
+            input held on a server</a> the figure is asked of the source's <code>Pivot</code>, so a source that answers a
+            pivot answers a figure; a range in <code>where</code> and a <code>trend</code> are refused there by path.
+        </p>
     </DocsSection>
 
     <DocsSection Title="Links narrow by values">
@@ -115,10 +161,10 @@
         </p>
         <p>
             The definition is all the model is told, so it describes every view in full: a grid's columns, a chart's axis and
-            series with what each series kind means (the Chart Spec's own definitions, word for word), and a pivot's layout,
-            its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations. A model given
-            <code>draw_board</code> alone has what it needs to write any of the three. It costs about 15,500 characters, some
-            3,800 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
+            its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, and a figure with each of
+            its parts. A model given <code>draw_board</code> alone has what it needs to write any of the four. It costs about
+            21,100 characters, some 5,300 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -137,6 +183,18 @@
             <code>data.trades: "h-9" is not known: name a Data Handle a capability returned.</code> The answer also carries
             the Board, which is what a workflow saves and runs again without the model, and the Board bound to draw now.
             Edit the call below and leave the field.
+        </p>
+        <p>
+            The answer ends with <strong>the key figures of what was drawn</strong>, computed from the rows as the views show
+            them, so the model can say the result and not only that it drew one: a figure with its comparisons, a pivot's
+            report as a small table, a grid's rows counted with each number column's sum, least and greatest, and a chart
+            series' first, last, least and greatest value. A large pivot is told by its first ten outermost Items and its
+            grand total, so the answer's length is bounded and no row of the data is in it. A host that has promised that no
+            figure of its data reaches the model leaves them out:
+            <code>BoardSpec.Answer(call, tables, culture, diff, drawn, figures: false)</code>,
+            <code>answerBoardSpec(call, tables, {"{"} figures: false {"}"})</code> in TypeScript.
+            <code>BoardSpec.SayFigures(bound)</code> and <code>sayFigures(bound)</code> say them on their own, for what a Board
+            shows after the user has narrowed it.
         </p>
         <DocsExample Builtin="typeof(BoardToolCallBuiltin)" Mud="typeof(BoardToolCallMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
         <p>

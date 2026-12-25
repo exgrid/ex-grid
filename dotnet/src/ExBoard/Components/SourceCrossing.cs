@@ -14,7 +14,7 @@ namespace ExBoard.Components;
 /// named it for the same input; one dropped and handed in again is numbered anew, so a number the browser let go is
 /// never named again, in whichever order the browser's release and .NET's next message cross.
 /// </summary>
-/// <remarks>A source a pivot view reads makes a Pivot Source the browser's pivot asks through .NET
+/// <remarks>A source a pivot view or a Figure View reads makes a Pivot Source the browser's pivot asks through .NET
 /// (<see cref="BoardSource.Pivot"/>, ADR-0370 section 3). The browser makes one each time the view's narrowing changes,
 /// at once, so it is told the fields and what such a source answers with the number: they are read from the one the
 /// source makes over every row, which answers the first pivot the browser makes over every row.</remarks>
@@ -49,9 +49,9 @@ internal sealed class SourceCrossing
                 number = ++_last;
                 _held[number] = held;
             }
-            // Declared once per number, as a Board that pivots the input first names it: a later Board sharing the
-            // declaration may add the pivot.
-            if (!_pivots.ContainsKey(number) && source.Pivot is { } pivot && board.Views.OfType<BoardPivotView>().Any(view => view.Input == input))
+            // Declared once per number, as a Board that pivots the input, or shows a figure of it (ADR-0760), first names
+            // it: a later Board sharing the declaration may add the view.
+            if (!_pivots.ContainsKey(number) && source.Pivot is { } pivot && board.Views.Any(view => view is BoardPivotView or BoardFigureView && view.Data.Contains(input)))
             {
                 var whole = pivot([]) ?? throw new InvalidOperationException($"The source of input '{input}' made no Pivot Source.");
                 _pivots[number] = Members(whole);

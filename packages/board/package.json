@@ -1,7 +1,7 @@
 {
   "name": "@ex-grid/board",
   "version": "0.0.0-dev",
-  "description": "ExBoard in TypeScript: a Board, JSON an AI composes once and a workflow runs without AI, read, checked against its inputs' shapes, and laid out as rows of ExGrid, ExPivot and ExChart views, free of any UI framework.",
+  "description": "ExBoard in TypeScript: a Board, JSON an AI composes once and a workflow runs without AI, read, checked against its inputs' shapes, and laid out as rows of ExGrid, ExPivot and ExChart views and of single figures, free of any UI framework.",
   "license": "MIT",
   "repository": {
     "type": "git",

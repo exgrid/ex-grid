@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BoardRefusedError } from '@ex-grid/data';
-import { cases, isObject, key, startingWith, text, type Json, type JsonObject } from '../../data/test/case-json';
-import { readBoard, type BoardReading, type BoardView } from '../src/index';
+import { BoardRefusedError, decimalText, ticksText, type SnapshotKind } from '@ex-grid/data';
+import { cases, integer, isObject, key, startingWith, text, type Json, type JsonObject } from '../../data/test/case-json';
+import { readBoard, type BoardReading, type BoardValue, type BoardView, type FigureBound, type FigureMeasure, type FigurePart } from '../src/index';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/board');
 
@@ -23,8 +23,34 @@ function view(shown: BoardView): Json {
                 ...base, rows: shown.layout.rows.map(f => f.field), columns: shown.layout.columns.map(f => f.field), values: shown.layout.values.map(f => f.field),
             };
         case 'chart': return base;
+        case 'figure': {
+            const { format, tone, compare, trend } = shown.figure;
+            return { ...base, figure: { ...part(shown.figure), format, ...(tone === undefined ? {} : { tone }),
+                compare: compare.map(one => ({ label: one.label, ...part(one), ...(one.tone === undefined ? {} : { tone: one.tone }) })),
+                ...(trend === undefined ? {} : { trend: { by: trend.by, ...(trend.every === undefined ? {} : { every: trend.every }), ...part(trend) } }) } };
+        }
         default: throw new Error(`'${String(shown satisfies never)}' is not a view.`);
     }
+}
+
+function part(figure: FigurePart): JsonObject {
+    return { ...measure(figure), ...(figure.per === undefined ? {} : { per: measure(figure.per) }) };
+}
+
+function measure({ data, column, aggregation, where }: FigureMeasure): JsonObject {
+    return { data, column, aggregation, where: where.map(condition => 'values' in condition
+        ? { column: condition.column, values: condition.values.map(value => cell(value, condition.kind)) }
+        : { column: condition.column, ...bound('from', condition.from, condition.kind), ...bound('to', condition.to, condition.kind) }) };
+}
+
+function bound(end: 'from' | 'to', at: FigureBound | undefined, kind: SnapshotKind): JsonObject {
+    return at === undefined ? {} : { [end]: at.day ? { day: cell(at.value, kind) } : cell(at.value, kind) };
+}
+
+// A value as a boardInput case writes one of its kind.
+function cell(value: BoardValue, kind: SnapshotKind): Json {
+    if (typeof value === 'bigint') return kind === 'date' ? ticksText(value) : integer(value);
+    return value !== null && typeof value === 'object' ? decimalText(value) : value;
 }
 
 /** What a Board holds, as tests/cases/README.md writes it under boardSpec. */
