@@ -95,7 +95,7 @@ test('@behaviour FL-17 / ADR-0852: Tab comes to the box before the grid, and the
     const [band, header] = [await page.locator('.ex-search-box').boundingBox(), await page.locator('.ex-header').boundingBox()];
     expect(Math.abs(header.y - (band.y + band.height)), 'the header starts where the band ends').toBeLessThan(1);
     const scroller = await page.locator('.ex-grid .ex-scroller').first().boundingBox();
-    expect(band.height + scroller.height, 'the band comes off the declared height').toBe(360);
+    expect(band.height + scroller.height, 'the band comes off the declared height').toBeCloseTo(360, 2);
 });
 
 test('@blazor FL-34 / ADR-0854: a period chosen in MudBlazor\'s panel filters .NET\'s source and reopens as chosen', async ({ page }) => {

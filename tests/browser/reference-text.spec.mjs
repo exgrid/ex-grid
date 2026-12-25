@@ -211,8 +211,8 @@ for (const chrome of ['builtin', 'mud']) {
             selected: getComputedStyle(input, '::selection').webkitTextFillColor,
         }));
         expect(kept.caret).not.toBe(TRANSPARENT);
-        // WebKit answers an <input>'s ::selection with the field's own style, whatever the rule says.
-        if (browserName !== 'webkit') expect(kept.selected).not.toBe(TRANSPARENT);
+        // WebKit and Firefox answer an <input>'s ::selection with the field's own style, whatever the rule says.
+        if (browserName === 'chromium') expect(kept.selected).not.toBe(TRANSPARENT);
         await page.keyboard.press('Escape');
         await expect(editor(grid)).toHaveCount(0);
         await expectPlain(bar(grid), '=B2*C2');

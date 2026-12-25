@@ -81,13 +81,13 @@
             <tbody>
                 <tr>
                     <td>Browsers</td>
-                    <td>Chrome, Edge, and Safari 26 or later on a Mac</td>
+                    <td>Chrome, Edge, Firefox 153 or later, and Safari 26 or later on a Mac</td>
                     <td>Chrome is tested in its current stable version on every change, on Linux, and Edge every day; both
                         on Windows in a longer run, and no older version of either is promised. The stylesheet uses
-                        <code>light-dark()</code>, which they have from 123. For Safari, every change is refused that uses
-                        what Safari 26 does not have, and the browser tests run every day in WebKit, Safari's engine, on
-                        Linux. <MudLink Href="stability#safari">What Safari does otherwise</MudLink> is below. Firefox is not
-                        supported. Android Chrome and Safari on iPhone and iPad are being designed for, and are not
+                        <code>light-dark()</code>, which they have from 123. For Safari and Firefox, every change is
+                        refused that uses what Safari 26 or Firefox 153 does not have, and the browser tests run every week
+                        in WebKit, Safari's engine, and in Firefox, on Linux. What <MudLink Href="stability#safari">Safari</MudLink>
+                        and <MudLink Href="stability#firefox">Firefox</MudLink> do otherwise is below. Android Chrome and Safari on iPhone and iPad are being designed for, and are not
                         supported yet.</td>
                 </tr>
                 <tr>
@@ -157,8 +157,26 @@
                 as refused.</b> Nothing is drawn otherwise, and any page with a <code>&lt;select&gt;</code> sees it.</li>
         </ul>
         <p>
-            The daily tests run in Safari's engine on Linux, which is not Safari on a Mac: its Japanese input, its own
+            The weekly tests run in Safari's engine on Linux, which is not Safari on a Mac: its Japanese input, its own
             scroll bars and its question before a page reads the clipboard can be checked only on a Mac, by hand.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Firefox">
+        <p>
+            Every product works in Firefox 153 and later as it does in Chrome and Edge, but for this:
+        </p>
+        <ul>
+            <li><b>A copy draws no dashed outline</b>, for the reason Safari has: Firefox does not tell a page when the
+                clipboard changes. The copy itself is the same.</li>
+            <li><b>The scroll bars are Firefox's own.</b> They take the colour of <code>--ex-scrollbar-color</code>, and not the
+                width of <code>--ex-scrollbar-width</code>. The grid leaves them the room they take.</li>
+            <li><b>A timeline in ExPivot opens at its first date</b>, where Chrome and Edge open it at the first date the
+                report shows. It scrolls and filters the same.</li>
+        </ul>
+        <p>
+            153 is Firefox's Extended Support Release. The weekly tests run on Linux: its fonts, its clipboard and its Japanese
+            input on Windows and on a Mac are not tested.
         </p>
     </DocsSection>
 

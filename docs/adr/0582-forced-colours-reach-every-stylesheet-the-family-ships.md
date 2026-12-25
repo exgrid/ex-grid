@@ -67,6 +67,10 @@ marker** (ADR-0256).
   which is the chart's text alternative (WCAG 1.4.11 asks a graphic needed to understand the content
   to have 3:1; the table is the same content). The conformance report says so.
 - A legend entry the user hid is struck through as well as faded.
+- *(2026-12-25)* **What keeps a series' colour says so itself**: the drawing, a swatch, and every element that hands a
+  series' colour down. Firefox forces the `color` an element inherits as well, which Chrome does not, and a series is
+  drawn in it: every line, bar and legend key was the text's colour there. The words beside a swatch in a tooltip take
+  the system's colours again.
 
 ### 4. ExChart's built-in menu is walked by the arrows
 

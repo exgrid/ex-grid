@@ -41,8 +41,8 @@ async function writeElsewhere(page, text) {
 
 // Every test here but CP-32's is of the outline, which a browser that never tells of a clipboard change does not draw.
 test.beforeEach(({ browserName }, testInfo) => {
-    test.skip(browserName === 'webkit' && !testInfo.title.includes('CP-32'),
-        'Safari has no clipboardchange, so a copy draws no Copied Range there (ADR-0170), which CP-32\'s test holds');
+    test.skip(browserName !== 'chromium' && !testInfo.title.includes('CP-32'),
+        'Safari and Firefox have no clipboardchange, so a copy draws no Copied Range there (ADR-0170), which CP-32\'s test holds');
 });
 
 test('a copy is outlined with dashes that stand still and read over the Selection\'s outline (ADR-0170, CP-26, UX-6) @behaviour', async ({ page }) => {

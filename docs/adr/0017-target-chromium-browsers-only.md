@@ -1,10 +1,11 @@
-# Chrome, Edge and desktop Safari are supported; the mobile target includes Android Chrome and iOS Safari
+# Chrome, Edge, desktop Safari and desktop Firefox are supported; the mobile target includes Android Chrome and iOS Safari
 
 **Chrome and Edge are both hard requirements** — not "any Chromium build will probably work", but
 **both are targets and both are verified**.
 
 **Desktop Safari is supported from version 26** *(decided with the user, 2026-12-25; until then it was out
-of scope)*. What that promises, and what holds it, is in "Desktop Safari" below. Firefox stays out of scope.
+of scope)*. What that promises, and what holds it, is in "Desktop Safari" below. **Desktop Firefox is supported from
+version 153** *(decided with the user, 2026-12-25)*: "Desktop Firefox" below.
 
 *(Scope expanded with the user, 2026-10-19, responsive/touch Q2;
 [ADR-0045](./0045-exgrid-is-a-desktop-grid.md). Android Chrome and Safari on iPhone and iPad
@@ -17,7 +18,7 @@ release's verification. Real Android, iPhone and iPad runs cover native panning,
 Japanese IME, clipboard, rotation and pinch, across Server/WebAssembly and Built-in/MudBlazor
 Chrome. Emulation does not discharge real-device verification. Detailed test allocation and
 clipboard implementation remain to be settled;
-desktop Safari and Firefox have not been added to the target. Desktop Safari was, on 2026-12-25.)*
+desktop Safari and Firefox have not been added to the target. Both were, on 2026-12-25.)*
 
 The first Consumer is an **authenticated, LAN, all-day internal tool**, so the browser is
 controlled. This is not a site handed to the public.
@@ -40,7 +41,8 @@ Two things hold it, because neither finds what the other does:
   compatibility data. What Safari 26 does not have, or has in part, fails CI's `script-core` job, unless an allowance
   beside it says why a browser without it is still right. Run on the source as it stood before #777, it names
   `Temporal` and the line. It cannot see a difference in how a feature behaves, nor an option passed by name.
-- **Every day: layer 3 in WebKit** (`.github/workflows/engines.yml`), the behaviour specs on the React host and the
+- **Every week: layer 3 in WebKit** (`.github/workflows/engines.yml`; daily until later on 2026-12-25, when the user
+  asked for the four browsers once a week), the behaviour specs on the React host and the
   Blazor specs on the WebAssembly host, each test once. It gates nothing, as the Hunt does: what it finds is a defect
   to fix. A test that drives the browser through Chromium's DevTools protocol, or judges a thing Safari has not got,
   is skipped there and says why. Chrome stays the browser a pull request is judged in, and Edge's run is as it was
@@ -69,6 +71,32 @@ What the first whole run in CI found, before 0.7.0: a drag begun on a chart and 
 WebKit begins a selection on an element that takes none, `user-select: none`, and with Shift held it extends the page's
 own from where it stands. The chart refuses the first and lets go of the second (`packages/chart/src/dom/page-text.ts`).
 A grid refuses the press itself, and had neither.
+
+## Desktop Firefox
+
+*(2026-12-25, decided with the user.)* The user asked for Chrome, Edge, Safari and Firefox to be tested once a week.
+The first whole run of layer 3 in Firefox found four defects, one of which Chrome had as well. With those fixed, layer 3
+passes there, save the tests that need Chromium's DevTools or a thing Firefox has not got, which skip and say why. So it
+joins the target.
+
+**The floor is Firefox 153**, the Extended Support Release of this date, which an organisation keeps its machines on
+for a year. It moves by a note here, as Safari's does. The same two things hold it: `npm run compat` refuses what
+Firefox 153 lacks beside what Safari 26 does, and the weekly run takes layer 3 in Firefox. Chrome's and Edge's whole
+run of the week is `ci.yml`'s, so all four are run whole every week.
+
+**What this does not prove.** Playwright's Firefox is Mozilla's source with Playwright's own protocol in it, on Linux,
+and headless but for the tests a scroll bar has to take room in. Its clipboard, its fonts and its input methods on
+Windows and on a Mac are not run.
+
+**What Firefox does otherwise, by decision:**
+
+- A copy draws no Copied Range, because Firefox has no `clipboardchange` (ADR-0170).
+- Its scroll bars take the token's colour and keep the browser's own shape and width (ADR-0029).
+- A timeline opens at its first date, as in Safari (ADR-0883).
+
+What the first runs found, each fixed on this date: a million-row Sheet did not scroll
+(ADR-0053), Ctrl+C and Ctrl+V reached no grid that only shows data (ADR-0005), every series of a chart was black under
+forced colours (ADR-0582), and a zoom moved the rows in view of a very long grid (ADR-0053), which Chrome did too.
 
 ## What this unblocks
 
@@ -155,7 +183,7 @@ clear them early.
   unsupported. This follows the component's standing principle — rather than be quietly wrong, say
   it cannot be done.
 - **Verification runs on both Chrome and Edge.** Passing on one does not satisfy the requirement.
-  *(2026-12-25: and on Safari's engine every day, "Desktop Safari" above.)*
+  *(2026-12-25: and on Safari's engine and Firefox every week, as above.)*
 - **If this decision is reversed, all three items above swing back.** If the component is ever
   distributed as general-purpose open source, popovers and the clipboard are where the rework
   starts.

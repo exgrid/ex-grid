@@ -1,4 +1,4 @@
-import { test, expect, settled } from './fixtures.mjs';
+import { test, expect, scrollRowToTop, settled } from './fixtures.mjs';
 import { sheet, openSheet, bar, cell, clickCell, expectCovers, expectFocusAt, goTo, nameBox, pressAt, pressCell, spanOf, toolbarItem } from './sheet-helpers.mjs';
 import { painted, sameColour } from './pixels.mjs';
 
@@ -127,8 +127,8 @@ test('VZ-82: what is typed in a Merged Cell is in sight where the frozen edge ru
     await expect(grid.locator('.ex-pinned-rows-top .ex-row')).toHaveCount(2);
 
     // Its text stands at the bottom of six rows, four of which have scrolled away under the two frozen.
-    await grid.locator('.ex-scroller').evaluate((element) => { element.scrollTop = 40 * 28; });
-    await expect(cell(grid, 'E41')).toHaveCount(1);
+    await scrollRowToTop(grid, 40);
+    await expect(cell(grid, 'E43')).toHaveCount(1);
     await settled(grid);
     await clickCell(grid, 'E2');
     await expect(nameBox(grid)).toHaveValue('E1');

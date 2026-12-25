@@ -147,6 +147,9 @@ one step. Both are drawn by the Script Core inside the grid's popover, as the So
 A rule may hold a part the dialog has no control for, a Number Format or Borders set by a file or by code. Editing
 the rule keeps it.
 
+The rule the keys go to is scrolled whole into view (`wholeInView`, `packages/sheet`). *(2026-12-25: the focus alone did
+this until Firefox was tested, whose own leaves a rule that shows a line of its text cut at the list's edge.)*
+
 ### 6. `.xlsx`
 
 The file layer reads and writes `<conditionalFormatting>` with its `<cfRule>`s, those of the worksheet's extension list

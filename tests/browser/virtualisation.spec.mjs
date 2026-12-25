@@ -1,4 +1,4 @@
-import { test, expect, alterPage, circuitQuiet, revealRepainted, dataRowCount, scrollRowToTop } from './fixtures.mjs';
+import { test, expect, alterPage, circuitQuiet, layoutCeiling, layoutCeilingTold, revealRepainted, dataRowCount, scrollRowToTop } from './fixtures.mjs';
 
 // The structural invariants that produce the timing (Definition of Done §1), at the
 // Definition of Done's own scenario (§12): /wide, 1,000,000 rows × 100 columns, 28px
@@ -106,7 +106,7 @@ test('a reveal is repainted: the offset moves a pixel and back, and the core pai
 
     const { offsets, slices } = await page.evaluate(() => window.vz18);
     expect(offsets.at(-1)).toBeGreaterThan(0);
-    expect(slices, 'one slice painted: the reveal\'s, none for the pixel').toBe(1);
+    expect(slices, `one slice painted: the reveal's, none for the pixel (${offsets.join(', ')})`).toBe(1);
     expect(await paintedWhereItStands(page)).toBe(true);
 });
 
@@ -161,20 +161,16 @@ test('the spacer is laid out as declared under the Layout Ceiling, and the last 
             // to six significant figures, so spacer.style.height would say 2.23694e+07px for
             // 22,369,362, and so does the attribute, since the grid writes through the CSSOM (ADR-0590).
             declared: Number(/--ex-spacer-height: ([\d.]+)px/.exec(spacer.getAttribute('style'))[1]),
-            // Both read from layout, not from a rect: a rect is single precision, so at 2^24 px
+            // Read from layout, not from a rect: a rect is single precision, so at 2^24 px
             // and above it moves in steps of 2, and the React host's page puts the grid where
             // that rounding reads the spacer 2 px over its true height (2026-10-30).
             laidOut: spacer.offsetHeight,
-            ceiling: root.querySelector('.ex-ceiling-probe > div').offsetHeight,
             dpr: window.devicePixelRatio,
         };
     });
     // The ceiling is told after attach; the spacer follows it within a render.
-    await expect.poll(async () => {
-        const { declared, ceiling } = await measure();
-        return declared <= ceiling;
-    }, { timeout: 10_000 }).toBe(true);
-    const measured = await measure();
+    await layoutCeilingTold(grid);
+    const measured = { ...await measure(), ceiling: await layoutCeiling(grid) };
     testInfo.annotations.push({ type: 'measured', description: JSON.stringify(measured) });
 
     expect(Math.abs(measured.laidOut - measured.declared), 'the spacer was clamped').toBeLessThanOrEqual(1);
@@ -258,7 +254,8 @@ test('the first and the last row paint their own data, there and back again (BIG
 // the untold geometry showed row 798,894, and the first ceiling re-reads the same offset as the
 // end — it used to anchor on row 798,894 and stay there. At scale 1 nothing is compressed and
 // this is BIG-5's own case.
-test('a scroll to the end made as the grid becomes ready is not undone by the Layout Ceiling (BIG-5, ADR-0053) @behaviour', async ({ page }, testInfo) => {
+test('a scroll to the end made as the grid becomes ready is not undone by the Layout Ceiling (BIG-5, ADR-0053) @behaviour', async ({ page, browserName }, testInfo) => {
+    test.skip(browserName === 'firefox', 'until the ceiling is told Firefox lays rows this tall out at nothing, so there is nothing to scroll');
     await page.addInitScript(() => {
         let done = false;
         // The circuit replaces the prerendered grid, so the ready one is found wherever it is.
@@ -307,10 +304,14 @@ test('a scroll to the end made as the grid becomes ready is not undone by the La
 // grid of 10⁶ rows. At 150% it cut the offset short, and the grid painted rows 100,000 further on; coming back it
 // painted others again. The page's zoom stands in for the browser's own, which no script can set: both scale the
 // lengths laid out, which is what the ceiling is told in.
-test('a zoom keeps the rows in view of 10⁶ rows, and so does coming back from it (ADR-0053, VZ-15) @behaviour', async ({ page }) => {
+test('a zoom keeps the rows in view of 10⁶ rows, and so does coming back from it (ADR-0053, VZ-15) @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'firefox', 'its own zoom moves no ceiling, and a CSS zoom, which stands in for it here, moves the offset of every scroller in it');
     const grid = await openWide(page);
     const scrolledTo = 900_000;
     await scrollRowToTop(grid, scrolledTo);
+    // Half a row in: this far down an offset is held to a pixel or two, at each zoom, and at the row's own edge that would be another row.
+    await grid.locator('.ex-scroller').evaluate((scroller) => { scroller.scrollTop += 14; });
+    await revealRepainted(page);
     const firstRow = async () => Number(await grid.locator('.ex-viewport').getAttribute('data-ex-first-row'));
 
     await alterPage(page, () => () => { document.documentElement.style.zoom = ''; });
@@ -319,12 +320,11 @@ test('a zoom keeps the rows in view of 10⁶ rows, and so does coming back from 
         // The length the grid writes once it is told the ceiling this zoom lays the probe out at: the rows' and the
         // header's own where that fits, and the ceiling less the margin where it does not. So no reading is taken of
         // the zoom before, whatever the display's scale (chrome-150 runs this too).
-        await expect.poll(() => grid.evaluate((root, content) => {
+        await expect.poll(async () => grid.evaluate((root, [content, ceiling]) => {
             const spacer = root.querySelector(':scope > .ex-scroller > .ex-spacer');
-            const ceiling = root.querySelector(':scope > .ex-ceiling-probe > div').offsetHeight;
             const told = content <= ceiling ? content : ceiling - 256;
             return Math.abs(Number.parseFloat(spacer.style.getPropertyValue('--ex-spacer-height')) - told) <= 1;
-        }, (ROWS + 1) * 28), `the ceiling at a zoom of ${zoom} was never told`).toBe(true);
+        }, [(ROWS + 1) * 28, await layoutCeiling(grid)]), `the ceiling at a zoom of ${zoom} was never told`).toBe(true);
         await revealRepainted(page);
         expect(await firstRow(), `the first row in view at a zoom of ${zoom}`).toBe(scrolledTo);
         await expectRowPainted(page, scrolledTo);

@@ -90,8 +90,8 @@ test('the next test finds none of it (ADR-0056) @blazor', async ({ page, browser
     }));
     expect(found).toEqual({
         writeTextIsNative: true, probe: '', width: 1280, scrolled: 0, selected: false,
-        // Safari knows no such permission, so none can have been left granted.
-        clipboardRead: browserName === 'webkit' ? 'TypeError' : 'prompt',
+        // Safari and Firefox know no such permission, so none can have been left granted.
+        clipboardRead: browserName === 'chromium' ? 'prompt' : 'TypeError',
     });
     // Back to no delay on the Server host; WebAssembly has no round trip to set.
     expect(await roundTrip()).toBe(SERVER ? 0 : null);

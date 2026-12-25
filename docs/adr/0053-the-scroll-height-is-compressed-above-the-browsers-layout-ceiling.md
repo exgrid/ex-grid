@@ -233,3 +233,29 @@ the furthest one laid out and showed row 999,979 at the top; back at 100% it sho
   again**: a selection placed as the grid is mounted was worked out over the true height, and at 150% the browser put it
   at the end of the result. Where the browser put the grid's own offset is read once as it is written, so that its scroll
   event is not taken for the user's.
+
+## Firefox has a limit of its own *(2026-12-25)*
+
+Firefox keeps a length as a whole number of sixtieths of a pixel. **An element declared taller than 2^30 of them,
+17,895,697 px, is laid out at nothing**, where Chrome and Safari lay it out at their tallest. So the probe declared at
+2^25 px told Firefox's grid no ceiling at all, its Spacer went over the limit, and a grid of more than about 640,000 rows of
+28 px had nothing to scroll.
+
+- **A sticky element goes half as far.** Firefox holds one in place to 2^29 of them, 8,947,848 px, and leaves it behind
+  past that, so the header and the Pinned Rows are gone from the view of a grid scrolled further, with nothing in any
+  layout to say so. Measured at a CSS `zoom` of 1, 1.5 and 2: the limit is the same length on the screen each time.
+- **Three more probes stand beside the first, declared at 2^24, 2^23 and 2^22 px. Where the browser lays the first out
+  at nothing, the ceiling is half of the tallest of the three it lays out**: 8,388,608 px at a zoom of 1. Chrome and
+  Safari lay the first out at every scale, and their ceiling is its height as before; both hold a sticky element all the
+  way. An observation names the probes whose size moved, so what each was laid out at is kept.
+- **Half of a power of two is also as far as a rect says half a pixel**: a browser hands one out in single precision, and
+  below 2^23 px a row's edge at a half pixel reads as it is.
+- **Firefox counts where the scroller stands on the page towards the longer limit.** The first form of this, a ceiling of
+  17,000,000 px, was 900,000 short of it for that reason, and lost the header instead: its picture showed the last rows of
+  a Sheet with no column letters above them, and nobody read that until the rows of differing heights were tested there.
+- **Firefox's own zoom moves no ceiling.** It lays out in CSS pixels whatever the zoom, so the rows in view stay by
+  themselves. A page that sets a CSS `zoom` does move it: above 1.06 the second probe is laid out at nothing, and
+  the third and the fourth answer up to a zoom of 4. The rows in view may move there: Firefox does not
+  scale the offset of a scroller with the page's zoom, any scroller's, and the grid shows the rows at the offset it finds.
+
+A Sheet's 1,048,576 rows are compressed there at every zoom, 2.5 times at 20 px a row, at the costs accepted above.

@@ -16,7 +16,8 @@ import { SERVER, API_URL } from './hosting.mjs';
 // own server, is not in that position, so the context grants the access and the policy alone is judged.
 test.use({
     freshDocument: true, permissions: ['local-network-access'],
-    expectedErrors: async ({ browserName }, use) => { await use(browserName === 'webkit' ? [/^Refused to apply a stylesheet because its hash/] : []); },
+    // WebKit's own refusal, below, which it writes to the console as well; not every build of it makes one.
+    allowedErrors: async ({ browserName }, use) => { await use(browserName === 'webkit' ? [/^Refused to apply a stylesheet because its hash/] : []); },
 });
 
 // The policy a strict Consumer serves, less what each host needs of its own (CSP-1, CSP-2). No 'unsafe-inline'
@@ -48,9 +49,10 @@ async function underPolicy(page, policy) {
 }
 
 /** Every violation reported but those WebKit 27 makes of itself: every `<select>`, on a page with nothing else on it too,
- * is refused an inline style of the engine's own, reported on the select and in the console. The filter's panel has one. */
+ * is refused an inline style of the engine's own, reported on the select, or on the document where the select is not in
+ * the page yet, and in the console. The filter's panel has one. A style of the grid's own is refused in Chrome as well. */
 const violations = async (page, browserName) => (await page.evaluate(() => window.__exViolations))
-    .filter((violation) => !(browserName === 'webkit' && violation.endsWith(' on SELECT')));
+    .filter((violation) => !(browserName === 'webkit' && /^style-src-attr .* on (?:SELECT|#document)$/.test(violation)));
 
 /** The script-src a Blazor host needs beyond 'self': its import map, an inline script the framework writes, by the
  * hash of the body served, and on WebAssembly the runtime's 'wasm-unsafe-eval' (Microsoft's Blazor CSP guidance). */

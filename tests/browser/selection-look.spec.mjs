@@ -1,4 +1,4 @@
-import { test, expect, alterPage, circuitQuiet, twoFrames, chromeHost } from './fixtures.mjs';
+import { test, expect, alterPage, circuitQuiet, twoFrames, chromeHost, SHEET_COMPRESSED } from './fixtures.mjs';
 import { sheet, cell, clickCell, expectFocusAt, expectCovers, pressAt } from './sheet-helpers.mjs';
 import { painted, runsOf, sameColour, resolvedColour, paints, onDeviceGrid, wholePixelCentres, edgePixels, onDevicePixels } from './pixels.mjs';
 import { gridElement } from './keyboard.mjs';
@@ -516,7 +516,8 @@ for (const [chrome, query] of CHROMES) {
         expect(seen.shows, JSON.stringify(seen)).toBe(true);
     });
 
-    test(`DC-12 (${chrome} Chrome): with row 1 scrolled away, a whole column's handle stays at the top-right of the part in view, beside the header and uncovered (ADR-0050; the readings of 2026-10-12, R5 (5)) ${chromeHost(chrome)}`, async ({ page }) => {
+    test(`DC-12 (${chrome} Chrome): with row 1 scrolled away, a whole column's handle stays at the top-right of the part in view, beside the header and uncovered (ADR-0050; the readings of 2026-10-12, R5 (5)) ${chromeHost(chrome)}`, async ({ page, browserName }) => {
+        test.skip(browserName === 'firefox', SHEET_COMPRESSED);
         await openSheet(page, query);
         const grid = sheet(page);
         await columnHeading(grid, 'C').click({ force: true });

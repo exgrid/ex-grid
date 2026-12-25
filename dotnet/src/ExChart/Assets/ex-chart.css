@@ -667,9 +667,14 @@
         --_ex-chart-surface-wall: Canvas;
         --_ex-chart-surface-mesh: CanvasText;
     }
-    /* A tooltip's and a key's swatches are the series' own keys, as the legend's are: forced colours
-       would turn every one the text's colour, and a value would no longer say whose it is. */
-    .ex-chart-swatch { forced-color-adjust: none; }
+    /* The plot, the legend and the swatches of a tooltip and a key keep the series' colours: forced
+       colours would turn every one the text's colour, and a value would no longer say whose it is.
+       Said of the drawing and of whatever hands a series' colour down, because Firefox forces the
+       colour an element inherits as well; the words beside a swatch take the system's again. */
+    .ex-chart-svg,
+    .ex-chart-swatch,
+    [class*="ex-chart-colour-"] { forced-color-adjust: none; }
+    .ex-chart-tooltip [class*="ex-chart-colour-"] > :not(.ex-chart-swatch) { forced-color-adjust: auto; }
     /* A band of the range being chosen is the system's highlight, seen through. */
     .ex-chart-band { fill-opacity: 0.35; }
     /* A pale mark is lost on a black ground. */

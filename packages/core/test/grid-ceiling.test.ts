@@ -112,7 +112,7 @@ describe('the rows in view when a Layout Ceiling is told (ADR-0053)', () => {
 
     it.each([
         ['cuts the offset short, as Chrome at 150%', at150Percent, at150Percent],
-        ['lays the content out at nothing, as Firefox', 0, 17_000_000],
+        ['lays the content out at nothing, as Firefox', 0, 8_388_608],
         ['holds the offset, as Chrome at 100%', atScaleOne, atScaleOne],
     ])('ADR-0053, ADR-0012: a place selected before the first ceiling is in view after it, where the browser %s', async (_, laidOutPx, ceilingPx) => {
         const { root, view, told, scroller } = opened(laidOutPx);

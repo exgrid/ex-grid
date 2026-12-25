@@ -31,6 +31,8 @@ const middleOf = async (locator) => {
 test('ADR-0942, CH-84, CH-85: a note typed right after its click is the note\'s, and an end pressed keeps the keyboard, which then moves it @behaviour', async ({ page }) => {
     await page.goto('/chart-sketches');
     const chart = prices(page);
+    // The page's text under the plot is in the window: Firefox sends a pointer held past the window's foot to nobody.
+    await chart.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await choose(page, 'Note');
     const place = await within(page, 0.3, 0.3);
     await page.mouse.click(place.x, place.y);

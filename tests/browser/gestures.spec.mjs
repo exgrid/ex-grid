@@ -215,7 +215,8 @@ test('the focus outline holds 3:1 against the cell ground under the default them
     expect(contrast).toBeGreaterThanOrEqual(3);
 });
 
-test('narrowing the scrollbar by token changes the gutter and the geometry follows (UX-10) @behaviour', async ({ page }) => {
+test('narrowing the scrollbar by token changes the gutter and the geometry follows (UX-10) @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'firefox', 'Firefox gives a page no scroll bar of a width it names, only a thin one or none (ADR-0029)');
     await open(page);
     await grid(page).locator("[id$='r1c1']").click({ force: true });
 
