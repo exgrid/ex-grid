@@ -10,7 +10,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Group Panel asks of the grid. */
 export type GroupingHost<Row> = Pick<GridHost<Row>,
-    'columnDrag' | 'columnNamed' | 'commitEdit' | 'formulaBarPx' | 'labelOf' | 'options' | 'reconcileSelection' | 'root'
+    'columnDrag' | 'columnNamed' | 'commits' | 'formulaBarPx' | 'labelOf' | 'options' | 'reconcileSelection' | 'root'
     | 'scroller'>;
 
 /** Shows the columns the rows are grouped by as chips, and tells the Consumer what the user asks to group by. */
@@ -22,8 +22,8 @@ export class Grouping<Row> {
     constructor(grid: GroupingHost<Row>) {
         this.#grid = grid;
         this.#panel = new GroupPanel(grid.root.ownerDocument, {
-            pressed: (name, event) => { if (grid.commitEdit()) grid.columnDrag.beginChip(name, event); },
-            removed: name => { if (grid.commitEdit()) this.ask(grid.options.grouping?.by.filter(each => each !== name)); },
+            pressed: (name, event) => { if (grid.commits.commit()) grid.columnDrag.beginChip(name, event); },
+            removed: name => { if (grid.commits.commit()) this.ask(grid.options.grouping?.by.filter(each => each !== name)); },
         });
     }
 

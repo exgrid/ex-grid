@@ -22,10 +22,9 @@ import type { DroppedAim } from './dropped-aim';
 
 /** What the buttons in the rows asks of the grid. */
 export type RowButtonsHost<Row> = Pick<GridHost<Row>,
-    'answerRowCommand' | 'apply' | 'asOneStep' | 'cellBoxPx' | 'commitEdit' | 'extent' | 'invalidate' | 'isEditableCell'
-    | 'labelOf' | 'openEdit' | 'options' | 'pointedAtNow' | 'popovers' | 'pressedRows' | 'reconcileSelection' | 'root'
-    | 'rowAt' | 'sayRefusal' | 'scroller' | 'selection' | 'sequence' | 'source' | 'startEdit' | 'takeKeyboard'
-    | 'tellEditNotOpened' | 'toggledFocus'>;
+    'apply' | 'cellBoxPx' | 'commits' | 'editor' | 'entries' | 'extent' | 'gate' | 'invalidate' | 'labelOf' | 'live'
+    | 'openEdit' | 'options' | 'pointedAtNow' | 'popovers' | 'pressedRows' | 'reconcileSelection' | 'root' | 'rowAt'
+    | 'scroller' | 'selection' | 'sequence' | 'source' | 'takeKeyboard' | 'toggledFocus'>;
 
 /** A press on an action's button, from its mousedown until its click (ADR-0142): what the button stood for
  * when it was pressed. */
@@ -80,7 +79,7 @@ export class RowButtons<Row> {
     // (A11Y-16), or, the row being still here, in the words of one its row withholds, and raised by name (ADR-0142):
     // nothing the press would have done was done.
     #refuse(refusal: GridRefusal<Row> & { readonly kind: 'action' | 'rowToggle' | 'cellButton' }): void {
-        this.#grid.sayRefusal(this.#grid.labelOf(refusal.reason === 'actionWithheld' ? actionWithheldRefusalId : rowCommandRefusalId));
+        this.#grid.live.sayRefusal(this.#grid.labelOf(refusal.reason === 'actionWithheld' ? actionWithheldRefusalId : rowCommandRefusalId));
         this.#grid.options.onRefused?.(refusal);
     }
 
@@ -105,7 +104,7 @@ export class RowButtons<Row> {
             return;
         }
         const heard = this.#grid.options.onAction;
-        if (heard !== undefined) this.#grid.asOneStep(() => { heard({ row: now.row, column, action: action.name }); });
+        if (heard !== undefined) this.#grid.gate.asOneStep(() => { heard({ row: now.row, column, action: action.name }); });
     }
 
     // A row's toggle pressed, or Space in its cell (ADR-0710): the state asked for is raised on the row as it is now, or
@@ -167,7 +166,7 @@ export class RowButtons<Row> {
                 });
             },
         });
-        this.#grid.asOneStep(() => { heard(press); });
+        this.#grid.gate.asOneStep(() => { heard(press); });
     }
 
     // The Focus's row, where its cell carries a Cell Button (ADR-0734 section 4): none over a row not in hand.
@@ -226,7 +225,7 @@ export class RowButtons<Row> {
         const at = this.#grid.options.columns.findIndex(each => each.column.name === column);
         const row = 'refused' in now ? undefined : this.#grid.pressedRows.positionOf(now.row, pressed.index);
         if ('refused' in now || at === -1 || row === undefined) {
-            this.#grid.sayRefusal(this.#grid.labelOf(rowCommandRefusalId));
+            this.#grid.live.sayRefusal(this.#grid.labelOf(rowCommandRefusalId));
             this.#grid.options.onRefused?.({ kind: 'commit', reason: 'refused' in now ? now.refused : 'rowLeftTheWindow', cell: cellPosition(pressed.index, Math.max(at, 0)), column });
             return;
         }
@@ -234,14 +233,14 @@ export class RowButtons<Row> {
         const cell = cellPosition(row, at);
         const focus = this.#grid.selection.focus;
         if (focus === undefined || !sameCell(focus, cell)) this.#grid.apply(Selection.empty.click(cell, this.#grid.extent));
-        if (!this.#grid.isEditableCell(cell)) {
-            this.#grid.tellEditNotOpened(cell);
-            this.#grid.sayRefusal(this.#grid.labelOf(rowCommandRefusalId));
+        if (!this.#grid.entries.isEditableCell(cell)) {
+            this.#grid.entries.tellEditNotOpened(cell);
+            this.#grid.live.sayRefusal(this.#grid.labelOf(rowCommandRefusalId));
             return;
         }
-        this.#grid.startEdit(cell, 'overwrite', String(checks));
+        this.#grid.editor.start(cell, 'overwrite', String(checks));
         // The write is all the press means, so it is not taken again once an answer given later lands: it would write back.
-        this.#grid.commitEdit(false);
+        this.#grid.commits.commit(false);
     }
 
     // A pointer's press on a painted button, answered. A toggle's puts the Focus in its cell, so it brings the keyboard
@@ -379,7 +378,7 @@ export class RowButtons<Row> {
         if (pressed === undefined) return;
         // A press past an open editor commits it first, as any click away does; a Reject or a refusal holds it,
         // and the press keeps no meaning of its own (ADR-0034).
-        if (!this.#grid.answerRowCommand()) return;
+        if (!this.#grid.commits.forRowCommand()) return;
         this.#answer(pressed, press !== undefined && press.button === button ? press : stands);
     };
 
@@ -400,7 +399,7 @@ export class RowButtons<Row> {
         if (!same || overRow === undefined || over.column.column.name !== press.column.column.name || !this.#grid.pressedRows.same(press.pressed, overRow)) {
             return;
         }
-        if (!this.#grid.commitEdit()) return;
+        if (!this.#grid.commits.commit()) return;
         this.#answer(press.pressed, press);
     }
 

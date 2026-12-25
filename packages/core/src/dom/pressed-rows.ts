@@ -9,7 +9,7 @@ import type { PressedRow } from './pressed-row';
 
 /** What a press on a row asks of the grid. */
 export type PressedRowsHost<Row> = Pick<GridHost<Row>,
-    'positionOfKey' | 'reconcileSelection' | 'rowAt' | 'sequence' | 'source' | 'state'>;
+    'editedRow' | 'reconcileSelection' | 'rowAt' | 'sequence' | 'source' | 'state'>;
 
 /** The row a press acts on, or why it acts on none, and the row it was made on while the Window holds it. */
 export type TakenRow<Row> = { readonly row: Row }
@@ -54,7 +54,7 @@ export class PressedRows<Row> {
         const rowKey = this.#grid.source.rowKey;
         if (rowKey !== undefined) {
             // A key met twice in one Window names its row only where it was pressed (ADR-0140).
-            const at = this.#grid.positionOfKey(keyOf(rowKey, pressed.row, 'The row an action was pressed on'), pressed.index);
+            const at = this.#grid.editedRow.positionOfKey(keyOf(rowKey, pressed.row, 'The row an action was pressed on'), pressed.index);
             const found = at === undefined ? undefined : this.#grid.rowAt(at);
             return found === undefined ? { refused: 'rowLeftTheWindow' } : found;
         }

@@ -7,7 +7,7 @@ import type { GridHost } from './grid-host';
 
 /** What the pager asks of the grid. */
 export type PagerHost<Row> = Pick<GridHost<Row>,
-    'commitEdit' | 'destroyed' | 'invalidate' | 'options' | 'resolve' | 'root' | 'showFromTop' | 'standAtFoot'
+    'commits' | 'destroyed' | 'invalidate' | 'options' | 'resolve' | 'root' | 'showFromTop' | 'standAtFoot'
     | 'takeKeyboard' | 'totalRows' | 'visible'>;
 
 /** Holds the page shown, and draws the count and the buttons that turn it. */
@@ -108,7 +108,7 @@ export class Pager<Row> {
     // Request raised if the Window does not cover it. The keyboard comes back to the grid, so an open edit is committed
     // first: left standing, it would hold no keyboard on a page that does not show it, and a Reject keeps the page.
     #turnBy(delta: number): void {
-        if (this.#grid.destroyed || this.#grid.options.pageSize === undefined || !this.#grid.commitEdit()) return;
+        if (this.#grid.destroyed || this.#grid.options.pageSize === undefined || !this.#grid.commits.commit()) return;
         this.#turnTo(this.#index + delta);
         this.#grid.takeKeyboard();
         this.#grid.invalidate();

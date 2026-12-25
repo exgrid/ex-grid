@@ -11,7 +11,7 @@ import type { OpenEdit } from './open-edit';
 
 /** What the text of an open edit asks of the grid. */
 export type EditTextHost<Row> = Pick<GridHost<Row>,
-    'afterTyping' | 'bar' | 'openEdit' | 'options'>;
+    'bar' | 'editor' | 'openEdit' | 'options'>;
 
 /** Reads and writes the text of the edit that is open, whichever surface it is typed in, and walks its history. */
 export class EditText<Row> {
@@ -105,7 +105,7 @@ export class EditText<Row> {
         this.write(edit, state.text, state.start, state.end, 'history');
         const surface = this.surface(edit);
         // Told as typing is, so whatever hears the field, a Chrome's contents among them, hears the text it shows.
-        if (surface === undefined) this.#grid.afterTyping(edit);
+        if (surface === undefined) this.#grid.editor.afterTyping(edit);
         else surface.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: redo ? 'historyRedo' : 'historyUndo' }));
     }
 

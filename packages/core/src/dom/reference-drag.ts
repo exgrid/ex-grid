@@ -18,9 +18,9 @@ import type { PointedText } from './pointing';
 
 /** What dragging a Reference Outline asks of the grid. */
 export type ReferenceDragHost<Row> = Pick<GridHost<Row>,
-    'askReferences' | 'bands' | 'closeCompletion' | 'editText' | 'extent' | 'geometry' | 'inputOrder' | 'invalidate'
-    | 'openEdit' | 'options' | 'point' | 'readableEdge' | 'referenceOutlines' | 'root' | 'scrollLeftPx' | 'setDragging'
-    | 'styles' | 'visible'>;
+    'askReferences' | 'bands' | 'editText' | 'extent' | 'geometry' | 'help' | 'inputOrder' | 'invalidate' | 'openEdit'
+    | 'options' | 'point' | 'readableEdge' | 'referenceOutlines' | 'root' | 'scrollLeftPx' | 'setDragging' | 'styles'
+    | 'visible'>;
 
 // A grip as it was drawn (ADR-0480): in the pinned layer or the scrolling one, and in a band of Pinned Rows, whose
 // rows it stands over, or among the scrolling rows (ADR-0600).
@@ -225,7 +225,7 @@ export class ReferenceDrag<Row> {
         drag.length = answer.length;
         drag.written = text;
         drag.reached = reached;
-        this.#grid.closeCompletion();
+        this.#grid.help.close();
         this.#grid.askReferences();
         this.#grid.point.tell();
         this.#grid.invalidate();

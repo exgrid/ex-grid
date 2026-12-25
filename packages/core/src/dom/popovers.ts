@@ -21,10 +21,10 @@ import type { OrderTaken } from './order-taken';
 
 /** What what stands over the grid asks of the grid. */
 export type PopoversHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'columnNames' | 'destroyed' | 'findPanelGone'
-    | 'hearVisualViewport' | 'inputOrder' | 'invalidate' | 'keyField' | 'labelOf' | 'openEdit' | 'options'
-    | 'releaseVisualViewport' | 'root' | 'scroller' | 'stillUnder' | 'takeChromeFocus' | 'takeKeyboard' | 'underBar'
-    | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport' | 'works'>;
+    'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'columnNames' | 'destroyed' | 'findPanelGone'
+    | 'inputOrder' | 'invalidate' | 'keyField' | 'labelOf' | 'openEdit' | 'options' | 'root' | 'scroller' | 'stillUnder'
+    | 'takeChromeFocus' | 'takeKeyboard' | 'underBar' | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport'
+    | 'works'>;
 
 /** The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The Context Menu
  * is held where it was opened in the Viewport's readable box and against what: an order, columns or a source that moved
@@ -132,7 +132,7 @@ export class Popovers<Row> {
         const answers = {
             run: (index: number) => { this.run(index); },
             cancel: () => { this.close(true); },
-            answered: this.#grid.answer,
+            answered: this.#grid.inputOrder.answer,
             toFilter: (where: 'filterFirst' | 'filterLast' | 'filterSearch') => { this.#grid.columnMenu.toFilter(where); },
         };
         const items: MenuPlace = slot === undefined
@@ -142,7 +142,7 @@ export class Popovers<Row> {
                 (control, preventScroll, owed) => { this.#grid.takeChromeFocus(control, preventScroll, owed); });
         this.#standing = { ...popover, items };
         // A frame placed against the visual viewport follows it while it stands, and only then (ADR-0262).
-        if (popover.kind === 'context' && popover.client !== undefined) this.#grid.hearVisualViewport();
+        if (popover.kind === 'context' && popover.client !== undefined) this.#grid.visualViewport.hear();
         this.place();
         this.#grid.scroller.after(popover.element);
         try {
@@ -238,13 +238,13 @@ export class Popovers<Row> {
         if (!isA(contents, 'HTMLElement')) throw new TypeError("A Consumer's popover's content function answers the element to show (ADR-0050, item 16).");
         // The contents may have opened another popover as they were made: this one takes its place.
         this.close(false);
-        const frame = new ConsumerPopoverFrame(this.#grid.root.ownerDocument, label, contents, this.#grid.answer);
+        const frame = new ConsumerPopoverFrame(this.#grid.root.ownerDocument, label, contents, this.#grid.inputOrder.answer);
         this.#standing = { kind: 'consumer', element: frame.element, frame, opening, stands };
         this.place();
         if (stands.under !== undefined) this.#grid.buttons.showOpen();
         this.#grid.scroller.after(frame.element);
         frame.focusFirst();
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
     }
 
     // Closes the popover standing. However the core closes it, the keyboard comes back to the grid
@@ -282,7 +282,7 @@ export class Popovers<Row> {
         const active = doc.activeElement;
         const ours = active === null || active === doc.body || active === doc.documentElement || this.#grid.root.contains(active);
         popover.element.remove();
-        this.#grid.releaseVisualViewport();
+        this.#grid.visualViewport.release();
         if (held || (giveBack && ours)) this.#grid.takeKeyboard();
         this.#grid.invalidate();
     }
@@ -322,7 +322,7 @@ export class Popovers<Row> {
         const popover = this.#standing;
         if (popover === undefined) return;
         if (popover.kind === 'context' && popover.client !== undefined) {
-            const rect = this.#grid.visualViewport;
+            const rect = this.#grid.visualViewport.rect;
             if (rect !== undefined) writeAttribute(popover.element, 'style', framedContextMenuStyle(popover.client, rect));
             // A frame stands on the page's frame layer, above its own fixed bars (ADR-0700 section 9).
             writeAttribute(popover.element, 'data-ex-framed', '');

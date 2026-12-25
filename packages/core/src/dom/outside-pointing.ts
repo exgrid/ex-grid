@@ -11,7 +11,7 @@ import type { GridHost } from './grid-host';
 
 /** What pointing at the grid from outside asks of the grid. */
 export type OutsidePointingHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'cellUnder' | 'columnNamed' | 'columnUnderHeader' | 'destroyed' | 'editing' | 'header' | 'headerPx'
+    'cellUnder' | 'columnNamed' | 'columnUnderHeader' | 'destroyed' | 'editing' | 'header' | 'headerPx' | 'inputOrder'
     | 'inRowHeadings' | 'invalidate' | 'options' | 'reveals' | 'rowAt' | 'scrollLeftPx' | 'setDragging' | 'state'
     | 'styles' | 'totalRows' | 'viewport' | 'visible'>;
 
@@ -126,7 +126,7 @@ export class OutsidePointing<Row> {
      */
     #handOverOnRows(event: MouseEvent): void {
         event.preventDefault();
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         this.#grid.setDragging(false);
         const pointedAt = this.#declared;
         if (event.button !== 0 || pointedAt === undefined || event.target !== this.#grid.viewport) return;

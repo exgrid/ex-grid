@@ -15,7 +15,7 @@ import { inInputRoot, inProductSurface } from './input-root';
 
 /** What taking a held input again asks of the grid. */
 export type HeldInputsHost<Row> = Pick<GridHost<Row>,
-    'copies' | 'destroyed' | 'editText' | 'inputRoot' | 'keyField' | 'metaIsPrimary' | 'openEdit' | 'pastes' | 'refuse'
+    'copies' | 'destroyed' | 'editText' | 'inputRoot' | 'keyField' | 'live' | 'metaIsPrimary' | 'openEdit' | 'pastes'
     | 'reports' | 'root'>;
 
 /** A press let through for the drag the browser starts from it (ADR-0362): the control its default focuses, and whether
@@ -105,7 +105,7 @@ export class HeldInputs<Row> {
                 if (!grids) {
                     if (field !== undefined && flavours !== undefined) typeText(field, flavours.text, 'insertFromPaste');
                 } else if (flavours === undefined) {
-                    this.#grid.refuse({ kind: 'paste', reason: 'unreadable' });
+                    this.#grid.live.refuse({ kind: 'paste', reason: 'unreadable' });
                 } else {
                     this.#grid.pastes.flavours(flavours.text, flavours.html);
                 }
@@ -219,7 +219,7 @@ export class HeldInputs<Row> {
         void this.#grid.reports.writeClipboard(this.#grid.root, Promise.resolve(fieldCopyFlavours(text))).then(undefined, (error: unknown) => {
             if (this.#grid.destroyed) return;
             if (typeof error === 'object' && error !== null && Reflect.get(error, 'name') === 'NotAllowedError') {
-                this.#grid.refuse({ kind: 'copy', reason: 'clipboardUnavailable' });
+                this.#grid.live.refuse({ kind: 'copy', reason: 'clipboardUnavailable' });
                 return;
             }
             throw error;

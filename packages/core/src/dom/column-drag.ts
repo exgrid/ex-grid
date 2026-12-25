@@ -17,8 +17,8 @@ import type { GridHost } from './grid-host';
 
 /** What a column's drag asks of the grid. */
 export type ColumnDragHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'columnNamed' | 'columnUnderHeader' | 'consumeClick' | 'devicePixelRatio' | 'extent' | 'grouping'
-    | 'headerPx' | 'invalidate' | 'options' | 'reconcileSelection' | 'root' | 'scrollLeftPx' | 'scrollTopPx'
+    'columnNamed' | 'columnUnderHeader' | 'consumeClick' | 'devicePixelRatio' | 'extent' | 'grouping' | 'headerPx'
+    | 'inputOrder' | 'invalidate' | 'options' | 'reconcileSelection' | 'root' | 'scrollLeftPx' | 'scrollTopPx'
     | 'selection' | 'spacer' | 'styles'>;
 
 // A column handle standing (ADR-0700 section 10): what a drag of it does, the column it stands on by name, its element,
@@ -176,7 +176,7 @@ export class ColumnDrag<Row> {
         // Another button let go mid-drag ends nothing: the drag is the left button's.
         if (gesture === undefined || event.button !== 0) return;
         this.end();
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         // A pointer's drag from a handle is followed by no click of its own: the next click is the user's.
         const pointer = this.#byPointer;
         if (gesture.kind === 'resize') {

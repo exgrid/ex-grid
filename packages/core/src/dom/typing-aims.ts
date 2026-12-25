@@ -12,8 +12,8 @@ import type { DroppedAim, TypingAim } from './dropped-aim';
 
 /** What following typing's aim asks of the grid. */
 export type TypingAimsHost<Row> = Pick<GridHost<Row>,
-    'inputOrder' | 'isEditableCell' | 'labelOf' | 'options' | 'reconcileSelection' | 'reveals' | 'rowInHand'
-    | 'rowsAsked' | 'sayRefusal' | 'selection' | 'sequence'>;
+    'entries' | 'inputOrder' | 'labelOf' | 'live' | 'options' | 'reconcileSelection' | 'reveals' | 'rowInHand'
+    | 'rowsAsked' | 'selection' | 'sequence'>;
 
 /** What typing is aimed at: a Selection dropped since it was painted throws it away, and a row not in hand makes it wait. */
 export class TypingAims<Row> {
@@ -71,7 +71,7 @@ export class TypingAims<Row> {
                 const focus = this.#grid.selection.focus;
                 if (focus === undefined || !sameCell(focus, at) || sequence !== this.#grid.sequence() || this.#grid.rowInHand(at) === undefined) {
                     this.#refused = true;
-                    this.#grid.sayRefusal(this.#grid.labelOf(typingNotTakenId));
+                    this.#grid.live.sayRefusal(this.#grid.labelOf(typingNotTakenId));
                     return;
                 }
                 take();
@@ -130,7 +130,7 @@ export class TypingAims<Row> {
     discarded(): boolean {
         const dropped = this.#dropped;
         if (dropped === undefined) return false;
-        if (!dropped.told && dropped.focus !== undefined && (this.#grid.isEditableCell(dropped.focus) || this.waitsFor(dropped.focus))) {
+        if (!dropped.told && dropped.focus !== undefined && (this.#grid.entries.isEditableCell(dropped.focus) || this.waitsFor(dropped.focus))) {
             dropped.told = true;
             this.#grid.options.onEditDiscarded?.(dropped.reason);
         }

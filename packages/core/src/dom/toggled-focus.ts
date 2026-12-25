@@ -12,7 +12,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Focus a toggle remembers asks of the grid. */
 export type ToggledFocusHost<Row> = Pick<GridHost<Row>,
-    'bands' | 'options' | 'positionOfKey' | 'reveals' | 'rowAt' | 'selection' | 'sequence' | 'source' | 'totalRows'>;
+    'bands' | 'editedRow' | 'options' | 'reveals' | 'rowAt' | 'selection' | 'sequence' | 'source' | 'totalRows'>;
 
 // The Focus a row's toggle remembers for the rows that answer it (ADR-0710): the row by its key, or by its position, and
 // the state asked for, which tells the answer from rows that moved for another reason.
@@ -83,7 +83,7 @@ export class ToggledFocus<Row> {
         if (column === undefined) return undefined;
         // A row the Window did not hold when the toggle was taken has no key, and one whose key the Window no longer
         // holds is not found by it: either is still its position while the order it was taken in holds.
-        const byKey = toggled.key === undefined ? undefined : this.#grid.positionOfKey(toggled.key, toggled.row);
+        const byKey = toggled.key === undefined ? undefined : this.#grid.editedRow.positionOfKey(toggled.key, toggled.row);
         const row = byKey !== undefined ? byKey : this.#grid.sequence() === toggled.sequence ? toggled.row : undefined;
         if (row === undefined || row >= this.#grid.totalRows) return undefined;
         const kept = cellPosition(row, column);
@@ -117,7 +117,7 @@ export class ToggledFocus<Row> {
             return undefined;
         }
         const column = this.#grid.options.columns.findIndex(each => each.column.name === toggled.column);
-        const at = toggled.key === undefined ? toggled.row : this.#grid.positionOfKey(toggled.key, toggled.row);
+        const at = toggled.key === undefined ? toggled.row : this.#grid.editedRow.positionOfKey(toggled.key, toggled.row);
         const found = at === undefined ? undefined : this.#grid.rowAt(at);
         if (column === -1 || at === undefined || found === undefined || this.#grid.options.rowToggle?.isOpen(found.row) !== toggled.open) {
             this.#row = { ...toggled, selection: held };

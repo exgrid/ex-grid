@@ -19,10 +19,10 @@ import { frameBox, frameButton } from './touch-frame';
 
 /** What the fill handle asks of the grid. */
 export type FillHandleHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'apply' | 'askTargetRows' | 'destroyed' | 'editing' | 'extent' | 'geometry' | 'handedVersion'
-    | 'hearVisualViewport' | 'ids' | 'invalidate' | 'labelOf' | 'options' | 'pointOf' | 'raiseWrite' | 'readableEdge'
-    | 'reconcileSelection' | 'refuse' | 'releaseVisualViewport' | 'root' | 'scroller' | 'scrollLeftPx' | 'selection'
-    | 'sequence' | 'setDragging' | 'source' | 'styles' | 'supersedeFill' | 'touch' | 'visible' | 'visualViewport'>;
+    'apply' | 'destroyed' | 'editing' | 'extent' | 'gate' | 'geometry' | 'handedVersion' | 'ids' | 'inputOrder'
+    | 'invalidate' | 'labelOf' | 'live' | 'options' | 'pointOf' | 'readableEdge' | 'reconcileSelection' | 'root'
+    | 'scroller' | 'scrollLeftPx' | 'selection' | 'sequence' | 'setDragging' | 'source' | 'styles' | 'touch' | 'visible'
+    | 'visualViewport' | 'writeKeys'>;
 
 // A Fill by touch standing (ADR-0045 Q10, ADR-0700 section 11): the source, and the order and the source it was taken
 // under, as a fill-handle drag's are; the bar that applies or cancels it; and what the handle has reached, the cell and
@@ -171,22 +171,22 @@ export class FillHandle<Row> {
         this.#grid.source.publishGathered?.();
         this.#grid.reconcileSelection();
         if (drag.binding !== this.#grid.source) {
-            this.#grid.refuse({ kind: 'paste', reason: 'sourceChanged' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'sourceChanged' });
             return;
         }
         if (drag.sequence !== this.#grid.sequence()) {
-            this.#grid.refuse({ kind: 'paste', reason: 'orderMoved' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'orderMoved' });
             return;
         }
         if (decision.refused) {
-            this.#grid.refuse({ kind: 'paste', reason: decision.reason }, decision.column);
+            this.#grid.live.refuse({ kind: 'paste', reason: decision.reason }, decision.column);
             return;
         }
         // Nobody taking the intent is nobody accepting it: the Selection stays on the source.
         if (this.#grid.options.onFill === undefined) return;
         const { extension } = decision;
         // The cells the fill would write are asked by their rows (ADR-0520), the source's own never.
-        this.#grid.askTargetRows([extension.target], undefined, () => { this.#raised(drag, extension); });
+        this.#grid.gate.askRows([extension.target], undefined, () => { this.#raised(drag, extension); });
     }
 
     // Fill, chosen from the Context Menu while touch is the input (ADR-0045 Q10, ADR-0700 section 11): the Selection's one
@@ -210,7 +210,7 @@ export class FillHandle<Row> {
             const made = frameButton(doc, id, this.#grid.labelOf(id), () => {
                 if (this.#touch?.bar !== bar || made.disabled) return;
                 run();
-                this.#grid.answer();
+                this.#grid.inputOrder.answer();
             });
             return made;
         };
@@ -221,7 +221,7 @@ export class FillHandle<Row> {
         bar.append(said, actions);
         this.#touch = { source, sequence: this.#grid.sequence(), binding: this.#grid.source, bar, apply, outline: undefined, reached: undefined };
         this.#grid.scroller.after(bar);
-        this.#grid.hearVisualViewport();
+        this.#grid.visualViewport.hear();
         this.placeBar();
         this.#grid.invalidate();
     }
@@ -262,7 +262,7 @@ export class FillHandle<Row> {
         if (fill === undefined) return;
         this.#touch = undefined;
         fill.bar.remove();
-        this.#grid.releaseVisualViewport();
+        this.#grid.visualViewport.release();
         this.#grid.invalidate();
     }
 
@@ -274,7 +274,7 @@ export class FillHandle<Row> {
     // The bar stands across the bottom of the visual viewport, clear of the cells a finger drags over above it.
     placeBar(): void {
         const fill = this.#touch;
-        const rect = this.#grid.visualViewport;
+        const rect = this.#grid.visualViewport.rect;
         if (fill === undefined || rect === undefined) return;
         writeAttribute(fill.bar, 'style', fillBarStyle(rect));
     }
@@ -283,12 +283,12 @@ export class FillHandle<Row> {
     #raised(drag: { readonly source: SelectionRange; readonly sequence: number; readonly binding: GridSource<Row> }, extension: FillExtension): void {
         const listener = this.#grid.options.onFill;
         if (listener === undefined) return;
-        this.#grid.supersedeFill();
+        this.#grid.writeKeys.supersede();
         const controller = new AbortController();
         const intent = new GridFillIntent(drag.source, extension.target, extension.direction, this.#grid.handedVersion(), controller.signal);
         // The user's own write (ADR-0142 D1), taken back if refused; what the source gathered while the Consumer
         // filled is put out as it answers (D5). The Selection is placed once the fill lands, now or later (ADR-0380).
-        this.#grid.raiseWrite(intent, controller, [intent.target], () => listener(intent), () => {
+        this.#grid.gate.raise(intent, controller, [intent.target], () => listener(intent), () => {
             if (!intent.refused) this.#selectFilled(drag.source, intent.target, drag.sequence, drag.binding);
         });
     }

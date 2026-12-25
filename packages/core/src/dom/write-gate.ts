@@ -17,9 +17,8 @@ import type { OpenEdit } from './open-edit';
 
 /** What a write's way to the Consumer asks of the grid. */
 export type WriteGateHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'apply' | 'extent' | 'firstVisibleCell' | 'inputOrder' | 'labelOf' | 'noteUserWrite' | 'options'
-    | 'reconcileSelection' | 'refuse' | 'say' | 'sayRefusal' | 'selection' | 'sequence' | 'source' | 'state'
-    | 'userWriteAnswered'>;
+    'aims' | 'apply' | 'extent' | 'firstVisibleCell' | 'inputOrder' | 'labelOf' | 'live' | 'options'
+    | 'reconcileSelection' | 'selection' | 'sequence' | 'source' | 'state' | 'userWrites'>;
 
 /** What every write the grid raises goes through, whichever gesture raised it. */
 export class WriteGate<Row> {
@@ -51,7 +50,7 @@ export class WriteGate<Row> {
     // Raises a paste's or a fill's intent, which `hear` hands to the Consumer: a write of the user's own over `targets` from
     // here on (ADR-0142, D1). `landed` runs once the Consumer has answered, now or later, refused or not.
     raise(intent: GridPasteIntent | GridFillIntent, controller: AbortController, targets: readonly SelectionRange[], hear: () => unknown, landed: () => void): void {
-        const written = this.#grid.noteUserWrite(targets);
+        const written = this.#grid.userWrites.note(targets);
         const answer = this.hear(hear, failed => { this.answered(intent, written, failed); });
         if (answer === undefined) landed();
         else this.pend(answer, intent, controller, written, landed);
@@ -78,7 +77,7 @@ export class WriteGate<Row> {
     answered(intent: { seal(): void; readonly refused: boolean }, written: UserWrite, failed: boolean): void {
         intent.seal();
         this.#grid.source.publishGathered?.();
-        this.#grid.userWriteAnswered(written, failed || intent.refused);
+        this.#grid.userWrites.answered(written, failed || intent.refused);
     }
 
     // A paste's or a fill's intent answered later (ADR-0380 section 2): it is pending with no editor, and an Escape
@@ -90,17 +89,17 @@ export class WriteGate<Row> {
             controller, edit: undefined, phase: 'intent', underWay: true,
             cancelled: () => {
                 this.answered(intent, written, true);
-                this.#grid.refuse({ kind: 'paste', reason: 'cancelled' });
+                this.#grid.live.refuse({ kind: 'paste', reason: 'cancelled' });
             },
             answersCancel: () => intent.answeringCancel,
-            answeredBeforeCancel: () => { if (!intent.refused) this.#grid.sayRefusal(this.#grid.labelOf(pasteAlreadyLandedId)); },
+            answeredBeforeCancel: () => { if (!intent.refused) this.#grid.live.sayRefusal(this.#grid.labelOf(pasteAlreadyLandedId)); },
         }, false, () => {
             this.answered(intent, written, false);
             landed();
             return true;
         }, () => { this.answered(intent, written, true); });
         // Said once, as it starts: the root says it for as long as it lasts (ADR-0240 section 12).
-        if (this.#grid.inputOrder.underWay) this.#grid.say(this.#grid.labelOf(pasteUnderWayId));
+        if (this.#grid.inputOrder.underWay) this.#grid.live.say(this.#grid.labelOf(pasteUnderWayId));
     }
 
     // Whether a write key is the grid's: someone hears the write, and some column takes one.
@@ -123,7 +122,7 @@ export class WriteGate<Row> {
         this.#grid.reconcileSelection();
         const dropped = this.#grid.aims.dropped?.reason;
         if (dropped !== undefined) {
-            this.#grid.refuse({ kind: 'paste', reason: dropped === 'sourceChanged' ? 'sourceChanged' : 'orderMoved' });
+            this.#grid.live.refuse({ kind: 'paste', reason: dropped === 'sourceChanged' ? 'sourceChanged' : 'orderMoved' });
             return undefined;
         }
         const selection = this.#grid.selection;
@@ -148,13 +147,13 @@ export class WriteGate<Row> {
             return;
         }
         if (ask.cellCount > this.#grid.options.copyCellCap) {
-            this.#grid.refuse({ kind: 'paste', reason: 'tooLarge' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'tooLarge' });
             return;
         }
         const judged = (rowAt: (row: number) => Row): boolean => {
             const cell = firstCellNotEditable(targets, column => itemAt(columns, column).editableOf, rowAt);
             if (cell === undefined) return true;
-            this.#grid.refuse({ kind: 'paste', reason: 'targetCellNotEditable' }, cell.column, cell.row);
+            this.#grid.live.refuse({ kind: 'paste', reason: 'targetCellNotEditable' }, cell.column, cell.row);
             return false;
         };
         const { window, windowStart } = this.#grid.state;
@@ -171,17 +170,17 @@ export class WriteGate<Row> {
             : source.rows(run, controller.signal))));
         this.#grid.inputOrder.pend(reading, {
             controller, edit, phase: 'rows',
-            cancelled: cancelled ?? ((): void => { this.#grid.refuse({ kind: 'paste', reason: 'cancelled' }); }),
+            cancelled: cancelled ?? ((): void => { this.#grid.live.refuse({ kind: 'paste', reason: 'cancelled' }); }),
         }, false, answers => {
             // Judged on the newest rows the source holds, as the gesture was (ADR-0142 D5): what moved while the rows
             // were out makes them, and the positions they were asked at, someone else's (ADR-0011).
             this.#grid.source.publishGathered?.();
             if (source !== this.#grid.source) {
-                this.#grid.refuse({ kind: 'paste', reason: 'sourceChanged' });
+                this.#grid.live.refuse({ kind: 'paste', reason: 'sourceChanged' });
                 return false;
             }
             if (version !== this.#grid.sequence()) {
-                this.#grid.refuse({ kind: 'paste', reason: 'orderMoved' });
+                this.#grid.live.refuse({ kind: 'paste', reason: 'orderMoved' });
                 return false;
             }
             const rows = new Map<number, Row>();
@@ -193,7 +192,7 @@ export class WriteGate<Row> {
             });
             // A run that came back short is not the whole target, and a row not asked is never read as a yes.
             if (short) {
-                this.#grid.refuse({ kind: 'paste', reason: 'targetRowsUnavailable' });
+                this.#grid.live.refuse({ kind: 'paste', reason: 'targetRowsUnavailable' });
                 return false;
             }
             if (!judged(row => this.#askedRow(rows, row))) return false;
@@ -201,7 +200,7 @@ export class WriteGate<Row> {
             return true;
         }, () => {
             // Said, and the failure itself left to surface: the refusal is the user's, the error the Consumer's.
-            this.#grid.refuse({ kind: 'paste', reason: 'targetRowsUnavailable' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'targetRowsUnavailable' });
         });
     }
 

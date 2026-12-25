@@ -29,12 +29,12 @@ import { sameLook, markKey, type RowLook, type OverhungCell, type RowPaint } fro
 
 /** What painting the rows asks of the grid. */
 export type RowPainterHost<Row> = Pick<GridHost<Row>,
-    'appearances' | 'away' | 'bands' | 'buttons' | 'cellIconRoomPx' | 'cellId' | 'cellNaming' | 'cells' | 'cellWidths'
-    | 'editorPlace' | 'find' | 'geometry' | 'headerRowCount' | 'highlights' | 'labelOf' | 'layers' | 'openEdit'
-    | 'options' | 'pager' | 'panelKeyboard' | 'placeholderMode' | 'placement' | 'positionOfKey' | 'pressedRows'
-    | 'reports' | 'root' | 'rowAt' | 'rowFitting' | 'rowHeadings' | 'rowMarks' | 'rowPanelHeightsNow' | 'rowPanels'
-    | 'rowResize' | 'scrollable' | 'scrollTopPx' | 'selection' | 'source' | 'spanOf' | 'state' | 'styles' | 'viewport'
-    | 'visible' | 'widths'>;
+    'appearances' | 'bands' | 'buttons' | 'cellIconRoomPx' | 'cellId' | 'cellNaming' | 'cells' | 'cellWidths'
+    | 'editedRow' | 'editorPlace' | 'find' | 'geometry' | 'headerRowCount' | 'highlights' | 'labelOf' | 'layers'
+    | 'openEdit' | 'options' | 'pager' | 'panelKeyboard' | 'placeholderMode' | 'placement' | 'pressedRows' | 'reports'
+    | 'root' | 'rowAt' | 'rowFitting' | 'rowHeadings' | 'rowMarks' | 'rowPanelHeightsNow' | 'rowPanels' | 'rowResize'
+    | 'scrollable' | 'scrollTopPx' | 'selection' | 'source' | 'spanOf' | 'state' | 'styles' | 'viewport' | 'visible'
+    | 'widths'>;
 
 // The key a painted row is kept by, its Row Key or without one the row itself. The painted rows are checked whether
 // the Window was vouched for or not, so a broken promise is refused by name as soon as it reaches the screen
@@ -386,7 +386,7 @@ export class RowPainter<Row> {
         const kept = this.#grid.rowPanels.keep(active, this.#rowPanelEdges(), (key, was) => {
             const held = this.#grid.rowAt(was)?.row;
             const index = held !== undefined && distinctKeyOf(held, was, rowKey) === key ? was
-                : rowKey === undefined ? undefined : this.#grid.positionOfKey(key as RowKey, was); // oxlint-disable-line typescript/no-unsafe-type-assertion -- what a source with a Row Key keeps its rows by is that key
+                : rowKey === undefined ? undefined : this.#grid.editedRow.positionOfKey(key as RowKey, was); // oxlint-disable-line typescript/no-unsafe-type-assertion -- what a source with a Row Key keeps its rows by is that key
             const heightPx = index === undefined ? undefined : panels?.heightOf(index);
             if (index === undefined || heightPx === undefined) return undefined;
             const above = index < visible.start;
@@ -571,7 +571,7 @@ export class RowPainter<Row> {
     #hideEditedOverhang(): void {
         const edit = this.#grid.openEdit;
         const hidden = new Set<HTMLElement>();
-        if (edit !== undefined && !this.#grid.away(edit)) {
+        if (edit !== undefined && !this.#grid.editedRow.away(edit)) {
             for (const { look, overhung } of this.#painted.values()) {
                 if (look.index === edit.cell.row) for (const { element, of } of overhung) if (of === edit.cell.column) hidden.add(element);
             }

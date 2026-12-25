@@ -20,7 +20,7 @@ import type { OrderTaken } from './order-taken';
 
 /** What the status line asks of the grid. */
 export type StatusLineHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'apply' | 'columnNames' | 'commitEdit' | 'destroyed' | 'extent' | 'invalidate' | 'labelOf'
+    'apply' | 'columnNames' | 'commits' | 'destroyed' | 'extent' | 'inputOrder' | 'invalidate' | 'labelOf'
     | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root'
     | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'state' | 'stepToError' | 'takeKeyboard'
     | 'totalRows'>;
@@ -209,7 +209,7 @@ export class StatusLine<Row> {
     // "Select all N rows" under a pager (ADR-0015): what Ctrl+A does without one, the explicit way past the page.
     // An open edit is committed first, as a press on the corner commits it, and a Reject keeps the Selection.
     readonly #onSelectWholeResult = (): void => {
-        if (this.#grid.destroyed || !this.#grid.commitEdit()) return;
+        if (this.#grid.destroyed || !this.#grid.commits.commit()) return;
         this.#grid.reconcileSelection();
         const extent = this.#grid.extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) return;
@@ -248,7 +248,7 @@ export class StatusLine<Row> {
         const press = this.#markResultPress;
         this.#markResultPress = undefined;
         const marks = this.#grid.rowMarks.marks;
-        if (this.#grid.destroyed || marks === undefined || !this.#grid.commitEdit()) return;
+        if (this.#grid.destroyed || marks === undefined || !this.#grid.commits.commit()) return;
         this.#grid.takeKeyboard();
         if (!this.#grid.markPresses.holds(press)) return;
         this.#grid.markPresses.raise(marks, { kind: 'allRows', marked: true, rowSequenceVersion: this.#grid.state.rowSequenceVersion });
@@ -328,8 +328,8 @@ export class StatusLine<Row> {
         if (this.#grid.destroyed || this.#grid.options.onSummaryFiguresChanged === undefined) return;
         event.preventDefault();
         event.stopPropagation();
-        this.#grid.answer();
-        if (!this.#grid.commitEdit()) return;
+        this.#grid.inputOrder.answer();
+        if (!this.#grid.commits.commit()) return;
         const menu = new SummaryMenu(this.#grid.root.ownerDocument, figure => { this.#toggleSummaryFigure(menu, figure); });
         menu.paint(this.#grid.options.summaryFigures, id => this.#grid.labelOf(id), this.#grid.options.commandLabel);
         this.#grid.popovers.standFrame(() => menu.element, this.#grid.labelOf(summaryLabelIds.menu));
@@ -342,7 +342,7 @@ export class StatusLine<Row> {
     // that differ from the ones shown: two presses report the same choices however the Consumer is timed (the spine's
     // sixth rule).
     #toggleSummaryFigure(menu: SummaryMenu, figure: SummaryFigure): void {
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         const heard = this.#grid.options.onSummaryFiguresChanged;
         if (!menu.standing || heard === undefined) return;
         const choice = toggledFigures(this.#summaryChoice ?? this.#grid.options.summaryFigures, figure);
@@ -377,7 +377,7 @@ export class StatusLine<Row> {
     readonly #onErrorCountPressed = (): void => {
         // An edit left open commits first, as the line's other buttons commit it (ED-26): the step would otherwise move
         // the Focus out from under it.
-        if (this.#grid.destroyed || this.#grid.options.findError === undefined || !this.#grid.commitEdit()) return;
+        if (this.#grid.destroyed || this.#grid.options.findError === undefined || !this.#grid.commits.commit()) return;
         this.#grid.takeKeyboard();
         this.#grid.stepToError(false);
     };

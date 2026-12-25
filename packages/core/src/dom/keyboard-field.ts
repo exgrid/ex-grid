@@ -12,10 +12,9 @@ import type { RowBand } from './row-bands';
 
 /** What the Keyboard Field asks of the grid. */
 export type KeyboardFieldHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'bands' | 'canEdit' | 'destroyed' | 'editorPlace' | 'editorTyped' | 'editText' | 'firstVisibleCell'
-    | 'focusEditor' | 'invalidate' | 'keyField' | 'keyFieldLayer' | 'openEdit' | 'options' | 'placement'
-    | 'reconcileSelection' | 'reveals' | 'root' | 'rowAt' | 'scrollClearance' | 'selection' | 'styles' | 'takesTyping'
-    | 'typeAimed' | 'visible' | 'write'>;
+    'aims' | 'bands' | 'destroyed' | 'editor' | 'editorPlace' | 'editText' | 'entries' | 'firstVisibleCell'
+    | 'invalidate' | 'keyField' | 'keyFieldLayer' | 'openEdit' | 'options' | 'placement' | 'reconcileSelection'
+    | 'reveals' | 'root' | 'rowAt' | 'scrollClearance' | 'selection' | 'styles' | 'typeAimed' | 'visible' | 'write'>;
 
 /** Stands the Keyboard Field over the Focus, and carries what an IME composes in it into the edit it opens. */
 export class KeyboardField<Row> {
@@ -140,13 +139,13 @@ export class KeyboardField<Row> {
                 if (edit.slot !== undefined) edit.slot.text = editor.value;
             }
             // Typed as the field types, so the bar shows it and its References are asked again (ADR-0051, ADR-0057).
-            if (text !== '') this.#grid.editorTyped();
-        } else if (!this.#grid.destroyed && this.#grid.canEdit) {
+            if (text !== '') this.#grid.editor.onTyped();
+        } else if (!this.#grid.destroyed && this.#grid.entries.canEdit) {
             this.#grid.typeAimed(text, this.#aim);
         }
         this.#aim = undefined;
         if (this.#grid.openEdit === undefined || this.#grid.root.ownerDocument.activeElement !== field) this.settle();
-        this.#grid.focusEditor();
+        this.#grid.editor.focus();
     }
 
     // The Keyboard Field unseen and empty again: once the keyboard has left it, or when its text opened
@@ -185,6 +184,6 @@ export class KeyboardField<Row> {
     // composing keeps what it takes until it ends, when its text is judged as typed text is (ADR-0080).
     takesText(): boolean {
         const focus = this.#grid.selection.focus;
-        return this.#composing || focus === undefined || this.#grid.takesTyping(focus);
+        return this.#composing || focus === undefined || this.#grid.entries.takesTyping(focus);
     }
 }

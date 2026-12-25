@@ -13,8 +13,8 @@ import type { HeldClick, PressedRow } from './pressed-row';
 
 /** What the marks' checkboxes asks of the grid. */
 export type MarkPressesHost<Row> = Pick<GridHost<Row>,
-    'answerRowCommand' | 'commitEdit' | 'labelOf' | 'options' | 'orderNow' | 'pager' | 'pointedAtNow' | 'pressedRows'
-    | 'rowMarks' | 'sayRefusal' | 'selection' | 'source' | 'state' | 'stillUnder' | 'viewport'>;
+    'commits' | 'labelOf' | 'live' | 'options' | 'orderNow' | 'pager' | 'pointedAtNow' | 'pressedRows' | 'rowMarks'
+    | 'selection' | 'source' | 'state' | 'stillUnder' | 'viewport'>;
 
 /** A press on the header's checkbox: under a pager, the page it was pressed on too (ADR-0015). */
 interface HeaderMarkPress extends OrderTaken {
@@ -68,7 +68,7 @@ export class MarkPresses<Row> {
         if (marks === undefined) return;
         const now = this.#grid.pressedRows.take(pressed, left);
         if ('refused' in now) {
-            this.#grid.sayRefusal(this.#grid.labelOf(rowCommandRefusalId));
+            this.#grid.live.sayRefusal(this.#grid.labelOf(rowCommandRefusalId));
             this.#grid.options.onRefused?.({ kind: 'mark', reason: now.refused });
             return;
         }
@@ -178,7 +178,7 @@ export class MarkPresses<Row> {
         if (!isA(box, 'Element') || !this.#boxes.has(box)) return;
         const pressed = press !== undefined && press.box === box ? press.pressed : this.#grid.pressedRows.of(box);
         if (pressed === undefined) return;
-        if (!this.#grid.answerRowCommand()) return;
+        if (!this.#grid.commits.forRowCommand()) return;
         this.#pressRow(pressed, this.#boxes.get(box) !== true);
     };
 
@@ -194,7 +194,7 @@ export class MarkPresses<Row> {
         if (press === undefined || target === press.box) return;
         this.#press = undefined;
         if (press.box.isConnected || !isA(target, 'Element') || !this.#boxes.has(target)) return;
-        if (!this.#grid.commitEdit()) return;
+        if (!this.#grid.commits.commit()) return;
         this.#pressRow(press.pressed, this.#boxes.get(press.box) !== true);
     }
 }

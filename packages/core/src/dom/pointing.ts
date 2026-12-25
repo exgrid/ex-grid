@@ -18,8 +18,8 @@ import type { OpenEdit } from './open-edit';
 
 /** What Point asks of the grid. */
 export type PointingHost<Row> = Pick<GridHost<Row>,
-    'askReferences' | 'away' | 'closeCompletion' | 'destroyed' | 'editText' | 'extent' | 'inputOrder' | 'invalidate'
-    | 'openEdit' | 'options' | 'requestCompletion' | 'reveals' | 'selection' | 'setDragging'>;
+    'askReferences' | 'destroyed' | 'editedRow' | 'editText' | 'extent' | 'help' | 'inputOrder' | 'invalidate'
+    | 'openEdit' | 'options' | 'reveals' | 'selection' | 'setDragging'>;
 
 // What the writes of one pointing join in the edit's undo history: the References written as the outline moves, by
 // press, drag or key, are one step, as is text written from outside and taken back (ADR-0380 section 3's note of
@@ -239,7 +239,7 @@ export class Pointing<Row> {
     // Where pointing starts: the edited cell, or, while the edit is away, the Focus of the rows shown, the first cell
     // where they have none, as Excel points from the active cell of the Sheet shown (ADR-0331 §5).
     #origin(edit: OpenEdit<Row>): CellPosition {
-        if (!this.#grid.away(edit)) return edit.cell;
+        if (!this.#grid.editedRow.away(edit)) return edit.cell;
         return this.#grid.selection.focus ?? cellPosition(0, 0);
     }
 
@@ -403,8 +403,8 @@ export class Pointing<Row> {
         }
         this.#text.write(edit, rewritten, selects ? selectionStart : selectionEnd, selectionEnd);
         // What pointing goes on over takes no list; text rewritten otherwise is asked about at its new caret.
-        if (keeps) this.#grid.closeCompletion();
-        else this.#grid.requestCompletion(edit);
+        if (keeps) this.#grid.help.close();
+        else this.#grid.help.ask(edit);
         this.tell();
         this.#grid.askReferences();
         this.#grid.invalidate();
@@ -433,7 +433,7 @@ export class Pointing<Row> {
         this.#fromOutside = false;
         this.#before = undefined;
         if (reveal) this.#grid.reveals.showReached(defined(pointer.extent, 'the outline\'s moving end'), pointer.focusRange);
-        this.#grid.closeCompletion();
+        this.#grid.help.close();
         this.tell();
         this.#grid.askReferences();
         this.#grid.invalidate();
@@ -496,7 +496,7 @@ export class Pointing<Row> {
         this.#fromOutside = true;
         this.#before = before;
         edit.mode = 'point';
-        this.#grid.closeCompletion();
+        this.#grid.help.close();
         this.tell();
         this.#grid.askReferences();
         this.#grid.invalidate();
@@ -519,8 +519,8 @@ export class Pointing<Row> {
         this.#fromOutside = before.fromOutside;
         // What Point wrote before stands again, and takes no list; text that was only waiting for a Reference is
         // asked about again, as it was before the press.
-        if (this.continues(edit)) this.#grid.closeCompletion();
-        else this.#grid.requestCompletion(edit);
+        if (this.continues(edit)) this.#grid.help.close();
+        else this.#grid.help.ask(edit);
         this.tell();
         this.#grid.askReferences();
         this.#grid.invalidate();

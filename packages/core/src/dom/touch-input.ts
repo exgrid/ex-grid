@@ -12,12 +12,11 @@ import type { ClientPoint } from './open-edit';
 
 /** What touch asks of the grid. */
 export type TouchInputHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'apply' | 'bands' | 'cellLeftPx' | 'cellUnder' | 'commitEdit' | 'contactAt' | 'destroyed' | 'draggedFrom'
-    | 'dragging' | 'edgeScroll' | 'extent' | 'fillHandle' | 'geometry' | 'inputOrder' | 'invalidate' | 'isEditableCell'
-    | 'keepTab' | 'keyField' | 'layers' | 'openContextMenu' | 'openEdit' | 'openingTextAt' | 'options' | 'point'
-    | 'reconcileSelection' | 'reports' | 'root' | 'rowPanels' | 'scrollLeftPx' | 'scrollTopPx' | 'selection'
-    | 'sequence' | 'setDragging' | 'spacer' | 'startEdit' | 'styles' | 'tellEditNotOpened' | 'tookPress' | 'typesInto'
-    | 'viewport' | 'viewportYOf' | 'visible'>;
+    'apply' | 'bands' | 'cellLeftPx' | 'cellUnder' | 'commits' | 'contactAt' | 'destroyed' | 'draggedFrom' | 'dragging'
+    | 'edgeScroll' | 'editor' | 'entries' | 'extent' | 'fillHandle' | 'geometry' | 'inputOrder' | 'invalidate'
+    | 'keepTab' | 'keyField' | 'layers' | 'openContextMenu' | 'openEdit' | 'options' | 'point' | 'reconcileSelection'
+    | 'reports' | 'root' | 'rowPanels' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'sequence' | 'setDragging'
+    | 'spacer' | 'styles' | 'tookPress' | 'viewport' | 'viewportYOf' | 'visible'>;
 
 // The Selection Handle as its layer drew it (ADR-0700): its box's top-left in the layer, and the layer.
 interface DrawnSelectionHandle {
@@ -292,8 +291,8 @@ export class TouchInput<Row> {
     // A long press on the rows: the Selection's actions, as a secondary click opens them (ADR-0045 Q5). Inside the
     // Selection it stands; outside, the pressed cell becomes it first. The menu writes nothing.
     #openMenu(at: CellPosition, leftPx: number, topPx: number, client: ClientPoint): void {
-        this.#grid.answer();
-        if (!this.#grid.commitEdit()) return;
+        this.#grid.inputOrder.answer();
+        if (!this.#grid.commits.commit()) return;
         this.#grid.reconcileSelection();
         this.#grid.keepTab();
         const selection = this.#grid.selection;
@@ -307,19 +306,19 @@ export class TouchInput<Row> {
     edit(at: CellPosition, client: ClientPoint | undefined): void {
         if (this.#grid.openEdit !== undefined) return;
         this.#grid.reconcileSelection();
-        this.#grid.answer();
-        if (this.#grid.isEditableCell(at)) {
+        this.#grid.inputOrder.answer();
+        if (this.#grid.entries.isEditableCell(at)) {
             this.#grid.apply(this.#grid.selection.click(at, this.#grid.extent));
-            if (!this.#grid.typesInto(at)) return;
+            if (!this.#grid.entries.typesInto(at)) return;
             this.#framedFrom = client;
             try {
-                this.#grid.startEdit(at, 'caret', this.#grid.openingTextAt(at), 'cell', true, true);
+                this.#grid.editor.start(at, 'caret', this.#grid.entries.openingTextAt(at), 'cell', true, true);
             } finally {
                 this.#framedFrom = undefined;
             }
             return;
         }
-        this.#grid.tellEditNotOpened(at);
+        this.#grid.entries.tellEditNotOpened(at);
         this.#grid.options.onCellDoubleClick?.(at);
     }
 
@@ -439,7 +438,7 @@ export class TouchInput<Row> {
         // The outline's handle lifted leaves the Reference it wrote standing (ADR-0700 section 12).
         if (this.#grid.openEdit?.dialog?.stage !== undefined) return;
         if (drag === undefined || drag.moved || down === undefined || this.#grid.sequence() !== drag.version) return;
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         if (!this.#grid.selection.contains(down)) this.#grid.apply(this.#grid.selection.click(down, this.#grid.extent));
     }
 

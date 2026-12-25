@@ -13,8 +13,8 @@ import type { GridHost } from './grid-host';
 
 /** What the error step asks of the grid. */
 export type ErrorStepHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'destroyed' | 'extent' | 'inputOrder' | 'invalidate' | 'labelOf' | 'options' | 'reconcileSelection'
-    | 'reveals' | 'sayRefusal' | 'selection' | 'source' | 'state' | 'totalRows'>;
+    'apply' | 'destroyed' | 'extent' | 'inputOrder' | 'invalidate' | 'labelOf' | 'live' | 'options'
+    | 'reconcileSelection' | 'reveals' | 'selection' | 'source' | 'state' | 'totalRows'>;
 
 /** The step to the next cell in error, asked of the Consumer. */
 export class ErrorStep<Row> {
@@ -88,7 +88,7 @@ export class ErrorStep<Row> {
             throw new TypeError('findError answered something other than a Find result: { found: true, row, column } or { found: false } (ADR-0381).');
         }
         if (source !== this.#grid.source || request.rowSequenceVersion !== this.#grid.state.rowSequenceVersion) {
-            this.#grid.sayRefusal(this.#grid.labelOf(errorStepMovedId));
+            this.#grid.live.sayRefusal(this.#grid.labelOf(errorStepMovedId));
             return;
         }
         const total = this.#grid.totalRows;
@@ -97,12 +97,12 @@ export class ErrorStep<Row> {
                 + `the columns [${request.columns.join(', ')}] of a result of ${total} rows (ADR-0381).`);
         }
         if (!answer.found) {
-            this.#grid.sayRefusal(this.#grid.labelOf(errorStepNoneId));
+            this.#grid.live.sayRefusal(this.#grid.labelOf(errorStepNoneId));
             return;
         }
         const column = this.#grid.options.columns.findIndex(({ column: declared }) => declared.name === answer.column);
         if (column < 0) {
-            this.#grid.sayRefusal(this.#grid.labelOf(errorStepMovedId));
+            this.#grid.live.sayRefusal(this.#grid.labelOf(errorStepMovedId));
             return;
         }
         this.#grid.reconcileSelection();

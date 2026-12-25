@@ -9,8 +9,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Column Panel asks of the grid. */
 export type ChosenColumnsHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'commitEdit' | 'ids' | 'labelOf' | 'options' | 'pointedAtNow' | 'popovers' | 'root' | 'sayRefusal'
-    | 'styles'>;
+    'commits' | 'ids' | 'inputOrder' | 'labelOf' | 'live' | 'options' | 'pointedAtNow' | 'popovers' | 'root' | 'styles'>;
 
 /** Opens the Column Panel over the columns as they stand, and closes it once they are others. */
 export class ChosenColumns<Row> {
@@ -38,8 +37,8 @@ export class ChosenColumns<Row> {
 
     // Stands the panel over the columns as they are now. False where an open edit could not be committed first.
     open(declared: NonNullable<TakenOptions<Row>['columnPanel']>): boolean {
-        this.#grid.answer();
-        if (this.#grid.pointedAtNow() || !this.#grid.commitEdit()) return false;
+        this.#grid.inputOrder.answer();
+        if (this.#grid.pointedAtNow() || !this.#grid.commits.commit()) return false;
         const panel = new ColumnPanel(this.#grid.root.ownerDocument, {
             id: `${this.#grid.ids}columns`,
             entries: columnPanelEntries(declared.choices, this.#grid.options.columns.map(({ column: { name } }) => name), this.#grid.styles.geometry.requestedPinnedCount,
@@ -50,7 +49,7 @@ export class ChosenColumns<Row> {
                 this.#grid.options.columnPanel?.heard(chosen);
             },
             cancel: () => { this.#grid.popovers.close(true); },
-            say: words => { this.#grid.sayRefusal(words); },
+            say: words => { this.#grid.live.sayRefusal(words); },
         });
         this.#grid.popovers.standFrame(() => panel.element, this.#grid.labelOf(columnPanelLabelIds.title));
         const frame = this.#grid.popovers.standing?.element;

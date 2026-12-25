@@ -16,9 +16,8 @@ import type { GridHost } from './grid-host';
 
 /** What copying asks of the grid. */
 export type CopiesHost<Row> = Pick<GridHost<Row>,
-    'columnNames' | 'destroyed' | 'handedVersion' | 'invalidate' | 'lookSettled' | 'onGridKeyboard' | 'options'
-    | 'reconcileSelection' | 'refuse' | 'reports' | 'root' | 'sayRefusal' | 'selection' | 'sequence' | 'showSettled'
-    | 'source' | 'state'>;
+    'columnNames' | 'destroyed' | 'handedVersion' | 'invalidate' | 'live' | 'lookSettled' | 'onGridKeyboard' | 'options'
+    | 'reconcileSelection' | 'reports' | 'root' | 'selection' | 'sequence' | 'showSettled' | 'source' | 'state'>;
 
 // A copy past the Window as gathered (ADR-0005): its flavours, and the copy to outline once they are written,
 // where the browser can say the clipboard changed (ADR-0170).
@@ -69,7 +68,7 @@ export class Copies<Row> {
         this.#grid.reconcileSelection();
         const decision = planCopy(this.#grid.selection, { cellCap: this.#grid.options.copyCellCap });
         if (decision.refused) {
-            this.#grid.refuse({ kind: 'copy', reason: decision.reason });
+            this.#grid.live.refuse({ kind: 'copy', reason: decision.reason });
             return;
         }
         const { plan } = decision;
@@ -118,7 +117,7 @@ export class Copies<Row> {
         this.#grid.reconcileSelection();
         const decision = planCopy(this.#grid.selection, { cellCap: this.#grid.options.copyCellCap, withHeaders });
         if (decision.refused) {
-            this.#grid.refuse({ kind: 'copy', reason: decision.reason });
+            this.#grid.live.refuse({ kind: 'copy', reason: decision.reason });
             return;
         }
         if (this.#grid.options.copyAnswer !== undefined) {
@@ -143,7 +142,7 @@ export class Copies<Row> {
     #takenAnswer(given: unknown): CopyFlavours | undefined {
         const answer = checkedCopyAnswer(given);
         if (answer.kind === 'write') return answer;
-        this.#grid.sayRefusal(answer.sentence);
+        this.#grid.live.sayRefusal(answer.sentence);
         this.#grid.options.onRefused?.({ kind: 'copy', reason: 'refusedByConsumer' });
         return undefined;
     }
@@ -183,7 +182,7 @@ export class Copies<Row> {
                 if (isA(error, 'DOMException') && error.name === 'AbortError') return undefined;
                 // Said, and the failure itself left to surface, as a gather's is: the refusal is the user's, the error
                 // the Consumer's.
-                this.#grid.refuse({ kind: 'copy', reason: 'rowsUnavailable' });
+                this.#grid.live.refuse({ kind: 'copy', reason: 'rowsUnavailable' });
                 throw error;
             }
             if (signal.aborted || this.#grid.destroyed) return undefined;
@@ -304,12 +303,12 @@ export class Copies<Row> {
         } catch (error) {
             if (signal.aborted) return undefined;
             // Said, and the failure itself left to surface: the refusal is the user's, the error the Consumer's.
-            this.#grid.refuse({ kind: 'copy', reason: 'rowsUnavailable' });
+            this.#grid.live.refuse({ kind: 'copy', reason: 'rowsUnavailable' });
             throw error;
         }
         if (signal.aborted) return undefined;
         if (rows === undefined || moved()) {
-            this.#grid.refuse({ kind: 'copy', reason: 'rowsUnavailable' });
+            this.#grid.live.refuse({ kind: 'copy', reason: 'rowsUnavailable' });
             return undefined;
         }
         const rowAt = (row: number): Row => defined(rows.get(row), 'a gathered row');
@@ -356,7 +355,7 @@ export class Copies<Row> {
             if (this.#grid.destroyed || copy.signal.aborted) return;
             // By name, not by class: the error is the grid's window's, which need not be this realm's.
             if (typeof error === 'object' && error !== null && Reflect.get(error, 'name') === 'NotAllowedError') {
-                this.#grid.refuse({ kind: 'copy', reason: 'clipboardUnavailable' });
+                this.#grid.live.refuse({ kind: 'copy', reason: 'clipboardUnavailable' });
                 return;
             }
             throw error;

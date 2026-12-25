@@ -18,8 +18,8 @@ import type { GridHost } from './grid-host';
 
 /** What adding and deleting rows asks of the grid. */
 export type RowEditsHost<Row> = Pick<GridHost<Row>,
-    'asOneStep' | 'destroyed' | 'focusAt' | 'handedVersion' | 'invalidate' | 'labelOf' | 'options'
-    | 'reconcileSelection' | 'sayRefusal' | 'selection' | 'sequence' | 'source' | 'state' | 'totalRows' | 'works'>;
+    'destroyed' | 'focusAt' | 'gate' | 'handedVersion' | 'invalidate' | 'labelOf' | 'live' | 'options'
+    | 'reconcileSelection' | 'selection' | 'sequence' | 'source' | 'state' | 'totalRows' | 'works'>;
 
 /** What the Consumer said it did with a rows' intent, and where the Focus goes for it (ADR-0858). */
 type RowsDone<Row> =
@@ -95,7 +95,7 @@ export class RowEdits<Row> {
             this.#grid.reconcileSelection();
             this.#grid.invalidate();
         };
-        const answer = this.#grid.asOneStep(raise);
+        const answer = this.#grid.gate.asOneStep(raise);
         if (isThenable(answer)) this.#grid.works.place(async () => { await answer; answered(); });
         else answered();
     }
@@ -118,7 +118,7 @@ export class RowEdits<Row> {
     }
 
     #refuse(reason: RowsRefusalReason): void {
-        this.#grid.sayRefusal(this.#grid.labelOf(rowsRefusalLabelIds[reason]));
+        this.#grid.live.sayRefusal(this.#grid.labelOf(rowsRefusalLabelIds[reason]));
         this.#grid.options.onRefused?.({ kind: 'rows', reason });
     }
 
@@ -133,13 +133,13 @@ export class RowEdits<Row> {
             this.#grid.focusAt(cellPosition(row, done.column));
         }
         if (done.kind === 'deleted') {
-            this.#grid.sayRefusal(filledWords(this.#grid.labelOf(rowLabelIds.deleted), { count: String(done.count) }));
+            this.#grid.live.sayRefusal(filledWords(this.#grid.labelOf(rowLabelIds.deleted), { count: String(done.count) }));
         } else {
             // A source that fetches may hold a row outside its Window: only one that has every row, or the Consumer, can say
             // that one is hidden.
             const known = 'position' in done.said || this.#grid.source instanceof InMemoryGridSource;
             const count = 'position' in done.said ? done.said.count : done.said.rows.length;
-            this.#grid.sayRefusal(filledWords(this.#grid.labelOf(hidden && known ? rowLabelIds.addedHidden : rowLabelIds.added), { count: String(count) }));
+            this.#grid.live.sayRefusal(filledWords(this.#grid.labelOf(hidden && known ? rowLabelIds.addedHidden : rowLabelIds.added), { count: String(count) }));
         }
     }
 }

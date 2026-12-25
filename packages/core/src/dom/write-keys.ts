@@ -9,8 +9,7 @@ import type { GridHost } from './grid-host';
 
 /** What Delete and the fill keys asks of the grid. */
 export type WriteKeysHost<Row> = Pick<GridHost<Row>,
-    'askTargetRows' | 'asOneStep' | 'columnTakes' | 'handedVersion' | 'invalidate' | 'noteUserWrite' | 'options'
-    | 'raiseWrite' | 'refuse' | 'sequence' | 'source' | 'state' | 'userWriteAnswered' | 'writeTarget'>;
+    'gate' | 'handedVersion' | 'invalidate' | 'live' | 'options' | 'sequence' | 'source' | 'state' | 'userWrites'>;
 
 /** Delete, and the fill down and right. */
 export class WriteKeys<Row> {
@@ -35,39 +34,39 @@ export class WriteKeys<Row> {
         if (fill === undefined) return;
         fill.abort();
         this.#reading = undefined;
-        this.#grid.refuse({ kind: 'paste', reason: 'cancelled' });
+        this.#grid.live.refuse({ kind: 'paste', reason: 'cancelled' });
     }
 
     // Delete (ADR-0054): one Clear Intent over the whole Selection, judged by the paste's gate as a 1×1 block,
     // so only the empty Selection and the Editable declaration can refuse it, in ADR-0035's order. No verdict
     // runs: there is no value to judge.
     clear(): void {
-        const target = this.#grid.writeTarget();
+        const target = this.#grid.gate.target();
         const heard = this.#grid.options.onClear;
         if (target === undefined || heard === undefined) return;
-        const decision = planPaste(target, pasteShape(1, 1), column => this.#grid.columnTakes(column, heard));
+        const decision = planPaste(target, pasteShape(1, 1), column => this.#grid.gate.columnTakes(column, heard));
         if (decision.refused) {
-            this.#grid.refuse({ kind: 'paste', reason: decision.reason }, decision.reason === 'targetNotEditable' ? decision.column : undefined);
+            this.#grid.live.refuse({ kind: 'paste', reason: decision.reason }, decision.reason === 'targetNotEditable' ? decision.column : undefined);
             return;
         }
         const { targets } = decision.plan;
-        this.#grid.askTargetRows(targets, undefined, () => {
+        this.#grid.gate.askRows(targets, undefined, () => {
             // Asked again once the rows are in: a Consumer that stopped hearing a clear meanwhile takes none.
             const hears = this.#grid.options.onClear;
             if (hears === undefined) {
-                this.#grid.refuse({ kind: 'paste', reason: 'cancelled' });
+                this.#grid.live.refuse({ kind: 'paste', reason: 'cancelled' });
                 return;
             }
             this.supersede();
-            const written = this.#grid.noteUserWrite(targets);
+            const written = this.#grid.userWrites.note(targets);
             let returned = false;
             try {
-                this.#grid.asOneStep(() => { hears(new GridClearIntent(targets, this.#grid.handedVersion())); });
+                this.#grid.gate.asOneStep(() => { hears(new GridClearIntent(targets, this.#grid.handedVersion())); });
                 returned = true;
             } finally {
                 // What the source gathered while the Consumer wrote is put out as its handler returns (D5).
                 this.#grid.source.publishGathered?.();
-                this.#grid.userWriteAnswered(written, !returned);
+                this.#grid.userWrites.answered(written, !returned);
             }
         });
     }
@@ -77,17 +76,17 @@ export class WriteKeys<Row> {
     // read from it at once; the rest are asked of the source, and anything short of the whole source refuses
     // the fill rather than filling from a guess.
     fill(direction: 'down' | 'right'): void {
-        const target = this.#grid.writeTarget();
+        const target = this.#grid.gate.target();
         const heard = this.#grid.options.onPaste;
         if (target === undefined || heard === undefined) return;
-        const decision = planFill(target, direction, column => this.#grid.columnTakes(column, heard), { cellCap: this.#grid.options.copyCellCap });
+        const decision = planFill(target, direction, column => this.#grid.gate.columnTakes(column, heard), { cellCap: this.#grid.options.copyCellCap });
         if (decision.refused) {
-            this.#grid.refuse({ kind: 'paste', reason: decision.reason }, decision.reason === 'targetNotEditable' ? decision.column : undefined);
+            this.#grid.live.refuse({ kind: 'paste', reason: decision.reason }, decision.reason === 'targetNotEditable' ? decision.column : undefined);
             return;
         }
         const { plan } = decision;
         // The cells written are asked, never the cells read: the source may hold ones that take no write (ADR-0520).
-        this.#grid.askTargetRows(plan.paste.targets, undefined, () => { this.#planned(plan); });
+        this.#grid.gate.askRows(plan.paste.targets, undefined, () => { this.#planned(plan); });
     }
 
     // A fill key's plan, its target judged: the source read, from the Window or the source, and the intent raised.
@@ -95,7 +94,7 @@ export class WriteKeys<Row> {
         const heard = this.#grid.options.onPaste;
         // Nobody hears a paste any more: the fill has nowhere to go, and says so.
         if (heard === undefined) {
-            this.#grid.refuse({ kind: 'paste', reason: 'cancelled' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'cancelled' });
             return;
         }
         const { topRow, rowCount } = plan.source;
@@ -117,24 +116,24 @@ export class WriteKeys<Row> {
             // A source replaced while the rows were asked for: they were read from the source the key was aimed
             // at, and its positions are another source's rows now (ADR-0142).
             if (source !== this.#grid.source) {
-                this.#grid.refuse({ kind: 'paste', reason: 'sourceChanged' });
+                this.#grid.live.refuse({ kind: 'paste', reason: 'sourceChanged' });
                 return;
             }
             // An order or columns that moved while the rows were asked for make both the rows and the positions
             // someone else's (ADR-0011); a run that came back short is not the whole source.
             if (rows.length < rowCount || version !== this.#grid.sequence() || columns !== this.#grid.options.columns) {
-                this.#grid.refuse({ kind: 'paste', reason: 'sourceUnavailable' });
+                this.#grid.live.refuse({ kind: 'paste', reason: 'sourceUnavailable' });
                 return;
             }
             // Nobody hears a paste any more: the fill has nowhere to go, and says so.
             const now = this.#grid.options.onPaste;
-            if (now === undefined) this.#grid.refuse({ kind: 'paste', reason: 'cancelled' });
+            if (now === undefined) this.#grid.live.refuse({ kind: 'paste', reason: 'cancelled' });
             else this.#raiseFill(plan, rows, now);
         }, (error: unknown) => {
             if (fill.signal.aborted) return;
             this.#reading = undefined;
             // Said, and the failure itself left to surface: the refusal is the user's, the error the Consumer's.
-            this.#grid.refuse({ kind: 'paste', reason: 'sourceUnavailable' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'sourceUnavailable' });
             throw error;
         });
     }
@@ -150,7 +149,7 @@ export class WriteKeys<Row> {
         const controller = new AbortController();
         const intent = new GridPasteIntent(plan.paste, values, values.map(row => row.map(() => 'invariant' as const)),
             this.#grid.handedVersion(), undefined, controller.signal, undefined, source);
-        this.#grid.raiseWrite(intent, controller, plan.paste.targets, () => heard(intent), () => undefined);
+        this.#grid.gate.raise(intent, controller, plan.paste.targets, () => heard(intent), () => undefined);
         this.#grid.invalidate();
     }
 }

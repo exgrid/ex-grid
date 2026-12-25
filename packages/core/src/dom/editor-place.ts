@@ -24,9 +24,9 @@ import type { RowBand } from './row-bands';
 
 /** What placing the Cell Editor asks of the grid. */
 export type EditorPlaceHost<Row> = Pick<GridHost<Row>,
-    'appearances' | 'autoWidths' | 'away' | 'bandHeightPx' | 'bands' | 'colouredText' | 'editText' | 'geometry'
-    | 'labelOf' | 'message' | 'openEdit' | 'options' | 'pager' | 'placement' | 'root' | 'rowAt' | 'rowNumbered'
-    | 'scrollTopPx' | 'spanOf' | 'state' | 'styles' | 'typesInto' | 'visible' | 'visibleHeightPx' | 'widths'>;
+    'appearances' | 'autoWidths' | 'bandHeightPx' | 'bands' | 'colouredText' | 'editedRow' | 'editText' | 'entries'
+    | 'geometry' | 'labelOf' | 'message' | 'openEdit' | 'options' | 'pager' | 'placement' | 'root' | 'rowAt'
+    | 'rowNumbered' | 'scrollTopPx' | 'spanOf' | 'state' | 'styles' | 'visible' | 'visibleHeightPx' | 'widths'>;
 
 /** Lays the Cell Editor over its cell: its box, its text's place in it, its look, and what it is called. */
 export class EditorPlace<Row> {
@@ -58,7 +58,7 @@ export class EditorPlace<Row> {
         if (declared === undefined) return undefined;
         const { cell } = edit;
         // Away, the rows shown are another set's: the look is the edit's own row's (ADR-0331 §5).
-        const row = this.#grid.away(edit) ? edit.awayRow ?? edit.openedOn : this.#grid.rowAt(cell.row)?.row ?? edit.openedOn;
+        const row = this.#grid.editedRow.away(edit) ? edit.awayRow ?? edit.openedOn : this.#grid.rowAt(cell.row)?.row ?? edit.openedOn;
         return checkedAppearance(declared(row, itemAt(this.#grid.options.columns, cell.column).column));
     }
 
@@ -72,7 +72,7 @@ export class EditorPlace<Row> {
         const { element } = edit;
         const layer = this.#grid.colouredText.layerUnder(edit);
         // Over a Pinned Row the editor stands in its band, laid out against the rows the band holds (ADR-0600).
-        const band = edit.dialog !== undefined || this.#grid.away(edit) ? undefined : this.#grid.bands.bandOf(edit.cell.row);
+        const band = edit.dialog !== undefined || this.#grid.editedRow.away(edit) ? undefined : this.#grid.bands.bandOf(edit.cell.row);
         this.#band = band;
         const visible = band === undefined ? this.#grid.visible : this.#grid.bands.rowsOf(band);
         if (edit.dialog !== undefined) {
@@ -107,7 +107,7 @@ export class EditorPlace<Row> {
             }
         }
         // A checkbox's write shows no field unless it is held: its text is the grid's own words for a boolean (ADR-0850).
-        element.classList.toggle('ex-editor-unseen', edit.error === undefined && !this.#grid.typesInto(edit.cell));
+        element.classList.toggle('ex-editor-unseen', edit.error === undefined && !this.#grid.entries.typesInto(edit.cell));
         // A Reject or a refusal is said at the editor's field, which the message describes (ADR-0034). The field is
         // named by the cell it edits, which it stands outside the rows of, and described by its mode (ADR-0580): a
         // Chrome's field as the core's own, the Chrome's words resolved by id.
@@ -228,7 +228,7 @@ export class EditorPlace<Row> {
     isAway(at: CellPosition, painted: RowRange): boolean {
         // Away among another set's rows, its cell is none of the rows painted (ADR-0331 §5).
         const edit = this.#grid.openEdit;
-        if (edit !== undefined && this.#grid.away(edit)) return true;
+        if (edit !== undefined && this.#grid.editedRow.away(edit)) return true;
         // A Pinned Row stands in its band wherever the rows have scrolled (ADR-0600).
         if (this.#grid.bands.bandOf(at.row) !== undefined) return false;
         const page = this.#grid.pager.rows();

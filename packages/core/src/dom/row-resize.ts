@@ -27,9 +27,10 @@ const pointHeights = Object.freeze({
 
 /** What a row's height asks of the grid. */
 export type RowResizeHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'bandHeightPx' | 'devicePixelRatio' | 'extent' | 'firstVisibleColumn' | 'geometry' | 'handedVersion'
-    | 'headingOf' | 'ids' | 'invalidate' | 'labelOf' | 'options' | 'popovers' | 'pressedRows' | 'reconcileSelection'
-    | 'root' | 'sayRefusal' | 'scroller' | 'scrollTopPx' | 'selection' | 'stillUnder' | 'underBar' | 'visibleWidthPx'>;
+    'bandHeightPx' | 'devicePixelRatio' | 'extent' | 'firstVisibleColumn' | 'geometry' | 'handedVersion' | 'headingOf'
+    | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf' | 'live' | 'options' | 'popovers' | 'pressedRows'
+    | 'reconcileSelection' | 'root' | 'scroller' | 'scrollTopPx' | 'selection' | 'stillUnder' | 'underBar'
+    | 'visibleWidthPx'>;
 
 /** Makes the grips of the Row Headings, follows the drag of one, stands the form, and asks for the height either ends at. */
 export class RowResize<Row> {
@@ -49,7 +50,7 @@ export class RowResize<Row> {
     begin(event: MouseEvent): boolean {
         const grip = event.target;
         if (!isA(grip, 'Element') || !this.#grips.has(grip)) return false;
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         const pressed = this.#grid.pressedRows.of(grip);
         const geometry = this.#grid.geometry;
         if (pressed === undefined || geometry === undefined) return true;
@@ -98,7 +99,7 @@ export class RowResize<Row> {
         const gesture = this.#gesture;
         // Another button let go mid-drag ends nothing: the drag is the left button's.
         if (gesture === undefined || event.button !== 0) return;
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         this.end();
         // A press that barely moved is a click, or half of a double click (ADR-0016).
         if (Math.abs(event.clientY - gesture.startClientY) <= dragThresholdPx) return;
@@ -109,7 +110,7 @@ export class RowResize<Row> {
     fit(event: MouseEvent): boolean {
         const grip = event.target;
         if (!isA(grip, 'Element') || !this.#grips.has(grip)) return false;
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         const pressed = this.#grid.pressedRows.of(grip);
         if (pressed !== undefined) this.hear(pressed.index, undefined, pressed);
         return true;
@@ -162,7 +163,7 @@ export class RowResize<Row> {
                 this.hear(row, height * pxPerUnit, against);
             },
             cancel: () => { this.#grid.popovers.close(true); },
-            refused: words => { this.#grid.sayRefusal(words); },
+            refused: words => { this.#grid.live.sayRefusal(words); },
         });
         const title = this.#grid.labelOf(rowHeightLabelIds.title).replaceAll('{row}', this.#grid.headingOf(row) ?? String(row + 1));
         this.#grid.popovers.standFrame(() => form.element, title, { against });

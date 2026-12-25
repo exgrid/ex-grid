@@ -16,8 +16,8 @@ import type { GridHost } from './grid-host';
 
 /** What the history's steps ask of the grid. */
 export type HistoryStepsHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'buttons' | 'destroyed' | 'extent' | 'focusAt' | 'labelOf' | 'openEdit' | 'options' | 'popovers'
-    | 'reveals' | 'rowsAsked' | 'sayOver' | 'setDragging' | 'source' | 'state' | 'totalRows' | 'works'>;
+    'apply' | 'buttons' | 'destroyed' | 'extent' | 'focusAt' | 'labelOf' | 'live' | 'openEdit' | 'options' | 'popovers'
+    | 'reveals' | 'rowsAsked' | 'setDragging' | 'source' | 'state' | 'totalRows' | 'works'>;
 
 function isInMemory<Row>(source: GridSource<Row>): source is InMemoryGridSource<Row> {
     return source instanceof InMemoryGridSource;
@@ -46,7 +46,7 @@ export class HistorySteps<Row> {
             throw new TypeError(`The grid's history answered ${String(can)} for ${direction === 'undo' ? 'canUndo' : 'canRedo'}: it is true or false (ADR-0790).`);
         }
         if (!can) {
-            this.#grid.sayOver(this.#grid.labelOf(historyLabelIds[direction].nothing));
+            this.#grid.live.sayOver(this.#grid.labelOf(historyLabelIds[direction].nothing));
             return;
         }
         const seen = this.#seen;
@@ -75,18 +75,18 @@ export class HistorySteps<Row> {
         if (this.#grid.destroyed) return;
         const ids = historyLabelIds[direction];
         if (typeof outcome !== 'object' || outcome.kind === 'done') {
-            if (this.#seen === seen) this.#grid.sayOver(this.#grid.labelOf(ids.done));
+            if (this.#seen === seen) this.#grid.live.sayOver(this.#grid.labelOf(ids.done));
             return;
         }
         if (outcome.kind === 'nothing') {
-            this.#grid.sayOver(this.#grid.labelOf(ids.nothing));
+            this.#grid.live.sayOver(this.#grid.labelOf(ids.nothing));
             return;
         }
         const { row, column, message } = outcome;
         const { window, windowStart } = this.#grid.state;
         const at = window.indexOf(row as Row); // oxlint-disable-line typescript/no-unsafe-type-assertion -- looked for among the rows, not read as one
         const named = column === undefined ? undefined : this.#grid.options.columns.find(each => each.column.name === column);
-        this.#grid.sayOver(message ?? (named === undefined ? this.#grid.labelOf(ids.refused)
+        this.#grid.live.sayOver(message ?? (named === undefined ? this.#grid.labelOf(ids.refused)
             : filledWords(this.#grid.labelOf(at < 0 ? ids.refusedColumn : ids.refusedCell), { column: headerOf(named), row: String(windowStart + at + 1) })));
         this.#grid.options.onRefused?.({ kind: 'history', reason: 'stepRefused', direction, row: at < 0 ? undefined : window[at], column, message });
     }
@@ -135,7 +135,7 @@ export class HistorySteps<Row> {
         }
         const ids = historyLabelIds[restored.direction];
         const count = ranges.reduce((cells, range) => cells + rangeCellCount(range), 0);
-        this.#grid.sayOver(filledWords(this.#grid.labelOf(count === 0 ? hidden ? ids.hidden : ids.done : hidden ? ids.partHidden : ids.cells), { count: String(count) }));
+        this.#grid.live.sayOver(filledWords(this.#grid.labelOf(count === 0 ? hidden ? ids.hidden : ids.done : hidden ? ids.partHidden : ids.cells), { count: String(count) }));
     }
 
     // The Window as the source holds it: a tree's parent is painted with the figures of the rows under it (ADR-0861), and a

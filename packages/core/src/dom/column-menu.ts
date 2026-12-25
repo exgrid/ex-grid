@@ -24,10 +24,10 @@ import type { GridHost } from './grid-host';
 
 /** What a column's menu asks of the grid. */
 export type ColumnMenuHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'apply' | 'columnDrag' | 'columnNamed' | 'commitEdit' | 'extent' | 'firstVisibleRow' | 'fittedPx'
-    | 'grouping' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf' | 'openColumnPanel' | 'options' | 'pointedAtNow'
-    | 'popovers' | 'reconcileSelection' | 'root' | 'sayRefusal' | 'selection' | 'source' | 'state' | 'styles'
-    | 'takeChromeFocus' | 'toggledFocus' | 'touch'>;
+    'apply' | 'columnDrag' | 'columnNamed' | 'commits' | 'extent' | 'firstVisibleRow' | 'fittedPx' | 'grouping' | 'ids'
+    | 'inputOrder' | 'invalidate' | 'labelOf' | 'live' | 'openColumnPanel' | 'options' | 'pointedAtNow' | 'popovers'
+    | 'reconcileSelection' | 'root' | 'selection' | 'source' | 'state' | 'styles' | 'takeChromeFocus' | 'toggledFocus'
+    | 'touch'>;
 
 // The widest a typed width may be where a column's MaxWidth is less (ADR-0581): MaxWidth bounds what the grid
 // computes, not the user's width, so the form's bound is its own. 4,096 px is wider than any display the grid is
@@ -46,10 +46,10 @@ export class ColumnMenu<Row> {
     // that column's menu takes the place of whatever popover stood. A press past an open editor commits it
     // first, and one the edit holds opens nothing (ADR-0010, ADR-0034).
     toggle(name: string): void {
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         // Pointed at from outside, no column menu opens (ADR-0058), as no row's checkbox is pressed.
         if (this.#grid.pointedAtNow()) return;
-        if (!this.#grid.commitEdit()) return;
+        if (!this.#grid.commits.commit()) return;
         const popover = this.#grid.popovers.standing;
         if (popover?.kind === 'column' && popover.column === name) {
             this.#grid.popovers.close(true);
@@ -126,7 +126,7 @@ export class ColumnMenu<Row> {
                 const standing = this.#grid.popovers.standing;
                 if (standing?.kind === 'column') standing.items.focusFirst();
             },
-            answered: this.#grid.answer,
+            answered: this.#grid.inputOrder.answer,
         };
         const slot = this.#grid.options.chrome?.filterPanel;
         if (slot === undefined) return new FilterPanel(doc, model, answers);
@@ -286,7 +286,7 @@ export class ColumnMenu<Row> {
                 this.#applyTypedWidth(name, widthPx);
             },
             cancel: () => { this.#grid.popovers.close(true); },
-            refused: words => { this.#grid.sayRefusal(words); },
+            refused: words => { this.#grid.live.sayRefusal(words); },
         });
         this.#grid.popovers.standFrame(() => form.element, this.#grid.labelOf(columnWidthLabelIds.title).replaceAll('{column}', header));
         form.field.select();
@@ -319,7 +319,7 @@ export class ColumnMenu<Row> {
                 this.#grid.options.onComputedColumnChanged?.(Object.freeze(computed === undefined ? { kind: 'add', ...made, after: name } : { kind: 'change', name, ...made }));
             },
             cancel: () => { this.#grid.popovers.close(true); },
-            refused: words => { this.#grid.sayRefusal(words); },
+            refused: words => { this.#grid.live.sayRefusal(words); },
         });
         const title = computed === undefined ? this.#grid.labelOf(computedColumnLabelIds.addTitle)
             : this.#grid.labelOf(computedColumnLabelIds.editTitle).replaceAll('{column}', computed.header);

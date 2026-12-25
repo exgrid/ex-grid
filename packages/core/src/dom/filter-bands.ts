@@ -20,9 +20,9 @@ import type { GridHost } from './grid-host';
 
 /** What the fields that search and filter asks of the grid. */
 export type FilterBandsHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'columnMenu' | 'columnNamed' | 'commitEdit' | 'fieldFocused' | 'formulaBarPx' | 'header' | 'headerPx'
-    | 'ids' | 'invalidate' | 'labelOf' | 'lookSettled' | 'options' | 'pointedAtNow' | 'popovers' | 'reports' | 'reveals'
-    | 'root' | 'rowHeadings' | 'sayRefusal' | 'scrollable' | 'scroller' | 'source' | 'state' | 'styles' | 'takeKeyboard'>;
+    'columnMenu' | 'columnNamed' | 'commits' | 'formulaBarPx' | 'header' | 'headerPx' | 'ids' | 'inputOrder'
+    | 'invalidate' | 'labelOf' | 'live' | 'lookSettled' | 'options' | 'pointedAtNow' | 'popovers' | 'reports'
+    | 'reveals' | 'root' | 'rowHeadings' | 'scrollable' | 'scroller' | 'source' | 'state' | 'styles' | 'takeKeyboard'>;
 
 /** The fields that search and filter the rows from the grid itself: the Search Box, the Filter Row and the Filter Builder's band. */
 export class FilterBands<Row> {
@@ -41,16 +41,16 @@ export class FilterBands<Row> {
         const { clock } = grid.reports;
         const toGrid = (): void => {
             grid.takeKeyboard();
-            grid.answer();
+            grid.inputOrder.answer();
         };
         const waited = (): void => { grid.lookSettled(); };
-        const focused = (): void => { grid.fieldFocused(); };
+        const focused = (): void => { grid.commits.fieldFocused(); };
         this.#filterRow = new FilterRow(doc, `${grid.ids}filters`, clock, {
             ask: (name, spec) => {
                 grid.source.setFilter(filterWith(grid.state.filter, name, spec));
                 grid.invalidate();
             },
-            refused: sentence => { grid.sayRefusal(sentence); },
+            refused: sentence => { grid.live.sayRefusal(sentence); },
             move: (name, step) => this.#moveField(name, step),
             menu: name => { if (!grid.options.hideColumnMenu) grid.columnMenu.toggle(name); },
             toGrid, waited, focused,
@@ -164,7 +164,7 @@ export class FilterBands<Row> {
         let to = from + step;
         while (to >= 0 && to < this.#grid.options.columns.length && itemAt(this.#grid.options.columns, to).column.queryable === false) to += step;
         if (to < 0) return false;
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         if (to >= this.#grid.options.columns.length) {
             this.#grid.takeKeyboard();
         } else {
@@ -185,7 +185,7 @@ export class FilterBands<Row> {
     // The conditions across columns, every other part of the Filter kept (ADR-0855).
     #setWhere(where: FilterGroup | undefined): void {
         const { filter } = this.#grid.state;
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         const next = filterWhere(filter, where);
         if (!filtersEqual(filter, next)) this.#grid.source.setFilter(next);
     }
@@ -193,8 +193,8 @@ export class FilterBands<Row> {
     // The band's button opens the panel, and closes it where it stands. An open edit is committed first, as a column's menu
     // commits it (ADR-0010, ADR-0034).
     #toggleBuilder(): void {
-        this.#grid.answer();
-        if (this.#grid.pointedAtNow() || !this.#grid.commitEdit()) return;
+        this.#grid.inputOrder.answer();
+        if (this.#grid.pointedAtNow() || !this.#grid.commits.commit()) return;
         const standing = this.#grid.popovers.standing;
         if (standing?.kind === 'consumer' && standing.element.querySelector('.ex-builder') !== null) {
             this.#grid.popovers.close(true);
@@ -207,7 +207,7 @@ export class FilterBands<Row> {
                 this.#setWhere(group);
             },
             cancel: () => { this.#grid.popovers.close(true); },
-            refused: words => { this.#grid.sayRefusal(words); },
+            refused: words => { this.#grid.live.sayRefusal(words); },
         });
         this.#grid.popovers.standFrame(() => panel.element, this.#grid.labelOf(filterBuilderLabelIds.title));
         panel.focusFirst();

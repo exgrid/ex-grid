@@ -33,11 +33,10 @@ import type { HeaderMatches } from './header-band';
 
 /** What Find asks of the grid. */
 export type FindHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'apply' | 'askSummaryAgain' | 'asOneStep' | 'destroyed' | 'entryContext' | 'extent' | 'heardNow'
-    | 'inputOrder' | 'intentAnswered' | 'invalidate' | 'labelOf' | 'noteUserWrite' | 'openingTextAt' | 'options'
-    | 'paintedTextAt' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root' | 'rowAt' | 'rowNumbered' | 'rowNumberOf'
-    | 'sayRefusal' | 'selection' | 'sequence' | 'slotsDrawn' | 'slotsOwed' | 'source' | 'state' | 'supersedeFill'
-    | 'takeChromeFocus' | 'totalRows' | 'verdictOf' | 'works'>;
+    'apply' | 'askSummaryAgain' | 'commits' | 'destroyed' | 'entries' | 'extent' | 'gate' | 'inputOrder' | 'invalidate'
+    | 'labelOf' | 'live' | 'options' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root' | 'rowAt' | 'rowNumbered'
+    | 'rowNumberOf' | 'selection' | 'sequence' | 'slotsDrawn' | 'slotsOwed' | 'source' | 'state' | 'takeChromeFocus'
+    | 'totalRows' | 'userWrites' | 'works' | 'writeKeys'>;
 
 // The names of columns, as a request carries them.
 function named<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
@@ -221,7 +220,7 @@ export class FindAndReplace<Row> {
                 this.#heldChanged();
                 this.#grid.invalidate();
             },
-            answered: this.#grid.answer,
+            answered: this.#grid.inputOrder.answer,
         };
         const slot = this.#grid.options.chrome?.findPanel;
         if (slot === undefined) return new FindPanel(doc, this.#held, label, answers);
@@ -586,8 +585,8 @@ export class FindAndReplace<Row> {
         // The replacement is written into what the editor would open with, a Sheet's Entry where it declares one, so
         // a Formula stays a Formula (ADR-0332 §2); what the cell paints is what the user sees as they press, and what
         // the write is told it replaces (ADR-0142).
-        const painted = this.#grid.paintedTextAt(cell);
-        const text = replacedEntry(this.#grid.openingTextAt(cell), this.#pattern(), held.replaceText);
+        const painted = this.#grid.entries.paintedTextAt(cell);
+        const text = replacedEntry(this.#grid.entries.openingTextAt(cell), this.#pattern(), held.replaceText);
         if (text === undefined) {
             this.#step(false);
             return;
@@ -631,7 +630,7 @@ export class FindAndReplace<Row> {
             }
             listed = answer;
         }
-        const entry = editor === undefined ? undefined : readEntry(editor, resolved.column, text, this.#grid.entryContext(listed));
+        const entry = editor === undefined ? undefined : readEntry(editor, resolved.column, text, this.#grid.entries.entryContext(listed));
         if (entry?.kind === 'refused') {
             refused(entry.message);
             return;
@@ -643,16 +642,16 @@ export class FindAndReplace<Row> {
             }
             // Nothing is written, and the match stays the current one (ADR-0774).
             if (verdict.kind === 'discard') return;
-            this.#grid.supersedeFill();
+            this.#grid.writeKeys.supersede();
             const intent = new GridEditIntent(holding.row, name, text, painted, painted, controller.signal, entry?.value);
             // The user's own write (D1), noted before the Consumer hears it, and taken back if refused.
-            const written = this.#grid.noteUserWrite([fromCorners(cell, cell)]);
+            const written = this.#grid.userWrites.note([fromCorners(cell, cell)]);
             const replaced = (): void => {
                 const refusal = intent.refusalMessage;
                 if (refusal !== undefined) refused(refusal);
                 else this.#step(false);
             };
-            const answer = this.#grid.heardNow(() => heard(intent), failed => { this.#grid.intentAnswered(intent, written, failed); });
+            const answer = this.#grid.gate.hear(() => heard(intent), failed => { this.#grid.gate.answered(intent, written, failed); });
             if (answer === undefined) {
                 replaced();
                 return;
@@ -660,16 +659,16 @@ export class FindAndReplace<Row> {
             this.#grid.inputOrder.pend(answer, {
                 controller, edit: undefined, phase: 'intent',
                 cancelled: () => {
-                    this.#grid.intentAnswered(intent, written, true);
+                    this.#grid.gate.answered(intent, written, true);
                     cancelled();
                 },
                 answersCancel: () => intent.answeringCancel,
-                answeredBeforeCancel: () => { if (!intent.refused) this.#grid.sayRefusal(this.#grid.labelOf(commitAlreadyLandedId)); },
+                answeredBeforeCancel: () => { if (!intent.refused) this.#grid.live.sayRefusal(this.#grid.labelOf(commitAlreadyLandedId)); },
             }, false, () => {
-                this.#grid.intentAnswered(intent, written, false);
+                this.#grid.gate.answered(intent, written, false);
                 replaced();
                 return true;
-            }, () => { this.#grid.intentAnswered(intent, written, true); });
+            }, () => { this.#grid.gate.answered(intent, written, true); });
         };
         // The Consumer's judgement, as at a commit (ADR-0034): a Reject writes nothing. Answered later, it is taken
         // against the rows as they stand then: a source replaced or an order moved meanwhile makes the match another
@@ -677,12 +676,12 @@ export class FindAndReplace<Row> {
         // would be written with text made from what it held before, and is refused aloud.
         const source = this.#grid.source;
         const sequence = this.#grid.sequence();
-        const opening = this.#grid.openingTextAt(cell);
-        const verdict = this.#grid.verdictOf(resolved, holding.row, text, controller, { edit: undefined, cancelled }, false, answered => {
+        const opening = this.#grid.entries.openingTextAt(cell);
+        const verdict = this.#grid.commits.verdictOf(resolved, holding.row, text, controller, { edit: undefined, cancelled }, false, answered => {
             this.#grid.source.publishGathered?.();
             if (this.#grid.source !== source) this.#refuse('sourceChanged');
             else if (this.#grid.sequence() !== sequence) this.#refuse('orderChanged');
-            else if (this.#grid.rowAt(cell.row)?.row !== holding.row || this.#grid.openingTextAt(cell) !== opening) refused(this.#grid.labelOf(replaceCellChangedId));
+            else if (this.#grid.rowAt(cell.row)?.row !== holding.row || this.#grid.entries.openingTextAt(cell) !== opening) refused(this.#grid.labelOf(replaceCellChangedId));
             else judged(answered);
             return true;
         });
@@ -716,7 +715,7 @@ export class FindAndReplace<Row> {
             rowSequenceVersion: this.#grid.state.rowSequenceVersion,
         });
         const source = this.#grid.source;
-        const answer = this.#grid.asOneStep(() => replace(request));
+        const answer = this.#grid.gate.asOneStep(() => replace(request));
         if (!isThenable(answer)) {
             this.#replaceAnswered(request, answer, source);
             return;
@@ -892,7 +891,7 @@ export class FindAndReplace<Row> {
             active: () => list.active,
             inView: (first, last) => { this.#inView(list, first, last); },
             choose: index => { this.#choose(list, index); },
-            answered: this.#grid.answer,
+            answered: this.#grid.inputOrder.answer,
             label: this.#grid.labelOf(findPanelLabelIds.findAllList),
         }, this.#grid.options.metrics.rowHeightPx);
         list.part = part;

@@ -18,8 +18,8 @@ import { inInputRoot, inProductSurface, joinedTo } from './input-root';
 
 /** What the Input Order asks of the grid. */
 export type InputOrderHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'answer' | 'answerEscape' | 'destroyed' | 'editText' | 'heldCommands' | 'heldInputs' | 'inputRoot'
-    | 'invalidate' | 'keyField' | 'labelOf' | 'lookSettled' | 'root' | 'sayRefusal' | 'showSettled' | 'typing' | 'works'>;
+    'aims' | 'answerEscape' | 'destroyed' | 'editText' | 'heldCommands' | 'heldInputs' | 'inputRoot' | 'invalidate'
+    | 'keyField' | 'labelOf' | 'live' | 'lookSettled' | 'root' | 'showSettled' | 'typing' | 'works'>;
 
 // A commit's gesture that will not be taken again, as its commit did not land: a held row command it was stops being
 // followed (ADR-0240's note of 2026-10-19).
@@ -36,10 +36,11 @@ export class InputOrder<Row> {
     // The last input the root heard ahead of everything in it: while its dispatch is under way, it is the gesture a commit made
     // in its handler waits with.
     #input: Event | undefined;
-    // The input a Chrome slot's callback last counted (ADR-0220).
-    #inputAnswered: Event | undefined;
-    // That gesture, carried from a verdict answered to the intent it raises.
+    // The gesture a commit waits with, carried from a verdict answered to the intent it raises.
     #retaking: HeldInput | undefined;
+    // The inputs answered so far, and the one a Chrome slot's callback last counted (ADR-0220).
+    #answered = 0;
+    #inputAnswered: Event | undefined;
     // An Escape cancelled a commit, and its repeats are its own.
     #escapeCancelled = false;
 
@@ -187,7 +188,7 @@ export class InputOrder<Row> {
         }
         this.#grid.aims.heldTaken();
         if (this.#grid.destroyed) return;
-        if (lost) this.#grid.sayRefusal(this.#grid.labelOf(heldInputLostId));
+        if (lost) this.#grid.live.sayRefusal(this.#grid.labelOf(heldInputLostId));
         this.#grid.lookSettled();
     }
 
@@ -324,13 +325,29 @@ export class InputOrder<Row> {
         return this.#pending?.underWay === true;
     }
 
+    /** How many inputs the grid has answered (ADR-0220). */
+    get answered(): number {
+        return this.#answered;
+    }
+
+    /** An input was answered (ADR-0220). */
+    count(): void {
+        this.#answered += 1;
+    }
+
+    /** An input was answered, and what it changed is owed a pass. */
+    readonly answer = (): void => {
+        this.count();
+        this.#grid.invalidate();
+    };
+
     /** An input was answered by a Chrome slot's contents, which may call back twice for one input: a key resolved, then the
      * command it runs invoked. The input the root heard is counted once (ADR-0220). */
     readonly answerInput = (): void => {
         const input = this.#input;
         if (input !== undefined && input === this.#inputAnswered) return;
         this.#inputAnswered = input;
-        this.#grid.answer();
+        this.answer();
     };
 
     /** An input that reaches the grid as a call while an answer is out — a step a Chrome slot's contents asked for, or

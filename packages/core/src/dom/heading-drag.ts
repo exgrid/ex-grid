@@ -9,8 +9,8 @@ import type { GridHost } from './grid-host';
 
 /** What a drag across the Headings asks of the grid. */
 export type HeadingDragHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'apply' | 'bandHeightPx' | 'barPx' | 'cellLeftPx' | 'commitEdit' | 'consumeClick' | 'dragging'
-    | 'edgeScroll' | 'extent' | 'firstVisibleColumn' | 'firstVisibleRow' | 'geometry' | 'header' | 'invalidate'
+    'apply' | 'bandHeightPx' | 'barPx' | 'cellLeftPx' | 'commits' | 'consumeClick' | 'dragging' | 'edgeScroll'
+    | 'extent' | 'firstVisibleColumn' | 'firstVisibleRow' | 'geometry' | 'header' | 'inputOrder' | 'invalidate'
     | 'keepTab' | 'options' | 'root' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'setDragging'
     | 'styles' | 'toggles' | 'viewportYOf' | 'visibleHeightPx' | 'visibleWidthPx'>;
 
@@ -99,8 +99,8 @@ export class HeadingDrag<Row> {
     // first column on screen, where the Viewport already is. An open edit commits first (ED-26), and one the edit
     // holds selects nothing (ADR-0034).
     pressRow(event: MouseEvent, row: number): void {
-        this.#grid.answer();
-        if (!this.#grid.commitEdit()) {
+        this.#grid.inputOrder.answer();
+        if (!this.#grid.commits.commit()) {
             event.preventDefault();
             return;
         }

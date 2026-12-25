@@ -38,8 +38,7 @@ export interface UserWrite {
 
 /** What the following of the user's own writes asks of the grid. */
 export type UserWritesHost<Row> = Pick<GridHost<Row>,
-    'askSummaryAgain' | 'awaitNoMore' | 'columnNames' | 'options' | 'rowAt' | 'sequence' | 'source' | 'state'
-    | 'visible'>;
+    'askSummaryAgain' | 'columnNames' | 'editedRow' | 'options' | 'rowAt' | 'sequence' | 'source' | 'state' | 'visible'>;
 
 // The bounds on what D1 follows, for a Consumer that never hands over a new Window: cells per write, the
 // painted rows first, and writes kept. Beyond them a cell is not followed, and an editor opened on it tells
@@ -74,7 +73,7 @@ export class UserWrites<Row> {
             this.#kept.push(write);
             if (this.#kept.length > userWritesKept) {
                 // Past the bound: no longer followed, and an editor that awaited it keeps what it saw.
-                this.#grid.awaitNoMore(defined(this.#kept.shift(), 'the oldest write followed'), false);
+                this.#grid.editedRow.awaitNoMore(defined(this.#kept.shift(), 'the oldest write followed'), false);
             }
         }
         return write;
@@ -115,13 +114,13 @@ export class UserWrites<Row> {
         const kept = this.#kept.indexOf(write);
         if (refused) {
             if (kept >= 0) this.#kept.splice(kept, 1);
-            this.#grid.awaitNoMore(write, false);
+            this.#grid.editedRow.awaitNoMore(write, false);
             return;
         }
         write.answered = true;
         if (!write.windowTakenIn || kept < 0) return;
         this.#kept.splice(kept, 1);
-        this.#grid.awaitNoMore(write, true);
+        this.#grid.editedRow.awaitNoMore(write, true);
     }
 
     // The user's own writes against the Window just taken in (D1). Under another source or another order a
@@ -151,7 +150,7 @@ export class UserWrites<Row> {
             }
             if (!goes) continue;
             this.#kept.splice(i, 1);
-            this.#grid.awaitNoMore(write, true);
+            this.#grid.editedRow.awaitNoMore(write, true);
         }
     }
 }

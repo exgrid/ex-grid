@@ -13,9 +13,8 @@ import type { GridHost } from './grid-host';
 
 /** What pasting asks of the grid. */
 export type PastesHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'askTargetRows' | 'destroyed' | 'extent' | 'handedVersion' | 'held' | 'invalidate' | 'onGridKeyboard'
-    | 'options' | 'raiseWrite' | 'reconcileSelection' | 'refuse' | 'reports' | 'root' | 'selection' | 'sequence'
-    | 'source' | 'supersedeFill'>;
+    'apply' | 'destroyed' | 'extent' | 'gate' | 'handedVersion' | 'held' | 'invalidate' | 'live' | 'onGridKeyboard'
+    | 'options' | 'reconcileSelection' | 'reports' | 'root' | 'selection' | 'sequence' | 'source' | 'writeKeys'>;
 
 /** Reads a paste, plans it onto the Selection and raises its one intent. */
 export class Pastes<Row> {
@@ -33,7 +32,7 @@ export class Pastes<Row> {
         return this.#grid.reports.readClipboard(this.#grid.root).then(read => {
             if (this.#grid.destroyed) return;
             if (read === undefined) {
-                this.#grid.refuse({ kind: 'paste', reason: 'unreadable' });
+                this.#grid.live.refuse({ kind: 'paste', reason: 'unreadable' });
                 return;
             }
             this.flavours(read.text, read.html);
@@ -51,7 +50,7 @@ export class Pastes<Row> {
         event.preventDefault();
         const data = event.clipboardData;
         if (data === null) {
-            this.#grid.refuse({ kind: 'paste', reason: 'unreadable' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'unreadable' });
             return;
         }
         this.flavours(data.getData('text/plain'), data.getData('text/html'));
@@ -60,7 +59,7 @@ export class Pastes<Row> {
     // A paste's two flavours, read in its event, or kept from it while a commit was pending (ADR-0380).
     flavours(text: string, html: string): void {
         if (exceedsUtf8([text, html], this.#grid.options.pasteByteCap)) {
-            this.#grid.refuse({ kind: 'paste', reason: 'tooLarge' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'tooLarge' });
             return;
         }
         const block = parseClipboardBlock(html, text);
@@ -76,7 +75,7 @@ export class Pastes<Row> {
         this.#grid.source.publishGathered?.();
         this.#grid.reconcileSelection();
         if (!aimed.selection.isEmpty && aimed.rowSequenceVersion !== this.#grid.sequence()) {
-            this.#grid.refuse({ kind: 'paste', reason: 'orderMoved' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'orderMoved' });
             return;
         }
         const target = this.#grid.selection;
@@ -89,11 +88,11 @@ export class Pastes<Row> {
             { ...(this.#grid.options.pasteMaySpill ? { spillWithin: this.#grid.extent } : {}), plainTextOnly: !block.isFromTable },
         );
         if (decision.refused) {
-            this.#grid.refuse({ kind: 'paste', reason: decision.reason }, decision.reason === 'targetNotEditable' ? decision.column : undefined);
+            this.#grid.live.refuse({ kind: 'paste', reason: decision.reason }, decision.reason === 'targetNotEditable' ? decision.column : undefined);
             return;
         }
         const { plan } = decision;
-        this.#grid.askTargetRows(plan.targets, undefined, () => { this.#planned(plan, block, target); });
+        this.#grid.gate.askRows(plan.targets, undefined, () => { this.#planned(plan, block, target); });
     }
 
     // A paste's plan, its target judged (ADR-0520): its one intent raised.
@@ -101,16 +100,16 @@ export class Pastes<Row> {
         const hear = this.#grid.options.onPaste;
         // Nobody hears a paste any more: it has nowhere to go, and says so.
         if (hear === undefined) {
-            this.#grid.refuse({ kind: 'paste', reason: 'cancelled' });
+            this.#grid.live.refuse({ kind: 'paste', reason: 'cancelled' });
             return;
         }
         const version = this.#grid.sequence();
-        this.#grid.supersedeFill();
+        this.#grid.writeKeys.supersede();
         const controller = new AbortController();
         const intent = new GridPasteIntent(plan, block.values, block.origins, this.#grid.handedVersion(), block.marks, controller.signal);
         // Answered once it returns, or once its promise settles: a refusal after that would be one the grid can no
         // longer honour. What the source gathered while the Consumer wrote is put out then (ADR-0142 D5).
-        this.#grid.raiseWrite(intent, controller, plan.targets, () => hear(intent), () => { this.#pasted(intent, target, version); });
+        this.#grid.gate.raise(intent, controller, plan.targets, () => hear(intent), () => { this.#pasted(intent, target, version); });
     }
 
     // A paste the Consumer answered: written, the Selection collapses to it or takes the block it spilled.

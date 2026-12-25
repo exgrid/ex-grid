@@ -3,18 +3,15 @@
 // a field of the grid's: what it brings about in the grid is a call the grid answers.
 
 import type { AutoWidth } from '../columns/auto-width';
-import type { GridPasteIntent } from '../clipboard/paste-intent';
 import type { ColumnRange } from '../columns/column-geometry';
-import type { EditVerdict } from '../cells/edit-intent';
-import type { PendingCommit } from './pending-commit';
 import type { CellAppearance } from '../cells/cell-appearance';
+import type { GridKeyAction } from '../keys/grid-keys';
 import type { CellPosition, GridExtent } from '../selection/cell';
 import type { HeldSelection } from '../selection/held';
 import type { SelectionRange } from '../selection/range';
 import type { ReadableEdge } from '../paint/selection-styles';
 import type { Selection } from '../selection/selection';
 import type { GridSource, GridSourceState } from '../source/grid-source';
-import type { RowKey } from '../source/row-key';
 import type { RowRange } from '../viewport/row-range';
 import type { RowHeights, RowPlacement } from '../viewport/row-heights';
 import type { ViewportGeometry } from '../viewport/viewport-geometry';
@@ -23,26 +20,29 @@ import type { ColumnStyles } from './column-styles';
 import type { CellWidths } from './cell-widths';
 import type { RowFitting } from './row-fitting';
 import type { RowPanelSlots } from './row-panel-slots';
-import type { CellBoxPx, VisualRect } from './menu-popover';
+import type { CellBoxPx } from './menu-popover';
 import type { GridMarks } from './grid-marks';
-import type { GridColumn, ResolvedColumn } from './grid-column';
+import type { GridColumn } from './grid-column';
 import type { FormulaBar } from './formula-bar';
 import type { RowAppearances } from '../paint/row-appearances';
-import type { EntryContext } from './column-editor';
 import type { ReferenceOutlines } from './reference-outlines';
 import type { ReferenceColouring } from '../cells/reference-colouring';
 import type { TakenOptions } from './taken-options';
 import type { HeaderBand } from './header-band';
 import type { FindAndReplace } from './find-and-replace';
-import type { UserWrite } from './user-writes';
+import type { UserWrites } from './user-writes';
 import type { OpenEdit, ClientPoint } from './open-edit';
 import type { OutsidePointing } from './outside-pointing';
+import type { WriteGate } from './write-gate';
+import type { WriteKeys } from './write-keys';
 import type { FillHandle } from './fill-handle';
 import type { Copies } from './copies';
 import type { Pastes } from './pastes';
+import type { LiveRegion } from './live-region';
 import type { EditText } from './edit-text';
 import type { Pointing } from './pointing';
 import type { ReferenceDrag } from './reference-drag';
+import type { EntryHelp } from './entry-help';
 import type { ColouredText } from './coloured-text';
 import type { Pager } from './pager';
 import type { CellMessage } from './cell-message';
@@ -76,9 +76,13 @@ import type { PlacedWorks } from './placed-works';
 import type { HeldInputs } from './held-inputs';
 import type { RowsAsked } from './rows-asked';
 import type { TypingAims } from './typing-aims';
-import type { WordedRefusal } from './grid-refusal';
-import type { GridFillIntent } from '../selection/fill-intent';
 import type { InputOrder } from './input-order';
+import type { CellEntries } from './cell-entries';
+import type { EditDialogs } from './edit-dialogs';
+import type { EditedRow } from './edited-row';
+import type { EditCommits } from './edit-commits';
+import type { CellEditor } from './cell-editor';
+import type { VisualViewport } from './visual-viewport';
 
 /** What the parts of a grid ask of it. */
 export interface GridHost<Row> {
@@ -109,9 +113,11 @@ export interface GridHost<Row> {
     /** The order the grid's own gestures are judged under: the source's Row Sequence Version carried past every change of
      * source, so a gesture taken under one source is never taken as under the next. Never handed to a Consumer, who is
      * handed the source's own, `state.rowSequenceVersion` (ADR-0142). */
-    sequence(): number;
+    sequence(state?: GridSourceState<Row>): number;
     /** The order and the source the rows stand in now, for something that names them by position to be taken against. */
     orderNow(): OrderTaken;
+    /** The set of rows a view handed back is about to show (ADR-0331), or none. */
+    readonly rowSetAhead: number | undefined;
     /** Whether the order something named a row under is still the order of the rows held now (ADR-0011). */
     stillUnder(given: OrderTaken): boolean;
     /** The Row Sequence Version every value handed to a Consumer carries. */
@@ -137,30 +143,23 @@ export interface GridHost<Row> {
     readonly scrollable: ColumnRange | undefined;
     /** Whether an edit is open. */
     readonly editing: boolean;
-    /** Whether an edit may open on a cell now: its column Editable, its row in hand and answering yes (ADR-0035,
-     * ADR-0520). */
-    isEditableCell(at: CellPosition): boolean;
-    /** Whether typing can open an edit here at all: some column edits and somebody hears the intent (ADR-0080). A grid
-     * where neither holds is display-only, and keeps the keyboard on its root. */
-    readonly canEdit: boolean;
-    /** Whether a column takes an edit in a row, which the Window holds or the source named beyond it. */
-    editsIn(at: number, row: Row): boolean;
-    /** Whether an edit of the cell is typed; a cell painted as a checkbox opens no editor (ADR-0850). */
-    typesInto(at: CellPosition): boolean;
-    /** Whether typing on a cell opens an edit, now or once its row is there: what the Keyboard Field takes text by. */
-    takesTyping(at: CellPosition): boolean;
-    /** Opens an edit on a cell, as it was reached: typed over or in its text, and in its cell, the Formula Bar or a
-     * dialog. */
-    startEdit(at: CellPosition, mode: OpenEdit<Row>['mode'], opening: string, surface?: OpenEdit<Row>['surface'], onOwnText?: boolean, framed?: boolean): void;
-    /** Tells the Consumer that an edit was asked for on a cell whose column is Editable and whose row answers no
-     * (ADR-0650). */
-    tellEditNotOpened(at: CellPosition): void;
     /** The edit that is open, or none. */
     readonly openEdit: OpenEdit<Row> | undefined;
+    /** The Cell Editor: the edit that is open, and the field it is typed in (ADR-0010). */
+    readonly editor: CellEditor<Row>;
+    /** What a cell holds as text, and whether it takes an edit (ADR-0035, ADR-0520). */
+    readonly entries: CellEntries<Row>;
+    /** The open edit among the rows as they come and go (ADR-0142, ADR-0331). */
+    readonly editedRow: EditedRow<Row>;
+    /** What commits an edit, in its cell or over the Selection (ADR-0007). */
+    readonly commits: EditCommits<Row>;
+    /** The editing dialog of a touch, and its stage of choosing a Reference (ADR-0700). */
+    readonly dialogs: EditDialogs<Row>;
+    /** What stands under an editor while its text is typed: completion, choices, a calendar (ADR-0051, ADR-0850,
+     * ADR-0851). */
+    readonly help: EntryHelp<Row>;
     /** Where the Cell Editor stands over its cell, and how it looks there (ADR-0010). */
     readonly editorPlace: EditorPlace<Row>;
-    /** Whether an edit is away: opened among rows another set has replaced (ADR-0331 §5). */
-    away(edit: OpenEdit<Row>): boolean;
     /** The open edit's text, over both the surfaces it is typed in (ADR-0051). */
     readonly editText: EditText<Row>;
     /** What typing is aimed at (ADR-0142), and whether it waits for its row (ADR-0204). */
@@ -171,8 +170,6 @@ export interface GridHost<Row> {
     /** The colours of the References in the open edit's text (ADR-0057), asked of the Consumer only when the text or
      * the function changed since it was last asked; none while no edit is open. */
     colouring(): ReferenceColouring;
-    /** Whether a cell's text, opened as `text`, is edited on lines (ADR-0879). */
-    editedOnLines(row: Row, given: ResolvedColumn<Row>, text: string): boolean;
     /** Point (ADR-0051): the outline an open edit's Reference is written by. */
     readonly point: Pointing<Row>;
     /** The References of the open edit's text, coloured and outlined (ADR-0057). */
@@ -191,9 +188,6 @@ export interface GridHost<Row> {
     /** Whether a cell is in the DOM now: its row painted with its data, and its column pinned or in the horizontal
      * slice, never mid-fling, when the scrollable cells are skipped (ADR-0004, ADR-0033). */
     cellIsPainted(position: CellPosition): boolean;
-    /** Where the Window holds the row with this key now, looked for first at `near`; none for a key met more than once,
-     * which names no row (ADR-0140). */
-    positionOfKey(key: RowKey, near: number): number | undefined;
     /** The row in hand that answers for a cell: its own, or a Merged Cell's first row, held beyond the Window
      * (ADR-0877). */
     rowOf(at: CellPosition): { readonly row: Row } | undefined;
@@ -232,6 +226,8 @@ export interface GridHost<Row> {
     toggleRoomPx(column: string, row: Row): number;
     /** The box the rows are painted in, which a press on a cell is aimed at. */
     readonly viewport: HTMLElement;
+    /** The Viewport's rows, apart from its layers, the Keyboard Field and the Cell Editor (ADR-0610). */
+    readonly rows: HTMLElement;
     /** The scroll content, which holds the header band and the rows. */
     readonly spacer: HTMLElement;
     /** The Row Panels' slots (ADR-0876). */
@@ -350,6 +346,11 @@ export interface GridHost<Row> {
     readonly rowResize: RowResize<Row>;
     /** The click that ends a gesture on the header is its tail, which has been answered: it sorts nothing. */
     consumeClick(): void;
+    /** A key the grid answers: the browser's own meaning is prevented, nothing inside hears it, and the pass that
+     * paints the answer is asked for. */
+    taken(event: KeyboardEvent): void;
+    /** Moves the Focus or the Extent by a key's action, `key` as it was pressed. */
+    moveByKey(action: GridKeyAction, key: string): void;
     /** A press anywhere in the instance: it ends a handle the column's menu stood, unless it is on it (ADR-0700
      * section 10). */
     contactAt(target: EventTarget | null): void;
@@ -367,14 +368,6 @@ export interface GridHost<Row> {
     keyboardHere(toward?: Element): boolean;
     /** Puts the keyboard where the grid holds it with no edit open (ADR-0080, ADR-0610). */
     takeKeyboard(): void;
-    /** The editor takes the keyboard once it is painted, while the keyboard is this grid's: on opening, with the caret
-     * placed at the end of its text by the core, never left where the browser puts it (ADR-0010). The request waits
-     * while the Keyboard Field composes, or a key the IME took there is still being told (ADR-0080); `toward` is where
-     * the keyboard is going when the field is being left. */
-    focusEditor(toward?: Element): void;
-    /** The keyboard came to a field of the grid's own beside the rows, such as the Name Box or the Search Box: an open
-     * edit is committed in place, or, held by a Reject or a refusal, takes the keyboard back (ADR-0051, ADR-0034). */
-    fieldFocused(): void;
     /** Tab is the grid's again: the user has come back to it (ADR-0012). */
     keepTab(): void;
     /** Space on the Focus's cell: fires its action, checks its checkbox, enters its content or opens its edit
@@ -394,11 +387,7 @@ export interface GridHost<Row> {
     /** The page scrolled while a drag's pointer rests at the grid's edge (ADR-0008). */
     readonly edgeScroll: EdgeScroll<Row>;
     /** The visual viewport, while something stands against it (ADR-0262). */
-    readonly visualViewport: VisualRect | undefined;
-    /** Something placed against the visual viewport stands: its moves are heard from here on. */
-    hearVisualViewport(): void;
-    /** Such a thing went: once none stands, it is heard no more. */
-    releaseVisualViewport(): void;
+    readonly visualViewport: VisualViewport<Row>;
 
     // The Selection, and what is brought into view.
 
@@ -438,17 +427,10 @@ export interface GridHost<Row> {
 
     /** The words for a label: the Consumer's where it has some, the grid's own otherwise (ADR-0036). */
     labelOf(id: string): string;
-    /** A sentence said in the live region: a refusal's, or a held edit's (A11Y-15, A11Y-16). */
-    sayRefusal(words: string): void;
-    /** Refuses a copy or a write by name: said in the live region, and told to the Consumer (ADR-0005, ADR-0203).
-     * `column` is the column its words name, and with `row` the cell (ADR-0520). */
-    refuse(refusal: WordedRefusal, column?: number, row?: number): void;
-    /** Any other sentence said in the live region. */
-    say(sentence: string): void;
-    /** Says a sentence over a description of the Selection still owed, and again where it is the one last said. */
-    sayOver(words: string): void;
     /** What is said at a cell in a tooltip of its own (ADR-0034, ADR-0583). */
     readonly message: CellMessage<Row>;
+    /** What the grid says to an assistive technology (ADR-0033). */
+    readonly live: LiveRegion<Row>;
     /** Another pass is owed: something it paints from has changed. */
     invalidate(): void;
     /** Writes an attribute only when it changed, so an unchanged pass touches nothing. */
@@ -463,26 +445,10 @@ export interface GridHost<Row> {
     standAtFoot(band: HTMLElement): void;
     /** The values summed may have moved: the next pass clears the Selection Summary and asks again (ADR-0130). */
     askSummaryAgain(): void;
-    /** What follows an edit's text typed, or given back by its history: pointing ends, and the References and the
-     * completion are asked again (ADR-0051, ADR-0057). */
-    afterTyping(edit: OpenEdit<Row>): void;
-    /** Text was typed in the cell, and the bar shows it as well (ADR-0051). `event` is the field's input, none where
-     * the core typed the text itself, as it does what the Keyboard Field carried. */
-    readonly editorTyped: (event?: Event) => void;
-    /** The caret moved in a field the open edit is typed in: its history's run ends, and Point and the completion act
-     * where it stands (ADR-0051). */
-    readonly caretMoved: (event: Event) => void;
     /** The References are asked again of the edit's text as it now stands, where it changed (ADR-0057). */
     askReferences(): void;
     /** Shows or hides the coloured text over the surface the edit is typed in, as its text now stands (ADR-0057). */
     gateReferenceTexts(): void;
-    /** Hands the edit's text and caret to the Consumer for its list and its hint (ADR-0051). */
-    requestCompletion(edit: OpenEdit<Row>, listed?: boolean, caret?: number): void;
-    /** Takes the list and the hint down, and any answer still on its way with them. */
-    closeCompletion(): void;
-    /** Holds the editor open (ADR-0034, ADR-0142): the typing and the keyboard stay in it, and the Consumer's sentence,
-     * where there is one, is shown at it and said. */
-    holdEdit(edit: OpenEdit<Row>, message: string | undefined): void;
     /** What stands over the grid, one at a time: a menu, the find panel, a frame (ADR-0040). */
     readonly popovers: Popovers<Row>;
     /** A column's menu: its commands and its filter (ADR-0010, ADR-0044). */
@@ -512,8 +478,6 @@ export interface GridHost<Row> {
     readonly heldCommands: HeldRowCommands<Row>;
     /** The Consumer's work in the Input Order, and the grid's own (ADR-0240 section 6). */
     readonly works: PlacedWorks<Row>;
-    /** An input was answered (ADR-0220). */
-    readonly answer: () => void;
     /** An Escape was answered ahead of its turn, which no key handler of the grid's hears: it is counted, and its
      * repeats are its own. */
     answerEscape(): void;
@@ -523,74 +487,26 @@ export interface GridHost<Row> {
     lookSettled(): void;
     /** The step to the next Error from the Focus, or to the one before it, F8's (ADR-0381 section 3). */
     stepToError(backward: boolean): void;
-    /** Commits the open edit (ADR-0007). True once no edit stands; `retake` is false where no gesture of the user's is
-     * to be taken again as the commit lands. */
-    commitEdit(retake?: boolean, judged?: { readonly verdict: EditVerdict; readonly controller: AbortController }): boolean;
-    /** Commits an open edit before a click on a row's button or checkbox, as any click away does. False where a Reject,
-     * a refusal or an answer still out holds the edit: the click then means nothing more, or waits for that answer. */
-    answerRowCommand(): boolean;
-    /** A commit the user cancelled while its answer was out (ADR-0380 section 3): the editor stays, and the cancel is
-     * said and raised. */
-    commitCancelled(edit: OpenEdit<Row>, column: string): void;
 
     // What a write goes through, whichever gesture makes it.
 
-    /** The text a cell paints, which a write is told it saw and replaced (ADR-0142). */
-    paintedTextAt(at: CellPosition): string;
     /** The whole text of a cell painted cut or as `####`, or of a header whose label is cut, by the widths the grid
      * decides both from: none where nothing is cut (ADR-0016, ADR-0859). */
     cutText(target: CellPosition | { readonly header: number }): string | undefined;
-    /** The text an edit of a cell opens on: the Consumer's where it declares one, as a Sheet's Entry (ADR-0051). */
-    openingTextAt(at: CellPosition): string;
-    /** What reading an entry needs of the grid, among `choices` where its column declares some (ADR-0850). */
-    entryContext(choices: readonly string[] | undefined): EntryContext;
-    /** A column's verdict on `text` for `row` (ADR-0034), or none yet: answered with a promise, the commit is pending, and
-     * `again` takes it up with the verdict once it comes (ADR-0380). */
-    verdictOf(column: ResolvedColumn<Row>, row: Row, text: string, controller: AbortController,
-        pending: Pick<PendingCommit<Row>, 'edit' | 'cancelled'>, retake: boolean, again: (verdict: EditVerdict) => boolean): EditVerdict | undefined;
-    /** The Selection a write key is aimed at, judged on the newest rows the source holds, or none once the key is
-     * answered. */
-    writeTarget(): Selection | undefined;
-    /** Whether a write heard by `heard` may land in a column (ADR-0035). */
-    columnTakes(column: number, heard: unknown): boolean;
-    /** Whether somebody hears a write of this kind, and some column takes one. */
-    hasTaker(heard: ((intent: never) => unknown) | undefined): boolean;
-    /** The Context Menu's Paste (ADR-0700 section 5). */
-    pasteCommand(): Promise<void>;
+    /** What a write goes through, whichever gesture raised it (ADR-0035, ADR-0380, ADR-0520, ADR-0790). */
+    readonly gate: WriteGate<Row>;
+    /** The user's own writes, which count as seen for the Overwrite Notice (ADR-0142, D1). */
+    readonly userWrites: UserWrites<Row>;
+    /** Delete and the fill keys (ADR-0054, ADR-0035). */
+    readonly writeKeys: WriteKeys<Row>;
     /** The copies made from the grid (ADR-0005), and the one outlined (ADR-0170). */
     readonly copies: Copies<Row>;
     /** Pastes into the grid (ADR-0014, ADR-0035). */
     readonly pastes: Pastes<Row>;
-    /** Delete's clear, for a phone that has no key for it (ADR-0700 section 14). */
-    clearSelected(): void;
     /** Asks for as many rows as the Selection covers, above it or below. */
     insertRows(side: 'above' | 'below'): void;
     /** Asks for the rows the Selection covers to go. */
     deleteRows(): void;
-    /** The cells a write would land on, asked of their rows (ADR-0520): `then` raises it, and does not run for a write
-     * refused here. */
-    askTargetRows(targets: readonly SelectionRange[], edit: OpenEdit<Row> | undefined, then: () => void, cancelled?: () => void): void;
-    /** Gives up a fill whose rows are still asked for, and says so: a write raised after it stands (the spine's sixth
-     * rule). */
-    supersedeFill(): void;
-    /** Notes a write of the user's own before the Consumer hears it, so the change it brings counts as seen (ADR-0142, D1). */
-    noteUserWrite(targets: readonly SelectionRange[]): UserWrite;
-    /** The Consumer has answered such a write: one `refused`, or whose handler threw, is taken back. */
-    userWriteAnswered(write: UserWrite, refused: boolean): void;
-    /** A write of the user's own is followed no further, and an editor that awaited it awaits it no more: where the
-     * write settled, it reads its cell again. */
-    awaitNoMore(write: UserWrite, settled: boolean): void;
-    /** Hears a Consumer's handler: `answered` ends the time to refuse in at once, told whether the handler threw. Where the
-     * handler answers with a promise that is handed back, and the caller ends it once it settles (ADR-0380 section 2). */
-    heardNow(hear: () => unknown, answered: (failed: boolean) => void): PromiseLike<unknown> | undefined;
-    /** Ends the time to refuse an intent in: what the source gathered while the Consumer wrote is put out (D5), and the
-     * user's write is taken back where it was refused, cancelled or its handler failed. */
-    intentAnswered(intent: { seal(): void; readonly refused: boolean }, written: UserWrite, failed: boolean): void;
-    /** Everything `write` writes is one step of the history, where the source has a way to say so (ADR-0790). */
-    asOneStep<T>(write: () => T): T;
-    /** Raises a paste's or a fill's intent, which `hear` hands to the Consumer: a write of the user's own over
-     * `targets`. `landed` runs once the Consumer has answered, now or later, refused or not. */
-    raiseWrite(intent: GridPasteIntent | GridFillIntent, controller: AbortController, targets: readonly SelectionRange[], hear: () => unknown, landed: () => void): void;
     /** Pointed at from outside (ADR-0058). */
     readonly pointed: OutsidePointing<Row>;
     /** The content a Consumer's templates mount in cells (ADR-0020). */

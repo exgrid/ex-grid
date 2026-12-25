@@ -18,12 +18,11 @@ import type { OrderTaken } from './order-taken';
 
 /** What the Context Menu asks of the grid. */
 export type ContextMenuHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'apply' | 'cellLeftPx' | 'cellUnder' | 'clearSelected' | 'columnNames' | 'commitEdit' | 'copyCommand'
-    | 'deleteRows' | 'destroyed' | 'engage' | 'extent' | 'fillHandle' | 'geometry' | 'handedVersion' | 'hasTaker'
-    | 'insertRows' | 'isEditableCell' | 'keepTab' | 'options' | 'orderNow' | 'pasteCommand' | 'popovers'
-    | 'reconcileSelection' | 'root' | 'rowResize' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'state'
-    | 'stillUnder' | 'tookPress' | 'totalRows' | 'touch' | 'turnPageTo' | 'typesInto' | 'viewport' | 'viewportYOf'
-    | 'works'>;
+    'apply' | 'cellLeftPx' | 'cellUnder' | 'columnNames' | 'commits' | 'copyCommand' | 'deleteRows' | 'destroyed'
+    | 'engage' | 'entries' | 'extent' | 'fillHandle' | 'gate' | 'geometry' | 'handedVersion' | 'inputOrder'
+    | 'insertRows' | 'keepTab' | 'options' | 'orderNow' | 'pastes' | 'popovers' | 'reconcileSelection' | 'root'
+    | 'rowResize' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'state' | 'stillUnder' | 'tookPress' | 'totalRows'
+    | 'touch' | 'turnPageTo' | 'viewport' | 'viewportYOf' | 'works' | 'writeKeys'>;
 
 /** The commands a Consumer's `contextCommands` answered, checked: a command the menu cannot show or run is the
  * Consumer's defect, refused by name rather than shown as a blank or a button that does nothing. */
@@ -69,9 +68,9 @@ export class ContextMenu<Row> {
         if (event.target !== this.#grid.viewport && onGrip === undefined) return;
         event.preventDefault();
         if (this.#grid.touch.pressesLong() || this.#grid.tookPress()) return;
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         // A commit made pending holds this event, which is taken again at its turn, with the press still noted.
-        if (!this.#grid.commitEdit()) return;
+        if (!this.#grid.commits.commit()) return;
         // The press that raised it says the cell, read before the commit or the page's answer to it moved anything;
         // a contextmenu with no press of its own reads the cell under it now.
         const pressed = this.#press ?? onGrip;
@@ -164,7 +163,7 @@ export class ContextMenu<Row> {
             core.push(coreCommand(gridCommandIds.copyWithHeaders, canCopy, () => { this.#grid.copyCommand(true); }));
         }
         // A grid that takes a paste offers it here, where a phone, which has no Ctrl+V, finds it (ADR-0700 section 5).
-        if (this.#grid.hasTaker(this.#grid.options.onPaste)) core.push(coreCommand(gridCommandIds.paste, canCopy, () => this.#grid.pasteCommand()));
+        if (this.#grid.gate.hasTaker(this.#grid.options.onPaste)) core.push(coreCommand(gridCommandIds.paste, canCopy, () => this.#grid.pastes.command()));
         // While touch is the input, a grid that fills offers Fill here: a phone has no fill handle to drag (ADR-0700 s11).
         if (this.#grid.touch.handles && this.#grid.options.showFillHandle && this.#grid.options.onFill !== undefined) {
             core.push(coreCommand(gridCommandIds.fill, fillHandleRange(this.#grid.selection) !== undefined, () => { this.#grid.fillHandle.enterPreview(); }));
@@ -172,13 +171,13 @@ export class ContextMenu<Row> {
         // While touch is the input, the edit a double tap opens and Delete's clear, which a phone has no key for (ADR-0700 s14).
         if (this.#grid.touch.handles) {
             const focus = this.#grid.selection.focus;
-            const editable = focus !== undefined && this.#grid.isEditableCell(focus);
+            const editable = focus !== undefined && this.#grid.entries.isEditableCell(focus);
             core.push(coreCommand(gridCommandIds.edit, editable, () => {
                 if (focus === undefined) return;
-                if (this.#grid.typesInto(focus)) this.#grid.touch.edit(focus, client);
+                if (this.#grid.entries.typesInto(focus)) this.#grid.touch.edit(focus, client);
                 else this.#grid.engage();
             }));
-            if (this.#grid.hasTaker(this.#grid.options.onClear)) core.push(coreCommand(gridCommandIds.clear, canCopy, () => { this.#grid.clearSelected(); }));
+            if (this.#grid.gate.hasTaker(this.#grid.options.onClear)) core.push(coreCommand(gridCommandIds.clear, canCopy, () => { this.#grid.writeKeys.clear(); }));
         }
         const named = rowsRefusal(this.#grid.selection.ranges, this.#grid.totalRows, this.#grid.options.columns.length) === undefined;
         if (this.#grid.options.onInsertRows !== undefined) {

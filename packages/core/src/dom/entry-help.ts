@@ -20,10 +20,9 @@ import type { OpenEdit, EditChoices, EditCalendar } from './open-edit';
 
 /** What the help under an editor asks of the grid. */
 export type EntryHelpHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'askReferences' | 'bandHeightPx' | 'bar' | 'barPx' | 'cellLeftPx' | 'commitCancelled' | 'commitEdit'
-    | 'destroyed' | 'editText' | 'entryContext' | 'formulaBarPx' | 'gateReferenceTexts' | 'geometry' | 'holdEdit'
-    | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf' | 'openEdit' | 'options' | 'point' | 'root' | 'scroller'
-    | 'scrollTopPx' | 'visibleHeightPx' | 'visibleWidthPx'>;
+    'askReferences' | 'bandHeightPx' | 'bar' | 'barPx' | 'cellLeftPx' | 'commits' | 'destroyed' | 'editor' | 'editText'
+    | 'entries' | 'formulaBarPx' | 'gateReferenceTexts' | 'geometry' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf'
+    | 'openEdit' | 'options' | 'point' | 'root' | 'scroller' | 'scrollTopPx' | 'visibleHeightPx' | 'visibleWidthPx'>;
 
 /** Stands the candidates, the choices or the calendar under the editor, and writes into the edit what is taken from them. */
 export class EntryHelp<Row> {
@@ -221,9 +220,9 @@ export class EntryHelp<Row> {
         // A press on a choice writes it, and the Focus stays on its cell (ADR-0850).
         if (edit.choices !== undefined) {
             defined(this.#completion, 'the list a choice was pressed in').selected = index;
-            this.#grid.answer();
+            this.#grid.inputOrder.answer();
             // The press means the choice alone, and is not taken again once an answer given later lands.
-            this.#grid.commitEdit(false);
+            this.#grid.commits.commit(false);
             this.#grid.invalidate();
             return;
         }
@@ -321,10 +320,10 @@ export class EntryHelp<Row> {
         const name = itemAt(this.#grid.options.columns, edit.cell.column).column.name;
         if (choices.listed === undefined) {
             this.#grid.inputOrder.pend(defined(choices.asked, 'the choices a commit waits for'), {
-                controller: new AbortController(), edit, phase: 'verdict', cancelled: () => { this.#grid.commitCancelled(edit, name); },
+                controller: new AbortController(), edit, phase: 'verdict', cancelled: () => { this.#grid.commits.cancelled(edit, name); },
             }, retake, again, () => {
                 // Nothing can judge the text, so it is held with the reason; a new edit asks again (ADR-0850 section 3).
-                if (this.#grid.openEdit === edit) this.#grid.holdEdit(edit, this.#grid.labelOf(columnEditorLabelIds.choicesNotArrived));
+                if (this.#grid.openEdit === edit) this.#grid.editor.hold(edit, this.#grid.labelOf(columnEditorLabelIds.choicesNotArrived));
             });
             return false;
         }
@@ -356,7 +355,7 @@ export class EntryHelp<Row> {
         const { editor, column } = itemAt(this.#grid.options.columns, edit.cell.column);
         if (calendar === undefined || editor?.kind !== 'date') return false;
         const text = this.#grid.editText.of(edit);
-        const context = this.#grid.entryContext(undefined);
+        const context = this.#grid.entries.entryContext(undefined);
         const read = dayOfEntry(column, text, context);
         if (canonical === 'Alt+ArrowDown') {
             calendar.open = true;
@@ -384,7 +383,7 @@ export class EntryHelp<Row> {
     #writeDay(edit: OpenEdit<Row>, day: IsoDay): void {
         const { column } = itemAt(this.#grid.options.columns, edit.cell.column);
         const text = this.#grid.editText.of(edit);
-        const next = entryOfDay(column, text, day, this.#grid.entryContext(undefined));
+        const next = entryOfDay(column, text, day, this.#grid.entries.entryContext(undefined));
         if (next !== text) this.#grid.editText.write(edit, next, next.length, next.length);
         this.#seen = { text: next, caret: next.length };
         this.#grid.invalidate();
@@ -394,9 +393,9 @@ export class EntryHelp<Row> {
     #chooseDay(day: IsoDay): void {
         const edit = this.#grid.openEdit;
         if (edit?.calendar === undefined || this.#grid.inputOrder.answerOut) return;
-        this.#grid.answer();
+        this.#grid.inputOrder.answer();
         this.#writeDay(edit, day);
-        this.#grid.commitEdit(false);
+        this.#grid.commits.commit(false);
         this.#grid.invalidate();
     }
 
@@ -411,7 +410,7 @@ export class EntryHelp<Row> {
     }
 
     #monthShown(edit: OpenEdit<Row>, calendar: EditCalendar): CalendarMonth {
-        const { year, month } = calendar.month ?? dayOfEntry(itemAt(this.#grid.options.columns, edit.cell.column).column, this.#grid.editText.of(edit), this.#grid.entryContext(undefined)) ?? calendar.today;
+        const { year, month } = calendar.month ?? dayOfEntry(itemAt(this.#grid.options.columns, edit.cell.column).column, this.#grid.editText.of(edit), this.#grid.entries.entryContext(undefined)) ?? calendar.today;
         return { year, month };
     }
 
@@ -425,7 +424,7 @@ export class EntryHelp<Row> {
             box.element.remove();
             return;
         }
-        const chosen = dayOfEntry(column, this.#grid.editText.of(edit), this.#grid.entryContext(undefined));
+        const chosen = dayOfEntry(column, this.#grid.editText.of(edit), this.#grid.entries.entryContext(undefined));
         const { min, max } = editor;
         box.paint({
             month: this.#monthShown(edit, edit.calendar), chosen: chosen !== undefined && dayAllowed(chosen, editor) ? chosen : undefined, today: edit.calendar.today,
