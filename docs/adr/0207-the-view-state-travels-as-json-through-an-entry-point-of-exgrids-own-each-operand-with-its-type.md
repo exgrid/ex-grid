@@ -110,3 +110,6 @@ agents"); additive, so no behaviour a Consumer relies on changes.*
   `String`, a boolean a `Boolean`, a number the `Decimal` its shortest text names (a `Double` where that text has
   more significant digits than a grid compares a Decimal at), a `bigint` an `Int64`, and a date its column's date
   type, an instant at its own offset or at +00:00. The C# core needs none: its source holds typed values already.
+
+*(2026-12-24, [ADR-0852](0852-a-search-is-a-part-of-the-filter-that-looks-across-the-columns-shown.md): a document whose Filter holds a
+Search is written as version 2, and any other as version 1 as before. Both are read.)*

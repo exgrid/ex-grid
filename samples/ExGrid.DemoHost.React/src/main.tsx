@@ -28,6 +28,7 @@ import { Density } from './pages/density';
 import { Fonts } from './pages/fonts';
 import { HeaderDisplay } from './pages/header-display';
 import { ColumnEditors } from './pages/column-editors';
+import { Search } from './pages/search';
 import { EditableRows } from './pages/editable-rows';
 import { ComputedColumnsPage } from './pages/computed-columns';
 import { PinnedRows } from './pages/pinned-rows';
@@ -83,7 +84,7 @@ declare global {
 
 window.exDemo = Object.freeze({ navigateTo });
 
-const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live-local': GridLiveLocal, features: Features, 'editable-rows': EditableRows, 'column-editors': ColumnEditors, 'pinned-rows': PinnedRows, 'computed-columns': ComputedColumnsPage, 'row-groups': RowGroupsPage, 'group-toggle': GroupToggle, 'filter-panel': FilterPanel, cells: Cells, chart: Chart, 'chart-amounts': ChartAmounts, 'chart-lying': ChartLying, 'chart-walk': ChartWalk, 'chart-groups': ChartGroups, 'chart-bridge': ChartBridge, 'chart-candles': ChartCandles, scatter: Scatter, 'chart-spec': ChartSpecPage, surface: Surface,
+const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live-local': GridLiveLocal, features: Features, 'editable-rows': EditableRows, 'column-editors': ColumnEditors, search: Search, 'pinned-rows': PinnedRows, 'computed-columns': ComputedColumnsPage, 'row-groups': RowGroupsPage, 'group-toggle': GroupToggle, 'filter-panel': FilterPanel, cells: Cells, chart: Chart, 'chart-amounts': ChartAmounts, 'chart-lying': ChartLying, 'chart-walk': ChartWalk, 'chart-groups': ChartGroups, 'chart-bridge': ChartBridge, 'chart-candles': ChartCandles, scatter: Scatter, 'chart-spec': ChartSpecPage, surface: Surface,
     'chart-showcase/exposure': ExposureShowcase, 'chart-showcase/cds-spread': CdsSpreadShowcase,
     'chart-showcase/fx-volatility': FxVolatilityShowcase, 'chart-showcase/equity-index': EquityIndexShowcase,
     'chart-showcase/binomial-lattice': BinomialLatticeShowcase, 'chart-showcase/curves': CurvesShowcase,

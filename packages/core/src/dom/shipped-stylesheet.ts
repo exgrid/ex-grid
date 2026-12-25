@@ -5,4 +5,4 @@
 export const stylesheetName = 'ex-grid.css';
 
 /** The SHA-256 of that stylesheet's source: the stamp its own notice rule hides the notice for. */
-export const stylesheetStamp = 'b9a8044b9b9aa82c9dbf1caaa44b509588a2e5edb697cc7656b7361c8db729e0';
+export const stylesheetStamp = 'bc9fcaf8ecf27a6828e40384e67ae0cf298dd94f9d856ed50de2ee6af55b35f4';

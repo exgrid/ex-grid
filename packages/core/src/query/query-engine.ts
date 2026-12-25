@@ -1,7 +1,8 @@
 import { defined, elementAt, unreachable } from '../must';
 import type { ColumnType, DateType, QueryColumn } from './columns';
 import { dateKey, type DateKey } from './dates';
-import { filterOperatorsFor, type FilterClause, type FilterCombinator, type FilterOperator, type GridFilter } from './filter';
+import { filterOperatorsFor, searchWords, type FilterClause, type FilterCombinator, type FilterOperator, type GridFilter, type GridSearch } from './filter';
+import { textFor } from '../cells/display-text';
 import { compareNumbers, numberIdentity, numberKey, numberRefusal, type NumberKey } from './numbers';
 import type { SortDirection, SortSpec } from './sort';
 import { foldCase } from './text-casing';
@@ -36,6 +37,17 @@ interface PreparedColumn<Row> {
     readonly column: QueryColumn<Row>;
     readonly combinator: FilterCombinator;
     readonly clauses: readonly PreparedClause[];
+}
+
+/** A Search checked once: its folded words, and the columns whose shown text is looked in. */
+interface PreparedSearch<Row> {
+    readonly words: readonly string[];
+    readonly columns: readonly QueryColumn<Row>[];
+}
+
+interface PreparedFilter<Row> {
+    readonly columns: readonly PreparedColumn<Row>[];
+    readonly search: PreparedSearch<Row> | undefined;
 }
 
 interface Level<Row> {
@@ -157,7 +169,34 @@ function resolve<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, name: stri
 
 // ---- Filter -------------------------------------------------------------------------------------
 
-function prepare<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, filter: GridFilter): PreparedColumn<Row>[] {
+function prepare<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, filter: GridFilter): PreparedFilter<Row> {
+    return { columns: prepareColumns(columns, filter), search: isBlank(filter.search) ? undefined : prepareSearch(columns, filter.search) };
+}
+
+function prepareSearch<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, search: GridSearch): PreparedSearch<Row> {
+    const { text: typed, columns: names }: { readonly text: unknown; readonly columns: unknown } = search;
+    const words = typeof typed === 'string' ? searchWords(typed) : [];
+    if (words.length === 0) throw new Error('A Search needs a word to look for. Remove the Search from the Filter instead (ADR-0852).');
+    if (!Array.isArray(names) || names.length === 0) throw new Error('A Search names the columns it looks in, at least one (ADR-0852).');
+    // A column the source is not told of, or that carries no value, is skipped, as Find skips it.
+    const searched = [...new Set(search.columns)].map(name => columns.get(name)).filter(column => column !== undefined && column.queryable !== false);
+    return { words: words.map(foldCase), columns: searched.filter(column => column !== undefined) };
+}
+
+// Each word stands in the shown text of some column (ADR-0852).
+function found<Row>(row: Row, { words, columns }: PreparedSearch<Row>): boolean {
+    let left = words;
+    for (const column of columns) {
+        const shownText = foldCase(textFor(column, column.value(row)));
+        if (shownText === '') continue;
+        const still = left.filter(word => !shownText.includes(word));
+        if (still.length === 0) return true;
+        left = still;
+    }
+    return false;
+}
+
+function prepareColumns<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, filter: GridFilter): PreparedColumn<Row>[] {
     // Columns combine with And (ADR-0009). The Opaque Filter is ignored (ADR-0023).
     return Object.entries(filter.columns).map(([name, spec]) => {
         const column = resolve(columns, name);
@@ -211,15 +250,15 @@ export function isBlank(value: unknown): value is null | undefined {
     return value === undefined || value === null;
 }
 
-function matches<Row>(row: Row, prepared: readonly PreparedColumn<Row>[]): boolean {
-    return prepared.every(({ column, combinator, clauses }) => {
+function matches<Row>(row: Row, prepared: PreparedFilter<Row>): boolean {
+    return prepared.columns.every(({ column, combinator, clauses }) => {
         // Held to the declared type as it is read, not inside whichever operator compares, so the same data
         // is accepted or refused whatever the operator (ADR-0023).
         const cell = keyOf(column, column.value(row), 'cell');
         return combinator === 'and'
             ? clauses.every(clause => matchesClause(column.type, cell, clause))
             : clauses.some(clause => matchesClause(column.type, cell, clause));
-    });
+    }) && (prepared.search === undefined || found(row, prepared.search));
 }
 
 function matchesClause(type: ColumnType, cell: Key, clause: PreparedClause): boolean {

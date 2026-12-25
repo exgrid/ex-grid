@@ -238,14 +238,31 @@ const ExGrid.Chrome.ColumnEditorLabelIds.NotAChoice = "column-editor-not-a-choic
 const ExGrid.Chrome.ColumnEditorLabelIds.PreviousMonth = "column-editor-previous-month" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.ShownPlaceholder = "{shown}" -> string!
 const ExGrid.Chrome.ColumnEditorLabelIds.TextPlaceholder = "{text}" -> string!
+const ExGrid.Chrome.GridLabelIds.SearchBox = "search-box" -> string!
+const ExGrid.Chrome.GridLabelIds.SearchBoxClear = "search-box-clear" -> string!
 ExGrid.Cells.GridEditIntent<TRow>.IsRead.get -> bool
 ExGrid.Cells.GridEditIntent<TRow>.IsRead.init -> void
 ExGrid.Cells.GridEditIntent<TRow>.Read.get -> object?
 ExGrid.Cells.GridEditIntent<TRow>.Read.init -> void
 ExGrid.Chrome.ColumnEditorLabelIds
 ExGrid.ColumnEditor<TRow>
+ExGrid.Components.ExGrid<TRow>.SearchAsync(string! text) -> System.Threading.Tasks.Task!
+ExGrid.Components.ExGrid<TRow>.ShowSearchBox.get -> bool
+ExGrid.Components.ExGrid<TRow>.ShowSearchBox.set -> void
 ExGrid.GridColumn<TRow>.Editor.get -> ExGrid.ColumnEditor<TRow>?
 ExGrid.GridColumn<TRow>.Editor.init -> void
+ExGrid.GridFilter.Search.get -> ExGrid.GridSearch?
+ExGrid.GridFilter.Search.init -> void
+ExGrid.GridSearch
+ExGrid.GridSearch.<Clone>$() -> ExGrid.GridSearch!
+ExGrid.GridSearch.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.GridSearch.Columns.init -> void
+ExGrid.GridSearch.Deconstruct(out string! Text, out System.Collections.Generic.IReadOnlyList<string!>! Columns) -> void
+ExGrid.GridSearch.Equals(ExGrid.GridSearch? other) -> bool
+ExGrid.GridSearch.GridSearch(string! Text, System.Collections.Generic.IReadOnlyList<string!>! Columns) -> void
+ExGrid.GridSearch.Text.get -> string!
+ExGrid.GridSearch.Text.init -> void
+ExGrid.GridSearch.Words.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
 ExGrid.ShapedFigure
@@ -337,11 +354,16 @@ static ExGrid.ComputedColumnRemoved.operator !=(ExGrid.ComputedColumnRemoved? le
 static ExGrid.ComputedColumnRemoved.operator ==(ExGrid.ComputedColumnRemoved? left, ExGrid.ComputedColumnRemoved? right) -> bool
 static ExGrid.ComputedColumns.After(System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>! definitions, ExGrid.ComputedColumnChange! change) -> System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>!
 static ExGrid.ComputedColumns.With<TRow>(System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>! columns, System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>! definitions, bool queryable = true, System.Globalization.CultureInfo? culture = null, ExGrid.Columns.ColumnWidthSpec? width = null) -> ExGrid.ColumnsWithComputed<TRow>!
+override ExGrid.GridSearch.Equals(object? obj) -> bool
+override ExGrid.GridSearch.GetHashCode() -> int
+override ExGrid.GridSearch.ToString() -> string!
 static ExGrid.ColumnEditor<TRow>.Checkbox.get -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Choice(System.Collections.Generic.IReadOnlyList<string!>! choices, bool allowOther = false) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Choice(System.Func<TRow, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>>! choices, bool allowOther = false) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Date(System.DateOnly? min = null, System.DateOnly? max = null) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Number(decimal? min = null, decimal? max = null, decimal? step = null) -> ExGrid.ColumnEditor<TRow>!
+static ExGrid.GridSearch.operator !=(ExGrid.GridSearch? left, ExGrid.GridSearch? right) -> bool
+static ExGrid.GridSearch.operator ==(ExGrid.GridSearch? left, ExGrid.GridSearch? right) -> bool
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void

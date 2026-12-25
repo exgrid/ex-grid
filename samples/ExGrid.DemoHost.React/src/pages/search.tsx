@@ -1,0 +1,40 @@
+import { useState, type ReactElement } from 'react';
+import { GridSource, type GridColumn } from '@ex-grid/core';
+import { ExGrid } from '@ex-grid/react';
+import { DemoNav } from '../demo-nav';
+
+/** A trade looked for by any of its columns, as Search.razor makes them. */
+interface Trade {
+    readonly id: number;
+    readonly book: string;
+    readonly trader: string;
+    readonly notional: number;
+}
+
+const books = ['Rates', 'Credit', 'FX', 'Equities'] as const;
+const traders = ['Novak', 'Osei', 'Laurent'] as const;
+const trades = Array.from({ length: 1200 }, (_, i): Trade => ({
+    id: i + 1, book: books[i % 4] as string, trader: traders[i % 3] as string, notional: (i + 1) * 1000,
+}));
+
+const notional = new Intl.NumberFormat('en-US');
+
+// Held once, never rebuilt per render: a new array would paint every row again (ADR-0003).
+const columns: readonly GridColumn<Trade>[] = Object.freeze([
+    { name: 'Id', type: 'number', value: (t: Trade) => t.id, width: 80 },
+    { name: 'Book', type: 'text', value: (t: Trade) => t.book, width: 130 },
+    { name: 'Trader', type: 'text', value: (t: Trade) => t.trader, width: 130 },
+    { name: 'Notional', type: 'number', value: (t: Trade) => t.notional, width: 130, format: (v: unknown) => notional.format(v as number) },
+] satisfies GridColumn<Trade>[]);
+
+export function Search(): ReactElement {
+    const [source] = useState(() => GridSource.from(trades));
+    return (
+        <>
+            <DemoNav route="search" />
+            <h1>Search</h1>
+            <p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852).</p>
+            <ExGrid source={source} columns={columns} showSearchBox rowHeight={28} viewportHeight={360} viewportWidth={560} />
+        </>
+    );
+}

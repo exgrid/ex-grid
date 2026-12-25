@@ -29,7 +29,7 @@ function typedFilter(filter: GridFilter): GridFilter {
             ...(clause.values === undefined ? {} : { values: clause.values.map(value => (value === null ? null : operandOf(value))) }),
         })),
     }]));
-    return filter.opaque === undefined ? { columns } : { columns, opaque: filter.opaque };
+    return { ...filter, columns };
 }
 
 const ticksPerSecond = 10_000_000n;

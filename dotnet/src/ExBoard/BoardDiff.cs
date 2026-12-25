@@ -751,7 +751,7 @@ public sealed class BoardDiff
                 else
                     kept[column] = spec;
             }
-            filter = kept.Count == 0 && held.Opaque is null ? null : new GridFilter(kept, held.Opaque);
+            filter = kept.Count == 0 && held.Opaque is null && held.Search is null ? null : held with { Columns = kept };
         }
         // The groups the user opened or closed, where the grid is grouped as it was then, by columns of the same kinds: opened
         // means closed where the Board opens another number of levels, and a value of another kind names no group (ADR-0801).

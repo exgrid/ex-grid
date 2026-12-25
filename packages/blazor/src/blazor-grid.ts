@@ -119,13 +119,13 @@ export interface WirePointedAt {
 type PassedOption =
     | 'density' | 'rowHeight' | 'headerHeight' | 'viewportHeight' | 'viewportWidth' | 'pinnedColumnCount' | 'pinnedRowCount' | 'pinnedTrailingRowCount' | 'virtualiseColumns' | 'stripeRows'
     | 'highlightFocusRow' | 'highlightFocusColumn' | 'highlightHoverRow' | 'hideColumnMenu' | 'headerDisplay' | 'hideCopyWithHeaders' | 'ariaLabel' | 'headerClickSelects' | 'pasteMaySpill' | 'findsHeaders'
-    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'showGroupPanel' | 'groupedBy' | 'outlinedColumns'
+    | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'showGroupPanel' | 'groupedBy' | 'showSearchBox' | 'outlinedColumns'
     | 'pageSize' | 'rangeRequestMargin' | 'rowHeadingWidth' | 'hideHeader' | 'summaryFigures' | 'declaredKeys' | 'changeHighlightDuration' | 'font';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'density', 'rowHeight', 'headerHeight', 'viewportHeight', 'viewportWidth', 'pinnedColumnCount', 'pinnedRowCount', 'pinnedTrailingRowCount', 'virtualiseColumns', 'stripeRows',
     'highlightFocusRow', 'highlightFocusColumn', 'highlightHoverRow', 'hideColumnMenu', 'headerDisplay', 'hideCopyWithHeaders', 'ariaLabel', 'headerClickSelects', 'pasteMaySpill', 'findsHeaders',
-    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'showGroupPanel', 'groupedBy', 'outlinedColumns',
+    'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'showGroupPanel', 'groupedBy', 'showSearchBox', 'outlinedColumns',
     'pageSize', 'rangeRequestMargin', 'rowHeadingWidth', 'hideHeader', 'summaryFigures', 'declaredKeys', 'changeHighlightDuration', 'font',
 ]);
 
@@ -138,6 +138,8 @@ export interface BlazorGrid {
     state(json: string): void;
     /** Places the Selection, one range or a list of them as handed, as the core's handle does (ADR-0050 item 4). */
     placeSelection(ranges: SelectionRange | readonly SelectionRange[], focus: CellPosition, rowSequenceVersion: number): boolean;
+    /** Searches the rows for `text` as the Search Box does, as the core's handle does (ADR-0852). */
+    search(text: string): void;
     /** Hands the keyboard to the grid (ADR-0080). */
     focus(): void;
     /** Gives the keyboard back to the grid, from the frame `from` when .NET names one, as the core's handle does
@@ -575,6 +577,7 @@ export function attach(
             gate.flush();
             return grid.placeSelection(ranges, focus, rowSequenceVersion);
         },
+        search: (text: string) => { grid.search(text); },
         focus: () => { grid.focus(); },
         returnKeyboard: (from: Element | null) => { grid.returnKeyboard(from === null ? undefined : from); },
         handKeyboardTo: (control: HTMLElement | null, preventScroll: boolean) => {

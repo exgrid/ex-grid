@@ -35,7 +35,7 @@ import { canApply } from '../chrome/filter-panel-choices';
 import { FilterPanelModel } from '../chrome/filter-panel-model';
 import { gridCulture, invariantLocale, type GridCulture } from '../chrome/grid-culture';
 import type { TemporalLike } from '../chrome/operand-reading';
-import { filterOperatorsFor, type FilterSpec } from '../query/filter';
+import { filterOperatorsFor, searchWords, type FilterSpec } from '../query/filter';
 import { parseClipboardBlock, type ClipboardBlock } from '../clipboard/clipboard-parse';
 import { GridPasteIntent } from '../clipboard/paste-intent';
 import { ColumnGeometry, type ColumnRange } from '../columns/column-geometry';
@@ -83,6 +83,7 @@ import { gripCursor, gripResizes, type ReferenceGripKind } from '../paint/select
 import { Selection, type EdgeAnswer, type GridSelection } from '../selection/selection';
 import { nextSort } from '../query/sort';
 import type { GridSource, GridSourceState } from '../source/grid-source';
+import { filterSearching, filterWith, filterWithout, searchesEqual } from '../source/filters';
 import { InMemoryGridSource } from '../source/in-memory-source';
 import type { GridSummaryRequest, GridSummaryResult } from '../summary/grid-summary';
 import { isSummaryFigure, summaryFigureOrder, defaultSummaryFigures, type SummaryFigure } from '../summary/summary-accumulator';
@@ -134,6 +135,7 @@ import { barElements, iconElement, markElement } from './cell-drawing';
 import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-paint';
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace } from './header-button';
+import { SearchBox, type SearchBoxOptions } from './search-box';
 import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type FormulaBarHooks, type FormulaBarOptions } from './formula-bar';
 import type { ColumnType } from '../query/columns';
 import { checkedAppearance, RowAppearances, type CellDrawing, type RowAppearance } from '../paint/row-appearances';
@@ -446,7 +448,7 @@ export interface FontProblem {
 }
 
 /** What a grid is drawn from. Rows reach it only through a Grid Source; `rows` is `GridSource.from(rows)`. */
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions {
     /** The columns, in display order. */
     readonly columns: readonly GridColumn<Row>[];
     /** Where the rows come from. Exactly one of `source` and `rows` is given. */
@@ -1435,6 +1437,7 @@ interface Taken<Row> {
     readonly onSummaryFiguresChanged: ((figures: readonly SummaryFigure[]) => void) | undefined;
     readonly formulaBar: FormulaBarDeclarations<Row>;
     readonly grouping: GroupPanelDeclarations | undefined;
+    readonly showSearchBox: boolean;
     readonly referenceOutlines: ReferenceOutlineOptions;
     readonly point: PointOptions;
     readonly completeEditorText: CompleteEditorText | undefined;
@@ -2081,6 +2084,11 @@ function headerRowsOf(layout: HeaderGroupLayout): number {
     return 1 + layout.tierCount;
 }
 
+// The columns a Search of the grid's own names (ADR-0852): those shown that a source may be asked about.
+function searchedColumnsOf<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
+    return columns.filter(({ column }) => column.queryable !== false).map(({ column }) => column.name);
+}
+
 /** The header band's height, the one figure the refusal, the band and the rows' room all read (ADR-0032). */
 function bandHeightPxOf(layout: HeaderGroupLayout, metrics: GridMetrics): number {
     return headerRowsOf(layout) * metrics.headerHeightPx;
@@ -2679,6 +2687,9 @@ export class GridView<Row> {
     // The columns the rows are grouped by, as the Consumer declares them, and the band that holds them (ADR-0862).
     #grouping: GroupPanelDeclarations | undefined;
     readonly #groupPanel: GroupPanel;
+    // The Search Box, its band on the root only while it is declared (ADR-0852).
+    readonly #searchBox: SearchBox;
+    #showSearchBox = false;
     #barRead: BarReading<Row> | undefined;
     readonly #appearances = new RowAppearances<Row>();
     #appearanceStyle: OwnStyleSheet | undefined;
@@ -2985,6 +2996,16 @@ export class GridView<Row> {
         this.#bar.band.addEventListener('mouseup', this.#onBarCaret);
         this.#bar.band.addEventListener('compositionend', this.#onEditComposed);
         this.#hearSurface(this.#bar.band);
+        this.#searchBox = new SearchBox(doc, reports.clock, {
+            ask: text => { this.search(text); },
+            toGrid: () => {
+                this.#takeKeyboard();
+                this.#answered += 1;
+                this.#invalidate();
+            },
+            waited: () => { this.#lookSettled(); },
+            focused: () => { this.#onNameBoxFocused(); },
+        });
         this.#spacer.append(this.#table, this.#header, this.#viewport);
         this.#scroller.append(this.#spacer);
         const announce = element('div', { class: 'ex-announce', role: 'status' });
@@ -3415,6 +3436,7 @@ export class GridView<Row> {
         this.#messageSlot.hide();
         this.#loadingSlot.hide();
         this.#bar.dispose();
+        this.#searchBox.dispose();
         // Every Template cell's content is taken away with the grid (ADR-0020).
         for (const byColumn of this.#templates.values()) {
             for (const mounted of byColumn.values()) this.#unmount(mounted);
@@ -3763,9 +3785,14 @@ export class GridView<Row> {
         if (grouping !== undefined && headerClickSelects === true) {
             throw new TypeError('headerClickSelects and onGroupedByChanged both claim a press on a header: declare one of them (ADR-0862).');
         }
-        const barPx = (formulaBar.shown ? metrics.formulaBarHeightPx : 0) + (grouping?.shown === true ? metrics.headerHeightPx : 0);
+        // And the Search Box, as high (ADR-0852).
+        const { showSearchBox }: { readonly showSearchBox?: unknown } = options;
+        if (showSearchBox !== undefined && typeof showSearchBox !== 'boolean') throw new TypeError('showSearchBox is true or false.');
+        const bars = [['the Formula Bar', formulaBar.shown ? metrics.formulaBarHeightPx : 0], ['the Search Box', showSearchBox === true ? metrics.headerHeightPx : 0],
+            ['the Group Panel', grouping?.shown === true ? metrics.headerHeightPx : 0]] as const;
+        const barPx = bars.reduce((sum, [, px]) => sum + px, 0);
         if (barPx > 0 && height !== 'stretch' && height <= barPx + bandPx + metrics.rowHeightPx) {
-            throw new RangeError(`viewportHeight (${height}px) must exceed the ${barPx}px of ${grouping?.shown === true ? 'the Group Panel and any Formula Bar' : 'the Formula Bar'}, the header band's `
+            throw new RangeError(`viewportHeight (${height}px) must exceed the ${barPx}px of ${bars.filter(([, px]) => px > 0).map(([name]) => name).join(' and ')}, the header band's `
                 + `${bandPx}px and one row of ${metrics.rowHeightPx}px: each takes its band of it (ADR-0051, ADR-0028).`);
         }
         if (headerLayout.tierCount > 0 && hideHeader !== true && height !== 'stretch' && height <= bandPx + metrics.rowHeightPx) {
@@ -3797,7 +3824,7 @@ export class GridView<Row> {
             onPinnedCountChanged: options.onPinnedCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
-            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping,
+            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true,
             rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowNumber: options.rowNumber, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
             dataEdge: options.dataEdge, ...summary, referenceOutlines: referenceOutlineOptions(options),
             point: pointOptions(options), completeEditorText: checkedCompleteEditorText(options), pointedAt: checkedPointedAt(options.pointedAt),
@@ -3919,6 +3946,15 @@ export class GridView<Row> {
             own.setSorts(sorts);
             own.setFilter(filter);
         }
+        // A Search over what the grid showed goes on over what it shows now: a hidden column's match would be a row
+        // nothing on screen explains. A Search over a Consumer's own list of columns is the Consumer's (ADR-0852).
+        if (!taken.columnsChanged || (newSource && previousOwn === undefined)) return;
+        const { filter } = source.snapshot();
+        const search = filter?.search;
+        const shown = searchedColumnsOf(taken.columns);
+        if (search === undefined || shown.length === 0 || !searchesEqual(search, { ...search, columns: this.#searchedColumns })) return;
+        const next = { ...search, columns: shown };
+        if (!searchesEqual(search, next)) source.setFilter(filterSearching(filter, next));
     }
 
     // The source in force, or none while the constructor has not taken one.
@@ -4090,6 +4126,7 @@ export class GridView<Row> {
         this.#hideCopyWithHeaders = taken.hideCopyWithHeaders;
         this.#chrome = taken.chrome;
         this.#hideColumnMenu = taken.hideColumnMenu;
+        this.#showSearchBox = taken.showSearchBox;
         this.#headerDisplay = taken.headerDisplay;
         this.#onColumnHidden = taken.onColumnHidden;
         this.#onPinnedCountChanged = taken.onPinnedCountChanged;
@@ -4291,7 +4328,7 @@ export class GridView<Row> {
     // holds no row waits on the browser to grow the box, which nothing the grid does brings, so it is not owed.
     #lookSettled(): void {
         this.#showSettled(!this.#passOwed && this.#cancelSettle === undefined && this.#cancelAnnounce === undefined
-            && this.#cancelBoxTold === undefined
+            && this.#cancelBoxTold === undefined && !this.#searchBox.waiting
             && this.#repaint === undefined && this.#cancelMessage === undefined
             && (this.#followArmed === undefined || this.#visible === undefined)
             && this.#cancelFollow === undefined
@@ -4335,10 +4372,14 @@ export class GridView<Row> {
         return this.#formulaBarDeclared.shown ? this.#metrics.formulaBarHeightPx : 0;
     }
 
-    // The bands above the header: the Formula Bar's, and below it the Group Panel's (ADR-0862), where a header is
-    // dragged to with nothing between.
+    // The bands above the header: the Formula Bar's, the Search Box's under it (ADR-0051, ADR-0852), and last the Group
+    // Panel's (ADR-0862), where a header is dragged to with nothing between.
     get #barPx(): number {
-        return this.#formulaBarPx + (this.#grouping?.shown === true ? this.#metrics.headerHeightPx : 0);
+        return this.#groupPanelTopPx + (this.#grouping?.shown === true ? this.#metrics.headerHeightPx : 0);
+    }
+
+    get #groupPanelTopPx(): number {
+        return this.#formulaBarPx + (this.#showSearchBox ? this.#metrics.headerHeightPx : 0);
     }
 
     // A popover's place below those bands: its `top` is the root's padding box's, which the first of them starts
@@ -4954,7 +4995,7 @@ export class GridView<Row> {
         // Ctrl+F and Ctrl+H on the grid, or anywhere in a popover of its own, its fields included: the find panel
         // takes the popover's place, and the browser's own find, which sees only the painted rows, stays shut. Taken
         // on every grid, and refused where nothing can search (ADR-0055, ADR-0332 §2).
-        if (onGrid || inPopover) {
+        if (onGrid || inPopover || event.target === this.#searchBox.field) {
             const { kind } = resolveKey(press);
             if (kind === 'find' || kind === 'replace') {
                 this.#taken(event);
@@ -9550,11 +9591,11 @@ export class GridView<Row> {
         return bar?.isConnected === true ? bar : this.#editorField(edit) ?? edit.element;
     }
 
-    // DOM focus on the Formula Bar's text or the Name Box, the fields of the grid's own beside the rows that hold
+    // DOM focus on the Formula Bar's text, the Name Box or the Search Box, the fields of the grid's own beside the rows that hold
     // the keyboard while the user types in them: a hand-back leaves it there (ADR-0021, widened 2026-09-28).
     #onOwnField(): boolean {
         const active = this.#root.ownerDocument.activeElement;
-        return active !== null && (active === this.#bar.text || active === this.#bar.nameBox);
+        return active !== null && (active === this.#bar.text || active === this.#bar.nameBox || active === this.#searchBox.field);
     }
 
     // A press or a key into the bar's text opens an edit on the Focus there, in Caret, its caret where the press
@@ -9636,7 +9677,7 @@ export class GridView<Row> {
         if (edit !== undefined) edit.surface = 'cell';
     };
 
-    // A press into the Name Box commits an edit standing, in place, as Excel's does; one a Reject or a refusal holds
+    // A press into the Name Box, or into the Search Box, commits an edit standing, in place, as Excel's does; one a Reject or a refusal holds
     // takes the keyboard back to where it was typed (ADR-0051, ADR-0034).
     readonly #onNameBoxFocused = (): void => {
         const edit = this.#edit;
@@ -9720,7 +9761,7 @@ export class GridView<Row> {
         const name = gesture === undefined || gesture.kind === 'resize' ? undefined : gesture.name;
         const place = gesture === undefined || gesture.kind === 'resize' ? undefined : gesture.place;
         panel.paint({
-            topPx: this.#formulaBarPx, heightPx: this.#metrics.headerHeightPx, widthPx: this.#width === 'stretch' ? undefined : this.#width,
+            topPx: this.#groupPanelTopPx, heightPx: this.#metrics.headerHeightPx, widthPx: this.#width === 'stretch' ? undefined : this.#width,
             chips: grouping.by.map(each => {
                 const column = this.#columnNamed(each);
                 const label = column === undefined ? each : itemAt(this.#columns, column).header;
@@ -9743,6 +9784,50 @@ export class GridView<Row> {
         if (grouping === undefined || by === undefined || sameItems(by, grouping.by)) return;
         this.#reconcileSelection();
         grouping.heard(Object.freeze([...by]));
+    }
+
+    /**
+     * Searches the rows for `text` (ADR-0852): the source is handed its Filter with a Search of the words over the
+     * columns the grid shows, every column's own condition kept. A text of no word takes the Search away.
+     */
+    search(text: string): void {
+        if (this.#destroyed) throw new Error('This grid was destroyed.');
+        if (typeof text !== 'string') throw new TypeError('search is handed the text to search the rows for.');
+        const searched = searchWords(text).length > 0;
+        const columns = this.#searchedColumns;
+        if (searched && columns.length === 0) throw new Error('No column of the grid can be searched: every one is `queryable: false` (ADR-0852).');
+        const filter = this.#state.filter;
+        const search = searched ? { text: text.trim(), columns } : undefined;
+        if (searchesEqual(search, filter?.search)) return;
+        this.#source.setFilter(filterSearching(filter, search));
+        this.#invalidate();
+    }
+
+    // The columns a Search of the grid's own names: those shown that the source may be asked about.
+    get #searchedColumns(): readonly string[] {
+        return searchedColumnsOf(this.#columns);
+    }
+
+    // The Search Box shows the words in force, whoever set them: the box, the handle, or a view brought back.
+    #paintSearchBox(): void {
+        const box = this.#searchBox;
+        if (!this.#showSearchBox) {
+            if (box.band.contains(this.#root.ownerDocument.activeElement)) this.#takeKeyboard();
+            if (box.band.isConnected) box.dispose();
+            return;
+        }
+        // Before the scroller, so Tab comes to the box ahead of the grid.
+        if (box.band.parentNode !== this.#root) this.#scroller.before(box.band);
+        const search = this.#state.filter?.search;
+        box.paint({
+            topPx: this.#formulaBarPx,
+            heightPx: this.#metrics.headerHeightPx,
+            widthPx: this.#width === 'stretch' ? undefined : this.#width,
+            text: search === undefined ? '' : search.text,
+            enabled: this.#searchedColumns.length > 0,
+            label: this.#labelOf(gridLabelIds.searchBox),
+            clearLabel: this.#labelOf(gridLabelIds.searchBoxClear),
+        });
     }
 
     // The Name Box's text, as the C# core's NameBoxText: the Consumer's words for the Focus (`named`). While a pointing
@@ -11007,14 +11092,7 @@ export class GridView<Row> {
         if (column === undefined || !canApply(spec)) return;
         const allowed = filterOperatorsFor(column.column.type);
         if (spec !== undefined && !spec.clauses.every(clause => allowed.includes(clause.operator))) return;
-        const filter = this.#state.filter;
-        // Built from entries, never by assigning a key: a column named `__proto__` is a column like any other.
-        const others = filter === undefined ? [] : Object.entries(filter.columns).filter(([named]) => named !== name);
-        const columns: Record<string, FilterSpec> = Object.fromEntries(spec === undefined ? others : [...others, [name, spec]]);
-        const opaque = filter?.opaque;
-        const next = Object.keys(columns).length === 0 && opaque === undefined
-            ? undefined
-            : Object.freeze({ columns: Object.freeze(columns), ...(opaque === undefined ? {} : { opaque }) });
+        const next = filterWith(this.#state.filter, name, spec);
         this.#closePopover(true);
         this.#source.setFilter(next);
         this.#invalidate();
@@ -11250,13 +11328,7 @@ export class GridView<Row> {
 
     // Clear filter (ADR-0044): the column's own spec goes, every other column's and the Opaque Filter stay.
     #clearFilterOf(name: string): void {
-        const filter = this.#state.filter;
-        if (filter === undefined) return;
-        const columns = Object.fromEntries(Object.entries(filter.columns).filter(([column]) => column !== name));
-        const next = Object.keys(columns).length === 0 && filter.opaque === undefined
-            ? undefined
-            : Object.freeze({ columns: Object.freeze(columns), ...(filter.opaque === undefined ? {} : { opaque: filter.opaque }) });
-        this.#source.setFilter(next);
+        if (this.#state.filter !== undefined) this.#source.setFilter(filterWithout(this.#state.filter, name));
     }
 
     // ---- Find and Replace (ADR-0055, ADR-0332, ADR-0333) ---------------------------------------------------
@@ -14664,7 +14736,7 @@ export class GridView<Row> {
             + `--ex-header-group-toggle-width: ${metrics.headerGroupToggleWidthPx}px; `
             + `--ex-cell-icon-size: ${metrics.cellIconSizePx}px; --ex-cell-icon-room: ${metrics.cellIconRoomPx}px`
             + stretchRootStyle(this.#width, this.#height)
-            // The room at the root's top the Formula Bar stands in: the scroller starts below it (ADR-0051).
+            // The room at the root's top the bands stand in: the scroller starts below it (ADR-0051).
             + (this.#barPx === 0 ? '' : `; padding-top: ${this.#barPx}px; box-sizing: border-box`)
             + (this.#devicePixelRatio === undefined ? '' : `; --ex-dp: ${1 / this.#devicePixelRatio}px`));
         // Rows that say how deep they stand are a tree grid's, the one role whose rows have a level (ADR-0860).
@@ -14725,6 +14797,7 @@ export class GridView<Row> {
         this.#paintLoading();
         this.#paintFormulaBar();
         this.#paintGroupPanel();
+        this.#paintSearchBox();
         this.#paintCompletion();
         this.#placePopover();
         this.#placeColumnHandle();

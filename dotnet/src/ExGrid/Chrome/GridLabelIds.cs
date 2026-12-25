@@ -16,6 +16,12 @@ public static class GridLabelIds
     /// <summary>The Formula Bar's Name Box, as its accessible name (ADR-0051).</summary>
     public const string NameBox = "name-box";
 
+    /// <summary>The Search Box's field, and its placeholder (ADR-0852).</summary>
+    public const string SearchBox = "search-box";
+
+    /// <summary>The Search Box's button that empties it (ADR-0852).</summary>
+    public const string SearchBoxClear = "search-box-clear";
+
     /// <summary>The Formula Bar's text field, as its accessible name (ADR-0051).</summary>
     public const string FormulaBar = "formula-bar";
 

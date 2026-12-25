@@ -482,6 +482,17 @@ public class ScriptGridHandleTests : BunitContext
         Assert.False(crossed);
     }
 
+    [Fact] // ADR-0852 / FL-22: ShowSearchBox crosses with the options, and SearchAsync asks the browser's grid behind the source's state
+    public async Task ADR0852_the_search_box_and_SearchAsync_cross_to_the_browser()
+    {
+        var cut = Grid(ps => ps.Add(g => g.Rows, _rows).Add(g => g.ShowSearchBox, true));
+        _grid.SetupVoid("search", _ => true).SetVoidResult();
+        await cut.InvokeAsync(() => cut.Instance.SearchAsync("rates 5"));
+
+        Assert.Equal("rates 5", Assert.Single(_grid.Invocations["search"]).Arguments[0]);
+        await Assert.ThrowsAsync<ArgumentNullException>(() => cut.Instance.SearchAsync(null!));
+    }
+
     [Fact] // ADR-0441 section 4: a claimed handler's failure is thrown from its call as it was thrown; disposing of the grid ends a handed work not yet run with nothing done
     public async Task ADR0441_a_claimed_failure_is_thrown_and_disposal_ends_handed_work()
     {

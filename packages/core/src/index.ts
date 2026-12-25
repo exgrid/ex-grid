@@ -108,7 +108,7 @@ export { errorCountLabelIds } from './chrome/error-count-words';
 export type { MarkRefusalReason, RowMarkHeaderState, RowMarks } from './rows/row-marks';
 export type { RowRange } from './viewport/row-range';
 export type { RowKeyOf } from './source/row-key';
-export type { GridFilter } from './query/filter';
+export { searchWords, type GridFilter, type GridSearch } from './query/filter';
 export type { SortSpec } from './query/sort';
 export type { InMemorySourceOptions } from './source/in-memory-source';
 export { InMemoryGridSource } from './source/in-memory-source';

@@ -497,6 +497,16 @@ the grid understands it well enough to render UI for it. Anything the model cann
 alongside as an **Opaque Filter**.
 _Avoid_: predicate, narrowing
 
+**Search**:
+The part of the Filter that looks across columns: a text whose every word must be in the displayed text of one of the
+columns it names. It hides rows, as the rest of the Filter does, and is combined with the columns' own conditions
+([ADR-0852](./docs/adr/0852-a-search-is-a-part-of-the-filter-that-looks-across-the-columns-shown.md)).
+_Avoid_: quick filter, global filter, Find (that hides nothing)
+
+**Search Box**:
+The band above the header with one field, whose text is the Filter's Search.
+_Avoid_: search bar, toolbar
+
 **Opaque Filter**:
 A condition only the Consumer understands. The grid renders no UI for it and passes it straight
 through.
@@ -939,7 +949,7 @@ Moving the Focus to the next cell whose displayed text matches what the user typ
 every row — not only the painted ones. The grid asks and the Consumer answers with a position,
 as it answers for sort and filter; the grid only moves the Focus
 ([ADR-0055](./docs/adr/0055-find-is-asked-of-the-consumer-like-sort-and-filter.md)).
-_Avoid_: search (that is the filter panel's box over the value list), filter (that hides rows;
+_Avoid_: search (that is the filter panel's box over the value list, or the Filter's **Search**, which hides rows), filter (that hides rows;
 Find hides nothing), lookup
 
 **Find All**:

@@ -5,14 +5,16 @@
 // the engine.
 
 import { dateIdentity } from '../query/dates';
-import type { FilterClause, FilterSpec, GridFilter } from '../query/filter';
+import type { FilterClause, FilterSpec, GridFilter, GridSearch } from '../query/filter';
 import { isBlank } from '../query/query-engine';
 
 /** A frozen copy of the Filter, down to its value lists, with no member written as `null`. */
 export function snapshotFilter(filter: GridFilter | undefined): GridFilter | undefined {
     if (filter === undefined) return undefined;
     const columns = Object.fromEntries(Object.entries(filter.columns).map(([name, spec]) => [name, snapshotSpec(spec)]));
-    return Object.freeze({ ...filter, columns: Object.freeze(columns) });
+    const { search, ...rest } = filter;
+    const copied = isBlank(search) ? {} : { search: Object.freeze({ text: search.text, columns: Object.freeze([...search.columns]) }) };
+    return Object.freeze({ ...rest, columns: Object.freeze(columns), ...copied });
 }
 
 function snapshotSpec(spec: FilterSpec): FilterSpec {
@@ -31,7 +33,7 @@ function snapshotClause(clause: FilterClause): FilterClause {
 export function filtersEqual(a: GridFilter | undefined, b: GridFilter | undefined): boolean {
     if (a === b) return true;
     if (a === undefined || b === undefined) return false;
-    if (!sameData(a.opaque, b.opaque)) return false;
+    if (!sameData(a.opaque, b.opaque) || !searchesEqual(a.search, b.search)) return false;
     const names = Object.keys(a.columns);
     if (names.length !== Object.keys(b.columns).length) return false;
     return names.every(name => {
@@ -39,6 +41,16 @@ export function filtersEqual(a: GridFilter | undefined, b: GridFilter | undefine
         const y = b.columns[name];
         return x !== undefined && y !== undefined && specsEqual(x, y);
     });
+}
+
+/** Whether two Searches look for the same text in the same columns, in whatever order those are named: the order
+ * changes no answer, so columns reordered on screen are no new Query (ADR-0852). */
+export function searchesEqual(a: GridSearch | null | undefined, b: GridSearch | null | undefined): boolean {
+    if (isBlank(a) || isBlank(b)) return isBlank(a) && isBlank(b);
+    if (a.text !== b.text) return false;
+    const named = new Set(a.columns);
+    const other = new Set(b.columns);
+    return named.size === other.size && [...other].every(name => named.has(name));
 }
 
 function specsEqual(x: FilterSpec, y: FilterSpec): boolean {
@@ -71,10 +83,28 @@ function operandOf(value: unknown): unknown {
 
 /** The Filter without one column's own condition; `undefined` when nothing is left. */
 export function filterWithout(filter: GridFilter | undefined, column: string): GridFilter | undefined {
-    if (filter === undefined) return undefined;
-    const remaining = Object.fromEntries(Object.entries(filter.columns).filter(([name]) => name !== column));
-    if (Object.keys(remaining).length === 0 && filter.opaque === undefined) return undefined;
-    return { ...filter, columns: remaining };
+    return filterWith(filter, column, undefined);
+}
+
+/** The Filter with one column's condition replaced, or taken out for `undefined`, every other part kept; `undefined`
+ * when nothing is left. Built from entries, never by assigning a key: a column named `__proto__` is a column like any
+ * other. */
+export function filterWith(filter: GridFilter | undefined, column: string, spec: FilterSpec | undefined): GridFilter | undefined {
+    const others = filter === undefined ? [] : Object.entries(filter.columns).filter(([name]) => name !== column);
+    return whole({ ...filter, columns: Object.fromEntries(spec === undefined ? others : [...others, [column, spec]]) });
+}
+
+/** The Filter with its Search replaced, or taken out for `undefined`, every other part kept; `undefined` when nothing
+ * is left. */
+export function filterSearching(filter: GridFilter | undefined, search: GridSearch | undefined): GridFilter | undefined {
+    const { search: _, ...rest } = filter ?? { columns: {} };
+    return whole(search === undefined ? rest : { ...rest, search });
+}
+
+// A Filter, or none where it says nothing.
+function whole(filter: GridFilter): GridFilter | undefined {
+    const { columns, search, opaque } = filter;
+    return Object.keys(columns).length === 0 && isBlank(search) && opaque === undefined ? undefined : Object.freeze({ ...filter, columns: Object.freeze(columns) });
 }
 
 /** Two operands that are the same value: equal primitives, the same object, or dates C# holds equal. */
