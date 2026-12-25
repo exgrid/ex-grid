@@ -100,7 +100,7 @@ export function isNumber(call: FunctionCall): Operand {
  * as `ISERROR`'s (ADR-0047, ADR-0049): FALSE would be an answer about data that has not arrived, or about a
  * cycle.
  */
-function inspect(call: FunctionCall, test: (value: Value | undefined) => boolean): Operand {
+export function inspect(call: FunctionCall, test: (value: Value | undefined) => boolean): Operand {
     const operand = call.oneValue(0);
     if (isArray(operand)) return unlifted(call);
     const value = call.evaluator.scalarOf(operand);

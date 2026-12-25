@@ -452,7 +452,7 @@ public class ExcelCaseTests
 
     private static readonly string[] Read =
     [
-        "abs", "acos", "acosh", "acot", "acoth", "aggregate", "and", "arithmetic", "asin", "asinh", "atan", "atan2", "atanh", "average", "averageif", "averageifs", "ceiling-math", "choose", "column", "column-widths", "columns", "concat", "concatenate", "copy", "cos", "cosh", "cot", "coth", "count", "counta", "countblank", "countif", "countifs", "csc", "csch", "date", "datedif", "dates", "day", "days", "degrees", "edate", "eomonth", "error-type", "errors", "exact", "exp", "fill", "filter", "find", "floor-math", "format-levels", "formula-formats", "formula-text", "fv", "general-width", "hlookup", "hour", "if", "iferror", "ifna", "ifs", "index", "indirect", "int", "isblank", "iserror", "isna", "isnumber", "istext", "large", "left", "len", "let", "linked-tables", "ln", "log", "log10", "lower", "match", "max", "maxifs", "median", "mid", "min", "minifs", "minute", "mod", "month", "mround", "na", "networkdays", "not", "npv", "number-formats", "numbervalue", "offset", "or", "pi", "pmt", "power", "product", "proper", "pv", "radians", "rand", "randbetween", "rank-eq", "references", "replace", "rept", "right", "round", "rounddown", "roundup", "row", "rows", "search", "sec", "sech", "second", "sequence", "sheet-names", "sign", "sin", "sinh", "small", "sort", "sortby", "sqrt", "statistics", "stdev-p", "stdev-s", "structure", "substitute", "subtotal", "sum", "sumif", "sumifs", "sumproduct", "switch", "tan", "tanh", "text", "textjoin", "time", "transpose", "trim", "trunc", "typed-constants", "unique", "upper", "value", "var-p", "var-s", "vlookup", "weekday", "workday", "xlookup", "xmatch", "xnpv", "xor", "year", "yearfrac",
+        "abs", "acos", "acosh", "acot", "acoth", "aggregate", "and", "arithmetic", "asin", "asinh", "atan", "atan2", "atanh", "average", "averageif", "averageifs", "calendar", "ceiling-math", "choose", "column", "column-widths", "columns", "concat", "concatenate", "copy", "cos", "cosh", "cot", "coth", "count", "counta", "countblank", "countif", "countifs", "csc", "csch", "date", "datedif", "dates", "day", "days", "degrees", "edate", "eomonth", "error-type", "errors", "exact", "exp", "fill", "filter", "find", "floor-math", "format-levels", "formula-formats", "formula-text", "fv", "general-width", "hlookup", "hour", "if", "iferror", "ifna", "ifs", "index", "indirect", "information", "int", "isblank", "iserror", "isna", "isnumber", "istext", "large", "left", "len", "let", "linked-tables", "ln", "log", "log10", "lookup", "lower", "match", "max", "maxifs", "median", "mid", "min", "minifs", "minute", "mod", "month", "mround", "na", "networkdays", "not", "npv", "number-formats", "numbervalue", "offset", "or", "pi", "pmt", "power", "product", "proper", "pv", "radians", "rand", "randbetween", "rank-eq", "references", "replace", "rept", "right", "round", "rounddown", "roundup", "row", "rows", "search", "sec", "sech", "second", "sequence", "sheet-names", "sign", "sin", "sinh", "small", "sort", "sortby", "sqrt", "statistics", "stdev-p", "stdev-s", "structure", "substitute", "subtotal", "sum", "sumif", "sumifs", "sumproduct", "switch", "tan", "tanh", "text", "textjoin", "time", "transpose", "trim", "trunc", "typed-constants", "unique", "upper", "value", "var-p", "var-s", "vlookup", "weekday", "workday", "xlookup", "xmatch", "xnpv", "xor", "year", "yearfrac",
     ];
 
     [Fact] // ADR-0047: a corpus file no theory reads would be a set of cases that silently never runs
@@ -492,4 +492,13 @@ public class ExcelCaseTests
 
     [Theory, MemberData(nameof(Ids), "statistics")] // ADR-0840
     public void Statistics(string id) => Run("statistics", id);
+
+    [Theory, MemberData(nameof(Ids), "lookup")] // ADR-0840
+    public void Lookup_and_address_answer_as_excel(string id) => Run("lookup", id);
+
+    [Theory, MemberData(nameof(Ids), "information")] // ADR-0840
+    public void The_information_functions_answer_as_excel(string id) => Run("information", id);
+
+    [Theory, MemberData(nameof(Ids), "calendar")] // ADR-0840
+    public void The_calendar_functions_answer_as_excel(string id) => Run("calendar", id);
 }

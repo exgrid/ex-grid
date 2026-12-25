@@ -28,6 +28,19 @@ const kinds = {
     number: (r: Draw) => r.chance(0.5) ? literal(r) : r.chance(0.5) ? `A${String(1 + r.int(rows))}` : exactish(r),
     small: (r: Draw) => String(r.int(12) - 2),
     unit: (r: Draw) => r.pick(['0', '1', '0.1', '0.25', '1/3', '0.5', '0.9', '1.5', '-0.1', `${String(r.int(1000))}/1000`]),
+    any: (r: Draw) => `${r.pick(['A', 'B', 'C', 'D', 'E'])}${String(1 + r.int(rows))}`,
+    anything: (r: Draw) => r.pick(['A3', 'B4', 'E5', '1/0', 'NA()', '"text"', 'TRUE', '-2.5', 'A1:A3*2', 'INDIRECT("A2")', 'Z99']),
+    /** A day: most in our time, some at the ends of what a serial holds. */
+    day: (r: Draw) => r.chance(0.8) ? String(40000 + r.int(9000)) : r.chance(0.5) ? String(r.int(70)) : String(2958465 - r.int(400)),
+    days: (r: Draw) => String(r.int(80) - 40),
+    weekend: (r: Draw) => r.pick(['1', '2', '7', '11', '17', '9', '0', '"0000011"', '"1111111"', '"0101010"', '"011"', '']),
+    week: (r: Draw) => String(r.int(23)),
+    flag: (r: Draw) => r.pick(['TRUE', 'FALSE', '0', '1', '']),
+    abs: (r: Draw) => String(r.int(6)),
+    at: (r: Draw) => r.pick([String(1 + r.int(40)), String(1 + r.int(16384)), '0', '2.7']),
+    sheet: (r: Draw) => r.pick(['"Sheet1"', '"My sheet"', '"It\'s"', '"R1C1"', '"A1"', '"2024"', '""']),
+    dated: (r: Draw) => r.pick(['"8/22/2011"', '"22-MAY-2011"', '"2011/02/23"', '"5-JUL"', '"8/22/2011 6:35 PM"', '"22-Aug-2011 6:35 AM"', '"2:24"', '"14:05:09"', '"12"', '""', '"soon"', '"2011/2/30"']),
+    table: (r: Draw) => r.pick(['A1:C12', 'A1:E3', 'C1:D12', 'E1:E12']),
 } as const;
 type Kind = keyof typeof kinds;
 
@@ -40,6 +53,12 @@ const calls: readonly (readonly [string, ...Kind[]])[] = [
     ['PERCENTRANK.INC', 'positive', 'number', 'small'], ['QUARTILE', 'positive', 'small'], ['QUARTILE.EXC', 'positive', 'small'],
     ...['SUMX2MY2', 'SUMX2PY2', 'SUMXMY2', 'CORREL', 'PEARSON', 'RSQ', 'COVAR', 'COVARIANCE.S', 'SLOPE', 'INTERCEPT', 'STEYX']
         .map(name => [name, 'x', 'y'] as const),
+    ...['N', 'T', 'TYPE', 'ISERR', 'ISLOGICAL', 'ISNONTEXT', 'ISREF', 'ISFORMULA', 'FORMULATEXT', 'ISEVEN', 'ISODD'].flatMap(name => [[name, 'any'], [name, 'anything']] as const),
+    ['LOOKUP', 'number', 'x'], ['LOOKUP', 'number', 'x', 'y'], ['LOOKUP', 'small', 'table'], ['LOOKUP', 'small', 'ties', 'ties'],
+    ['ADDRESS', 'at', 'at'], ['ADDRESS', 'at', 'at', 'abs', 'flag'], ['ADDRESS', 'at', 'at', 'abs', 'flag', 'sheet'],
+    ['WEEKNUM', 'day'], ['WEEKNUM', 'day', 'week'], ['ISOWEEKNUM', 'day'], ['DAYS360', 'day', 'day'], ['DAYS360', 'day', 'day', 'flag'],
+    ['NETWORKDAYS.INTL', 'day', 'day', 'weekend'], ['NETWORKDAYS.INTL', 'day', 'day', 'weekend', 'day'], ['WORKDAY.INTL', 'day', 'days', 'weekend'],
+    ['WORKDAY.INTL', 'day', 'days', 'weekend', 'day'], ['DATEVALUE', 'dated'], ['TIMEVALUE', 'dated'],
     ['FORECAST', 'number', 'x', 'y'], ['FREQUENCY', 'positive', 'bins'], ['STANDARDIZE', 'number', 'number', 'number'], ['PROB', 'ties', 'ties', 'small', 'small'],
 ];
 

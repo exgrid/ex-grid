@@ -8,10 +8,12 @@ import { compareOrdinal, ignoreCaseKey } from '../dotnet';
 import { type FunctionCall, FunctionDefinition, type ThreeDArgument } from './function-definition';
 import type { Operand } from './operand';
 import * as arrays from './functions/arrays';
+import * as calendar from './functions/calendar';
 import * as core from './functions/core';
 import * as criteria from './functions/criteria';
 import * as dates from './functions/dates';
 import * as financial from './functions/financial';
+import * as information from './functions/information';
 import * as logic from './functions/logic';
 import * as lookup from './functions/lookup';
 import * as math from './functions/math';
@@ -425,6 +427,29 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('FREQUENCY', 2, 2, 'data_array, bins_array', 'Returns a frequency distribution as a vertical array.', statistics.frequency, { threeD: unasked }),
         new FunctionDefinition('STANDARDIZE', 3, 3, 'x, mean, standard_dev', 'Returns a normalized value.', statistics.standardize, { threeD: unasked }),
         new FunctionDefinition('PROB', 3, 4, 'x_range, prob_range, lower_limit, [upper_limit]', 'Returns the probability that values in a range are between two limits.', statistics.prob, { threeD: unasked }),
+        // ADR-0840: LOOKUP, ADDRESS, the rest of the information functions, and the calendar ones.
+        new FunctionDefinition('LOOKUP', 2, 3, 'lookup_value, lookup_vector, [result_vector]', 'Looks up a value in a sorted row or column, and returns the value at the same place in another.', lookup.lookupFunction, { threeD: unasked }),
+        new FunctionDefinition('ADDRESS', 2, 5, 'row_num, column_num, [abs_num], [a1], [sheet_text]', 'Returns a reference as text to a single cell in a worksheet.', information.address, { threeD: unasked }),
+        new FunctionDefinition('FORMULATEXT', 1, 1, 'reference', 'Returns the formula at the given reference as text.', information.formulaText, { threeD: unasked, referenceOnly: { first: 0, last: 0 } }),
+        new FunctionDefinition('N', 1, 1, 'value', 'Returns a value converted to a number.', information.n, { threeD: unasked }),
+        new FunctionDefinition('T', 1, 1, 'value', 'Returns text itself, and empty text for anything else.', information.t, { threeD: unasked }),
+        new FunctionDefinition('TYPE', 1, 1, 'value', 'Returns a number indicating the data type of a value.', information.type, { threeD: unasked }),
+        new FunctionDefinition('ISERR', 1, 1, 'value', 'Returns TRUE if the value is any error value except #N/A.', information.isErr, { threeD: unasked }),
+        new FunctionDefinition('ISEVEN', 1, 1, 'number', 'Returns TRUE if the number is even.', information.isEven, { threeD: unasked }),
+        new FunctionDefinition('ISODD', 1, 1, 'number', 'Returns TRUE if the number is odd.', information.isOdd, { threeD: unasked }),
+        new FunctionDefinition('ISLOGICAL', 1, 1, 'value', 'Returns TRUE if the value is a logical value.', information.isLogical, { threeD: unasked }),
+        new FunctionDefinition('ISNONTEXT', 1, 1, 'value', 'Returns TRUE if the value is not text.', information.isNonText, { threeD: unasked }),
+        new FunctionDefinition('ISREF', 1, 1, 'value', 'Returns TRUE if the value is a reference.', information.isRef, { threeD: unasked }),
+        new FunctionDefinition('ISFORMULA', 1, 1, 'reference', 'Returns TRUE if there is a reference to a cell that contains a formula.', information.isFormula, { threeD: unasked, referenceOnly: { first: 0, last: 0 } }),
+        new FunctionDefinition('TRUE', 0, 0, '', 'Returns the logical value TRUE.', information.trueFunction, { threeD: unasked }),
+        new FunctionDefinition('FALSE', 0, 0, '', 'Returns the logical value FALSE.', information.falseFunction, { threeD: unasked }),
+        new FunctionDefinition('WEEKNUM', 1, 2, 'serial_number, [return_type]', 'Converts a serial number to a number representing where the week falls numerically with a year.', calendar.weekNum, { threeD: unasked }),
+        new FunctionDefinition('ISOWEEKNUM', 1, 1, 'date', 'Returns the number of the ISO week number of the year for a given date.', calendar.isoWeekNum, { threeD: unasked }),
+        new FunctionDefinition('DAYS360', 2, 3, 'start_date, end_date, [method]', 'Calculates the number of days between two dates based on a 360-day year.', calendar.days360, { threeD: unasked }),
+        new FunctionDefinition('NETWORKDAYS.INTL', 2, 4, 'start_date, end_date, [weekend], [holidays]', 'Returns the number of whole workdays between two dates, with the weekend days named.', calendar.networkDaysIntl, { threeD: unasked }),
+        new FunctionDefinition('WORKDAY.INTL', 2, 4, 'start_date, days, [weekend], [holidays]', 'Returns the serial number of the date before or after a specified number of workdays, with the weekend days named.', calendar.workdayIntl, { threeD: unasked }),
+        new FunctionDefinition('DATEVALUE', 1, 1, 'date_text', 'Converts a date in the form of text to a serial number.', calendar.dateValue, { threeD: unasked }),
+        new FunctionDefinition('TIMEVALUE', 1, 1, 'time_text', 'Converts a time in the form of text to a serial number.', calendar.timeValue, { threeD: unasked }),
     ];
 }
 

@@ -141,6 +141,15 @@
         {"do": {"insertRows": [0]}, "expect": {"values": {"B3": 302}}},
         {"do": {"insertColumns": [0, 2]}, "expect": {"values": {"D3": 304}}}
       ]
+    },
+    {
+      "name": "ADR-0840: FORMULATEXT and ISFORMULA are read again when their cell's Formula is typed over, rewritten by an inserted row, or replaced by a constant of the same Value",
+      "steps": [
+        {"enter": {"A1": "=A3+1", "A3": "4", "C1": "=FORMULATEXT(A1)", "C2": "=ISFORMULA(A1)"}, "expect": {"values": {"C1": "=A3+1", "C2": true}}},
+        {"do": {"insertRows": [1]}, "expect": {"values": {"A1": 5, "C1": "=A4+1", "C3": true}}},
+        {"enter": {"A1": "=2+3"}, "expect": {"values": {"C1": "=2+3", "C3": true}}},
+        {"enter": {"A1": "5"}, "expect": {"values": {"C1": {"error": "#N/A"}, "C3": false}}}
+      ]
     }
   ]
 }

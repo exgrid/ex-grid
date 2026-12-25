@@ -67,6 +67,13 @@ internal interface ICellReader
     /// <c>AGGREGATE</c> read to tell a nested call (ADR-0047, 2026-10-10).
     /// </summary>
     Node? FormulaAt(CellAddress address);
+
+    /// <summary>
+    /// The text of the Formula a cell itself holds, <c>=</c> included: what FORMULATEXT answers
+    /// (ADR-0840); <see langword="null"/> for any other cell, one of a Spill Range that is not its
+    /// Anchor included.
+    /// </summary>
+    string? OwnFormulaAt(CellAddress address);
 }
 
 /// <summary>
