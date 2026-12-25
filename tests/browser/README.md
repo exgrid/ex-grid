@@ -116,7 +116,11 @@ worker with none is refused by name.
   it from `hosting.mjs`, or from `os.tmpdir()` with a name of its own (`fs.mkdtempSync`).
 - **A spec file stays with one worker**, which boots its app once (ADR-0056). A file that outlasts the files around it
   holds one lane while the others stand idle: `test.describe.configure({ mode: 'parallel' })` deals its tests out one
-  at a time, as `differential.spec.mjs` and `sheet-toolbar.spec.mjs` do, at the price of a boot in each lane.
+  at a time, at the price of a boot in each lane. Every file whose tests take a minute and a half in one lane says so
+  (`grep -l "mode: 'parallel'" *.spec.mjs`).
+- **CI cuts a host's tests into shards by time**, and a run waits for the longest (`.github/layer3-shards.json`, ADR-0920
+  section 9). As the suite grows one outgrows the others: `node shard-weights.mjs <run id>...`, given a few whole runs,
+  says how long each took and which numbers would even them, and `--write` puts them in the file.
 
 ## Which host a test runs on
 

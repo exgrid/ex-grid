@@ -5,7 +5,7 @@
 # ExGrid.Templates, which `dotnet new install` takes (ADR-0550).
 # From the same tag, at the same version, it publishes to npm every member of packages/ not marked private,
 # twenty-five of them (ADR-0370 sections 5 and 9), and then the Starter for React, @ex-grid/create (ADR-0550): the
-# tarballs ci.yml's script-core job packed and took as a Consumer takes them (tools/npm-package/check.mjs).
+# tarballs ci.yml's npm-packages job packed and took as a Consumer takes them (tools/npm-package/check.mjs).
 # With them, at the same version, go the two packages that are programs, the MCP server of the documentation
 # (ADR-0540): ExGrid.Mcp to nuget.org and @ex-grid/mcp to npm, the two files ci.yml's mcp job packed, started and
 # compared (tools/mcp-package/check.mjs). They are no product's and are not among the eighteen and the
@@ -382,7 +382,7 @@ jobs:
       # Every published member of packages/ at the tag, as one tarball at the version, in the order the packages
       # depend on one another, which publish-order.txt gives and the publish follows: a Consumer who installs in
       # the minutes between two of them never meets a package whose own dependency is not there yet.
-      - name: Exactly the packages the script-core job tested
+      - name: Exactly the packages the npm-packages job tested
         run: |
           set -euo pipefail
           ls -l npm-tarballs

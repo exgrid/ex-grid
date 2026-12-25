@@ -19,6 +19,9 @@ import {
 // window: a pointer below the window's edge reaches nothing, and the edge band sits there.
 test.use({ viewport: { width: 1280, height: 1000 } });
 
+// One of the longest files: its tests are dealt out one at a time (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
+
 test.beforeEach(async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openSheet(page);

@@ -381,10 +381,10 @@ note of that date: npm joins the train.)* A `v*` tag publishes, beside the sixte
 version, every member of `packages/` not marked private, twenty-three that day, which ADR-0370 sections 5 and 9 had
 said the release would do and `release.yml` had not yet done. What holds for NuGet's holds for them:
 
-- **What CI tested is what is published.** CI's `script-core` job packs them with the tag's version and takes them as
-  a Consumer takes them (`tools/npm-package/check.mjs`), and the release's `publish-npm` job publishes exactly those
-  tarballs, refusing a set that is not every published member of `packages/` at the tag, in the order they depend on
-  one another, which is the order it publishes them in.
+- **What CI tested is what is published.** CI's `script-core` job (`npm-packages` since 2026-12-25, ADR-0920) packs them
+  with the tag's version and takes them as a Consumer takes them (`tools/npm-package/check.mjs`), and the release's
+  `publish-npm` job publishes exactly those tarballs, refusing a set that is not every published member of `packages/`
+  at the tag, in the order they depend on one another, which is the order it publishes them in.
 - **One version, exact pins.** A package's dependency on another of the family is exactly the version, as a
   `.nuspec`'s is `[version]`.
 - **Trusted Publishing, not a stored key.** Each package's Trusted Publisher on npmjs.com names this repository,

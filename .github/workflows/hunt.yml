@@ -104,7 +104,7 @@ jobs:
 
       - name: Publish the Server host
         working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server
+        run: dotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server -p:CompressionEnabled=false
 
       - name: Publish the demo API server
         working-directory: dotnet

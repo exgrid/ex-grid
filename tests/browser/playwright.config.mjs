@@ -180,7 +180,7 @@ export default defineConfig({
     // host's log. Two workers on one of each would read each other's (ADR-0056), so a lane has its
     // own of all of them (hosting.mjs), and the records every lane writes are written one at a time
     // (fixtures.mjs). A file stays with one worker, which boots its app once, unless the file says its
-    // tests may be split: the two that outlast the rest do (differential, sheet-toolbar). More at once
+    // tests may be split: the longest do (mode: 'parallel'). More at once
     // is done across machines too — CI's shards (ADR-0041), and the Hunt's (shard-files.mjs).
     workers: LANES,
     fullyParallel: false,

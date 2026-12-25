@@ -65,11 +65,11 @@ container of four cores, the same tests in each lane:
   is what a Mac, a Windows desktop and an edit-and-rerun loop have.
 - **A spec file stays with one worker**, which boots its app once (ADR-0056). Two files are dealt out test by
   test, `differential.spec.mjs` and `sheet-toolbar.spec.mjs`: each outlasts the files around it, and kept whole
-  it holds one lane while the others stand idle.
+  it holds one lane while the others stand idle. *(Eight since 2026-12-25, section 9.)*
 - **A runner takes the React host in a browser whole, or half of a Blazor host**, whose round trips or whose start
   make its run the longer. `chrome-150`'s few tests run beside Chrome's. Layer 3 is ten jobs, where it was sixteen
   with three verdicts after them. *(The first runs gave WebAssembly one runner a browser too. It took 11 minutes, two
-  more than any other job, and the whole run waited for it.)*
+  more than any other job, and the whole run waited for it. The shards are finer since: sections 7 and 9.)*
 
 ### 2. A tree judged green is not judged again
 
@@ -141,7 +141,7 @@ build (RS0017, RS0025). GitHub's own merges do not read the attribute.
 test ten times a day in the hunt, and once more widened; and once in the weekly run, a dispatch and a release**, so
 nothing is published that Edge has not judged. Layer 3 is then seven jobs for a change, none of them much over six
 minutes: the runners Edge had are spent on finer shards, two for the React host and for WebAssembly and three for the
-Server host, so a run that has its runners is done in about ten minutes.
+Server host, so a run that has its runners is done in about ten minutes. *(Twelve jobs since 2026-12-25, section 9.)*
 
 - **What Edge found alone.** From 2026-11-20 to 2026-12-24, 265 runs of CI finished, 35 of them red, and none for a test
   that failed in Edge and passed in Chrome. Two runs had a red job in Edge alone: every test had passed, and GitHub refused
@@ -214,6 +214,48 @@ reckoned, from a run that judges everything (60 runner minutes) and one that jud
 | Trees judged in the queue, where `main` has not moved | 4 | none |
 | Trees judged in the queue, where it has | 4 | 1 |
 
+### 9. A run is as long as its longest chain, and nothing beside the chain outlasts it
+
+*(Put to the user on 2026-12-25 with the figures below; merging this section is their decision. They asked that day that
+speed not cost the product its quality: "速くするのはいいけど、ちゃんと製品の質を担保できるようにね". No test is dropped here, and
+none can be lost where the suite is cut finer.)*
+
+**Every run waits for one chain: `changes`, the hosts, the longest shard, the verdict.** Each link is made as short as
+costs next to no runner time, and what runs beside the chain is cut to end before it does. A run that had its runners took
+9.8 minutes that way before, and 62 runner minutes.
+
+- **Layer 3 is twelve shards in Chrome, each of about two and a half minutes of tests**: three for the React host, four for
+  WebAssembly, five for the Server host. A shard costs some 40 seconds besides its tests, for the checkout, .NET and the
+  hosts.
+- **A shard is cut by how long its tests take, not by how many they are.** `.github/layer3-shards.json` says how many of a
+  host's tests each shard takes, and `node tests/browser/shard-weights.mjs <run id>... --write` writes it from the times of
+  the runs it is given: several, because one runner can be a third slower than another. The suite grows, one shard
+  outgrows the others, and the tool is asked again.
+- **No test is lost between two shards.** The workflow draws a shard for each number in that file. They were rows written by
+  hand, where one left out, or one whose numbers differ from its neighbours', leaves tests that run nowhere with nothing
+  to say so.
+- **Eight spec files are dealt out test by test**, where it was two. Kept whole, `pivot.spec.mjs` held one lane of the
+  Server host for two minutes after the other three had run out of tests.
+- **The .NET solution is built and tested in two halves, side by side**: what ships with its tests, and the samples, the
+  Docs Site and the tools with theirs. `tools/scripts/solution-half.mjs` reads from the project references which half a
+  project is in, so a new one is in one of them without being named, and a test project the solution leaves out stops the
+  job. Where coverage is measured one job takes the whole, because a product's figure counts the tests of both.
+- **What is asked of the built npm packages is a job of its own**, beside the Script Core's own checks: an application
+  takes them, and the C# engines are asked the questions they are.
+- **The Server host is published without its compressed copies too** (section 4): writing them took 20 of its 26 seconds.
+- **A run that another replaces ends at once.** GitHub starts no run of a pull request while the one before it is ending,
+  and that one's verdict waited for a runner to say that it had been called off. Of 103 runs in sixteen hours 34 were held
+  back so, by 26 seconds in the middle and by seven minutes at most. The verdict of a run called off is now cancelled with
+  it, which a required check does not count as passed. After a job that ran out of time it still runs, and is red. (Both
+  were tried on a scratch branch: a skipped check would have counted as passed.)
+- **A download cut off half way is tried again**, in the .NET action and the Upstream Watch, and the check that installs
+  the packages asks the registry for what it held an hour ago. A run turned red on each of these in the week of 2026-12-18
+  and green when it was run again.
+
+**What it costs.** A run asks for seventeen of the organization's twenty runners at once, where it asked for ten. Two that
+start together therefore wait for each other, and the pair ends about when it did before. It is a run with nothing beside
+it that ends sooner, and section 8 is what makes room for one.
+
 ## What it came to
 
 Measured on this decision's own pull request ([run 51658107360](https://github.com/exgrid/ex-grid/actions/runs/51658107360)),
@@ -243,6 +285,8 @@ The run before it gave WebAssembly one runner a browser: 94 runner minutes, and 
   again, and every stack in the queue would be judged at the same moment, on runners there are twenty of.
 - **A lower pull request's own check waiting for the top's as well.** A push to a stack starts all of its runs at once, and
   a few stacks pushed together would hold every runner the organization has, waiting for runs that then find none.
+- **More shards than twelve.** Each costs its 40 seconds and shortens one link of the chain, and one more a host would ask
+  for every runner the organization has.
 
 ## Consequences
 

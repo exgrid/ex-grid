@@ -7,7 +7,7 @@
 # weekly run adds the soak and ST-1 at 10⁶ rows, and so does the release of a version
 # without a suffix or a release candidate (ADR-0205). The packages are packed and taken by
 # an application as a Consumer takes them (ADR-0042), NuGet's by the package job and npm's by the
-# script-core job; the release workflow calls this one and publishes exactly what those jobs tested.
+# npm-packages job; the release workflow calls this one and publishes exactly what those jobs tested.
 name: CI
 
 on:
@@ -83,7 +83,11 @@ jobs:
       desktops: ${{ steps.which.outputs.desktops }}
       floor: ${{ steps.which.outputs.floor }}
       browsers: ${{ steps.browsers.outputs.browsers }}
+      shards: ${{ steps.shards.outputs.shards }}
       specs: ${{ steps.specs.outputs.specs }}
+      # The .NET solution's two halves, each a job of its own; the whole of it in one where coverage is measured, since
+      # a product's figure counts every test of both.
+      halves: ${{ env.COVERAGE == 'true' && '["all"]' || '["packages","samples"]' }}
     steps:
       # A pull request's history and the names in it, and no file's content but these: about a second. Written
       # this way round because 0, which asks for the whole history, reads as false in an expression.
@@ -187,6 +191,20 @@ jobs:
           echo "browsers=${browsers}" >> "$GITHUB_OUTPUT"
           echo "Layer 3 runs in ${browsers}."
 
+      # A row for each number in .github/layer3-shards.json, which says how many of a host's tests a shard takes. The rows
+      # are drawn here, where a row written by hand could be left out, or say other numbers than its neighbours, and tests
+      # would run nowhere with nothing to say so.
+      - name: The shards layer 3 is cut into
+        id: shards
+        run: |
+          shards=$(jq -ce '
+            if keys != ["react", "server", "wasm"] or any(.[]; length == 0 or any(.[]; type != "number" or . < 1))
+            then error("it names the tests of each shard of react, wasm and server, and of nothing else") else . end
+            | [to_entries[] | .key as $host | .value as $tests | range($tests | length)
+              | {host: $host, shard: (. + 1), shards: ($tests | length), weights: ($tests | map(tostring) | join(":"))}]
+          ' .github/layer3-shards.json)
+          echo "shards=${shards}" >> "$GITHUB_OUTPUT"
+
       # The spec files the pull request adds or changes against its base (its merge commit is
       # HEAD here) that this push changed. A merge of the base brings the base's changes, which
       # are not the pull request's and drop out. The push that opens the pull request, and one
@@ -236,13 +254,20 @@ jobs:
             echo "Nothing repeated: this push changes no spec file of the pull request's in code." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  # Everything .NET built, and its layers 1 and 2, in two halves side by side, so that neither outlasts layer 3 (ADR-0920
+  # section 9): what ships with its tests, and the samples, the Docs Site and the tools with theirs. Which half a
+  # project is in is read from what it references (tools/scripts/solution-half.mjs).
   tests:
-    name: Build, layers 1 and 2
+    name: Build, layers 1 and 2${{ matrix.half != 'all' && format(', the {0}', matrix.half) || '' }}
     needs: changes
     # A push to main runs it for a tree judged already too: the badges read its coverage.
     if: needs.changes.outputs.rest == 'true' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        half: ${{ fromJSON(needs.changes.outputs.halves) }}
     # Every dotnet command runs in dotnet/, where the SDK finds global.json and the tool manifest
     # (ADR-0370 section 9).
     defaults:
@@ -255,7 +280,12 @@ jobs:
       # on the 10.0 the action installs beside it (ADR-0022's note of 2026-12-11, ADR-0560).
       - uses: ./.github/actions/dotnet
 
+      - name: The projects of this half
+        run: node ../tools/scripts/solution-half.mjs ${{ matrix.half }}
+
+      # What merges the coverage reports, below.
       - name: Restore tools
+        if: env.COVERAGE == 'true'
         run: dotnet tool restore
 
       # The Docs Site's build is told the version a tag publishes, and then holds the Release Notes to
@@ -264,16 +294,16 @@ jobs:
       - name: Build
         env:
           DOCS_VERSION: ${{ inputs.version || 'dev' }}
-        run: dotnet build ExGrid.slnx -p:DocsVersion="$DOCS_VERSION"
+        run: dotnet build half.slnf -p:DocsVersion="$DOCS_VERSION"
 
       - name: Layers 1 and 2
         if: env.COVERAGE != 'true'
-        run: dotnet test ExGrid.slnx --no-build
+        run: dotnet test half.slnf --no-build
 
       - name: Layers 1 and 2, with coverage
         if: env.COVERAGE == 'true'
         run: >
-          dotnet test ExGrid.slnx --no-build
+          dotnet test half.slnf --no-build
           -p:TestingPlatformCommandLineArguments="--coverage --coverage-output-format cobertura
           --coverage-output coverage.cobertura.xml --coverage-settings ${{ github.workspace }}/dotnet/tests/coverage.settings.xml"
 
@@ -283,7 +313,7 @@ jobs:
         run: |
           set -euo pipefail
           ran=0
-          for project in tests/*/*.csproj; do
+          for project in $(jq -r '.solution.projects[]' half.slnf); do
             grep -q '<PackageReference Include="xunit.v3"' "$project" || continue
             name=$(sed -n 's:.*<AssemblyName>\(.*\)</AssemblyName>.*:\1:p' "$project")
             name=${name:-$(basename "$project" .csproj)}
@@ -387,6 +417,29 @@ jobs:
           EXGRID_ST1_MILLION: ${{ env.LONG_RUN == 'true' && '1' || '' }}
         run: npm test
 
+  # What is asked of the built packages, beside the job above so that neither outlasts layer 3 (ADR-0920 section 9): an
+  # application takes them, and the C# engines answer as they do.
+  npm-packages:
+    name: The npm packages, taken as a Consumer takes them, and the engines against C#'s
+    needs: changes
+    if: needs.changes.outputs.rest == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the workspace
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
       # The npm packages packed at the version and taken by an application as a Consumer takes them (ADR-0042,
       # ADR-0370 section 9), the counterpart of the package job's check of NuGet's: every tarball read back, its
       # imports declared and its stylesheet the NuGet package's, then installed outside the workspace, type-checked,
@@ -486,8 +539,8 @@ jobs:
   # The hosts layer 3 drives, published once in Release and handed to every runner that drives
   # them: the WebAssembly DemoHost, the Server host and the demo API server (ADR-0069), as
   # `dotnet publish -c Release` writes them, which is how a Consumer deploys, but for the .br and .gz
-  # copies beside WebAssembly's files: tests/browser/static-host.mjs, which serves those here, sends
-  # none of them (ADR-0920). The suite starts
+  # copies beside their files (ADR-0920): tests/browser/static-host.mjs, which serves WebAssembly's here, sends
+  # none of them, and to a page the Server host's own compression changes nothing. The suite starts
   # them from EXGRID_HOSTS (playwright.config.mjs) instead of `dotnet run`; the environment they
   # run in stays Development, as under `dotnet run`, so what changes is only how they are built.
   hosts:
@@ -512,7 +565,7 @@ jobs:
 
       - name: Publish the Server host
         working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server
+        run: dotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server -p:CompressionEnabled=false
 
       - name: Publish the demo API server
         working-directory: dotnet
@@ -543,12 +596,13 @@ jobs:
   # the Layout Ceiling's selection (ADR-0053).
   #
   # The suite is the one playwright.config.mjs defines, unchanged; --project and --shard only choose which tests a
-  # runner takes, and a shard is a set of whole spec files, but for the two whose tests are dealt out one by one
+  # runner takes, and a shard is a set of whole spec files, but for the longest, whose tests are dealt out one by one
   # (ADR-0056, ADR-0920). Each runner drives four lanes, a worker in each with a host, a clipboard and records'
   # turn of its own (lanes.sh, ADR-0920): a test mostly waits for the browser or a circuit, and one at a time
-  # left three of a runner's four cores idle. The Server host takes three runners a browser, for its round trips, and
-  # the others two. A Blazor host's first shard holds the differential test, whose tests are the longest, so `weights`
-  # (PWTEST_SHARD_WEIGHTS) gives it fewer of the tests, which take the same time as the others'.
+  # left three of a runner's four cores idle. Every run waits for this job's longest shard, so a host has as many as
+  # keep each near two and a half minutes of tests, and .github/layer3-shards.json gives each as many tests as take that
+  # long (PWTEST_SHARD_WEIGHTS). As the suite grows one outgrows the others: `node tests/browser/shard-weights.mjs
+  # <run id>... --write` reads how long each test took in a few runs, and writes the numbers that even them.
   browser:
     name: Layer 3 against the ${{ matrix.part.host }} host on ${{ matrix.browser }}, shard ${{ matrix.part.shard }}/${{ matrix.part.shards }} (Linux, headed)
     needs: [changes, hosts]
@@ -558,14 +612,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: ${{ fromJSON(needs.changes.outputs.browsers) }}
-        part:
-          - { host: react, shard: 1, shards: 2, weights: '50:50' }
-          - { host: react, shard: 2, shards: 2, weights: '50:50' }
-          - { host: wasm, shard: 1, shards: 2, weights: '43:57' }
-          - { host: wasm, shard: 2, shards: 2, weights: '43:57' }
-          - { host: server, shard: 1, shards: 3, weights: '18:36:46' }
-          - { host: server, shard: 2, shards: 3, weights: '18:36:46' }
-          - { host: server, shard: 3, shards: 3, weights: '18:36:46' }
+        part: ${{ fromJSON(needs.changes.outputs.shards) }}
     steps:
       # Every file but the filed records, six times the rest together: what stands under verification/ when the
       # run ends is then the run's own.
@@ -579,10 +626,9 @@ jobs:
       # The published hosts run under .NET: the demo API server beside every host (ADR-0069), and the Server host.
       - uses: ./.github/actions/dotnet
 
+      # Read from the packages the image installed them from: asked themselves, each starts whole, four seconds.
       - name: The installed browsers the suite resolves by channel
-        run: |
-          google-chrome --version
-          microsoft-edge --version
+        run: dpkg-query --show google-chrome-stable microsoft-edge-stable
 
       # The hosts the hosts job published, which the suite starts, one of each a lane. The demo API server's first
       # start on a fresh runner generates the 20,000 trades the suite asks for, which takes about a second, well
@@ -1091,7 +1137,7 @@ jobs:
   # spoken to in the protocol's current revision and in the handshake before it. Every tool is called over all
   # of the documentation, and any difference between the two servers' answers fails the job
   # (tools/mcp-package/check.mjs). A job of its own because it needs both toolchains: the Docs tool writes the
-  # text, which the script-core job cannot, and npm packs one of the two, which the package job does not.
+  # text, which the npm-packages job cannot, and npm packs one of the two, which the package job does not.
   mcp:
     name: The MCP servers, packed and compared
     needs: changes
@@ -1127,17 +1173,20 @@ jobs:
           retention-days: 30
 
   # The one check main's ruleset asks for, green only when every job of the run was, or was left out for a reason
-  # the changes job gives. Always run: a job its `if` skips counts as passed for a required check, so a cancelled or
-  # skipped run would otherwise read as green. It carries the name the ruleset has asked for since the merge queue
-  # was turned on (ADR-0690), when it judged the React host's shards alone, and the queue merged while the other
-  # hosts were still running. A ruleset is changed by hand, and every open pull request reports this name: it is
-  # renamed when the ruleset is (ADR-0920).
+  # the changes job gives. It runs whatever became of them: a job its `if` skips counts as passed for a required check,
+  # so a run with a red job would otherwise read as green. Only a run that is called off does without it: the check then
+  # says cancelled, which counts as not passed, and the run is over, where it waited for a runner and held back the run
+  # that replaced it. A job that ran out of time or got no machine calls no run off, and is red here (ADR-0920 section 9).
+  # The job carries the name the ruleset has asked for since the merge queue was turned on (ADR-0690), when it judged
+  # the React host's shards alone, and the queue merged while the other hosts were still running. A ruleset is changed
+  # by hand, and every open pull request reports this name: it is renamed when the ruleset is (ADR-0920).
   verdict:
     name: Layer 3 on Chrome and Edge against the React host (Linux, headed)
     needs:
       - changes
       - tests
       - script-core
+      - npm-packages
       - package
       - mcp
       - hosts
@@ -1149,7 +1198,7 @@ jobs:
       - mudblazor-floor-hosts
       - mudblazor-floor
       - mudblazor-range
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     # In the queue it may wait for the top of its stack, whose run may wait for runners.
     timeout-minutes: ${{ needs.changes.outputs.waits && 180 || 5 }}
@@ -1171,7 +1220,7 @@ jobs:
         run: |
           jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"${RESULTS}" | sort
           must='["changes"]'
-          if [ "${REST}" != false ]; then must=$(jq -c '. + ["tests", "script-core", "package", "mcp"]' <<<"${must}"); fi
+          if [ "${REST}" != false ]; then must=$(jq -c '. + ["tests", "script-core", "npm-packages", "package", "mcp"]' <<<"${must}"); fi
           if [ "${LAYER3}" != false ]; then must=$(jq -c '. + ["hosts", "browser"]' <<<"${must}"); fi
           failed=$(jq -r --argjson must "${must}" 'to_entries[] | .key as $job
             | select(.value.result != "success" and (.value.result != "skipped" or ($must | index($job) != null)))

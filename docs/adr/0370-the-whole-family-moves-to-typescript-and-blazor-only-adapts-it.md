@@ -574,8 +574,8 @@ once:
 - **The check before publishing.** `tools/npm-package/check.mjs` packs every package at the version, the family's
   dependencies pinned to exactly that version as NuGet's are (ADR-0042), reads each tarball back and installs them
   into an application outside the workspace that type-checks, bundles and runs them: the counterpart of
-  `dotnet/tests/ExGrid.PackageSmoke/check.sh`. CI's `script-core` job runs it, and the release publishes the
-  tarballs it tested (ADR-0042's note of 2026-11-02).
+  `dotnet/tests/ExGrid.PackageSmoke/check.sh`. CI's `script-core` job runs it (`npm-packages` since 2026-12-25,
+  ADR-0920), and the release publishes the tarballs it tested (ADR-0042's note of 2026-11-02).
 
 ### 6. The order inside 0.3.0
 
