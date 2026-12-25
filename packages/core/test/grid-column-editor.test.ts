@@ -211,6 +211,49 @@ describe('A column written from a list of choices (ADR-0850)', () => {
         expect([edits, asked, focusOf(root)]).toEqual([[['Side', 'Sell', 'Sell']], [orders[1]], 'r2c0']);
     });
 
+    it('ED-65: choices that fail to arrive write nothing and say so, the failure reaches the page, and the next edit asks again', async () => {
+        let asked = 0;
+        const { root, edits } = await grid([1, 0], {
+            columns: columnsWith({ side: { editor: { kind: 'choice', choices: () => { asked += 1; return asked === 1 ? Promise.reject(new Error('down')) : Promise.resolve(sides); } } } }),
+        });
+        const surfaced: unknown[] = [];
+        const hear = (reason: unknown): void => { surfaced.push(reason); };
+        process.on('unhandledRejection', hear);
+        try {
+            key('s');
+            key('Enter');
+            await new Promise(resolve => { setTimeout(resolve, 0); });
+            await painted();
+        } finally {
+            process.off('unhandledRejection', hear);
+        }
+        expect([edits, isOpen(root), editor(root).value, surfaced.map(String)]).toEqual([[], true, 's', ['Error: down']]);
+        const said = 'The choices for this cell could not be read, so nothing was written. Press Escape and edit the cell again.';
+        expect([q(root, '.ex-message').textContent, q(root, '.ex-announce').textContent]).toEqual([said, said]);
+        key('Escape');
+        await painted();
+        key('s');
+        key('Enter');
+        await painted();
+        await painted();
+        expect([edits, asked]).toEqual([[['Side', 'Sell', 'Sell']], 2]);
+    });
+
+    it('ED-60, ED-62: ↑ marks the choice before, and a second Escape leaves the edit', async () => {
+        const { root, edits } = await grid([2, 0]);
+        key('F2');
+        await painted();
+        key('ArrowUp');
+        await painted();
+        expect(chosen(root)).toBe('Sell');
+        key('Escape');
+        await painted();
+        expect([labels(root), isOpen(root)]).toEqual([[], true]);
+        key('Escape');
+        await painted();
+        expect([isOpen(root), edits]).toEqual([false, []]);
+    });
+
     it('ED-66: a long list holds 200 at once, says how many there are, and holds the marked one', async () => {
         const many = Array.from({ length: 1000 }, (_, i) => `Book ${String(i)}`);
         const { root } = await grid([0, 0], { columns: columnsWith({ side: { value: () => 'Book 700', editor: { kind: 'choice', choices: many } } }) });
@@ -261,6 +304,18 @@ describe('A column written as a number (ADR-0850)', () => {
         key('ArrowDown');
         await painted();
         expect([edits, focusOf(root)]).toEqual([[['Quantity', '7', 7]], 'r2c1']);
+    });
+});
+
+describe('A number stepped to its largest (ADR-0850)', () => {
+    it('ED-68: ↑ stops at max', async () => {
+        const { root } = await grid([2, 1]);
+        key('F2');
+        write(root, '4999.95');
+        key('ArrowUp');
+        expect(editor(root).value).toBe('5000');
+        key('ArrowUp');
+        expect(editor(root).value).toBe('5000');
     });
 });
 

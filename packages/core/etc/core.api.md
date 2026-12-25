@@ -307,6 +307,7 @@ export const columnEditorLabelIds: Readonly<{
     readonly previousMonth: 'column-editor-previous-month';
     readonly nextMonth: 'column-editor-next-month';
     readonly moreChoices: 'column-editor-more-choices';
+    readonly choicesNotArrived: 'column-editor-choices-not-arrived';
 }>;
 
 // @public

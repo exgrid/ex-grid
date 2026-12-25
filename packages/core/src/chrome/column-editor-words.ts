@@ -19,6 +19,8 @@ export const columnEditorLabelIds = Object.freeze({
     nextMonth: 'column-editor-next-month',
     /** The line under a list of choices that shows only the first of them: `{shown}` of `{count}`. */
     moreChoices: 'column-editor-more-choices',
+    /** A commit whose row's choices failed to arrive. */
+    choicesNotArrived: 'column-editor-choices-not-arrived',
 } as const);
 
 /** The built-in English, by id. */
@@ -31,4 +33,5 @@ export const columnEditorWords: ReadonlyMap<string, string> = new Map([
     [columnEditorLabelIds.previousMonth, 'Previous month'],
     [columnEditorLabelIds.nextMonth, 'Next month'],
     [columnEditorLabelIds.moreChoices, '{shown} of {count} choices. Type to narrow the list.'],
+    [columnEditorLabelIds.choicesNotArrived, 'The choices for this cell could not be read, so nothing was written. Press Escape and edit the cell again.'],
 ]);

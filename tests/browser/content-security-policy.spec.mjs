@@ -104,6 +104,22 @@ async function gesturesStand(page, grid) {
     await expect(menu).toBeHidden();
 }
 
+/** The words of a grid whose filter leaves no row stand in the place of the rows (ADR-0859), not under the grid. */
+async function emptyMessageStands(page, browserName) {
+    await page.goto('/search?cut=1');
+    const grid = page.locator('.ex-grid').first();
+    await expect(grid.locator('.ex-row').first()).toBeVisible();
+    await grid.locator('.ex-search-box input').fill('nobody');
+    await settled(grid);
+    await expect(grid.locator('.ex-empty-words')).toBeVisible();
+    const placed = await grid.evaluate((root) => {
+        const [words, box, fields] = ['.ex-empty', '.ex-scroller', '.ex-filter-row'].map((part) => root.querySelector(part).getBoundingClientRect());
+        return { below: Math.round(words.top - fields.bottom), inside: words.bottom <= box.bottom + 1, width: words.width > box.width / 2 };
+    });
+    expect(placed, 'the words in the place of the rows').toEqual({ below: 0, inside: true, width: true });
+    expect(await violations(page, browserName), 'nothing the browser refused of the words').toEqual([]);
+}
+
 test('CSP-1 / ADR-0590: the grid paints, takes a press and places its menu under a policy with no inline style or script, and the browser refuses nothing @behaviour', async ({ page, browserName }) => {
     // The React host's own files are all scripts and stylesheets of its origin; Trusted Types is required too, which
     // the grid's script meets by writing no markup into the page.
@@ -114,6 +130,10 @@ test('CSP-1 / ADR-0590: the grid paints, takes a press and places its menu under
     await expect(grid.locator('.ex-row').first()).toBeVisible();
     await geometryStands(grid);
     await gesturesStand(page, grid);
+
+    // Each page is a document of its own, with its own list.
+    expect(await violations(page, browserName), 'nothing the browser refused').toEqual([]);
+    await emptyMessageStands(page, browserName);
 
     // A per-cell Fill is a rule of the stylesheet the grid writes, which a document adopts in place of a <style>.
     await page.goto('/appearance');
@@ -138,4 +158,5 @@ test('CSP-2 / ADR-0590: the Blazor grid paints, takes a press and places its men
     await gesturesStand(page, grid);
 
     expect(await violations(page, browserName), 'nothing the browser refused').toEqual([]);
+    await emptyMessageStands(page, browserName);
 });

@@ -113,4 +113,20 @@ describe('A period as a condition (ADR-0854)', () => {
         const minutes = -new Date(2026, 11, 28).getTimezoneOffset();
         expect(Temporal.ZonedDateTime.from(of('dateTimeOffset', 'de-DE')[0] as string).epochMilliseconds).toBe(Date.UTC(2026, 11, 28) - (minutes * 60_000));
     });
+
+    it('FL-41: a period in a group is asked for again as the day turns', async () => {
+        const source = InMemoryGridSource.from(rows);
+        source.setColumns(columns);
+        const today = Temporal.PlainDate.from('2026-12-31');
+        source.setFilter({ columns: {}, where: { combinator: 'and', conditions: [{ column: 'Day', spec: {
+            period: 'today', clauses: [{ operator: 'greaterThanOrEqual', value: today }, { operator: 'lessThan', value: today.add({ days: 1 }) }],
+        } }] } });
+        const { told } = mount<Trade>({ columns, source, rowHeight: 24, viewportHeight: 480, temporal: Temporal });
+        await painted();
+        expect(source.snapshot().window.map(row => String(row.day))).toEqual(['2026-12-31']);
+        vi.setSystemTime(new Date(2027, 0, 1, 0, 0));
+        told.clock.advance(5 * 60_000);
+        await painted();
+        expect(source.snapshot().window.map(row => String(row.day))).toEqual(['2027-01-01']);
+    });
 });
