@@ -1332,6 +1332,22 @@
       ]
     },
     {
+      "name": "ADR-0883 (PV-86): a timeline is a slicer whose level is set like any other",
+      "layout": {"rows": [{"field": "Region"}]},
+      "edits": [
+        {"setSlicer": "Online", "slicer": "months"},
+        {"setSlicer": "Online", "slicer": "quarters", "on": "previous"},
+        {"setSlicer": "Online", "slicer": "quarters", "on": "previous"},
+        {"setSlicer": "Online", "slicer": null, "on": "previous"}
+      ],
+      "expect": [
+        {"layout": {"form": "compact", "valuesAxis": "columns", "subtotalsAtTop": true, "grandTotalRow": true, "grandTotalColumn": true, "repeatItemLabels": false, "filters": [{"field": "Online", "slicer": "months"}], "rows": [{"field": "Region"}], "columns": [], "values": []}},
+        {"layout": {"form": "compact", "valuesAxis": "columns", "subtotalsAtTop": true, "grandTotalRow": true, "grandTotalColumn": true, "repeatItemLabels": false, "filters": [{"field": "Online", "slicer": "quarters"}], "rows": [{"field": "Region"}], "columns": [], "values": []}},
+        {"same": true},
+        {"layout": {"form": "compact", "valuesAxis": "columns", "subtotalsAtTop": true, "grandTotalRow": true, "grandTotalColumn": true, "repeatItemLabels": false, "filters": [{"field": "Online"}], "rows": [{"field": "Region"}], "columns": [], "values": []}}
+      ]
+    },
+    {
       "name": "ADR-0641: a Label Filter is set, replaced, cleared; setting one clears Hidden Items, and hiding Items clears it",
       "layout": {
         "rows": [{"field": "Region", "hiddenItems": [{"kind": "text", "value": "West"}]}],

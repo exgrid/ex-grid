@@ -425,6 +425,41 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Timelines">
+        <p>
+            A <strong>Timeline</strong> is the Slicer of a field of dates: a tile for each year, quarter, month or day,
+            from the first the data holds to the last, pressed while its days are in the report. <em>Add as Timeline</em>
+            in the field's menu makes one by months, and <em>Remove Timeline</em> takes it away and leaves the filter.
+        </p>
+        <ul>
+            <li>
+                <strong>A press</strong> shows that period. <strong>Drag</strong> over the tiles with a mouse for a run
+                of them, or press the last one with <kbd>Shift</kbd> or <kbd>Ctrl</kbd> (<kbd>⌘</kbd>), or while
+                <em>Multi-Select</em> is on, as a finger does. <em>Clear Filter</em> shows every day again.
+            </li>
+            <li>
+                <strong>It is the field's Date Filter</strong>, from the first day of the run to the last, so
+                <em>Date Filters…</em> and the Timeline show one filter. A period such as <em>Last Month</em> set there
+                is marked on the tiles. A tile with a dashed edge stands for a period the report shows in part.
+            </li>
+            <li>
+                <strong>The time level</strong>, Years, Quarters, Months or Days, is chosen in the box and saved with
+                the layout. It changes no figure.
+            </li>
+            <li>
+                <strong>Up to 4,000 tiles</strong>, ten years of days. With more, the box asks for a longer level.
+            </li>
+        </ul>
+        <p>
+            In code, a placement's <code>Slicer</code> is <code>PivotSlicer.Months</code>
+            (<code>slicer: 'months'</code> in TypeScript), or years, quarters or days. The field holds dates and stands
+            in no groups; any other is refused.
+        </p>
+        <DocsExample Builtin="typeof(Timeline)" Mud="typeof(TimelineMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Revenue by category for the second quarter of 2026. Drag over other months, or choose another level.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Group numbers and dates">
         <p>
             Excel's <em>Group…</em> turns a field of numbers into ranges, and a field of dates into years, quarters,

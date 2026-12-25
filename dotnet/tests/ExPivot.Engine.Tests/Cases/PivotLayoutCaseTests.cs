@@ -138,7 +138,7 @@ public class PivotLayoutCaseTests
         if (step["setMultipleFilters"] is { } several)
             return (PivotLayoutEdits.SetMultipleFilters(layout, (bool)several!), null);
         if (step["setSlicer"] is { } sliced)
-            return (PivotLayoutEdits.SetSlicer(layout, (string)sliced!, (string?)step["slicer"] == "buttons" ? PivotSlicer.Buttons : null), null);
+            return (PivotLayoutEdits.SetSlicer(layout, (string)sliced!, (string?)step["slicer"] is { } kind ? Enum.Parse<PivotSlicer>(kind, ignoreCase: true) : null), null);
         if (step["setValueFilter"] is { } valued)
         {
             // The filter as a layout's JSON writes one, or null to clear it (ADR-0641).

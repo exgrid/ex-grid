@@ -100,10 +100,13 @@ const byDay: ReadonlyMap<PivotDateComparison, (day: string, value: string) => bo
 
 /** Whether an Item passes the filter on the day `today`. `(blank)`, and an Item that is no date, passes a negation alone. */
 export function passesDateFilter(filter: PivotDateFilter, item: PivotItemKey, today: string): boolean {
+    if (item.kind !== 'date' || item.value === undefined) return filter.comparison === 'doesNotEqual' || filter.comparison === 'notBetween';
+    return dayPassesDateFilter(filter, item.value.slice(0, 10), today);
+}
+
+/** Whether a day, `yyyy-MM-dd`, passes the filter on the day `today`: what a timeline draws (ADR-0883). */
+export function dayPassesDateFilter(filter: PivotDateFilter, day: string, today: string): boolean {
     const { comparison } = filter;
-    const negation = comparison === 'doesNotEqual' || comparison === 'notBetween';
-    if (item.kind !== 'date' || item.value === undefined) return negation;
-    const day = item.value.slice(0, 10);
     const period = periodOf(comparison, today);
     if (period !== undefined) return day >= period.from && day <= period.to;
     const at = pivotDateComparisons.indexOf(comparison);
@@ -114,5 +117,5 @@ export function passesDateFilter(filter: PivotDateFilter, item: PivotItemKey, to
     const single = byDay.get(comparison);
     if (single !== undefined) return single(day, value);
     const within = day >= value && day <= defined(filter.value2, `the second day of a Date Filter that is ${comparison}`);
-    return negation ? !within : within;
+    return comparison === 'notBetween' ? !within : within;
 }

@@ -1,10 +1,12 @@
 #nullable enable
 const ExPivot.PivotCommandIds.AddSlicer = "add-slicer" -> string!
+const ExPivot.PivotCommandIds.AddTimeline = "add-timeline" -> string!
 const ExPivot.PivotCommandIds.DateFilters = "date-filters" -> string!
 const ExPivot.PivotCommandIds.Group = "group" -> string!
 const ExPivot.PivotCommandIds.MultipleFiltersPerField = "multiple-filters-per-field" -> string!
 const ExPivot.PivotCommandIds.OneFilterPerField = "one-filter-per-field" -> string!
 const ExPivot.PivotCommandIds.RemoveSlicer = "remove-slicer" -> string!
+const ExPivot.PivotCommandIds.RemoveTimeline = "remove-timeline" -> string!
 const ExPivot.PivotCommandIds.Ungroup = "ungroup" -> string!
 ExPivot.Chrome.IPivotChrome.Group(ExPivot.Chrome.PivotGroupView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.PivotBaseChoiceView

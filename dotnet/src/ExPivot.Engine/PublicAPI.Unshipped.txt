@@ -169,6 +169,10 @@ ExPivot.Engine.PivotShowValuesAs.RunningTotalIn = 10 -> ExPivot.Engine.PivotShow
 ExPivot.Engine.PivotShowValuesAsExtensions
 ExPivot.Engine.PivotSlicer
 ExPivot.Engine.PivotSlicer.Buttons = 0 -> ExPivot.Engine.PivotSlicer
+ExPivot.Engine.PivotSlicer.Days = 4 -> ExPivot.Engine.PivotSlicer
+ExPivot.Engine.PivotSlicer.Months = 3 -> ExPivot.Engine.PivotSlicer
+ExPivot.Engine.PivotSlicer.Quarters = 2 -> ExPivot.Engine.PivotSlicer
+ExPivot.Engine.PivotSlicer.Years = 1 -> ExPivot.Engine.PivotSlicer
 ExPivot.Engine.PivotSourceFeatures.GroupsFields.get -> bool
 ExPivot.Engine.PivotSourceFeatures.PivotSourceFeatures(System.Collections.Generic.IEnumerable<ExPivot.Engine.PivotAggregation>! aggregations, bool canRefresh, bool countsItems, bool answersLevels, bool excludesPaths, bool groupsFields) -> void
 ExPivot.Engine.PivotSourceRefusalKind.FieldNotGroupable = 6 -> ExPivot.Engine.PivotSourceRefusalKind

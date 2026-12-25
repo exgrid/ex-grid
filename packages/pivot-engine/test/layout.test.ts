@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     chooseLayout, clearFilters, computePivot, createPivotLayout, pivotRecordField, setDateFilter, setLabelFilter, setMultipleFilters, setSlicer, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
-    refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setSort, setSubtotals, setValueField, tickField, groupingOf, pivotDateUnits, pivotFieldsUnder, setGrouping, type PivotGrouping,
+    refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setSort, setSubtotals, setValueField, tickField, groupingOf, pivotDateUnits, pivotFieldsUnder, pivotSlicers, setGrouping, type PivotGrouping,
     untickField, valuesPseudoField, writePivotLayoutJson, type PivotArea, type PivotEditResult, type PivotEntry, type PivotFieldInfo,
     type PivotLayout, type PivotLayoutChoice, type PivotOptions, type PivotValueFieldInput,
 } from '../src/index';
@@ -121,7 +121,7 @@ function apply(layout: PivotLayout, step: JsonObject, infos: ReadonlyMap<string,
     const sliced = step['setSlicer'];
     if (sliced !== undefined) {
         const slicer = step['slicer'];
-        return { made: setSlicer(layout, text(sliced), slicer === 'buttons' ? slicer : undefined) };
+        return { made: setSlicer(layout, text(sliced), pivotSlicers.find(kind => kind === slicer)) };
     }
     const valued = step['setValueFilter'];
     if (valued !== undefined) {

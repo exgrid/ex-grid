@@ -10,7 +10,7 @@ import type {
 } from '@ex-grid/core';
 import {
     FetchingPivotSource, PivotDetailPage, PivotItemPage, PivotRowKey, PivotSourceFeatures, RecordPivotSource, createPivotLayout, japanesePivotWords, pivotRecordField, setGrouping, setLabelFilter, setValueFilter,
-    type PivotDetailRecord, type PivotDisplayRow, type PivotLayout, type PivotReportCopyQuery, type PivotReportCopyResult, type PivotReportMetadata, type PivotReportRange, type PivotReportRefusal, type PivotValueFieldInput,
+    type PivotDetailRecord, type PivotDisplayRow, type PivotLayout, type PivotTimeLevel, type PivotReportCopyQuery, type PivotReportCopyResult, type PivotReportMetadata, type PivotReportRange, type PivotReportRefusal, type PivotValueFieldInput,
     type PivotReportSource, type PivotSlicing,
     type PivotServerNotice, type PivotSource,
 } from '@ex-grid/pivot-engine';
@@ -25,6 +25,7 @@ import { operandNumber } from '../src/panels';
 import { PartElements } from '../src/parts';
 import { stylesheetStamp } from '../src/shipped-stylesheet';
 import { PivotView, type PivotFailedEvent, type PivotSelectionChangedEvent, type PivotViewOptions } from '../src/pivot-view';
+import { timelinePeriods } from '../src/timeline';
 
 interface Trade {
     readonly region: string;
@@ -3403,6 +3404,191 @@ describe('ExPivot\'s slicers (ADR-0881)', () => {
         await settled();
         expect(slicerBox(root, 'Region').querySelector('.ex-pivot-slicer-note')?.textContent).toBe('Too many items for a slicer. Use Filter….');
         expect(slicerItems(root, 'Region')).toEqual([]);
+    });
+});
+
+/** The tiles of a field's timeline by their names, `☑` for a period the report shows whole, `◪` for one it shows in part. */
+function timelineTiles(root: HTMLElement, caption: string): string[] {
+    return [...slicerBox(root, caption).querySelectorAll('.ex-pivot-timeline-tile')].map(tile => {
+        const pressed = tile.getAttribute('aria-pressed');
+        return `${pressed === 'true' ? '☑' : pressed === 'mixed' ? '◪' : '☐'} ${tile.getAttribute('aria-label')}`;
+    });
+}
+
+function pressLevel(root: HTMLElement, caption: string, level: string): void {
+    const select = slicerBox(root, caption).querySelector('select');
+    if (select === null) throw new Error(`The timeline of '${caption}' has no level.`);
+    select.value = level;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function timelineSaid(root: HTMLElement): string | null | undefined {
+    return slicerBox(root, 'On').querySelector('.ex-pivot-timeline-said')?.textContent;
+}
+
+function pointer(type: string, init: PointerEventInit = {}): PointerEvent {
+    return new PointerEvent(type, { bubbles: true, pointerType: 'mouse', button: 0, ...init });
+}
+
+function periods(level: PivotTimeLevel, from: string, to: string): string[] | undefined {
+    return timelinePeriods(level, { from, to })?.map(period => `${period.from} ${period.to}`);
+}
+
+describe('ExPivot\'s timelines (ADR-0883)', () => {
+    const byMonth = createPivotLayout({ filters: [{ field: 'On', slicer: 'months' }], rows: ['Shop'], values: [{ field: 'Shop', aggregation: 'count' }] });
+
+    it('ADR-0883 (PV-86): a timeline has a tile for each month the data runs over, and a press shows that month by the field\'s Date Filter', async () => {
+        const { root, view, grid } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US' });
+        await settled();
+        expect(root.querySelector('.ex-pivot-filters')).toBeNull();
+        expect(timelineTiles(root, 'On')).toEqual(['☑ Jan 2026', '☑ Feb 2026', '☑ Mar 2026']);
+        expect([...slicerBox(root, 'On').querySelectorAll('.ex-pivot-timeline-heading')].map(heading => heading.textContent)).toEqual(['2026']);
+        expect(timelineSaid(root)).toBe('All Periods');
+        expect(slicerControl(root, 'On', 'Clear Filter').getAttribute('aria-disabled')).toBe('true');
+        pressItem(root, 'On', 'Feb');
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toEqual({ comparison: 'between', value: '2026-02-01', value2: '2026-02-28' });
+        expect(timelineTiles(root, 'On')).toEqual(['☐ Jan 2026', '☑ Feb 2026', '☐ Mar 2026']);
+        expect(timelineSaid(root)).toBe('between 2/1/2026 and 2/28/2026');
+        expect((await grid.texts()).at(-1)).toEqual(['Grand Total', '4']);
+        slicerControl(root, 'On', 'Clear Filter').click();
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toBeUndefined();
+    });
+
+    it('ADR-0883 (PV-86): Shift, Ctrl or Multi-Select shows the run from the period pressed last, and presses faster than the report each count', async () => {
+        const { root, view } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US' });
+        await settled();
+        pressItem(root, 'On', 'Mar');
+        pressItem(root, 'On', 'Jan', { shiftKey: true });
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toEqual({ comparison: 'between', value: '2026-01-01', value2: '2026-03-31' });
+        // The run keeps its start.
+        pressItem(root, 'On', 'Feb', { ctrlKey: true });
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['☐ Jan 2026', '☑ Feb 2026', '☑ Mar 2026']);
+        pressItem(root, 'On', 'Jan');
+        slicerControl(root, 'On', 'Multi-Select').click();
+        pressItem(root, 'On', 'Feb');
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['☑ Jan 2026', '☑ Feb 2026', '☐ Mar 2026']);
+    });
+
+    it('ADR-0883 (PV-86): dragged over with a mouse, the run is marked on the way and shown when it is let go, and a finger drags nothing', async () => {
+        const { root, view } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US' });
+        await settled();
+        const marked = (): (string | null)[] => [...slicerBox(root, 'On').querySelectorAll('.ex-pivot-timeline-dragged')].map(tile => tile.textContent);
+        slicerItem(root, 'On', 'Jan').dispatchEvent(pointer('pointerdown', { pointerType: 'touch' }));
+        slicerItem(root, 'On', 'Feb').dispatchEvent(pointer('pointerover', { pointerType: 'touch' }));
+        expect(marked()).toEqual([]);
+        slicerItem(root, 'On', 'Jan').dispatchEvent(pointer('pointerdown'));
+        slicerItem(root, 'On', 'Feb').dispatchEvent(pointer('pointerover'));
+        expect(marked()).toEqual(['Jan', 'Feb']);
+        expect(view.shownLayout.filters[0]?.dateFilter).toBeUndefined();
+        document.dispatchEvent(pointer('pointerup'));
+        expect(marked()).toEqual([]);
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toEqual({ comparison: 'between', value: '2026-01-01', value2: '2026-02-28' });
+    });
+
+    it('ADR-0883 (PV-87): the level is the layout\'s, changes no figure, and a period shown in part says so', async () => {
+        const changed: PivotLayout[] = [];
+        const { root, view } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US', onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        pressItem(root, 'On', 'Feb');
+        await settled();
+        pressLevel(root, 'On', 'quarters');
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['◪ Quarter 1 2026']);
+        expect(changed.at(-1)?.filters[0]).toMatchObject({ slicer: 'quarters', dateFilter: { comparison: 'between' } });
+        pressLevel(root, 'On', 'years');
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['◪ 2026']);
+        pressLevel(root, 'On', 'days');
+        await settled();
+        const days = timelineTiles(root, 'On');
+        expect([days.length, days[0], days.at(-1)]).toEqual([86, '☐ 1/5/2026', '☐ 3/31/2026']);
+        expect(days.filter(day => day.startsWith('☑'))).toHaveLength(28);
+        slicerItem(root, 'On', '14').click();
+        await settled();
+        expect(view.shownLayout.filters[0]?.dateFilter).toEqual({ comparison: 'equals', value: '2026-01-14' });
+    });
+
+    it('ADR-0883 (PV-87): a timeline shows a period told from today, and says when another filter is carried', async () => {
+        const layout = createPivotLayout({ filters: [{ field: 'On', slicer: 'months', dateFilter: { comparison: 'lastMonth' } }], values: [{ field: 'Shop', aggregation: 'count' }] });
+        const { root } = mount({ source: visitsSource(), layout, locale: 'en-US', today: '2026-03-10' });
+        await settled();
+        expect(timelineTiles(root, 'On')).toEqual(['☐ Jan 2026', '☑ Feb 2026', '☐ Mar 2026']);
+        expect(timelineSaid(root)).toBe('Last Month');
+        const { root: hiding } = mount({
+            source: visitsSource(), locale: 'en-US',
+            layout: createPivotLayout({ filters: [{ field: 'On', slicer: 'months', hiddenItems: [{ kind: 'date', value: '2026-01-05T00:00:00' }] }], values: [{ field: 'Shop', aggregation: 'count' }] }),
+        });
+        await settled();
+        expect(timelineTiles(hiding, 'On')).toEqual(['◪ Jan 2026', '◪ Feb 2026', '◪ Mar 2026']);
+        expect(timelineSaid(hiding)).toBe('(Multiple Items)');
+    });
+
+    it('ADR-0883 (PV-86): a field of dates alone is offered a timeline, by its menu, and it leaves with its field\'s filter kept', async () => {
+        const { root, view } = mount({ source: visitsSource(), layout: createPivotLayout({ rows: ['On'], columns: ['Shop'], values: [{ field: 'Shop', aggregation: 'count' }] }), locale: 'en-US' });
+        await settled();
+        entryButton(root, 'columns', 0).click();
+        expect([...menu(root).querySelectorAll('button')].map(button => button.textContent)).not.toContain('Add as Timeline');
+        menu(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Add as Timeline').click();
+        await settled();
+        pressItem(root, 'On', 'Jan');
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Remove Timeline').click();
+        await settled();
+        expect(root.querySelector('.ex-pivot-slicers')).toBeNull();
+        expect(view.shownLayout.rows[0]).toMatchObject({ dateFilter: { comparison: 'between' } });
+        expect(view.shownLayout.rows[0]?.slicer).toBeUndefined();
+    });
+
+    it('ADR-0883: the arrow keys move among the tiles, one of which Tab reaches', async () => {
+        const { root } = mount({ source: visitsSource(), layout: byMonth, locale: 'en-US' });
+        await settled();
+        const jan = slicerItem(root, 'On', 'Jan');
+        jan.focus();
+        pressKey('ArrowRight');
+        expect(document.activeElement).toBe(slicerItem(root, 'On', 'Feb'));
+        expect(jan.tabIndex).toBe(-1);
+        pressKey('End');
+        expect(document.activeElement).toBe(slicerItem(root, 'On', 'Mar'));
+    });
+
+    it('ADR-0883 (PV-87): a field with more dates than are listed asks the source where they run, and one with no dates says so', async () => {
+        const moments = Array.from({ length: 10_001 }, (_, i) => ({ shop: 'Kyoto', on: Temporal.PlainDateTime.from('2026-01-31T00:00:00').add({ minutes: i * 9 }) }));
+        const momentSource = new RecordPivotSource(moments, [
+            pivotRecordField<(typeof moments)[number]>({ name: 'Shop', type: 'text', value: visit => visit.shop }),
+            pivotRecordField<(typeof moments)[number]>({ name: 'On', type: 'date', value: visit => visit.on }),
+        ]);
+        const { root } = mount({ source: momentSource, layout: byMonth, locale: 'en-US' });
+        await vi.waitFor(() => { expect(timelineTiles(root, 'On')).toEqual(['☑ Jan 2026', '☑ Feb 2026', '☑ Mar 2026', '☑ Apr 2026']); });
+        const empty = new RecordPivotSource<Visit>([], [
+            pivotRecordField<Visit>({ name: 'Shop', type: 'text', value: visit => visit.shop }), pivotRecordField<Visit>({ name: 'On', type: 'date', value: visit => visit.on }),
+        ]);
+        const { root: none } = mount({ source: empty, layout: byMonth, locale: 'en-US' });
+        await settled();
+        expect(slicerBox(none, 'On').querySelector('.ex-pivot-slicer-note')?.textContent).toBe('No dates.');
+    });
+});
+
+describe('A timeline\'s periods (ADR-0883)', () => {
+    it('ADR-0883 (PV-87): they run from the one that holds the first day to the one that holds the last, leap days and short months in them', () => {
+        expect(periods('years', '2023-05-05', '2024-01-01')).toEqual(['2023-01-01 2023-12-31', '2024-01-01 2024-12-31']);
+        expect(periods('quarters', '2023-12-31', '2024-04-01')).toEqual(['2023-10-01 2023-12-31', '2024-01-01 2024-03-31', '2024-04-01 2024-06-30']);
+        expect(periods('months', '2024-01-31', '2024-02-01')).toEqual(['2024-01-01 2024-01-31', '2024-02-01 2024-02-29']);
+        expect(periods('days', '2024-02-29', '2024-03-01')).toEqual(['2024-02-29 2024-02-29', '2024-03-01 2024-03-01']);
+        expect(periods('months', '9999-11-30', '9999-12-31')).toEqual(['9999-11-01 9999-11-30', '9999-12-01 9999-12-31']);
+    });
+
+    it('ADR-0883 (PV-87): more periods than a timeline draws are none, never the first of them', () => {
+        expect(timelinePeriods('days', { from: '2000-01-01', to: '2010-12-13' })).toHaveLength(4000);
+        expect(timelinePeriods('days', { from: '2000-01-01', to: '2010-12-14' })).toBeUndefined();
     });
 });
 

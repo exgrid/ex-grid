@@ -224,6 +224,9 @@ public sealed record PivotFieldPlacement
     /// report with it.</summary>
     public PivotSlicer? Slicer { get; init; }
 
+    // Whether the slicer is a timeline, which reads dates (ADR-0883).
+    internal bool IsTimeline => Slicer is not (null or PivotSlicer.Buttons);
+
     /// <summary>The Item paths the engine judged this field's Value Filter to hide, each the Items
     /// of its axis from the outermost down to this field's (ADR-0641): set only on the effective
     /// layout the engine asks with, never on a layout a Consumer holds, and never written.</summary>

@@ -391,7 +391,7 @@ public static class PivotLayoutEdits
     /// A field's slicer, as Add as Slicer and Remove Slicer set it, or null for none (ADR-0881). A
     /// field that stands nowhere among Filters, Rows and Columns is placed last in Filters, since what
     /// filters a report stands in an Area; one that has its slicer taken away stays where it stands,
-    /// and its filter with it.
+    /// and its filter with it. A timeline's level is changed the same way (ADR-0883).
     /// </summary>
     public static PivotLayout SetSlicer(PivotLayout layout, string field, PivotSlicer? slicer)
     {
@@ -646,7 +646,7 @@ public static class PivotLayoutEdits
             else if (!PivotFieldGroups.Same(name, before, after))
             {
                 if (result.PlacementOf(name) is not null)
-                    result = Update(result, name, p => WithoutFilters(p) with { ToggledItems = [] });
+                    result = Update(result, name, p => WithoutFilters(p) with { ToggledItems = [], Slicer = p.IsTimeline ? null : p.Slicer }); // a timeline is of dates, and the field now holds groups (ADR-0883)
                 result = WithoutBaseField(result, name, value => value.BaseItem is { Item: not null });
             }
         }

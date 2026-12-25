@@ -102,11 +102,23 @@ export const pivotValueComparisons: readonly PivotValueComparison[] = Object.fre
 /** What Top 10's count counts: Items, a percentage of the total, or a sum to reach (ADR-0641). */
 export type PivotTopBasis = 'items' | 'percent' | 'sum';
 
-/** The kinds of slicer a placed field has (ADR-0881): `buttons`, one for each Item. */
-export type PivotSlicer = 'buttons';
+/** The kinds of slicer a placed field has: `buttons`, one for each Item (ADR-0881), or, for a field of dates, a timeline of
+ * its `years`, `quarters`, `months` or `days` (ADR-0883). */
+export type PivotSlicer = 'buttons' | PivotTimeLevel;
+
+/** The time a timeline's tile stands for (ADR-0883). */
+export type PivotTimeLevel = 'years' | 'quarters' | 'months' | 'days';
+
+/** The levels of a timeline, the longest first. */
+export const pivotTimeLevels: readonly PivotTimeLevel[] = Object.freeze(['years', 'quarters', 'months', 'days']);
 
 /** The kinds of slicer. */
-export const pivotSlicers: readonly PivotSlicer[] = Object.freeze(['buttons']);
+export const pivotSlicers: readonly PivotSlicer[] = Object.freeze(['buttons', ...pivotTimeLevels]);
+
+/** Whether a slicer is a timeline (ADR-0883). */
+export function isPivotTimeline(slicer: PivotSlicer | undefined): slicer is PivotTimeLevel {
+    return slicer !== undefined && slicer !== 'buttons';
+}
 
 /** Every Top 10 basis, in the C# engine's order. */
 export const pivotTopBases: readonly PivotTopBasis[] = Object.freeze(['items', 'percent', 'sum']);

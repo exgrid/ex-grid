@@ -15,7 +15,7 @@ import { fillWord } from '../words/pivot-words';
 import {
     endsBeforeStart, fieldGroupsEqual, groupNamed, noRoomForDays, pivotDateUnits, pivotFieldGroups, sameGroupOf, tooManyRanges, type PivotDateUnit, type PivotFieldGroup,
 } from './field-group';
-import type { PivotAggregation, PivotArea, PivotAxis, PivotReportForm, PivotSlicer } from './pivot-enums';
+import { isPivotTimeline, type PivotAggregation, type PivotArea, type PivotAxis, type PivotReportForm, type PivotSlicer } from './pivot-enums';
 import {
     createPivotFieldPlacement, createPivotValueField, dateFiltersEqual, filtersCarried, isItemCollapsed, labelFiltersEqual, pivotDateFilter, placementOf, placementsIn, pivotLabelFilter, pivotSort, pivotValueFilter, sortsEqual, valueFiltersEqual, withLayout,
     valuesPlace, withPlacement, type PivotFieldPlacement, type PivotDateFilter, type PivotFieldPlacementInput, type PivotLabelFilter, type PivotLayout, type PivotSort, type PivotValueFilter, type PivotValueField, type PivotValueFieldInput,
@@ -336,7 +336,8 @@ export function setValueFilter(layout: PivotLayout, field: string, filter: Pivot
 /**
  * A field's slicer, as Add as Slicer and Remove Slicer set it, or `undefined` for none (ADR-0881). A field that stands
  * nowhere among Filters, Rows and Columns is placed last in Filters, since what filters a report stands in an Area; one
- * that has its slicer taken away stays where it stands, and its filter with it.
+ * that has its slicer taken away stays where it stands, and its filter with it. A timeline's level is changed the same way
+ * (ADR-0883).
  */
 export function setSlicer(layout: PivotLayout, field: string, slicer: PivotSlicer | undefined): PivotLayout {
     if (placementOf(layout, field) === undefined) {
@@ -479,7 +480,11 @@ export function setGrouping(layout: PivotLayout, field: string, grouping: PivotG
             result = withoutBaseField(result, name, () => true);
         } else if (!sameGroupOf(name, before, after)) {
             if (placementOf(result, name) !== undefined) {
-                result = update(result, name, p => createPivotFieldPlacement({ ...withoutEveryFilter(p), toggledItems: [] }));
+                result = update(result, name, p => {
+                    const { slicer, ...kept } = withoutEveryFilter(p);
+                    // A timeline is of dates, and the field now holds groups (ADR-0883).
+                    return createPivotFieldPlacement({ ...kept, ...(slicer === undefined || isPivotTimeline(slicer) ? {} : { slicer }), toggledItems: [] });
+                });
             }
             result = withoutBaseField(result, name, value => typeof value.baseItem === 'object');
         }

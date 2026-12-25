@@ -7,8 +7,8 @@
 // menu's place; Clear Filter takes everything that filters a field away (ADR-0641, ADR-0882).
 
 import {
-    clearFilters, entriesIn, filtersCarried, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setSlicer, setSort,
-    valuesPseudoField, type PivotArea, type PivotEntry, type PivotField, type PivotLayout,
+    clearFilters, entriesIn, filtersCarried, isPivotTimeline, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setSlicer, setSort,
+    valuesPseudoField, type PivotArea, type PivotEntry, type PivotField, type PivotLayout, type PivotSlicer,
 } from '@ex-grid/pivot-engine';
 import { fieldOf, lastFieldPlace, sameEntry, type FieldListEdit } from './field-list';
 import type { PivotMenuCommand } from './menu';
@@ -121,17 +121,22 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
         return edit(next, entryOfField(next, name, entry));
     });
     if (entry.area === 'values') opens('value-field-settings', true);
+    // Excel's Date Filters, for a field of dates that is in no groups (ADR-0882).
+    const dates = field.type === 'date' && field.datePart === undefined && layout.groups?.some(group => group.name === name) !== true;
     // Excel's Add as Slicer (ADR-0881), for a field that filters: any but one in Values.
     const slicer = (): void => {
-        const shown = elementAt(placementsIn(layout, entry.area), entry.index).slicer !== undefined;
-        add(shown ? 'remove-slicer' : 'add-slicer', true, () => edit(setSlicer(layout, name, shown ? undefined : 'buttons'), entry));
+        const shown = elementAt(placementsIn(layout, entry.area), entry.index).slicer;
+        const sets = (id: string, kind: PivotSlicer | undefined): void => { add(id, true, () => edit(setSlicer(layout, name, kind), entry)); };
+        if (shown === 'buttons') sets('remove-slicer', undefined);
+        else sets('add-slicer', 'buttons');
+        // Excel's Add as Timeline, by months first, for a field of dates (ADR-0883).
+        if (isPivotTimeline(shown)) sets('remove-timeline', undefined);
+        else if (dates) sets('add-timeline', 'months');
     };
     const clears = (): void => {
         const carries = filtersCarried(elementAt(placementsIn(layout, entry.area), entry.index)) > 0;
         add('clear-filter', carries, () => edit(clearFilters(layout, name), entry));
     };
-    // Excel's Date Filters, for a field of dates that is in no groups (ADR-0882).
-    const dates = field.type === 'date' && field.datePart === undefined && layout.groups?.some(group => group.name === name) !== true;
     if (entry.area === 'filters') {
         if (dates) {
             clears();

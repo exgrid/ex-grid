@@ -223,7 +223,7 @@ public static class PivotLayoutJson
                 json.WriteEndObject();
             }
             if (placement.Slicer is not null)
-                json.WriteString("slicer", "buttons");
+                json.WriteString("slicer", placement.Slicer.ToString()!.ToLowerInvariant());
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -300,7 +300,18 @@ public static class PivotLayoutJson
                 placement = placement with { DateFilter = dateFilter };
             }
             if (OptionalString(element, "slicer") is { } slicer)
-                placement = placement with { Slicer = slicer == "buttons" ? PivotSlicer.Buttons : throw new FormatException($"'{slicer}' is not a slicer this reader knows.") };
+                placement = placement with
+                {
+                    Slicer = slicer switch
+                    {
+                        "buttons" => PivotSlicer.Buttons,
+                        "years" => PivotSlicer.Years,
+                        "quarters" => PivotSlicer.Quarters,
+                        "months" => PivotSlicer.Months,
+                        "days" => PivotSlicer.Days,
+                        _ => throw new FormatException($"'{slicer}' is not a slicer this reader knows."),
+                    },
+                };
             return placement;
         }).ToArray();
 

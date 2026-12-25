@@ -666,6 +666,11 @@ public static partial class BoardSpec
                 var dates = input.TryGetColumn(field, out var column) && column.Kind == SnapshotKind.Date && layout.Groups.All(group => group.Name != field);
                 if (placement.DateFilter is not null && !dates)
                     throw new BoardRefusedException($"{at}.dateFilter", $"Field '{field}' carries a dateFilter, which only a column of dates carries, and not in groups.");
+                if (placement.Slicer is { } slicer and not PivotSlicer.Buttons && !dates)
+                {
+                    throw new BoardRefusedException($"{at}.slicer", $"Field '{field}' has a timeline of {JsonNamingPolicy.CamelCase.ConvertName(slicer.ToString())}, which only a column of dates has, and not in groups; "
+                        + "\"slicer\": \"buttons\" is a button for each item.");
+                }
             }
         }
         var columns = input.Columns.Select(column => column.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);

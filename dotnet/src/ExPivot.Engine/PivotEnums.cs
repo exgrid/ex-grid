@@ -301,11 +301,23 @@ public enum PivotValueComparison
     Bottom,
 }
 
-/// <summary>The kind of slicer a placed field has (ADR-0881).</summary>
+/// <summary>The kind of slicer a placed field has: buttons (ADR-0881), or, for a field of dates, a timeline (ADR-0883).</summary>
 public enum PivotSlicer
 {
     /// <summary>A button for each Item.</summary>
     Buttons = 0,
+
+    /// <summary>A timeline of years.</summary>
+    Years = 1,
+
+    /// <summary>A timeline of quarters.</summary>
+    Quarters = 2,
+
+    /// <summary>A timeline of months.</summary>
+    Months = 3,
+
+    /// <summary>A timeline of days.</summary>
+    Days = 4,
 }
 
 /// <summary>What Top 10's operand counts (ADR-0641).</summary>
