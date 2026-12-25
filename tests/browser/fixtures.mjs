@@ -1702,6 +1702,31 @@ export async function scrollToShare(grid, share) {
     await settled(grid);
 }
 
+/**
+ * How many pixels of rows a grid (its `.ex-grid` root) shows for a pixel of scrolling, `k`, and its row height: 1 below the
+ * Layout Ceiling, k = (H − V) / (S − V − 2) above it, as scrollRowToTop below says (ADR-0053). Where the grid scrolls by
+ * itself it stops on a whole pixel, so a row it brings to an edge stands less than k px clear of it.
+ */
+export async function compressionOf(grid) {
+    await layoutCeilingTold(grid);
+    return grid.evaluate((root, headerRows) => {
+        const px = (style, name) => {
+            const m = new RegExp(`(?:^|[;\\s])${name}:\\s*([\\d.]+)px`).exec(style ?? '');
+            if (!m) throw new Error(`no ${name} in the style attribute "${style}"`);
+            return Number(m[1]);
+        };
+        const scroller = root.querySelector(':scope > .ex-scroller');
+        const spacer = scroller.querySelector(':scope > .ex-spacer');
+        const header = spacer.querySelector(':scope > .ex-header');
+        const band = header ? header.getBoundingClientRect().height : 0;
+        const rowHeight = px(root.getAttribute('style'), '--ex-row-height');
+        const contentHeight = (Number(spacer.querySelector(':scope > .ex-table')?.getAttribute('aria-rowcount')) - headerRows) * rowHeight;
+        const scrollHeight = px(spacer.getAttribute('style'), '--ex-spacer-height') - band;
+        const readable = scroller.clientHeight - band;
+        return { k: contentHeight > scrollHeight ? (contentHeight - readable) / (scrollHeight - readable - 2) : 1, rowHeight };
+    }, await headerRowsOf(grid));
+}
+
 // Scrolls a grid (its `.ex-grid` root) so that `row`, 0-based among the rows its scrollbar spans,
 // is the top row of the readable area — through ADR-0053's mapping, never as row × row height.
 // Above the Layout Ceiling the spacer is compressed and a scroll offset s shows the content offset
@@ -1727,30 +1752,16 @@ export async function scrollToShare(grid, share) {
 // taken after it were rows apart, and at 150% on the Server host the Sheet's lines read nothing
 // where they were (CI, 2026-10-01; locally behind an 80 ms round trip, 22 of 26 line tests).
 export async function scrollRowToTop(grid, row) {
-    await layoutCeilingTold(grid);
+    const { k, rowHeight } = await compressionOf(grid);
     const headerRows = await headerRowsOf(grid);
-    const scrolled = await grid.evaluate((root, { row, headerRows }) => {
-        const px = (style, name) => {
-            const m = new RegExp(`(?:^|[;\\s])${name}:\\s*([\\d.]+)px`).exec(style ?? '');
-            if (!m) throw new Error(`no ${name} in the style attribute "${style}"`);
-            return Number(m[1]);
-        };
-        const scroller = root.querySelector(':scope > .ex-scroller');
-        const spacer = scroller.querySelector(':scope > .ex-spacer');
-        const header = spacer.querySelector(':scope > .ex-header');
-        const band = header ? header.getBoundingClientRect().height : 0;
-        const rowHeight = px(root.getAttribute('style'), '--ex-row-height');
-        const contentHeight = (Number(root.querySelector(':scope > .ex-scroller > .ex-spacer > .ex-table')?.getAttribute('aria-rowcount')) - headerRows) * rowHeight;
-        const scrollHeight = px(spacer.getAttribute('style'), '--ex-spacer-height') - band;
-        const readable = scroller.clientHeight - band;
-        const k = contentHeight > scrollHeight ? (contentHeight - readable) / (scrollHeight - readable - 2) : 1;
+    const scrolled = await grid.locator(':scope > .ex-scroller').evaluate((scroller, { row, k, rowHeight }) => {
         const content = row * rowHeight + (k > 1 ? 1 : 0);
         scroller.scrollTop = Math.ceil(content / k);
         for (let i = 0; i < 4 && scroller.scrollTop * k < content; i++) {
             scroller.scrollTop = Math.ceil(scroller.scrollTop) + 1;
         }
         return { scrollTop: scroller.scrollTop, k };
-    }, { row, headerRows });
+    }, { row, k, rowHeight });
     // Where the row stands is no witness: scrolled to row 0 at 150% it moves 0.42 px, and the slice
     // is rounded to a device pixel, a third of a pixel either way. The grid's own word is: the
     // offset it wrote on the Viewport before rounding (ExGrid.razor, ViewportStyle), which with the

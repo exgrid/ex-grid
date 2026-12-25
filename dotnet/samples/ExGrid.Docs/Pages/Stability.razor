@@ -171,6 +171,10 @@
                 clipboard changes. The copy itself is the same.</li>
             <li><b>The scroll bars are Firefox's own.</b> They take the colour of <code>--ex-scrollbar-color</code>, and not the
                 width of <code>--ex-scrollbar-width</code>. The grid leaves them the room they take.</li>
+            <li><b>The rows of a whole Sheet move further than the scroll.</b> Firefox holds a header in place over a shorter
+                height than Chrome does, and a taller grid, of more than about 300,000 rows of 28 pixels, is scrolled through
+                that height. In a Sheet of 1,048,576 rows a pixel of scrolling moves 3.5 pixels of rows, and a jump to a cell
+                may leave up to that much of the row beside it in view.</li>
             <li><b>A timeline in ExPivot opens at its first date</b>, where Chrome and Edge open it at the first date the
                 report shows. It scrolls and filters the same.</li>
         </ul>
