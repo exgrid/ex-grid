@@ -1,10 +1,12 @@
 <#
 .SYNOPSIS
-    Japanese input on CI's Windows runner, for ED-30's run with a real IME (ADR-0450): the Japanese
-    language's basic features, which bring the Microsoft IME, and its fonts, installed as Windows
-    capabilities; Japanese added to the user's languages, after the ones there, so that a window takes
-    the Japanese keyboard only when os-keys.ps1's 'japanese' asks for it; and the IME's Predictive input
-    turned off.
+    Japanese input on CI's Windows runner, for ED-30's run with a real IME (ADR-0450): Japanese added to
+    the user's languages, after the ones there, so that a window takes the Japanese keyboard only when
+    os-keys.ps1's 'japanese' asks for it; and the IME's Predictive input turned off.
+
+    The Microsoft IME, its dictionary and two Japanese fonts are on the runner as it comes. Only where the
+    IME is not, the Japanese language's basic features are installed as a Windows capability, which brings
+    it and takes ten minutes and more.
 
         powershell -NoProfile -ExecutionPolicy Bypass -File japanese-input.ps1
 
@@ -20,22 +22,20 @@
 #>
 $ErrorActionPreference = 'Stop'
 
-$started = Get-Date
-$capabilities = Get-WindowsCapability -Online | Where-Object { $_.Name -like 'Language.Basic~~~ja-JP~*' -or $_.Name -like 'Language.Fonts.Jpan~~~*' }
-foreach ($name in 'Language.Basic', 'Language.Fonts.Jpan') {
-    if (-not ($capabilities | Where-Object { $_.Name -like "$name~*" })) { throw "Windows offers no capability $name for Japanese" }
+# The text service that a window's Japanese keyboard is, and the dictionary it converts by.
+$ime = "$env:windir\System32\IME\IMEJP\IMJPTIP.DLL", "$env:windir\IME\IMEJP\DICTS\SDDS0411.DIC"
+if ($ime | Where-Object { -not (Test-Path $_) }) {
+    $started = Get-Date
+    $capability = Get-WindowsCapability -Online -Name 'Language.Basic~~~ja-JP*'
+    if (-not $capability.Name) { throw 'Windows has no Microsoft IME (Japanese), and offers no capability that brings it' }
+    "Installing $($capability.Name)"
+    Add-WindowsCapability -Online -Name $capability.Name | Out-Null
+    "It took $([int]((Get-Date) - $started).TotalMinutes) minutes"
 }
-foreach ($capability in $capabilities) {
-    if ($capability.State -ne 'Installed') {
-        "Installing $($capability.Name)"
-        Add-WindowsCapability -Online -Name $capability.Name | Out-Null
-    }
+# MS Gothic and Yu Gothic, one of which a page falls back to: a composition drawn in boxes has other widths, and k8 and k16 press by them.
+foreach ($file in $ime + "$env:windir\Fonts\msgothic.ttc" + "$env:windir\Fonts\YuGothR.ttc") {
+    if (-not (Test-Path $file)) { throw "Windows has no $file" }
 }
-foreach ($capability in (Get-WindowsCapability -Online | Where-Object { $_.Name -in $capabilities.Name })) {
-    if ($capability.State -ne 'Installed') { throw "$($capability.Name) is $($capability.State) after its install" }
-}
-"The capabilities took $([int]((Get-Date) - $started).TotalMinutes) minutes"
-if (-not (Test-Path "$env:windir\System32\IME\IMEJP")) { throw 'The Microsoft IME (Japanese) is not under System32\IME after the install' }
 
 $languages = Get-WinUserLanguageList
 if (-not ($languages | Where-Object { $_.LanguageTag -eq 'ja' -or $_.LanguageTag -eq 'ja-JP' })) {

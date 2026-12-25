@@ -109,7 +109,8 @@ decision's own pull request. The verdict names it, and re-running the failed job
 - **The repeats of changed specs start only when there is one to repeat** (ADR-0056 rule 4), a runner a host rather than
   one a host and browser. Six runners used to start on every pull request to say that nothing had changed.
 - **The desktop rows and the MudBlazor floor run for a change to their own jobs**, not for any line of the workflow
-  that holds them: the IME's rows alone take half an hour (ADR-0450 runs them so that a change to them is proved).
+  that holds them: the IME's rows alone took half an hour (ADR-0450 runs them so that a change to them is proved;
+  since its note of 2026-12-25 they take ten minutes).
 - **Layer 3's jobs leave `verification/` out of their checkout.** It is 746 MB of filed records, and each job
   uploaded all of it again with its own.
 - **WebAssembly's host is published without its compressed copies.** What serves it here sends the plain files alone, and

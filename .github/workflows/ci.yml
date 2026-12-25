@@ -141,7 +141,7 @@ jobs:
           echo "from=$(git rev-parse "${from}")" >> "$GITHUB_OUTPUT"
           changed=$(git diff --name-only --no-renames "${from}" HEAD)
           # Whether any of these jobs of this workflow reads differently than it did, its comments aside. A change to
-          # another job is none of theirs: the desktop rows alone take half an hour. Without yq both would read as
+          # another job is none of theirs: the desktop rows alone take ten minutes. Without yq both would read as
           # nothing, and so as equal: it is asked for by name first.
           yq --version
           ci=.github/workflows/ci.yml
@@ -752,18 +752,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # ED-30 with a real IME (ADR-0450's note of 2026-11-02): the Microsoft IME, Japanese, installed on the
-  # hosted runner (about half an hour, as Windows capabilities), its Predictive input off, and the
-  # Windows runs' cases k1 to k16 and DC-47's typed through Windows' input queue on /sheet, /features and
-  # /sheets: on the React host, and under the MudBlazor Chrome on both Blazor hosts, the Server host also
-  # behind 150 ms. A job of its own beside windows-desktop, so the install runs while that job does.
-  # Triggered as the desktop rows are.
+  # ED-30 with a real IME (ADR-0450's note of 2026-11-02): the Microsoft IME, Japanese, which the hosted
+  # runner has, its Predictive input off, and the Windows runs' cases k1 to k16 and DC-47's typed through
+  # Windows' input queue on /sheet, /features and /sheets: on the React host, and under the MudBlazor
+  # Chrome on both Blazor hosts, the Server host also behind 150 ms. A job of its own beside
+  # windows-desktop, so that neither waits for the other. Triggered as the desktop rows are.
   windows-ime:
     name: ED-30 with a real IME (Windows, Japanese)
     needs: [changes, hosts]
     if: github.event_name == 'schedule' || inputs.long == true || inputs.desktops == true || needs.changes.outputs.desktops == 'true'
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
@@ -793,7 +792,7 @@ jobs:
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
       - name: Japanese input and the Microsoft IME
-        timeout-minutes: 45
+        timeout-minutes: 30
         run: ./tests/browser/windows/japanese-input.ps1
 
       # Every host and browser runs, whichever failed before it, and the step fails if any did. Each stops

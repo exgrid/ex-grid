@@ -1272,7 +1272,7 @@ nobody had asked for. What that means when writing a test:
   below.
 
 `windows-ime.spec.mjs` is ED-30 with a real IME (ADR-0450): the Microsoft IME, Japanese, which CI's
-`windows-ime` job installs on its Windows runner (`windows/japanese-input.ps1`, Predictive input off),
+`windows-ime` job switches on on its Windows runner (`windows/japanese-input.ps1`, Predictive input off),
 and the Windows runs' cases k1 to k16 (but k15, a case to record) and DC-47's on `/sheet`, `/features` and
 `/sheets`. Every key goes through the OS (`os-input.mjs`'s `osTyped`, which returns once the page has seen
 each key released, in order, by `code`, since a key the IME takes is `Process` by `key`), and so does every
