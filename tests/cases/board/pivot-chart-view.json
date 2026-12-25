@@ -657,6 +657,22 @@
         "path": "views[0].pivot.layout.filters[0].slicer",
         "message": "Field 'desk' has a timeline of months, which only a column of dates has, and not in groups; \"slicer\": \"buttons\" is a button for each item."
       }
+    },
+    {
+      "name": "ADR-0895, ADR-0888: a custom aggregation is not stacked",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 7, \"rows\": [{\"field\": \"desk\"}], \"columns\": [{\"field\": \"quarter\"}], \"values\": [{\"field\": \"pnl\", \"customAggregation\": {\"name\": \"Average price\", \"expression\": {\"divide\": [{\"sum\": \"pnl\"}, {\"sum\": \"price\"}]}}}]}}}, {\"id\": \"bars\", \"chart\": {\"pivot\": \"byDesk\", \"stack\": true}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\"}]}}], \"layout\": [{\"views\": [\"byDesk\", \"bars\"]}, {\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[1].chart.stack",
+        "message": "The custom aggregation 'Average price' of 'pnl' does not add up across the pivot's columns, so it is not stacked: leave out 'stack', or use a sum or a count."
+      }
+    },
+    {
+      "name": "ADR-0888: a custom aggregation that reads a column the input does not have is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 7, \"rows\": [{\"field\": \"desk\"}], \"columns\": [{\"field\": \"quarter\"}], \"values\": [{\"field\": \"pnl\", \"customAggregation\": {\"name\": \"Average price\", \"expression\": {\"divide\": [{\"sum\": \"pnl\"}, {\"sum\": \"units\"}]}}}]}}}, {\"id\": \"bars\", \"chart\": {\"pivot\": \"byDesk\"}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\"}]}}], \"layout\": [{\"views\": [\"byDesk\", \"bars\"]}, {\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.values[0].customAggregation",
+        "message": "The custom aggregation 'Average price' reads 'units', which input 'trades' does not declare."
+      }
     }
   ]
 }

@@ -343,9 +343,12 @@ internal sealed class PivotCube
             return false;
         foreach (var value in layout.Values)
         {
-            var source = Array.IndexOf(Sources, value.Field);
-            if (source < 0 || !Enum.IsDefined(value.Aggregation) || !_values[source].Answers(value.Aggregation))
-                return false;
+            foreach (var (field, aggregation) in value.Reads)
+            {
+                var source = Array.IndexOf(Sources, field);
+                if (source < 0 || !Enum.IsDefined(aggregation) || !_values[source].Answers(aggregation))
+                    return false;
+            }
         }
         return true;
     }
@@ -367,6 +370,13 @@ internal sealed class PivotCube
         }
         return true;
     }
+
+    /// <summary>A Value Field's figure where two nodes cross: its Aggregation's answer, or its Custom
+    /// Aggregation evaluated over the Aggregations it reads there (ADR-0888).</summary>
+    internal AggregateValue Read(AxisNode row, AxisNode column, PivotValueField value)
+        => value.CustomAggregation is { } custom
+            ? custom.Expression.Evaluate(value.Field, (field, aggregation) => Read(row, column, Array.IndexOf(Sources, field), aggregation))
+            : Read(row, column, Array.IndexOf(Sources, value.Field), value.Aggregation);
 
     /// <summary>An Aggregation of the field in Values <paramref name="source"/> where two nodes
     /// cross; empty where no included record carries both.</summary>

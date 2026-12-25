@@ -26,11 +26,11 @@ internal sealed record BasePlace(bool Rows, int Level)
     }
 }
 
-/// <summary>A resolved Value Field: the cube's accumulation it reads, its Aggregation, its unique
+/// <summary>A resolved Value Field: as the layout has it, its unique
 /// caption, how it is shown and in what format, and what its Show Values As is calculated in and
 /// against — null for one that takes none (ADR-0780).</summary>
 internal sealed record ValueFieldPlan(
-    int Source, PivotAggregation Aggregation, string Caption, PivotShowValuesAs ShowValuesAs, string? NumberFormat,
+    PivotValueField Value, string Caption, PivotShowValuesAs ShowValuesAs, string? NumberFormat,
     BasePlace? Base, PivotBaseItem? BaseItem);
 
 /// <summary>
@@ -107,7 +107,7 @@ internal sealed class CellReader(PivotCube cube, ValueFieldPlan[] values, Func<A
     public AggregateValue Read(AxisNode row, AxisNode column, int vf)
     {
         var plan = values[vf];
-        return cube.Read(row, column, plan.Source, plan.Aggregation);
+        return cube.Read(row, column, plan.Value);
     }
 
     /// <summary>

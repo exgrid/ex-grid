@@ -550,6 +550,15 @@ public static partial class BoardSpec
         ? $"; opened filtered on {And(filter.Columns.Keys.Select(name => HeaderOf(spec, name)))}"
         : "";
 
+    // What a Value Field shows, as the answer says it: a Custom Aggregation by its name, of its field where it reads it
+    // (ADR-0888).
+    private static string Summarized(PivotValueField value) => value.CustomAggregation switch
+    {
+        null => $"{value.Aggregation} of {value.Field}",
+        { Expression.ReadsOwnField: true } custom => $"{custom.Name} of {value.Field}",
+        var custom => custom.Name,
+    };
+
     // A field a pivot places, as the answer says it: a Field Group by the field it groups and how (ADR-0783).
     private static string PlacedAs(PivotLayout layout, string name) => BoardDiff.GroupNamed(layout, name) switch
     {
@@ -581,7 +590,7 @@ public static partial class BoardSpec
                     parts.Add($"columns {And(layout.Columns.Select(f => PlacedAs(layout, f.Field)))}");
                 if (layout.Filters.Count > 0)
                     parts.Add($"filtered by {And(layout.Filters.Select(f => PlacedAs(layout, f.Field)))}");
-                parts.Add(layout.Values.Count == 0 ? "no values" : $"values {And(layout.Values.Select(v => $"{v.Aggregation} of {v.Field}"))}");
+                parts.Add(layout.Values.Count == 0 ? "no values" : $"values {And(layout.Values.Select(Summarized))}");
                 return $"{named} is a pivot of {(pivot.Source is { } snapshot ? Count(snapshot.Snapshot.RowCount, "row") : "a report")} of {pivot.Input}: {string.Join("; ", parts)}.";
             case BoundChartView chart:
                 ChartScene scene;
@@ -1287,7 +1296,7 @@ public static partial class BoardSpec
               "required": ["version"],
               "description": "A pivot layout, its fields named by the input's columns. Every member left out takes Excel's default.",
               "properties": {
-                "version": { "enum": [1, 2, 3, 4, 5, 6], "description": "6 with emptyCells or a showItemsWithNoData; else 5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
+                "version": { "enum": [1, 2, 3, 4, 5, 6, 7], "description": "7 with a customAggregation; else 6 with emptyCells or a showItemsWithNoData; else 5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
                 "form": { "enum": ["compact", "outline", "tabular"], "description": "How row labels are set out; by default compact." },
                 "valuesAxis": { "enum": ["columns", "rows"], "description": "Where two or more values stand; by default across the columns." },
                 "valuesPosition": { "type": "integer", "minimum": 0, "description": "How many of the valuesAxis' fields the values stand under: 0 divides the whole report into one block for each value. By default all of them, so the values stand side by side under each item." },
@@ -1487,6 +1496,16 @@ public static partial class BoardSpec
                 "aggregation": {
                   "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp", "distinctCount", "median"],
                   "description": "By default sum. distinctCount counts each different value once; median is the middle number."
+                },
+                "customAggregation": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "expression"],
+                  "description": "In place of aggregation, a ratio or other arithmetic over aggregations, computed again for every cell and total from its own rows; the layout is then version 7. A weighted average is {\"divide\":[{\"sum\":\"amount\"},{\"sum\":\"units\"}]}.",
+                  "properties": {
+                    "name": { "type": "string", "description": "What it is called, such as Average price; also its header unless caption says another." },
+                    "expression": { "type": ["number", "string", "object"], "description": "A number; an aggregation's name, such as \"max\", of this value field's own field; {\"sum\":\"units\"}, one of a named input column; or {op:[...]}, op one of add, subtract, multiply, divide, power, largest and smallest, or {op:expression}, op one of abs, sqrt, ln and exp. At most 32 levels deep." }
+                  }
                 },
                 "caption": { "type": "string", "description": "Its header, never a column's name; by default Excel's, such as Sum of pnl." },
                 "showValuesAs": {

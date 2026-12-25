@@ -791,6 +791,9 @@ export class LocalPivotReportSource implements PivotReportSource {
             if (prior !== undefined && oldColumn !== undefined && oldColumn < prior.values.length) {
                 if (mark === undefined && keepMarks) mark = prior.changedIn[oldColumn];
                 same &&= oldColumn === c && valuesEqual(prior.values[oldColumn], value) && prior.changedIn[oldColumn] === mark;
+            } else {
+                // A column the prior Window did not have, which may stand where one now gone stood.
+                same = false;
             }
             changed.push(mark);
         }

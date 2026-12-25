@@ -184,7 +184,7 @@ function drawnValues(metadata: PivotReportMetadata, options: PivotChartOptions, 
         if (!shown) return [];
         const kind = own.kind === undefined ? chartKind : own.kind;
         const asked = (own.stack === undefined ? stack : own.stack) && kind === 'amount';
-        const adds = additive.has(value.aggregation) && additiveShown.has(value.showValuesAs);
+        const adds = value.customAggregation === undefined && additive.has(value.aggregation) && additiveShown.has(value.showValuesAs);
         if (asked && !adds) notes.push(`${caption} is not stacked: its figures do not add up across the columns.`);
         return [{ index, caption, value, own, kind, panel, stacked: asked && adds }];
     });

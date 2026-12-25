@@ -7,6 +7,10 @@
  *
  * @packageDocumentation
  */
+export {
+    customAggregationsEqual as pivotCustomAggregationsEqual, expressionReads as pivotExpressionReads, pivotCustomAggregation, readsOwnField as pivotReadsOwnField,
+    type ExpressionRead as PivotExpressionRead, type PivotCustomAggregation, type PivotExpression, type PivotExpressionCall, type PivotFieldAggregate,
+} from './aggregates/expression';
 export type { PivotLabel } from './words/pivot-words';
 export {
     aggregationNameId as pivotAggregationNameId, captionId as pivotCaptionId, fillWord as fillPivotWord, japanesePivotWords, pivotWordIdList,

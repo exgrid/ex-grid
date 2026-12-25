@@ -104,6 +104,10 @@ describe('ADR-0370: a report laid out from Sibling Windows', () => {
         ]).toEqual([0, 1]);
     });
 
+    it('ADR-0888: a set ordered by a Custom Aggregation is never asked for as a window: only the engine computes it', () => {
+        expect(ordered({ values: [{ field: 'Amount', customAggregation: { name: 'X', expression: { divide: ['sum', 'count'] } } }] })).toEqual([false, false]);
+    });
+
     it('ADR-0782: a field below Σ Values, whose Items stand once in each block, is asked for whole, never as a window', () => {
         const onRows = (valuesPosition: number): readonly boolean[] | undefined => ordered({ valuesAxis: 'rows', valuesPosition });
         expect([onRows(0), onRows(1), onRows(2)]).toEqual([[false, false], [false, false], [false, true]]);

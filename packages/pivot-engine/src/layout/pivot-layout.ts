@@ -4,6 +4,7 @@
 // is also the change signal. The create functions fill every setting a caller leaves out with the C#
 // engine's default, so a layout made here and one made in C# from the same choices are the same layout.
 
+import { customAggregationsEqual, pivotCustomAggregation, type PivotCustomAggregation } from '../aggregates/expression';
 import { itemKeysEqual, pivotItemKey, type PivotItemKey } from '../items/item-key';
 import {
     pivotDateComparisons, pivotDateOperands, pivotSlicers, pivotTakesBaseField, pivotTakesBaseItem, showValuesAsTitle, type PivotAggregation, type PivotArea, type PivotAxis, type PivotDateComparison, type PivotLabelComparison,
@@ -99,7 +100,11 @@ export interface PivotValueField {
     readonly field: string;
     /** How the records at a cell are summarised. */
     readonly aggregation: PivotAggregation;
-    /** A caption of the Value Field's own (Excel's Custom Name), or absent for `<Aggregation> of <field>`. */
+    /** The Custom Aggregation it shows in place of `aggregation`, which is then not read (ADR-0888); absent for the
+     * Aggregation. */
+    readonly customAggregation?: PivotCustomAggregation;
+    /** A caption of the Value Field's own (Excel's Custom Name), or absent for `<Aggregation> of <field>`; a Custom
+     * Aggregation that reads no field but those it names is captioned with its name alone. */
     readonly caption?: string;
     /** How the aggregated values are shown. */
     readonly showValuesAs: PivotShowValuesAs;
@@ -185,6 +190,8 @@ export interface PivotValueFieldInput {
     readonly field: string;
     /** How the records at a cell are summarised. */
     readonly aggregation?: PivotAggregation;
+    /** The Custom Aggregation it shows in place of an Aggregation (ADR-0888). */
+    readonly customAggregation?: PivotCustomAggregation;
     /** A caption of the Value Field's own. */
     readonly caption?: string;
     /** How the aggregated values are shown. */
@@ -276,7 +283,7 @@ export function baseProblem(value: PivotValueField): string | undefined {
 
 /** Whether two Value Fields are one, member by member, as the C# engine's record equality says. */
 export function valueFieldsEqual(a: PivotValueField, b: PivotValueField): boolean {
-    return a.field === b.field && a.aggregation === b.aggregation && a.caption === b.caption && a.showValuesAs === b.showValuesAs
+    return a.field === b.field && a.aggregation === b.aggregation && customAggregationsEqual(a.customAggregation, b.customAggregation) && a.caption === b.caption && a.showValuesAs === b.showValuesAs
         && a.numberFormat === b.numberFormat && a.baseField === b.baseField && baseItemsEqual(a.baseItem, b.baseItem);
 }
 
@@ -407,9 +414,10 @@ export function valueFiltersEqual(a: PivotValueFilter | undefined, b: PivotValue
 
 /** A Value Field of the field, its settings checked and frozen. */
 export function createPivotValueField(input: string | PivotValueFieldInput): PivotValueField {
-    const { field, aggregation = 'sum', showValuesAs = 'noCalculation', caption, numberFormat, baseField, baseItem }: PivotValueFieldInput =
+    const { field, aggregation = 'sum', customAggregation, showValuesAs = 'noCalculation', caption, numberFormat, baseField, baseItem }: PivotValueFieldInput =
         typeof input === 'string' ? { field: input } : input;
     const value: { -readonly [K in keyof PivotValueField]: PivotValueField[K] } = { field: fieldName(field), aggregation, showValuesAs };
+    if (customAggregation !== undefined) value.customAggregation = pivotCustomAggregation(customAggregation);
     if (caption !== undefined) value.caption = caption;
     if (numberFormat !== undefined) value.numberFormat = numberFormat;
     if (baseField !== undefined) value.baseField = fieldName(baseField);

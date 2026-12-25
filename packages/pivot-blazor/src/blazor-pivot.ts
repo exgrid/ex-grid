@@ -29,11 +29,11 @@ export function labelIds(): readonly string[] {
 /** The options .NET sets as they are, with no function or object of the browser's in them. */
 type PassedOption =
     | 'showFieldList' | 'fieldListWidth' | 'viewportHeight' | 'viewportWidth' | 'rowHeight' | 'density' | 'maxLeaves' | 'maxRows' | 'maxColumns'
-    | 'redrawInterval' | 'changeHighlightDuration' | 'today' | 'detailsView' | 'showSelectionSummary' | 'summaryFigures' | 'slicing' | 'ariaLabel' | 'font';
+    | 'redrawInterval' | 'changeHighlightDuration' | 'today' | 'detailsView' | 'showSelectionSummary' | 'summaryFigures' | 'slicing' | 'ariaLabel' | 'font' | 'customAggregations';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'showFieldList', 'fieldListWidth', 'viewportHeight', 'viewportWidth', 'rowHeight', 'density', 'maxLeaves', 'maxRows', 'maxColumns',
-    'redrawInterval', 'changeHighlightDuration', 'today', 'detailsView', 'showSelectionSummary', 'summaryFigures', 'slicing', 'ariaLabel', 'font',
+    'redrawInterval', 'changeHighlightDuration', 'today', 'detailsView', 'showSelectionSummary', 'summaryFigures', 'slicing', 'ariaLabel', 'font', 'customAggregations',
 ]);
 
 /** The component's parameters, as the Script Core's options are spelt. .NET sends only what the Consumer set, and

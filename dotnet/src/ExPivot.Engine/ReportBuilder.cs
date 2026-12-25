@@ -71,7 +71,7 @@ internal sealed class ReportBuilder
         var captions = ValueCaptions.Resolve(layout.Values, cube.Meta.ToDictionary(p => p.Key, p => p.Value.Info), options);
         _values = layout.Values
             .Select((value, i) => new ValueFieldPlan(
-                Array.IndexOf(cube.Sources, value.Field), value.Aggregation, captions[i], value.ShowValuesAs, value.NumberFormat,
+                value, captions[i], value.ShowValuesAs, value.NumberFormat,
                 value.TakenBaseField is { } field ? BasePlace.Of(layout, field) : null, value.TakenBaseItem))
             .ToArray();
         _reader = new CellReader(cube, _values, OrderedAtOnce);
@@ -1050,7 +1050,8 @@ public static class ValueCaptions
             if (captions[i] is not null)
                 continue;
             var fieldCaption = fields.TryGetValue(values[i].Field, out var info) ? info.Caption : values[i].Field;
-            var basis = PivotWords.Fill(resolved.Word(PivotWords.CaptionOf(values[i].Aggregation)), fieldCaption);
+            var basis = values[i].CustomAggregation is not { } custom ? PivotWords.Fill(resolved.Word(PivotWords.CaptionOf(values[i].Aggregation)), fieldCaption)
+                : custom.Expression.ReadsOwnField ? PivotWords.Fill(resolved.Word("caption-custom"), fieldCaption, custom.Name) : custom.Name;
             var caption = basis;
             for (var n = 2; taken.Contains(caption) || fieldCaptions.Contains(caption); n++)
                 caption = basis + n.ToString(CultureInfo.InvariantCulture);

@@ -54,6 +54,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// <summary>Raised with the layout the report shows after each change the user made, once it is answered.</summary>
     [Parameter] public EventCallback<PivotLayout> LayoutChanged { get; set; }
 
+    /// <summary>The Custom Aggregations Value Field Settings… offers after Excel's own (ADR-0888), in the order given, no two
+    /// of one name. One the user chooses goes into the layout whole; a layout needs none of them listed to be shown.</summary>
+    [Parameter] public IReadOnlyList<PivotOfferedAggregation>? CustomAggregations { get; set; }
+
     /// <summary>The Saved Reports the Pivot Toolbar's Reports ▾ lists (ADR-0887), the Consumer's to keep: in the order given,
     /// no two of one name. An empty list has the button too; null, as unless set, has none.</summary>
     [Parameter] public IReadOnlyList<PivotSavedReport>? SavedReports { get; set; }
@@ -711,6 +715,28 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
                 json.WriteStartObject();
                 json.WriteString("name", stylesheet.Name);
                 json.WriteString("stamp", stylesheet.Stamp);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
+        if (CustomAggregations is { } offered)
+        {
+            json.WriteStartArray("customAggregations");
+            foreach (var offer in offered)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", offer.Name);
+                json.WritePropertyName("expression");
+                json.WriteRawValue(offer.Expression.ToString());
+                if (offer.Fields is { } fields)
+                {
+                    json.WriteStartArray("fields");
+                    foreach (var field in fields)
+                        json.WriteStringValue(field);
+                    json.WriteEndArray();
+                }
+                if (offer.NumberFormat is { } format)
+                    json.WriteString("numberFormat", format);
                 json.WriteEndObject();
             }
             json.WriteEndArray();

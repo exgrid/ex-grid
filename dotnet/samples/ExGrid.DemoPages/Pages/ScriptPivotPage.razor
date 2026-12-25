@@ -61,6 +61,7 @@
                         SelectionChanged="ShowSelection"
                         OnSelectionSummaryChanged="ShowSummary"
                         Chrome="@(DemoChrome.IsMud(ChromeName) ? MudPivotChrome.Default : null)"
+                        CustomAggregations="@(CustomQuery is null ? null : _customAggregations)"
                         SavedReports="@(ReportsQuery is null ? null : _reports)"
                         OnSaveReport="@(ReportsQuery is null ? default : _saveReport)"
                         OnDeleteReport="@(ReportsQuery is null ? default : _deleteReport)"
@@ -120,6 +121,10 @@
             : "Sum: no text, as the Focus value has no number format",
         _ => $"No summary ({summary.Status})",
     };
+
+    // `?custom=1` offers a Custom Aggregation of the page's own (ADR-0888).
+    [SupplyParameterFromQuery(Name = "custom")] public string? CustomQuery { get; set; }
+    private readonly PivotOfferedAggregation[] _customAggregations = [new("Average", PivotExpression.Sum() / PivotExpression.Count()) { NumberFormat = "0.000" }];
 
     // `?reports=1` hands Saved Reports, kept by the page: what the user saves crosses to .NET, and the list crosses back.
     [SupplyParameterFromQuery(Name = "reports")] public string? ReportsQuery { get; set; }

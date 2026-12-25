@@ -635,11 +635,14 @@ public static partial class BoardSpec
         CheckLayout(layout, declared, $"{path}.layout");
         // Written by whoever wrote the Board: a user who drops a ratio on Values sees `Sum of margin`, said for what it
         // is (ADR-0802).
-        foreach (var value in layout.Values.Where(v => v.Aggregation == PivotAggregation.Sum))
+        var reads = layout.Values.SelectMany((value, i) => value.CustomAggregation is not { } custom ? [(value.Field, value.Aggregation)]
+            : custom.Expression.Reads(value.Field).Select(read => declared.TryGetColumn(read.Field, out _) ? read
+                : throw new BoardRefusedException($"{path}.layout.values[{i}].customAggregation", $"The custom aggregation '{custom.Name}' reads '{read.Field}', which input '{data}' does not declare.")));
+        foreach (var (field, _) in reads.ToList().Where(read => read.Aggregation == PivotAggregation.Sum))
         {
-            if (declared.TryGetColumn(value.Field, out var summed) && summed.Computed is { IsRatio: true } ratio)
+            if (declared.TryGetColumn(field, out var summed) && summed.Computed is { IsRatio: true } ratio)
             {
-                throw new BoardRefusedException($"{path}.layout", $"The pivot sums '{value.Field}', which divides by {Words.Quoted(ratio.DividesBy)}, and a sum of ratios is no figure; "
+                throw new BoardRefusedException($"{path}.layout", $"The pivot sums '{field}', which divides by {Words.Quoted(ratio.DividesBy)}, and a sum of ratios is no figure; "
                     + "a grid grouped by the same columns shows it with \"ratioOfSums\".");
             }
         }

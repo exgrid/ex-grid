@@ -166,15 +166,18 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
         foreach (var value in layout.Values)
         {
             ArgumentNullException.ThrowIfNull(value, nameof(layout));
-            var parts = PartsOf(value.Aggregation);
-            if (index.TryGetValue(value.Field, out var at))
+            foreach (var (field, aggregation) in value.Reads)
             {
-                values[at] = new PivotQueryValue(value.Field, values[at].Parts | parts);
-            }
-            else
-            {
-                index[value.Field] = values.Count;
-                values.Add(new PivotQueryValue(value.Field, parts));
+                var parts = PartsOf(aggregation);
+                if (index.TryGetValue(field, out var at))
+                {
+                    values[at] = new PivotQueryValue(field, values[at].Parts | parts);
+                }
+                else
+                {
+                    index[field] = values.Count;
+                    values.Add(new PivotQueryValue(field, parts));
+                }
             }
         }
         Placements(layout.Filters);

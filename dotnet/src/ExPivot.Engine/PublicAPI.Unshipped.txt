@@ -1,4 +1,5 @@
 #nullable enable
+ExPivot.Engine.PivotExpression.Reads(string! own) -> System.Collections.Generic.IEnumerable<(string! Field, ExPivot.Engine.PivotAggregation Aggregation)>!
 ExPivot.Engine.PivotItemKey.ToValue() -> object?
 static ExPivot.Engine.PivotNumberFormat.ExcelCode(string! format, System.Globalization.NumberFormatInfo! numbers) -> string?
 static ExPivot.Engine.PivotNumberFormat.Write(decimal figure, string? format, System.Globalization.CultureInfo! culture) -> string!
@@ -16,7 +17,7 @@ const ExPivot.Engine.PivotDateWords.HourBeforeNoon = "date-hour-am" -> string!
 const ExPivot.Engine.PivotDateWords.HourFromNoon = "date-hour-pm" -> string!
 const ExPivot.Engine.PivotDateWords.Minute = "date-minute" -> string!
 const ExPivot.Engine.PivotDateWords.Second = "date-second" -> string!
-const ExPivot.Engine.PivotLayoutJson.NewestVersion = 6 -> int
+const ExPivot.Engine.PivotLayoutJson.NewestVersion = 7 -> int
 ExPivot.Engine.PivotAggregation.DistinctCount = 11 -> ExPivot.Engine.PivotAggregation
 ExPivot.Engine.PivotAggregation.Median = 12 -> ExPivot.Engine.PivotAggregation
 ExPivot.Engine.PivotAnswerAxis.WholeNumbers.get -> bool
@@ -48,6 +49,12 @@ ExPivot.Engine.PivotCsvOptions.Values.init -> void
 ExPivot.Engine.PivotCsvValues
 ExPivot.Engine.PivotCsvValues.Number = 0 -> ExPivot.Engine.PivotCsvValues
 ExPivot.Engine.PivotCsvValues.Text = 1 -> ExPivot.Engine.PivotCsvValues
+ExPivot.Engine.PivotCustomAggregation
+ExPivot.Engine.PivotCustomAggregation.<Clone>$() -> ExPivot.Engine.PivotCustomAggregation!
+ExPivot.Engine.PivotCustomAggregation.Equals(ExPivot.Engine.PivotCustomAggregation? other) -> bool
+ExPivot.Engine.PivotCustomAggregation.Expression.get -> ExPivot.Engine.PivotExpression!
+ExPivot.Engine.PivotCustomAggregation.Name.get -> string!
+ExPivot.Engine.PivotCustomAggregation.PivotCustomAggregation(string! name, ExPivot.Engine.PivotExpression! expression) -> void
 ExPivot.Engine.PivotDateComparison
 ExPivot.Engine.PivotDateComparison.After = 4 -> ExPivot.Engine.PivotDateComparison
 ExPivot.Engine.PivotDateComparison.AfterOrEqual = 5 -> ExPivot.Engine.PivotDateComparison
@@ -124,6 +131,9 @@ ExPivot.Engine.PivotDateUnit.Second = 6 -> ExPivot.Engine.PivotDateUnit
 ExPivot.Engine.PivotDateUnit.Year = 0 -> ExPivot.Engine.PivotDateUnit
 ExPivot.Engine.PivotDetailsQuery.Groups.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotFieldGroup!>!
 ExPivot.Engine.PivotDetailsQuery.Groups.init -> void
+ExPivot.Engine.PivotExpression
+ExPivot.Engine.PivotExpression.Equals(ExPivot.Engine.PivotExpression? other) -> bool
+ExPivot.Engine.PivotExpression.ReadsOwnField.get -> bool
 ExPivot.Engine.PivotField.Group.get -> ExPivot.Engine.PivotFieldGroup?
 ExPivot.Engine.PivotFieldGroup
 ExPivot.Engine.PivotFieldGroup.Field.get -> string!
@@ -298,6 +308,8 @@ ExPivot.Engine.PivotValueField.BaseField.get -> string?
 ExPivot.Engine.PivotValueField.BaseField.init -> void
 ExPivot.Engine.PivotValueField.BaseItem.get -> ExPivot.Engine.PivotBaseItem?
 ExPivot.Engine.PivotValueField.BaseItem.init -> void
+ExPivot.Engine.PivotValueField.CustomAggregation.get -> ExPivot.Engine.PivotCustomAggregation?
+ExPivot.Engine.PivotValueField.CustomAggregation.init -> void
 override abstract ExPivot.Engine.PivotFieldGroup.GetHashCode() -> int
 override ExPivot.Engine.PivotBaseItem.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotBaseItem.GetHashCode() -> int
@@ -305,6 +317,9 @@ override ExPivot.Engine.PivotBaseItem.ToString() -> string!
 override ExPivot.Engine.PivotCsvOptions.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotCsvOptions.GetHashCode() -> int
 override ExPivot.Engine.PivotCsvOptions.ToString() -> string!
+override ExPivot.Engine.PivotCustomAggregation.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotCustomAggregation.GetHashCode() -> int
+override ExPivot.Engine.PivotCustomAggregation.ToString() -> string!
 override ExPivot.Engine.PivotDateFilter.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotDateFilter.GetHashCode() -> int
 override ExPivot.Engine.PivotDateFilter.ToString() -> string!
@@ -315,6 +330,9 @@ override ExPivot.Engine.PivotDateGrouping.<Clone>$() -> ExPivot.Engine.PivotDate
 override ExPivot.Engine.PivotDateGrouping.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotDateGrouping.GetHashCode() -> int
 override ExPivot.Engine.PivotDateGrouping.ToString() -> string!
+override ExPivot.Engine.PivotExpression.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotExpression.GetHashCode() -> int
+override ExPivot.Engine.PivotExpression.ToString() -> string!
 override ExPivot.Engine.PivotGrouping.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotGrouping.GetHashCode() -> int
 override ExPivot.Engine.PivotGrouping.ToString() -> string!
@@ -356,11 +374,32 @@ static ExPivot.Engine.PivotBaseItem.operator ==(ExPivot.Engine.PivotBaseItem? le
 static ExPivot.Engine.PivotBaseItem.Previous.get -> ExPivot.Engine.PivotBaseItem!
 static ExPivot.Engine.PivotCsvOptions.operator !=(ExPivot.Engine.PivotCsvOptions? left, ExPivot.Engine.PivotCsvOptions? right) -> bool
 static ExPivot.Engine.PivotCsvOptions.operator ==(ExPivot.Engine.PivotCsvOptions? left, ExPivot.Engine.PivotCsvOptions? right) -> bool
+static ExPivot.Engine.PivotCustomAggregation.operator !=(ExPivot.Engine.PivotCustomAggregation? left, ExPivot.Engine.PivotCustomAggregation? right) -> bool
+static ExPivot.Engine.PivotCustomAggregation.operator ==(ExPivot.Engine.PivotCustomAggregation? left, ExPivot.Engine.PivotCustomAggregation? right) -> bool
 static ExPivot.Engine.PivotDateFilter.operator !=(ExPivot.Engine.PivotDateFilter? left, ExPivot.Engine.PivotDateFilter? right) -> bool
 static ExPivot.Engine.PivotDateFilter.operator ==(ExPivot.Engine.PivotDateFilter? left, ExPivot.Engine.PivotDateFilter? right) -> bool
 static ExPivot.Engine.PivotDateGrouping.operator !=(ExPivot.Engine.PivotDateGrouping? left, ExPivot.Engine.PivotDateGrouping? right) -> bool
 static ExPivot.Engine.PivotDateGrouping.operator ==(ExPivot.Engine.PivotDateGrouping? left, ExPivot.Engine.PivotDateGrouping? right) -> bool
 static ExPivot.Engine.PivotEngine.RowsShown(ExGrid.Data.Snapshot! data, ExPivot.Engine.PivotLayout! layout, ExPivot.Engine.PivotOptions? options = null) -> System.Collections.Generic.IReadOnlyList<int>!
+static ExPivot.Engine.PivotExpression.Abs(ExPivot.Engine.PivotExpression! value) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Average(string? field = null) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Count(string? field = null) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Exp(ExPivot.Engine.PivotExpression! value) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.implicit operator ExPivot.Engine.PivotExpression!(double value) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Largest(params ExPivot.Engine.PivotExpression![]! of) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Ln(ExPivot.Engine.PivotExpression! value) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Max(string? field = null) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Min(string? field = null) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Number(double value) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Of(ExPivot.Engine.PivotAggregation aggregation, string? field = null) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.operator *(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.operator +(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.operator -(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.operator /(ExPivot.Engine.PivotExpression! left, ExPivot.Engine.PivotExpression! right) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Power(ExPivot.Engine.PivotExpression! value, ExPivot.Engine.PivotExpression! power) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Smallest(params ExPivot.Engine.PivotExpression![]! of) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Sqrt(ExPivot.Engine.PivotExpression! value) -> ExPivot.Engine.PivotExpression!
+static ExPivot.Engine.PivotExpression.Sum(string? field = null) -> ExPivot.Engine.PivotExpression!
 static ExPivot.Engine.PivotGrouping.operator !=(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
 static ExPivot.Engine.PivotGrouping.operator ==(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
 static ExPivot.Engine.PivotHtmlOptions.operator !=(ExPivot.Engine.PivotHtmlOptions? left, ExPivot.Engine.PivotHtmlOptions? right) -> bool

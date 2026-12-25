@@ -298,8 +298,17 @@ public sealed record PivotValueField
     /// <summary>How the records at a cell are summarised.</summary>
     public PivotAggregation Aggregation { get; init; }
 
+    /// <summary>The Custom Aggregation it shows in place of <see cref="Aggregation"/>, which is then not read
+    /// (ADR-0888), or null for the Aggregation.</summary>
+    public PivotCustomAggregation? CustomAggregation { get; init; }
+
+    /// <summary>The Aggregations it is computed from: its own, or each its Custom Aggregation reads.</summary>
+    internal IEnumerable<(string Field, PivotAggregation Aggregation)> Reads
+        => CustomAggregation?.Expression.Reads(Field) ?? [(Field, Aggregation)];
+
     /// <summary>A caption of the Value Field's own — Excel's Custom Name — or null for
-    /// <c>&lt;Aggregation&gt; of &lt;field caption&gt;</c>.</summary>
+    /// <c>&lt;Aggregation&gt; of &lt;field caption&gt;</c>; a Custom Aggregation that reads no field but
+    /// those it names is captioned with its name alone.</summary>
     public string? Caption { get; init; }
 
     /// <summary>How the aggregated values are shown.</summary>

@@ -142,6 +142,8 @@ function drawLayout(next: () => number, ordinal: number): PivotLayout {
         return {
             field: pick(next, valueFields),
             aggregation: entry(pivotAggregations, (ordinal * 3 + v) % pivotAggregations.length),
+            // Now and then arithmetic over the Aggregation, and over a field no other Value Field may ask for (ADR-0888).
+            ...(between(next, 0, 4) === 0 ? { customAggregation: { name: 'Custom', expression: { divide: [{ add: ['sum', entry(pivotAggregations, (ordinal + v) % pivotAggregations.length)] }, { count: pick(next, valueFields) }] } } } : {}),
             showValuesAs,
             ...(pivotTakesBaseField(showValuesAs) ? { baseField: base } : {}),
             ...(pivotTakesBaseItem(showValuesAs) ? { baseItem: beside === 0 ? 'previous' : beside === 1 ? 'next' : itemOf(base, next) } : {}),

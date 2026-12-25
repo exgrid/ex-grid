@@ -425,6 +425,8 @@ public static class PivotEngine
                 throw new InvalidOperationException($"The layout places '{value.Field}' in Values, and no Pivot Field of that name is declared (ADR-0060).");
             if (!Enum.IsDefined(value.Aggregation))
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has an unknown Aggregation ({value.Aggregation}).");
+            if (value.CustomAggregation is { } custom && custom.Expression.Reads(value.Field).FirstOrDefault(read => !declared.ContainsKey(read.Field)).Field is { } unknown)
+                throw new InvalidOperationException($"The Custom Aggregation '{custom.Name}' of '{value.Field}' reads '{unknown}', and no Pivot Field of that name is declared (ADR-0888).");
             if (!Enum.IsDefined(value.ShowValuesAs))
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has an unknown Show Values As ({value.ShowValuesAs}).");
             if (value.BaseProblem is { } wrongBase)

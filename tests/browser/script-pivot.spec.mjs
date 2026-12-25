@@ -172,3 +172,28 @@ test('PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET
     await expect(item('By region and desk')).toHaveAttribute('aria-checked', 'false');
     await expect(item('With books')).toHaveCount(0);
 });
+
+test('PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor\'s select, its number format written into the field, and every total is computed from its own records @blazor', async ({ page }) => {
+    await open(page, '/script-pivot?chrome=mud&custom=1');
+    const settings = async () => {
+        await pane(page).getByRole('button', { name: /^Options for / }).last().click();
+        await pivot(page).getByRole('menuitem', { name: 'Value Field Settings…' }).click();
+        return pivot(page).locator('.mud-ex-pivot-value-settings');
+    };
+    let panel = await settings();
+    await panel.locator('select.mud-ex-pivot-aggregation').selectOption('custom:Average');
+    await panel.getByRole('button', { name: 'OK', exact: true }).click();
+    await settled(report(page));
+    await circuitQuiet();
+    await expect(grandTotal(page)).toHaveText(/^-?\d+\.\d{3}$/);
+    const custom = await grandTotal(page).textContent();
+    panel = await settings();
+    await expect(panel.getByRole('textbox', { name: 'Number format' })).toHaveValue('0.000');
+    await expect(panel.locator('select.mud-ex-pivot-aggregation')).toHaveValue('custom:Average');
+    // Excel's own Average of the same records says the same figure in the same format.
+    await panel.locator('select.mud-ex-pivot-aggregation').selectOption('average');
+    await panel.getByRole('button', { name: 'OK', exact: true }).click();
+    await settled(report(page));
+    await circuitQuiet();
+    await expect(grandTotal(page)).toHaveText(custom);
+});

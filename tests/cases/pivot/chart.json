@@ -1460,6 +1460,37 @@
         "series": [{"id": "0/", "name": "Sum of Amount", "kind": "amount", "panel": "value 0", "colour": "value 0", "points": [[0, 2, "2", "", 0]]}],
         "notes": ["Filtered by Trade date."]
       }
+    },
+    {
+      "name": "ADR-0752 §5, ADR-0888: a Custom Aggregation does not add up across the columns, so it is drawn beside and says so",
+      "layout": {
+        "columns": [{"field": "Online"}],
+        "values": [{"field": "Amount", "customAggregation": {"name": "Average price", "expression": {"divide": [{"sum": "Amount"}, {"sum": "Quantity"}]}}}]
+      },
+      "options": {"stack": true},
+      "expect": {
+        "title": "Average price",
+        "axis": {"values": "labels", "title": "", "labels": ["Grand Total"]},
+        "series": [
+          {
+            "id": "0/boolean:FALSE",
+            "name": "FALSE",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:FALSE",
+            "points": [[0, 10, "10", "Online=FALSE", 0]]
+          },
+          {
+            "id": "0/boolean:TRUE",
+            "name": "TRUE",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "column boolean:TRUE",
+            "points": [[0, 9.6875, "9.6875", "Online=TRUE", 1]]
+          }
+        ],
+        "notes": ["Average price is not stacked: its figures do not add up across the columns."]
+      }
     }
   ]
 }

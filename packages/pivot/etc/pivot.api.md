@@ -17,6 +17,7 @@ import type { PivotArea } from '@ex-grid/pivot-engine';
 import { PivotDetailPage } from '@ex-grid/pivot-engine';
 import { PivotDetailsQuery } from '@ex-grid/pivot-engine';
 import type { PivotEntry } from '@ex-grid/pivot-engine';
+import { PivotExpression } from '@ex-grid/pivot-engine';
 import { PivotField } from '@ex-grid/pivot-engine';
 import { PivotFieldItem } from '@ex-grid/pivot-engine';
 import { PivotHtmlOptions } from '@ex-grid/pivot-engine';
@@ -36,6 +37,9 @@ export function browserPivotLocale(languages: readonly string[]): string;
 
 // @public
 export function createPivot(element: HTMLElement, options: PivotViewOptions): PivotHandle;
+
+// @public
+export type PivotAggregationChoice = PivotAggregation | `custom:${string}` | 'held';
 
 // @public
 export interface PivotCellItems {
@@ -383,6 +387,14 @@ export interface PivotMenuView {
 }
 
 // @public
+export interface PivotOfferedAggregation {
+    readonly expression: PivotExpression;
+    readonly fields?: readonly string[];
+    readonly name: string;
+    readonly numberFormat?: string;
+}
+
+// @public
 export interface PivotPanelSlotContext extends PivotPartSlotContext {
     readonly apply: () => void;
     readonly cancel: () => void;
@@ -540,7 +552,7 @@ export interface PivotToolbarView {
 
 // @public
 export interface PivotValueFieldSettingsSlotContext extends PivotPanelSlotContext {
-    readonly setAggregation: (aggregation: PivotAggregation) => void;
+    readonly setAggregation: (aggregation: PivotAggregationChoice) => void;
     readonly setBaseField: (field: string) => void;
     readonly setBaseItem: (item: string) => void;
     readonly setCaption: (text: string) => void;
@@ -551,8 +563,8 @@ export interface PivotValueFieldSettingsSlotContext extends PivotPanelSlotContex
 
 // @public
 export interface PivotValueFieldSettingsView {
-    readonly aggregation: PivotAggregation;
-    readonly aggregations: readonly PivotChoice<PivotAggregation>[];
+    readonly aggregation: PivotAggregationChoice;
+    readonly aggregations: readonly PivotChoice<PivotAggregationChoice>[];
     readonly baseField?: string;
     readonly baseFields?: readonly PivotChoice<string>[];
     readonly baseItem?: string;
@@ -603,6 +615,7 @@ export interface PivotViewOptions {
     readonly cellMetrics?: CellTextMetrics;
     readonly changeHighlightDuration?: number;
     readonly chrome?: PivotChrome;
+    readonly customAggregations?: readonly PivotOfferedAggregation[];
     readonly density?: GridDensity;
     readonly detailsView?: PivotDetailsView;
     readonly fieldListPlace?: HTMLElement | null;
