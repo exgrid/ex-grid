@@ -182,8 +182,10 @@ export class SheetThreadPanel {
         head.append(author, when);
         made.append(head);
         if (this.#changing?.at === at) {
-            made.tabIndex = -1;
-            made.append(this.#changing.field);
+            const holder = doc.createElement('div');
+            holder.tabIndex = -1;
+            holder.append(this.#changing.field);
+            made.append(holder);
             return made;
         }
         if (this.#changing === undefined && this.#mayChange(comment)) {
@@ -194,7 +196,8 @@ export class SheetThreadPanel {
                 this.#refusal.textContent = '';
                 this.show(this.#thread);
                 // The one field that stands inside the list, which the browser's own focus scrolls: to a text field only as far as
-                // its caret's line, to anything else whole. So the Comment takes the focus first.
+                // its caret's line, to anything else whole. So what holds the field takes the focus first, and not the Comment, which
+                // is taller by its head: where the list has room for the field alone, the field is what stands in view.
                 this.#changing.field.parentElement?.focus();
                 atEnd(this.#changing.field);
             });

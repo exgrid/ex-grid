@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.mjs';
+import { settled, test, expect } from './fixtures.mjs';
 import { exactColour, onDevicePixels, painted, paints } from './pixels.mjs';
 import { sheet, cell, pressAt } from './sheet-helpers.mjs';
 
@@ -207,6 +207,7 @@ test('DC-70: a Data Bar thins out over its cell\'s own Fill, which shows past it
     await page.keyboard.press('Enter');
     await expect(popover(page)).toHaveCount(0);
     await pressAt(cell(grid, 'A1'));
+    await settled(grid);
 
     const yellow = await exactColour(page, 'rgb(255, 255, 0)');
     const box = await onDevicePixels(page, cell(grid, 'D3'));

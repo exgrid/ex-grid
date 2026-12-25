@@ -589,6 +589,7 @@
 .ex-sheet-comment-head time { font-size: 0.85em; }
 .ex-sheet-comment-head > button { margin-left: auto; font-size: 0.85em; padding: 0 6px; }
 .ex-sheet-comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ex-sheet-comment textarea { display: block; box-sizing: border-box; width: 100%; }
 
 /* A cell's list of allowed values (ADR-0773 section 4). The height of a line and of the list arrive inline from the one number the
    list computes with. */
