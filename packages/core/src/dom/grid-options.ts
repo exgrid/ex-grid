@@ -682,7 +682,8 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rowHeadingGaps?: (row: number) => HeadingGap | undefined;
     /**
      * The number the grid's words name a row by, from its position (ADR-0731): a line of the Find All list, a cell a
-     * Replace or a paste could not write, and the Cell Editor's name. For a Consumer that leaves rows out and numbers
+     * Replace or a paste could not write, the Cell Editor's name, and the Row height… form's accessible name where no Row
+     * Headings are shown. For a Consumer that leaves rows out and numbers
      * the rest by its own, as ExSheet does over hidden rows, so a sentence names the row its Row Heading shows. A whole
      * number from 1. None, and a row's number is its place in the order shown, from 1.
      */
