@@ -898,6 +898,18 @@ column the two mean different things
 ([ADR-0054](./docs/adr/0054-delete-raises-a-clear-intent-not-a-paste-of-nothing.md)).
 _Avoid_: delete (that is the key, and suggests removing rows), erase, empty paste
 
+**Full Text**:
+The whole of a text the grid painted cut or as `####`, shown under the cell or the header the pointer rests on. A cell's
+message, the Consumer's own sentence, stands in its place
+([ADR-0859](./docs/adr/0859-what-is-cut-is-read-whole-under-the-pointer-and-a-grid-with-no-rows-says-so.md)).
+_Avoid_: tooltip (that names the box, which a cell's message uses too), overflow text
+
+**Empty Message**:
+What a grid with no rows says in their place where the Consumer asks for it: that there are none, or that the Filter leaves none,
+with a button that clears it
+([ADR-0859](./docs/adr/0859-what-is-cut-is-read-whole-under-the-pointer-and-a-grid-with-no-rows-says-so.md)).
+_Avoid_: no-data overlay (an Overlay is the thin diff over the rows), placeholder (that is a row not read yet)
+
 **Insert Rows Intent** / **Delete Rows Intent**:
 The notifications that the user asked for new rows beside the Selection, or for the rows it touches to go. The grid adds and
 deletes nothing: the Consumer writes its data and says what it did, and the grid moves the Focus to it

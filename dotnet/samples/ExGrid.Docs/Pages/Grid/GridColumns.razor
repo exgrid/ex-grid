@@ -71,6 +71,35 @@
                      Files="@(["Examples/Grid/Position.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Reading what is cut">
+        <p>
+            A text too long for its column is cut with an ellipsis, and a number that does not fit is <code>####</code>.
+            Rest the pointer on either, or on a header whose label is cut, and the whole text is shown below it. Nothing
+            needs turning on; <code>HideFullText</code> (<code>hideFullText</code> in React) turns it off.
+        </p>
+        <ul>
+            <li>
+                <strong>It goes as soon as the pointer moves on</strong>, and on a scroll, a press or <kbd>Esc</kbd>.
+                It takes no press of its own, so the cells under it can be clicked.
+            </li>
+            <li>
+                <strong>Your own sentence comes first.</strong> Where <code>CellMessageOf</code>
+                (<code>cellMessage</code>) says something about the cell, that is shown in its place.
+            </li>
+            <li>
+                <strong>It is decided from the widths the grid works with</strong>, not by measuring the cell, and those
+                err on the wide side: a text that only just fits may be shown too, and one that is cut is never missed.
+            </li>
+            <li>
+                <strong>With the keyboard</strong>, the Formula Bar shows the Focus cell whole
+                (<code>ShowFormulaBar</code>), and a screen reader is given the whole text of every cell.
+            </li>
+        </ul>
+        <p>Rest the pointer on a description, on a notional, and on the last header.</p>
+        <DocsExample Title="Reading what is cut" Builtin="typeof(ReadingCutText)" Mud="typeof(ReadingCutTextMud)"
+                     Files="@(["Examples/Data/Trade.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Keep the column list stable">
         <p>
             Build the list once and keep it in a field. The list instance is the grid's signal that the columns
@@ -210,8 +239,8 @@
             In a column the user has dragged narrower than its header needs, the box stays whole and the label
             gives way: it is cut with an ellipsis in the room left of the box. A sort and a filter together are
             one picture in the one box, never two. A label that is cut is read whole by widening the column, and
-            <em>Size to fit</em> gives exactly the width that paints it whole; the header has no tooltip in
-            either display.
+            <em>Size to fit</em> gives exactly the width that paints it whole. Resting the pointer on it shows it
+            whole too, in either display.
         </p>
         <p>
             A compact header needs 28&nbsp;px less than a standard one on a column that can be sorted and has the

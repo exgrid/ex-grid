@@ -33,6 +33,7 @@ const groupPanel = 'a chip in the Group Panel, whose band has the header row\'s 
 const calendar = 'painted inside a day of the calendar under a date\'s editor, whose box is the row height\'s token and which no arithmetic reads (ADR-0851)';
 const searchBox = 'a button inside the Search Box\'s band, whose height is the header row\'s token and which no arithmetic reads (ADR-0852)';
 const filterField = 'painted inside a cell of the Filter Row, whose box is the header row\'s height and the column\'s width and which no arithmetic reads (ADR-0853)';
+const emptyMessage = 'inside the box that says no row is there, which stands where the rows would and which no arithmetic reads (ADR-0859)';
 const referenceInset = 'a Reference outline\'s painted inset inside a box the grid places (ADR-0058)';
 
 /** The Visual Tokens whose default is a length, as `token literal`, with the reason it is appearance and not geometry. */
@@ -165,6 +166,11 @@ const bareLengths = new Map<string, string>([
     ['.ex-search-glass::before | border | 0.12em', em],
     ['.ex-search-glass::after | border-top | 0.14em', em],
     ['.ex-cross | width | 24px', searchBox],
+    ['.ex-empty | gap | 8px', emptyMessage],
+    ['.ex-empty | padding | 8px', emptyMessage],
+    ['.ex-empty-clear | border-radius | 4px', emptyMessage],
+    ['.ex-empty-clear | padding | 2px', emptyMessage],
+    ['.ex-empty-clear | padding | 12px', emptyMessage],
     ['.ex-builder-band | gap | 0.5em', em],
     ['.ex-builder-open:focus-visible | outline-offset | -2px', outline],
     ['.ex-builder | gap | 8px', popover],

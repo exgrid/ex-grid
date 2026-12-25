@@ -34,6 +34,10 @@ public interface IGridSource<TRow>
     /// stale result as if it were current (ADR-0001).</summary>
     bool IsLoading { get; }
 
+    /// <summary>Whether the last answer asked for failed, and none has landed since: false for a source that asks nobody. A
+    /// grid with no rows does not say that there are none while it is true (ADR-0859).</summary>
+    bool AnswerFailed => false;
+
     /// <summary>Identifies the <em>order</em> of the rows. The grid drops the selection
     /// when it changes (ADR-0011).</summary>
     int RowSequenceVersion { get; }

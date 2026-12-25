@@ -1,0 +1,23 @@
+@using ExGrid.Columns
+@using ExGrid.Chrome
+@using ExGrid.Docs.Examples.Data
+
+@* Nothing to turn on: rest the pointer on a cell or a header that is cut. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExGrid TRow="Trade" Source="_source" Columns="_columns" Chrome="_chrome"
+            ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private readonly InMemoryGridSource<Trade> _source = GridSource.From(Trade.Sample(2_000));
+
+    private readonly GridColumn<Trade>[] _columns =
+    [
+        new("Id", ColumnType.Number, t => t.Id),
+        new("Description", ColumnType.Text, t => $"{t.Instrument} for the {t.Book} book, agreed by {t.Trader} on {t.TradeDate:d MMMM}", width: new(ColumnWidth.Fixed(180))),
+        new("Currency", ColumnType.Text, t => t.Currency),
+        new("Notional", ColumnType.Number, t => t.Notional, width: new(ColumnWidth.Fixed(70)), format: v => ((decimal)v).ToString("N0")),
+        new("Price", ColumnType.Number, t => t.Price, header: "Price agreed with the counterparty", width: new(ColumnWidth.Fixed(130))),
+    ];
+}

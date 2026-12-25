@@ -261,12 +261,15 @@ public class ShippedStylesheetTests
 
         // Every element the stylesheet gives a pointer of its own is among them, so a press on any
         // reaches the rows or the header, which hand it over (ADR-0058); a control added later that
-        // takes its own pointer fails here until it is.
+        // takes its own pointer fails here until it is. The button over a grid with no rows stands beside the
+        // scroller, not in it, and has a rule of its own (ADR-0859).
+        Assert.Matches(new Regex(@"\.ex-pointed-at > \.ex-empty > \.ex-empty-clear \{\s*pointer-events: none;\s*\}"), css);
         var own = rules
             .Where(rule => Regex.IsMatch(rule.Body, @"pointer-events:\s*auto"))
             .SelectMany(rule => rule.Selectors)
             .Select(selector => selector.Split(' ')[^1])
             .Distinct()
+            .Where(selector => selector != ".ex-empty-clear")
             .Order(StringComparer.Ordinal)
             .ToList();
         Assert.Equal(own, controls);

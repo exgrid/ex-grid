@@ -29,6 +29,9 @@ const columns: readonly GridColumn<Trade>[] = Object.freeze([
     { name: 'Notional', type: 'number', value: (t: Trade) => t.notional, width: 130, format: (v: unknown) => notional.format(v as number) },
 ] satisfies GridColumn<Trade>[]);
 
+// Notional too narrow for its header and its figures (ADR-0859).
+const cutColumns = Object.freeze(columns.map(column => column.name === 'Notional' ? { ...column, header: 'Notional in euros', width: 44 } : column));
+
 const declared = (name: string): GridColumn<Trade> => columns.find(column => column.name === name) as GridColumn<Trade>;
 
 export function Search(): ReactElement {
@@ -64,6 +67,8 @@ export function Search(): ReactElement {
             },
         };
     });
+    // `/search?cut` shows them, and says when no row is left (ADR-0859).
+    const cut = new URLSearchParams(window.location.search).has('cut');
     // `/search?conditions` shows the Filter Builder too, whose button stands between the box and the grid (ADR-0855).
     const conditions = new URLSearchParams(window.location.search).has('conditions');
     return (
@@ -71,8 +76,8 @@ export function Search(): ReactElement {
             <DemoNav route="search" />
             <h1>Search</h1>
             <p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852), and one under each header holds its column's condition (ADR-0853).</p>
-            <ExGrid source={source} showSearchBox showFilterRow showFilterBuilder={conditions} rowHeight={28} viewportHeight={360} viewportWidth={edged ? 360 : 560}
-                {...(choosing ? chosen : edged ? edges : edits ? writes : { columns })} />
+            <ExGrid source={source} showSearchBox showFilterRow showFilterBuilder={conditions} rowHeight={28} viewportHeight={360} viewportWidth={edged ? 360 : 560} showEmptyMessage={cut}
+                {...(choosing ? chosen : edged ? edges : edits ? writes : { columns: cut ? cutColumns : columns })} />
         </>
     );
 }

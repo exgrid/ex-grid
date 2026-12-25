@@ -521,4 +521,33 @@ public class ScriptGridHandleTests : BunitContext
         await (handed ?? throw new InvalidOperationException("Nothing was handed."));
         Assert.False(ran);
     }
+
+    [Fact]  // ADR-0859: what is cut is shown whole unless told not to, and a grid says that no row is there only where asked
+    public void The_full_text_and_the_empty_message_cross_as_the_consumer_set_them()
+    {
+        Grid(ps => ps.Add(g => g.Rows, _rows).Add(g => g.HideFullText, true).Add(g => g.ShowEmptyMessage, true));
+        var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
+        Assert.True(options.GetProperty("hideFullText").GetBoolean());
+        Assert.True(options.GetProperty("showEmptyMessage").GetBoolean());
+    }
+
+    [Fact]  // FL-48 / ADR-0859: a fetch that failed crosses as one, so the grid does not say that there are no rows
+    public async Task A_failed_fetch_crosses_in_the_state()
+    {
+        var fails = false;
+        var source = GridSource.Fetch<TestRow>((_, _) => fails
+            ? ValueTask.FromException<GridPage<TestRow>>(new InvalidOperationException("down"))
+            : ValueTask.FromResult(new GridPage<TestRow>([], 0, 0)));
+        source.FetchFailed += _ => { };
+        var cut = Grid(ps => ps.Add(g => g.Source, source).Add(g => g.ShowEmptyMessage, true));
+        await cut.InvokeAsync(() => source.OnRangeNeededAsync(new RowRange(0, 10)));
+        await cut.InvokeAsync(() => { });
+        fails = true;
+        await cut.InvokeAsync(() => source.OnRangeNeededAsync(new RowRange(0, 20)));
+        await cut.InvokeAsync(() => { });
+
+        Assert.NotNull(source.LastError);
+        Assert.True(Parsed(_grid.Invocations["state"][^1].Arguments[0]).GetProperty("failed").GetBoolean());
+        Assert.False(Parsed(_grid.Invocations["state"][0].Arguments[0]).TryGetProperty("failed", out _));
+    }
 }

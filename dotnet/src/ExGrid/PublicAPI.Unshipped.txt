@@ -252,6 +252,9 @@ const ExGrid.Chrome.ColumnPanelLabelIds.PinnedTrailing = "column-panel-pinned-tr
 const ExGrid.Chrome.ColumnPanelLabelIds.Scrolling = "column-panel-scrolling" -> string!
 const ExGrid.Chrome.ColumnPanelLabelIds.Search = "column-panel-search" -> string!
 const ExGrid.Chrome.ColumnPanelLabelIds.Title = "column-panel-title" -> string!
+const ExGrid.Chrome.EmptyLabelIds.Clear = "empty-clear-filters" -> string!
+const ExGrid.Chrome.EmptyLabelIds.NoMatch = "empty-no-match" -> string!
+const ExGrid.Chrome.EmptyLabelIds.NoRows = "empty-no-rows" -> string!
 const ExGrid.Chrome.FilterBuilderLabelIds.AddCondition = "filter-builder-add-condition" -> string!
 const ExGrid.Chrome.FilterBuilderLabelIds.AddGroup = "filter-builder-add-group" -> string!
 const ExGrid.Chrome.FilterBuilderLabelIds.All = "filter-builder-all" -> string!
@@ -289,6 +292,7 @@ ExGrid.Cells.GridEditIntent<TRow>.Read.get -> object?
 ExGrid.Cells.GridEditIntent<TRow>.Read.init -> void
 ExGrid.Chrome.ColumnEditorLabelIds
 ExGrid.Chrome.ColumnPanelLabelIds
+ExGrid.Chrome.EmptyLabelIds
 ExGrid.Chrome.FilterBuilderLabelIds
 ExGrid.Chrome.GridFilterConditionsView.Period.get -> string?
 ExGrid.Chrome.GridFilterConditionsView.Period.init -> void
@@ -330,15 +334,20 @@ ExGrid.ColumnCondition.Spec.init -> void
 ExGrid.ColumnEditor<TRow>
 ExGrid.ColumnsChosen
 ExGrid.Components.ExGrid<TRow>.CommitEditAsync() -> System.Threading.Tasks.Task<bool>!
+ExGrid.Components.ExGrid<TRow>.HideFullText.get -> bool
+ExGrid.Components.ExGrid<TRow>.HideFullText.set -> void
 ExGrid.Components.ExGrid<TRow>.OnDeleteRows.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.GridDeleteRowsIntent!>
 ExGrid.Components.ExGrid<TRow>.OnDeleteRows.set -> void
 ExGrid.Components.ExGrid<TRow>.OnInsertRows.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.GridInsertRowsIntent<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnInsertRows.set -> void
+ExGrid.Components.ExGrid<TRow>.ShowEmptyMessage.get -> bool
+ExGrid.Components.ExGrid<TRow>.ShowEmptyMessage.set -> void
 ExGrid.Components.GridRefusal<TRow>.Rows
 ExGrid.Components.GridRefusal<TRow>.Rows.Deconstruct(out ExGrid.Rows.RowsRefusalReason Reason) -> void
 ExGrid.Components.GridRefusal<TRow>.Rows.Reason.get -> ExGrid.Rows.RowsRefusalReason
 ExGrid.Components.GridRefusal<TRow>.Rows.Reason.init -> void
 ExGrid.Components.GridRefusal<TRow>.Rows.Rows(ExGrid.Rows.RowsRefusalReason Reason) -> void
+ExGrid.IGridSource<TRow>.AnswerFailed.get -> bool
 ExGrid.InMemoryGridSource<TRow>.DeleteRows(System.Collections.Generic.IReadOnlyList<TRow>! rows) -> void
 ExGrid.InMemoryGridSource<TRow>.InsertRows(System.Collections.Generic.IReadOnlyList<TRow>! rows) -> void
 ExGrid.InMemoryGridSource<TRow>.InsertRowsAfter(System.Collections.Generic.IReadOnlyList<TRow>! rows, TRow? beside) -> void
