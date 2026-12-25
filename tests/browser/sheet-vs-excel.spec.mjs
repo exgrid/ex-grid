@@ -1,4 +1,4 @@
-import { test, expect, revealRepainted, scrollRowToTop, settled } from './fixtures.mjs';
+import { test, expect, compressionOf, revealRepainted, scrollRowToTop, settled } from './fixtures.mjs';
 import { chooseNumberFormat, expectCovers, expectSelectionIsCell, pressAt } from './sheet-helpers.mjs';
 
 // Excel's behaviours, observed beside ExSheet (docs/specs/exsheet/excel-behaviours.md). Each test
@@ -403,6 +403,9 @@ test('item 6: the Name Box selects what it is given and scrolls only as far as i
         expect(d200.y + d200.height).toBeGreaterThan(viewport.y + viewport.height - 2 * d200.height);
     }).toPass({ timeout: 5000 });
     // Back up to B2:C5: Excel scrolled only until row 2 was the first row on screen.
+    // The grid stops on a whole pixel of scrolling with row 2 whole, so a compressed Sheet, Firefox's always, may leave
+    // that pixel's worth of row 1 above it (ADR-0053).
+    const { k } = await compressionOf(sheet(page));
     await nameBox(page).click();
     await nameBox(page).fill('B2:C5');
     await page.keyboard.press('Enter');
@@ -411,7 +414,9 @@ test('item 6: the Name Box selects what it is given and scrolls only as far as i
     await expect(async () => {
         const b2 = await cell(page, 'B2').boundingBox();
         const header = await sheet(page).locator('.ex-header-cell').first().boundingBox();
-        expect(Math.abs(b2.y - (header.y + header.height))).toBeLessThanOrEqual(2);
+        const clear = b2.y - (header.y + header.height);
+        expect(clear, 'row 2 is cut by the header').toBeGreaterThan(-0.5);
+        expect(clear, 'more of row 1 than a pixel of scrolling shows').toBeLessThan(k + 0.5);
     }).toPass({ timeout: 5000 });
 });
 

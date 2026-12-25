@@ -258,4 +258,12 @@ Firefox keeps a length as a whole number of sixtieths of a pixel. **An element d
   the third and the fourth answer up to a zoom of 4. The rows in view may move there: Firefox does not
   scale the offset of a scroller with the page's zoom, any scroller's, and the grid shows the rows at the offset it finds.
 
-A Sheet's 1,048,576 rows are compressed there at every zoom, 2.5 times at 20 px a row, at the costs accepted above.
+A Sheet's 1,048,576 rows are compressed there at every zoom, 3.5 times at its own 28 px a row and 2.5 at 20,
+at the costs accepted above.
+
+**One of those costs is larger there.** "A reveal can be off by under one CSS pixel" held while k stayed near 1. The rounding
+is to a whole pixel of scrolling, which is k px of rows, so in Firefox it is under 3.5 px of a Sheet. The row the grid
+brings to an edge is whole, and a strip that thin of the row beside it may show there: a jump to B2 from further down leaves
+3 px of row 1 under the header. Weighed and not taken now: a k that makes a row's height a whole number of pixels of
+scrolling. It would put a row brought to the top exactly there, at a coarser wheel, and would change what Chrome shows at
+150%.
