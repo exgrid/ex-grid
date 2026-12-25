@@ -47,7 +47,7 @@ public sealed class Ranking
         var points = order.Select((at, x) => new ChartPoint(x, held[at])).ToList();
         var cumulative = Cumulative.Of(points);
         return new Ranking([.. order.Take(kept).Select(at => all[at])], [.. order.Take(kept)], [.. points.Take(kept)],
-            new Cumulative([.. cumulative.Points.Take(kept)], cumulative.Note), NoteOf(held, order, smallestFirst, kept, "", shares: true));
+            new Cumulative([.. cumulative.Points.Take(kept)], cumulative.Note), NoteOf(held, order, smallestFirst, kept, "", shares: true, stacked: false));
     }
 
     /// <summary>The places <paramref name="values"/> stand at once they are ranked: one with no value last, and equal ones in the order they came in.</summary>
@@ -59,9 +59,9 @@ public sealed class Ranking
 
     /// <summary>
     /// What a ranking of <paramref name="values"/> keeps and leaves out, in one line; <paramref name="by"/> is what they are the values of, or empty, and
-    /// <paramref name="shares"/> whether they add up.
+    /// <paramref name="shares"/> whether they add up, and <paramref name="stacked"/> whether each is a Stack's total, which one that lacks a part has none of.
     /// </summary>
-    internal static string NoteOf(IReadOnlyList<ChartValue?> values, IReadOnlyList<int> order, bool smallestFirst, int kept, string by, bool shares)
+    internal static string NoteOf(IReadOnlyList<ChartValue?> values, IReadOnlyList<int> order, bool smallestFirst, int kept, string by, bool shares, bool stacked)
     {
         var count = values.Count;
         if (count == 0) return "There are no names to rank.";
@@ -69,7 +69,7 @@ public sealed class Ranking
         var missing = values.Count(v => v is null);
         var left = count - kept;
         var names = $"{Grouped(count)} {(count == 1 ? "name" : "names")}";
-        var none = missing == 0 ? "" : $"; {Grouped(missing)} {(missing == 1 ? "has" : "have")} no value";
+        var none = missing == 0 ? "" : $"; {Grouped(missing)} {(stacked ? $"{(missing == 1 ? "lacks a part and has" : "lack a part and have")} no total" : $"{(missing == 1 ? "has" : "have")} no value")}";
         if (left == 0)
             return $"{names}, the {first}{(by.Length == 0 ? "" : $" {by}")} first{none}.";
         var come = none;

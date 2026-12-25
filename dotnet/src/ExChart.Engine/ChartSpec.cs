@@ -100,7 +100,7 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "noRow"];
     internal static readonly string[] ForecastKeys = ["column", "values", "meaning"];
     internal static readonly string[] PointLabelKeys = ["at", "text"];
     private static readonly Dictionary<string, LabelAt> LabelAts = new()
@@ -376,6 +376,7 @@ public static class ChartSpec
                 "total": { "type": "string", "description": "A change's column of true and false, true where the row is a total the running value stands at, such as an opening or a closing value: y holds that total, and its bar is drawn from zero." },
                 "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
                 "cumulative": { "type": "string", "description": "On an amount, the name of a line the chart adds on the other vertical axis, the share of the whole reached at each position, such as \"Cumulative share\": with the axis' order a Pareto chart, and as well over bins or months." },
+                "noRow": { "enum": ["zero"], "description": "\"zero\" where a part of a stack or of a split that has no row at a position had nothing there, as trades or positions held do: otherwise it is missing, and its stack has no total. Never where a value may be unknown." },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
                 "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },
@@ -585,9 +586,10 @@ public static class ChartSpec
     // A series as the spec says it, before its split is drawn as a series a value and its look is chosen (ADR-0811). Expected
     // is what each row's value is where it is a forecast (ADR-0812), null where the spec marks none, and Counted what each row holds where the
     // series is a count of its rows in bins (ADR-0903), which has no points until every series is read. Cumulative is what the line that says how much
-    // of the whole is reached is called, where an amount asks for one (ADR-0904).
+    // of the whole is reached is called, where an amount asks for one (ADR-0904), and NoRowIsZero whether the series says that having no row in Handle's table means zero
+    // (ADR-0905).
     private sealed record SeriesRead(ChartSeries Series, List<SplitValue>? Split, string? Line, string? Marker, string? ColourAs, string? Sum,
-        double[] Positions, string?[]? Expected, ChartValue?[]? Counted, string? Cumulative);
+        double[] Positions, string?[]? Expected, ChartValue?[]? Counted, string? Cumulative, bool NoRowIsZero, string Handle);
 
     // The order an axis of labels asks for (ADR-0904): by which series, whether the smallest value stands first, and how many names are kept.
     private sealed record AxisOrder(string? By, bool SmallestFirst, int? Most);
@@ -659,7 +661,7 @@ public static class ChartSpec
             var read = new List<SeriesRead>();
             foreach (var s in seriesArray.EnumerateArray())
                 read.Add(Series(s, $"series[{read.Count}]", values, round is not null, rule is not null));
-            read = Ordered(read, order);
+            read = Ordered(Filled(read), order);
             var (binWidth, counted) = Counted(Summed(Placed(read)), rule);
             // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
             var whole = WithReached(counted, read);
@@ -711,6 +713,7 @@ public static class ChartSpec
             ("y", "is left out where axis.bins divides x: the amount is how many of its rows each bin holds"),
             ("label", "names one row, and a bar over a bin stands for every row in it"),
             ("key", "names one row, and a bar over a bin stands for every row in it"),
+            ("noRow", "is left out where axis.bins divides x: a bin that holds no row is 0 as it is"),
             ("forecast", "marks single rows, and a bar over a bin stands for every row in it: name the column in split, and each of its values is counted apart"),
         ];
 
@@ -1090,7 +1093,7 @@ public static class ChartSpec
             var splitIn = new Dictionary<(bool Bars, string Panel), int>();
             for (var i = 0; i < read.Count; i++)
             {
-                var (series, split, line, marker, colourAs, sum, positions, expected, counted, _) = read[i];
+                var (series, split, line, marker, colourAs, sum, positions, expected, counted, _, _, _) = read[i];
                 var path = $"series[{i}]";
                 if (split is null)
                 {
@@ -1539,6 +1542,49 @@ public static class ChartSpec
             return new AxisOrder(by, smallest, cut ? kept : null);
         }
 
+        // Every series, and one that says having no row means zero with a 0 at each position its stack or its split stands at and it does not (ADR-0905).
+        private List<SeriesRead> Filled(List<SeriesRead> read) => read.ConvertAll(own =>
+        {
+            if (!own.NoRowIsZero) return own;
+            var (series, split) = (own.Series, own.Split);
+            var beside = series.Stack is null ? [own] : read.Where(r => r.Series.Stack == series.Stack && r.Series.Panel == series.Panel);
+            var all = beside.SelectMany(r => r.Positions).Distinct().ToList();
+            var positions = own.Positions.ToList();
+            var expected = own.Expected?.ToList();
+            // A 0 among rows of a forecast is one of it: it is marked as the first row at its position is.
+            var markAt = new Dictionary<double, string?>();
+            if (expected is not null)
+                foreach (var (x, mark) in own.Positions.Zip(expected))
+                    markAt.TryAdd(x, mark);
+            List<int> WithZeros(IEnumerable<int> rows)
+            {
+                var kept = rows.ToList();
+                var stood = kept.Select(r => positions[r]).ToHashSet();
+                foreach (var x in all.Where(x => !stood.Contains(x)))
+                {
+                    expected?.Add(markAt.GetValueOrDefault(x));
+                    kept.Add(positions.Count);
+                    positions.Add(x);
+                }
+                return kept;
+            }
+            var parts = split?.ConvertAll(part => part with { Rows = WithZeros(part.Rows) });
+            if (parts is null)
+                WithZeros(Enumerable.Range(0, own.Positions.Length));
+            var added = positions.Skip(own.Positions.Length).ToList();
+            if (added.Count == 0) return own;
+            Remark($"{series.Name}: {added.Count.ToString("N0", CultureInfo.InvariantCulture)} of {positions.Count.ToString("N0", CultureInfo.InvariantCulture)} values {(added.Count == 1 ? "has no row" : "have no row")} in \"{own.Handle}\" and {(added.Count == 1 ? "is" : "are")} read as 0, as the Chart Spec says.");
+            var along = positions.ToArray();
+            var marks = expected?.ToArray();
+            var filled = series with
+            {
+                Points = [.. series.Points, .. added.Select(x => new ChartPoint(x, 0))],
+                Forecasts = marks is null ? [] : ForecastParts(along, Enumerable.Range(0, along.Length), marks),
+            };
+            var (sorted, rowsOfParts) = Sorted(filled, parts, along);
+            return own with { Series = sorted, Split = rowsOfParts, Positions = along, Expected = marks };
+        });
+
         // Every series with its names in the order of the value the axis asks for, and the labels in it (ADR-0904). A name `most` leaves out stands
         // after those it keeps.
         private List<SeriesRead> Ordered(List<SeriesRead> read, AxisOrder? order)
@@ -1549,7 +1595,7 @@ public static class ChartSpec
             var ranked = Ranking.OrderOf(values, order.SmallestFirst);
             var most = Math.Min(order.Most ?? ranked.Count, ranked.Count);
             if (most < ranked.Count)
-                Remark(Ranking.NoteOf(values, ranked, order.SmallestFirst, most, by.Series.Name, by.Series.Kind == SeriesKind.Amount));
+                Remark(Ranking.NoteOf(values, ranked, order.SmallestFirst, most, by.Series.Name, by.Series.Kind == SeriesKind.Amount, by.Split is not null));
             var places = new double[ranked.Count];
             for (var place = 0; place < ranked.Count; place++)
                 places[ranked[place]] = place;
@@ -1840,6 +1886,9 @@ public static class ChartSpec
             var cumulative = String(s, "cumulative", path);
             if (cumulative is not null)
                 CheckCumulative(cumulative, $"{path}.cumulative", kind, kindText, share);
+            var noRow = s.TryGetProperty("noRow", out _) && Choice(s, "noRow", path, new Dictionary<string, bool> { ["zero"] = true }, "what having no row means");
+            if (noRow)
+                CheckNoRow($"{path}.noRow", kind, kindText, stack is not null || split is not null, result.Interval is not null);
             result = result with
             {
                 Panel = panel,
@@ -1882,7 +1931,18 @@ public static class ChartSpec
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
-            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, cumulative);
+            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, cumulative, noRow, handle);
+        }
+
+        // What having no row may be said to mean something of (ADR-0905).
+        private static void CheckNoRow(string path, SeriesKind kind, string kindText, bool apart, bool interval)
+        {
+            if (kind is not (SeriesKind.Amount or SeriesKind.Level))
+                throw Refuse(path, $"{path} belongs to an amount or a level, of which there may be none: a value of kind \"{kindText}\" with no row is not known, and not 0.");
+            if (!apart)
+                throw Refuse(path, $"{path} is said of a part, which has no row where another has one: name the column that tells the parts apart in split, or the stack the series is part of.");
+            if (interval)
+                throw Refuse(path, $"{path} is not said beside interval: no bounds stand around a value that has no row.");
         }
 
         // What the line of the shares reached is said of (ADR-0904).

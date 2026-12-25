@@ -771,6 +771,37 @@
       }
     },
     {
+      "name": "ADR-0905: a series that says what having no row means is refused by path, before any source is asked",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "steps",
+            "x": "x",
+            "y": "y",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].noRow",
+        "message": "series[0].noRow says what a row that is not there means, and a Chart Source leaves out rows that are.",
+        "asked": 0
+      }
+    },
+    {
       "name": "ADR-0344: a series with a priceRange is refused by path, before any source is asked",
       "spec": {
         "version": 1,

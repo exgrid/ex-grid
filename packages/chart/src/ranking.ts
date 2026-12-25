@@ -80,8 +80,9 @@ export function rankOrder(values: readonly (ChartValue | null)[], first: 'larges
     return held.toSorted((a, b) => (a.v === null || b.v === null ? Number(a.v === null) - Number(b.v === null) : way * (a.v - b.v))).map(({ i }) => i);
 }
 
-/** What a ranking of `values` keeps and leaves out, in one line; `by` is what they are the values of, or empty. `shares` says whether the values add up. */
-export function rankingNote(values: readonly (ChartValue | null)[], order: readonly number[], first: 'largest' | 'smallest', kept: number, by: string, shares: boolean): string {
+/** What a ranking of `values` keeps and leaves out, in one line; `by` is what they are the values of, or empty. `shares` says whether the values add up, and
+ * `stacked` whether each is a Stack's total, which one that lacks a part has none of. */
+export function rankingNote(values: readonly (ChartValue | null)[], order: readonly number[], first: 'largest' | 'smallest', kept: number, by: string, shares: boolean, stacked: boolean): string {
     const count = values.length;
     if (count === 0) {
         return 'There are no names to rank.';
@@ -89,7 +90,7 @@ export function rankingNote(values: readonly (ChartValue | null)[], order: reado
     const missing = values.filter(v => v === null).length;
     const left = count - kept;
     const names = `${grouped(count)} ${count === 1 ? 'name' : 'names'}`;
-    const none = missing === 0 ? '' : `; ${grouped(missing)} ${missing === 1 ? 'has' : 'have'} no value`;
+    const none = missing === 0 ? '' : `; ${grouped(missing)} ${stacked ? `${missing === 1 ? 'lacks a part and has' : 'lack a part and have'} no total` : `${missing === 1 ? 'has' : 'have'} no value`}`;
     if (left === 0) {
         return `${names}, the ${first}${by === '' ? '' : ` ${by}`} first${none}.`;
     }
@@ -136,7 +137,7 @@ export function rankingOf(names: Iterable<string>, values: Iterable<ChartValue |
         order: Object.freeze(order.slice(0, kept)),
         points: Object.freeze(points.slice(0, kept)),
         cumulative: Object.freeze({ points: Object.freeze(cumulative.points.slice(0, kept)), note: cumulative.note }),
-        note: rankingNote(held, order, first, kept, '', true),
+        note: rankingNote(held, order, first, kept, '', true, false),
     });
 }
 

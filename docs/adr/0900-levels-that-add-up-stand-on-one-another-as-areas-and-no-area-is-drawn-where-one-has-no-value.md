@@ -95,4 +95,4 @@ Chart Source is refused a Stack: a source keeps other rows of each series in a p
 
 ## Later
 
-Shares (100%), which are [ADR-0901](0901-a-stack-may-be-read-in-shares-of-its-whole-and-hiding-a-series-changes-no-share.md); a series that says having no row means zero; Amounts per period on one another; the pivot chart drawn as areas.
+Shares (100%), which are [ADR-0901](0901-a-stack-may-be-read-in-shares-of-its-whole-and-hiding-a-series-changes-no-share.md); a series that says having no row means zero, which is [ADR-0905](0905-a-chart-spec-may-say-that-having-no-row-means-zero.md); Amounts per period on one another; the pivot chart drawn as areas.

@@ -1292,6 +1292,10 @@ public static partial class BoardSpec
                   "type": "string",
                   "description": "On an amount, the name of a line the chart adds on the other vertical axis, the share of the whole reached at each position, such as \"Cumulative share\": with the axis' order a Pareto chart, and as well over bins or months."
                 },
+                "noRow": {
+                  "enum": ["zero"],
+                  "description": "\"zero\" where a part of a stack or of a split that has no row at a position had nothing there, as trades or positions held do: otherwise it is missing, and its stack has no total. Never where a value may be unknown."
+                },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
                 "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },

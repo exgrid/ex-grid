@@ -71,4 +71,4 @@ Costs handed in as negative numbers have shares as any others do: −30 of −10
 
 ## Later
 
-A bar as wide as its Stack's total (a Marimekko); a series that says having no row means zero; the pivot chart in shares.
+A bar as wide as its Stack's total (a Marimekko); a series that says having no row means zero, which is [ADR-0905](0905-a-chart-spec-may-say-that-having-no-row-means-zero.md); the pivot chart in shares.

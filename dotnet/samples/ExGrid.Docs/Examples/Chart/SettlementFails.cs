@@ -25,6 +25,9 @@ public static class SettlementFails
         ("cause", Causes.Select(c => (object?)c.Cause).ToArray()),
         ("fails", Causes.Select(c => (object?)c.Fails).ToArray()));
 
+    /// <summary>The exposures as a query would answer them, a row a counterparty and product, and none where a counterparty has no such trade.</summary>
+    public static readonly IChartData ExposureTable = MakeExposureTable();
+
     /// <summary>The causes from the most frequent down, every one or the first few, and which of <see cref="Causes"/> each is.</summary>
     public static Ranking Ranked(int? most) => Ranking.Of(Causes.Select(c => c.Cause), Causes.Select(c => (ChartValue?)c.Fails), most);
 
@@ -40,6 +43,15 @@ public static class SettlementFails
 
     /// <summary>The eight largest exposures: ranked by what the two products come to, and each product's own values put in that order.</summary>
     public static readonly ChartDefinition Largest = LargestExposures();
+
+    private static IChartData MakeExposureTable()
+    {
+        var rows = Exposures.SelectMany(e => new[] { (e.Counterparty, Product: "Swaps", Usd: e.Swaps), (e.Counterparty, Product: "Options", Usd: e.Options) }).Where(r => r.Usd != 0).ToArray();
+        return global::ExChart.Engine.ChartData.Of(
+            ("counterparty", rows.Select(r => (object?)r.Counterparty).ToArray()),
+            ("product", rows.Select(r => (object?)r.Product).ToArray()),
+            ("usdm", rows.Select(r => (object?)r.Usd).ToArray()));
+    }
 
     private static ChartDefinition LargestExposures()
     {

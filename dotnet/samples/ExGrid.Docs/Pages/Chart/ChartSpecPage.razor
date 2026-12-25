@@ -103,6 +103,14 @@
             nothing up, and the answer tells it how many names were left out, what they come to and what 100% is.
         </p>
         <p>
+            <strong>A part that has no row is missing, unless the spec says it is a zero.</strong> A query that groups trades by counterparty and
+            product answers with no row where there was no trade, and a <a href="exchart/series#amounts-as-bars">stack that lacks a part has no
+            total</a>, no order and no shares. With <code>"noRow": "zero"</code> on the series (ADR-0905) each part of its stack, or of its split,
+            is 0 wherever another part has a row and it has none, as the "No row means zero" button shows: Birch Capital has no options and stands
+            third, and without the word it is not among the eight at all. The answer and the chart's notes say how many values were read so, because the table cannot tell a desk that did nothing from one
+            whose feed failed. A row that is there with an empty value stays missing.
+        </p>
+        <p>
             Without a split, two rows of a line at one position are refused, naming the rows, the position and
             <code>split</code>, since the chart never adds up or picks one of them. A split is not said beside
             <code>edges</code>, or a <code>colour</code> or <code>size</code> read from a column, and a series read through a
