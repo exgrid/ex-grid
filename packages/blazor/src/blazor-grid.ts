@@ -9,10 +9,10 @@ import {
     type GridChromeStylesheet, type GridColumn, type GridCommand, type GridContextMenuContext, type GridCopyAnswer, type GridCopyRequest, type GridDeclaredKeyPress, type GridDirection, type GridErrorCount, type GridErrorCountRequest, type GridErrorStepRequest, type GridEditorReference,
     type GridEditorRewrite, type GridFindAllMatch, type GridFindAllPage, type GridFindAllRequest, type GridFindPattern, type GridFindResult, type GridHandle, type GridOptions, type GridPointedAt, type GridRefusal, type GridReplaceRequest, type GridReplaceResult,
     type GridSelection, type GridSummaryRequest, type GridSummaryResult, type RowKind, type RowMarkCounts, type RowMarkIntent, type RowMarks, type SelectionRange, type SelectionSummary,
-    type SummaryFigure, type TemporalLike, type GridPopoverContext, type GridTurn, type GridViewRead, type ViewPlace, findAllPage, findMatches, textOf,
+    type SummaryFigure, type GridPopoverContext, type GridTurn, type GridViewRead, type ViewPlace, findAllPage, findMatches, textOf,
 } from '@ex-grid/core';
 import {
-    awaitPointingScope, crossingCalls, describeAnswer, HeldMessages, isGridRazorSlotName, keyOf, ScriptFunctionError, scriptFunctionName, ScriptModules,
+    awaitPointingScope, bridgeTemporal, crossingCalls, describeAnswer, HeldMessages, isGridRazorSlotName, keyOf, ScriptFunctionError, scriptFunctionName, ScriptModules,
     slotHostOptionsOf, takeMount, WireMetrics, type DotNetCalls, type WireHeld, type GridRazorSlotName, type LoadedScriptFunction, type WireCellMetrics, type WirePresentationDefaults, type WireScript,
 } from '@ex-grid/blazor-shared';
 import { ConsumerClaims } from './consumer-claims';
@@ -1051,7 +1051,6 @@ function gridOptions(
     for (const name of razorSlots === undefined ? [] : razorSlots) {
         if (!isGridRazorSlotName(name)) throw new TypeError(`Internal: .NET named '${String(name)}' as a slot its Chrome fills.`);
     }
-    const temporal: unknown = Reflect.get(globalThis, 'Temporal');
     const passed = Object.fromEntries(passedOptions.filter(name => wire[name] !== undefined).map(name => [name, wire[name]]));
     return {
         ...(passed as Partial<Pick<GridOptions<BlazorRow>, PassedOption>>),
@@ -1060,10 +1059,9 @@ function gridOptions(
         locale: wire.locale,
         ...(cellMetrics === undefined ? {} : { cellMetrics }),
         ...(presentationDefaults === undefined ? {} : { presentationDefaults }),
-        // A C# Consumer cannot hand the grid a JavaScript namespace, so Blazor's ExGrid hands it the browser's. Every
-        // browser the family serves ships one (ADR-0017); where one does not, the core refuses a filterable Date column
-        // by name, as it refuses one given none.
-        ...(temporal === undefined ? {} : { temporal: temporal as TemporalLike }), // oxlint-disable-line typescript/no-unsafe-type-assertion -- the core checks it is a Temporal namespace as it takes it
+        // A C# Consumer cannot hand the grid a JavaScript namespace, and not every browser has Temporal, so Blazor's
+        // ExGrid hands it the bridge's own (ADR-0350 section 16).
+        temporal: bridgeTemporal,
         ...(wire.cellStates === true ? { cellState: paint.cellState } : {}),
         ...(wire.rowKinds === true ? { rowKind: paint.rowKind } : {}),
         ...(wire.rowToggleColumn === undefined ? {} : { rowToggleColumn: wire.rowToggleColumn, rowOpen: paint.rowOpen, onRowToggled: heard.onRowToggled }),

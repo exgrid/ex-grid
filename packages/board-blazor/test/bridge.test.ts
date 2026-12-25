@@ -3,7 +3,8 @@
 // draws and decides is the Script Core's, tested there; here, that a Snapshot crosses once as its Arrow stream and is
 // named by its number after, that a number no longer named is let go and .NET told so after what was raised from it,
 // that updates apply in the order .NET sent them, and that an output and a Diff cross only when .NET listens.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bridgeTemporal } from '@ex-grid/blazor-shared';
 import {
     BoardDiff, BoardOutput, LinkCondition, type BoardHandle, type BoardOptions,
 } from '@ex-grid/board';
@@ -111,6 +112,8 @@ function rowsOf(snapshot: Snapshot | undefined): unknown[] {
     }));
 }
 
+afterEach(() => { vi.unstubAllGlobals(); });
+
 describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', () => {
     it('reads each Snapshot from its Arrow stream and binds the input that names its number', async () => {
         const drawn = new Drawn();
@@ -170,6 +173,13 @@ describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', 
         await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, data: { trades: 2 }, sent: [2] }), [stream(second)]);
 
         expect(drawn.last.data['trades']?.version).toBe(2n);
+    });
+
+    it('ADR-0350 section 16: hands the Board the bridge\'s own dates for a grid\'s filter, so a browser without Temporal draws one', async () => {
+        vi.stubGlobal('Temporal', undefined);
+        const drawn = new Drawn();
+        await attach(document.createElement('div'), new FakeDotNet(), attachJson(), [stream(first)], drawn.draw);
+        expect(drawn.last.temporal).toBe(bridgeTemporal);
     });
 
     it('hands .NET an output with the number of the Snapshot it was taken from, and a Diff with the Diffs it was sent', async () => {
