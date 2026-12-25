@@ -46,3 +46,8 @@ is spine rule 1's quiet error: the picture is plausible and says the wrong thing
   drawing (ADR-0282), and a saved surface without its key is unreadable.
 - **A Wrapper or component parameter for the centre.** The same data would read differently on two
   pages. The centre is a fact about the values.
+
+## Beside the Contour Map, 2026-12-25
+
+Seen flat ([ADR-0948](0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)) a surface has the same nine colours, and the same centre with colours alike on both sides, but its bands end at round values and the bar beside it shows each as high as the values it holds.
+The nine equal bands decided here stay the 3D form's, whose faces are coloured by their own mean.

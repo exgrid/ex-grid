@@ -1204,7 +1204,7 @@
       },
       "refused": {
         "path": "surface.colour",
-        "message": "surface.colour is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, method, interpolated, key, triangles, xFormat, yFormat, zFormat."
+        "message": "surface.colour is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, flat, contours, method, interpolated, key, triangles, xFormat, yFormat, zFormat."
       }
     },
     {
@@ -1268,6 +1268,245 @@
       "refused": {
         "path": "surface.centre",
         "message": "surface.centre is a finite number."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface spec asks for the contour map, and the answer says its lines and how they are read",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "flat": true
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "expect": [
+        {
+          "at": "surface.flat",
+          "is": true
+        },
+        {
+          "at": "surface.contours",
+          "is": null
+        },
+        {
+          "at": "answer.text",
+          "startsWith": "EURUSD volatility, a contour map of Volatility over Tenor from 1W to 1Y"
+        },
+        {
+          "at": "answer.text",
+          "has": "Its lines are at 8, 8.2, 8.4, 8.6 and 8.8."
+        },
+        {
+          "at": "answer.text",
+          "has": "Between the points the lines and the colours are linear in each cell."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: a surface spec names the values its contour lines are drawn at",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "flat": true,
+          "contours": [
+            8,
+            8.5
+          ]
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "expect": [
+        {
+          "at": "surface.contours",
+          "is": [
+            8,
+            8.5
+          ]
+        },
+        {
+          "at": "answer.text",
+          "has": "Its lines are at 8 and 8.5."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: contours without the contour map wait for the viewer who turns to it, and the answer is a surface's",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": [
+            8
+          ]
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "expect": [
+        {
+          "at": "surface.flat",
+          "is": false
+        },
+        {
+          "at": "surface.contours",
+          "is": [
+            8
+          ]
+        },
+        {
+          "at": "answer.text",
+          "startsWith": "EURUSD volatility, a 3D surface of"
+        },
+        {
+          "at": "answer.text",
+          "lacks": "Its line"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: whether a surface is a contour map is true or false",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "flat": "yes"
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.flat",
+        "message": "surface.flat is true or false."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface's contours are a list, not one number",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": 8
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.contours",
+        "message": "surface.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface's contours are one at least",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": []
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.contours",
+        "message": "surface.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface's contours are numbers",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": [
+            8,
+            "9"
+          ]
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.contours",
+        "message": "surface.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it."
+      }
+    },
+    {
+      "name": "ADR-0948: a surface's contours are rising",
+      "spec": {
+        "version": 1,
+        "title": "EURUSD volatility",
+        "surface": {
+          "data": "vols",
+          "x": "tenor",
+          "y": "delta",
+          "z": "vol",
+          "xTitle": "Tenor",
+          "zTitle": "Volatility",
+          "contours": [
+            9,
+            8
+          ]
+        },
+        "notes": [
+          "Mid quotes."
+        ]
+      },
+      "refused": {
+        "path": "surface.contours",
+        "message": "surface.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it."
       }
     },
     {

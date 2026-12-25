@@ -1,0 +1,2255 @@
+{
+  "about": "What a surface is drawn by when it is read flat, as a contour map: the values its lines are drawn at, the bands between them and their colours, the colour bar's levels, and what it says of itself (ADR-0948). Where the lines lie is the browser's alone (packages/chart/test/contours.test.ts).",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0948: contour lines stand at round values between the lowest and the highest, nine bands at most",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            9.2,
+            9.9
+          ],
+          [
+            11.4,
+            10.3
+          ]
+        ],
+        "zTitle": "Value"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 9.5,
+              "label": "9.5"
+            },
+            {
+              "value": 10,
+              "label": "10"
+            },
+            {
+              "value": 10.5,
+              "label": "10.5"
+            },
+            {
+              "value": 11,
+              "label": "11"
+            }
+          ]
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": 9,
+              "to": 9.5,
+              "band": 0
+            },
+            {
+              "from": 9.5,
+              "to": 10,
+              "band": 2
+            },
+            {
+              "from": 10,
+              "to": 10.5,
+              "band": 4
+            },
+            {
+              "from": 10.5,
+              "to": 11,
+              "band": 6
+            },
+            {
+              "from": 11,
+              "to": 11.5,
+              "band": 8
+            }
+          ]
+        },
+        {
+          "at": "ticks",
+          "is": [
+            {
+              "value": 9,
+              "label": "9"
+            },
+            {
+              "value": 9.5,
+              "label": "9.5"
+            },
+            {
+              "value": 10,
+              "label": "10"
+            },
+            {
+              "value": 10.5,
+              "label": "10.5"
+            },
+            {
+              "value": 11,
+              "label": "11"
+            },
+            {
+              "value": 11.5,
+              "label": "11.5"
+            }
+          ]
+        },
+        {
+          "at": "centre",
+          "is": null
+        },
+        {
+          "at": "shared",
+          "is": false
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Between the points the lines and the colours are linear in each cell."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: nine bands take the nine colours, from the lowest to the highest",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            0,
+            90
+          ],
+          [
+            45,
+            20
+          ]
+        ],
+        "zTitle": "Value"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 10,
+              "label": "10"
+            },
+            {
+              "value": 20,
+              "label": "20"
+            },
+            {
+              "value": 30,
+              "label": "30"
+            },
+            {
+              "value": 40,
+              "label": "40"
+            },
+            {
+              "value": 50,
+              "label": "50"
+            },
+            {
+              "value": 60,
+              "label": "60"
+            },
+            {
+              "value": 70,
+              "label": "70"
+            },
+            {
+              "value": 80,
+              "label": "80"
+            }
+          ]
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": 0,
+              "to": 10,
+              "band": 0
+            },
+            {
+              "from": 10,
+              "to": 20,
+              "band": 1
+            },
+            {
+              "from": 20,
+              "to": 30,
+              "band": 2
+            },
+            {
+              "from": 30,
+              "to": 40,
+              "band": 3
+            },
+            {
+              "from": 40,
+              "to": 50,
+              "band": 4
+            },
+            {
+              "from": 50,
+              "to": 60,
+              "band": 5
+            },
+            {
+              "from": 60,
+              "to": 70,
+              "band": 6
+            },
+            {
+              "from": 70,
+              "to": 80,
+              "band": 7
+            },
+            {
+              "from": 80,
+              "to": 90,
+              "band": 8
+            }
+          ]
+        },
+        {
+          "at": "ticks",
+          "is": [
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 10,
+              "label": "10"
+            },
+            {
+              "value": 20,
+              "label": "20"
+            },
+            {
+              "value": 30,
+              "label": "30"
+            },
+            {
+              "value": 40,
+              "label": "40"
+            },
+            {
+              "value": 50,
+              "label": "50"
+            },
+            {
+              "value": 60,
+              "label": "60"
+            },
+            {
+              "value": 70,
+              "label": "70"
+            },
+            {
+              "value": 80,
+              "label": "80"
+            },
+            {
+              "value": 90,
+              "label": "90"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: a value on a round level ends its band there, and no line is drawn along the edge of the values",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            2,
+            4
+          ],
+          [
+            6,
+            8
+          ]
+        ],
+        "zTitle": "Value"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 3,
+              "label": "3"
+            },
+            {
+              "value": 4,
+              "label": "4"
+            },
+            {
+              "value": 5,
+              "label": "5"
+            },
+            {
+              "value": 6,
+              "label": "6"
+            },
+            {
+              "value": 7,
+              "label": "7"
+            }
+          ]
+        },
+        {
+          "at": "bands",
+          "count": true,
+          "is": 6
+        },
+        {
+          "at": "bands.0.from",
+          "is": 2
+        },
+        {
+          "at": "bands.5.to",
+          "is": 8
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: levels below one are the decimals nearest to them, with nothing a sum adds",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            0.1,
+            0.3
+          ],
+          [
+            0.5,
+            0.7
+          ]
+        ],
+        "zTitle": "Value"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 0.2,
+              "label": "0.2"
+            },
+            {
+              "value": 0.3,
+              "label": "0.3"
+            },
+            {
+              "value": 0.4,
+              "label": "0.4"
+            },
+            {
+              "value": 0.5,
+              "label": "0.5"
+            },
+            {
+              "value": 0.6,
+              "label": "0.6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: values near nothing have levels of their own",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1e-13,
+            3e-13
+          ],
+          [
+            5e-13,
+            7e-13
+          ]
+        ],
+        "zTitle": "Value"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "count": true,
+          "is": 5
+        },
+        {
+          "at": "lines.0",
+          "is": {
+            "value": 2e-13,
+            "label": "2E-13"
+          }
+        },
+        {
+          "at": "lines.4.value",
+          "is": 6e-13
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0310: about a centre the levels reach as far to either side, and the centre is one of them",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            -1.2,
+            0.4
+          ],
+          [
+            2.9,
+            1
+          ]
+        ],
+        "zTitle": "Value",
+        "centre": 0
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": -1,
+              "label": "-1"
+            },
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            }
+          ]
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": -3,
+              "to": -2,
+              "band": 0
+            },
+            {
+              "from": -2,
+              "to": -1,
+              "band": 1
+            },
+            {
+              "from": -1,
+              "to": 0,
+              "band": 3
+            },
+            {
+              "from": 0,
+              "to": 1,
+              "band": 5
+            },
+            {
+              "from": 1,
+              "to": 2,
+              "band": 7
+            },
+            {
+              "from": 2,
+              "to": 3,
+              "band": 8
+            }
+          ]
+        },
+        {
+          "at": "ticks",
+          "is": [
+            {
+              "value": -3,
+              "label": "-3"
+            },
+            {
+              "value": -2,
+              "label": "-2"
+            },
+            {
+              "value": -1,
+              "label": "-1"
+            },
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            },
+            {
+              "value": 3,
+              "label": "3"
+            }
+          ]
+        },
+        {
+          "at": "centre",
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0310: a centre that is no round number is a level all the same",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1.02,
+            1.4
+          ],
+          [
+            1.31,
+            1.12
+          ]
+        ],
+        "zTitle": "Value",
+        "centre": 1.234
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "centre",
+          "is": 1.234
+        },
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 1.034,
+              "label": "1.034"
+            },
+            {
+              "value": 1.134,
+              "label": "1.134"
+            },
+            {
+              "value": 1.234,
+              "label": "1.234"
+            },
+            {
+              "value": 1.334,
+              "label": "1.334"
+            }
+          ]
+        },
+        {
+          "at": "ticks",
+          "is": [
+            {
+              "value": 0.934,
+              "label": "0.934"
+            },
+            {
+              "value": 1.034,
+              "label": "1.034"
+            },
+            {
+              "value": 1.134,
+              "label": "1.134"
+            },
+            {
+              "value": 1.234,
+              "label": "1.234"
+            },
+            {
+              "value": 1.334,
+              "label": "1.334"
+            },
+            {
+              "value": 1.434,
+              "label": "1.434"
+            },
+            {
+              "value": 1.534,
+              "label": "1.534"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0310: values all on one side of their centre leave the other side's colours to the colour bar",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "zTitle": "Value",
+        "centre": 0
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 2,
+              "label": "2"
+            },
+            {
+              "value": 3,
+              "label": "3"
+            }
+          ]
+        },
+        {
+          "at": "centre",
+          "is": null
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": -4,
+              "to": -3,
+              "band": 0
+            },
+            {
+              "from": -3,
+              "to": -2,
+              "band": 1
+            },
+            {
+              "from": -2,
+              "to": -1,
+              "band": 2
+            },
+            {
+              "from": -1,
+              "to": 0,
+              "band": 3
+            },
+            {
+              "from": 0,
+              "to": 1,
+              "band": 5
+            },
+            {
+              "from": 1,
+              "to": 2,
+              "band": 6
+            },
+            {
+              "from": 2,
+              "to": 3,
+              "band": 7
+            },
+            {
+              "from": 3,
+              "to": 4,
+              "band": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: values all alike have no line and one band about them",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            5,
+            5
+          ],
+          [
+            5,
+            5
+          ]
+        ],
+        "zTitle": "Value"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": []
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": 4.5,
+              "to": 5.5,
+              "band": 4
+            }
+          ]
+        },
+        {
+          "at": "ticks",
+          "is": [
+            {
+              "value": 5,
+              "label": "5"
+            }
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Between the points the lines and the colours are linear in each cell."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: values all naught have a band about naught",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "zTitle": "Value"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": []
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": -1,
+              "to": 1,
+              "band": 4
+            }
+          ]
+        },
+        {
+          "at": "ticks",
+          "is": [
+            {
+              "value": 0,
+              "label": "0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0310: values all at their centre have a band on either side of it",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "zTitle": "Value",
+        "centre": 0
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": []
+        },
+        {
+          "at": "centre",
+          "is": null
+        },
+        {
+          "at": "ticks",
+          "is": [
+            {
+              "value": -1,
+              "label": "-1"
+            },
+            {
+              "value": -0.75,
+              "label": "-0.75"
+            },
+            {
+              "value": -0.5,
+              "label": "-0.5"
+            },
+            {
+              "value": -0.25,
+              "label": "-0.25"
+            },
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 0.25,
+              "label": "0.25"
+            },
+            {
+              "value": 0.5,
+              "label": "0.5"
+            },
+            {
+              "value": 0.75,
+              "label": "0.75"
+            },
+            {
+              "value": 1,
+              "label": "1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0312: on a logarithmic scale over more than a decade the levels are 1, 2 and 5 of each",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            3,
+            40
+          ],
+          [
+            150,
+            700
+          ]
+        ],
+        "zTitle": "Value",
+        "zScale": "logarithmic"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "count": true,
+          "is": 7
+        },
+        {
+          "at": "lines.0",
+          "is": {
+            "value": 0.6989700043360189,
+            "label": "5"
+          }
+        },
+        {
+          "at": "lines.6.label",
+          "is": "500"
+        },
+        {
+          "at": "bands",
+          "count": true,
+          "is": 8
+        },
+        {
+          "at": "bands.0.from",
+          "is": 0.3010299956639812
+        },
+        {
+          "at": "bands.7.to",
+          "is": 3
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0312: over many decades the levels are decades",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            0.02,
+            40
+          ],
+          [
+            150000,
+            7000000
+          ]
+        ],
+        "zTitle": "Value",
+        "zScale": "logarithmic"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": -1,
+              "label": "0.1"
+            },
+            {
+              "value": 0,
+              "label": "1"
+            },
+            {
+              "value": 1,
+              "label": "10"
+            },
+            {
+              "value": 2,
+              "label": "100"
+            },
+            {
+              "value": 3,
+              "label": "1000"
+            },
+            {
+              "value": 4,
+              "label": "10000"
+            },
+            {
+              "value": 5,
+              "label": "100000"
+            },
+            {
+              "value": 6,
+              "label": "1000000"
+            }
+          ]
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": -2,
+              "to": -1,
+              "band": 0
+            },
+            {
+              "from": -1,
+              "to": 0,
+              "band": 1
+            },
+            {
+              "from": 0,
+              "to": 1,
+              "band": 2
+            },
+            {
+              "from": 1,
+              "to": 2,
+              "band": 3
+            },
+            {
+              "from": 2,
+              "to": 3,
+              "band": 4
+            },
+            {
+              "from": 3,
+              "to": 4,
+              "band": 5
+            },
+            {
+              "from": 4,
+              "to": 5,
+              "band": 6
+            },
+            {
+              "from": 5,
+              "to": 6,
+              "band": 7
+            },
+            {
+              "from": 6,
+              "to": 7,
+              "band": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0312: over more decades than nine the levels are every other decade, or every third",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            40
+          ],
+          [
+            150000,
+            2000000000000.0
+          ]
+        ],
+        "zTitle": "Value",
+        "zScale": "logarithmic"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "bands",
+          "count": true,
+          "is": 7
+        },
+        {
+          "at": "lines.0.value",
+          "is": 2
+        },
+        {
+          "at": "lines.1.value",
+          "is": 4
+        },
+        {
+          "at": "bands.6.to",
+          "is": 14
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0312: within a decade of a logarithmic scale the levels are round values",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "zTitle": "Value",
+        "zScale": "logarithmic"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines.0.label",
+          "is": "2.5"
+        },
+        {
+          "at": "lines",
+          "count": true,
+          "is": 5
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0310, ADR-0312: about a centre on a logarithmic scale the levels are one ratio apart",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            5,
+            90
+          ],
+          [
+            220,
+            1500
+          ]
+        ],
+        "zTitle": "Value",
+        "zScale": "logarithmic",
+        "centre": 100
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "centre",
+          "is": 2
+        },
+        {
+          "at": "lines",
+          "count": true,
+          "is": 3
+        },
+        {
+          "at": "lines.0.label",
+          "is": "20"
+        },
+        {
+          "at": "lines.2.label",
+          "is": "500"
+        },
+        {
+          "at": "ticks.4.label",
+          "is": "2500"
+        },
+        {
+          "at": "bands.0.band",
+          "is": 0
+        },
+        {
+          "at": "bands.3.band",
+          "is": 8
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: the levels are the Consumer's where it gives them, and their colours run through all there are",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            6,
+            9
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": [
+          2.5,
+          5
+        ]
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 2.5,
+              "label": "2.5"
+            },
+            {
+              "value": 5,
+              "label": "5"
+            }
+          ]
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": 1,
+              "to": 2.5,
+              "band": 0
+            },
+            {
+              "from": 2.5,
+              "to": 5,
+              "band": 4
+            },
+            {
+              "from": 5,
+              "to": 9,
+              "band": 8
+            }
+          ]
+        },
+        {
+          "at": "ticks",
+          "is": [
+            {
+              "value": 2.5,
+              "label": "2.5"
+            },
+            {
+              "value": 5,
+              "label": "5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: a level beyond the values bounds the colour bar and draws no line",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            6,
+            9
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": [
+          0,
+          5,
+          12,
+          20
+        ]
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 5,
+              "label": "5"
+            }
+          ]
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": 0,
+              "to": 5,
+              "band": 0
+            },
+            {
+              "from": 5,
+              "to": 12,
+              "band": 8
+            }
+          ]
+        },
+        {
+          "at": "ticks",
+          "is": [
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 5,
+              "label": "5"
+            },
+            {
+              "value": 12,
+              "label": "12"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: levels that lie outside every value draw no line, and the surface says so",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            6,
+            9
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": [
+          0,
+          20
+        ]
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": []
+        },
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": 0,
+              "to": 20,
+              "band": 4
+            }
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Between the points the lines and the colours are linear in each cell.",
+            "No line is drawn: the values lie between two of the contours asked for."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: more bands than colours share them, and the surface says so",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            0,
+            3
+          ],
+          [
+            6,
+            10
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "bands",
+          "count": true,
+          "is": 10
+        },
+        {
+          "at": "shared",
+          "is": true
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Between the points the lines and the colours are linear in each cell.",
+            "Some bands beside one another have one colour; the line between them parts them."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0310: a band given levels lies across the centre in the colour between the two sides",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            -6,
+            -2
+          ],
+          [
+            2,
+            8
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": [
+          -4,
+          -1,
+          1,
+          4
+        ],
+        "centre": 0
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "bands",
+          "is": [
+            {
+              "from": -6,
+              "to": -4,
+              "band": 1
+            },
+            {
+              "from": -4,
+              "to": -1,
+              "band": 2
+            },
+            {
+              "from": -1,
+              "to": 1,
+              "band": 4
+            },
+            {
+              "from": 1,
+              "to": 4,
+              "band": 6
+            },
+            {
+              "from": 4,
+              "to": 8,
+              "band": 8
+            }
+          ]
+        },
+        {
+          "at": "centre",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0312: a level a logarithmic scale cannot show is left out",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            2,
+            30
+          ],
+          [
+            60,
+            900
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": [
+          0,
+          10,
+          100
+        ],
+        "zScale": "logarithmic"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 1,
+              "label": "10"
+            },
+            {
+              "value": 2,
+              "label": "100"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0420: a level is written as the surface writes its values",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            0.052,
+            0.081
+          ],
+          [
+            0.066,
+            0.093
+          ]
+        ],
+        "zTitle": "Value",
+        "zFormatCode": "0.0%"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines.0.label",
+          "is": "5.5%"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0274: a hole holds no value, so no level stands for it",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            null,
+            9
+          ]
+        ],
+        "zTitle": "Value"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "bands.0.from",
+          "is": 1
+        },
+        {
+          "at": "lines.0.value",
+          "is": 2
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0311: a mesh reads between its nodes on its triangles, and says so",
+      "surface": {
+        "nodes": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            2
+          ]
+        ],
+        "triangles": [
+          [
+            0,
+            1,
+            2
+          ]
+        ],
+        "xTitle": "x",
+        "yTitle": "y",
+        "zTitle": "u"
+      },
+      "contours": {},
+      "expect": [
+        {
+          "at": "lines",
+          "is": [
+            {
+              "value": 0.25,
+              "label": "0.25"
+            },
+            {
+              "value": 0.5,
+              "label": "0.5"
+            },
+            {
+              "value": 0.75,
+              "label": "0.75"
+            },
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 1.25,
+              "label": "1.25"
+            },
+            {
+              "value": 1.5,
+              "label": "1.5"
+            },
+            {
+              "value": 1.75,
+              "label": "1.75"
+            }
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Between the nodes the lines and the colours are linear on the Consumer's triangles (P1)."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: levels are finite, rising and one at least: none is refused",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            6,
+            9
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": []
+      },
+      "throws": "chartRefused",
+      "saying": "The values contour lines are drawn at are finite numbers, one at least, each above the one before it."
+    },
+    {
+      "name": "ADR-0948: levels are finite, rising and one at least: one that falls is refused",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            6,
+            9
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": [
+          1,
+          3,
+          2
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The values contour lines are drawn at are finite numbers, one at least, each above the one before it."
+    },
+    {
+      "name": "ADR-0948: levels are finite, rising and one at least: two alike is refused",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            6,
+            9
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": [
+          1,
+          1
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The values contour lines are drawn at are finite numbers, one at least, each above the one before it."
+    },
+    {
+      "name": "ADR-0948, ADR-0275: a surface first seen flat says it is a contour map and the values of its lines",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            9.2,
+            9.9
+          ],
+          [
+            11.4,
+            10.3
+          ]
+        ],
+        "zTitle": "Value",
+        "flat": true
+      },
+      "surfaceSummary": {
+        "title": "Desk"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Desk, a contour map of Value over Spot from 1 to 2 and Tenor from 1M to 2M; 2 by 2 points, from 9.2 to 11.4. Its lines are at 9.5, 10, 10.5 and 11."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0275: with no title it is a contour map of its values",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            6,
+            9
+          ]
+        ],
+        "zTitle": "Value",
+        "flat": true,
+        "contours": [
+          5
+        ]
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Contour map of Value over Spot from 1 to 2 and Tenor from 1M to 2M; 2 by 2 points, from 1 to 9. Its line is at 5."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0275: where no line parts its values it says so, and how a logarithmic scale is read",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            6,
+            9
+          ]
+        ],
+        "zTitle": "Value",
+        "flat": true,
+        "contours": [
+          20
+        ],
+        "zScale": "logarithmic"
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Contour map of Value over Spot from 1 to 2 and Tenor from 1M to 2M; 2 by 2 points, from 1 to 9. No line parts its values. The values are read on a logarithmic scale."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948, ADR-0275: many lines are counted, and the first and the last named",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            0,
+            3
+          ],
+          [
+            6,
+            100
+          ]
+        ],
+        "zTitle": "Value",
+        "flat": true,
+        "contours": [
+          5,
+          10,
+          15,
+          20,
+          25,
+          30,
+          35,
+          40,
+          45,
+          50,
+          55,
+          60,
+          65,
+          70,
+          75,
+          80,
+          85,
+          90,
+          95
+        ]
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "Contour map of Value over Spot from 1 to 2 and Tenor from 1M to 2M; 2 by 2 points, from 0 to 100. Its 19 lines run from 5 to 95."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0948: levels alone leave a surface a 3D one, and its summary as it was",
+      "surface": {
+        "x": {
+          "title": "Spot",
+          "values": [
+            1,
+            2
+          ],
+          "scale": "proportional"
+        },
+        "y": {
+          "title": "Tenor",
+          "values": [
+            "1M",
+            "2M"
+          ]
+        },
+        "z": [
+          [
+            1,
+            3
+          ],
+          [
+            6,
+            9
+          ]
+        ],
+        "zTitle": "Value",
+        "contours": [
+          5
+        ]
+      },
+      "surfaceSummary": {},
+      "expect": [
+        {
+          "at": "$",
+          "is": "3D surface of Value over Spot from 1 to 2 and Tenor from 1M to 2M; 2 by 2 points, from 1 to 9."
+        }
+      ]
+    }
+  ]
+}

@@ -176,6 +176,20 @@ public static class LatticeTables
         }
         """;
 
+    /// <summary>The same surface read flat: lines at the values asked for, over bands of colour (ADR-0948).</summary>
+    public const string ContourSpec = """
+        {
+          "version": 1,
+          "title": "EURUSD volatility",
+          "surface": {
+            "data": "fx-vols", "x": "delta", "y": "tenor", "z": "vol",
+            "xTitle": "Delta", "yTitle": "Tenor", "zTitle": "Volatility (%)",
+            "flat": true, "contours": [10, 11, 12]
+          },
+          "notes": ["Mid quotes; 25C at 5Y has none."]
+        }
+        """;
+
     /// <summary>The spec of a limit's use: a share, written in percent by its format, over months written by the axis'.</summary>
     public const string LimitSpec = """
         {

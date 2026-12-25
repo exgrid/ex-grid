@@ -792,6 +792,12 @@ ExChart.Engine.SpanEnds.From.init -> void
 ExChart.Engine.SpanEnds.SpanEnds(string! From, string! To) -> void
 ExChart.Engine.SpanEnds.To.get -> string!
 ExChart.Engine.SpanEnds.To.init -> void
+ExChart.Engine.SurfaceDefinition.Contours.get -> System.Collections.Generic.IReadOnlyList<double>?
+ExChart.Engine.SurfaceDefinition.Contours.init -> void
+ExChart.Engine.SurfaceDefinition.Flat.get -> bool
+ExChart.Engine.SurfaceDefinition.Flat.init -> void
+ExChart.Engine.SurfaceView.Flat.get -> bool?
+ExChart.Engine.SurfaceView.Flat.init -> void
 ExChart.Engine.TargetValue
 ExChart.Engine.TargetValue.<Clone>$() -> ExChart.Engine.TargetValue!
 ExChart.Engine.TargetValue.Deconstruct(out double X, out ExChart.Engine.ChartValue? Value) -> void

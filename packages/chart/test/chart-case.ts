@@ -35,6 +35,7 @@ import { drawSeries, marker, seriesDrawing, type DrawnPoint, type SeriesDrawing 
 import { thin, thinnedThrough } from '../src/thinning';
 import { decades, fitLabels, horizontalTicks, logSteps, nice, steps, tenor, type AxisStyle } from '../src/ticks';
 import { SurfaceDefinition, type SurfaceAxisOptions, type SurfaceScaleOptions, type SurfaceSlice, type SurfaceValue } from '../src/surface';
+import { contourLevels, contourNotes } from '../src/contours';
 import { surfaceMesh, surfaceSlicePath, surfaceSummary } from '../src/surface-mesh';
 import { invariantText } from '../src/values';
 import { decimalFromText, ticksOfTemporal } from '@ex-grid/data';
@@ -66,7 +67,7 @@ export interface ChartFile {
 
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
-    'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
+    'format', 'appearance', 'mesh', 'contours', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
     'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution', 'periodStart', 'indicator', 'priceForm', 'marketDepth',
 ] as const;
 
@@ -538,6 +539,12 @@ export class ChartCase {
             case 'mesh':
                 allow(args, 'mesh', []);
                 return surfaceMesh(this.#surface(op['surface']));
+            case 'contours': {
+                // What it is read by when it is flat, and what it says of it (ADR-0948).
+                allow(args, 'contours', []);
+                const surface = this.#surface(op['surface']);
+                return { ...contourLevels(surface), notes: contourNotes(surface) };
+            }
             case 'slice':
                 return this.#surface(op['surface']).sliceChart(slice(args));
             case 'slicePath':
@@ -592,7 +599,7 @@ export class ChartCase {
     #surface(given: Json | undefined): SurfaceDefinition {
         const e = allow(this.#named(given), 'a surface', [
             'x', 'y', 'z', 'zTitle', 'zFormat', 'zFormatCode', 'method', 'interpolated', 'notes', 'points', 'xTitle', 'yTitle', 'nodes', 'triangles',
-            'xScale', 'yScale', 'xFormatCode', 'yFormatCode', 'sampled', 'zScale', 'centre', 'interpolant', 'samples',
+            'xScale', 'yScale', 'xFormatCode', 'yFormatCode', 'sampled', 'zScale', 'centre', 'flat', 'contours', 'interpolant', 'samples',
         ]);
         const forms = [...surfaceFormKeys.keys()].filter(k => e[k] !== undefined);
         const [form] = forms;
@@ -611,6 +618,8 @@ export class ChartCase {
             ...optionalPart('zFormatCode', optional(e, 'zFormatCode', v => string(v, 'zFormatCode'))),
             ...optionalPart('zScale', optional(e, 'zScale', v => oneOf(v, scales, 'AxisScale'))),
             ...optionalPart('centre', optional(e, 'centre', number)),
+            ...optionalPart('flat', optional(e, 'flat', v => boolean(v, 'flat'))),
+            ...optionalPart('contours', optional(e, 'contours', v => list(v, 'contours').map(number))),
         };
         const notes = optionalPart('notes', optional(e, 'notes', v => list(v, 'notes').map(n => string(n, 'a note'))));
         // A grid's axes carry their titles and codes; the other forms name them.
@@ -1535,7 +1544,7 @@ function view(given: Json | undefined): ChartView {
 }
 
 // What every form of surface may say, and what each form reads besides.
-const surfaceCommonKeys = ['zTitle', 'zFormat', 'zFormatCode', 'zScale', 'centre'];
+const surfaceCommonKeys = ['zTitle', 'zFormat', 'zFormatCode', 'zScale', 'centre', 'flat', 'contours'];
 const surfaceFormKeys: ReadonlyMap<string, readonly string[]> = new Map([
     ['z', ['x', 'y', 'z', 'method', 'interpolated', 'notes']],
     ['points', ['points', 'xTitle', 'yTitle', 'xFormatCode', 'yFormatCode']],

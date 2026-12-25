@@ -182,8 +182,8 @@ and `ExChart.Engine` holds the definitions on a server.
   a point goes to its row
 - **Too many points for the pixels** is said, not hidden: a series is thinned to each pixel's
   minimum and maximum, and candles merge into the market's own weeks or months
-- **A 3D surface** of a vol table, turned with the mouse or the keys, and sliced into a smile or a
-  term structure with a click
+- **A 3D surface** of a vol table, turned with the mouse or the keys, sliced into a smile or a
+  term structure with a click, and read from above as a contour map
 - **Read aloud, and saved** — a summary for a screen reader, "View as table", and the CSV, SVG and
   PNG on one click
 

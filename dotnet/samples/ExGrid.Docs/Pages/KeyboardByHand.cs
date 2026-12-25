@@ -235,6 +235,6 @@ internal static class KeyboardByHand
             "exchart/tooltip#the-context-menu", ["ADR-0281"]),
         new("The legend and the menu", "In the menu: [↑] / [↓], [Home] / [End]", "Move among the items that can run; [Escape] closes the menu.",
             "exchart/tooltip#the-context-menu", ["ADR-0582"]),
-        new("A 3D surface", "Arrow keys", "Turn the surface as a drag would.", "exchart/surface#a-surface", ["ADR-0274"]),
+        new("A 3D surface", "Arrow keys", "Turn the surface as a drag would; seen flat, as a contour map, it takes no key.", "exchart/surface#a-surface", ["ADR-0274"]),
     ];
 }

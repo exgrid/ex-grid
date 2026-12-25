@@ -24,6 +24,25 @@ public static class SurfaceShapes
     };
 
     /// <summary>
+    /// The P&amp;L, in thousands, of a book short of options near the money and long of ones far from it, revalued at every percent of
+    /// spot and half point of volatility: it loses most a few percent away, and less beyond.
+    /// </summary>
+    public static SurfaceDefinition Scenarios()
+    {
+        var spots = Enumerable.Range(-10, 21).Select(s => (double)s).ToArray();
+        var vols = Enumerable.Range(-8, 17).Select(v => v / 2.0).ToArray();
+        return new SurfaceDefinition(
+            SurfaceAxis.Of("Spot shift (%)", spots) with { Scale = AxisScale.Proportional },
+            SurfaceAxis.Of("Vol shift (pts)", vols) with { Scale = AxisScale.Proportional },
+            vols.Select(v => (IReadOnlyList<ChartValue?>)spots.Select(s => (ChartValue?)ChartValue.Of(Math.Round(10 * s - 6 * s * s + 0.055 * s * s * s * s - (30 - 0.5 * s * s) * v, 1))).ToArray()).ToArray(),
+            "P&L (k)")
+        {
+            Centre = 0,
+            ZFormatCode = "#,##0",
+        };
+    }
+
+    /// <summary>
     /// A field on the page's own triangles: a lattice on the unit square with its inner nodes moved off
     /// it, each cell cut along an alternating diagonal, and one cell left out of the domain.
     /// </summary>

@@ -278,6 +278,18 @@ internal static class ChartWire
                 w.WriteNumber("centre", centre);
             else
                 w.WriteNull("centre");
+            w.WriteBoolean("flat", definition.Flat);
+            if (definition.Contours is { } contours)
+            {
+                w.WriteStartArray("contours");
+                foreach (var level in contours)
+                    WriteNumber(w, level);
+                w.WriteEndArray();
+            }
+            else
+            {
+                w.WriteNull("contours");
+            }
             // A mesh's slice reads between its nodes, values the surface does not hold, through the same writer.
             if (definition.ZFormat is not null && definition.IsMesh)
             {

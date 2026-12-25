@@ -3,9 +3,10 @@
 // bar. The core decides all of it — where each value lies on each scale (ADR-0312) and how each face is
 // coloured (ADR-0310) — and the entry only projects, orders and draws it. The port of the C# engine's
 // `SurfaceMesh`, held to it by the shared cases under tests/cases/chart/ (ADR-0370).
+import { contourLevels } from './contours';
 import { elementAt } from './must';
 import { firstBy, greatest, least, roundToDigits } from './numbers';
-import type { SurfaceAxis, SurfaceDefinition, SurfaceSlice, SurfaceValue } from './surface';
+import { surfaceBandCount, type SurfaceAxis, type SurfaceDefinition, type SurfaceSlice, type SurfaceValue } from './surface';
 import { decades, logSteps, nice, steps } from './ticks';
 import { toNumber } from './values';
 
@@ -92,12 +93,6 @@ export interface SurfaceMesh {
     /** How many points are holes. */
     readonly holes: number;
 }
-
-/**
- * How many colour bands a face is coloured from, low to high; each is a Visual Token, `--ex-chart-heat-0`
- * on, or `--ex-chart-diverge-0` on when the colours diverge (ADR-0310).
- */
-export const surfaceBandCount = 9;
 
 const half = Math.trunc(surfaceBandCount / 2);
 
@@ -247,16 +242,17 @@ const labelRoom = 1 / 12;
 
 /**
  * The surface said in words, for a screen reader (ADR-0275's shape): what it is of, its grid or its mesh,
- * the range of its values, its holes, and how it is coloured and scaled; then the Consumer's description.
+ * the range of its values, its holes, and how it is coloured and scaled; then the Consumer's description. Seen flat, as its definition
+ * says or as `flat` does, it says the values its lines are drawn at (ADR-0948).
  */
-export function surfaceSummary(definition: SurfaceDefinition, title?: string, description?: string): string {
+export function surfaceSummary(definition: SurfaceDefinition, title?: string, description?: string, flat = definition.flat): string {
     const present = definition.present();
     const lo = firstBy(present, toNumber, (a, b) => a < b);
     const hi = firstBy(present, toNumber, (a, b) => a > b);
     const holes = definition.nodeCount - present.length;
     const { x, y, nodes, triangles } = definition;
     const z = blank(definition.zTitle) ? 'Values' : definition.zTitle;
-    const head = blank(title) ? '3D surface' : `${title}, a 3D surface`;
+    const head = flat ? (blank(title) ? 'Contour map' : `${title}, a contour map`) : blank(title) ? '3D surface' : `${title}, a 3D surface`;
     const shape = nodes !== undefined && triangles !== undefined
         ? `a mesh of ${String(nodes.length)} nodes and ${String(triangles.length)} triangles`
         : `${String(x.values.length)} by ${String(y.values.length)} points`;
@@ -268,10 +264,20 @@ export function surfaceSummary(definition: SurfaceDefinition, title?: string, de
     const text = `${head} of ${z} over ${axisLabel(x, 'x')} from ${x.write(0)} to ${x.write(x.values.length - 1)} and ${axisLabel(y, 'y')} from ${y.write(0)} to ${y.write(y.values.length - 1)}`
         + `; ${shape}, from ${definition.writeZ(lo)} to ${definition.writeZ(hi)}`
         + (holes === 0 ? '.' : `, with ${String(holes)} ${hole}.`)
+        + (flat ? ` ${linesSaid(contourLevels(definition).lines.map(l => (l.label === null ? '' : l.label)))}` : '')
         + (centre === undefined ? '' : ` Coloured by distance from ${definition.writeZTick(centre)}, below and above.`)
-        + (definition.effectiveZScale === 'logarithmic' ? ' The vertical scale is logarithmic.' : '')
+        + (definition.effectiveZScale === 'logarithmic' ? (flat ? ' The values are read on a logarithmic scale.' : ' The vertical scale is logarithmic.') : '')
         + (method === undefined ? '' : ` Interpolated by the Consumer: ${method}.`);
     return blank(description) ? text : `${text} ${description}`;
+}
+
+// The most levels a sentence names one by one.
+const mostNamed = 10;
+
+function linesSaid(levels: readonly string[]): string {
+    const [first, last] = [levels[0], levels.at(-1)];
+    return first === undefined || last === undefined ? 'No line parts its values.' : levels.length === 1 ? `Its line is at ${first}.`
+        : levels.length > mostNamed ? `Its ${String(levels.length)} lines run from ${first} to ${last}.` : `Its lines are at ${levels.slice(0, -1).join(', ')} and ${last}.`;
 }
 
 function blank(text: string | undefined): boolean {

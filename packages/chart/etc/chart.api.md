@@ -756,6 +756,7 @@ export const chartWordIds: Readonly<{
     moreEvents: "exchart.tooltip.more-events";
     stylesheetNotice: "exchart.notice.stylesheet";
     resetView: "exchart.surface.reset-view";
+    contourMap: "exchart.surface.contour-map";
     surface: "exchart.surface";
     surfaceData: "exchart.surface.data";
     surfaceRole: "exchart.surface.role";
@@ -2018,12 +2019,14 @@ export class SurfaceDefinition {
     get allNotes(): readonly string[];
     at(x: number, y: number): ChartValue | null;
     get centre(): number | undefined;
+    get contours(): readonly number[] | undefined;
     // @internal
     cut(slice: SurfaceSlice): readonly (readonly {
         readonly along: number;
         readonly z: ChartValue;
     }[])[] | undefined;
     get effectiveZScale(): AxisScale;
+    get flat(): boolean;
     static fromPoints(options: SurfacePointsOptions): SurfaceDefinition;
     static fromTriangles(options: SurfaceTrianglesOptions): SurfaceDefinition;
     static grid(options: SurfaceGridOptions): SurfaceDefinition;
@@ -2183,6 +2186,8 @@ export interface SurfaceSampledOptions extends SurfaceScaleOptions {
 // @public
 export interface SurfaceScaleOptions {
     readonly centre?: number;
+    readonly contours?: readonly number[];
+    readonly flat?: boolean;
     readonly zFormatCode?: string;
     readonly zScale?: AxisScale;
 }
@@ -2200,7 +2205,7 @@ export type SurfaceSliceAxis = 'x' | 'y';
 export function surfaceSlicePath(definition: SurfaceDefinition, slice: SurfaceSlice): readonly (readonly SurfaceMeshPoint[])[];
 
 // @public
-export function surfaceSummary(definition: SurfaceDefinition, title?: string, description?: string): string;
+export function surfaceSummary(definition: SurfaceDefinition, title?: string, description?: string, flat?: boolean): string;
 
 // @public
 export interface SurfaceTick {
@@ -2237,6 +2242,7 @@ export type SurfaceValue = string | number;
 
 // @public
 export interface SurfaceView {
+    readonly flat?: boolean;
     readonly panX: number;
     readonly panY: number;
     readonly pitch: number;

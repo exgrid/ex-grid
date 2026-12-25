@@ -153,10 +153,18 @@ export interface SurfaceView {
     readonly panX: number;
     /** The centre's vertical offset, as a fraction of the height. */
     readonly panY: number;
+    /** Whether it is seen flat, as contour lines (ADR-0948), or turned as a surface; as its definition says where the view does not. */
+    readonly flat?: boolean;
 }
 
 /** The view a surface is first drawn at. */
 export const defaultSurfaceView: SurfaceView = Object.freeze({ yaw: -35, pitch: 28, zoom: 1, panX: 0, panY: 0 });
+
+/**
+ * How many colour bands a face is coloured from, low to high; each is a Visual Token, `--ex-chart-heat-0`
+ * on, or `--ex-chart-diverge-0` on when the colours diverge (ADR-0310).
+ */
+export const surfaceBandCount = 9;
 
 /** A node of a Consumer's triangle mesh (ADR-0311): its place in the plane and its value, or `null`, a hole. */
 export interface SurfaceNode {
@@ -190,6 +198,10 @@ export interface SurfaceScaleOptions {
     readonly zScale?: AxisScale;
     /** The value the colours diverge from, such as 0 for a P&L (ADR-0310); absent colours low to high. */
     readonly centre?: number;
+    /** Whether the surface is first seen flat, as contour lines over bands of colour (ADR-0948); the viewer may turn to the other. */
+    readonly flat?: boolean;
+    /** The values the contour lines are drawn at, rising; round ones, nine bands at most, where the Consumer gives none (ADR-0948). */
+    readonly contours?: readonly number[];
 }
 
 /** A surface of a grid (ADR-0274): `z` holds one row per y value, each with one value per x value. */
@@ -340,6 +352,8 @@ interface SurfaceParts {
     readonly triangles: readonly SurfaceTriangle[] | undefined;
     readonly zScale: AxisScale;
     readonly centre: number | undefined;
+    readonly flat: boolean;
+    readonly contours: readonly number[] | undefined;
 }
 
 /**
@@ -557,6 +571,16 @@ export class SurfaceDefinition {
     /** The value the colours diverge from, if any (ADR-0310). */
     get centre(): number | undefined {
         return this.#parts.centre;
+    }
+
+    /** Whether the surface is first seen flat, as contour lines (ADR-0948). */
+    get flat(): boolean {
+        return this.#parts.flat;
+    }
+
+    /** The values the Consumer has the contour lines drawn at, if any (ADR-0948). */
+    get contours(): readonly number[] | undefined {
+        return this.#parts.contours;
     }
 
     /** The vertical scale as drawn: the one asked for, unless a value or the centre cannot lie on it. */
@@ -812,16 +836,19 @@ function bySegment(s: readonly [CutPoint, CutPoint], u: readonly [CutPoint, CutP
     return start !== 0 ? start : s[1].along - u[1].along;
 }
 
-// The scale and centre a surface is asked for, checked (ADR-0310, ADR-0312).
-function scaled(options: SurfaceScaleOptions): Pick<SurfaceParts, 'zScale' | 'centre'> {
-    const { zScale = 'proportional', centre } = options;
+// The scale, the centre and the contours a surface is asked for, checked (ADR-0310, ADR-0312, ADR-0948).
+function scaled(options: SurfaceScaleOptions): Pick<SurfaceParts, 'zScale' | 'centre' | 'flat' | 'contours'> {
+    const { zScale = 'proportional', centre, flat = false, contours } = options;
     if (zScale === 'categories') {
         throw new ChartRefusedError('A surface\'s values are placed proportionally or logarithmically, never as categories.');
     }
     if (centre !== undefined && !Number.isFinite(centre)) {
         throw new ChartRefusedError('The value the colours diverge from is a finite number.');
     }
-    return { zScale, centre };
+    if (contours !== undefined && (contours.length === 0 || !contours.every((v, i) => Number.isFinite(v) && (i === 0 || v > elementAt(contours, i - 1))))) {
+        throw new ChartRefusedError('The values contour lines are drawn at are finite numbers, one at least, each above the one before it.');
+    }
+    return { zScale, centre, flat, contours: contours === undefined ? undefined : Object.freeze([...contours]) };
 }
 
 function scaleOptions(options: SurfaceScaleOptions): SurfaceScaleOptions {
@@ -829,6 +856,8 @@ function scaleOptions(options: SurfaceScaleOptions): SurfaceScaleOptions {
         ...(options.zFormatCode === undefined ? {} : { zFormatCode: options.zFormatCode }),
         ...(options.zScale === undefined ? {} : { zScale: options.zScale }),
         ...(options.centre === undefined ? {} : { centre: options.centre }),
+        ...(options.flat === undefined ? {} : { flat: options.flat }),
+        ...(options.contours === undefined ? {} : { contours: options.contours }),
     };
 }
 

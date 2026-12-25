@@ -46,12 +46,12 @@ export type { ChartReading, ReadingCell, ReadingEvent, ReadingLine, ReadingTotal
 export { chartFigures, chartSummary } from './summary';
 export { chartCsvLong, chartCsvWide, chartTable } from './csv';
 export type { ChartCsvOptions, ChartTable } from './csv';
-export { SurfaceAxis, SurfaceDefinition, defaultSurfaceView, trianglesMethod } from './surface';
+export { SurfaceAxis, SurfaceDefinition, defaultSurfaceView, surfaceBandCount, trianglesMethod } from './surface';
 export type {
     SurfaceAxisOptions, SurfaceGridOptions, SurfaceNode, SurfacePoint, SurfacePointsOptions, SurfaceSampledOptions, SurfaceScaleOptions,
     SurfaceSlice, SurfaceSliceAxis, SurfaceTriangle, SurfaceTrianglesOptions, SurfaceValue, SurfaceView,
 } from './surface';
-export { surfaceBandCount, surfaceMesh, surfaceSlicePath, surfaceSummary } from './surface-mesh';
+export { surfaceMesh, surfaceSlicePath, surfaceSummary } from './surface-mesh';
 export { chartDataOf } from './chart-data';
 export type { ChartData } from './chart-data';
 export { ChartSpecReading, ChartSpecRefusedError, chartSpecVersion, readChartSpec, readChartSpecThrough } from './spec';

@@ -33,3 +33,5 @@ parts are (ADR-0252); a 3D surface's table does the same. When the block itself 
 table turned into the notice that the chart was thinned at its source (ADR-0344), or back — a keyboard it
 held is handed to the block drawn in its place, or, where that takes none, to the "View as table" button of
 the built-in toolbar, never to the page's body, as ADR-0271's note of the same day does for the legend.
+
+*(2026-12-25: a surface seen flat is said as "a contour map", with the values of its lines: "Its lines are at 9.5, 10, 10.5 and 11." ([ADR-0948](0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)). Its table is the surface's.)*

@@ -1,0 +1,18 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExSurface Definition="Pnl" Title="Scenario P&amp;L" FileName="pnl" Width="560" Height="400" SliceWidth="360" />
+</MudExGridPaper>
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSurface Definition="Vol" Title="EURUSD volatility" FileName="vol" Width="560" Height="360" SliceWidth="360" />
+</MudExGridPaper>
+
+@code {
+    // Seen flat first; "Contour map" in its toolbar turns it to 3D.
+    private static readonly SurfaceDefinition Pnl = SurfaceShapes.Scenarios() with { Flat = true };
+
+    // Lines at the values the desk quotes by, in place of round ones.
+    private static readonly SurfaceDefinition Vol = VolSurface.Quoted() with { Flat = true, Contours = [10, 11, 12] };
+}

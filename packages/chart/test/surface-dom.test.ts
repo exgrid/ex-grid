@@ -9,7 +9,7 @@ import { japaneseChartWords } from '../src/dom/chart-words';
 import { createSurface, type SurfaceHandle } from '../src/dom/create-surface';
 import type { SurfaceOptions } from '../src/dom/surface-element';
 import { elementAt } from '../src/must';
-import { SurfaceDefinition, type SurfaceSlice, type SurfaceView } from '../src/surface';
+import { defaultSurfaceView, SurfaceDefinition, type SurfaceSlice, type SurfaceView } from '../src/surface';
 
 const mounted: SurfaceHandle[] = [];
 
@@ -38,7 +38,7 @@ const deltas = ['10P', '25P', 'ATM', '25C', '10C'];
 const tenors = ['1W', '1M', '3M', '6M', '1Y', '2Y', '5Y', '10Y'];
 
 // The demo's volatility surface: five deltas by eight tenors, with a hole at 25C 5Y.
-function vol(run = 0, notes: readonly string[] = []): SurfaceDefinition {
+function vol(run = 0, notes: readonly string[] = [], flat = false): SurfaceDefinition {
     const smile = [1.6, 0.5, 0, 0.3, 1.1] as const;
     return SurfaceDefinition.grid({
         x: { title: 'Delta', values: deltas },
@@ -48,6 +48,7 @@ function vol(run = 0, notes: readonly string[] = []): SurfaceDefinition {
         zTitle: 'Volatility',
         zFormat: v => `${Number(v).toFixed(2)}%`,
         notes,
+        flat,
     });
 }
 
@@ -95,7 +96,7 @@ describe('createSurface', () => {
         const { root } = mount({ definition: vol(), title: 'EURUSD volatility' });
         expect(root.classList.contains('ex-chart')).toBe(true);
         expect(root.classList.contains('ex-chart-surface')).toBe(true);
-        expect([...root.querySelectorAll('.ex-chart-toolbar button')].map(b => b.textContent)).toEqual(['Reset view', 'View as table', 'SVG', 'PNG']);
+        expect([...root.querySelectorAll('.ex-chart-toolbar button')].map(b => b.textContent)).toEqual(['Contour map', 'Reset view', 'View as table', 'SVG', 'PNG']);
         expect(q(root, '.ex-chart-surface-reset').hasAttribute('disabled')).toBe(true);
         const b = box(root);
         expect(b.getAttribute('role')).toBe('img');
@@ -247,7 +248,7 @@ describe('createSurface', () => {
     it('ADR-0370 section 10: Japanese is chosen in one line, and reaches the slice\'s chart', () => {
         const { root } = mount({ definition: vol(), label: japaneseChartWords, slice: { axis: 'y', value: '1Y' } });
         expect([...root.querySelectorAll('.ex-chart-surface > .ex-chart-toolbar button')].map(b => b.textContent))
-            .toEqual(['表示をリセット', '表として表示', 'SVG', 'PNG']);
+            .toEqual(['等高線図', '表示をリセット', '表として表示', 'SVG', 'PNG']);
         expect(box(root).getAttribute('aria-roledescription')).toBe('3D サーフェス');
         expect(q(root, '.ex-chart-surface-slice-chart .ex-chart-table-toggle').textContent).toBe('表として表示');
     });
@@ -306,6 +307,109 @@ describe('createSurface', () => {
         }
         surface.update({ definition, width, height: 400, view: { yaw: -35, pitch: 28, zoom: 1, panX: 0, panY: 0 } });
         expect(labels().map(l => l.text)).toEqual(expect.arrayContaining([...deltas, ...tenors.filter(t => t !== '1W')]));
+    });
+
+    it('ADR-0948: the viewer turns a surface to its contour map and back, each raised as a view, and the turn it had waits for it', () => {
+        const views: SurfaceView[] = [];
+        const onViewChanged = (view: SurfaceView): void => { views.push(view); };
+        const definition = vol();
+        const { root, surface } = mount({ definition, title: 'EURUSD', onViewChanged });
+        key(root, 'ArrowRight');
+        const turned = q(root, '.ex-chart-surface-svg').innerHTML;
+        const toggle = q(root, '.ex-chart-surface-flat');
+        expect([toggle.textContent, toggle.getAttribute('aria-pressed')]).toEqual(['Contour map', 'false']);
+        click(toggle);
+        expect(views.at(-1)).toEqual({ yaw: -30, pitch: 28, zoom: 1, panX: 0, panY: 0, flat: true });
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        expect(root.querySelector('.ex-chart-surface-face')).toBeNull();
+        expect(root.querySelectorAll('.ex-chart-contour-bands path').length).toBeGreaterThan(5);
+        const map = box(root);
+        expect(map.getAttribute('aria-roledescription')).toBe('Contour map');
+        expect(map.getAttribute('aria-label')).toMatch(/^EURUSD, a contour map of Volatility over Delta .* Its lines are at /u);
+        // It takes no key and no wheel, so it is no stop of the keyboard's and the page scrolls over it.
+        expect([map.tabIndex, map.classList.contains('ex-chart-surface-box-flat')]).toEqual([-1, true]);
+        expect(q(root, '.ex-chart-surface-reset').hasAttribute('disabled')).toBe(true);
+        // The echo leaves it as it is.
+        surface.update({ definition, title: 'EURUSD', onViewChanged, view: elementAt(views, views.length - 1) });
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        click(toggle);
+        expect(views.at(-1)).toEqual({ yaw: -30, pitch: 28, zoom: 1, panX: 0, panY: 0, flat: false });
+        expect(q(root, '.ex-chart-surface-svg').innerHTML).toBe(turned);
+        expect(map.tabIndex).toBe(0);
+    });
+
+    it('ADR-0948, ADR-0272: a definition says how it is first seen, and a view that says so wins', () => {
+        const definition = vol(0, [], true);
+        const { root, surface } = mount({ definition });
+        const pressed = (): string | null => q(root, '.ex-chart-surface-flat').getAttribute('aria-pressed');
+        expect(pressed()).toBe('true');
+        surface.update({ definition, view: { ...defaultSurfaceView, flat: false } });
+        expect(pressed()).toBe('false');
+        surface.update({ definition, view: null });
+        expect(pressed()).toBe('true');
+    });
+
+    it('ADR-0948: a contour map does not turn, zoom or pan, and leaves the keys and the wheel to the page', () => {
+        const views: SurfaceView[] = [];
+        const { root } = mount({ definition: vol(0, [], true), onViewChanged: v => { views.push(v); } });
+        const before = q(root, '.ex-chart-surface-svg').innerHTML;
+        pointer(root, 'pointerdown', 100, 100);
+        pointer(root, 'pointermove', 160, 130);
+        pointer(root, 'pointerup', 160, 130);
+        const wheel = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+        const arrow = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+        box(root).dispatchEvent(wheel);
+        box(root).dispatchEvent(arrow);
+        expect([wheel.defaultPrevented, arrow.defaultPrevented]).toEqual([false, false]);
+        expect(views).toEqual([]);
+        expect(q(root, '.ex-chart-surface-svg').innerHTML).toBe(before);
+        // The press that moved was no click either.
+        expect(root.querySelector('.ex-chart-surface-slice-chart')).toBeNull();
+    });
+
+    it('ADR-0948, ADR-0274: on a contour map the tooltip names a point, a click slices, and a hole has no mark', () => {
+        const slices: SurfaceSlice[] = [];
+        const { root } = mount({ definition: vol(0, [], true), onSliceChanged: s => { slices.push(s); } });
+        expect(root.querySelectorAll('circle.ex-chart-surface-point')).toHaveLength(39);
+        const [x, y] = dot(root, 0);
+        pointer(root, 'pointermove', x + 1, y);
+        expect([...q(root, '.ex-chart-surface-tooltip').querySelectorAll('.ex-chart-tooltip-line')].map(l => l.textContent)).toEqual(['Delta10P', 'Tenor1W', 'Volatility12.90%']);
+        // Beside the point along its row: the click falls on the line of its tenor.
+        pointer(root, 'pointerdown', x + 12, y);
+        pointer(root, 'pointerup', x + 12, y);
+        expect(slices).toEqual([{ axis: 'y', value: '1W' }]);
+        expect(root.querySelector('.ex-chart-surface-slice polyline')).not.toBeNull();
+        expect(root.querySelector('.ex-chart-surface-slice-chart')).not.toBeNull();
+    });
+
+    it('ADR-0948, ADR-0257: a contour map says how it is read between its points, and that they stand too close together to be marked', () => {
+        const fine = SurfaceDefinition.grid({
+            x: { title: 'x', values: [0, 1] }, y: { title: 'y', values: Array.from({ length: 160 }, (_, i) => i), scale: 'proportional' },
+            z: Array.from({ length: 160 }, (_, i) => [i, i + 5]), zTitle: 'z', flat: true,
+        });
+        const { root, surface } = mount({ definition: fine });
+        const notes = (): readonly string[] => [...root.querySelectorAll('.ex-chart-notes li')].map(li => li.textContent);
+        const linear = 'Between the points the lines and the colours are linear in each cell.';
+        expect(notes()).toEqual([linear, 'The points stand too close together to be marked.']);
+        expect(root.querySelector('circle')).toBeNull();
+        surface.update({ definition: vol(0, [], true) });
+        expect(notes()).toEqual([linear]);
+        surface.update({ definition: vol() });
+        expect(notes()).toEqual([]);
+    });
+
+    it('ADR-0948, ADR-0310: each line has its value along it, the centre\'s is heavier, and the colour bar labels every level', () => {
+        const pnl = SurfaceDefinition.grid({
+            x: { title: 'Spot', values: [1, 2, 3, 4, 5], scale: 'proportional' }, y: { title: 'Days', values: [0, 10, 20], scale: 'proportional' },
+            z: [[-20, -10, 0, 10, 20], [-20, -10, 0, 10, 20], [-20, -10, 0, 10, 20]], zTitle: 'P&L', centre: 0, flat: true,
+        });
+        const { root } = mount({ definition: pnl });
+        const levels = ['-15', '-10', '-5', '0', '5', '10', '15'];
+        expect([...root.querySelectorAll('.ex-chart-contour-label')].map(l => l.textContent)).toEqual(levels);
+        expect(root.querySelectorAll('.ex-chart-contour')).toHaveLength(7);
+        expect(root.querySelectorAll('.ex-chart-contour-centre')).toHaveLength(1);
+        expect(new Set([...root.querySelectorAll('.ex-chart-surface-bar .ex-chart-surface-label')].map(l => l.textContent))).toEqual(new Set(['-20', ...levels, '20']));
+        expect(q(root, '.ex-chart-surface-bar-band').classList.contains('ex-chart-diverge-0')).toBe(true);
     });
 
     it('destroy empties the element, leaves the Consumer\'s style, and refuses another update', () => {

@@ -257,3 +257,19 @@ test('ADR-0312: an axis and the vertical scale placed by their logarithm are lab
     await expect(log.locator('.ex-chart-surface-labels text').filter({ hasText: /^10$/ })).toHaveCount(1);
     await expect(page.locator('#log .ex-chart-surface-box')).toHaveAttribute('aria-label', /The vertical scale is logarithmic\./);
 });
+
+test('CH-97, ADR-0948: seen flat, a surface leaves the wheel to the page, and a click draws the slice under the pointer @behaviour', async ({ page }) => {
+    await surface(page).getByRole('button', { name: 'Contour map' }).click();
+    await expect(box(page).locator('.ex-chart-contour')).not.toHaveCount(0);
+    await expect(events(page)).toHaveText(/^View: /);
+    const said = await events(page).textContent();
+    await page.mouse.move(...await dot(page, 0));
+    await page.mouse.wheel(0, 120);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await expect(events(page)).toHaveText(said);
+    // Beside the first point along its tenor, where the page now has it.
+    const [x, y] = await dot(page, 0);
+    await page.mouse.click(x + 12, y);
+    await expect(events(page)).toHaveText('Slice: Y 1W');
+    await expect(box(page).locator('.ex-chart-surface-slice polyline')).not.toHaveCount(0);
+});

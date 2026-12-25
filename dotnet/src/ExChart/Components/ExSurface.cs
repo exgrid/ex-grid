@@ -46,10 +46,10 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
     /// <summary>A sentence the accessible summary ends with.</summary>
     [Parameter] public string? Description { get; set; }
 
-    /// <summary>The view — angles, zoom and centre — taken back from <see cref="OnViewChanged"/>; null is <see cref="SurfaceView.Default"/>.</summary>
+    /// <summary>The view — angles, zoom, centre, and whether it is seen flat (ADR-0948) — taken back from <see cref="OnViewChanged"/>; null is <see cref="SurfaceView.Default"/>.</summary>
     [Parameter] public SurfaceView? View { get; set; }
 
-    /// <summary>Raised when the user ends a turn, a zoom or a pan, with the view it left (ADR-0272).</summary>
+    /// <summary>Raised when the user ends a turn, a zoom or a pan, or turns to the contour map or from it, with the view it left (ADR-0272).</summary>
     [Parameter] public EventCallback<SurfaceView> OnViewChanged { get; set; }
 
     /// <summary>The slice drawn beside the surface, taken back from <see cref="OnSliceChanged"/>; null draws none.</summary>
@@ -153,6 +153,8 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
             json.WriteNumber("zoom", view.Zoom);
             json.WriteNumber("panX", view.PanX);
             json.WriteNumber("panY", view.PanY);
+            if (view.Flat is { } flat)
+                json.WriteBoolean("flat", flat);
             json.WriteEndObject();
         }
         else
@@ -203,7 +205,10 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
             {
                 var view = new SurfaceView(
                     payload.GetProperty("yaw").GetDouble(), payload.GetProperty("pitch").GetDouble(), payload.GetProperty("zoom").GetDouble(),
-                    payload.GetProperty("panX").GetDouble(), payload.GetProperty("panY").GetDouble());
+                    payload.GetProperty("panX").GetDouble(), payload.GetProperty("panY").GetDouble())
+                {
+                    Flat = payload.TryGetProperty("flat", out var flat) ? flat.GetBoolean() : null,
+                };
                 return () => OnViewChanged.InvokeAsync(view);
             }
             case "sliceChanged":

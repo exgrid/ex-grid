@@ -8,6 +8,7 @@ import { buildScene, type ChartScene } from './scene';
 import { spansOf } from './spans';
 import { ChartSpecRefusedError, readChartSpec, type ChartSpecReading } from './spec';
 import { chartSummary } from './summary';
+import { contourNotes } from './contours';
 import { surfaceSummary } from './surface-mesh';
 import { ChartRefusedError } from './values';
 
@@ -51,7 +52,7 @@ export function answerChartSpec(
     const surface = reading.surface;
     if (surface !== undefined) {
         const said = except(surface.allNotes, surface.notes).filter(n => !n.startsWith('Interpolated by'));
-        return { accepted: true, text: [surfaceSummary(surface, reading.title), ...said].join(' '), reading };
+        return { accepted: true, text: [surfaceSummary(surface, reading.title), ...said, ...(surface.flat ? contourNotes(surface) : [])].join(' '), reading };
     }
     const definition = reading.definition;
     let scene: ChartScene;

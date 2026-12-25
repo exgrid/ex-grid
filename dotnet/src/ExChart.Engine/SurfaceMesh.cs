@@ -191,7 +191,7 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
 
     /// <summary>
     /// The surface said in words, for a screen reader (ADR-0275's shape): what it is of, its grid or its
-    /// mesh, the range of its values, its holes, and how it is coloured and scaled.
+    /// mesh, the range of its values, its holes, and how it is coloured and scaled. One first seen flat says the values its lines are drawn at (ADR-0948).
     /// </summary>
     public static string Summary(SurfaceDefinition definition, string? title, string? description)
     {
@@ -202,7 +202,14 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
         var x = definition.X;
         var y = definition.Y;
         var z = string.IsNullOrWhiteSpace(definition.ZTitle) ? "Values" : definition.ZTitle;
-        var head = string.IsNullOrWhiteSpace(title) ? "3D surface" : $"{title}, a 3D surface";
+        var flat = definition.Flat;
+        var head = (string.IsNullOrWhiteSpace(title), flat) switch
+        {
+            (true, true) => "Contour map",
+            (false, true) => $"{title}, a contour map",
+            (true, false) => "3D surface",
+            _ => $"{title}, a 3D surface",
+        };
         var shape = definition.IsMesh
             ? $"a mesh of {definition.Nodes!.Count} nodes and {definition.Triangles!.Count} triangles"
             : $"{x.Values.Count} by {y.Values.Count} points";
@@ -210,8 +217,9 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
         var text = $"{head} of {z} over {Label(x, "x")} from {x.Write(0)} to {x.Write(x.Values.Count - 1)} and {Label(y, "y")} from {y.Write(0)} to {y.Write(y.Values.Count - 1)}"
             + $"; {shape}, from {definition.WriteZ(lo)} to {definition.WriteZ(hi)}"
             + (holes == 0 ? "." : $", with {holes} {hole}.")
+            + (flat ? $" {ContourMap.Said(definition)}" : "")
             + (definition.Centre is { } c ? $" Coloured by distance from {definition.WriteZTick(c)}, below and above." : "")
-            + (definition.EffectiveZScale == AxisScale.Logarithmic ? " The vertical scale is logarithmic." : "")
+            + (definition.EffectiveZScale != AxisScale.Logarithmic ? "" : flat ? " The values are read on a logarithmic scale." : " The vertical scale is logarithmic.")
             + (definition.Method is { } m ? $" Interpolated by the Consumer: {m}." : "");
         return string.IsNullOrWhiteSpace(description) ? text : $"{text} {description}";
     }
