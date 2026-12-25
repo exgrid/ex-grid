@@ -9,8 +9,8 @@ import type { PressedRow } from './pressed-row';
 
 /** What a key on the Focus asks of the grid. */
 export type FocusKeysHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'buttons' | 'editor' | 'entries' | 'extent' | 'firstVisibleCell' | 'geometry' | 'inHand' | 'kept'
-    | 'markPresses' | 'options' | 'pager' | 'reveals' | 'selection' | 'sequence' | 'source' | 'templateCells'>;
+    'aims' | 'buttons' | 'editor' | 'entries' | 'extent' | 'inHand' | 'kept' | 'markPresses' | 'options' | 'pager'
+    | 'places' | 'reveals' | 'scroll' | 'sequence' | 'source' | 'templateCells'>;
 
 /** What a key does from the Focus: moves it or the Extent, or engages with what its cell holds. */
 export class FocusKeys<Row> {
@@ -23,14 +23,14 @@ export class FocusKeys<Row> {
     // The Focus or the Extent moved by a key's action, `key` as it was pressed.
     move(action: GridKeyAction, key: string): void {
         this.#grid.kept.reconcile();
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         // A key with nothing selected starts at the first cell on screen, and with nothing painted it has nothing to
         // start at; a key with a Focus moves from it whatever the box shows meanwhile, a box too small for a row
         // included. A key typed as the box grows back moves, whether or not the browser has reported the new size
         // yet (ADR-0040; spine rule 6), as the C# core's does.
-        const start = this.#grid.firstVisibleCell();
+        const start = this.#grid.places.firstCell();
         // PageUp and PageDown move by the rows fully visible, at least one (ADR-0012): one in a box that holds none.
-        const selection = this.#grid.selection;
+        const selection = this.#grid.kept.selection;
         const from = action.kind === 'extendByViewport' ? selection.extent : selection.focus;
         const viewportRows = geometry === undefined || from === undefined ? 1
             : geometry.pageRowsFrom(from.row, action.direction === 'up' ? 'up' : 'down');
@@ -38,7 +38,7 @@ export class FocusKeys<Row> {
         // meaning (ADR-0050, item 2).
         const edge = this.#grid.options.dataEdge !== undefined && key.startsWith('Arrow') ? this.#grid.options.dataEdge : undefined;
         const extent = this.#grid.extent;
-        const move = moveByKey(action, this.#grid.selection, extent, start, viewportRows, edge, this.#grid.pager.selectAllContext(extent));
+        const move = moveByKey(action, this.#grid.kept.selection, extent, start, viewportRows, edge, this.#grid.pager.selectAllContext(extent));
         if (move === undefined) return;
         this.#grid.kept.apply(move.selection);
         this.#grid.reveals.byKey(move.reveal, move.selection.focus);
@@ -50,7 +50,7 @@ export class FocusKeys<Row> {
     // leaves: an action changes the row under it, and staying would leave the chosen action over whatever row
     // slid into its place, one Space from firing on that. A Focus over a row not in hand engages nothing.
     engage(): void {
-        const focus = defined(this.#grid.selection.focus, 'the Focus Space engages');
+        const focus = defined(this.#grid.kept.selection.focus, 'the Focus Space engages');
         const resolved = itemAt(this.#grid.options.columns, focus.column);
         const choice = this.#grid.buttons.choice();
         this.#grid.buttons.leaveCell();

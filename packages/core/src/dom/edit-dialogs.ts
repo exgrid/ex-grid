@@ -13,7 +13,7 @@ import { frameBox, frameButton } from './touch-frame';
 /** What the editing dialog asks of the grid. */
 export type EditDialogsHost<Row> = Pick<GridHost<Row>,
     'askReferences' | 'commits' | 'editor' | 'editText' | 'help' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf'
-    | 'openEdit' | 'options' | 'point' | 'presses' | 'root' | 'rowHeadings' | 'touch' | 'visualViewport'>;
+    | 'options' | 'point' | 'presses' | 'root' | 'rowHeadings' | 'touch' | 'visualViewport'>;
 
 // A press on the editing dialog's button keeps the keyboard in the field, and the software keyboard up (ADR-0700).
 function keepKeyboard(event: Event): void {
@@ -48,7 +48,7 @@ export class EditDialogs<Row> {
         const actions = frameBox(doc, 'ex-edit-dialog-actions');
         const button = (id: string, run: () => void): HTMLButtonElement => {
             const made = frameButton(doc, id, this.#grid.labelOf(id), () => {
-                if (this.#grid.openEdit?.dialog?.frame !== frame || made.disabled) return;
+                if (this.#grid.editor.open?.dialog?.frame !== frame || made.disabled) return;
                 this.#grid.inputOrder.count();
                 run();
                 this.#grid.invalidate();
@@ -78,7 +78,7 @@ export class EditDialogs<Row> {
     // cell points at it as a press does, the edit staying open and the Focus on its cell. Only where a Reference can go
     // at the caret.
     enterStage(): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const dialog = edit?.dialog;
         if (edit === undefined || dialog === undefined || dialog.stage !== undefined || this.#grid.point.state() === 'none') return;
         const surface = this.#grid.editText.surface(edit);
@@ -97,7 +97,7 @@ export class EditDialogs<Row> {
     // Done keeps what was pointed, Cancel puts back the text and caret the stage began with (Q21): either way the edit
     // goes on in its dialog, the field asking for the software keyboard again.
     leaveStage(keep: boolean): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const dialog = edit?.dialog;
         const stage = dialog?.stage;
         if (edit === undefined || dialog === undefined || stage === undefined) return;
@@ -125,7 +125,7 @@ export class EditDialogs<Row> {
     // The editing dialog stands across the top of the visual viewport, where a software keyboard, which rises from the
     // bottom, leaves it in view, and no taller than the room it leaves (ADR-0700 section 9).
     place(): void {
-        const dialog = this.#grid.openEdit?.dialog;
+        const dialog = this.#grid.editor.open?.dialog;
         const rect = this.#grid.visualViewport.rect;
         if (dialog === undefined || rect === undefined) return;
         // While cells are chosen for a Reference, with the software keyboard down, it stands across the bottom, as the

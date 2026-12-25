@@ -24,9 +24,9 @@ import type { GridHost } from './grid-host';
 
 /** What a column's menu asks of the grid. */
 export type ColumnMenuHost<Row> = Pick<GridHost<Row>,
-    'columnDrag' | 'columnNamed' | 'columnWidths' | 'commits' | 'extent' | 'firstVisibleRow' | 'grouping' | 'ids'
-    | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'labelOf' | 'live' | 'openColumnPanel' | 'options' | 'pointed'
-    | 'popovers' | 'root' | 'selection' | 'source' | 'state' | 'styles' | 'toggledFocus' | 'touch'>;
+    'columnDrag' | 'columnNamed' | 'columnWidths' | 'commits' | 'extent' | 'grouping' | 'ids' | 'inputOrder'
+    | 'invalidate' | 'kept' | 'keyboard' | 'labelOf' | 'live' | 'openColumnPanel' | 'options' | 'places' | 'pointed'
+    | 'popovers' | 'root' | 'source' | 'state' | 'toggledFocus' | 'touch'>;
 
 // The widest a typed width may be where a column's MaxWidth is less (ADR-0581): MaxWidth bounds what the grid
 // computes, not the user's width, so the form's bound is its own. 4,096 px is wider than any display the grid is
@@ -61,7 +61,7 @@ export class ColumnMenu<Row> {
     // Alt+↓ (ADR-0039): the Focus's column's menu, opened, never toggled shut. With no Focus it does nothing.
     openAtFocus(): void {
         this.#grid.kept.reconcile();
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (focus === undefined || focus.column >= this.#grid.options.columns.length) return;
         const popover = this.#grid.popovers.standing;
         if (popover?.kind === 'column' && popover.column === itemAt(this.#grid.options.columns, focus.column).column.name) return;
@@ -183,7 +183,7 @@ export class ColumnMenu<Row> {
         const { column: declared } = itemAt(this.#grid.options.columns, column);
         const name = declared.name;
         const queryable = declared.queryable !== false;
-        const geometry = this.#grid.styles.geometry;
+        const geometry = this.#grid.columnWidths.styles.geometry;
         const hidden = this.#grid.options.onColumnHidden;
         const pinned = this.#grid.options.onPinnedCountChanged;
         const pinnedTrailing = this.#grid.options.onPinnedTrailingCountChanged;
@@ -241,7 +241,7 @@ export class ColumnMenu<Row> {
     // it at on that side, past its own edges; none where no reorder is heard or the column can go no further.
     #moveBoundary(column: number, step: -1 | 1): number | undefined {
         if (this.#grid.options.onColumnOrderChanged === undefined) return undefined;
-        const boundaries = dropBoundaries(this.#grid.styles.geometry, this.#grid.options.headerLayout, column, 1);
+        const boundaries = dropBoundaries(this.#grid.columnWidths.styles.geometry, this.#grid.options.headerLayout, column, 1);
         return step < 0 ? boundaries.findLast(boundary => boundary < column) : boundaries.find(boundary => boundary > column + 1);
     }
 
@@ -267,7 +267,7 @@ export class ColumnMenu<Row> {
         const extent = this.#grid.extent;
         if (column === undefined || extent.rowCount <= 0) return;
         this.#grid.kept.reconcile();
-        if (this.#grid.kept.apply(this.#grid.selection.selectColumn(column, extent, this.#grid.firstVisibleRow))) this.#grid.invalidate();
+        if (this.#grid.kept.apply(this.#grid.kept.selection.selectColumn(column, extent, this.#grid.places.firstRow))) this.#grid.invalidate();
     }
 
     // Column width… (ADR-0581): the grid's own form in the popover frame, its field holding the declared width,
@@ -277,7 +277,7 @@ export class ColumnMenu<Row> {
         if (column === undefined) return;
         const { header, spec } = itemAt(this.#grid.options.columns, column);
         const form = new SizeForm(this.#grid.root.ownerDocument, {
-            id: `${this.#grid.ids}width`, labels: columnWidthLabelIds, size: this.#grid.styles.geometry.declaredWidthPxOf(column),
+            id: `${this.#grid.ids}width`, labels: columnWidthLabelIds, size: this.#grid.columnWidths.styles.geometry.declaredWidthPxOf(column),
             min: Math.ceil(spec.minWidthPx), max: Math.floor(Math.max(spec.maxWidthPx, typedWidthCeilingPx)), fractional: false,
             words: id => this.#grid.labelOf(id),
             apply: widthPx => {
@@ -333,7 +333,7 @@ export class ColumnMenu<Row> {
         const column = this.#grid.columnNamed(name);
         if (heard === undefined || column === undefined) return;
         this.#grid.kept.reconcile();
-        const changes = columnsResizedWith(this.#grid.selection.wholeColumns(this.#grid.extent), column).map(each => {
+        const changes = columnsResizedWith(this.#grid.kept.selection.wholeColumns(this.#grid.extent), column).map(each => {
             const { column: { name: named }, spec } = itemAt(this.#grid.options.columns, each);
             return { column: named, widthPx: Math.max(spec.minWidthPx, widthPx) };
         });

@@ -13,8 +13,8 @@ import type { HeldClick, PressedRow } from './pressed-row';
 
 /** What the marks' checkboxes asks of the grid. */
 export type MarkPressesHost<Row> = Pick<GridHost<Row>,
-    'commits' | 'labelOf' | 'live' | 'options' | 'orderNow' | 'pager' | 'pointed' | 'pressedRows' | 'rowMarks'
-    | 'selection' | 'source' | 'state' | 'stillUnder' | 'viewport'>;
+    'commits' | 'kept' | 'labelOf' | 'live' | 'options' | 'orderNow' | 'pager' | 'pointed' | 'pressedRows' | 'rowMarks'
+    | 'source' | 'state' | 'stillUnder' | 'viewport'>;
 
 /** A press on the header's checkbox: under a pager, the page it was pressed on too (ADR-0015). */
 interface HeaderMarkPress extends OrderTaken {
@@ -42,7 +42,7 @@ export class MarkPresses<Row> {
     // identity to name them by. The marks bring them into line: all marked if any was not.
     markSelected(column: number): void {
         const marks = this.#grid.rowMarks.marks;
-        const ranges = rowsSelectedIn(this.#grid.selection.ranges, column);
+        const ranges = rowsSelectedIn(this.#grid.kept.selection.ranges, column);
         if (marks === undefined || ranges.length === 0) return;
         this.raise(marks, { kind: 'positions', ranges, rowSequenceVersion: this.#grid.state.rowSequenceVersion });
     }

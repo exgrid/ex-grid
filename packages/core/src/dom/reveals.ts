@@ -12,9 +12,8 @@ import type { GridHost } from './grid-host';
 
 /** What bringing a cell into view asks of the grid. */
 export type RevealsHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'extent' | 'geometry' | 'hover' | 'keyboard' | 'options' | 'pager' | 'painted' | 'readScroll'
-    | 'reports' | 'root' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'settled' | 'state'
-    | 'stepScroll' | 'styles' | 'totalRows' | 'visible'>;
+    'columnWidths' | 'destroyed' | 'extent' | 'hover' | 'kept' | 'keyboard' | 'options' | 'pager' | 'painted'
+    | 'reports' | 'root' | 'scroll' | 'scroller' | 'settled' | 'state' | 'totalRows'>;
 
 /** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
  * the frame it waits for. */
@@ -93,7 +92,7 @@ export class Reveals<Row> {
     // Whether a reveal's repaint is under way, or a page follow is still to come: none is owed while the box holds no row,
     // since what a follow then waits for is the browser's to bring (ADR-0220).
     get underWay(): boolean {
-        return this.repainting || this.#cancelFollow !== undefined || (this.#armed !== undefined && this.#grid.visible !== undefined);
+        return this.repainting || this.#cancelFollow !== undefined || (this.#armed !== undefined && this.#grid.scroll.visible !== undefined);
     }
 
     // A reveal's repaint is the browser's business: meanwhile the grid stands where the reveal left the scroller (ADR-0012).
@@ -117,18 +116,18 @@ export class Reveals<Row> {
     stage(): boolean {
         // A box too small for a row has no offset to reveal at: the reveal stays owed for the pass that has one,
         // so a key that moved the Focus meanwhile brings it into view once the box grows back (ADR-0040).
-        if (this.#grid.geometry === undefined) return false;
+        if (this.#grid.scroll.geometry === undefined) return false;
         const reveal = this.#owed;
         this.#owed = undefined;
         if (reveal === undefined) return false;
-        const columns = this.#grid.styles.geometry;
+        const columns = this.#grid.columnWidths.styles.geometry;
         if ('first' in reveal) {
             // Its last column, then its first, so a run wider than the Viewport shows its start. A pinned column is in
             // view already.
-            let left = this.#grid.scrollLeftPx;
+            let left = this.#grid.scroll.leftPx;
             if (reveal.last < columns.count) left = columns.scrollLeftToReveal(reveal.last, left);
             if (reveal.first < columns.count) left = columns.scrollLeftToReveal(reveal.first, left);
-            return this.#moveTo(this.#grid.scrollTopPx, left);
+            return this.#moveTo(this.#grid.scroll.topPx, left);
         }
         const { target } = reveal;
         if (target.row >= this.#grid.totalRows || target.column >= columns.count) return false;
@@ -140,8 +139,8 @@ export class Reveals<Row> {
         // page, and the reveal then places it in the new one. A page turn is the pager's scroll, so an extension the
         // view does not scroll down for turns none.
         if (!keepsRows) this.#grid.pager.show(target.row);
-        const geometry = defined(this.#grid.geometry, 'the geometry a page turn resolves');
-        let top = this.#grid.scrollTopPx;
+        const geometry = defined(this.#grid.scroll.geometry, 'the geometry a page turn resolves');
+        let top = this.#grid.scroll.topPx;
         if (keepsRows) {
             const follow = this.#armed;
             if (follow !== undefined) this.#armed = { ...follow, rowsKept: true };
@@ -149,8 +148,8 @@ export class Reveals<Row> {
             // PageUp and PageDown scroll by the rows the Focus moved, through the mapping, so a compressed grid
             // moves by rows (ADR-0053); the reveal still runs over the stepped offset.
             const stepped = reveal.stepRows === 0
-                ? this.#grid.scrollTopPx
-                : geometry.scrollTopStepped(this.#grid.scrollTopPx, geometry.rows.spanPx(target.row - reveal.stepRows, target.row));
+                ? this.#grid.scroll.topPx
+                : geometry.scrollTopStepped(this.#grid.scroll.topPx, geometry.rows.spanPx(target.row - reveal.stepRows, target.row));
             top = this.#topShowing(reveal, geometry, stepped);
             // A key to the result's first or last row takes the scrolling rows to their start or end with it, where
             // the row it reached is a Pinned Row the reveal does not move for (ADR-0600, section 4).
@@ -159,7 +158,7 @@ export class Reveals<Row> {
         }
         // "Go to the beginning" is not "make this cell visible": with Pinned Columns the two come apart.
         let left = reveal.rowStart ? 0 : this.#leftShowing(reveal, columns);
-        if (range !== undefined && spansEveryColumn(range, extent) && !reveal.rowStart) left = this.#grid.scrollLeftPx;
+        if (range !== undefined && spansEveryColumn(range, extent) && !reveal.rowStart) left = this.#grid.scroll.leftPx;
         return this.#moveTo(top, left);
     }
 
@@ -183,7 +182,7 @@ export class Reveals<Row> {
     }
 
     #leftShowing(reveal: KeyReveal, columns: ColumnGeometry): number {
-        const from = this.#grid.scrollLeftPx;
+        const from = this.#grid.scroll.leftPx;
         const { column } = reveal.target;
         const span = this.#spanOf(reveal);
         if (span === undefined || span.columnCount === 1) return columns.scrollLeftToReveal(column, from);
@@ -210,14 +209,14 @@ export class Reveals<Row> {
 
     // Moves the offsets a reveal asked for, whether it moved anything.
     #moveTo(top: number, left: number): boolean {
-        if (top === this.#grid.scrollTopPx && left === this.#grid.scrollLeftPx) return false;
+        if (top === this.#grid.scroll.topPx && left === this.#grid.scroll.leftPx) return false;
         // A reveal that moves the rows under a still pointer takes the band, as a scroll does; this pass paints
         // it gone.
-        if (top !== this.#grid.scrollTopPx) this.#grid.hover.forget();
+        if (top !== this.#grid.scroll.topPx) this.#grid.hover.forget();
         this.#revealed += 1;
         this.#repaint?.cancel();
         this.#repaint = undefined;
-        return this.#grid.stepScroll(top, left);
+        return this.#grid.scroll.step(top, left);
     }
 
     // A reveal's repaint (ADR-0012, 2026-10-08): under Citrix with hardware acceleration off, a far reveal
@@ -263,7 +262,7 @@ export class Reveals<Row> {
     // the user scrolled during the repaint, their offset stands.
     #endRepaint(): void {
         this.#repaint = undefined;
-        this.#grid.readScroll();
+        this.#grid.scroll.read();
         this.#grid.settled.look();
     }
 
@@ -272,7 +271,7 @@ export class Reveals<Row> {
     stageFollow(): void {
         const follow = this.#armed;
         if (follow === undefined) return;
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (focus === undefined || !sameCell(focus, follow.focus)) {
             this.#armed = undefined;
             return;
@@ -316,7 +315,7 @@ export class Reveals<Row> {
     // the nearest edge, only while the keyboard is still this grid's and the Focus is the one the follow
     // was taken for. The grid's own scroller is the grid's, and is put back if the browser moved it.
     #followNow(follow: Follow): void {
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (this.#grid.destroyed || focus === undefined || !sameCell(focus, follow.focus) || !this.#grid.keyboard.isHere()) return;
         const element = this.#grid.root.querySelector(`#${CSS.escape(this.#grid.painted.idOf(follow.target))}`);
         if (element === null) return;

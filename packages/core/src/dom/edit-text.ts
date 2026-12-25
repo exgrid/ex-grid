@@ -11,7 +11,7 @@ import type { OpenEdit } from './open-edit';
 
 /** What the text of an open edit asks of the grid. */
 export type EditTextHost<Row> = Pick<GridHost<Row>,
-    'bar' | 'editor' | 'openEdit' | 'options'>;
+    'bar' | 'editor' | 'options'>;
 
 /** Reads and writes the text of the edit that is open, whichever surface it is typed in, and walks its history. */
 export class EditText<Row> {
@@ -111,7 +111,7 @@ export class EditText<Row> {
 
     // The open edit's history walk, where `field` is one of the edit's surfaces, the cell's field or the bar's text.
     historyOf(field: HTMLInputElement | HTMLTextAreaElement): ((redo: boolean) => void) | undefined {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit === undefined || (field !== this.field(edit) && field !== this.#grid.bar.text)) return undefined;
         return redo => { this.walk(edit, redo); };
     }
@@ -119,7 +119,7 @@ export class EditText<Row> {
     // A composition ended in one of the edit's surfaces: the next is a step of its own (ADR-0380 section 3's note of
     // 2026-11-07).
     readonly onComposed = (event: Event): void => {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit !== undefined && (this.holds(edit, event.target) || event.target === this.#grid.bar.text)) edit.history.compositionEnded();
     };
 }

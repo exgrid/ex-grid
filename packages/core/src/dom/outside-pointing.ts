@@ -11,8 +11,8 @@ import type { GridHost } from './grid-host';
 
 /** What pointing at the grid from outside asks of the grid. */
 export type OutsidePointingHost<Row> = Pick<GridHost<Row>,
-    'columnNamed' | 'destroyed' | 'editing' | 'header' | 'headerPx' | 'inHand' | 'inputOrder' | 'invalidate' | 'options'
-    | 'pointer' | 'presses' | 'reveals' | 'scrollLeftPx' | 'state' | 'styles' | 'totalRows' | 'viewport' | 'visible'>;
+    'columnNamed' | 'columnWidths' | 'destroyed' | 'editor' | 'header' | 'headerPx' | 'inHand' | 'inputOrder'
+    | 'invalidate' | 'options' | 'pointer' | 'presses' | 'reveals' | 'scroll' | 'state' | 'totalRows' | 'viewport'>;
 
 // A press handed over whose button is still down (ADR-0058): where it was, on a header or not, and where the pointer
 // stood, to place a header drag by its client delta.
@@ -72,7 +72,7 @@ export class OutsidePointing<Row> {
 
     // Whether the grid is pointed at now: declared so, and holding no open edit of its own, which a press goes to.
     now(): boolean {
-        return this.#declared?.isPointedAt === true && !this.#grid.editing;
+        return this.#declared?.isPointedAt === true && this.#grid.editor.open === undefined;
     }
 
     // Hears the declaration passed, and answers its steps; stops hearing one no longer passed.
@@ -134,7 +134,7 @@ export class OutsidePointing<Row> {
         if (this.#grid.pointer.inRowHeadings(event)) {
             if (at === undefined) return;
             press = { kind: 'severalCells' };
-        } else if (event.offsetX < 0 || event.offsetX >= this.#grid.styles.geometry.totalWidthPx || at === undefined) {
+        } else if (event.offsetX < 0 || event.offsetX >= this.#grid.columnWidths.styles.geometry.totalWidthPx || at === undefined) {
             // Past the last column the rows are dead space, not the last column again.
             return;
         } else if (event.shiftKey) {
@@ -211,7 +211,7 @@ export class OutsidePointing<Row> {
         if (drag.fromHeader) {
             // Placed by its client delta from the press, whatever element the event fired on, as a Heading drag is.
             const x = drag.x + (event.clientX - drag.clientX);
-            const column = Number.isFinite(x) ? this.#grid.styles.geometry.columnAt(x, this.#grid.scrollLeftPx) : undefined;
+            const column = Number.isFinite(x) ? this.#grid.columnWidths.styles.geometry.columnAt(x, this.#grid.scroll.leftPx) : undefined;
             moved = column !== undefined && column !== drag.from.column;
         } else {
             const at = event.target === this.#grid.viewport ? this.#grid.pointer.cellUnder(event) : undefined;
@@ -231,7 +231,7 @@ export class OutsidePointing<Row> {
 
     // The first painted row `isRow` names, or none.
     #paintedRowOf(isRow: (row: Row) => boolean): number | undefined {
-        const visible = this.#grid.visible;
+        const visible = this.#grid.scroll.visible;
         if (visible === undefined) return undefined;
         for (let row = visible.start; row < visible.start + visible.count; row += 1) {
             const held = this.#grid.inHand.at(row);
@@ -326,7 +326,7 @@ export class OutsidePointing<Row> {
     // Asked again only when what it reads changed, since a row's dashes ask the Consumer about every painted row.
     dashes(): SelectionRange | undefined {
         const dashes = this.#declared?.dashes;
-        const visible = this.#grid.visible;
+        const visible = this.#grid.scroll.visible;
         const asked: PointDashesAsked = {
             dashes, columns: this.#grid.options.columns, window: this.#grid.state.window, windowStart: this.#grid.state.windowStart,
             start: visible?.start, count: visible?.count, totalRows: this.#grid.totalRows,

@@ -8,7 +8,7 @@ import type { GridHost } from './grid-host';
 
 /** What a header's controls ask of the grid. */
 export type HeaderControlsHost<Row> = Pick<GridHost<Row>,
-    'cellLeftPx' | 'headerPx' | 'kept' | 'options' | 'pointed' | 'selection' | 'styles' | 'toggledFocus'>;
+    'columnWidths' | 'headerPx' | 'kept' | 'options' | 'places' | 'pointed' | 'toggledFocus'>;
 
 /** What the Consumer puts in a header: its Header Button and a Header Group's toggle, by a press or by a key. */
 export class HeaderControls<Row> {
@@ -23,7 +23,7 @@ export class HeaderControls<Row> {
     toggleGroup(group: HeaderGroup): void {
         const heard = defined(this.#grid.options.onHeaderGroupToggled, 'the toggle\'s onHeaderGroupToggled');
         this.#grid.kept.reconcile();
-        const { focus } = this.#grid.selection;
+        const { focus } = this.#grid.kept.selection;
         const toggle = group.toggled(focus === undefined ? undefined : itemAt(this.#grid.options.columns, focus.column).column.name);
         this.#grid.toggledFocus.keepForColumns(toggle);
         heard(toggle);
@@ -37,7 +37,7 @@ export class HeaderControls<Row> {
     // The header of the Focus's column, where it carries a Header Button; none while the header is hidden.
     placeAtFocus(): GridHeaderPlace | undefined {
         this.#grid.kept.reconcile();
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (this.#grid.options.hideHeader || focus === undefined || focus.column >= this.#grid.options.columns.length) return undefined;
         const place = { column: itemAt(this.#grid.options.columns, focus.column).column.name };
         return this.buttonAt(place) === undefined ? undefined : place;
@@ -53,7 +53,7 @@ export class HeaderControls<Row> {
 
     // A header's box in the grid's box, from the column offsets, the tiers and the scroll the grid holds: nothing is measured.
     #boxPx(place: GridHeaderPlace): GridHeaderBox | undefined {
-        const geometry = this.#grid.styles.geometry;
+        const geometry = this.#grid.columnWidths.styles.geometry;
         if (geometry.count !== this.#grid.options.columns.length) return undefined;
         const tierPx = this.#grid.options.metrics.headerHeightPx;
         const layout = this.#grid.options.headerLayout;
@@ -63,12 +63,12 @@ export class HeaderControls<Row> {
             const last = group.firstColumn + group.memberCount - 1;
             const topPx = (layout.tierCount - group.topTier) * tierPx;
             return {
-                leftPx: this.#grid.cellLeftPx(group.firstColumn), rightPx: this.#grid.cellLeftPx(last) + geometry.widthPxOf(last), topPx, bottomPx: topPx + (group.tierSpan * tierPx),
+                leftPx: this.#grid.places.leftPxOf(group.firstColumn), rightPx: this.#grid.places.leftPxOf(last) + geometry.widthPxOf(last), topPx, bottomPx: topPx + (group.tierSpan * tierPx),
             };
         }
         const at = this.#grid.options.columns.findIndex(({ column }) => column.name === place.column);
         if (at < 0) return undefined;
-        const leftPx = this.#grid.cellLeftPx(at);
+        const leftPx = this.#grid.places.leftPxOf(at);
         // The Filter Row stands under the headers, and is no part of one (ADR-0853).
         const bottomPx = this.#grid.headerPx;
         return { leftPx, rightPx: leftPx + geometry.widthPxOf(at), topPx: bottomPx - (layout.tierCount > 0 ? layout.leafTierSpanOf(at) * tierPx : bottomPx), bottomPx };

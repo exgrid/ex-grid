@@ -15,7 +15,7 @@ import { inInputRoot, inProductSurface } from './input-root';
 
 /** What taking a held input again asks of the grid. */
 export type HeldInputsHost<Row> = Pick<GridHost<Row>,
-    'copies' | 'destroyed' | 'editText' | 'inputRoot' | 'keyField' | 'live' | 'metaIsPrimary' | 'openEdit' | 'pastes'
+    'copies' | 'destroyed' | 'editor' | 'editText' | 'inputRoot' | 'keyField' | 'live' | 'metaIsPrimary' | 'pastes'
     | 'reports' | 'root'>;
 
 /** A press let through for the drag the browser starts from it (ADR-0362): the control its default focuses, and whether
@@ -75,7 +75,7 @@ export class HeldInputs<Row> {
         const holder = this.keyboardHolder();
         const put = input.kind === 'event' && input.event.type === 'beforeinput' && isA(input.event.target, 'Element') && input.event.target.isConnected
             ? input.event.target : holder;
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const own = put === this.#grid.keyField || (edit !== undefined && edit.slot === undefined && put === this.#grid.editText.field(edit));
         const field = own ? undefined : typedField(put);
         const before = field?.value;
@@ -203,7 +203,7 @@ export class HeldInputs<Row> {
         const waiting = this.#pressesWaiting[0];
         if (waiting !== undefined && active === waiting.control && waiting.from !== null && waiting.from.isConnected) active = waiting.from;
         if (isA(active, 'HTMLElement') && (this.#grid.root.contains(active) || inProductSurface(this.#grid.root, this.#grid.inputRoot, active))) return active;
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit !== undefined && edit.element.isConnected) return this.#grid.editText.field(edit) ?? edit.element;
         return this.#grid.keyField.isConnected ? this.#grid.keyField : this.#grid.root;
     }

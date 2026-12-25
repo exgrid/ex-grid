@@ -20,10 +20,9 @@ import type { TypingAim } from './dropped-aim';
 /** What the Cell Editor asks of the grid. */
 export type CellEditorHost<Row> = Pick<GridHost<Row>,
     'aims' | 'askReferences' | 'bar' | 'colouredText' | 'colouring' | 'copies' | 'dialogs' | 'editedRow' | 'editorPlace'
-    | 'editText' | 'entries' | 'extent' | 'firstVisibleCell' | 'help' | 'inHand' | 'inputOrder' | 'invalidate' | 'kept'
-    | 'keyboard' | 'live' | 'message' | 'options' | 'point' | 'presses' | 'referenceDrag' | 'reveals' | 'root' | 'rows'
-    | 'scroller' | 'selection' | 'sequence' | 'source' | 'textFit' | 'typing' | 'userWrites' | 'viewport' | 'visible'
-    | 'visualViewport'>;
+    | 'editText' | 'entries' | 'extent' | 'help' | 'inHand' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'live'
+    | 'message' | 'options' | 'places' | 'point' | 'presses' | 'referenceDrag' | 'reveals' | 'root' | 'rows' | 'scroll'
+    | 'scroller' | 'sequence' | 'source' | 'textFit' | 'typing' | 'userWrites' | 'viewport' | 'visualViewport'>;
 
 /** The edit that is open, from the key or the press that opened it until it ends, and the field it is typed in. */
 export class CellEditor<Row> {
@@ -52,9 +51,9 @@ export class CellEditor<Row> {
         if (this.#grid.aims.discarded()) return true;
         const extent = this.#grid.extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) return false;
-        let selection = this.#grid.selection;
+        let selection = this.#grid.kept.selection;
         if (selection.isEmpty) {
-            const start = this.#grid.firstVisibleCell();
+            const start = this.#grid.places.firstCell();
             if (start === undefined) return false;
             selection = selection.click(start, extent);
         }
@@ -105,7 +104,7 @@ export class CellEditor<Row> {
         // wheel or the scrollbar may have left the Focus under them, or away. Then it is followed as reaching its cell
         // is: the page brings it into the window at the nearest edge once it is painted, while the keyboard is still
         // this grid's. A Formula Bar edit is typed where the user already is, and moves nothing.
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (surface === 'cell' && focus !== undefined && sameCell(focus, at)) this.#grid.reveals.showAndFollow(at, true);
         const doc = this.#grid.root.ownerDocument;
         const resolved = itemAt(this.#grid.options.columns, at.column);
@@ -305,7 +304,7 @@ export class CellEditor<Row> {
     // among the rows painted, scrolled out or followed out by an order move, is not chased (ADR-0011): it is typed in
     // unseen, as before.
     #reveal(edit: OpenEdit<Row>): void {
-        const visible = this.#grid.visible;
+        const visible = this.#grid.scroll.visible;
         if (visible === undefined || this.#grid.editorPlace.isAway(edit.cell, visible)) return;
         this.#grid.reveals.show(edit.cell, true);
         this.#grid.invalidate();

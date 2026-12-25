@@ -21,7 +21,7 @@ export type RootKeysHost<Row> = Pick<GridHost<Row>,
     | 'editor' | 'editorKeys' | 'editText' | 'entries' | 'errorStep' | 'fillHandle' | 'filterBands' | 'find'
     | 'focusKeys' | 'gate' | 'handedVersion' | 'headerControls' | 'history' | 'inputOrder' | 'invalidate' | 'kept'
     | 'keyboard' | 'keyField' | 'metaIsPrimary' | 'options' | 'panelKeyboard' | 'popovers' | 'presses' | 'referenceDrag'
-    | 'root' | 'rowEdits' | 'rowPanels' | 'selection' | 'typing' | 'viewport' | 'works' | 'writeKeys'>;
+    | 'root' | 'rowEdits' | 'rowPanels' | 'typing' | 'viewport' | 'works' | 'writeKeys'>;
 
 // Whether an event is on something a popover holds.
 function isInside(popover: OpenPopover, target: EventTarget | null): boolean {
@@ -261,7 +261,7 @@ export class RootKeys<Row> {
             this.#grid.buttons.refuseDropped(dropped);
             return true;
         }
-        if (this.#grid.selection.isEmpty) return false;
+        if (this.#grid.kept.selection.isEmpty) return false;
         this.taken(event);
         this.#grid.focusKeys.engage();
         return true;
@@ -391,7 +391,7 @@ export class RootKeys<Row> {
         // given onHeaderGroupToggled (ADR-0400 section 4); where none answers, the key is the page's.
         const groupKey = options.onHeaderGroupToggled === undefined ? undefined : headerGroupKeyOf(press);
         if (groupKey === undefined) return false;
-        const { focus } = this.#grid.selection;
+        const { focus } = this.#grid.kept.selection;
         const group = focus === undefined ? undefined : options.headerLayout.toggleOver(focus.column, groupKey === 'expand');
         if (group === undefined) return true;
         this.taken(event);
@@ -446,7 +446,7 @@ export class RootKeys<Row> {
         if (heard === undefined || !this.#grid.options.declaredKeys.has(key)) return false;
         this.taken(event);
         const pressed: GridDeclaredKeyPress = Object.freeze({
-            key, editOpen: this.#grid.editor.open !== undefined, selection: this.#grid.selection, rowSequenceVersion: this.#grid.handedVersion(),
+            key, editOpen: this.#grid.editor.open !== undefined, selection: this.#grid.kept.selection, rowSequenceVersion: this.#grid.handedVersion(),
         });
         // An answer still out takes the key's place in the Input Order: every input made after the key is held until it
         // settles, as behind Blazor's awaited OnDeclaredKey (ADR-0240's note of 2026-10-19). A failure the handler throws

@@ -34,8 +34,8 @@ import type { HeaderMatches } from './header-band';
 /** What Find asks of the grid. */
 export type FindHost<Row> = Pick<GridHost<Row>,
     'commits' | 'destroyed' | 'entries' | 'extent' | 'gate' | 'inHand' | 'inputOrder' | 'invalidate' | 'kept'
-    | 'keyboard' | 'labelOf' | 'live' | 'options' | 'popovers' | 'reveals' | 'root' | 'rowHeadings' | 'selection'
-    | 'sequence' | 'settled' | 'source' | 'state' | 'statusLine' | 'totalRows' | 'userWrites' | 'works' | 'writeKeys'>;
+    | 'keyboard' | 'labelOf' | 'live' | 'options' | 'popovers' | 'reveals' | 'root' | 'rowHeadings' | 'sequence'
+    | 'settled' | 'source' | 'state' | 'statusLine' | 'totalRows' | 'userWrites' | 'works' | 'writeKeys'>;
 
 // The names of columns, as a request carries them.
 function named<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
@@ -285,7 +285,7 @@ export class FindAndReplace<Row> {
         this.#current = { cell: found, version: this.#grid.sequence() };
         this.#currentHeader = undefined;
         this.#setOutcome({ kind: 'found' });
-        this.#grid.kept.apply(this.#grid.selection.click(found, this.#grid.extent));
+        this.#grid.kept.apply(this.#grid.kept.selection.click(found, this.#grid.extent));
         this.#grid.reveals.showAndFollow(found);
     }
 
@@ -324,7 +324,7 @@ export class FindAndReplace<Row> {
         if (this.#grid.popovers.findPlace === undefined || this.#held.text === '' || source.find === undefined) return;
         this.giveUpStep();
         this.#grid.kept.reconcile();
-        const selection = this.#grid.selection;
+        const selection = this.#grid.kept.selection;
         const scope = !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined;
         // The headers this step may stop on, read now and carried with it; a Selection as the scope searches
         // none. The header it starts from, when the current match is one.
@@ -440,7 +440,7 @@ export class FindAndReplace<Row> {
         // same ranges; without one it collapses onto the match. A scope is kept only while it is the Selection
         // the step was asked under: one the columns moved has been dropped (ADR-0011), and one the user replaced
         // is theirs, and either way the match is clicked onto.
-        const held = this.#grid.selection;
+        const held = this.#grid.kept.selection;
         const within = request.scope !== undefined && held === selection && held.contains(found);
         this.#grid.kept.apply(within ? held.focusOn(found, this.#grid.extent) : held.click(found, this.#grid.extent));
         this.#grid.reveals.showAndFollow(found);
@@ -468,7 +468,7 @@ export class FindAndReplace<Row> {
     // and the next step starts from where they moved to (ADR-0333).
     #forgetHeaderOffSelection(): void {
         const current = this.#currentHeader;
-        if (current !== undefined && current.selection !== this.#grid.selection) this.#dropHeader();
+        if (current !== undefined && current.selection !== this.#grid.kept.selection) this.#dropHeader();
     }
 
     // No header is current any more, and the panel no longer says one was found: it would name a header that
@@ -484,7 +484,7 @@ export class FindAndReplace<Row> {
     #landOnHeader(header: FindHeader): void {
         this.#current = undefined;
         const { columns, headerLayout } = this.#grid.options;
-        this.#currentHeader = { id: header.id, selection: this.#grid.selection, columns, layout: headerLayout };
+        this.#currentHeader = { id: header.id, selection: this.#grid.kept.selection, columns, layout: headerLayout };
         this.#setOutcome({ kind: 'foundInHeader', header: header.text });
         this.#grid.reveals.showColumns(header.firstColumn, header.lastColumn);
     }
@@ -507,7 +507,7 @@ export class FindAndReplace<Row> {
         }
         const current = this.#current;
         if (current === undefined) return;
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (focus === undefined || !sameCell(focus, current.cell) || current.version !== this.#grid.sequence()) this.#current = undefined;
     }
 
@@ -703,7 +703,7 @@ export class FindAndReplace<Row> {
         // The write moves the Focus nowhere, and no match is current after it (ADR-0332 §4).
         this.#current = undefined;
         this.#dropHeader();
-        const selection = this.#grid.selection;
+        const selection = this.#grid.kept.selection;
         const { columns } = this.#grid.options;
         const request: GridReplaceRequest = Object.freeze({
             ...this.#pattern(), replacement: held.replaceText,
@@ -833,7 +833,7 @@ export class FindAndReplace<Row> {
         if (panel === undefined || this.#held.text === '' || !this.#canFindAll) return;
         this.#dropList();
         this.#grid.kept.reconcile();
-        const selection = this.#grid.selection;
+        const selection = this.#grid.kept.selection;
         const scope = !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined;
         const pattern = this.#pattern();
         // A Selection as the scope searches no header, as a step's does (ADR-0333 §3).
@@ -1127,7 +1127,7 @@ export class FindAndReplace<Row> {
             this.#currentHeader = undefined;
             this.#setOutcome({ kind: 'found' });
             // Within a selected scope the Selection stands and the Focus moves inside it, as a step's does.
-            const held = this.#grid.selection;
+            const held = this.#grid.kept.selection;
             const within = list.request.scope !== undefined && !held.isOneCell && held.contains(found);
             this.#grid.kept.apply(within ? held.focusOn(found, this.#grid.extent) : held.click(found, this.#grid.extent));
             this.#grid.reveals.showAndFollow(found);

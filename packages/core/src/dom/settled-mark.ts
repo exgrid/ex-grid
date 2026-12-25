@@ -5,8 +5,8 @@ import type { GridHost } from './grid-host';
 
 /** What the Settled Mark asks of the grid. */
 export type SettledMarkHost<Row> = Pick<GridHost<Row>,
-    'boxOwed' | 'copies' | 'destroyed' | 'errorStep' | 'filterBands' | 'find' | 'inputOrder' | 'live' | 'message'
-    | 'passOwed' | 'popovers' | 'reveals' | 'root' | 'statusLine'>;
+    'copies' | 'destroyed' | 'errorStep' | 'filterBands' | 'find' | 'inputOrder' | 'layoutTold' | 'live' | 'message'
+    | 'passOwed' | 'popovers' | 'reveals' | 'root' | 'scroll' | 'statusLine'>;
 
 /** Says on the grid element whether anything is still owed to the page, and waits for what a Framework Adapter owes it. */
 export class SettledMark<Row> {
@@ -27,7 +27,7 @@ export class SettledMark<Row> {
     // no page follow, and the browser has told the box and the ceiling (ADR-0220). A follow armed while the box
     // holds no row waits on the browser to grow the box, which nothing the grid does brings, so it is not owed.
     look(): void {
-        this.show(!this.#grid.passOwed && !this.#grid.boxOwed && !this.#grid.live.owes && !this.#grid.filterBands.waits
+        this.show(!this.#grid.passOwed && !this.#grid.scroll.owes && !this.#grid.layoutTold.owed && !this.#grid.live.owes && !this.#grid.filterBands.waits
             && !this.#grid.reveals.underWay && !this.#grid.copies.writing && !this.#grid.popovers.fetching
             && !this.#grid.find.out && !this.#grid.errorStep.out && !this.#grid.statusLine.countingErrors && !this.#grid.inputOrder.answerOut
             && !this.#grid.message.owed && this.#holds === 0);

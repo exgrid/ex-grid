@@ -20,9 +20,9 @@ import type { GridHost } from './grid-host';
 
 /** What the fields that search and filter asks of the grid. */
 export type FilterBandsHost<Row> = Pick<GridHost<Row>,
-    'columnMenu' | 'columnNamed' | 'commits' | 'formulaBarPx' | 'header' | 'headerPx' | 'ids' | 'inputOrder'
-    | 'invalidate' | 'keyboard' | 'labelOf' | 'live' | 'options' | 'pointed' | 'popovers' | 'reports' | 'reveals'
-    | 'root' | 'rowHeadings' | 'scrollable' | 'scroller' | 'settled' | 'source' | 'state' | 'styles'>;
+    'columnMenu' | 'columnNamed' | 'columnWidths' | 'commits' | 'formulaBarPx' | 'header' | 'headerPx' | 'ids'
+    | 'inputOrder' | 'invalidate' | 'keyboard' | 'labelOf' | 'live' | 'options' | 'pointed' | 'popovers' | 'reports'
+    | 'reveals' | 'root' | 'rowHeadings' | 'scroll' | 'scroller' | 'settled' | 'source' | 'state'>;
 
 /** The fields that search and filter the rows from the grid itself: the Search Box, the Filter Row and the Filter Builder's band. */
 export class FilterBands<Row> {
@@ -121,13 +121,13 @@ export class FilterBands<Row> {
             return;
         }
         if (this.#grid.header.element.nextSibling !== row.element) this.#grid.header.element.after(row.element);
-        const { geometry } = this.#grid.styles;
+        const { geometry } = this.#grid.columnWidths.styles;
         const stands = geometry.count === this.#grid.options.columns.length;
         const field = (c: number): FilterRowField => {
             const { column, header } = itemAt(this.#grid.options.columns, c);
             const pinned = geometry.isHeld(c);
             return {
-                name: column.name, index: c, pinned, style: pinned ? this.#grid.styles.pinnedCell(c) : this.#grid.styles.cell(c),
+                name: column.name, index: c, pinned, style: pinned ? this.#grid.columnWidths.styles.pinnedCell(c) : this.#grid.columnWidths.styles.cell(c),
                 awayStyle: `position: absolute; left: ${geometry.offsetPxOf(c)}px; width: ${geometry.widthPxOf(c)}px`,
                 column: column.queryable === false ? undefined : { type: column.type, dateType: column.dateType, culture: this.#grid.options.culture, temporal: this.#grid.options.temporal, words: id => this.#grid.labelOf(id) },
                 spec: filterOf(this.#grid.state.filter, column.name),
@@ -135,13 +135,13 @@ export class FilterBands<Row> {
                 textOf: value => textFor(column, value),
             };
         };
-        const scrollable = this.#grid.scrollable;
+        const scrollable = this.#grid.scroll.scrollable;
         const slice = scrollable === undefined ? [] : Array.from({ length: scrollable.count }, (_, i) => scrollable.start + i);
         const painted = [...geometry.heldColumns, ...slice].toSorted((a, b) => a - b);
         row.paint({
             topPx: this.#grid.headerPx, heightPx: this.#grid.options.metrics.headerHeightPx, rowIndex: headerRowsOf(this.#grid.options.headerLayout) + 1,
-            lead: this.#grid.rowHeadings.style, gap: scrollable !== undefined && this.#grid.styles.hasGap(scrollable.start) ? this.#grid.styles.gap(scrollable.start) : undefined,
-            trailing: { first: geometry.firstTrailing, gap: this.#grid.styles.gapBeforeTrailing(scrollable) },
+            lead: this.#grid.rowHeadings.style, gap: scrollable !== undefined && this.#grid.columnWidths.styles.hasGap(scrollable.start) ? this.#grid.columnWidths.styles.gap(scrollable.start) : undefined,
+            trailing: { first: geometry.firstTrailing, gap: this.#grid.columnWidths.styles.gapBeforeTrailing(scrollable) },
             fields: stands ? painted.map(field) : [],
             fieldOf: name => {
                 const c = stands ? this.#grid.columnNamed(name) : undefined;

@@ -9,10 +9,9 @@ import type { GridHost } from './grid-host';
 
 /** What a drag across the Headings asks of the grid. */
 export type HeadingDragHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'barPx' | 'cellLeftPx' | 'commits' | 'edgeScroll' | 'extent' | 'firstVisibleColumn'
-    | 'firstVisibleRow' | 'geometry' | 'header' | 'headerPresses' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard'
-    | 'options' | 'pointer' | 'presses' | 'root' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'styles'
-    | 'visibleHeightPx' | 'visibleWidthPx'>;
+    'bandHeightPx' | 'barPx' | 'columnWidths' | 'commits' | 'edgeScroll' | 'extent' | 'header' | 'headerPresses'
+    | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'options' | 'places' | 'pointer' | 'presses' | 'root'
+    | 'scroll' | 'scroller'>;
 
 /** Follows a press on a Column or a Row Heading: the whole columns or rows it selects as it is dragged, and the tip that says how many. */
 export class HeadingDrag<Row> {
@@ -52,7 +51,7 @@ export class HeadingDrag<Row> {
     pressColumn(event: MouseEvent, column: number): void {
         this.forget();
         this.#origin = {
-            x: event.offsetX - this.#grid.scrollLeftPx, y: event.offsetY - this.#grid.bandHeightPx, clientX: event.clientX, clientY: event.clientY,
+            x: event.offsetX - this.#grid.scroll.leftPx, y: event.offsetY - this.#grid.bandHeightPx, clientX: event.clientX, clientY: event.clientY,
         };
         this.#grid.presses.setDragging(true);
         // Where a click selects (ADR-0050, item 1), the press selects at once and its click is the gesture's tail,
@@ -82,9 +81,9 @@ export class HeadingDrag<Row> {
     // The Extent on the Heading at this row or column, along the drag's axis: the page scrolls under a pointer that rests at
     // the grid's edge. Whether the Selection changed.
     extendTo(row: number, column: number): boolean {
-        const current = this.#grid.selection;
-        return this.#grid.kept.apply(this.#axis === 'rows' ? current.extendToRow(row, this.#grid.extent, this.#grid.firstVisibleColumn)
-            : current.extendToColumn(column, this.#grid.extent, this.#grid.firstVisibleRow));
+        const current = this.#grid.kept.selection;
+        return this.#grid.kept.apply(this.#axis === 'rows' ? current.extendToRow(row, this.#grid.extent, this.#grid.places.firstColumn)
+            : current.extendToColumn(column, this.#grid.extent, this.#grid.places.firstRow));
     }
 
     // Whether a press on a Column Heading has not become a drag yet. Read through a getter: after move, which
@@ -108,7 +107,7 @@ export class HeadingDrag<Row> {
         this.#grid.keyboard.keepTab();
         const y = this.#grid.pointer.viewportYOf(event);
         if (y === undefined) return;
-        this.#origin = { x: event.offsetX - this.#grid.scrollLeftPx, y, clientX: event.clientX, clientY: event.clientY };
+        this.#origin = { x: event.offsetX - this.#grid.scroll.leftPx, y, clientX: event.clientX, clientY: event.clientY };
         this.#grid.presses.setDragging(true);
         this.#beginRows(row, event.shiftKey, this.#grid.pointer.toggles(event));
     }
@@ -120,8 +119,8 @@ export class HeadingDrag<Row> {
             this.#grid.presses.setDragging(false);
             return;
         }
-        const current = this.#grid.selection;
-        const first = this.#grid.firstVisibleColumn;
+        const current = this.#grid.kept.selection;
+        const first = this.#grid.places.firstColumn;
         if (toggles && current.coversRow(row, extent)) {
             this.#grid.kept.apply(current.toggleRow(row, extent, first));
             this.#grid.presses.setDragging(false);
@@ -144,8 +143,8 @@ export class HeadingDrag<Row> {
             this.#grid.presses.setDragging(false);
             return;
         }
-        const current = this.#grid.selection;
-        const first = this.#grid.firstVisibleRow;
+        const current = this.#grid.kept.selection;
+        const first = this.#grid.places.firstRow;
         if (toggles && current.coversColumn(column, extent)) {
             this.#grid.kept.apply(current.toggleColumn(column, extent, first));
             this.#grid.presses.setDragging(false);
@@ -171,14 +170,14 @@ export class HeadingDrag<Row> {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         // Along the Row Headings only the pointer's row counts, whatever column it is over (ADR-0050, item 1).
         if (this.#axis === 'rows') {
-            const geometry = this.#grid.geometry;
-            const row = geometry?.rowAt(geometry.contentOffsetAt(this.#grid.scrollTopPx) + y);
+            const geometry = this.#grid.scroll.geometry;
+            const row = geometry?.rowAt(geometry.contentOffsetAt(this.#grid.scroll.topPx) + y);
             if (row === undefined) return;
-            if (this.#grid.kept.apply(this.#grid.selection.extendToRow(row, this.#grid.extent, this.#grid.firstVisibleColumn))) this.#grid.invalidate();
+            if (this.#grid.kept.apply(this.#grid.kept.selection.extendToRow(row, this.#grid.extent, this.#grid.places.firstColumn))) this.#grid.invalidate();
             this.#grid.edgeScroll.pointerAt(x, y);
             return;
         }
-        const column = this.#grid.styles.geometry.columnAt(x + this.#grid.scrollLeftPx, this.#grid.scrollLeftPx);
+        const column = this.#grid.columnWidths.styles.geometry.columnAt(x + this.#grid.scroll.leftPx, this.#grid.scroll.leftPx);
         if (column === undefined) return;
         const pending = this.#pressed;
         if (pending !== undefined) {
@@ -188,7 +187,7 @@ export class HeadingDrag<Row> {
             this.#grid.invalidate();
             if (!this.#dragging) return;
         }
-        if (this.#grid.kept.apply(this.#grid.selection.extendToColumn(column, this.#grid.extent, this.#grid.firstVisibleRow))) this.#grid.invalidate();
+        if (this.#grid.kept.apply(this.#grid.kept.selection.extendToColumn(column, this.#grid.extent, this.#grid.places.firstRow))) this.#grid.invalidate();
         this.#grid.edgeScroll.pointerAt(x, y);
     }
 
@@ -197,7 +196,7 @@ export class HeadingDrag<Row> {
     // painted and the Name Box names the Focus.
     tipText(): string | undefined {
         const label = this.#grid.options.formulaBar.nameBoxSizeLabel;
-        const range = this.#grid.selection.focusRange;
+        const range = this.#grid.kept.selection.focusRange;
         if (!this.#grid.presses.dragging || !this.#dragging || this.#pressed !== undefined || label === undefined || range === undefined) return undefined;
         const covered = this.#axis === 'columns' ? range.columnCount : range.rowCount;
         if (covered <= 1) return undefined;
@@ -212,8 +211,8 @@ export class HeadingDrag<Row> {
     // pointer and saying nothing to assistive technology, to which the live region describes the range (ADR-0033).
     paintTip(): void {
         const text = this.tipText();
-        const extent = this.#grid.selection.extent;
-        const geometry = this.#grid.geometry;
+        const extent = this.#grid.kept.selection.extent;
+        const geometry = this.#grid.scroll.geometry;
         if (text === undefined || extent === undefined || geometry === undefined) {
             this.#tip?.remove();
             this.#tip = undefined;
@@ -227,18 +226,18 @@ export class HeadingDrag<Row> {
             this.#tip = tip;
         }
         const band = this.#grid.bandHeightPx;
-        const width = Math.min(this.#grid.options.metrics.cellMetrics.for('text').estimatePx(text), Math.max(0, this.#grid.visibleWidthPx));
+        const width = Math.min(this.#grid.options.metrics.cellMetrics.for('text').estimatePx(text), Math.max(0, this.#grid.scroll.visibleWidthPx));
         let left: number;
         let top: number;
         if (this.#axis === 'columns') {
-            left = this.#grid.cellLeftPx(extent.column);
+            left = this.#grid.places.leftPxOf(extent.column);
             top = band;
         } else {
-            left = this.#grid.styles.geometry.leadWidthPx;
-            top = Math.min(Math.max(band + geometry.viewportTopPxOf(extent.row, this.#grid.scrollTopPx), band),
-                Math.max(band, this.#grid.visibleHeightPx - this.#grid.options.metrics.rowHeightPx));
+            left = this.#grid.columnWidths.styles.geometry.leadWidthPx;
+            top = Math.min(Math.max(band + geometry.viewportTopPxOf(extent.row, this.#grid.scroll.topPx), band),
+                Math.max(band, this.#grid.scroll.visibleHeightPx - this.#grid.options.metrics.rowHeightPx));
         }
-        left = Math.min(Math.max(left, 0), Math.max(0, this.#grid.visibleWidthPx - width));
+        left = Math.min(Math.max(left, 0), Math.max(0, this.#grid.scroll.visibleWidthPx - width));
         writeAttribute(tip, 'style', `left: ${left}px; top: ${this.#grid.barPx + top}px; width: ${width}px`);
         if (tip.textContent !== text) tip.textContent = text;
         if (tip.parentNode !== this.#grid.root) this.#grid.scroller.after(tip);

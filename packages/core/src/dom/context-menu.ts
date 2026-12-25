@@ -18,10 +18,10 @@ import type { OrderTaken } from './order-taken';
 
 /** What the Context Menu asks of the grid. */
 export type ContextMenuHost<Row> = Pick<GridHost<Row>,
-    'cellLeftPx' | 'commits' | 'copies' | 'destroyed' | 'entries' | 'extent' | 'fillHandle' | 'focusKeys' | 'gate'
-    | 'geometry' | 'handedVersion' | 'inputOrder' | 'kept' | 'keyboard' | 'options' | 'orderNow' | 'pastes' | 'pointed'
-    | 'pointer' | 'popovers' | 'root' | 'rowEdits' | 'rowResize' | 'scrollLeftPx' | 'scrollTopPx' | 'selection'
-    | 'state' | 'stillUnder' | 'totalRows' | 'touch' | 'turnPageTo' | 'viewport' | 'works' | 'writeKeys'>;
+    'commits' | 'copies' | 'destroyed' | 'entries' | 'extent' | 'fillHandle' | 'focusKeys' | 'gate' | 'handedVersion'
+    | 'inputOrder' | 'kept' | 'keyboard' | 'options' | 'orderNow' | 'pastes' | 'places' | 'pointed' | 'pointer'
+    | 'popovers' | 'root' | 'rowEdits' | 'rowResize' | 'scroll' | 'state' | 'stillUnder' | 'totalRows' | 'touch'
+    | 'viewport' | 'works' | 'writeKeys'>;
 
 /** The commands a Consumer's `contextCommands` answered, checked: a command the menu cannot show or run is the
  * Consumer's defect, refused by name rather than shown as a blank or a button that does nothing. */
@@ -82,15 +82,15 @@ export class ContextMenu<Row> {
             return;
         }
         this.#grid.keyboard.keepTab();
-        const selection = this.#grid.selection;
+        const selection = this.#grid.kept.selection;
         if (!selection.contains(at)) this.#grid.kept.apply(selection.click(at, this.#grid.extent));
-        this.open(at, pressed === undefined ? event.offsetX - this.#grid.scrollLeftPx : pressed.leftPx, topPx);
+        this.open(at, pressed === undefined ? event.offsetX - this.#grid.scroll.leftPx : pressed.leftPx, topPx);
     };
 
     // Notes a press that raises the menu, where it was made; any other ends the one before it.
     pressed(event: MouseEvent, secondary: boolean): void {
         this.#press = !secondary ? undefined
-            : event.target === this.#grid.viewport ? { at: this.#grid.pointer.cellUnder(event), leftPx: event.offsetX - this.#grid.scrollLeftPx, topPx: this.#grid.pointer.viewportYOf(event) }
+            : event.target === this.#grid.viewport ? { at: this.#grid.pointer.cellUnder(event), leftPx: event.offsetX - this.#grid.scroll.leftPx, topPx: this.#grid.pointer.viewportYOf(event) }
                 : this.#grid.rowResize.gripPoint(event);
     }
 
@@ -104,11 +104,11 @@ export class ContextMenu<Row> {
     // already is (ADR-0036).
     openAtFocus(): void {
         this.#grid.kept.reconcile();
-        const focus = this.#grid.selection.focus;
-        if (focus === undefined || this.#grid.geometry === undefined) return;
-        this.#grid.turnPageTo(focus.row);
-        const geometry = defined(this.#grid.geometry, 'the geometry a page turn resolves');
-        this.open(focus, this.#grid.cellLeftPx(focus.column), geometry.viewportTopPxOf(focus.row, this.#grid.scrollTopPx));
+        const focus = this.#grid.kept.selection.focus;
+        if (focus === undefined || this.#grid.scroll.geometry === undefined) return;
+        this.#grid.scroll.turnPageTo(focus.row);
+        const geometry = defined(this.#grid.scroll.geometry, 'the geometry a page turn resolves');
+        this.open(focus, this.#grid.places.leftPxOf(focus.column), geometry.viewportTopPxOf(focus.row, this.#grid.scroll.topPx));
     }
 
     // Opens the Context Menu on `cell`, at (leftPx, topPx) in the Viewport's readable box: the core's commands,
@@ -125,7 +125,7 @@ export class ContextMenu<Row> {
         const { column } = itemAt(this.#grid.options.columns, cell.column);
         const context: GridContextMenuContext<Row> = Object.freeze({
             row: itemAt(window, slice), column: column.name, columnType: column.type,
-            selection: this.#grid.selection.ranges, rowSequenceVersion: this.#grid.handedVersion(), commands: core,
+            selection: this.#grid.kept.selection.ranges, rowSequenceVersion: this.#grid.handedVersion(), commands: core,
         });
         const answer = this.#grid.options.contextCommands === undefined ? Object.freeze([]) : this.#grid.options.contextCommands(context);
         if (!isThenable(answer)) {
@@ -142,7 +142,7 @@ export class ContextMenu<Row> {
             // menu goes (ADR-0011, ADR-0036), or was placed elsewhere by the Consumer: no menu stands over another
             // Selection.
             if (this.#grid.destroyed || !this.#grid.stillUnder(against) || !sameItems(this.#grid.kept.columnNames, names)
-                || !sameRanges(this.#grid.selection.ranges, context.selection)) return;
+                || !sameRanges(this.#grid.kept.selection.ranges, context.selection)) return;
             this.#stand(context, [...core, ...checkedCommands(extra)], against, leftPx, topPx, client);
         }, (error: unknown) => {
             // Given up by whoever answers, who says why itself, as a Find step is: no menu stands, and nothing more is
@@ -154,7 +154,7 @@ export class ContextMenu<Row> {
 
     // The core's own commands for a menu on `cell`, before the Consumer's.
     #commands(cell: CellPosition, against: OrderTaken, client: ClientPoint | undefined): readonly GridCommand[] {
-        const canCopy = !this.#grid.selection.isEmpty;
+        const canCopy = !this.#grid.kept.selection.isEmpty;
         const core: GridCommand[] = [
             coreCommand(gridCommandIds.copy, canCopy, () => { this.#grid.copies.command(false); }),
         ];
@@ -165,11 +165,11 @@ export class ContextMenu<Row> {
         if (this.#grid.gate.hasTaker(this.#grid.options.onPaste)) core.push(coreCommand(gridCommandIds.paste, canCopy, () => this.#grid.pastes.command()));
         // While touch is the input, a grid that fills offers Fill here: a phone has no fill handle to drag (ADR-0700 s11).
         if (this.#grid.touch.handles && this.#grid.options.showFillHandle && this.#grid.options.onFill !== undefined) {
-            core.push(coreCommand(gridCommandIds.fill, fillHandleRange(this.#grid.selection) !== undefined, () => { this.#grid.fillHandle.enterPreview(); }));
+            core.push(coreCommand(gridCommandIds.fill, fillHandleRange(this.#grid.kept.selection) !== undefined, () => { this.#grid.fillHandle.enterPreview(); }));
         }
         // While touch is the input, the edit a double tap opens and Delete's clear, which a phone has no key for (ADR-0700 s14).
         if (this.#grid.touch.handles) {
-            const focus = this.#grid.selection.focus;
+            const focus = this.#grid.kept.selection.focus;
             const editable = focus !== undefined && this.#grid.entries.isEditableCell(focus);
             core.push(coreCommand(gridCommandIds.edit, editable, () => {
                 if (focus === undefined) return;
@@ -178,7 +178,7 @@ export class ContextMenu<Row> {
             }));
             if (this.#grid.gate.hasTaker(this.#grid.options.onClear)) core.push(coreCommand(gridCommandIds.clear, canCopy, () => { this.#grid.writeKeys.clear(); }));
         }
-        const named = rowsRefusal(this.#grid.selection.ranges, this.#grid.totalRows, this.#grid.options.columns.length) === undefined;
+        const named = rowsRefusal(this.#grid.kept.selection.ranges, this.#grid.totalRows, this.#grid.options.columns.length) === undefined;
         if (this.#grid.options.onInsertRows !== undefined) {
             core.push(coreCommand(gridCommandIds.insertRowsAbove, named, () => { this.#grid.rowEdits.insert('above'); }),
                 coreCommand(gridCommandIds.insertRowsBelow, named, () => { this.#grid.rowEdits.insert('below'); }));

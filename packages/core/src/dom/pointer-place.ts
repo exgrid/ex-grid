@@ -6,8 +6,8 @@ import type { GridHost } from './grid-host';
 
 /** What reading a pointer's place asks of the grid. */
 export type PointerPlaceHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'geometry' | 'headerPx' | 'metaIsPrimary' | 'options' | 'presses' | 'rowHeadings' | 'scrollLeftPx'
-    | 'scrollTopPx' | 'spacer' | 'styles' | 'visible'>;
+    'bandHeightPx' | 'columnWidths' | 'headerPx' | 'metaIsPrimary' | 'options' | 'presses' | 'rowHeadings' | 'scroll'
+    | 'spacer'>;
 
 /** Where a pointer event is, among the cells and over the header, by arithmetic on its offsets: nothing is measured. */
 export class PointerPlace<Row> {
@@ -38,27 +38,27 @@ export class PointerPlace<Row> {
     // The column under a press on the header, whatever tier it is in: none in the corner where the Headings
     // meet, or past the last column, where columnAt would clamp for a drag.
     columnUnderHeader(event: MouseEvent): number | undefined {
-        const geometry = this.#grid.styles.geometry;
+        const geometry = this.#grid.columnWidths.styles.geometry;
         const x = event.offsetX;
-        if (!Number.isFinite(x) || !Number.isFinite(event.offsetY) || geometry.isInLead(x, this.#grid.scrollLeftPx)
+        if (!Number.isFinite(x) || !Number.isFinite(event.offsetY) || geometry.isInLead(x, this.#grid.scroll.leftPx)
             || x < 0 || x >= geometry.totalWidthPx) return undefined;
-        return geometry.columnAt(x, this.#grid.scrollLeftPx);
+        return geometry.columnAt(x, this.#grid.scroll.leftPx);
     }
 
     // Whether a pointer on the rows or the header is over the Row Headings' strip, which names no column (ADR-0050, item 1).
     inRowHeadings(at: { readonly offsetX: number }): boolean {
-        return this.#grid.rowHeadings.style !== undefined && this.#grid.styles.geometry.isInLead(at.offsetX, this.#grid.scrollLeftPx);
+        return this.#grid.rowHeadings.style !== undefined && this.#grid.columnWidths.styles.geometry.isInLead(at.offsetX, this.#grid.scroll.leftPx);
     }
 
     // Where a pointer on the Viewport stands in its readable box, down from the top of the rows, or none
     // with no rows painted to read it against.
     viewportYOf(event: MouseEvent): number | undefined {
-        const geometry = this.#grid.geometry;
-        const visible = this.#grid.visible;
+        const geometry = this.#grid.scroll.geometry;
+        const visible = this.#grid.scroll.visible;
         const point = this.pointOf(event);
         return geometry === undefined || visible === undefined || point === undefined
             ? undefined
-            : point.y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#grid.scrollTopPx);
+            : point.y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#grid.scroll.topPx);
     }
 
     // The cell under a pointer on the Viewport, by arithmetic on its offsets (ADR-0012): rows counted from
@@ -75,23 +75,23 @@ export class PointerPlace<Row> {
     // browser's fact, not a measurement. Outside the readable box there is no cell to read.
     pointOf(event: MouseEvent): { readonly x: number; readonly y: number } | undefined {
         if (event.target !== this.#grid.spacer) return { x: event.offsetX, y: event.offsetY };
-        const geometry = this.#grid.geometry;
-        const visible = this.#grid.visible;
+        const geometry = this.#grid.scroll.geometry;
+        const visible = this.#grid.scroll.visible;
         if (geometry === undefined || visible === undefined) return undefined;
-        const readable = event.offsetY - this.#grid.scrollTopPx - this.#grid.bandHeightPx;
+        const readable = event.offsetY - this.#grid.scroll.topPx - this.#grid.bandHeightPx;
         if (readable < 0 || readable >= geometry.viewportHeightPx) return undefined;
-        return { x: event.offsetX, y: readable - geometry.offsetPxOf(visible.start) + geometry.contentOffsetAt(this.#grid.scrollTopPx) };
+        return { x: event.offsetX, y: readable - geometry.offsetPxOf(visible.start) + geometry.contentOffsetAt(this.#grid.scroll.topPx) };
     }
 
     // The cell at a pair of offsets into the Viewport, whose top edge is the first painted row's.
     cellAt(x: number, y: number): CellPosition | undefined {
-        const geometry = this.#grid.geometry;
-        const visible = this.#grid.visible;
+        const geometry = this.#grid.scroll.geometry;
+        const visible = this.#grid.scroll.visible;
         if (geometry === undefined || visible === undefined) return undefined;
         // Read in the readable area, where a band's pixels are its Pinned Row's (ADR-0600).
-        const row = geometry.rowAtReadable(y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#grid.scrollTopPx), this.#grid.scrollTopPx,
+        const row = geometry.rowAtReadable(y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#grid.scroll.topPx), this.#grid.scroll.topPx,
             this.#grid.presses.draggedFrom);
-        const column = this.#grid.styles.geometry.columnAt(x, this.#grid.scrollLeftPx);
+        const column = this.#grid.columnWidths.styles.geometry.columnAt(x, this.#grid.scroll.leftPx);
         return row === undefined || column === undefined ? undefined : cellPosition(row, column);
     }
 }

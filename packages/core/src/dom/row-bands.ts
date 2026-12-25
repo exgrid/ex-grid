@@ -8,7 +8,7 @@ import type { GridHost } from './grid-host';
 
 /** What the bands of held rows ask of the grid. */
 export type RowBandsHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'geometry' | 'ids' | 'listenOnBand' | 'placement' | 'root' | 'spacer' | 'viewport' | 'write'>;
+    'attributes' | 'bandHeightPx' | 'ids' | 'listenOnBand' | 'root' | 'scroll' | 'spacer' | 'viewport'>;
 
 /** The layers a set of rows is painted under (ADR-0008, ADR-0206), and what they hold as last painted, so an unchanged pass writes
  * nothing. */
@@ -112,7 +112,7 @@ export class RowBands<Row> {
     // The row at `px` down from the top of a band holding `band`, or none past its rows (ADR-0600).
     rowAt(band: RowRange, px: number): number | undefined {
         if (px < 0) return undefined;
-        const placement = this.#grid.placement;
+        const placement = this.#grid.scroll.placement;
         // A band holds a handful of rows, each at a height that may be its own (ADR-0870).
         for (let row = band.start; row < band.start + band.count; row++) if (px < placement.spanPx(band.start, row + 1)) return row;
         return undefined;
@@ -120,7 +120,7 @@ export class RowBands<Row> {
 
     // The rows a band holds now, or none (ADR-0600).
     rowsOf(band: RowBand): RowRange | undefined {
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         if (geometry === undefined) return undefined;
         if (band.edge === 'held') {
             const row = this.#rows[this.placeOf(band)];
@@ -132,7 +132,7 @@ export class RowBands<Row> {
 
     // The band a row is held in, or none for a row that scrolls (ADR-0600).
     bandOf(row: number): RowBand | undefined {
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         const place = this.#rows.indexOf(row);
         if (place !== -1) return this.#heldAt(place);
         if (geometry === undefined || !geometry.isPinnedRow(row)) return undefined;
@@ -166,7 +166,7 @@ export class RowBands<Row> {
     place(top: RowRange | undefined, bottom: RowRange | undefined): void {
         const spacer = this.#grid.spacer;
         const viewport = this.#grid.viewport;
-        const placement = this.#grid.placement;
+        const placement = this.#grid.scroll.placement;
         const heightOf = (rows: RowRange): number => placement.spanPx(rows.start, rows.start + rows.count);
         const topPx = top === undefined ? 0 : heightOf(top);
         const topBand = this.top.element;
@@ -174,7 +174,7 @@ export class RowBands<Row> {
             topBand.remove();
         } else {
             if (topBand.parentNode !== spacer || topBand.nextSibling !== viewport) spacer.insertBefore(topBand, viewport);
-            this.#grid.write(topBand, 'bandTop', 'style', `top: ${this.#grid.bandHeightPx}px; height: ${topPx}px`);
+            this.#grid.attributes.write(topBand, 'bandTop', 'style', `top: ${this.#grid.bandHeightPx}px; height: ${topPx}px`);
         }
         // The group rows held stand each in its place under it, and scroll with nothing: which rows they are is the pass's
         // to say, from the offset it paints at (ADR-0711).
@@ -199,9 +199,9 @@ export class RowBands<Row> {
         }
         if (viewport.nextSibling !== filler) viewport.after(filler);
         if (filler.nextSibling !== bottomBand) filler.after(bottomBand);
-        const scrollHeightPx = this.#grid.geometry?.scrollHeightPx ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- a bottom band stands only with a geometry
+        const scrollHeightPx = this.#grid.scroll.geometry?.scrollHeightPx ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- a bottom band stands only with a geometry
         const between = Math.max(0, scrollHeightPx - topPx - heldPx - heightOf(bottom));
-        this.#grid.write(filler, 'bandFiller', 'style', `height: ${between}px`);
-        this.#grid.write(bottomBand, 'bandBottom', 'style', `height: ${heightOf(bottom)}px`);
+        this.#grid.attributes.write(filler, 'bandFiller', 'style', `height: ${between}px`);
+        this.#grid.attributes.write(bottomBand, 'bandBottom', 'style', `height: ${heightOf(bottom)}px`);
     }
 }

@@ -12,7 +12,7 @@ import type { OpenEdit } from './open-edit';
 /** What the Cell Editor's keys asks of the grid. */
 export type EditorKeysHost<Row> = Pick<GridHost<Row>,
     'commits' | 'editor' | 'editText' | 'focusKeys' | 'help' | 'invalidate' | 'kept' | 'live' | 'metaIsPrimary'
-    | 'options' | 'point' | 'rootKeys' | 'selection'>;
+    | 'options' | 'point' | 'rootKeys'>;
 
 /** Home and End where Command is the primary key, which the browser binds to a scroll in a text field (ticket 32). */
 const appleCaretKeys: ReadonlySet<string> = new Set(['Home', 'End', 'Shift+Home', 'Shift+End']);
@@ -140,7 +140,7 @@ export class EditorKeys<Row> {
     #commitAndKey(press: KeyPress): void {
         if (!this.#grid.commits.commit()) return;
         this.#grid.kept.reconcile();
-        if (this.#grid.selection.isEmpty) return;
+        if (this.#grid.kept.selection.isEmpty) return;
         const action = resolveKey(press);
         if (movingKinds.has(action.kind)) this.#grid.focusKeys.move(action, press.key);
     }

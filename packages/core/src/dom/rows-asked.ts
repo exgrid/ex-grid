@@ -8,8 +8,7 @@ import type { GridSource } from '../source/grid-source';
 
 /** What asking for rows asks of the grid. */
 export type RowsAskedHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'inHand' | 'invalidate' | 'options' | 'passOwed' | 'placeholderMode' | 'selection' | 'source'
-    | 'state' | 'visible'>;
+    'destroyed' | 'inHand' | 'invalidate' | 'kept' | 'options' | 'passOwed' | 'scroll' | 'source' | 'state'>;
 
 /** The rows asked of the source, and what waits for the Focus's. */
 export class RowsAsked<Row> {
@@ -29,7 +28,7 @@ export class RowsAsked<Row> {
     // before the pass asks for rows, so the state whose Window no longer holds the row names it.
     tellPosition(): void {
         const source = this.#grid.source;
-        const position = this.#grid.selection.focus?.row;
+        const position = this.#grid.kept.selection.focus?.row;
         if (this.#positionTold?.position === position) return;
         this.#positionTold = { source, position };
         source.holdPosition?.(position);
@@ -45,8 +44,8 @@ export class RowsAsked<Row> {
     /** Asks the source for the rows on screen, where the Window does not hold them (ADR-0001). */
     ask(): void {
         // Mid-fling the range is passing through; settling raises the one landed on (ADR-0004).
-        const range = this.#grid.visible;
-        if (this.#grid.placeholderMode) return;
+        const range = this.#grid.scroll.visible;
+        if (this.#grid.scroll.placeholderMode) return;
         const { window, windowStart } = this.#grid.state;
         // With a margin, the Window must hold the rows either side of those on screen too, or they are asked for now,
         // while those on screen may still be held. The request names the rows on screen all the same (ADR-0183).
@@ -117,9 +116,9 @@ export class RowsAsked<Row> {
     // Whether the Focus's row is still to come: a pass or a fling's settle has yet to ask for it, or it was asked for and
     // the source has neither answered nor said that it is done loading.
     #focusRowIsComing(): boolean {
-        const { focus } = this.#grid.selection;
+        const { focus } = this.#grid.kept.selection;
         if (this.#grid.destroyed || focus === undefined || this.#grid.inHand.forEdit(focus) !== undefined) return false;
-        if (this.#grid.passOwed || this.#grid.placeholderMode) return true;
+        if (this.#grid.passOwed || this.#grid.scroll.placeholderMode) return true;
         const raised = this.#last;
         return raised !== undefined && focus.row >= raised.range.start && focus.row < raised.range.start + raised.range.count
             && (!raised.answered || this.#grid.state.loading);

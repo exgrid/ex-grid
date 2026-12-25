@@ -12,7 +12,7 @@ import type { OpenEdit } from './open-edit';
 
 /** What the coloured text asks of the grid. */
 export type ColouredTextHost<Row> = Pick<GridHost<Row>,
-    'bar' | 'destroyed' | 'editText' | 'ids' | 'openEdit' | 'options' | 'point' | 'referenceOutlines' | 'root'>;
+    'bar' | 'destroyed' | 'editor' | 'editText' | 'ids' | 'options' | 'point' | 'referenceOutlines' | 'root'>;
 
 // The layers of one grid, and what colours the text in them.
 interface ColouredLayers {
@@ -44,7 +44,7 @@ export class ColouredText<Row> {
         if (this.#grid.destroyed) return;
         const layers = this.#layers();
         if (layers === undefined) return;
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const outlines = this.#grid.referenceOutlines;
         const text = edit === undefined ? '' : this.#grid.editText.of(edit);
         const stretches = edit === undefined || outlines.askedFor !== text ? [] : layers.highlights.coloursOf(outlines.asked, this.#grid.point.span(edit));
@@ -61,7 +61,7 @@ export class ColouredText<Row> {
         const written = layer.write(text, stretches);
         // Beneath a text area the text breaks where the field breaks it (ADR-0879).
         layer.element.classList.toggle('ex-reference-text-lines', isA(field, 'HTMLTextAreaElement'));
-        const shown = field !== undefined && this.#grid.openEdit !== undefined && field.ownerDocument.activeElement === field
+        const shown = field !== undefined && this.#grid.editor.open !== undefined && field.ownerDocument.activeElement === field
             && this.#composingIn !== field && field.value === text;
         if (field !== undefined) {
             const was = field.classList.contains('ex-reference-text-shown');
@@ -135,7 +135,7 @@ export class ColouredText<Row> {
         const layers = this.#made;
         if (layers === undefined || (!isA(field, 'HTMLInputElement') && !isA(field, 'HTMLTextAreaElement'))) return;
         if (field === this.#grid.bar.builtInText) layers.bar.scrollTo(field.scrollLeft, field.scrollTop);
-        else if (field === this.#grid.openEdit?.element) layers.cell.scrollTo(field.scrollLeft, field.scrollTop);
+        else if (field === this.#grid.editor.open?.element) layers.cell.scrollTo(field.scrollLeft, field.scrollTop);
     };
 
     // The layers, made the first time a References function is declared: the bar's stands in the band before its
@@ -147,7 +147,7 @@ export class ColouredText<Row> {
             if (made !== undefined) {
                 this.#made = undefined;
                 this.#grid.bar.text?.classList.remove('ex-reference-text-shown');
-                this.#grid.openEdit?.element.classList.remove('ex-reference-text-shown');
+                this.#grid.editor.open?.element.classList.remove('ex-reference-text-shown');
                 made.cell.uncolour();
                 made.bar.uncolour();
                 made.highlights.unregister();

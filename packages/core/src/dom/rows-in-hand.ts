@@ -7,7 +7,7 @@ import type { GridHost } from './grid-host';
 
 /** What the rows in hand ask of the grid. */
 export type RowsInHandHost<Row> = Pick<GridHost<Row>,
-    'bands' | 'placeholderMode' | 'state'>;
+    'bands' | 'scroll' | 'state'>;
 
 /** The row in hand at a place in the result: in the Window, or handed beside it or beyond it. */
 export class RowsInHand<Row> {
@@ -19,7 +19,7 @@ export class RowsInHand<Row> {
 
     // The row an edit on a cell would be of: none while the rows fly past, but for a Pinned Row's (ADR-0004, ADR-0600).
     forEdit(at: CellPosition): { readonly row: Row } | undefined {
-        return this.#grid.placeholderMode && this.#grid.bands.bandOf(at.row) === undefined ? undefined : this.of(at);
+        return this.#grid.scroll.placeholderMode && this.#grid.bands.bandOf(at.row) === undefined ? undefined : this.of(at);
     }
 
     // The row the Window holds at a position, or a Pinned Row the source hands beside it, or none.

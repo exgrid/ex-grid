@@ -19,10 +19,9 @@ import { frameBox, frameButton } from './touch-frame';
 
 /** What the fill handle asks of the grid. */
 export type FillHandleHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'editing' | 'extent' | 'gate' | 'geometry' | 'handedVersion' | 'ids' | 'inputOrder' | 'invalidate'
-    | 'kept' | 'labelOf' | 'live' | 'options' | 'pointer' | 'presses' | 'readableEdge' | 'root' | 'scroller'
-    | 'scrollLeftPx' | 'selection' | 'sequence' | 'source' | 'styles' | 'touch' | 'visible' | 'visualViewport'
-    | 'writeKeys'>;
+    'columnWidths' | 'destroyed' | 'editor' | 'extent' | 'gate' | 'handedVersion' | 'ids' | 'inputOrder' | 'invalidate'
+    | 'kept' | 'labelOf' | 'live' | 'options' | 'places' | 'pointer' | 'presses' | 'root' | 'scroll' | 'scroller'
+    | 'sequence' | 'source' | 'touch' | 'visualViewport' | 'writeKeys'>;
 
 // A Fill by touch standing (ADR-0045 Q10, ADR-0700 section 11): the source, and the order and the source it was taken
 // under, as a fill-handle drag's are; the bar that applies or cancels it; and what the handle has reached, the cell and
@@ -76,8 +75,8 @@ export class FillHandle<Row> {
     // The handle where it is painted: declared, with no edit open, on a Selection of one range that is not every
     // cell, at the corner that range's shape names.
     stands(): { readonly range: SelectionRange; readonly corner: FillHandleCorner } | undefined {
-        if (!this.#grid.options.showFillHandle || this.#grid.touch.handles || this.#grid.editing) return undefined;
-        const range = fillHandleRange(this.#grid.selection);
+        if (!this.#grid.options.showFillHandle || this.#grid.touch.handles || this.#grid.editor.open !== undefined) return undefined;
+        const range = fillHandleRange(this.#grid.kept.selection);
         const corner = range === undefined ? undefined : fillHandleCorner(range, this.#grid.extent);
         return range === undefined || corner === undefined ? undefined : { range, corner };
     }
@@ -88,14 +87,14 @@ export class FillHandle<Row> {
     // seen; and a press on a Row Heading is the Heading's, though a whole row's handle stands beside it.
     under(event: MouseEvent): SelectionRange | undefined {
         const handle = this.stands();
-        const visible = this.#grid.visible;
-        const geometry = this.#grid.geometry;
+        const visible = this.#grid.scroll.visible;
+        const geometry = this.#grid.scroll.geometry;
         const point = this.#grid.pointer.pointOf(event);
         if (handle === undefined || visible === undefined || geometry === undefined || point === undefined) return undefined;
-        const columns = this.#grid.styles.geometry;
-        if (columns.isInLead(point.x, this.#grid.scrollLeftPx)) return undefined;
+        const columns = this.#grid.columnWidths.styles.geometry;
+        if (columns.isInLead(point.x, this.#grid.scroll.leftPx)) return undefined;
         const size = this.#grid.options.metrics.fillHandleSizePx;
-        const readable = this.#grid.readableEdge(visible, geometry);
+        const readable = this.#grid.places.readableEdge(visible, geometry);
         const cornerBand = columns.bandOf(handleCell(handle.range, handle.corner).column);
         // Grabbed only where it is painted: the same judgement the layer makes.
         if (paintedHandle(handle.range, handle.corner, columns, geometry.rows, visible, size, cornerBand, readable) === undefined) return undefined;
@@ -113,7 +112,7 @@ export class FillHandle<Row> {
     // moves reach out from it along one axis. Whether one started: a Selection the press's reconcile changed is
     // not the one whose handle the user grabbed.
     start(grabbed: SelectionRange): boolean {
-        const source = fillHandleRange(this.#grid.selection);
+        const source = fillHandleRange(this.#grid.kept.selection);
         if (source === undefined || !sameSelectionRange(source, grabbed)) return false;
         this.#drag = { source, sequence: this.#grid.sequence(), binding: this.#grid.source };
         this.#reached = undefined;
@@ -157,7 +156,7 @@ export class FillHandle<Row> {
         this.#grid.presses.setDragging(false);
         // An edit opened while the button was held takes the handle away, and with it the drag: nothing is raised
         // under an open editor (ADR-0034).
-        if (this.#grid.destroyed || drag === undefined || pointer === undefined || this.#grid.editing) return;
+        if (this.#grid.destroyed || drag === undefined || pointer === undefined || this.#grid.editor.open !== undefined) return;
         this.#raise(drag, pointer);
     }
 
@@ -195,8 +194,8 @@ export class FillHandle<Row> {
     // visual viewport says so and holds Cancel and Apply. Nothing is written until Apply.
     enterPreview(): void {
         this.#grid.kept.reconcile();
-        const source = fillHandleRange(this.#grid.selection);
-        if (this.#grid.destroyed || source === undefined || this.#grid.editing || this.#grid.options.onFill === undefined) return;
+        const source = fillHandleRange(this.#grid.kept.selection);
+        if (this.#grid.destroyed || source === undefined || this.#grid.editor.open !== undefined || this.#grid.options.onFill === undefined) return;
         this.cancelPreview();
         const doc = this.#grid.root.ownerDocument;
         const bar = frameBox(doc, 'ex-edit-dialog ex-fill-bar');
@@ -252,7 +251,7 @@ export class FillHandle<Row> {
         if (fill === undefined) return;
         const { reached } = fill;
         this.cancelPreview();
-        if (this.#grid.destroyed || reached === undefined || this.#grid.editing) return;
+        if (this.#grid.destroyed || reached === undefined || this.#grid.editor.open !== undefined) return;
         this.#raise(fill, reached);
     }
 
@@ -301,7 +300,7 @@ export class FillHandle<Row> {
     #selectFilled(source: SelectionRange, target: SelectionRange, sequence: number, binding: GridSource<Row>): void {
         this.#grid.kept.reconcile();
         if (this.#grid.destroyed || sequence !== this.#grid.sequence() || binding !== this.#grid.source) return;
-        const current = this.#grid.selection;
+        const current = this.#grid.kept.selection;
         const focus = current.focus;
         if (current.ranges.length !== 1 || !sameSelectionRange(itemAt(current.ranges, 0), source) || focus === undefined || !rangeContains(source, focus)) {
             return;

@@ -18,8 +18,7 @@ import { besideTextPx } from './cell-painter';
 
 /** What the columns' widths ask of the grid. */
 export type ColumnWidthsHost<Row> = Pick<GridHost<Row>,
-    'buttons' | 'devicePixelRatio' | 'headerControls' | 'options' | 'placeholderMode' | 'rowHeadings' | 'rowPainter'
-    | 'state' | 'textFit' | 'visible'>;
+    'buttons' | 'headerControls' | 'options' | 'rowHeadings' | 'rowPainter' | 'scroll' | 'state' | 'textFit'>;
 
 /** Learns an Auto column's width from the cells painted and its header, and lays the columns out at their widths. */
 export class ColumnWidths<Row> {
@@ -75,8 +74,8 @@ export class ColumnWidths<Row> {
     observe(): void {
         const { window, windowStart, mergedCells } = this.#grid.state;
         const sameWindow = this.#measuredWindow === window && this.#measuredWindowStart === windowStart;
-        if (this.#grid.placeholderMode && this.#measuredWindow !== undefined) return;
-        const visible = this.#grid.visible;
+        if (this.#grid.scroll.placeholderMode && this.#measuredWindow !== undefined) return;
+        const visible = this.#grid.scroll.visible;
         const seen = sameWindow ? this.#measuredVisible : undefined;
         if (sameWindow && seen?.start === visible?.start && seen?.count === visible?.count) return;
         this.#measuredWindow = window;
@@ -164,7 +163,7 @@ export class ColumnWidths<Row> {
         const width = Math.max(1, viewportWidthPx);
         const leadPx = this.#grid.rowHeadings.widthPx();
         if (geometry.count === widths.length && geometry.requestedPinnedCount === this.#grid.options.pinnedCount && geometry.requestedPinnedTrailingCount === this.#grid.options.pinnedTrailingCount
-            && geometry.viewportWidthPx === width && geometry.devicePixelRatio === this.#grid.devicePixelRatio && this.#leadPx === leadPx
+            && geometry.viewportWidthPx === width && geometry.devicePixelRatio === this.#grid.scroll.devicePixelRatio && this.#leadPx === leadPx
             && widths.every((px, c) => geometry.declaredWidthPxOf(c) === px)) {
             return;
         }
@@ -175,7 +174,7 @@ export class ColumnWidths<Row> {
             pinnedTrailingCount: this.#grid.options.pinnedTrailingCount,
             viewportWidthPx: width,
             leadWidthPx: leadPx,
-            ...(this.#grid.devicePixelRatio === undefined ? {} : { devicePixelRatio: this.#grid.devicePixelRatio }),
+            ...(this.#grid.scroll.devicePixelRatio === undefined ? {} : { devicePixelRatio: this.#grid.scroll.devicePixelRatio }),
         }));
         if (this.#grid.rowHeadings.restyle(leadPx)) this.#grid.rowPainter.forgetPlaceholders();
     }

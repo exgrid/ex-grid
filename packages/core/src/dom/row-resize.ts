@@ -27,9 +27,9 @@ const pointHeights = Object.freeze({
 
 /** What a row's height asks of the grid. */
 export type RowResizeHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'devicePixelRatio' | 'extent' | 'firstVisibleColumn' | 'geometry' | 'handedVersion' | 'ids'
-    | 'inputOrder' | 'invalidate' | 'kept' | 'labelOf' | 'live' | 'options' | 'popovers' | 'pressedRows' | 'root'
-    | 'rowHeadings' | 'scroller' | 'scrollTopPx' | 'selection' | 'stillUnder' | 'underBar' | 'visibleWidthPx'>;
+    'bandHeightPx' | 'extent' | 'handedVersion' | 'ids' | 'inputOrder' | 'invalidate' | 'kept' | 'labelOf' | 'live'
+    | 'options' | 'places' | 'popovers' | 'pressedRows' | 'root' | 'rowHeadings' | 'scroll' | 'scroller' | 'stillUnder'
+    | 'underBar'>;
 
 /** Makes the grips of the Row Headings, follows the drag of one, stands the form, and asks for the height either ends at. */
 export class RowResize<Row> {
@@ -51,7 +51,7 @@ export class RowResize<Row> {
         if (!isA(grip, 'Element') || !this.#grips.has(grip)) return false;
         this.#grid.inputOrder.answer();
         const pressed = this.#grid.pressedRows.of(grip);
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         if (pressed === undefined || geometry === undefined) return true;
         this.end();
         const heightPx = geometry.heightPxOf(pressed.index);
@@ -68,12 +68,12 @@ export class RowResize<Row> {
     // screen, as a press on the heading itself. None where the press is not a grip's.
     gripPoint(event: MouseEvent): { readonly at: CellPosition; readonly leftPx: number; readonly topPx: number } | undefined {
         const grip = event.target;
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         if (!isA(grip, 'Element') || !this.#grips.has(grip) || geometry === undefined) return undefined;
         const pressed = this.#grid.pressedRows.of(grip);
         if (pressed === undefined) return undefined;
-        const endPx = geometry.viewportTopPxOf(pressed.index, this.#grid.scrollTopPx) + geometry.heightPxOf(pressed.index);
-        return { at: cellPosition(pressed.index, this.#grid.firstVisibleColumn), leftPx: event.offsetX, topPx: endPx - this.#grid.options.metrics.resizeGripWidthPx + event.offsetY };
+        const endPx = geometry.viewportTopPxOf(pressed.index, this.#grid.scroll.topPx) + geometry.heightPxOf(pressed.index);
+        return { at: cellPosition(pressed.index, this.#grid.places.firstColumn), leftPx: event.offsetX, topPx: endPx - this.#grid.options.metrics.resizeGripWidthPx + event.offsetY };
     }
 
     // The drag goes, and nothing is asked for.
@@ -120,9 +120,9 @@ export class RowResize<Row> {
     paint(): void {
         const gesture = this.#gesture;
         if (gesture !== undefined && !this.#grid.stillUnder(gesture.against)) this.end();
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         const top = this.#gesture === undefined || geometry === undefined ? undefined
-            : geometry.viewportTopPxOf(this.#gesture.row, this.#grid.scrollTopPx) + this.#heightPx;
+            : geometry.viewportTopPxOf(this.#gesture.row, this.#grid.scroll.topPx) + this.#heightPx;
         if (top === undefined || geometry === undefined || top < 0 || top > geometry.viewportHeightPx) {
             this.#guide?.remove();
             this.#guide = undefined;
@@ -137,7 +137,7 @@ export class RowResize<Row> {
             this.#guide = guide;
         }
         writeAttribute(guide, 'style', this.#grid.underBar(
-            `top: ${ColumnGeometry.onDevicePixel(this.#grid.bandHeightPx + top, this.#grid.devicePixelRatio)}px; width: ${this.#grid.visibleWidthPx}px`));
+            `top: ${ColumnGeometry.onDevicePixel(this.#grid.bandHeightPx + top, this.#grid.scroll.devicePixelRatio)}px; width: ${this.#grid.scroll.visibleWidthPx}px`));
     }
 
     // The grip at a Row Heading's lower edge.
@@ -151,7 +151,7 @@ export class RowResize<Row> {
     // Row height… (ADR-0871): a column width's form for a row, its field holding the height it is painted at. It names the row by
     // position, so it goes with the order it was opened under.
     openForm(row: number, against: OrderTaken): void {
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         if (geometry === undefined || !this.#grid.stillUnder(against)) return;
         const { pxPerUnit, ...unit } = this.#grid.options.rowHeightUnit === 'pt' ? pointHeights : pixelHeights;
         const form = new SizeForm(this.#grid.root.ownerDocument, {
@@ -176,7 +176,7 @@ export class RowResize<Row> {
         const heard = this.#grid.options.onRowHeightChanged;
         if (heard === undefined || !this.#grid.stillUnder(against)) return;
         this.#grid.kept.reconcile();
-        const rows = rowsResizedWith(wholeRowRuns(this.#grid.selection, this.#grid.extent), row);
+        const rows = rowsResizedWith(wholeRowRuns(this.#grid.kept.selection, this.#grid.extent), row);
         heard(Object.freeze({ rows, heightPx, rowSequenceVersion: this.#grid.handedVersion() }));
     }
 }

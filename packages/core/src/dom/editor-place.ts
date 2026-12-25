@@ -25,9 +25,9 @@ import { spanOf } from '../selection/selection';
 
 /** What placing the Cell Editor asks of the grid. */
 export type EditorPlaceHost<Row> = Pick<GridHost<Row>,
-    'appearances' | 'bandHeightPx' | 'bands' | 'colouredText' | 'columnWidths' | 'editedRow' | 'editText' | 'entries'
-    | 'extent' | 'geometry' | 'inHand' | 'labelOf' | 'message' | 'openEdit' | 'options' | 'pager' | 'placement' | 'root'
-    | 'rowHeadings' | 'scrollTopPx' | 'state' | 'styles' | 'textFit' | 'visible' | 'visibleHeightPx'>;
+    'appearances' | 'bandHeightPx' | 'bands' | 'colouredText' | 'columnWidths' | 'editedRow' | 'editor' | 'editText'
+    | 'entries' | 'extent' | 'inHand' | 'labelOf' | 'message' | 'options' | 'pager' | 'root' | 'rowHeadings' | 'scroll'
+    | 'state' | 'textFit'>;
 
 /** Lays the Cell Editor over its cell: its box, its text's place in it, its look, and what it is called. */
 export class EditorPlace<Row> {
@@ -67,7 +67,7 @@ export class EditorPlace<Row> {
     // rows' skipping (ADR-0003). Over a Pinned Column it rides a sticky anchor as the pinned layer does. A
     // row it followed out of view leaves it open and unseen on the first painted row (ADR-0011).
     paint(): readonly HTMLElement[] {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         this.#band = undefined;
         if (edit === undefined) return [];
         const { element } = edit;
@@ -75,7 +75,7 @@ export class EditorPlace<Row> {
         // Over a Pinned Row the editor stands in its band, laid out against the rows the band holds (ADR-0600).
         const band = edit.dialog !== undefined || this.#grid.editedRow.away(edit) ? undefined : this.#grid.bands.bandOf(edit.cell.row);
         this.#band = band;
-        const visible = band === undefined ? this.#grid.visible : this.#grid.bands.rowsOf(band);
+        const visible = band === undefined ? this.#grid.scroll.visible : this.#grid.bands.rowsOf(band);
         if (edit.dialog !== undefined) {
             // In the editing dialog the field takes the dialog's width, wherever its cell has scrolled (ADR-0700 section 9).
             const look = this.#lookOf(edit);
@@ -90,7 +90,7 @@ export class EditorPlace<Row> {
             const away = band === undefined && this.isAway(edit.cell, visible);
             const at = away ? cellPosition(visible.start, edit.cell.column) : edit.cell;
             const linePx = Math.max(this.#grid.options.metrics.rowHeightPx, this.#widthsOf(edit).lines.heightPxFor(1));
-            const box = defined(cellBox(away ? at : this.spanUnder(at), this.#grid.styles.geometry, this.#grid.placement, visible, linePx), 'the box of a cell among the painted rows');
+            const box = defined(cellBox(away ? at : this.spanUnder(at), this.#grid.columnWidths.styles.geometry, this.#grid.scroll.placement, visible, linePx), 'the box of a cell among the painted rows');
             const look = this.#lookOf(edit);
             // The coloured text's mark is its own (ColouredText), and is kept here.
             const shown = element.classList.contains('ex-reference-text-shown') ? ' ex-reference-text-shown' : '';
@@ -122,7 +122,7 @@ export class EditorPlace<Row> {
         }
         edit.slot?.review();
         if (edit.dialog !== undefined) return [];
-        if (this.#grid.styles.geometry.isHeld(edit.cell.column)) {
+        if (this.#grid.columnWidths.styles.geometry.isHeld(edit.cell.column)) {
             const anchor = band === undefined ? this.pinned : band.editorPinned;
             if (element.parentNode !== anchor) anchor.append(element);
             if (layer !== undefined && layer.nextSibling !== element) anchor.insertBefore(layer, element);
@@ -163,11 +163,11 @@ export class EditorPlace<Row> {
     // Pinned Rows, which clips, it keeps its cell's height.
     #heightOf(edit: OpenEdit<Row>, neededPx: number, grows: boolean): { readonly heightPx: number; readonly style: string } {
         const span = this.spanUnder(edit.cell);
-        const cellPx = this.#grid.placement.throughPx(span.topRow, bottomRow(span));
-        const geometry = this.#grid.geometry;
+        const cellPx = this.#grid.scroll.placement.throughPx(span.topRow, bottomRow(span));
+        const geometry = this.#grid.scroll.geometry;
         if (!grows || geometry === undefined) return { heightPx: cellPx, style: '' };
-        const cellTopPx = geometry.viewportTopPxOf(edit.cell.row, this.#grid.scrollTopPx);
-        const roomPx = this.#grid.visibleHeightPx - this.#grid.bandHeightPx;
+        const cellTopPx = geometry.viewportTopPxOf(edit.cell.row, this.#grid.scroll.topPx);
+        const roomPx = this.#grid.scroll.visibleHeightPx - this.#grid.bandHeightPx;
         const heightPx = Math.max(cellPx, Math.min(neededPx, roomPx));
         if (heightPx === cellPx) return { heightPx, style: '' };
         const raisedPx = Math.max(0, Math.min(cellTopPx + heightPx - roomPx, cellTopPx));
@@ -188,13 +188,13 @@ export class EditorPlace<Row> {
     // Where a field's text stands down a cell `heightPx` tall: where its cell's does, and at the top of a Merged Cell taller
     // than the room there is, whose middle and bottom are out of sight (ADR-0877).
     #verticalOf(layout: CellLayout, heightPx: number): GridVerticalAlign {
-        return heightPx > this.#grid.visibleHeightPx - this.#grid.bandHeightPx ? 'top' : layout.vertical;
+        return heightPx > this.#grid.scroll.visibleHeightPx - this.#grid.bandHeightPx ? 'top' : layout.vertical;
     }
 
     // The width declared for the cell a field lies over, or for its Merged Cell (ADR-0877).
     widthPxUnder(at: CellPosition): number {
         const span = this.#grid.state.mergedCells?.at(at);
-        return span === undefined ? itemAt(this.#grid.options.columns, at.column).spec.resolveWidthPx(itemAt(this.#grid.columnWidths.autoWidths, at.column)) : declaredWidthPxOf(span, this.#grid.styles.geometry);
+        return span === undefined ? itemAt(this.#grid.options.columns, at.column).spec.resolveWidthPx(itemAt(this.#grid.columnWidths.autoWidths, at.column)) : declaredWidthPxOf(span, this.#grid.columnWidths.styles.geometry);
     }
 
     // The indent a field over a cell `widthPx` wide keeps at its left: its cell's, where the cell's text is aligned there.
@@ -228,7 +228,7 @@ export class EditorPlace<Row> {
     // row just before a page is on the page before, and never scrolls into this one (ADR-0015).
     isAway(at: CellPosition, painted: RowRange): boolean {
         // Away among another set's rows, its cell is none of the rows painted (ADR-0331 §5).
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit !== undefined && this.#grid.editedRow.away(edit)) return true;
         // A Pinned Row stands in its band wherever the rows have scrolled (ADR-0600).
         if (this.#grid.bands.bandOf(at.row) !== undefined) return false;

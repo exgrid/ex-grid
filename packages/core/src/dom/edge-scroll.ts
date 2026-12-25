@@ -7,9 +7,8 @@ import type { GridHost } from './grid-host';
 
 /** What scrolling at the edge asks of the grid. */
 export type EdgeScrollHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'extent' | 'fillHandle' | 'geometry' | 'headings' | 'invalidate' | 'kept' | 'options' | 'presses'
-    | 'referenceDrag' | 'reports' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'stepScroll' | 'styles' | 'touch'
-    | 'visible' | 'visibleWidthPx'>;
+    'columnWidths' | 'destroyed' | 'extent' | 'fillHandle' | 'headings' | 'invalidate' | 'kept' | 'options' | 'presses'
+    | 'referenceDrag' | 'reports' | 'scroll' | 'touch'>;
 
 /** How often a drag held in an edge band scrolls a step (ADR-0008). */
 const edgeScrollTickMs = 50;
@@ -29,11 +28,11 @@ export class EdgeScroll<Row> {
     // height a rate step: columns are of unequal width, and the band has no column unit. A Heading drag
     // scrolls along its Heading's axis only (ADR-0050, item 1).
     pointerAt(viewportX: number, viewportY: number): void {
-        const geometry = this.#grid.geometry;
-        if (geometry === undefined || this.#grid.visible === undefined) return;
+        const geometry = this.#grid.scroll.geometry;
+        if (geometry === undefined || this.#grid.scroll.visible === undefined) return;
         const along = this.#grid.headings.along;
         const rows = along === 'columns' ? 0 : edgeBandRowsPerTick(viewportY, geometry.viewportHeightPx, geometry.rowsPerViewport);
-        const stepXPx = along === 'rows' ? 0 : edgeBandRowsPerTick(viewportX, this.#grid.visibleWidthPx, Number.MAX_SAFE_INTEGER) * this.#grid.options.metrics.rowHeightPx;
+        const stepXPx = along === 'rows' ? 0 : edgeBandRowsPerTick(viewportX, this.#grid.scroll.visibleWidthPx, Number.MAX_SAFE_INTEGER) * this.#grid.options.metrics.rowHeightPx;
         if (rows === 0 && stepXPx === 0) {
             this.stop();
             return;
@@ -55,24 +54,24 @@ export class EdgeScroll<Row> {
     readonly #onTick = (): void => {
         this.#cancelTick = undefined;
         const edge = this.#at;
-        if (this.#grid.destroyed || !this.#grid.presses.dragging || edge === undefined || this.#grid.geometry === undefined) return;
+        if (this.#grid.destroyed || !this.#grid.presses.dragging || edge === undefined || this.#grid.scroll.geometry === undefined) return;
         this.#cancelTick = this.#grid.reports.clock.setTimer(this.#onTick, edgeScrollTickMs);
         // No rows to step is no vertical move at all: through a compressed mapping a step of nothing could
         // come back an ulp away, and the rows would drift under a Heading drag (ADR-0053).
-        const top = edge.rows === 0 ? this.#grid.scrollTopPx
-            : this.#grid.geometry.scrollTopStepped(this.#grid.scrollTopPx, edge.rows * this.#grid.options.metrics.rowHeightPx);
-        const left = Math.min(Math.max(this.#grid.scrollLeftPx + edge.stepXPx, 0), this.#grid.styles.geometry.maxScrollLeftPx);
-        const moved = this.#grid.stepScroll(top, left);
-        const geometry = this.#grid.geometry;
+        const top = edge.rows === 0 ? this.#grid.scroll.topPx
+            : this.#grid.scroll.geometry.scrollTopStepped(this.#grid.scroll.topPx, edge.rows * this.#grid.options.metrics.rowHeightPx);
+        const left = Math.min(Math.max(this.#grid.scroll.leftPx + edge.stepXPx, 0), this.#grid.columnWidths.styles.geometry.maxScrollLeftPx);
+        const moved = this.#grid.scroll.step(top, left);
+        const geometry = this.#grid.scroll.geometry;
         const row = geometry.rowAtReadable(edge.y, top, this.#grid.presses.draggedFrom);
-        const column = this.#grid.styles.geometry.columnAt(edge.x + left, left);
+        const column = this.#grid.columnWidths.styles.geometry.columnAt(edge.x + left, left);
         let changed = false;
         if (row !== undefined && column !== undefined) {
             const at = cellPosition(row, column);
             changed = this.#grid.referenceDrag.dragging ? this.#grid.referenceDrag.move(at)
                 : this.#grid.fillHandle.dragging ? this.#grid.fillHandle.move(at)
                 : this.#grid.touch.handleDragged ? this.#grid.touch.moveHandle(at)
-                : this.#grid.headings.along === undefined ? this.#grid.kept.apply(this.#grid.selection.extendTo(at, this.#grid.extent))
+                : this.#grid.headings.along === undefined ? this.#grid.kept.apply(this.#grid.kept.selection.extendTo(at, this.#grid.extent))
                 : this.#grid.headings.extendTo(row, column);
         }
         if (moved || changed) this.#grid.invalidate();

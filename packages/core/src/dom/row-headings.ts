@@ -11,7 +11,7 @@ import type { RowHeadingMarks } from './selection-painter';
 
 /** What the Row Headings ask of the grid. */
 export type RowHeadingsHost<Row> = Pick<GridHost<Row>,
-    'devicePixelRatio' | 'options' | 'root' | 'styles' | 'totalRows'>;
+    'columnWidths' | 'options' | 'root' | 'scroll' | 'totalRows'>;
 
 /** Paints a row's heading, and the hidden marker the stylesheet marks it from. */
 export class RowHeadings<Row> {
@@ -33,7 +33,7 @@ export class RowHeadings<Row> {
 
     // The Row Headings are as wide as their band: whether that changed, so a Placeholder's heading is painted again too.
     restyle(leadPx: number): boolean {
-        const style = leadPx === 0 ? undefined : `width: ${this.#grid.styles.geometry.leadWidthPx}px`;
+        const style = leadPx === 0 ? undefined : `width: ${this.#grid.columnWidths.styles.geometry.leadWidthPx}px`;
         if (style === this.#style) return false;
         this.#style = style;
         return true;
@@ -45,10 +45,10 @@ export class RowHeadings<Row> {
     // every column edge is counted from where the band is painted, as the C# grid counts it (ADR-0090).
     widthPx(): number {
         if (this.#grid.options.rowHeadings === undefined) return 0;
-        if (this.#grid.options.rowHeadingWidth !== undefined) return ColumnGeometry.onDevicePixel(this.#grid.options.rowHeadingWidth, this.#grid.devicePixelRatio);
+        if (this.#grid.options.rowHeadingWidth !== undefined) return ColumnGeometry.onDevicePixel(this.#grid.options.rowHeadingWidth, this.#grid.scroll.devicePixelRatio);
         const asText = this.#grid.options.metrics.cellMetrics.for('text');
         const width = Math.max(asText.estimatePx(this.labelAt(0)), asText.estimatePx(this.labelAt(Math.max(0, this.#grid.totalRows - 1))));
-        return ColumnGeometry.onDevicePixel(width, this.#grid.devicePixelRatio);
+        return ColumnGeometry.onDevicePixel(width, this.#grid.scroll.devicePixelRatio);
     }
 
     // What the Row Heading at a position says; none where no headings stand.

@@ -14,7 +14,7 @@ import { editorModeLabelIds } from './open-edit';
 
 /** What the live region asks of the grid. */
 export type LiveRegionHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'editing' | 'labelOf' | 'options' | 'reports' | 'root' | 'rowHeadings' | 'selection' | 'settled'>;
+    'destroyed' | 'editor' | 'kept' | 'labelOf' | 'options' | 'reports' | 'root' | 'rowHeadings' | 'settled'>;
 
 /** What the grid says, and what it still owes saying. */
 export class LiveRegion<Row> {
@@ -66,7 +66,7 @@ export class LiveRegion<Row> {
     readonly #stoodStill = (): void => {
         this.#cancelOwed = undefined;
         if (this.#grid.destroyed) return;
-        const { selection } = this.#grid;
+        const { selection } = this.#grid.kept;
         if (!sameRanges(selection.ranges, this.#described)) {
             this.#described = selection.ranges;
             this.say(this.#describe(selection));
@@ -97,7 +97,7 @@ export class LiveRegion<Row> {
     // Says a sentence over a description of the Selection still owed, and says it again where it is the one last said: it is
     // emptied first and said in the next frame, since the same text written again is no change (A11Y-16).
     sayOver(words: string): void {
-        this.#described = this.#grid.selection.ranges;
+        this.#described = this.#grid.kept.selection.ranges;
         this.dropOwed();
         if (words !== '' && this.element.textContent === words) {
             this.say('');
@@ -119,7 +119,7 @@ export class LiveRegion<Row> {
     // A sentence a refusal or a held edit says (A11Y-15, A11Y-16). The Consumer's empty words silence it (ADR-0203): the
     // Consumer owns saying it, so what the grid still owed saying stands down too.
     sayRefusal(words: string): void {
-        if (words !== '' && this.#grid.editing) this.#refusedInEdit = true;
+        if (words !== '' && this.#grid.editor.open !== undefined) this.#refusedInEdit = true;
         this.sayOver(words);
     }
 

@@ -18,9 +18,8 @@ import type { PointedText } from './pointing';
 
 /** What dragging a Reference Outline asks of the grid. */
 export type ReferenceDragHost<Row> = Pick<GridHost<Row>,
-    'askReferences' | 'bands' | 'editText' | 'extent' | 'geometry' | 'help' | 'inputOrder' | 'invalidate' | 'openEdit'
-    | 'options' | 'point' | 'presses' | 'readableEdge' | 'referenceOutlines' | 'root' | 'scrollLeftPx' | 'styles'
-    | 'visible'>;
+    'askReferences' | 'bands' | 'columnWidths' | 'editor' | 'editText' | 'extent' | 'help' | 'inputOrder' | 'invalidate'
+    | 'options' | 'places' | 'point' | 'presses' | 'referenceOutlines' | 'root' | 'scroll'>;
 
 // A grip as it was drawn (ADR-0480): in the pinned layer or the scrolling one, and in a band of Pinned Rows, whose
 // rows it stands over, or among the scrolling rows (ADR-0600).
@@ -90,8 +89,8 @@ export class ReferenceDrag<Row> {
         const { referencesIn, moveReference } = this.#grid.options.referenceOutlines;
         // While cells are chosen for a Reference by touch, the outline's own handle extends it, and no grip stands over
         // that handle (ADR-0700 section 12).
-        return this.#grid.openEdit !== undefined && referencesIn !== undefined && moveReference !== undefined && !this.#grid.inputOrder.answerOut
-            && this.#grid.openEdit.dialog?.stage === undefined;
+        return this.#grid.editor.open !== undefined && referencesIn !== undefined && moveReference !== undefined && !this.#grid.inputOrder.answerOut
+            && this.#grid.editor.open.dialog?.stage === undefined;
     }
 
     // A grip was drawn as `element`: a press on it is read by where it was drawn, without the layout.
@@ -111,18 +110,18 @@ export class ReferenceDrag<Row> {
 
     // The outlines that carry grips, by their place among the colouring's outlines, as they are drawn on the grid.
     paint(colouring: ReferenceColouring, rowCount: number, columnCount: number): GripPaint | undefined {
-        const visible = this.#grid.visible;
-        const geometry = this.#grid.geometry;
+        const visible = this.#grid.scroll.visible;
+        const geometry = this.#grid.scroll.geometry;
         if (visible === undefined || geometry === undefined) return undefined;
         const outlines = colouring.outlines.flatMap(([range, colour], outline) => {
             const drawn = withinExtent(range, { rowCount, columnCount });
             return drawn === undefined ? [] : [{ outline, range: drawn, named: range, colour }];
         });
         if (outlines.length === 0) return undefined;
-        const readable = this.#grid.readableEdge(visible, geometry);
+        const readable = this.#grid.places.readableEdge(visible, geometry);
         return {
             outlines, gripPx: this.#grid.options.metrics.referenceGripPx, squarePx: this.#grid.options.metrics.referenceHandleSizePx,
-            pinnedLeftPx: this.#grid.styles.geometry.leadWidthPx, scrollableLeftPx: readable.leftPx,
+            pinnedLeftPx: this.#grid.columnWidths.styles.geometry.leadWidthPx, scrollableLeftPx: readable.leftPx,
         };
     }
 
@@ -132,16 +131,16 @@ export class ReferenceDrag<Row> {
     // last row or column where the range ends there, and the drag holds the edge's own row or column (edgeCellOf),
     // so the axis across is not read and is answered as 0.
     cellAt(event: MouseEvent, drawn: DrawnGrip, along = false): CellPosition | undefined {
-        const geometry = this.#grid.geometry;
-        const visible = this.#grid.visible;
+        const geometry = this.#grid.scroll.geometry;
+        const visible = this.#grid.scroll.visible;
         if (geometry === undefined || visible === undefined) return undefined;
-        const x = drawn.grip.leftPx + event.offsetX + (drawn.pinned ? this.#grid.scrollLeftPx : 0);
+        const x = drawn.grip.leftPx + event.offsetX + (drawn.pinned ? this.#grid.scroll.leftPx : 0);
         // A band's grip stands over the band's rows, its top counted from the band's first row (ADR-0600).
         const band = drawn.band;
         const row = band === undefined
             ? geometry.rowAt(drawn.grip.topPx + event.offsetY + geometry.offsetPxOf(visible.start))
             : this.#grid.bands.rowAt(band, drawn.grip.topPx + event.offsetY);
-        const column = this.#grid.styles.geometry.columnAt(x, this.#grid.scrollLeftPx);
+        const column = this.#grid.columnWidths.styles.geometry.columnAt(x, this.#grid.scroll.leftPx);
         const { kind } = drawn.grip;
         if (along && (kind === 'left' || kind === 'right')) return row === undefined ? undefined : cellPosition(row, 0);
         if (along && (kind === 'top' || kind === 'bottom')) return column === undefined ? undefined : cellPosition(0, column);
@@ -155,7 +154,7 @@ export class ReferenceDrag<Row> {
      * nothing. Whether the press was the grip's.
      */
     press(grip: LayerGrip, at: CellPosition | undefined): boolean {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const moveReference = this.#grid.options.referenceOutlines.moveReference;
         if (edit === undefined || moveReference === undefined || !this.gripsShown()) return false;
         const text = this.#grid.editText.of(edit);
@@ -193,7 +192,7 @@ export class ReferenceDrag<Row> {
      */
     move(at: CellPosition): boolean {
         const drag = this.#drag;
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const moveReference = this.#grid.options.referenceOutlines.moveReference;
         if (drag === undefined) return false;
         if (edit === undefined || edit !== drag.edit || moveReference === undefined || this.#grid.editText.of(edit) !== drag.written) {
@@ -238,7 +237,7 @@ export class ReferenceDrag<Row> {
     // Whether the Escape was the drag's.
     cancel(): boolean {
         const drag = this.#drag;
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         this.#grid.presses.setDragging(false);
         if (drag === undefined || edit === undefined || edit !== drag.edit || this.#grid.editText.of(edit) !== drag.written) return false;
         const { before } = drag;

@@ -14,7 +14,7 @@ import type { GridHost } from './grid-host';
 /** What pasting asks of the grid. */
 export type PastesHost<Row> = Pick<GridHost<Row>,
     'destroyed' | 'extent' | 'gate' | 'handedVersion' | 'invalidate' | 'kept' | 'keyboard' | 'live' | 'options'
-    | 'reports' | 'root' | 'selection' | 'sequence' | 'source' | 'writeKeys'>;
+    | 'reports' | 'root' | 'sequence' | 'source' | 'writeKeys'>;
 
 /** Reads a paste, plans it onto the Selection and raises its one intent. */
 export class Pastes<Row> {
@@ -78,7 +78,7 @@ export class Pastes<Row> {
             this.#grid.live.refuse({ kind: 'paste', reason: 'orderMoved' });
             return;
         }
-        const target = this.#grid.selection;
+        const target = this.#grid.kept.selection;
         const columns = this.#grid.options.columns;
         // A grid nobody hears a paste from writes no cell: every column is then one that cannot be edited.
         const heard = this.#grid.options.onPaste !== undefined;
@@ -132,6 +132,6 @@ export class Pastes<Row> {
         const spilled = this.#grid.options.pasteMaySpill && plan.targets.length === 1 && target.ranges.length === 1
             && !sameSelectionRange(planned, itemAt(target.ranges, 0));
         if (!plan.collapsesSelection && !spilled) return;
-        if (this.#grid.kept.apply(this.#grid.selection.place(written, cellPosition(written.topRow, written.leftColumn), extent))) this.#grid.invalidate();
+        if (this.#grid.kept.apply(this.#grid.kept.selection.place(written, cellPosition(written.topRow, written.leftColumn), extent))) this.#grid.invalidate();
     }
 }

@@ -20,8 +20,8 @@ import type { OpenEdit } from './open-edit';
 /** What committing an edit asks of the grid. */
 export type EditCommitsHost<Row> = Pick<GridHost<Row>,
     'destroyed' | 'editedRow' | 'editor' | 'editText' | 'entries' | 'extent' | 'gate' | 'handedVersion' | 'help'
-    | 'inHand' | 'inputOrder' | 'invalidate' | 'kept' | 'labelOf' | 'live' | 'openEdit' | 'options' | 'selection'
-    | 'sequence' | 'source' | 'userWrites' | 'writeKeys'>;
+    | 'inHand' | 'inputOrder' | 'invalidate' | 'kept' | 'labelOf' | 'live' | 'options' | 'sequence' | 'source'
+    | 'userWrites' | 'writeKeys'>;
 
 /** Commits an open edit: into its cell, or over the Selection as Ctrl+Enter's fill. */
 export class EditCommits<Row> {
@@ -45,14 +45,14 @@ export class EditCommits<Row> {
         // the Consumer's out is no commit: with no edit open there is nothing to commit, and a command it calls as it
         // lands is taken (ADR-0240 section 6).
         const { pending } = this.#grid.inputOrder;
-        if (pending !== undefined && (pending.phase === 'verdict' || pending.phase === 'intent' || this.#grid.openEdit !== undefined)) return false;
-        const edit = this.#grid.openEdit;
+        if (pending !== undefined && (pending.phase === 'verdict' || pending.phase === 'intent' || this.#grid.editor.open !== undefined)) return false;
+        const edit = this.#grid.editor.open;
         if (edit === undefined) return true;
         // Made on the newest rows the source holds: one that gathers live changes puts them out now
         // (ADR-0142 D5). What they did to the edit is answered here, by the row the commit goes to.
         this.#grid.source.publishGathered?.();
         this.#grid.kept.reconcile();
-        if (this.#grid.openEdit !== edit) return true;
+        if (this.#grid.editor.open !== edit) return true;
         const column = itemAt(this.#grid.options.columns, edit.cell.column);
         const name = column.column.name;
         const landing = this.#grid.editedRow.landingOf(edit);
@@ -80,7 +80,7 @@ export class EditCommits<Row> {
             return true;
         }
         // The choice the list marks is what is written, and choices still on their way are waited for (ADR-0850).
-        if (!this.#grid.help.settleChoice(edit, retake, () => this.#grid.openEdit === edit && this.commit(retake, judged))) return false;
+        if (!this.#grid.help.settleChoice(edit, retake, () => this.#grid.editor.open === edit && this.commit(retake, judged))) return false;
         // The calendar has said its day, and a reason the commit is held for stands where it stood (ADR-0851).
         if (edit.calendar !== undefined) {
             edit.calendar.open = false;
@@ -96,7 +96,7 @@ export class EditCommits<Row> {
         // The Consumer's judgement, at the one moment a veto is still possible (ADR-0034), now or later (ADR-0380).
         const verdict = judged?.verdict ?? this.verdictOf(column, row, text, controller,
             { edit, cancelled: () => { this.cancelled(edit, name); } }, retake,
-            answered => this.#grid.openEdit === edit && this.commit(retake, { verdict: answered, controller }));
+            answered => this.#grid.editor.open === edit && this.commit(retake, { verdict: answered, controller }));
         if (verdict === undefined) return false;
         if (verdict.kind === 'reject') {
             this.#grid.editor.hold(edit, verdict.message);
@@ -172,7 +172,7 @@ export class EditCommits<Row> {
     // A commit the user cancelled while its answer was out (ADR-0380 section 3): the editor stays with the text, and
     // the cancel is said aloud and raised, as a refused commit is.
     cancelled(edit: OpenEdit<Row>, column: string): void {
-        if (this.#grid.openEdit === edit) this.#grid.editor.hold(edit, undefined);
+        if (this.#grid.editor.open === edit) this.#grid.editor.hold(edit, undefined);
         this.#grid.live.sayRefusal(this.#grid.labelOf(commitCancelledId));
         this.#grid.options.onRefused?.({ kind: 'commit', reason: 'cancelled', cell: edit.cell, column });
     }
@@ -202,7 +202,7 @@ export class EditCommits<Row> {
         if (this.#grid.inputOrder.answerOut) return;
         this.#grid.source.publishGathered?.();
         this.#grid.kept.reconcile();
-        if (this.#grid.openEdit !== edit) return;
+        if (this.#grid.editor.open !== edit) return;
         // A fill is positional: once the order has moved since the editor opened, the Selection it was aimed
         // with no longer names those rows (ADR-0142; ADR-0011's note of 2026-10-07). Away among another set's rows,
         // the Selection names that set's rows, never the edit's, whatever version they are shown under (ADR-0331 §5).
@@ -212,7 +212,7 @@ export class EditCommits<Row> {
         }
         const heard = this.#grid.options.onPaste;
         const columns = this.#grid.options.columns;
-        const selection = this.#grid.selection.isEmpty ? Selection.empty.click(edit.cell, this.#grid.extent) : this.#grid.selection;
+        const selection = this.#grid.kept.selection.isEmpty ? Selection.empty.click(edit.cell, this.#grid.extent) : this.#grid.kept.selection;
         const decision = planPaste(selection, pasteShape(1, 1),
             column => heard !== undefined && column >= 0 && column < columns.length && itemAt(columns, column).editable);
         if (decision.refused) {
@@ -226,12 +226,12 @@ export class EditCommits<Row> {
         // the Window are read first, and the gate is passed again once they are in.
         if (!asked) {
             this.#grid.gate.askRows(decision.plan.targets, edit, () => {
-                if (this.#grid.openEdit === edit) this.fill(edit, judged, true);
+                if (this.#grid.editor.open === edit) this.fill(edit, judged, true);
             }, () => { this.cancelled(edit, name); });
             return;
         }
         if (!this.#grid.help.settleChoice(edit, false, () => {
-            if (this.#grid.openEdit === edit) this.fill(edit, judged, true);
+            if (this.#grid.editor.open === edit) this.fill(edit, judged, true);
             return false;
         })) return;
         const text = this.#grid.editText.committed(edit);
@@ -250,7 +250,7 @@ export class EditCommits<Row> {
         const held = this.#grid.inHand.heldAt(edit.cell.row);
         const verdict = judged?.verdict ?? this.verdictOf(column, held === undefined ? edit.openedOn : held.row, text, controller,
             { edit, cancelled: () => { this.cancelled(edit, name); } }, false, answered => {
-                if (this.#grid.openEdit === edit) this.fill(edit, { verdict: answered, controller }, true);
+                if (this.#grid.editor.open === edit) this.fill(edit, { verdict: answered, controller }, true);
                 return false;
             });
         if (verdict === undefined) return;
@@ -286,7 +286,7 @@ export class EditCommits<Row> {
     // is committed in place, as Excel's is; one a Reject or a refusal holds takes the keyboard back to where it was typed
     // (ADR-0051, ADR-0034).
     fieldFocused(): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         // A commit pending lands in place too, the keyboard left where the user put it (ADR-0380).
         if (edit === undefined || this.commit(false) || this.#grid.inputOrder.pending?.edit === edit) return;
         const surface = this.#grid.editor.surfaceOf(edit);

@@ -21,8 +21,8 @@ import type { OrderTaken } from './order-taken';
 /** What the status line asks of the grid. */
 export type StatusLineHost<Row> = Pick<GridHost<Row>,
     'commits' | 'destroyed' | 'errorStep' | 'extent' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'labelOf'
-    | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'reveals' | 'root' | 'rowMarks' | 'selection'
-    | 'selectionInView' | 'source' | 'standAtFoot' | 'state' | 'totalRows'>;
+    | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'places' | 'popovers' | 'reveals' | 'root' | 'rootPainter'
+    | 'rowMarks' | 'source' | 'state' | 'totalRows'>;
 
 /** Draws the line after the rows, asks for the figures it shows, and takes its buttons' presses. */
 export class StatusLine<Row> {
@@ -108,7 +108,7 @@ export class StatusLine<Row> {
         }
         if (this.#grid.options.showSelectionSummary && this.canSummarize) {
             const summary = this.#summary.summary;
-            const focus = this.#grid.selection.focus;
+            const focus = this.#grid.kept.selection.focus;
             const column = focus === undefined ? undefined : this.#grid.options.columns[focus.column]?.column;
             this.#summaryBox.paint(summary, summaryFiguresShown(summary.result, column), id => this.#grid.labelOf(id), this.#grid.options.chrome?.selectionSummary);
             this.#summaryBox.claimMenu(this.#grid.options.onSummaryFiguresChanged !== undefined);
@@ -141,7 +141,7 @@ export class StatusLine<Row> {
         if (shown.length === 0) {
             this.element.remove();
         } else {
-            this.#grid.standAtFoot(this.element);
+            this.#grid.rootPainter.standAtFoot(this.element);
         }
     }
 
@@ -151,13 +151,13 @@ export class StatusLine<Row> {
     // stands whenever anything is selected, with the offer of the whole result, the explicit way past the page's
     // context (ADR-0015).
     #selectionSaid(): readonly HTMLElement[] {
-        const { ranges } = this.#grid.selection;
+        const { ranges } = this.#grid.kept.selection;
         const paged = this.#grid.options.pageSize !== undefined;
         if (ranges.length === 0) return [];
-        const inView = this.#grid.selectionInView(ranges);
+        const inView = this.#grid.places.anyInView(ranges);
         if (inView && !paged) return [];
         const said = this.#grid.labelOf(inView ? selectionLabelIds.selectedCells : selectionLabelIds.selectedOutsideView)
-            .replaceAll('{count}', String(this.#grid.selection.cellCount));
+            .replaceAll('{count}', String(this.#grid.kept.selection.cellCount));
         if (this.#offScreen.textContent !== said) this.#offScreen.textContent = said;
         const shown = [this.#offScreen];
         if (!inView) {
@@ -212,7 +212,7 @@ export class StatusLine<Row> {
         this.#grid.kept.reconcile();
         const extent = this.#grid.extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) return;
-        this.#grid.kept.apply(this.#grid.selection.selectAll(extent));
+        this.#grid.kept.apply(this.#grid.kept.selection.selectAll(extent));
         this.#grid.keyboard.take();
         this.#grid.invalidate();
     };
@@ -220,7 +220,7 @@ export class StatusLine<Row> {
     // Go to selection: the Focus is revealed, on its page under a pager, and the keyboard is the grid's again
     // (ADR-0014, ADR-0015).
     readonly #onGoToSelection = (): void => {
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (this.#grid.destroyed || focus === undefined) return;
         this.#grid.reveals.show(focus);
         this.#grid.keyboard.take();
@@ -276,7 +276,7 @@ export class StatusLine<Row> {
     // The question the grid's state asks (ADR-0130), run as the status line paints: a different one from the question
     // in force clears the figures in this very pass and owes the asking to the pass's end.
     #reviewSummary(): void {
-        const selection = this.#grid.selection;
+        const selection = this.#grid.kept.selection;
         const asks = this.canSummarize && (this.#grid.options.showSelectionSummary || this.#grid.options.onSelectionSummaryChanged !== undefined)
             && this.#grid.options.summaryFigures.length > 0 && selectsTwoCells(selection.ranges);
         this.#summary.review(asks ? {

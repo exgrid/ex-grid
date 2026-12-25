@@ -28,7 +28,7 @@ import { markKey, type RowPaint } from './row-paint';
 /** What painting a cell asks of the grid. */
 export type CellPainterHost<Row> = Pick<GridHost<Row>,
     'appearances' | 'buttons' | 'columnWidths' | 'ids' | 'labelOf' | 'markPresses' | 'options' | 'popovers' | 'root'
-    | 'styles' | 'templateCells' | 'textFit'>;
+    | 'templateCells' | 'textFit'>;
 
 // The column a row's current match is judged at in the column `c`: a merge's is its first (ADR-0877), so that every cell of it
 // wears the mark.
@@ -112,11 +112,11 @@ export class CellPainter<Row> {
         merged: ReadonlyMap<number, MergedPiece>): string {
         let matched = '';
         const holds = (c: number): number => currentIn(merged.get(c), c, current);
-        for (let c = 0; c < this.#grid.styles.geometry.pinnedCount; c++) matched += markKey(c, this.#markOf(row, c, marks, holds(c)));
+        for (let c = 0; c < this.#grid.columnWidths.styles.geometry.pinnedCount; c++) matched += markKey(c, this.#markOf(row, c, marks, holds(c)));
         if (scrollable !== undefined) {
             for (let c = scrollable.start; c < scrollable.start + scrollable.count; c++) matched += markKey(c, this.#markOf(row, c, marks, holds(c)));
         }
-        for (let c = this.#grid.styles.geometry.firstTrailing; c < this.#grid.styles.geometry.count; c++) matched += markKey(c, this.#markOf(row, c, marks, current));
+        for (let c = this.#grid.columnWidths.styles.geometry.firstTrailing; c < this.#grid.columnWidths.styles.geometry.count; c++) matched += markKey(c, this.#markOf(row, c, marks, current));
         return matched;
     }
 
@@ -154,7 +154,7 @@ export class CellPainter<Row> {
         const { measure } = widths;
         // The declared width, not the one put on Device Pixels: an Auto column is exactly as wide as its
         // widest estimate, and rounding it must not hash the value it grew for (ADR-0090).
-        const columnPx = merged === undefined ? this.#grid.styles.geometry.declaredWidthPxOf(c) : merged.declaredWidthPx;
+        const columnPx = merged === undefined ? this.#grid.columnWidths.styles.geometry.declaredWidthPxOf(c) : merged.declaredWidthPx;
         const toggles = this.#grid.options.rowToggle?.column === column.name;
         const button = this.#grid.buttons.cellButtonOf(row, itemAt(this.#grid.options.columns, c));
         const layout = cellPaint.layoutOf(row, column);
@@ -211,7 +211,7 @@ export class CellPainter<Row> {
         cell.className = own === undefined || own === '' ? base : `${base} ${own}`;
         if (piece !== undefined) cell.classList.add('ex-overhung', ...(piece.runsOn ? ['ex-overhung-on'] : []));
         if (merged !== undefined) cell.classList.add(...mergedClasses(merged, index, c));
-        writeStyle(cell, pinned ? this.#grid.styles.pinnedCell(c) : this.#grid.styles.cell(c));
+        writeStyle(cell, pinned ? this.#grid.columnWidths.styles.pinnedCell(c) : this.#grid.columnWidths.styles.cell(c));
         cell.setAttribute('role', 'gridcell');
         cell.setAttribute('id', `${this.#grid.ids}r${index}c${c}`);
         cell.setAttribute('aria-colindex', String(c + 1));
@@ -313,7 +313,7 @@ export class CellPainter<Row> {
     // narrower than what stands beside its text has its padding cut to its width (ADR-0016's note of 2026-12-25).
     #keepWidth(cell: HTMLElement, c: number, { leftPx, rightPx, indentPx }: { readonly leftPx: number; readonly rightPx: number; readonly indentPx: number }): void {
         if (leftPx + rightPx + indentPx === 0) return;
-        const widthPx = this.#grid.styles.geometry.widthPxOf(c);
+        const widthPx = this.#grid.columnWidths.styles.geometry.widthPxOf(c);
         const { cellPaddingXPx } = this.#grid.options.metrics;
         if (leftPx + rightPx + indentPx + (2 * cellPaddingXPx) <= widthPx) return;
         const keptPx = Math.min(rightPx + cellPaddingXPx, widthPx);
@@ -369,7 +369,7 @@ export class CellPainter<Row> {
 
     // What the drawings of a Merged Cell are placed in: the whole of it, as each of its painted cells sees it (ADR-0877 section 5).
     #mergedDrawingBox({ range, topPx, heightPx, widthPx }: MergedPiece, c: number, align: string, shiftPx: number, linePx: number): HTMLElement {
-        const { geometry } = this.#grid.styles;
+        const { geometry } = this.#grid.columnWidths.styles;
         const box = this.#grid.root.ownerDocument.createElement('span');
         box.className = 'ex-merged-drawing ex-placed';
         writeStyle(box, `left: ${String(geometry.offsetPxOf(range.leftColumn) - geometry.offsetPxOf(c))}px; top: ${String(topPx)}px; width: ${String(widthPx)}px; height: ${String(heightPx)}px; `
@@ -389,7 +389,7 @@ export class CellPainter<Row> {
         const { rowHeightPx, cellPaddingXPx } = this.#grid.options.metrics;
         const { wrapped, linePx, indentPx, alignsRight, iconRoomPx } = look;
         const leftPx = iconRoomPx + (alignsRight ? 0 : indentPx);
-        const { geometry } = this.#grid.styles;
+        const { geometry } = this.#grid.columnWidths.styles;
         const box = this.#grid.root.ownerDocument.createElement('span');
         const font = look.appearance === undefined ? undefined : this.#grid.appearances.styles.overhangClassFor(look.appearance);
         box.className = `ex-overhang ex-merged-text${wrapped === undefined ? '' : ' ex-merged-lines'}${look.isHashed ? ' ex-hashes' : ''}${font === undefined ? '' : ` ${font}`}`;
@@ -435,7 +435,7 @@ export class CellPainter<Row> {
         const cell = mounted === undefined ? this.#grid.root.ownerDocument.createElement('div') : mounted.slot;
         const state = this.#grid.options.cellPaint.cellState === undefined ? 'normal' : this.#grid.options.cellPaint.cellState(row, column);
         cell.className = cellClasses({ numeric, pinned, state, align: column.align ?? 'auto', mark }); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0006: a column that declares no alignment aligns by its type
-        writeStyle(cell, pinned ? this.#grid.styles.pinnedCell(c) : this.#grid.styles.cell(c));
+        writeStyle(cell, pinned ? this.#grid.columnWidths.styles.pinnedCell(c) : this.#grid.columnWidths.styles.cell(c));
         cell.setAttribute('role', 'gridcell');
         cell.setAttribute('id', `${this.#grid.ids}r${index}c${c}`);
         cell.setAttribute('aria-colindex', String(c + 1));

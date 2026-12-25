@@ -22,10 +22,9 @@ import { markedRows, wholeRowRuns } from '../selection/heading-marks';
 
 /** What painting the Selection asks of the grid. */
 export type SelectionPainterHost<Row> = Pick<GridHost<Row>,
-    'bands' | 'buttons' | 'colouring' | 'copies' | 'extent' | 'fillHandle' | 'geometry' | 'hover' | 'kept' | 'openEdit'
-    | 'options' | 'placement' | 'point' | 'pointed' | 'readableEdge' | 'referenceDrag' | 'referenceOutlines' | 'root'
-    | 'rowHeadings' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'state' | 'styles' | 'textFit' | 'totalRows'
-    | 'touch' | 'visible'>;
+    'bands' | 'buttons' | 'colouring' | 'columnWidths' | 'copies' | 'editor' | 'extent' | 'fillHandle' | 'hover'
+    | 'kept' | 'options' | 'places' | 'point' | 'pointed' | 'referenceDrag' | 'referenceOutlines' | 'root'
+    | 'rowHeadings' | 'scroll' | 'state' | 'textFit' | 'totalRows' | 'touch'>;
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -62,7 +61,7 @@ export class SelectionPainter<Row> {
                 ...selectionHandle, grabPx: touchParameters.selectionHandleGrabPx, dotPx: touchParameters.selectionHandleDotPx, readable,
             },
             // The actions button stands beside the Selection's own handle only, not a Fill's or a Reference's (ADR-0700 s14).
-            selectionActions: selectionHandle === undefined || readable === undefined || this.#grid.fillHandle.preview !== undefined || this.#grid.openEdit !== undefined
+            selectionActions: selectionHandle === undefined || readable === undefined || this.#grid.fillHandle.preview !== undefined || this.#grid.editor.open !== undefined
                 ? undefined : { ...selectionHandle, grabPx: touchParameters.selectionHandleGrabPx, readable },
         };
     }
@@ -72,21 +71,21 @@ export class SelectionPainter<Row> {
     selectionHandle(): { readonly range: SelectionRange; readonly corner: SelectionHandleCorner } | undefined {
         // A Fill by touch stands its handle on the preview's far corner instead (ADR-0700 section 11).
         const fill = this.#grid.fillHandle.preview;
-        if (fill !== undefined) return this.#grid.openEdit === undefined ? touchFillHandleAt(fill.source, fill.outline, this.#grid.extent) : undefined;
+        if (fill !== undefined) return this.#grid.editor.open === undefined ? touchFillHandleAt(fill.source, fill.outline, this.#grid.extent) : undefined;
         // While cells are chosen for a Reference, on the outline pointed, which it extends (ADR-0700 section 12).
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit?.dialog?.stage !== undefined) {
             const pointer = this.#grid.point.outline;
             return pointer === undefined || !this.#grid.point.continues(edit) ? undefined : selectionHandleAt(pointer, this.#grid.extent);
         }
-        return !this.#grid.touch.handles || this.#grid.openEdit !== undefined ? undefined : selectionHandleAt(this.#grid.selection, this.#grid.extent);
+        return !this.#grid.touch.handles || this.#grid.editor.open !== undefined ? undefined : selectionHandleAt(this.#grid.kept.selection, this.#grid.extent);
     }
 
     // The selection layers' rectangles over the painted rows, written only when they changed. The layers
     // the Viewport holds first, in order.
     paint(): readonly HTMLElement[] {
-        const visible = this.#grid.visible;
-        const geometry = this.#grid.geometry;
+        const visible = this.#grid.scroll.visible;
+        const geometry = this.#grid.scroll.geometry;
         // What lies above the layer at its edges (ADR-0008, 2026-10-01): the first row whose top edge is below
         // the readable area's top, and the offset that takes a column under the pinned block. Under a band of Pinned
         // Rows the edge is the band's (ADR-0600).
@@ -110,9 +109,9 @@ export class SelectionPainter<Row> {
 
     // The edge the handles are held at, while one of them stands.
     #readableAt(handle: FillHandleAt | undefined): ReadableEdge | undefined {
-        const { visible, geometry } = this.#grid;
+        const { visible, geometry } = this.#grid.scroll;
         if (visible === undefined || geometry === undefined || (handle === undefined && this.selectionHandle() === undefined)) return undefined;
-        return this.#grid.readableEdge(visible, geometry);
+        return this.#grid.places.readableEdge(visible, geometry);
     }
 
     // Whether an element is one of the layers painted here, which come and go without any cell being painted.
@@ -127,10 +126,10 @@ export class SelectionPainter<Row> {
     #firstOpenRow(visible: RowRange, geometry: ViewportGeometry): number {
         const band = geometry.leadingBandPx + geometry.heldGroupRowsPx(this.#grid.bands.heldRows);
         if (band > 0) {
-            const under = geometry.rowAtReadable(band, this.#grid.scrollTopPx);
+            const under = geometry.rowAtReadable(band, this.#grid.scroll.topPx);
             return under === undefined ? visible.start : under + 1;
         }
-        return geometry.scrolledTopPxOf(visible.start, this.#grid.scrollTopPx) > 0.01 ? visible.start : visible.start + 1;
+        return geometry.scrolledTopPxOf(visible.start, this.#grid.scroll.topPx) > 0.01 ? visible.start : visible.start + 1;
     }
 
     // The row whose hover band is painted: one the source has since taken away has none, and the next movement finds the row there now.
@@ -144,12 +143,12 @@ export class SelectionPainter<Row> {
         readable: ReadableEdge | undefined): Readonly<Record<string, unknown>> {
         const button = this.#grid.buttons.besideFocus();
         return {
-            selection: this.#grid.selection, merged: this.#grid.state.mergedCells, copied: this.#grid.copies.outline, start: visible?.start, count: visible?.count, styles: this.#grid.styles,
-            rowHeightPx: this.#grid.options.metrics.rowHeightPx, rowHeights: this.#grid.textFit.rowHeights(), panelHeights: this.#grid.textFit.panelHeights(), scrollLeftPx: this.#grid.scrollLeftPx, firstOpenRow, underHeader,
+            selection: this.#grid.kept.selection, merged: this.#grid.state.mergedCells, copied: this.#grid.copies.outline, start: visible?.start, count: visible?.count, styles: this.#grid.columnWidths.styles,
+            rowHeightPx: this.#grid.options.metrics.rowHeightPx, rowHeights: this.#grid.textFit.rowHeights(), panelHeights: this.#grid.textFit.panelHeights(), scrollLeftPx: this.#grid.scroll.leftPx, firstOpenRow, underHeader,
             handleRange: handle?.range, handleCorner: handle?.corner, handleSizePx: this.#grid.options.metrics.fillHandleSizePx,
             readableTopPx: readable?.topPx, readableLeftPx: readable?.leftPx, fillOutline: this.#grid.fillHandle.outline,
             // The Selection Handle's presentation, and an edit that takes it away (ADR-0700).
-            touchHandles: this.#grid.touch.handles, editing: this.#grid.openEdit !== undefined, touchFill: this.#grid.fillHandle.preview !== undefined,
+            touchHandles: this.#grid.touch.handles, editing: this.#grid.editor.open !== undefined, touchFill: this.#grid.fillHandle.preview !== undefined,
             hoverRow: this.#hoverRow,
             focusRow: this.#grid.options.highlightFocusRow,
             focusColumn: this.#grid.options.highlightFocusColumn,
@@ -159,7 +158,7 @@ export class SelectionPainter<Row> {
             outlinedColumns: this.#grid.referenceOutlines.columns(this.#grid.pointed.outlinedColumns(), this.#grid.kept.columnNames, this.#grid.totalRows),
             pointDashes: this.#grid.pointed.dashes(),
             // The grips (ADR-0480): drawn while a Reference can be dragged, held at the edges of what covers them.
-            grips: this.#grid.referenceDrag.gripsShown(), pinnedWidthPx: this.#grid.styles.geometry.pinnedWidthPx, leadWidthPx: this.#grid.styles.geometry.leadWidthPx,
+            grips: this.#grid.referenceDrag.gripsShown(), pinnedWidthPx: this.#grid.columnWidths.styles.geometry.pinnedWidthPx, leadWidthPx: this.#grid.columnWidths.styles.geometry.leadWidthPx,
             // The Cell Button beside the Focus (ADR-0774): the row and what it declares; the Focus is the Selection's.
             buttonRow: button?.row, buttonLabel: button?.declared.label, buttonFiltered: button?.declared.filtered, buttonSorted: button?.declared.sorted,
             buttonSizePx: this.#grid.options.metrics.menuButtonWidthPx,
@@ -174,8 +173,8 @@ export class SelectionPainter<Row> {
         const extentColumns = this.#grid.options.columns.length;
         const colouring = this.#grid.colouring();
         const copied = this.#grid.copies.outline;
-        return selectionLayers(this.#grid.selection, copied === undefined ? [] : copied.rectangles, this.#grid.styles.geometry, this.#grid.placement, painted,
-            { firstOpenRow, scrollLeftPx: this.#grid.scrollLeftPx, hasHeader: underHeader },
+        return selectionLayers(this.#grid.kept.selection, copied === undefined ? [] : copied.rectangles, this.#grid.columnWidths.styles.geometry, this.#grid.scroll.placement, painted,
+            { firstOpenRow, scrollLeftPx: this.#grid.scroll.leftPx, hasHeader: underHeader },
             { hoverRow: this.#hoverRow, focusRow: this.#grid.options.highlightFocusRow, focusColumn: this.#grid.options.highlightFocusColumn, rowCount: extentRows },
             this.#fillPaint(handle, readable), {
                 references: colouring.outlines.flatMap(([range, colour]) => {
@@ -192,13 +191,13 @@ export class SelectionPainter<Row> {
     #cellButtonPaint(): CellButtonPaint | undefined {
         const button = this.#grid.buttons.besideFocus();
         if (button === undefined) return undefined;
-        const { geometry } = this.#grid.styles;
-        const { focus } = this.#grid.selection;
+        const { geometry } = this.#grid.columnWidths.styles;
+        const { focus } = this.#grid.kept.selection;
         // The trailing Pinned Columns stand over the readable area's right end (ADR-0857).
         const readablePx = geometry.viewportWidthPx - geometry.pinnedTrailingWidthPx;
         return {
             declared: button.declared, sizePx: this.#grid.options.metrics.menuButtonWidthPx, pinnedRightPx: focus !== undefined && geometry.bandOf(focus.column) === 'trailing' ? geometry.viewportWidthPx : readablePx,
-            scrollableRightPx: Math.min(Math.max(this.#grid.scrollLeftPx, 0), geometry.maxScrollLeftPx) + readablePx,
+            scrollableRightPx: Math.min(Math.max(this.#grid.scroll.leftPx, 0), geometry.maxScrollLeftPx) + readablePx,
         };
     }
 
@@ -247,7 +246,7 @@ export class SelectionPainter<Row> {
     // first row's top edge meets the header as the first row's does at the top of the result, a held row's under
     // another band meets that band (ADR-0711), and a bottom band's meets nothing.
     paintBand(band: RowBand, held: RowRange): readonly HTMLElement[] {
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         const handle = this.#grid.fillHandle.stands();
         const readable = this.#readableAt(handle);
         const place = this.#grid.bands.placeOf(band);
@@ -282,7 +281,8 @@ export class SelectionPainter<Row> {
     // (ADR-0008, 2026-10-13).
     headingMarks(): RowHeadingMarks | undefined {
         if (this.#grid.rowHeadings.style === undefined) return undefined;
-        const { selection, extent } = this.#grid;
+        const { extent } = this.#grid;
+        const { selection } = this.#grid.kept;
         let marks = this.#marks;
         if (marks === undefined || marks.selection !== selection
             || marks.extent.rowCount !== extent.rowCount || marks.extent.columnCount !== extent.columnCount) {
@@ -294,7 +294,7 @@ export class SelectionPainter<Row> {
 
     // The Heading Mark over the Row Headings of the scrolling rows.
     paintRowMarks(): readonly HTMLElement[] {
-        return this.#paintMarks(this.#own, this.#grid.visible);
+        return this.#paintMarks(this.#own, this.#grid.scroll.visible);
     }
 
     // A band's Heading Mark over its Row Headings (ADR-0600).
@@ -309,7 +309,7 @@ export class SelectionPainter<Row> {
     #paintMarks(layers: RowLayers, painted: RowRange | undefined): readonly HTMLElement[] {
         const runs = this.headingMarks();
         const styles = runs === undefined || painted === undefined ? []
-            : rowMarkStyles(this.#withoutPanels(runs.rows, painted), painted, this.#grid.placement, this.#grid.styles.geometry.leadWidthPx);
+            : rowMarkStyles(this.#withoutPanels(runs.rows, painted), painted, this.#grid.scroll.placement, this.#grid.columnWidths.styles.geometry.leadWidthPx);
         if (!sameItems(layers.paintedRowMarks, styles)) {
             layers.paintedRowMarks = styles;
             const doc = this.#grid.root.ownerDocument;

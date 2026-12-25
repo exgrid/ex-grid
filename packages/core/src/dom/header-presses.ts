@@ -9,9 +9,9 @@ import type { GridHost } from './grid-host';
 
 /** What a press on the header asks of the grid. */
 export type HeaderPressesHost<Row> = Pick<GridHost<Row>,
-    'columnDrag' | 'columnMenu' | 'columnWidths' | 'commits' | 'extent' | 'firstVisibleCell' | 'firstVisibleRow'
-    | 'header' | 'headerControls' | 'headings' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'markPresses'
-    | 'options' | 'pager' | 'pointed' | 'pointer' | 'presses' | 'rowMarks' | 'selection' | 'source' | 'state'>;
+    'columnDrag' | 'columnMenu' | 'columnWidths' | 'commits' | 'extent' | 'header' | 'headerControls' | 'headings'
+    | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'markPresses' | 'options' | 'pager' | 'places' | 'pointed'
+    | 'pointer' | 'presses' | 'rowMarks' | 'source' | 'state'>;
 
 /** A press on the header, its click and its double click: a sort, a Selection of columns, a menu, a resize or a move. */
 export class HeaderPresses<Row> {
@@ -138,14 +138,14 @@ export class HeaderPresses<Row> {
         const column = this.#grid.pointer.headerColumnAt(event);
         if (column === undefined) return;
         const extent = this.#grid.extent;
-        const current = this.#grid.selection;
+        const current = this.#grid.kept.selection;
         if (event.shiftKey || this.#grid.pointer.toggles(event)) {
             // Selection is positional: a column that cannot be sorted is selected like any other. From
             // nothing selected, the Focus is on the first row on screen (KB-9).
             if (extent.rowCount <= 0) return;
             this.#grid.kept.apply(event.shiftKey
-                ? current.extendToColumn(column, extent, this.#grid.firstVisibleRow)
-                : current.toggleColumn(column, extent, this.#grid.firstVisibleRow));
+                ? current.extendToColumn(column, extent, this.#grid.places.firstRow)
+                : current.toggleColumn(column, extent, this.#grid.places.firstRow));
             return;
         }
         const { column: declared } = itemAt(this.#grid.options.columns, column);
@@ -163,7 +163,7 @@ export class HeaderPresses<Row> {
         this.#grid.inputOrder.count();
         this.#grid.invalidate();
         this.#grid.kept.reconcile();
-        const changes = columnsResizedWith(this.#grid.selection.wholeColumns(this.#grid.extent), part.index)
+        const changes = columnsResizedWith(this.#grid.kept.selection.wholeColumns(this.#grid.extent), part.index)
             // Only a column that paints its value is fitted to it (ADR-0020).
             .filter(column => itemAt(this.#grid.options.columns, column).paintsValue)
             .map(column => ({ column: itemAt(this.#grid.options.columns, column).column.name, widthPx: this.#grid.columnWidths.fittedPx(column) }));
@@ -175,9 +175,9 @@ export class HeaderPresses<Row> {
     #selectAllFromCorner(): void {
         const extent = this.#grid.extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) return;
-        let all = this.#grid.selection.selectAll(extent, this.#grid.pager.selectAllContext(extent));
+        let all = this.#grid.kept.selection.selectAll(extent, this.#grid.pager.selectAllContext(extent));
         const [whole] = all.ranges;
-        const topLeft = this.#grid.firstVisibleCell();
+        const topLeft = this.#grid.places.firstCell();
         if (whole !== undefined && topLeft !== undefined && rangeContains(whole, topLeft)) all = all.place(whole, topLeft, extent);
         this.#grid.kept.apply(all);
     }

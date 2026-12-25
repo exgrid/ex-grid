@@ -22,9 +22,9 @@ import type { DroppedAim } from './dropped-aim';
 
 /** What the buttons in the rows asks of the grid. */
 export type RowButtonsHost<Row> = Pick<GridHost<Row>,
-    'cellBoxPx' | 'commits' | 'editor' | 'entries' | 'extent' | 'gate' | 'inHand' | 'invalidate' | 'kept' | 'keyboard'
-    | 'labelOf' | 'live' | 'openEdit' | 'options' | 'pointed' | 'popovers' | 'pressedRows' | 'root' | 'scroller'
-    | 'selection' | 'sequence' | 'source' | 'toggledFocus'>;
+    'commits' | 'editor' | 'entries' | 'extent' | 'gate' | 'inHand' | 'invalidate' | 'kept' | 'keyboard' | 'labelOf'
+    | 'live' | 'options' | 'places' | 'pointed' | 'popovers' | 'pressedRows' | 'root' | 'scroller' | 'sequence'
+    | 'source' | 'toggledFocus'>;
 
 /** A press on an action's button, from its mousedown until its click (ADR-0142): what the button stood for
  * when it was pressed. */
@@ -43,13 +43,19 @@ type PressedButton<Row> =
     /** A cell's checkbox, and the value it writes: the opposite of the one it was painted in (ADR-0850). */
     | { readonly column: ResolvedColumn<Row>; readonly checks: boolean };
 
+/** The action chosen in an Interactive cell (ADR-0037): its cell, and its place among the column's actions. */
+export interface ChosenAction {
+    readonly cell: CellPosition;
+    readonly action: number;
+}
+
 /** Makes the buttons a row's cells hold, answers a press on one, by pointer or by Space, and keeps which action is chosen. */
 export class RowButtons<Row> {
     readonly #grid: RowButtonsHost<Row>;
     // Interactive over the core's own actions (ADR-0037): the cell Space entered and the action chosen in it.
     // The keyboard never leaves the root; this is what the arrows move, what Space fires and what the row
     // paints. Valid only while the Focus is still that cell (choice).
-    #interactive: { readonly cell: CellPosition; readonly action: number } | undefined;
+    #interactive: ChosenAction | undefined;
     // Which action each painted button stands for, by column and position in it.
     readonly #made = new WeakMap<Element, PressedButton<Row>>();
     // The press under way, until its click or the release that ends it.
@@ -128,7 +134,7 @@ export class RowButtons<Row> {
         if (at !== -1 && row !== undefined) {
             // As a press on any other part of the cell places it (ADR-0012).
             const cell = cellPosition(row, at);
-            const focus = this.#grid.selection.focus;
+            const focus = this.#grid.kept.selection.focus;
             if (focus === undefined || !sameCell(focus, cell)) this.#grid.kept.apply(Selection.empty.click(cell, this.#grid.extent));
             // Asked for what it already is, as a second press on what the first has changed: no answer will come.
             this.#grid.toggledFocus.keepOnRow(toggles.isOpen(now.row) === opens ? undefined : { column, index: row, row: now.row, open: opens });
@@ -161,7 +167,7 @@ export class RowButtons<Row> {
             row, column,
             openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean => {
                 return this.#grid.popovers.openConsumers(content, label, closed, () => {
-                    const box = this.#grid.cellBoxPx(position, at);
+                    const box = this.#grid.places.boxPxOf(position, at);
                     return box === undefined ? {} : { under: { row, column, box } };
                 });
             },
@@ -172,7 +178,7 @@ export class RowButtons<Row> {
     // The Focus's row, where its cell carries a Cell Button (ADR-0734 section 4): none over a row not in hand.
     atFocus(): { readonly pressed: PressedRow<Row>; readonly resolved: ResolvedColumn<Row> } | undefined {
         this.#grid.kept.reconcile();
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (focus === undefined || focus.column >= this.#grid.options.columns.length) return undefined;
         const resolved = itemAt(this.#grid.options.columns, focus.column);
         const held = this.#grid.inHand.at(focus.row);
@@ -205,8 +211,8 @@ export class RowButtons<Row> {
     // The Cell Button drawn beside the Focus now (ADR-0774), with the row it was asked for: none while an edit is open,
     // whose editor covers the cell.
     besideFocus(): { readonly row: Row; readonly cell: CellPosition; readonly column: ResolvedColumn<Row>; readonly declared: GridCellButton } | undefined {
-        const focus = this.#grid.selection.focus;
-        if (this.#grid.options.cellPaint.cellButton === undefined || focus === undefined || this.#grid.openEdit !== undefined || focus.column >= this.#grid.options.columns.length) return undefined;
+        const focus = this.#grid.kept.selection.focus;
+        if (this.#grid.options.cellPaint.cellButton === undefined || focus === undefined || this.#grid.editor.open !== undefined || focus.column >= this.#grid.options.columns.length) return undefined;
         const held = this.#grid.inHand.at(focus.row);
         const column = itemAt(this.#grid.options.columns, focus.column);
         const declared = held === undefined ? undefined : this.cellButtonOf(held.row, column);
@@ -231,7 +237,7 @@ export class RowButtons<Row> {
         }
         // As a press on any other part of the cell places it (ADR-0012).
         const cell = cellPosition(row, at);
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (focus === undefined || !sameCell(focus, cell)) this.#grid.kept.apply(Selection.empty.click(cell, this.#grid.extent));
         if (!this.#grid.entries.isEditableCell(cell)) {
             this.#grid.entries.tellEditNotOpened(cell);
@@ -261,9 +267,9 @@ export class RowButtons<Row> {
     // The chosen action of the Interactive cell, or none, including when the field is stale: Interactive
     // belongs to the Focus, so a Focus moved or dropped since, by a press, a sort or new columns, has ended it,
     // whatever the field still says (ADR-0037).
-    choice(): { readonly cell: CellPosition; readonly action: number } | undefined {
+    choice(): ChosenAction | undefined {
         const interactive = this.#interactive;
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (interactive === undefined || focus === undefined || !sameCell(focus, interactive.cell)
             || interactive.cell.column >= this.#grid.options.columns.length) {
             return undefined;
@@ -325,7 +331,7 @@ export class RowButtons<Row> {
     // end. Clamped at both, never wrapping.
     // Among the actions the row carries: one it withholds has no button to choose, and is stepped over (ADR-0020's
     // note of 2026-12-10).
-    #choiceAfter(choice: { readonly cell: CellPosition; readonly action: number }, action: GridKeyAction): number | undefined {
+    #choiceAfter(choice: ChosenAction, action: GridKeyAction): number | undefined {
         const resolved = itemAt(this.#grid.options.columns, choice.cell.column);
         const left = action.direction === 'left';
         if (!left && action.direction !== 'right') return undefined;

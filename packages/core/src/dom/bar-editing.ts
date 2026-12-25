@@ -16,8 +16,8 @@ import type { GridHost } from './grid-host';
 /** What the Formula Bar asks of the grid. */
 export type BarEditingHost<Row> = Pick<GridHost<Row>,
     'aims' | 'bar' | 'commits' | 'editor' | 'editText' | 'entries' | 'fillHandle' | 'formulaBarPx' | 'headings'
-    | 'inHand' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'labelOf' | 'openEdit' | 'options'
-    | 'placeholderMode' | 'point' | 'popovers' | 'presses' | 'root' | 'scroller' | 'selection'>;
+    | 'inHand' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'labelOf' | 'options' | 'point' | 'popovers'
+    | 'presses' | 'root' | 'scroll' | 'scroller'>;
 
 // What the Formula Bar last read of the Focus, and what it was read through (ADR-0051).
 interface BarReading<Row> {
@@ -66,7 +66,7 @@ export class BarEditing<Row> {
     // A press or a key into the bar's text opens an edit on the Focus there, in Caret, its caret where the press
     // put it; an edit standing in the cell moves to the bar, in Caret (ADR-0051).
     #onFocused(): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit !== undefined) {
             // Only a move from the cell is a new surface; the grid giving the bar its keyboard back keeps the mode
             // the user chose there with F2.
@@ -84,7 +84,7 @@ export class BarEditing<Row> {
         this.#grid.popovers.close(false);
         this.#grid.kept.reconcile();
         if (this.#grid.aims.discarded()) return;
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         const held = focus === undefined ? undefined : this.#grid.inHand.heldAt(focus.row);
         if (focus === undefined || held === undefined || !this.#grid.entries.editsIn(focus.column, held.row) || !this.#grid.entries.typesInto(focus) || !this.#grid.bar.editable) return;
         this.#grid.editor.start(focus, 'caret', this.#grid.entries.openingTextAt(focus), 'bar', true);
@@ -92,8 +92,8 @@ export class BarEditing<Row> {
 
     // Typed in the bar: the one uncommitted text, shown over the cell as well (ADR-0051).
     #onTyped(typed: string, inputType: string): void {
-        if (this.#grid.openEdit === undefined) this.#onFocused();
-        const edit = this.#grid.openEdit;
+        if (this.#grid.editor.open === undefined) this.#onFocused();
+        const edit = this.#grid.editor.open;
         // No edit could open, though the last pass left the field writable (the column, the Selection or the rows
         // moved since): what was typed goes, and the next pass shows the Focus's text again, as the C# core does.
         if (edit === undefined) {
@@ -118,7 +118,7 @@ export class BarEditing<Row> {
     // An input about to be made in the bar's text: an undo or a redo of the edit open is the edit's history's, and the
     // bar's own is not made.
     #inputAsked(inputType: string): boolean {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (!isHistoryInput(inputType) || edit === undefined) return false;
         this.#grid.editText.walk(edit, inputType === 'historyRedo');
         return true;
@@ -148,7 +148,7 @@ export class BarEditing<Row> {
             // A band taken away while it holds the keyboard hands it back first: to the editor, where an edit was
             // typed in the bar, or to the grid, so the next key is not the page's.
             if (bar.band.contains(this.#grid.root.ownerDocument.activeElement)) {
-                const edit = this.#grid.openEdit;
+                const edit = this.#grid.editor.open;
                 if (edit !== undefined) {
                     edit.surface = 'cell';
                     (this.#grid.editText.field(edit) ?? edit.element).focus({ preventScroll: true });
@@ -165,9 +165,9 @@ export class BarEditing<Row> {
         // use, holding the keyboard or an edit typed there: its contents stand until a pass where it is not (ADR-0390).
         const doc = this.#grid.root.ownerDocument;
         bar.adopt({ text: this.#grid.options.chrome?.formulaBarText, nameBox: this.#grid.options.chrome?.nameBox },
-            box => box.contains(doc.activeElement) || (box.classList.contains('ex-formula-bar-text') && this.#grid.openEdit?.surface === 'bar'));
+            box => box.contains(doc.activeElement) || (box.classList.contains('ex-formula-bar-text') && this.#grid.editor.open?.surface === 'bar'));
         if (bar.band.parentNode !== this.#grid.root) this.#grid.scroller.after(bar.band);
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const read = this.#reading();
         bar.paint({
             heightPx: this.#grid.formulaBarPx,
@@ -192,7 +192,7 @@ export class BarEditing<Row> {
     // that leave the Focus where it was.
     #nameText(named: string): string {
         const declared = this.#grid.options.formulaBar;
-        if (this.#grid.openEdit !== undefined) {
+        if (this.#grid.editor.open !== undefined) {
             if (this.#grid.point.fromOutside) return '';
             const pointed = this.#grid.point.outline?.focus;
             if (pointed !== undefined) return nameBoxWords(declared.nameBoxLabel?.(pointed), 'nameBoxLabel');
@@ -200,7 +200,7 @@ export class BarEditing<Row> {
         // A drag across Headings shows its size in the Size Tip instead, and the Name Box is empty while the tip shows;
         // over one column or row it names the Focus (ADR-0052, 2026-09-29).
         if (this.#grid.headings.along !== undefined) return this.#grid.headings.tipText() === undefined ? named : '';
-        const range = this.#grid.selection.focusRange;
+        const range = this.#grid.kept.selection.focusRange;
         const sizeLabel = declared.nameBoxSizeLabel;
         if (sizeLabel === undefined || range === undefined || !this.#grid.presses.dragging || this.#grid.fillHandle.dragging
             || this.#grid.point.dragging || rangeCellCount(range) <= 1) {
@@ -224,13 +224,13 @@ export class BarEditing<Row> {
     // declaration it is read through changed: a scroll's passes ask nothing (ADR-0003).
     #reading(): BarReading<Row> {
         const declared = this.#grid.options.formulaBar;
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         const held = focus === undefined ? undefined : this.#grid.inHand.heldAt(focus.row);
-        const range = this.#grid.selection.ranges.length === 1 ? this.#grid.selection.ranges[0] : undefined;
+        const range = this.#grid.kept.selection.ranges.length === 1 ? this.#grid.kept.selection.ranges[0] : undefined;
         const last = this.#read;
         if (last !== undefined && last.declared === declared && last.cellPaint === this.#grid.options.cellPaint && last.columns === this.#grid.options.columns
             && last.commandLabel === this.#grid.options.commandLabel && last.editHeard === this.#grid.options.onEdit
-            && last.placeholder === this.#grid.placeholderMode && last.row === held?.row
+            && last.placeholder === this.#grid.scroll.placeholderMode && last.row === held?.row
             && (focus === undefined ? last.focus === undefined : last.focus !== undefined && sameCell(last.focus, focus))) {
             if (last.range === undefined ? range === undefined : range !== undefined && sameSelectionRange(last.range, range)) return last;
             // Only what the Selection covers changed: the Focus's text stands, and its words are asked again.
@@ -254,7 +254,7 @@ export class BarEditing<Row> {
         }
         const read: BarReading<Row> = {
             focus, range, row: held?.row, declared, cellPaint: this.#grid.options.cellPaint, columns: this.#grid.options.columns, commandLabel: this.#grid.options.commandLabel,
-            editHeard: this.#grid.options.onEdit, placeholder: this.#grid.placeholderMode, text, borrowed, named: this.#nameOfFocus(focus, range),
+            editHeard: this.#grid.options.onEdit, placeholder: this.#grid.scroll.placeholderMode, text, borrowed, named: this.#nameOfFocus(focus, range),
             editable: focus !== undefined && held !== undefined && !borrowed && this.#grid.entries.editsIn(focus.column, held.row) && this.#grid.entries.typesInto(focus),
             lines: focus !== undefined && held !== undefined && this.#grid.editor.editedOnLines(held.row, itemAt(this.#grid.options.columns, focus.column), text),
             nameBoxLabel: this.#grid.labelOf(gridLabelIds.nameBox),

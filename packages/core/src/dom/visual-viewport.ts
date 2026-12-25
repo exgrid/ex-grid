@@ -6,7 +6,7 @@ import type { GridHost } from './grid-host';
 
 /** What hearing the visual viewport asks of the grid. */
 export type VisualViewportHost<Row> = Pick<GridHost<Row>,
-    'dialogs' | 'fillHandle' | 'openEdit' | 'popovers' | 'reports' | 'root'>;
+    'dialogs' | 'editor' | 'fillHandle' | 'popovers' | 'reports' | 'root'>;
 
 /** The part of the page the screen shows, heard while a frame of the grid is placed against it, and only then. */
 export class VisualViewport<Row> {
@@ -37,7 +37,7 @@ export class VisualViewport<Row> {
 
     // Stops hearing it once the last frame placed against it is gone.
     release(): void {
-        if (this.#grid.popovers.framed || this.#grid.openEdit?.dialog !== undefined || this.#grid.fillHandle.preview !== undefined) return;
+        if (this.#grid.popovers.framed || this.#grid.editor.open?.dialog !== undefined || this.#grid.fillHandle.preview !== undefined) return;
         this.forget();
     }
 

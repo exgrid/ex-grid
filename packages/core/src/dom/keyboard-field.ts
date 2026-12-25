@@ -12,9 +12,9 @@ import type { RowBand } from './row-bands';
 
 /** What the Keyboard Field asks of the grid. */
 export type KeyboardFieldHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'bands' | 'destroyed' | 'editor' | 'editorPlace' | 'editText' | 'entries' | 'firstVisibleCell' | 'inHand'
-    | 'invalidate' | 'kept' | 'keyField' | 'keyFieldLayer' | 'openEdit' | 'options' | 'placement' | 'reveals' | 'root'
-    | 'scrollClearance' | 'selection' | 'styles' | 'visible' | 'write'>;
+    'aims' | 'attributes' | 'bands' | 'columnWidths' | 'destroyed' | 'editor' | 'editorPlace' | 'editText' | 'entries'
+    | 'inHand' | 'invalidate' | 'kept' | 'keyField' | 'keyFieldLayer' | 'options' | 'places' | 'reveals' | 'root'
+    | 'scroll'>;
 
 /** Stands the Keyboard Field over the Focus, and carries what an IME composes in it into the edit it opens. */
 export class KeyboardField<Row> {
@@ -99,12 +99,12 @@ export class KeyboardField<Row> {
     readonly onComposing = (): void => {
         this.#composing = true;
         this.#grid.keyField.classList.add('ex-key-field-composing');
-        if (this.#grid.openEdit !== undefined) return;
+        if (this.#grid.editor.open !== undefined) return;
         this.#grid.kept.reconcile();
         this.#aim = this.#grid.aims.now();
         // Whole, clear of the header band and the Pinned Columns, where a scroll left it partly under them too
         // (ADR-0204's section of 2026-12-12). A Focus wholly in view moves nothing.
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         if (focus !== undefined) this.#grid.reveals.show(focus);
         // A Selection the reconcile just dropped is painted gone while the composition lasts.
         this.#grid.invalidate();
@@ -125,7 +125,7 @@ export class KeyboardField<Row> {
         const field = this.#grid.keyField;
         const text = field.value.slice(this.#carried);
         this.#carried = field.value.length;
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit !== undefined) {
             const editor = this.#grid.editText.field(edit);
             if (editor === undefined) {
@@ -144,7 +144,7 @@ export class KeyboardField<Row> {
             this.#grid.editor.openTyped(text, this.#aim);
         }
         this.#aim = undefined;
-        if (this.#grid.openEdit === undefined || this.#grid.root.ownerDocument.activeElement !== field) this.settle();
+        if (this.#grid.editor.open === undefined || this.#grid.root.ownerDocument.activeElement !== field) this.settle();
         this.#grid.editor.focus();
     }
 
@@ -160,30 +160,30 @@ export class KeyboardField<Row> {
     // The Keyboard Field's box and state (ADR-0080): over the Focus, or the first painted cell with none, and
     // read-only over a cell that typing would not open, so an IME stays off there.
     paint(): HTMLElement {
-        const focus = this.#grid.selection.focus;
-        const over = focus ?? this.#grid.firstVisibleCell();
+        const focus = this.#grid.kept.selection.focus;
+        const over = focus ?? this.#grid.places.firstCell();
         const span = over === undefined ? undefined : this.#grid.editorPlace.spanUnder(over);
         // Over a Pinned Row the field stands in its band, laid out against the rows the band holds (ADR-0600).
         const band = over === undefined ? undefined : this.#grid.bands.bandOf(over.row);
         this.#band = band;
-        const box = keyFieldBox(span, this.#grid.styles.geometry, this.#grid.placement, band === undefined ? this.#grid.visible : this.#grid.bands.rowsOf(band));
-        this.#grid.write(this.#grid.keyFieldLayer, 'keyFieldLayer', 'class', box.pinned ? 'ex-key-field-layer ex-key-field-held' : 'ex-key-field-layer');
+        const box = keyFieldBox(span, this.#grid.columnWidths.styles.geometry, this.#grid.scroll.placement, band === undefined ? this.#grid.scroll.visible : this.#grid.bands.rowsOf(band));
+        this.#grid.attributes.write(this.#grid.keyFieldLayer, 'keyFieldLayer', 'class', box.pinned ? 'ex-key-field-layer ex-key-field-held' : 'ex-key-field-layer');
         // Its scroll margin is what covers the scroller's box (scrollClearance): the browser, scrolling the field
         // into view as it takes the keyboard, brings the Focus in clear of the band and the Pinned Columns. Not
         // while an edit is open, when the scroller's padding says it: the two together would clear them twice.
         // It is in the grid's font whatever its cell's is: what an IME composes in it is the editor's at once.
         const row = over === undefined ? undefined : this.#grid.inHand.at(over.row)?.row;
         const style = over === undefined || row === undefined || span === undefined ? box.style : box.style
-            + this.#grid.editorPlace.textStyle(row, itemAt(this.#grid.options.columns, over.column).column, this.#grid.placement.throughPx(span.topRow, bottomRow(span)), this.#grid.options.metrics.rowHeightPx, this.#grid.editorPlace.widthPxUnder(over));
-        this.#grid.write(this.#grid.keyField, 'keyField', 'style', this.#grid.openEdit === undefined ? `${style}; scroll-margin: ${this.#grid.scrollClearance(over, box.pinned)}` : style);
-        this.#grid.write(this.#grid.keyField, 'keyField', 'readonly', this.takesText() ? undefined : '');
+            + this.#grid.editorPlace.textStyle(row, itemAt(this.#grid.options.columns, over.column).column, this.#grid.scroll.placement.throughPx(span.topRow, bottomRow(span)), this.#grid.options.metrics.rowHeightPx, this.#grid.editorPlace.widthPxUnder(over));
+        this.#grid.attributes.write(this.#grid.keyField, 'keyField', 'style', this.#grid.editor.open === undefined ? `${style}; scroll-margin: ${this.#grid.places.clearance(over, box.pinned)}` : style);
+        this.#grid.attributes.write(this.#grid.keyField, 'keyField', 'readonly', this.takesText() ? undefined : '');
         return this.#grid.keyFieldLayer;
     }
 
     // Whether the Keyboard Field takes text: with a Focus, only where typing opens an edit, so an IME stays off elsewhere. One
     // composing keeps what it takes until it ends, when its text is judged as typed text is (ADR-0080).
     takesText(): boolean {
-        const focus = this.#grid.selection.focus;
+        const focus = this.#grid.kept.selection.focus;
         return this.#composing || focus === undefined || this.#grid.entries.takesTyping(focus);
     }
 }

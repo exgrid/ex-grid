@@ -16,8 +16,8 @@ import type { GridHost } from './grid-host';
 /** What the kept Selection asks of the grid. */
 export type KeptSelectionHost<Row> = Pick<GridHost<Row>,
     'aims' | 'buttons' | 'commits' | 'copies' | 'editedRow' | 'extent' | 'handedVersion' | 'history' | 'inputOrder'
-    | 'invalidate' | 'live' | 'message' | 'options' | 'popovers' | 'presses' | 'reveals' | 'rowEdits' | 'scrollLeftPx'
-    | 'scrollTopPx' | 'sequence' | 'source' | 'standAt' | 'state' | 'toggledFocus'>;
+    | 'invalidate' | 'live' | 'message' | 'options' | 'popovers' | 'presses' | 'reveals' | 'rowEdits' | 'scroll'
+    | 'sequence' | 'source' | 'state' | 'toggledFocus'>;
 
 // Whether a placement names a list of ranges, placed as handed, and not the one range a click leaves (ADR-0050 item 4).
 const isRangeList = (place: SelectionRange | readonly SelectionRange[]): place is readonly SelectionRange[] => Array.isArray(place);
@@ -62,6 +62,11 @@ export class KeptSelection<Row> {
         this.#grid = grid;
     }
 
+    /** The Selection as it stands, whatever order it was made under. */
+    get selection(): Selection {
+        return this.#held.selection;
+    }
+
     get columnNames(): readonly string[] {
         return this.#columnNames;
     }
@@ -81,7 +86,7 @@ export class KeptSelection<Row> {
         // Checked first, and before anything changes: a place outside the grid is the Consumer's mistake, whatever
         // else holds, and commits nothing. The Selection is made here, once, from what was handed as the call was
         // made: a handler the open edit's commit calls below may write to the Consumer's own list, ranges or Focus.
-        const placed = isRangeList(ranges) ? this.#held.selection.placeRanges(ranges, focus, extent) : this.#held.selection.place(ranges, focus, extent);
+        const placed = isRangeList(ranges) ? this.selection.placeRanges(ranges, focus, extent) : this.selection.place(ranges, focus, extent);
         const target = defined(placed.focus, 'the Focus placed');
         // The version the grid hands, which is the source's own and the one a Consumer reads.
         if (rowSequenceVersion !== this.#grid.handedVersion()) {
@@ -140,7 +145,7 @@ export class KeptSelection<Row> {
         const version = this.#grid.sequence();
         const names = this.#grid.options.columns.map(({ column }) => column.name);
         const columnsMoved = !sameItems(names, this.#columnNames);
-        const was = this.#held.selection;
+        const was = this.selection;
         this.#grid.toggledFocus.review(was);
         this.#held = columnsMoved ? HeldSelection.empty(version) : this.#held.under(version);
         const kept = columnsMoved ? this.#grid.toggledFocus.afterColumns(names) : this.#grid.toggledFocus.afterRows();
@@ -165,7 +170,7 @@ export class KeptSelection<Row> {
                 }
             }
             // The offsets come back either way: the browser keeps them inside the rows shown.
-            this.#grid.standAt(ahead.topPx, ahead.leftPx);
+            this.#grid.scroll.standAt(ahead.topPx, ahead.leftPx);
         }
         this.#grid.rowEdits.takenIn(was, columnsMoved);
         this.#grid.history.show(was);
@@ -173,9 +178,9 @@ export class KeptSelection<Row> {
         const { mergedCells } = this.#grid.state;
         if (mergedCells !== this.#mergedCells || ahead !== undefined) {
             this.#mergedCells = mergedCells;
-            this.#held = this.#held.with(this.#held.selection.refitted(this.#grid.extent));
+            this.#held = this.#held.with(this.selection.refitted(this.#grid.extent));
         }
-        if (!was.isEmpty && this.#held.selection.isEmpty) {
+        if (!was.isEmpty && this.selection.isEmpty) {
             this.#grid.aims.lost({
                 focus: columnsMoved ? undefined : was.focus,
                 reason: this.#grid.source === this.#source ? 'orderMoved' : 'sourceChanged',
@@ -195,7 +200,7 @@ export class KeptSelection<Row> {
     // Takes a gesture's Selection; whether it changed anything.
     apply(next: Selection): boolean {
         this.#grid.aims.taken();
-        if (next.equals(this.#held.selection)) return false;
+        if (next.equals(this.selection)) return false;
         this.#held = this.#held.with(next);
         return true;
     }
@@ -208,7 +213,7 @@ export class KeptSelection<Row> {
     // The Consumer hears the Selection the pass painted, once however many gestures made it, and the live
     // region is armed for it (ADR-0033).
     raise(): void {
-        const selection = this.#held.selection;
+        const selection = this.selection;
         if (selection === this.#raised) return;
         const before = this.#raised.focus;
         this.#raised = selection;
@@ -221,9 +226,9 @@ export class KeptSelection<Row> {
     // The view as it stands, known again when it is handed back.
     read(): GridViewRead {
         this.reconcile();
-        const selection = this.#held.selection;
+        const selection = this.selection;
         const view: GridViewRead = Object.freeze({
-            rowSequenceVersion: this.#grid.handedVersion(), selection, scrollTopPx: this.#grid.scrollTopPx, scrollLeftPx: this.#grid.scrollLeftPx,
+            rowSequenceVersion: this.#grid.handedVersion(), selection, scrollTopPx: this.#grid.scroll.topPx, scrollLeftPx: this.#grid.scroll.leftPx,
         });
         this.#viewsRead.set(view, { selection, set: this.#grid.editedRow.set });
         return view;

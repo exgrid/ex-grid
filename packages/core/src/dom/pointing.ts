@@ -18,8 +18,8 @@ import type { OpenEdit } from './open-edit';
 
 /** What Point asks of the grid. */
 export type PointingHost<Row> = Pick<GridHost<Row>,
-    'askReferences' | 'destroyed' | 'editedRow' | 'editText' | 'extent' | 'help' | 'inputOrder' | 'invalidate'
-    | 'openEdit' | 'options' | 'presses' | 'reveals' | 'selection'>;
+    'askReferences' | 'destroyed' | 'editedRow' | 'editor' | 'editText' | 'extent' | 'help' | 'inputOrder'
+    | 'invalidate' | 'kept' | 'options' | 'presses' | 'reveals'>;
 
 // What the writes of one pointing join in the edit's undo history: the References written as the outline moves, by
 // press, drag or key, are one step, as is text written from outside and taken back (ADR-0380 section 3's note of
@@ -88,7 +88,7 @@ export class Pointing<Row> {
 
     // The outline pointed, while an edit is open: one range whose Focus and Extent are its own, or none.
     get outline(): Selection | undefined {
-        return this.#grid.openEdit === undefined ? undefined : this.#pointer;
+        return this.#grid.editor.open === undefined ? undefined : this.#pointer;
     }
 
     // Whether what Point wrote stands, its outline over this grid's cells or text written from outside, the
@@ -109,7 +109,7 @@ export class Pointing<Row> {
 
     // Where the open edit stands with respect to Point (ADR-0058).
     state(): GridPointState {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const { pointAt } = this.#grid.options.point;
         if (edit === undefined || pointAt === undefined) return 'none';
         if (this.continues(edit)) return this.#fromOutside ? 'writtenFromOutside' : 'inPoint';
@@ -121,9 +121,9 @@ export class Pointing<Row> {
     // Tells the Consumer the Point state when it is not what the Consumer last heard.
     tell(): void {
         // A Chrome's cell editor hears the mode where it changed, Point's steps among them (ADR-0390).
-        this.#grid.openEdit?.slot?.review();
+        this.#grid.editor.open?.slot?.review();
         // Select cells is offered where a Reference can go at the caret (ADR-0700 section 12).
-        const point = this.#grid.openEdit?.dialog?.point;
+        const point = this.#grid.editor.open?.dialog?.point;
         if (point !== undefined) point.disabled = this.state() === 'none';
         const told = this.#grid.options.point.onPointStateChanged;
         if (told === undefined) return;
@@ -136,7 +136,7 @@ export class Pointing<Row> {
     // The options in force are new. Pointing taken away mid-edit: what it wrote stays, and the edit goes on as typing
     // leaves it. The Consumer hears where Point stands under them as the pass ends.
     review(): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const { pointAt, referenceText } = this.#grid.options.point;
         if (edit?.mode === 'point' && (pointAt === undefined || referenceText === undefined)) {
             this.end();
@@ -240,7 +240,7 @@ export class Pointing<Row> {
     // where they have none, as Excel points from the active cell of the Sheet shown (ADR-0331 §5).
     #origin(edit: OpenEdit<Row>): CellPosition {
         if (!this.#grid.editedRow.away(edit)) return edit.cell;
-        return this.#grid.selection.focus ?? cellPosition(0, 0);
+        return this.#grid.kept.selection.focus ?? cellPosition(0, 0);
     }
 
     /**
@@ -302,7 +302,7 @@ export class Pointing<Row> {
      * caret. The press does not commit, and the drag it starts extends the outline. Whether it pointed.
      */
     press(event: MouseEvent, at: CellPosition): boolean {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const { pointAt, referenceText } = this.#grid.options.point;
         if (edit === undefined || pointAt === undefined || referenceText === undefined) return false;
         const extent = this.#grid.extent;
@@ -329,7 +329,7 @@ export class Pointing<Row> {
 
     // The pointing drag moved onto `at`: the outline extends to it.
     drag(at: CellPosition): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const pointer = this.#pointer;
         if (edit === undefined || pointer === undefined || !this.continues(edit)) return;
         const reached = pointer.extent;
@@ -476,7 +476,7 @@ export class Pointing<Row> {
     writeFromOutside(text: string): boolean {
         const given: unknown = text;
         if (typeof given !== 'string' || given === '') throw new TypeError('A text written from outside is a non-empty string (ADR-0058).');
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         // A commit waiting on its verdict keeps the text that verdict judges (ADR-0380).
         if (this.#grid.destroyed || edit === undefined || this.#grid.inputOrder.answerOut || this.state() === 'none') return false;
         if (!this.continues(edit)) {
@@ -505,7 +505,7 @@ export class Pointing<Row> {
 
     // Takes such a write back, while it still stands: the edit is as it was before it. Whether it was.
     takeBackFromOutside(): boolean {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const before = this.#before;
         if (this.#grid.destroyed || edit === undefined || this.#grid.inputOrder.answerOut || before === undefined || !this.#fromOutside
             || !this.continues(edit)) return false;

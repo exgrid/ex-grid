@@ -8,8 +8,8 @@ import type { GridHost } from './grid-host';
 export type GridPressesHost<Row> = Pick<GridHost<Row>,
     'buttons' | 'commits' | 'contextMenu' | 'edgeScroll' | 'editor' | 'editText' | 'entries' | 'extent' | 'fillHandle'
     | 'header' | 'headings' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'keyField' | 'markPresses' | 'message'
-    | 'options' | 'point' | 'pointed' | 'pointer' | 'popovers' | 'readScroll' | 'referenceDrag' | 'root' | 'rowResize'
-    | 'scrollLeftPx' | 'selection' | 'spacer' | 'statusLine' | 'touch' | 'typing' | 'viewport'>;
+    | 'options' | 'point' | 'pointed' | 'pointer' | 'popovers' | 'referenceDrag' | 'root' | 'rowResize' | 'scroll'
+    | 'spacer' | 'statusLine' | 'touch' | 'typing' | 'viewport'>;
 
 /** A press on the grid's rows, the drag it begins, and what a press anywhere in the grid ends. */
 export class GridPresses<Row> {
@@ -95,7 +95,7 @@ export class GridPresses<Row> {
         this.#grid.keyboard.keepTab();
         if (grabbed !== undefined && this.#grid.fillHandle.start(grabbed)) return;
         const extent = this.#grid.extent;
-        const current = this.#grid.selection;
+        const current = this.#grid.kept.selection;
         const toggling = this.#grid.pointer.toggles(event);
         const next = event.shiftKey ? current.extendTo(at, extent)
             : toggling ? current.toggleRange(at, extent)
@@ -125,16 +125,16 @@ export class GridPresses<Row> {
         if (this.#grid.referenceDrag.dragging) {
             this.#grid.referenceDrag.move(at);
             const gripY = this.#grid.pointer.viewportYOf(event);
-            if (gripY !== undefined) this.#grid.edgeScroll.pointerAt(event.offsetX - this.#grid.scrollLeftPx, gripY);
+            if (gripY !== undefined) this.#grid.edgeScroll.pointerAt(event.offsetX - this.#grid.scroll.leftPx, gripY);
             return;
         }
         if (this.#grid.point.dragging) {
             this.#grid.point.drag(at);
             return;
         }
-        if (this.#grid.fillHandle.dragging ? this.#grid.fillHandle.move(at) : this.#grid.kept.apply(this.#grid.selection.extendTo(at, this.#grid.extent))) this.#grid.invalidate();
+        if (this.#grid.fillHandle.dragging ? this.#grid.fillHandle.move(at) : this.#grid.kept.apply(this.#grid.kept.selection.extendTo(at, this.#grid.extent))) this.#grid.invalidate();
         const y = this.#grid.pointer.viewportYOf(event);
-        if (y !== undefined) this.#grid.edgeScroll.pointerAt(event.offsetX - this.#grid.scrollLeftPx, y);
+        if (y !== undefined) this.#grid.edgeScroll.pointerAt(event.offsetX - this.#grid.scroll.leftPx, y);
     };
 
     // A release on the rows is an input answered too, wherever its press was, as the C# core counts it
@@ -181,7 +181,7 @@ export class GridPresses<Row> {
         // A scroll the browser has not reported yet, written by a script just before the press, is read now: the
         // browser reports it at its next frame, after this press, and the cell under the pointer is where the content
         // stands, not where the offset last heard put it (ADR-0012, 2026-10-29). With nothing moved, nothing is done.
-        this.#grid.readScroll();
+        this.#grid.scroll.read();
         // A new press, whose own button, if it is one, is noted after this: one before it whose release went
         // unheard is over.
         this.#grid.buttons.dropPress();
@@ -227,7 +227,7 @@ export class GridPresses<Row> {
         this.#grid.inputOrder.count();
         this.#grid.invalidate();
         if (this.#grid.entries.isEditableCell(at)) {
-            this.#grid.kept.apply(this.#grid.selection.click(at, this.#grid.extent));
+            this.#grid.kept.apply(this.#grid.kept.selection.click(at, this.#grid.extent));
             if (this.#grid.entries.typesInto(at)) this.#grid.editor.start(at, 'caret', this.#grid.entries.openingTextAt(at), 'cell', true);
             return;
         }
@@ -275,6 +275,6 @@ export class GridPresses<Row> {
     // is, when a held row's pixels are its own.
     get draggedFrom(): number | undefined {
         if (!this.#dragging) return undefined;
-        return this.#grid.selection.focus?.row ?? -1; // oxlint-disable-line ex-grid/no-stand-in-default -- a drag with no Focus began on no row, and no row is held at -1
+        return this.#grid.kept.selection.focus?.row ?? -1; // oxlint-disable-line ex-grid/no-stand-in-default -- a drag with no Focus began on no row, and no row is held at -1
     }
 }

@@ -17,9 +17,8 @@ import type { GridHost } from './grid-host';
 
 /** What a column's drag asks of the grid. */
 export type ColumnDragHost<Row> = Pick<GridHost<Row>,
-    'columnNamed' | 'devicePixelRatio' | 'extent' | 'grouping' | 'headerPresses' | 'headerPx' | 'inputOrder'
-    | 'invalidate' | 'kept' | 'options' | 'pointer' | 'root' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'spacer'
-    | 'styles'>;
+    'columnNamed' | 'columnWidths' | 'extent' | 'grouping' | 'headerPresses' | 'headerPx' | 'inputOrder' | 'invalidate'
+    | 'kept' | 'options' | 'pointer' | 'root' | 'scroll' | 'spacer'>;
 
 // A column handle standing (ADR-0700 section 10): what a drag of it does, the column it stands on by name, its element,
 // whether a drag of it is under way, and where that drag has taken it, in content space.
@@ -57,10 +56,10 @@ export class ColumnDrag<Row> {
     // The guide starts at the width the column declares, not the one painted on Device Pixels (ADR-0090): a
     // resize reports the declared width moved by the drag, never a rounding the Consumer did not ask for.
     beginResize(column: number, event: MouseEvent): void {
-        const geometry = this.#grid.styles.geometry;
+        const geometry = this.#grid.columnWidths.styles.geometry;
         const startWidthPx = geometry.declaredWidthPxOf(column);
         this.#begin({ kind: 'resize', name: itemAt(this.#grid.options.columns, column).column.name, startClientX: event.clientX, startWidthPx });
-        this.#showLine('ex-resize-guide', guideLeftPx(geometry, column, startWidthPx, this.#grid.scrollLeftPx));
+        this.#showLine('ex-resize-guide', guideLeftPx(geometry, column, startWidthPx, this.#grid.scroll.leftPx));
     }
 
     // What a press grabs is the unit that moves (ADR-0032): the leaf under it, or the rectangle standing over it
@@ -113,7 +112,7 @@ export class ColumnDrag<Row> {
             this.end();
             return;
         }
-        const geometry = this.#grid.styles.geometry;
+        const geometry = this.#grid.columnWidths.styles.geometry;
         if (gesture.kind === 'resize') {
             // A column handed over meanwhile is followed by its name; one gone takes the drag with it.
             const column = this.#grid.columnNamed(gesture.name);
@@ -122,7 +121,7 @@ export class ColumnDrag<Row> {
                 return;
             }
             const widthPx = Math.max(itemAt(this.#grid.options.columns, column).spec.minWidthPx, gesture.startWidthPx + (event.clientX - gesture.startClientX));
-            const guidePx = guideLeftPx(geometry, column, widthPx, this.#grid.scrollLeftPx);
+            const guidePx = guideLeftPx(geometry, column, widthPx, this.#grid.scroll.leftPx);
             this.#showLine('ex-resize-guide', guidePx);
             this.#followHandle(guidePx);
             return;
@@ -158,7 +157,7 @@ export class ColumnDrag<Row> {
             drops = { geometry, layout: this.#grid.options.headerLayout, boundaries: dropBoundaries(geometry, this.#grid.options.headerLayout, gesture.unitFirst, gesture.unitCount) };
             this.#drops = drops;
         }
-        const boundary = nearestBoundary(geometry, drops.boundaries, gesture.unitFirst, contentX, this.#grid.scrollLeftPx);
+        const boundary = nearestBoundary(geometry, drops.boundaries, gesture.unitFirst, contentX, this.#grid.scroll.leftPx);
         // With no reorder heard the header goes nowhere but the Group Panel, so no place is promised here.
         if (this.#grid.options.onColumnOrderChanged === undefined) {
             this.#gesture = { ...gesture, reordering: true, boundary: undefined, place: undefined };
@@ -167,7 +166,7 @@ export class ColumnDrag<Row> {
         this.#gesture = { ...gesture, reordering: true, boundary, place: undefined };
         // Where the unit will land: it stops at the pinned boundary and at a group's edge rather than promising a
         // drop that would be refused (ADR-0011).
-        this.#showLine('ex-drop-indicator', boundaryLeftPx(geometry, boundary, gesture.unitFirst, this.#grid.scrollLeftPx));
+        this.#showLine('ex-drop-indicator', boundaryLeftPx(geometry, boundary, gesture.unitFirst, this.#grid.scroll.leftPx));
         this.#followHandle(contentX);
     };
 
@@ -192,7 +191,7 @@ export class ColumnDrag<Row> {
             // Every whole column takes the grabbed one's new width, the guide's, as in Excel, each bounded below
             // by its own MinWidth (FN-12c), and decided before the first is heard.
             const widthPx = Math.max(itemAt(this.#grid.options.columns, grabbed).spec.minWidthPx, gesture.startWidthPx + deltaPx);
-            const changes = columnsResizedWith(this.#grid.selection.wholeColumns(this.#grid.extent), grabbed).map(column => {
+            const changes = columnsResizedWith(this.#grid.kept.selection.wholeColumns(this.#grid.extent), grabbed).map(column => {
                 const { column: { name }, spec } = itemAt(this.#grid.options.columns, column);
                 return { column: name, widthPx: Math.max(spec.minWidthPx, widthPx) };
             });
@@ -254,7 +253,7 @@ export class ColumnDrag<Row> {
             this.#grid.spacer.append(line);
             this.#line = line;
         }
-        writeStyle(line, `left: ${ColumnGeometry.onDevicePixel(leftPx, this.#grid.devicePixelRatio)}px`);
+        writeStyle(line, `left: ${ColumnGeometry.onDevicePixel(leftPx, this.#grid.scroll.devicePixelRatio)}px`);
     }
 
     // Whether the columns still stand in the order a reorder lifted its unit from: a drop against another order
@@ -289,17 +288,17 @@ export class ColumnDrag<Row> {
             this.#dropHandle();
             return;
         }
-        const geometry = this.#grid.styles.geometry;
-        const rides = geometry.heldShiftPx(column, this.#grid.scrollLeftPx);
+        const geometry = this.#grid.columnWidths.styles.geometry;
+        const rides = geometry.heldShiftPx(column, this.#grid.scroll.leftPx);
         const leftPx = handle.dragLeftPx ?? (handle.kind === 'resize'
-            ? guideLeftPx(geometry, column, geometry.declaredWidthPxOf(column), this.#grid.scrollLeftPx)
+            ? guideLeftPx(geometry, column, geometry.declaredWidthPxOf(column), this.#grid.scroll.leftPx)
             : rides + geometry.offsetPxOf(column) + (geometry.widthPxOf(column) / 2));
         const grabPx = touchParameters.selectionHandleGrabPx;
         // Under Header Groups it stands on the column's own leaf, anchored to the band's bottom, never on a group's
         // label above it (ADR-0032).
         const layout = this.#grid.options.headerLayout;
         const leafPx = layout.tierCount === 0 ? this.#grid.headerPx : layout.leafTierSpanOf(column) * this.#grid.options.metrics.headerHeightPx;
-        const topPx = this.#grid.scrollTopPx + this.#grid.headerPx - (leafPx / 2) - (grabPx / 2);
+        const topPx = this.#grid.scroll.topPx + this.#grid.headerPx - (leafPx / 2) - (grabPx / 2);
         writeStyle(handle.element, `left: ${leftPx - (grabPx / 2)}px; top: ${topPx}px; width: ${grabPx}px; height: ${grabPx}px; `
             + `--ex-selection-handle-dot: ${touchParameters.selectionHandleDotPx}px`);
     }
@@ -321,13 +320,13 @@ export class ColumnDrag<Row> {
         if (column === undefined) return;
         event.preventDefault();
         if (typeof handle.element.setPointerCapture === 'function') handle.element.setPointerCapture(event.pointerId);
-        const geometry = this.#grid.styles.geometry;
+        const geometry = this.#grid.columnWidths.styles.geometry;
         if (handle.kind === 'resize') {
             const startWidthPx = geometry.declaredWidthPxOf(column);
             this.#begin({ kind: 'resize', name: handle.name, startClientX: event.clientX, startWidthPx }, true);
-            this.#showLine('ex-resize-guide', guideLeftPx(geometry, column, startWidthPx, this.#grid.scrollLeftPx));
+            this.#showLine('ex-resize-guide', guideLeftPx(geometry, column, startWidthPx, this.#grid.scroll.leftPx));
         } else {
-            const rides = geometry.heldShiftPx(column, this.#grid.scrollLeftPx);
+            const rides = geometry.heldShiftPx(column, this.#grid.scroll.leftPx);
             this.#begin({
                 kind: 'reorder', names: this.#grid.options.columns.map(({ column: { name } }) => name), unitFirst: column, unitCount: 1,
                 startClientX: event.clientX, startContentX: rides + geometry.offsetPxOf(column) + (geometry.widthPxOf(column) / 2),

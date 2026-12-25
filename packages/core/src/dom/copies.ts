@@ -17,7 +17,7 @@ import type { GridHost } from './grid-host';
 /** What copying asks of the grid. */
 export type CopiesHost<Row> = Pick<GridHost<Row>,
     'destroyed' | 'handedVersion' | 'invalidate' | 'kept' | 'keyboard' | 'live' | 'options' | 'reports' | 'root'
-    | 'selection' | 'sequence' | 'settled' | 'source' | 'state'>;
+    | 'sequence' | 'settled' | 'source' | 'state'>;
 
 // A copy past the Window as gathered (ADR-0005): its flavours, and the copy to outline once they are written,
 // where the browser can say the clipboard changed (ADR-0170).
@@ -66,7 +66,7 @@ export class Copies<Row> {
         this.giveUp();
         // The Selection as the source and the columns stand now, not as the last pass left it (ADR-0011).
         this.#grid.kept.reconcile();
-        const decision = planCopy(this.#grid.selection, { cellCap: this.#grid.options.copyCellCap });
+        const decision = planCopy(this.#grid.kept.selection, { cellCap: this.#grid.options.copyCellCap });
         if (decision.refused) {
             this.#grid.live.refuse({ kind: 'copy', reason: decision.reason });
             return;
@@ -115,7 +115,7 @@ export class Copies<Row> {
     command(withHeaders: boolean): void {
         this.giveUp();
         this.#grid.kept.reconcile();
-        const decision = planCopy(this.#grid.selection, { cellCap: this.#grid.options.copyCellCap, withHeaders });
+        const decision = planCopy(this.#grid.kept.selection, { cellCap: this.#grid.options.copyCellCap, withHeaders });
         if (decision.refused) {
             this.#grid.live.refuse({ kind: 'copy', reason: decision.reason });
             return;

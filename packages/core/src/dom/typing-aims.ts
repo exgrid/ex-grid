@@ -12,8 +12,7 @@ import type { DroppedAim, TypingAim } from './dropped-aim';
 
 /** What following typing's aim asks of the grid. */
 export type TypingAimsHost<Row> = Pick<GridHost<Row>,
-    'entries' | 'inHand' | 'inputOrder' | 'kept' | 'labelOf' | 'live' | 'options' | 'reveals' | 'rowsAsked'
-    | 'selection' | 'sequence'>;
+    'entries' | 'inHand' | 'inputOrder' | 'kept' | 'labelOf' | 'live' | 'options' | 'reveals' | 'rowsAsked' | 'sequence'>;
 
 /** What typing is aimed at: a Selection dropped since it was painted throws it away, and a row not in hand makes it wait. */
 export class TypingAims<Row> {
@@ -68,7 +67,7 @@ export class TypingAims<Row> {
                     this.discarded();
                     return;
                 }
-                const focus = this.#grid.selection.focus;
+                const focus = this.#grid.kept.selection.focus;
                 if (focus === undefined || !sameCell(focus, at) || sequence !== this.#grid.sequence() || this.#grid.inHand.forEdit(at) === undefined) {
                     this.#refused = true;
                     this.#grid.live.sayRefusal(this.#grid.labelOf(typingNotTakenId));
@@ -114,7 +113,7 @@ export class TypingAims<Row> {
     /** The view was scrolled. Typing that waits for its row keeps it at its cell: a wheel still turning would leave the row
      * unasked for, and the typing with nowhere to go (ADR-0204's section of 2026-12-25). */
     follow(): void {
-        const { focus } = this.#grid.selection;
+        const { focus } = this.#grid.kept.selection;
         if (this.#awaitsRow && focus !== undefined) this.#grid.reveals.showAndFollow(focus, true);
     }
 

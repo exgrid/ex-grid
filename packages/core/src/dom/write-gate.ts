@@ -17,8 +17,8 @@ import type { OpenEdit } from './open-edit';
 
 /** What a write's way to the Consumer asks of the grid. */
 export type WriteGateHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'extent' | 'firstVisibleCell' | 'inputOrder' | 'kept' | 'labelOf' | 'live' | 'options' | 'selection'
-    | 'sequence' | 'source' | 'state' | 'userWrites'>;
+    'aims' | 'extent' | 'inputOrder' | 'kept' | 'labelOf' | 'live' | 'options' | 'places' | 'sequence' | 'source'
+    | 'state' | 'userWrites'>;
 
 /** What every write the grid raises goes through, whichever gesture raised it. */
 export class WriteGate<Row> {
@@ -125,9 +125,9 @@ export class WriteGate<Row> {
             this.#grid.live.refuse({ kind: 'paste', reason: dropped === 'sourceChanged' ? 'sourceChanged' : 'orderMoved' });
             return undefined;
         }
-        const selection = this.#grid.selection;
+        const selection = this.#grid.kept.selection;
         if (!selection.isEmpty) return selection;
-        const start = this.#grid.firstVisibleCell();
+        const start = this.#grid.places.firstCell();
         if (start !== undefined) this.#grid.kept.apply(selection.click(start, this.#grid.extent));
         return undefined;
     }

@@ -9,7 +9,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Column Panel asks of the grid. */
 export type ChosenColumnsHost<Row> = Pick<GridHost<Row>,
-    'commits' | 'ids' | 'inputOrder' | 'labelOf' | 'live' | 'options' | 'pointed' | 'popovers' | 'root' | 'styles'>;
+    'columnWidths' | 'commits' | 'ids' | 'inputOrder' | 'labelOf' | 'live' | 'options' | 'pointed' | 'popovers' | 'root'>;
 
 /** Opens the Column Panel over the columns as they stand, and closes it once they are others. */
 export class ChosenColumns<Row> {
@@ -23,8 +23,8 @@ export class ChosenColumns<Row> {
 
     // The declarations a Column Panel is opened on, as text to compare: the choices, the columns in their order and the pinned count.
     #subject(): string {
-        return JSON.stringify([this.#grid.options.columnPanel?.choices, this.#grid.options.columns.map(({ column: { name } }) => name), this.#grid.styles.geometry.requestedPinnedCount,
-            this.#grid.styles.geometry.requestedPinnedTrailingCount]);
+        return JSON.stringify([this.#grid.options.columnPanel?.choices, this.#grid.options.columns.map(({ column: { name } }) => name), this.#grid.columnWidths.styles.geometry.requestedPinnedCount,
+            this.#grid.columnWidths.styles.geometry.requestedPinnedTrailingCount]);
     }
 
     // A Column Panel answers for the columns it was opened on: over others it closes, as a Cancel (ADR-0856). One whose
@@ -41,8 +41,8 @@ export class ChosenColumns<Row> {
         if (this.#grid.pointed.now() || !this.#grid.commits.commit()) return false;
         const panel = new ColumnPanel(this.#grid.root.ownerDocument, {
             id: `${this.#grid.ids}columns`,
-            entries: columnPanelEntries(declared.choices, this.#grid.options.columns.map(({ column: { name } }) => name), this.#grid.styles.geometry.requestedPinnedCount,
-                this.#grid.styles.geometry.requestedPinnedTrailingCount),
+            entries: columnPanelEntries(declared.choices, this.#grid.options.columns.map(({ column: { name } }) => name), this.#grid.columnWidths.styles.geometry.requestedPinnedCount,
+                this.#grid.columnWidths.styles.geometry.requestedPinnedTrailingCount),
             words: id => this.#grid.labelOf(id),
             apply: chosen => {
                 this.#grid.popovers.close(true);

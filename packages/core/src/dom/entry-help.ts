@@ -20,9 +20,9 @@ import type { OpenEdit, EditChoices, EditCalendar } from './open-edit';
 
 /** What the help under an editor asks of the grid. */
 export type EntryHelpHost<Row> = Pick<GridHost<Row>,
-    'askReferences' | 'bandHeightPx' | 'bar' | 'barPx' | 'cellLeftPx' | 'colouredText' | 'commits' | 'destroyed'
-    | 'editor' | 'editText' | 'entries' | 'formulaBarPx' | 'geometry' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf'
-    | 'openEdit' | 'options' | 'point' | 'root' | 'scroller' | 'scrollTopPx' | 'visibleHeightPx' | 'visibleWidthPx'>;
+    'askReferences' | 'bandHeightPx' | 'bar' | 'barPx' | 'colouredText' | 'commits' | 'destroyed' | 'editor'
+    | 'editText' | 'entries' | 'formulaBarPx' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf' | 'options' | 'places'
+    | 'point' | 'root' | 'scroll' | 'scroller'>;
 
 /** Stands the candidates, the choices or the calendar under the editor, and writes into the edit what is taken from them. */
 export class EntryHelp<Row> {
@@ -73,7 +73,7 @@ export class EntryHelp<Row> {
     // where completion is declared, and while a list is shown, the list it controls and the chosen candidate on the
     // surface typed in.
     paint(): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const shown = this.#completion;
         const box = this.#list;
         const place = edit === undefined || shown === undefined ? undefined : this.#placeOf(edit);
@@ -102,7 +102,7 @@ export class EntryHelp<Row> {
     // takes no key.
     listOpen(): boolean {
         const shown = this.#completion;
-        return this.#grid.openEdit !== undefined && shown !== undefined && shown.answer.candidates.length > 0;
+        return this.#grid.editor.open !== undefined && shown !== undefined && shown.answer.candidates.length > 0;
     }
 
     // Whether the list is open over Point (ADR-0058, "What the tenth Windows run settled"): the caret stands where the
@@ -169,7 +169,7 @@ export class EntryHelp<Row> {
     // or after the edit closed (ADR-0051, DC-18). Its hint alone where it was asked for without a list.
     #show(asked: number, text: string, given: unknown, listed: boolean): void {
         const checked = checkedCompletion(given);
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (this.#grid.destroyed || asked !== this.#asked || edit === undefined || this.#grid.editText.of(edit) !== text || checked === undefined) return;
         const answer = listed || checked.candidates.length === 0 ? checked
             : checked.hint === undefined ? EditorCompletion.none : new EditorCompletion({ candidates: [], hint: checked.hint });
@@ -184,7 +184,7 @@ export class EntryHelp<Row> {
         if (this.#completion !== undefined) this.#grid.invalidate();
         this.#completion = undefined;
         this.#asked += 1;
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit !== undefined) this.#seen = { text: this.#grid.editText.of(edit), caret: this.#grid.editText.caret(edit) };
     }
 
@@ -195,7 +195,7 @@ export class EntryHelp<Row> {
         const last = shown.answer.candidates.length - 1;
         const action = completionKey(canonical, overPoint);
         // Over a column's choices Tab commits the marked one and moves, as Enter does (ADR-0850).
-        if (action === 'accept' && this.#grid.openEdit?.choices !== undefined) return false;
+        if (action === 'accept' && this.#grid.editor.open?.choices !== undefined) return false;
         switch (action) {
             case 'down': shown.selected = Math.min(last, shown.selected + 1); return true;
             case 'up': shown.selected = Math.max(0, shown.selected - 1); return true;
@@ -213,7 +213,7 @@ export class EntryHelp<Row> {
      * text is asked about for its hint alone, so the hint for what was just accepted can follow.
      */
     #accept(index: number, shown: EditorCompletion): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         // An accept carries the answer it was made on, and is refused once another has come (the spine's sixth rule).
         const candidate = this.listOpen() && this.#completion?.answer === shown ? shown.candidates[index] : undefined;
         if (edit === undefined || candidate === undefined) return;
@@ -240,13 +240,13 @@ export class EntryHelp<Row> {
     #placeOf(edit: OpenEdit<Row>): CompletionPlace | undefined {
         const metrics = this.#grid.options.metrics;
         const inBar = edit.surface === 'bar' && this.#grid.options.formulaBar.shown;
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         if (!inBar && geometry === undefined) return undefined;
         return completionPlace({
             inBar, barPx: inBar ? this.#grid.formulaBarPx : this.#grid.barPx, nameBoxWidthPx: metrics.nameBoxWidthPx, bandHeightPx: this.#grid.bandHeightPx,
-            rowHeightPx: metrics.rowHeightPx, visibleHeightPx: this.#grid.visibleHeightPx,
-            cellLeftPx: inBar ? 0 : this.#grid.cellLeftPx(edit.cell.column),
-            cellTopPx: inBar || geometry === undefined ? 0 : geometry.viewportTopPxOf(edit.cell.row, this.#grid.scrollTopPx),
+            rowHeightPx: metrics.rowHeightPx, visibleHeightPx: this.#grid.scroll.visibleHeightPx,
+            cellLeftPx: inBar ? 0 : this.#grid.places.leftPxOf(edit.cell.column),
+            cellTopPx: inBar || geometry === undefined ? 0 : geometry.viewportTopPxOf(edit.cell.row, this.#grid.scroll.topPx),
             cellHeightPx: inBar || geometry === undefined ? metrics.rowHeightPx : geometry.heightPxOf(edit.cell.row),
         });
     }
@@ -254,7 +254,7 @@ export class EntryHelp<Row> {
     // Stands a box beneath the surface typed in. A column's own, its choices or its calendar, stands in the editing
     // dialog where there is one, under its field (ADR-0850): the dialog covers the cell it would hang from.
     #stand(element: HTMLElement, edit: OpenEdit<Row>, place: CompletionPlace): void {
-        const { leftPx, widths } = popoverAcross(place.leftPx, this.#grid.visibleWidthPx);
+        const { leftPx, widths } = popoverAcross(place.leftPx, this.#grid.scroll.visibleWidthPx);
         const frame = edit.choices === undefined && edit.calendar === undefined ? undefined : edit.dialog;
         writeAttribute(element, 'style', frame !== undefined ? undefined : `left: ${leftPx}px; top: ${place.topPx}px; ${place.above ? 'transform: translateY(-100%); ' : ''}`
             + `${widths}; max-height: ${place.roomPx}px`);
@@ -276,7 +276,7 @@ export class EntryHelp<Row> {
             listed: undefined,
             asked: Promise.resolve(answer).then(later => {
                 choices.listed = checkedChoices(later, column.name);
-                const edit = this.#grid.openEdit;
+                const edit = this.#grid.editor.open;
                 if (this.#grid.destroyed || edit?.choices !== choices) return;
                 this.showChoices(edit, this.#grid.editText.of(edit));
                 this.#grid.invalidate();
@@ -323,7 +323,7 @@ export class EntryHelp<Row> {
                 controller: new AbortController(), edit, phase: 'verdict', cancelled: () => { this.#grid.commits.cancelled(edit, name); },
             }, retake, again, () => {
                 // Nothing can judge the text, so it is held with the reason; a new edit asks again (ADR-0850 section 3).
-                if (this.#grid.openEdit === edit) this.#grid.editor.hold(edit, this.#grid.labelOf(columnEditorLabelIds.choicesNotArrived));
+                if (this.#grid.editor.open === edit) this.#grid.editor.hold(edit, this.#grid.labelOf(columnEditorLabelIds.choicesNotArrived));
             });
             return false;
         }
@@ -391,7 +391,7 @@ export class EntryHelp<Row> {
 
     // A day pressed: written, as a press on a choice writes it, the Focus staying on its cell.
     #chooseDay(day: IsoDay): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit?.calendar === undefined || this.#grid.inputOrder.answerOut) return;
         this.#grid.inputOrder.answer();
         this.#writeDay(edit, day);
@@ -401,7 +401,7 @@ export class EntryHelp<Row> {
 
     // A press on the calendar's button to another month: what is shown, and nothing of the edit.
     #turnCalendar(months: number): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit?.calendar === undefined) return;
         const to = monthAfter(this.#monthShown(edit, edit.calendar), months);
         if (to === undefined) return;
@@ -416,7 +416,7 @@ export class EntryHelp<Row> {
 
     // The calendar, where the completion list would stand: the two never do together, a date's editor completing nothing.
     #paintCalendar(): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const box = this.#calendar;
         const { editor, column } = edit === undefined ? { editor: undefined, column: undefined } : itemAt(this.#grid.options.columns, edit.cell.column);
         const place = edit?.calendar?.open === true ? this.#placeOf(edit) : undefined;

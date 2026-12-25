@@ -17,7 +17,7 @@ import type { OpenEdit } from './open-edit';
 /** What following the edited row asks of the grid. */
 export type EditedRowHost<Row> = Pick<GridHost<Row>,
     'colouredText' | 'editor' | 'editText' | 'entries' | 'extent' | 'inHand' | 'inputOrder' | 'invalidate' | 'kept'
-    | 'openEdit' | 'options' | 'point' | 'selection' | 'sequence' | 'source' | 'state'>;
+    | 'options' | 'point' | 'sequence' | 'source' | 'state'>;
 
 /** The row an open edit stands on, followed as the source hands over other rows, and where its commit lands. */
 export class EditedRow<Row> {
@@ -41,7 +41,7 @@ export class EditedRow<Row> {
     // A write of the user's own is followed no further, and an editor that awaited it awaits it no more: where the write
     // settled, it reads its cell again, once it has followed its row.
     awaitNoMore(write: UserWrite, settled: boolean): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit === undefined || !edit.awaits.delete(write) || !settled) return;
         edit.rebaseOwed = true;
         this.#grid.invalidate();
@@ -130,7 +130,7 @@ export class EditedRow<Row> {
     showSet(shown: number | undefined, left: GridSourceState<Row> | undefined): void {
         const set = shown ?? ++this.#setsGiven;
         if (set === this.#set) return;
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const wasAway = edit !== undefined && this.away(edit);
         this.#set = set;
         if (edit === undefined) return;
@@ -174,7 +174,7 @@ export class EditedRow<Row> {
     // the Focus with it, while the Selection the order move dropped stays dropped. The grid does not scroll
     // to follow it; a row the Window no longer holds leaves the editor where it is.
     reconcile(): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         if (edit === undefined) return;
         const outlived = this.outlivedBy(edit);
         // Under an intent's answer, what the Consumer hands over is the commit's own doing, answered when it lands.
@@ -189,7 +189,7 @@ export class EditedRow<Row> {
             const at = this.positionOfKey(edit.key, edit.cell.row);
             if (at !== undefined) {
                 edit.cell = cellPosition(at, edit.cell.column);
-                const focus = this.#grid.selection.focus;
+                const focus = this.#grid.kept.selection.focus;
                 if (focus === undefined || !sameCell(focus, edit.cell)) this.#grid.kept.apply(Selection.empty.click(edit.cell, this.#grid.extent));
             }
         }
@@ -223,7 +223,7 @@ export class EditedRow<Row> {
     // The key an open edit follows, told to the source it was opened over, and taken back as the edit ends: a source
     // that hands over a slice of its Window then names that row wherever its Window holds it (ADR-0440 section 5).
     holdKey(): void {
-        const edit = this.#grid.openEdit;
+        const edit = this.#grid.editor.open;
         const held = this.#heldKey;
         if (held !== undefined && (edit === undefined || held.source !== edit.source || held.key !== edit.key)) {
             this.#heldKey = undefined;

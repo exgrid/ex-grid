@@ -18,8 +18,8 @@ import type { GridHost } from './grid-host';
 
 /** What adding and deleting rows asks of the grid. */
 export type RowEditsHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'gate' | 'handedVersion' | 'invalidate' | 'kept' | 'labelOf' | 'live' | 'options' | 'selection'
-    | 'sequence' | 'source' | 'state' | 'totalRows' | 'works'>;
+    'destroyed' | 'gate' | 'handedVersion' | 'invalidate' | 'kept' | 'labelOf' | 'live' | 'options' | 'sequence'
+    | 'source' | 'state' | 'totalRows' | 'works'>;
 
 /** What the Consumer said it did with a rows' intent, and where the Focus goes for it (ADR-0858). */
 type RowsDone<Row> =
@@ -49,7 +49,7 @@ export class RowEdits<Row> {
         this.#grid.kept.reconcile();
         const heard = this.#grid.options.onInsertRows;
         if (heard === undefined) return;
-        const { focus, ranges } = this.#grid.selection;
+        const { focus, ranges } = this.#grid.kept.selection;
         // A grid with no rows has nothing to select, and its first row is asked for all the same.
         const empty = this.#grid.totalRows === 0;
         const refused = empty ? undefined : rowsRefusal(ranges, this.#grid.totalRows, this.#grid.options.columns.length);
@@ -70,7 +70,7 @@ export class RowEdits<Row> {
         this.#grid.kept.reconcile();
         const heard = this.#grid.options.onDeleteRows;
         if (heard === undefined) return;
-        const selection = this.#grid.selection;
+        const selection = this.#grid.kept.selection;
         const refused = rowsRefusal(selection.ranges, this.#grid.totalRows, this.#grid.options.columns.length);
         if (refused !== undefined) {
             this.#refuse(refused);
@@ -85,7 +85,7 @@ export class RowEdits<Row> {
     // Raises a rows' intent, and owes the Focus its place once the Consumer has said what it did. An answer that comes later
     // is waited for in the Input Order, so what is typed after the key lands where it would had it come at once.
     #ask(raise: () => void | PromiseLike<void>, done: () => RowsDone<Row> | undefined): void {
-        const asked = { source: this.#grid.source, version: this.#grid.sequence(), selection: this.#grid.selection };
+        const asked = { source: this.#grid.source, version: this.#grid.sequence(), selection: this.#grid.kept.selection };
         const answered = (): void => {
             if (this.#grid.destroyed) return;
             const said = done();

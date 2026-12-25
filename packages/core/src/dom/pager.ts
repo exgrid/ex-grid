@@ -7,8 +7,7 @@ import type { GridHost } from './grid-host';
 
 /** What the pager asks of the grid. */
 export type PagerHost<Row> = Pick<GridHost<Row>,
-    'commits' | 'destroyed' | 'invalidate' | 'keyboard' | 'options' | 'resolve' | 'root' | 'showFromTop' | 'standAtFoot'
-    | 'totalRows' | 'visible'>;
+    'commits' | 'destroyed' | 'invalidate' | 'keyboard' | 'options' | 'root' | 'rootPainter' | 'scroll' | 'totalRows'>;
 
 /** Holds the page shown, and draws the count and the buttons that turn it. */
 export class Pager<Row> {
@@ -84,10 +83,10 @@ export class Pager<Row> {
     // made. Nothing painted yet shows no row, and the first page is shown from its top. Answers that row.
     resized(wasSize: number | undefined): number | undefined {
         const size = this.#grid.options.pageSize;
-        const first = wasSize === undefined ? this.#grid.visible?.start : this.#index * wasSize;
+        const first = wasSize === undefined ? this.#grid.scroll.visible?.start : this.#index * wasSize;
         this.#index = size === undefined || first === undefined ? 0 : Math.floor(first / size);
         if (size === undefined) this.element.remove();
-        else this.#grid.standAtFoot(this.element);
+        else this.#grid.rootPainter.standAtFoot(this.element);
         return first;
     }
 
@@ -95,7 +94,7 @@ export class Pager<Row> {
     keepInResult(): void {
         if (this.#grid.options.pageSize === undefined || this.#index <= this.#count - 1) return;
         this.#index = this.#count - 1;
-        this.#grid.showFromTop();
+        this.#grid.scroll.showFromTop();
     }
 
     // Shows the page that holds a row, from its top. Whether the page turned.
@@ -118,8 +117,8 @@ export class Pager<Row> {
         const target = Math.min(Math.max(index, 0), this.#count - 1);
         if (target === this.#index) return false;
         this.#index = target;
-        this.#grid.showFromTop();
-        this.#grid.resolve();
+        this.#grid.scroll.showFromTop();
+        this.#grid.scroll.resolve();
         return true;
     }
 }

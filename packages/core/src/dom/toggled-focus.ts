@@ -12,7 +12,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Focus a toggle remembers asks of the grid. */
 export type ToggledFocusHost<Row> = Pick<GridHost<Row>,
-    'bands' | 'editedRow' | 'inHand' | 'options' | 'reveals' | 'selection' | 'sequence' | 'source' | 'totalRows'>;
+    'bands' | 'editedRow' | 'inHand' | 'kept' | 'options' | 'reveals' | 'sequence' | 'source' | 'totalRows'>;
 
 // The Focus a row's toggle remembers for the rows that answer it (ADR-0710): the row by its key, or by its position, and
 // the state asked for, which tells the answer from rows that moved for another reason.
@@ -96,7 +96,7 @@ export class ToggledFocus<Row> {
     keepOnRow(toggled: { readonly column: string; readonly index: number; readonly row: Row; readonly open: boolean } | undefined): void {
         const rowKey = this.#grid.source.rowKey;
         this.#row = toggled === undefined ? undefined : {
-            column: toggled.column, row: toggled.index, open: toggled.open, selection: this.#grid.selection, source: this.#grid.source,
+            column: toggled.column, row: toggled.index, open: toggled.open, selection: this.#grid.kept.selection, source: this.#grid.source,
             held: this.#grid.bands.heldRows.includes(toggled.index), key: rowKey === undefined ? undefined : keyOf(rowKey, toggled.row, 'The row a toggle was pressed on'),
         };
     }
@@ -108,7 +108,7 @@ export class ToggledFocus<Row> {
     // depend on which came first.
     afterRows(): CellPosition | undefined {
         const toggled = this.#row;
-        const held = this.#grid.selection;
+        const held = this.#grid.kept.selection;
         if (toggled === undefined) return undefined;
         const stands = held === toggled.selection;
         // Another gesture has placed the Focus since, or the source is another.
@@ -135,7 +135,7 @@ export class ToggledFocus<Row> {
     // The Focus a toggle or a move remembers for the columns push that answers it: the Focus's row, by its key where the
     // source keys its rows; none where there is no Focus. The Selection must be reconciled first.
     keepForColumns(toggle: ToggleFocus['toggle']): void {
-        const selection = this.#grid.selection;
+        const selection = this.#grid.kept.selection;
         const { focus } = selection;
         if (focus === undefined) {
             this.#columns = undefined;

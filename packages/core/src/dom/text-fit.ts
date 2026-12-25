@@ -16,8 +16,8 @@ import type { GridHost } from './grid-host';
 
 /** What the fit of the cells' text asks of the grid. */
 export type TextFitHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'bands' | 'cells' | 'columnWidths' | 'fonts' | 'geometry' | 'inHand' | 'options'
-    | 'placeholderMode' | 'placement' | 'rowPainter' | 'rowPanels' | 'state' | 'styles' | 'totalRows'>;
+    'bandHeightPx' | 'bands' | 'cells' | 'columnWidths' | 'fonts' | 'inHand' | 'options' | 'rowPainter' | 'rowPanels'
+    | 'scroll' | 'state' | 'totalRows'>;
 
 /** Holds the widths a cell's text is judged by and the heights its lines ask of the rows, and says what a cell painted cut would have read. */
 export class TextFit<Row> {
@@ -110,14 +110,14 @@ export class TextFit<Row> {
     cutText(target: CellPosition | { readonly header: number }): string | undefined {
         if ('header' in target) {
             const column = this.#grid.options.columns[target.header];
-            return column !== undefined && this.#grid.columnWidths.headerNeedPx(target.header) > this.#grid.styles.geometry.declaredWidthPxOf(target.header) ? column.header : undefined;
+            return column !== undefined && this.#grid.columnWidths.headerNeedPx(target.header) > this.#grid.columnWidths.styles.geometry.declaredWidthPxOf(target.header) ? column.header : undefined;
         }
-        const row = this.#grid.placeholderMode && this.#grid.bands.bandOf(target.row) === undefined ? undefined : this.#grid.inHand.at(target.row)?.row;
+        const row = this.#grid.scroll.placeholderMode && this.#grid.bands.bandOf(target.row) === undefined ? undefined : this.#grid.inHand.at(target.row)?.row;
         const column = this.#grid.options.columns[target.column];
-        const geometry = this.#grid.geometry;
+        const geometry = this.#grid.scroll.geometry;
         if (row === undefined || column === undefined || geometry === undefined || !column.paintsValue || column.editor?.kind === 'checkbox') return undefined;
         // A wrapped cell is cut where its text has more lines than its row has room for (ADR-0872).
-        const merged = mergedRowOf(this.#grid.state.mergedCells, target.row, { start: target.column, count: 1 }, this.#grid.styles.geometry, this.#grid.placement).pieces.get(target.column);
+        const merged = mergedRowOf(this.#grid.state.mergedCells, target.row, { start: target.column, count: 1 }, this.#grid.columnWidths.styles.geometry, this.#grid.scroll.placement).pieces.get(target.column);
         const lines = this.#fitting?.linesOf(row, column.column.name, merged?.heightPx ?? geometry.heightPxOf(target.row), merged?.declaredWidthPx);
         if (lines !== undefined) return lines.cut ? textFor(column.column, column.column.value(row)) : undefined;
         // A text that runs over the cells beside it is cut where they end too, and is read over any of them (ADR-0874).

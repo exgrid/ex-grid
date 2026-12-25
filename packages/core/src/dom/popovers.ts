@@ -21,9 +21,9 @@ import type { OrderTaken } from './order-taken';
 
 /** What what stands over the grid asks of the grid. */
 export type PopoversHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'destroyed' | 'find' | 'inputOrder' | 'invalidate'
-    | 'kept' | 'keyboard' | 'keyField' | 'labelOf' | 'openEdit' | 'options' | 'root' | 'scroller' | 'stillUnder'
-    | 'underBar' | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport' | 'works'>;
+    'bandHeightPx' | 'buttons' | 'columnMenu' | 'destroyed' | 'editor' | 'find' | 'inputOrder' | 'invalidate' | 'kept'
+    | 'keyboard' | 'keyField' | 'labelOf' | 'options' | 'places' | 'root' | 'scroll' | 'scroller' | 'stillUnder'
+    | 'underBar' | 'visualViewport' | 'works'>;
 
 /** The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The Context Menu
  * is held where it was opened in the Viewport's readable box and against what: an order, columns or a source that moved
@@ -206,7 +206,7 @@ export class Popovers<Row> {
         if (typeof label !== 'string' || label.trim() === '') throw new TypeError("A Consumer's popover is named in the Consumer's words: its label is not empty (ADR-0033).");
         const hears: unknown = closed;
         if (hears !== undefined && typeof hears !== 'function') throw new TypeError("A Consumer's popover's closed is the function that hears it close.");
-        if (this.#grid.openEdit !== undefined) return false;
+        if (this.#grid.editor.open !== undefined) return false;
         this.standFrame(content, label, { consumers: true, closed, ...where() });
         return true;
     }
@@ -334,7 +334,8 @@ export class Popovers<Row> {
     // Where the popover stands in the grid's box, under its bands, and how large it may be; none for the menu of a
     // column that is gone.
     #styleOf(popover: OpenPopover): string | undefined {
-        const { bandHeightPx, visibleWidthPx, visibleHeightPx } = this.#grid;
+        const { bandHeightPx } = this.#grid;
+        const { visibleWidthPx, visibleHeightPx } = this.#grid.scroll;
         const maxHeight = `max-height: ${this.#roomPx(popover, visibleHeightPx)}px`;
         switch (popover.kind) {
             case 'context':
@@ -359,7 +360,7 @@ export class Popovers<Row> {
             case 'column': {
                 const column = this.#grid.options.columns.findIndex(({ column: { name } }) => name === popover.column);
                 if (column < 0) return undefined;
-                const { leftPx, widths } = popoverAcross(this.#grid.cellLeftPx(column), visibleWidthPx);
+                const { leftPx, widths } = popoverAcross(this.#grid.places.leftPxOf(column), visibleWidthPx);
                 return `left: ${leftPx}px; top: ${bandHeightPx}px; ${widths}; ${maxHeight}`;
             }
             default: return unreachable(popover);

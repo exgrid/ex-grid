@@ -7,7 +7,7 @@ import type { GridHost } from './grid-host';
 
 /** What the painted cells ask of the grid. */
 export type PaintedCellsHost<Row> = Pick<GridHost<Row>,
-    'bands' | 'extent' | 'ids' | 'inHand' | 'placeholderMode' | 'scrollable' | 'state' | 'styles' | 'visible'>;
+    'bands' | 'columnWidths' | 'extent' | 'ids' | 'inHand' | 'scroll' | 'state'>;
 
 /** Which rows and cells are in the document now, by what the last pass painted. */
 export class PaintedCells<Row> {
@@ -26,7 +26,7 @@ export class PaintedCells<Row> {
     hasRow(row: number): boolean {
         // A Pinned Row is painted in its band whenever it is in hand (ADR-0600).
         if (this.#grid.bands.bandOf(row) !== undefined) return this.#grid.inHand.at(row) !== undefined;
-        const visible = this.#grid.visible;
+        const visible = this.#grid.scroll.visible;
         if (visible === undefined || row < visible.start || row >= visible.start + visible.count) return false;
         const slice = row - this.#grid.state.windowStart;
         return slice >= 0 && slice < this.#grid.state.window.length;
@@ -36,9 +36,9 @@ export class PaintedCells<Row> {
     // never mid-fling, when the scrollable cells are skipped (ADR-0004, ADR-0033).
     hasCell(position: CellPosition): boolean {
         if (!this.hasRow(position.row)) return false;
-        if (this.#grid.styles.geometry.isHeld(position.column)) return true;
-        const columns = this.#grid.scrollable;
-        return !this.#grid.placeholderMode && columns !== undefined
+        if (this.#grid.columnWidths.styles.geometry.isHeld(position.column)) return true;
+        const columns = this.#grid.scroll.scrollable;
+        return !this.#grid.scroll.placeholderMode && columns !== undefined
             && position.column >= columns.start && position.column < columns.start + columns.count;
     }
 
@@ -49,8 +49,8 @@ export class PaintedCells<Row> {
         const span = spanOf(focus, this.#grid.extent);
         if (span.rowCount === 1 && span.columnCount === 1) return undefined;
         const { topRow, leftColumn } = span;
-        const rows = this.#grid.visible === undefined ? [topRow] : [topRow, Math.min(Math.max(topRow, this.#grid.visible.start), bottomRow(span)), bottomRow(span)];
-        const columns = this.#grid.scrollable === undefined ? [leftColumn] : [leftColumn, Math.min(Math.max(leftColumn, this.#grid.scrollable.start), rightColumn(span))];
+        const rows = this.#grid.scroll.visible === undefined ? [topRow] : [topRow, Math.min(Math.max(topRow, this.#grid.scroll.visible.start), bottomRow(span)), bottomRow(span)];
+        const columns = this.#grid.scroll.scrollable === undefined ? [leftColumn] : [leftColumn, Math.min(Math.max(leftColumn, this.#grid.scroll.scrollable.start), rightColumn(span))];
         for (const row of rows) for (const column of columns) if (this.hasCell(cellPosition(row, column))) return cellPosition(row, column);
         return undefined;
     }
