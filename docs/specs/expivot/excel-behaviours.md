@@ -178,4 +178,11 @@ cell.
 48. **A Base Field that is in neither Rows nor Columns** gives `#N/A` in every cell, totals included. **A sort by a
     Value Field** shown as any of these orders by the value under the calculation.
 
+## Added by ADR-0781 (collapsing one column Item)
+
+49. **A collapsed column Item** keeps its label, with `+` beside it, in the row of its own field, and the rows of the
+    fields below it are empty over its column. Its subtotal's column goes, and its one column shows the subtotal.
+50. **Collapsing an Item that stands under several parents** collapses it under all of them, on the columns as on the
+    rows.
+
 ## Comments

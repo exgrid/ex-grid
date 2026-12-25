@@ -298,7 +298,9 @@ scientific form that fits is closer to the number than the decimal form that fit
   - Each field has a field-wide default, which Expand / Collapse Entire Field sets.
   - Collapsing `East` collapses it wherever it appears.
   - A collapsed Item's row carries its totals, in every form and whatever the subtotal setting.
-  - A collapsed column Item becomes one column.
+  - A collapsed column Item becomes one column. *(2026-12-24,
+    [ADR-0781](./0781-an-outer-column-item-collapses-from-its-header-groups-toggle.md): it is collapsed and expanded
+    from its own header, and its label stands at its field's tier.)*
   - The innermost field cannot be collapsed.
 - **Column Items are Header Groups** (ADR-0032). An outer Item's rectangle covers its descendants'
   columns. Its subtotal column follows it, outside the rectangle, headed `<item> Total`, and that

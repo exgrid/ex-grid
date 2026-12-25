@@ -1395,6 +1395,7 @@ export function gridHeaderRequiredPx(label: string, options: GridTextOptions & {
     readonly sortable: boolean;
     readonly headerDisplay?: GridHeaderDisplay;
     readonly filtered?: boolean;
+    readonly toggle?: boolean;
 }): number;
 
 // @public

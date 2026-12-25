@@ -175,6 +175,14 @@
                 Context Menu does a whole field. A collapsed Item still counts in every total.
             </li>
             <li>
+                <strong>The columns do the same.</strong> An outer Item over the columns carries its own
+                <code>−</code> or <code>+</code> in the header, and collapses to one column of its totals, or one for
+                each Value Field. From a cell under it, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> collapses it and
+                <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> expands it, and the Focus stays on its row. An Item is
+                collapsed wherever it stands, under every parent, as in Excel; its subtotal's column goes with the
+                columns it totals.
+            </li>
+            <li>
                 <strong>Hidden Items.</strong> The Items the user unticks in <em>Filter…</em> leave their records
                 out of the report, every total included, as in Excel. That is a filter, not a hidden row.
             </li>
@@ -192,6 +200,10 @@
         </p>
         <DocsExample Builtin="typeof(ItemsAndOrder)" Mud="typeof(ItemsAndOrderMud)" Files="@(["Examples/Pivot/Sales.cs"])">
             Regions collapsed except Europe, countries ordered by revenue, and Direct sales hidden.
+        </DocsExample>
+        <DocsExample Builtin="typeof(YearsAcross)" Mud="typeof(YearsAcrossMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Years across the columns: 2025 is collapsed to its total. Press the <code>+</code> beside it to show its
+            quarters, or the <code>−</code> beside 2026 to put them away.
         </DocsExample>
     </DocsSection>
 

@@ -5,4 +5,4 @@
 export const stylesheetName = 'ex-pivot.css';
 
 /** The SHA-256 of that stylesheet's source: the stamp its own notice rule hides the notice for. */
-export const stylesheetStamp = 'cfad04e5d28c019852692b9d216d27fb191dcbf73c21a7a7f2deca764d22b14a';
+export const stylesheetStamp = '25ec42417b8d6d127de634c90652f6fd43529dc30e83e6c00127c1b798f5179e';

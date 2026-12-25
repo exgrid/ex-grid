@@ -257,7 +257,7 @@ measurements, and the Japanese words with Q6.
 | **The report written to `.xlsx`**, as the cells it shows, by a package beside the component *(added 2026-12-16, [ADR-0640](./0640-a-pivot-report-is-written-to-xlsx-as-the-cells-it-shows.md); it was in neither column before)* | ✓ | | |
 | **The report's chart**, a Chart Definition made from the report by a package beside the component *(added 2026-12-24, [ADR-0752](./0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md); it was in neither column before)* | ✓ | | |
 | Σ Values at any position but the innermost | | ✓ | its subtotal rules differ, ADR-0060 |
-| Collapsing one column Item | | ✓ | the ± would sit in a header cell, which ExGrid draws |
+| Collapsing one column Item *(built 2026-12-24, [ADR-0781](./0781-an-outer-column-item-collapses-from-its-header-groups-toggle.md))* | | ✓ | the ± would sit in a header cell, which ExGrid draws |
 | Excel's Group… command: ranges of numbers, and dates grouped from the report | | ✓ | the date parts serve the common case |
 | Label filters, value filters, Top 10 | | ✓ | |
 | The other Show Values As (% of parent, difference from, running total, rank) *(built 2026-12-24, [ADR-0780](./0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md))* | | ✓ | |

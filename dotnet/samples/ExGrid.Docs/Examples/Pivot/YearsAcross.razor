@@ -1,0 +1,20 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="300" />
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Category")],
+        Columns =
+        [
+            // 2025 collapsed to its total; 2026 shows its quarters.
+            new PivotFieldPlacement("Year") { ToggledItems = [PivotItemKey.Number(2025)] },
+            new PivotFieldPlacement("Quarter"),
+        ],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+}

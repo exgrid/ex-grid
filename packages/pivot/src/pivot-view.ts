@@ -15,7 +15,7 @@ import {
     CellTextMetrics, GridMetrics, GridPresentationDefaults, gridCellMetrics, gridTextGeometry, onGridFontLoaded, type FontProblem, type GridFont, type GridColumnWidthChange, type GridDensity, type GridHandle, type GridOptions,
     type GridSelection, type GridTextGeometry, type GridTextOptions,
     type CellPosition, type GridCommand, type GridContextMenuContext,
-    type FetchingGridSource, type GridRefusal, type ViewportSize, type GridColumn, type GridCopyAnswer, type GridCopyRequest,
+    type FetchingGridSource, type GridRefusal, type ViewportSize, type GridCopyAnswer, type GridCopyRequest, type HeaderGroupToggle,
     type SelectionSummary, type SummaryFigure,
     assembleCopy, builtInCommandLabel, defaultChangeHighlightMs, defaultSummaryFigures, reloadNoticeLabelIds, summaryFigureOrder, systemClock,
 } from '@ex-grid/core';
@@ -44,7 +44,7 @@ import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { defined, elementAt, unreachable } from './must';
 import { fieldSettingsPanel, labelFilterPanel, valueFieldSettingsPanel, valueFilterPanel, type PivotPanel } from './panels';
 import { checkedName, PartElements, swap, type PartRefs } from './parts';
-import { cellItems, ReportColumns, reportMatch, reportRowKind, reportRows, ReportToggles, type PivotCellItems } from './report-grid';
+import { cellItems, ReportColumns, reportMatch, reportRowKind, reportRows, ReportToggles, type PivotCellItems, type ReportColumnSet } from './report-grid';
 import type { ReportFindGivenUp } from './report-find';
 import { captionOfRemove, removeNamedFieldId, reportMenuCommands, valueFieldAt } from './report-menu';
 import { layoutChoiceId, PivotScreenWords } from './words';
@@ -264,15 +264,41 @@ interface Shown {
 // Keys that change no Selection: a modifier pressed alone, and a key an IME or a dead key takes to compose text.
 const inertKeys: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Process', 'Dead']);
 
-/** An Item expanded or collapsed on a row: the row Items down to it, the last of them the Item, which tell its place
- * from the same Item's under another parent; and how many gestures the user had made in the report's grid then. */
-interface ToggledItem {
+/** An Item expanded or collapsed, which keeps the Focus in the report it brings; and how many gestures the user had
+ * made in the report's grid then. */
+type ToggledItem = (ToggledRowItem | ToggledColumnItem) & { readonly gestures: number };
+
+/** An Item toggled on a row: the row Items down to it, the last of them the Item, which tell its place from the same
+ * Item's under another parent. */
+interface ToggledRowItem {
+    readonly axis: 'rows';
     readonly path: readonly PivotFieldItem[];
-    readonly gestures: number;
+}
+
+/** An Item toggled in the header (ADR-0781): what its Header Group's toggle said, and the row the Focus was on, a
+ * position in the report's rows as they stood then, which a change of the columns alone leaves where they are. */
+interface ToggledColumnItem {
+    readonly axis: 'columns';
+    readonly toggle: HeaderGroupToggle;
+    readonly row: number;
+    readonly rowSequenceVersion: string;
+}
+
+// Where the Focus stands once a column Item is toggled: on its row, while the rows are the ones it was toggled over, in
+// its own column, or where that column went with the Item in the first the Item shows. Nowhere where the report shows the
+// Item in another state than the one asked for.
+function toggledColumnCell(metadata: PivotReportState['metadata'], { columns, headerGroups }: ReportColumnSet,
+    { toggle, row, rowSequenceVersion }: ToggledColumnItem): CellPosition | undefined {
+    if (metadata.rowSequenceVersion !== rowSequenceVersion) return undefined;
+    const group = headerGroups.find(each => each.id === toggle.id);
+    if (group === undefined || group.expanded !== toggle.expanded) return undefined;
+    const own = columns.findIndex(column => column.name === toggle.focusColumn);
+    const column = own >= 0 ? own : columns.findIndex(each => each.name === group.columns[0]);
+    return Object.freeze({ row, column });
 }
 
 // The label cell of the toggled Item among the rows held: the one that paints its button on the toggled row's path.
-function toggledCell(rows: readonly PivotDisplayRow[], start: number, { path }: ToggledItem): CellPosition | undefined {
+function toggledRowCell(rows: readonly PivotDisplayRow[], start: number, { path }: ToggledRowItem): CellPosition | undefined {
     const toggled = elementAt(path, path.length - 1);
     for (const [i, row] of rows.entries()) {
         if (row.rowPath.length < path.length || path.some((step, level) => {
@@ -604,8 +630,9 @@ export class PivotView {
     // nothing, as it shows no loading either: a live report would otherwise never settle.
     #loadingHold: { readonly grid: GridHandle<PivotDisplayRow>; readonly release: () => void } | undefined;
     #rows: FetchingGridSource<PivotDisplayRow> | undefined;
-    // The grid's columns as last drawn, whose names a copy asks the report source for.
-    #gridColumns: readonly GridColumn<PivotDisplayRow>[] = [];
+    // What the grid was last drawn with: its columns, whose names a copy asks the report source for, and the outer
+    // column Items its Header Groups' toggles stand for (ADR-0781).
+    #drawnColumns: ReportColumnSet | undefined;
     #dropRemoveShown = false;
     #open: OpenSurface | undefined;
     // The Items Filter… lists, asked of the source under the report on screen (ADR-0066).
@@ -1534,7 +1561,7 @@ export class PivotView {
             words: () => this.#words,
         });
         this.#drawGrid();
-        if (question.toggled !== undefined) this.#placeToggled(question.toggled);
+        if (question.toggled !== undefined) this.#placeToggled(question.toggled, answer);
     }
 
     // The toggled Item keeps the Focus, as it does in Excel (ADR-0050 item 4): its label cell is selected among the
@@ -1545,10 +1572,11 @@ export class PivotView {
     // such gesture. Nor does the toggle place anything after a later move, or once another report is shown. A placement the grid refuses leaves the Selection it dropped with the
     // old report, and the toggled Item is found in no other rows than those first ones: no place, rather than a
     // late one over what the user did since.
-    #placeToggled(toggled: ToggledItem): void {
+    #placeToggled(toggled: ToggledItem, answer: PivotReportState): void {
         const rows = this.#rows;
         const grid = this.#grid;
-        if (rows === undefined || grid === undefined) return;
+        const columns = this.#drawnColumns;
+        if (rows === undefined || grid === undefined || columns === undefined) return;
         const place = (): void => {
             if (this.#gestures !== toggled.gestures) {
                 stop();
@@ -1557,7 +1585,9 @@ export class PivotView {
             const state = rows.snapshot();
             if (state.window.length === 0) return;
             stop();
-            const at = toggledCell(state.window, state.windowStart, toggled);
+            const at = toggled.axis === 'rows'
+                ? toggledRowCell(state.window, state.windowStart, toggled)
+                : toggledColumnCell(answer.metadata, columns, toggled);
             if (at === undefined) return;
             grid.placeSelection(Object.freeze({ topRow: at.row, leftColumn: at.column, rowCount: 1, columnCount: 1 }), at, state.rowSequenceVersion);
         };
@@ -1613,8 +1643,9 @@ export class PivotView {
         const question = this.#shown.question;
         if (answer === undefined || rows === undefined || question === undefined) return;
         const { locale } = question;
-        const { columns, headerGroups, pinnedColumnCount } = this.#columns.of(answer.metadata, this.#userWidths);
-        this.#gridColumns = columns;
+        const drawn = this.#columns.of(answer.metadata, this.#userWidths);
+        const { columns, headerGroups, pinnedColumnCount } = drawn;
+        this.#drawnColumns = drawn;
         this.#valueColumnIndexes = new Map(answer.metadata.valueColumns.map((column, index) => [column.name, index]));
         const { rowHeight, density, cellMetrics, presentationDefaults, font, onFontProblem } = this.#options;
         const gridChrome = this.#chrome?.grid;
@@ -1631,6 +1662,9 @@ export class PivotView {
             hideColumnMenu: true,
             // A press on a header selects its column, as on Excel's PivotTable (PV-2).
             headerClickSelects: true,
+            // An outer column Item collapses and expands from its Header Group's toggle, or Alt+Shift+↑ and ↓ from a
+            // cell under it (ADR-0781).
+            onHeaderGroupToggled: this.#columnItemToggled,
             // Group rows and totals are set apart as Excel sets them (ADR-0024, PV-2).
             rowKind: reportRowKind,
             onColumnWidthChanged: change => { this.#widthChanged(change); },
@@ -1702,7 +1736,7 @@ export class PivotView {
         const version = metadata.version;
         const answer = await source.copy(Object.freeze({
             version,
-            columns: Object.freeze(this.#gridColumns.map(column => column.name)),
+            columns: Object.freeze(defined(this.#drawnColumns, 'the columns of the report shown').columns.map(column => column.name)),
             ranges: Object.freeze(plan.segments.map(range => Object.freeze({
                 top: range.topRow, left: range.leftColumn, bottom: range.topRow + range.rowCount - 1, right: range.leftColumn + range.columnCount - 1,
             }))),
@@ -1951,7 +1985,7 @@ export class PivotView {
     #toggledItemOf(row: PivotDisplayRow, toggled: PivotFieldItem): ToggledItem {
         const level = row.rowPath.findIndex(step => step.field === toggled.field && itemKeysEqual(step.item, toggled.item));
         if (level < 0) throw new Error(`Internal: the row toggled holds no '${toggled.field}' Item there.`);
-        return Object.freeze({ path: Object.freeze(row.rowPath.slice(0, level + 1)), gestures: this.#gestures });
+        return Object.freeze({ axis: 'rows', path: Object.freeze(row.rowPath.slice(0, level + 1)), gestures: this.#gestures });
     }
 
     // The Item keeps the Focus in the report the press brings.
@@ -1964,6 +1998,26 @@ export class PivotView {
             ? setCollapsed(layout, toggle.field, toggle.item, !toggle.isCollapsed)
             : undefined), this.#toggledItemOf(row, toggle));
     }
+
+    // An outer column Item's toggle pressed, or its key, as the row's button is (ADR-0781): the state asked for is the
+    // opposite of what the group showed, and an Item already in it, or whose field left the layout, changes nothing.
+    // The Focus the user has stays on its row, in its column or, where that column went, in the Item's first
+    // (ADR-0400 section 9): each report brings rows of its own, and the grid keeps no Focus from one source's rows to
+    // another's. Held in a field: its identity reaches the grid.
+    readonly #columnItemToggled = (toggle: HeaderGroupToggle): void => {
+        if (this.#destroyed) return;
+        const { id, expanded } = toggle;
+        const answer = defined(this.#shown.answer, 'the report the Header Group stands over');
+        const { field, item } = defined(this.#drawnColumns?.toggles.get(id), `the column Item of the Header Group '${id}'`);
+        const inColumns = (layout: PivotLayout): PivotFieldPlacement | undefined => layout.columns.find(placement => placement.field === field);
+        const placed = inColumns(this.#layoutAhead);
+        if (placed === undefined || isItemCollapsed(placed, item) !== expanded) return;
+        const { focus } = defined(this.#grid, 'the grid the toggle was pressed in').readView().selection;
+        this.#reportEdit(layout => (inColumns(layout) === undefined ? undefined : setCollapsed(layout, field, item, !expanded)),
+            focus === undefined ? undefined : Object.freeze({
+                axis: 'columns', toggle, row: focus.row, rowSequenceVersion: answer.metadata.rowSequenceVersion, gestures: this.#gestures,
+            }));
+    };
 
     // The report asked again of the Pivot Source, under the pane's layout. A move of the user's still out is asked again
     // with it, and stays the user's.
