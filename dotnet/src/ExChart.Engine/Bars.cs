@@ -40,6 +40,9 @@ internal sealed record Stack(string Name, IReadOnlyList<ChartSeries> Members)
 {
     /// <summary>Whether its series are Levels, as its first is: a Stack of both is refused.</summary>
     public bool OfLevels => Members[0].Kind == SeriesKind.Level;
+
+    /// <summary>What its shares are of, where it is drawn in them (ADR-0901); null where it is drawn in its values.</summary>
+    public Shares? Shares { get; init; }
 }
 
 /// <summary>
@@ -59,8 +62,15 @@ internal static class Bars
     /// <summary>Whether a series is drawn as bars: an Amount or a Change.</summary>
     public static bool Drawn(ChartSeries s) => s.Kind is SeriesKind.Amount or SeriesKind.Change;
 
-    /// <summary>The Stacks among <paramref name="members"/>, the series of one panel, in the order each is first named.</summary>
-    public static List<Stack> StacksOf(IEnumerable<ChartSeries> members)
+    /// <summary>
+    /// The Stacks among <paramref name="members"/>, the series of one panel, in the order each is first named. <paramref name="all"/> is every series
+    /// the definition has, which a share is of.
+    /// </summary>
+    public static List<Stack> StacksOf(IEnumerable<ChartSeries> members, IReadOnlyList<ChartSeries> all) => StacksIn(members).ConvertAll(stack => stack.Members[0] is { Share: true, Panel: var panel }
+        ? stack with { Shares = new Shares(stack with { Members = all.Where(s => s.Panel == panel && s.Stack == stack.Name).ToList() }) } : stack);
+
+    // The Stacks among `members`, in their values.
+    private static List<Stack> StacksIn(IEnumerable<ChartSeries> members)
     {
         var order = new List<string>();
         var held = new Dictionary<string, List<ChartSeries>>(StringComparer.Ordinal);
@@ -78,24 +88,25 @@ internal static class Bars
     }
 
     /// <summary>The Stack <paramref name="s"/> stands in among <paramref name="visible"/>, or null where it stands in none.</summary>
-    public static Stack? StackOf(IEnumerable<ChartSeries> visible, ChartSeries s) =>
-        s.Stack is null ? null : StacksOf(visible.Where(o => o.Panel == s.Panel)).FirstOrDefault(stack => stack.Name == s.Stack);
+    public static Stack? StackOf(IEnumerable<ChartSeries> visible, ChartSeries s, IReadOnlyList<ChartSeries> all) =>
+        s.Stack is null ? null : StacksOf(visible.Where(o => o.Panel == s.Panel && o.Stack == s.Stack), all).FirstOrDefault();
 
     /// <summary>
     /// Each Amount's bars by its identity, in its points' order: positive values up from zero and negative ones down
-    /// from it, each on what the earlier series of its Stack reached there. A missing value is no bar.
+    /// from it, each on what the earlier series of its Stack, one of <paramref name="stacks"/>, reached there. A missing value is no bar.
     /// </summary>
-    public static Dictionary<string, IReadOnlyList<DrawnBar>> Of(IEnumerable<ChartSeries> members)
+    public static Dictionary<string, IReadOnlyList<DrawnBar>> Of(IEnumerable<ChartSeries> members, IReadOnlyList<Stack> stacks)
     {
-        var stacks = new Dictionary<string, Dictionary<double, (double Up, double Down)>>(StringComparer.Ordinal);
+        var reachedIn = new Dictionary<string, Dictionary<double, (double Up, double Down)>>(StringComparer.Ordinal);
         var bars = new Dictionary<string, IReadOnlyList<DrawnBar>>(StringComparer.Ordinal);
         foreach (var s in members.Where(s => s.Kind == SeriesKind.Amount))
         {
             Dictionary<double, (double Up, double Down)> reached;
             if (s.Stack is not { } name)
                 reached = [];
-            else if (!stacks.TryGetValue(name, out reached!))
-                stacks[name] = reached = [];
+            else if (!reachedIn.TryGetValue(name, out reached!))
+                reachedIn[name] = reached = [];
+            var wholes = stacks.FirstOrDefault(stack => stack.Name == s.Stack)?.Shares?.Wholes;
             var own = new List<DrawnBar>(s.Points.Count);
             for (var i = 0; i < s.Points.Count; i++)
             {
@@ -107,7 +118,10 @@ internal static class Bars
                 var from = v < 0 ? at.Down : at.Up;
                 var end = from + v;
                 reached[p.X] = v < 0 ? (at.Up, end) : (end, at.Down);
-                own.Add(new DrawnBar(p.X, from, end, i, BarRole.Amount));
+                var whole = 1d;
+                // A Stack of shares has none where its whole is not known (ADR-0901).
+                if (wholes is null || wholes.TryGetValue(p.X, out whole))
+                    own.Add(new DrawnBar(p.X, from / whole + 0d, end / whole + 0d, i, BarRole.Amount)); // never "-0"
             }
             bars[s.Id] = own;
         }
@@ -197,6 +211,8 @@ internal static class Bars
     {
         if (s.Stack is { } named && string.IsNullOrWhiteSpace(named))
             return $"'{s.Name}' is in a stack with no name; the stack's name is what its total is called.";
+        if (s is { Share: true, Stack: null })
+            return $"'{s.Name}' is drawn as a share, but names no stack: a share is of what its stack comes to.";
         if (s.Kind != SeriesKind.Amount)
             return s.Stack is null || s.Kind == SeriesKind.Level ? null
                 : $"'{s.Name}' is in the stack '{s.Stack}', but is not an Amount or a Level: a rate or a price added to another is no quantity.";
@@ -221,7 +237,8 @@ internal static class Bars
     public static void CheckStacks(IReadOnlyList<ChartSeries> series)
     {
         foreach (var panel in series.GroupBy(s => s.Panel, StringComparer.Ordinal))
-            foreach (var stack in StacksOf(panel))
+        {
+            foreach (var stack in StacksIn(panel))
             {
                 var first = stack.Members[0];
                 foreach (var s in stack.Members)
@@ -233,14 +250,23 @@ internal static class Bars
                     }
                     if (s.Axis != first.Axis)
                         throw new ChartRefusedException($"The stack '{stack.Name}' has '{first.Name}' on the {Side(first)} axis and '{s.Name}' on the {Side(s)}: one stack is read on one axis.");
+                    if (s.Share != first.Share)
+                    {
+                        var (share, value) = s.Share ? (s, first) : (first, s);
+                        throw new ChartRefusedException($"The stack '{stack.Name}' draws '{share.Name}' as a share and '{value.Name}' as its value: one stack is read in one of the two.");
+                    }
                     if (s.FormatCode != first.FormatCode)
                         throw new ChartRefusedException($"The stack '{stack.Name}' writes '{first.Name}' with {CodeName(first)} and '{s.Name}' with {CodeName(s)}: series in different units do not add up.");
                 }
                 var ends = stack.OfLevels ? StackedAreas.Of(stack).Series.Values.SelectMany(s => s.Points.Select(p => p.End))
-                    : Of(stack.Members).Values.SelectMany(bars => bars.Select(b => b.End));
+                    : Of(stack.Members, [stack]).Values.SelectMany(bars => bars.Select(b => b.End));
                 if (ends.Any(end => !double.IsFinite(end)))
                     throw new ChartRefusedException($"The stack '{stack.Name}' adds up to more than a number holds.");
             }
+            foreach (var side in new[] { AxisSide.Left, AxisSide.Right })
+                if (panel.FirstOrDefault(s => s.Axis == side && s.Share) is { } share && panel.FirstOrDefault(s => s.Axis == side && !s.Share) is { } other)
+                    throw new ChartRefusedException($"'{other.Name}' is on the {Side(share)} axis, which '{share.Name}' reads in shares of '{share.Stack}': put it on the other axis, or in a panel of its own.");
+        }
     }
 
     private static string Side(ChartSeries s) => s.Axis == AxisSide.Right ? "right" : "left";

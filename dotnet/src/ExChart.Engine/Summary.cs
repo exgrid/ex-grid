@@ -30,11 +30,16 @@ public static class ChartSummary
         {
             var named = scene.Panels.Count > 1 && panel.Name.Length > 0 ? panel.Name + ": " : "";
             foreach (var v in new[] { panel.Left, panel.Right }.OfType<VerticalAxis>())
-                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {TickWriting.Range(v.Min, v.Max, v.FormatCode)}.");
+            {
+                // An axis of shares is of a whole, whatever room it has past it (ADR-0901).
+                var ofShares = panel.VolumeOf is null && definition.Series.Any(s => s.Panel == panel.Name && s.Axis == v.Side && s.Share);
+                var (from, to) = ofShares ? (Math.Max(v.Min, 0), Math.Min(v.Max, 1)) : (v.Min, v.Max);
+                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {TickWriting.Range(from, to, v.FormatCode)}.");
+            }
             foreach (var line in panel.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions))
                 parts.Add($"{named}{line.Says}.");
             foreach (var piece in panel.Series)
-                parts.Add(panel.VolumeOf is null ? Series(byId[piece.Id], axis, scene) : Volume(byId[piece.Id], axis, scene));
+                parts.Add(panel.VolumeOf is null ? Series(byId[piece.Id], axis, scene, definition) : Volume(byId[piece.Id], axis, scene));
             if (panel.VolumeOf is null)
                 parts.AddRange(Totals(definition.Series.Where(s => s.Panel == panel.Name), panel.Series.Select(p => p.Id).ToHashSet(), axis, scene));
         }
@@ -42,7 +47,7 @@ public static class ChartSummary
         return string.Join(" ", parts);
     }
 
-    private static string Series(ChartSeries s, ChartAxis axis, ChartScene scene)
+    private static string Series(ChartSeries s, ChartAxis axis, ChartScene scene, ChartDefinition definition)
     {
         if (s.Kind == SeriesKind.Observation)
         {
@@ -62,6 +67,7 @@ public static class ChartSummary
         if (s.Kind == SeriesKind.Change) return Walk(s, axis, scene);
         var valued = SeenAlong(s, scene);
         if (valued.Count == 0) return $"{s.Name}: no value in range.";
+        if (s.Share) return OfShares(s, valued, axis, definition);
         var max = valued.MaxBy(p => p.Y!.Value.ToDouble());
         string At(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
         if (s.Kind == SeriesKind.Amount || StackedAreas.Is(s))
@@ -72,6 +78,18 @@ public static class ChartSummary
             return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {At(max)}{lowest}.";
         }
         return $"{s.Name}: maximum {At(max)}.";
+    }
+
+    // A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.
+    private static string OfShares(ChartSeries s, List<ChartPoint> valued, ChartAxis axis, ChartDefinition definition)
+    {
+        var wholes = Bars.StackOf([s], s, definition.Series)!.Shares!.Wholes;
+        var held = valued.Where(p => wholes.ContainsKey(p.X)).Select(p => (p.X, Share: p.Y!.Value.ToDouble() / wholes[p.X] + 0d)).ToList();
+        var said = $"{s.Name} (share of {s.Stack})";
+        if (held.Count == 0) return $"{said}: none in range.";
+        string At((double X, double Share) p) => $"{Shares.Write(p.Share)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
+        var (max, min) = (held.MaxBy(p => p.Share), held.MinBy(p => p.Share));
+        return $"{said}: maximum {At(max)}{(min.Share < max.Share ? $", minimum {At(min)}" : "")}.";
     }
 
     // What a value that is a forecast is said to be (ADR-0812).
@@ -104,7 +122,8 @@ public static class ChartSummary
     // and where a missing value leaves it with none (ADR-0750).
     private static IEnumerable<string> Totals(IEnumerable<ChartSeries> members, HashSet<string> visible, ChartAxis axis, ChartScene scene)
     {
-        foreach (var whole in Bars.StacksOf(members))
+        var own = members.ToList();
+        foreach (var whole in Bars.StacksOf(own, own))
         {
             var shown = whole.Members.Where(s => visible.Contains(s.Id)).ToList();
             if (shown.Count < 2) continue;
@@ -146,7 +165,7 @@ public static class ChartSummary
             {
                 var s = byId[piece.Id];
                 if (panel.VolumeOf is not null) return Volume(s, axis, scene);
-                return s.Kind is SeriesKind.Observation or SeriesKind.Change ? Series(s, axis, scene) : Along(s, axis, scene);
+                return s.Kind is SeriesKind.Observation or SeriesKind.Change ? Series(s, axis, scene, definition) : Along(s, axis, scene);
             });
             return panel.VolumeOf is not null ? said
                 : said.Concat(Totals(definition.Series.Where(s => s.Panel == panel.Name), panel.Series.Select(p => p.Id).ToHashSet(), axis, scene));

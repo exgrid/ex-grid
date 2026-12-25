@@ -117,7 +117,7 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
         case 'observation':
             return observations(series);
         case 'amount':
-            return seriesDrawing([], [], { bars: [...barsOf([series]).values()].flat() });
+            return seriesDrawing([], [], { bars: [...barsOf([series], []).values()].flat() });
         case 'change':
             return seriesDrawing([], [], { bars: walkBars(series) });
         default:

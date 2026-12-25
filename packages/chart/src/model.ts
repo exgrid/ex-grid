@@ -351,6 +351,11 @@ export interface ChartSeriesOptions {
      * Absent for a bar beside the others, or a Level's line. To name one says that the values add up to a quantity.
      */
     readonly stack?: string;
+    /**
+     * Whether it is drawn as its share of what the whole Stack comes to, the hidden series included (ADR-0901), on an axis from
+     * 0% to 100%: on every series of the Stack, or on none.
+     */
+    readonly share?: boolean;
     /** The keys its look is chosen by (ADR-0256); by default its colour key is its id. */
     readonly keys?: AppearanceKeys;
     /** Whether its axis reaches zero; absent takes the default for its kind (ADR-0253, ADR-0290). */
@@ -410,6 +415,8 @@ export interface ChartSeries {
     readonly panel: string;
     /** The Stack it stands in, if any (ADR-0750). */
     readonly stack?: string;
+    /** Whether it is drawn as its share of the whole Stack (ADR-0901). */
+    readonly share: boolean;
     /** The keys declared, if any. */
     readonly keys?: AppearanceKeys;
     /** Whether it said it reaches zero, if it said. */

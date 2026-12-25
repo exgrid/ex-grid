@@ -333,6 +333,174 @@
       }
     },
     {
+      "name": "ADR-0901: levels of a stack read in shares, one a value of the column that splits them",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "desk",
+            "name": "Desk",
+            "kind": "level",
+            "data": "pairs",
+            "x": "month",
+            "y": "pnl",
+            "split": "desk",
+            "stack": "Desks",
+            "share": true
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "share",
+          "is": [
+            true,
+            true
+          ]
+        },
+        {
+          "at": "definition.series",
+          "map": "stack",
+          "is": [
+            "Desks",
+            "Desks"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: a share that is false is the value",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "stack": "Desks",
+            "share": false
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "fx",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "map": "share",
+          "is": [
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0901: a share of no stack is refused at its path",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "share": true
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].share",
+        "message": "series[0].share draws a series as its share of what its stack comes to, and it names no stack."
+      }
+    },
+    {
+      "name": "ADR-0901: a share that is no true or false is refused at its path",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "stack": "Desks",
+            "share": "percent"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].share",
+        "message": "series[0].share is true or false."
+      }
+    },
+    {
+      "name": "ADR-0901: a stack of a share and a value is refused of the chart, its series each being whole",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "rates",
+            "stack": "Desks",
+            "share": true
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "data": "months",
+            "x": "month",
+            "y": "fx",
+            "stack": "Desks"
+          }
+        ]
+      },
+      "refused": {
+        "path": "",
+        "message": "The stack 'Desks' draws 'Rates' as a share and 'FX' as its value: one stack is read in one of the two."
+      }
+    },
+    {
       "name": "ADR-0750: a stack read on two axes is refused of the chart, its series each being whole",
       "spec": {
         "version": 1,

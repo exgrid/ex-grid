@@ -538,7 +538,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         }
         var labelled = new HashSet<ReferenceLine>(ReferenceEqualityComparer.Instance);
         var (stems, afloat) = EventMarks.Asked(events.Marks, definition,
-            at => sessionAt(axis.StandsAt(at)), (s, at) => Bars.StackOf(visible, s) is { OfLevels: true } stack ? StackedAreas.EndAt(stack, s, at)
+            at => sessionAt(axis.StandsAt(at)), (s, at) => Bars.StackOf(visible, s, definition.Series) is { OfLevels: true } stack ? StackedAreas.EndAt(stack, s, at)
                 : EventMarks.HeightAt(s, axis, s.Kind == SeriesKind.PriceRange ? merged[s.Id].Candles : [], at));
         EventStrip? eventStrip = null;
         var atRight = RightRoom(visible, beside);
@@ -617,8 +617,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 continue;
             }
             var members = visible.Where(s => s.Panel == name).ToList();
-            var bars = Bars.Of(members);
-            var stacks = Bars.StacksOf(members);
+            var stacks = Bars.StacksOf(members, definition.Series);
+            var bars = Bars.Of(members, stacks);
             var standing = stacks.Where(stack => stack.OfLevels).ToDictionary(stack => stack.Name, StackedAreas.Of);
             StandingLevel? StandingOf(ChartSeries s) => s is { Kind: SeriesKind.Level, Stack: { } own } ? standing[own].Series[s.Id] : null;
             var drawings = members.ToDictionary(s => s.Id, s => s.Kind == SeriesKind.PriceRange
@@ -630,7 +630,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             // Whether the last values have no room of their own at the plot's right, and so stand in the plot.
             var endInside = axis.Down || members.Any(s => s.Axis == AxisSide.Right) || (categories && !axis.Packed);
             List<PointLabelling.LabelledPoint> LabelsOf(ChartSeries s, Func<double, bool> shown) =>
-                PointLabelling.Of(s, definition.Axis, drawings[s.Id], stacks.Any(stack => stack.Members.Count > 1 && stack.Members.Contains(s)), StandingOf(s), endInside, from, to, shown);
+                PointLabelling.Of(s, definition.Axis, drawings[s.Id], stacks.Any(stack => stack.Members.Count > 1 && stack.Members.Contains(s)), StandingOf(s), endInside,
+                    stacks.Find(stack => stack.Name == s.Stack)?.Shares?.Wholes, from, to, shown);
             List<PointLabelling.LabelledPoint> TotalLabelsOf(Stack stack, Func<double, bool> shown) => definition.StackLabels is not { } totalLabels ? []
                 : PointLabelling.Totals(stack, totalLabels, definition.Axis,
                     s => StandingOf(s) is { } stands ? stands.Points.Select(p => (p.X, p.End)) : drawings[s.Id].Bars.Select(b => (b.X, b.End)), endInside, from, to, shown);
@@ -658,10 +659,10 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var totals = new List<PlacedTotal>();
             if (laid is not null)
             {
-                notes.AddRange(StackNotes(members, laid, from, to)
+                notes.AddRange(StackNotes(members, stacks, laid, from, to)
                     .Concat(members.Where(s => s.Kind == SeriesKind.Change).SelectMany(s => ChangeNotes(s, axis, s.Axis == AxisSide.Right ? right! : left!, from, to)))
                     .Select(note => where + note));
-                totals.AddRange(TotalsOf(members, laid, left, right, map, plot, from, to));
+                totals.AddRange(TotalsOf(stacks, laid, left, right, map, plot, from, to));
             }
             var totalLines = new List<EquatableList<DrawnPoint>>();
             foreach (var stack in stacks.Where(stack => stack.OfLevels))
@@ -1237,7 +1238,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         bool logarithmic, double? yFrom, double? yTo, bool lies, int count, Func<AxisSide, string?> codeOf,
         Func<AxisSide, List<(PointLabelling.Side Side, double Height, double Room)>> headroom, Func<AxisSide, IEnumerable<double>> reaching)
     {
-        (double Lo, double Hi, double Step, bool Zero)? Range(AxisSide side)
+        AxisRange? Range(AxisSide side)
         {
             var ss = members.Where(s => s.Axis == side).ToList();
             if (ss.Count == 0) return null;
@@ -1254,12 +1255,14 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             // The left axis narrowed by a rectangle shows what was asked, unrounded (ADR-0290).
             var narrowed = side == AxisSide.Left && (yFrom is not null || yTo is not null);
             if (narrowed) { lo = yFrom ?? lo; hi = yTo ?? hi; }
+            var ofShares = ss.Exists(s => s.Share);
             if (logarithmic)
             {
                 var (dlo, dhi) = narrowed && lo > 0 && hi > lo ? (lo, hi) : TickLayout.Decades(lo, hi);
-                return (dlo, dhi, 0, false);
+                return new(dlo, dhi, 0, false, ofShares);
             }
-            if (narrowed && hi > lo) return (lo, hi, TickLayout.Nice(lo, hi, count).Step, lo <= 0 && hi >= 0);
+            if (narrowed && hi > lo) return new(lo, hi, TickLayout.Nice(lo, hi, count).Step, lo <= 0 && hi >= 0, ofShares);
+            if (ofShares) return new(0, RoomOverWhole(headroom(side), lies ? plot.Width : plot.Height), TickLayout.Nice(0, 1, count).Step, true, ofShares);
             if (ss.Any(s => s.ReachesZero)) { lo = Math.Min(lo, 0); hi = Math.Max(hi, 0); }
             var (nlo, nhi, step) = NiceWithLabels(lo, hi, count, headroom(side), lies ? plot.Width : plot.Height);
             // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
@@ -1267,7 +1270,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var ends = ss.SelectMany(s => drawings[s.Id].Bars).Where(b => b.Role == BarRole.Total && b.X >= from && b.X <= to).Select(b => b.End).ToList();
             if (nlo > 0 && ends.Any(end => end - nlo < step / 2)) nlo = Math.Max(0, nlo - step);
             else if (nhi < 0 && ends.Any(end => nhi - end < step / 2)) nhi = Math.Min(0, nhi + step);
-            return (nlo, nhi, step, nlo <= 0 && nhi >= 0);
+            return new(nlo, nhi, step, nlo <= 0 && nhi >= 0, ofShares);
         }
         var l = Range(AxisSide.Left);
         var r = Range(AxisSide.Right);
@@ -1315,6 +1318,16 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         }
         return n;
     }
+
+    // A vertical axis before its ticks are laid: `OfShares` is one of shares (ADR-0901), which has no tick under 0% or over 100%.
+    private readonly record struct AxisRange(double Lo, double Hi, double Step, bool Zero, bool OfShares);
+
+    // What a label over the whole keeps between itself and the plot's frame, in pixels.
+    private const double ClearOfFrame = 4;
+
+    // Where an axis of shares ends (ADR-0901): at the whole, or as far over it as the labels that stand there need, where they leave a plot to see.
+    private static double RoomOverWhole(List<(PointLabelling.Side Side, double Height, double Room)> labels, double height) =>
+        labels.Where(l => l.Side == PointLabelling.Side.Above && height > 4 * l.Room).Select(l => l.Height * height / (height - l.Room - ClearOfFrame)).Append(1).Max();
 
     // How far what is drawn at a series' point reaches from it, which its label stands clear of.
     private static double LabelReach(ChartSeries s, double lineHeight) =>
@@ -1475,15 +1488,15 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     private static double Below(double lo, double hi) => hi == lo ? 0 : -lo / (hi - lo);
 
-    private static (double Lo, double Hi, double Step, bool Zero) Stretch((double Lo, double Hi, double Step, bool Zero) a, double share)
+    private static AxisRange Stretch(AxisRange a, double share)
     {
-        if (share >= 1) return (Math.Min(a.Lo, -a.Step), 0, a.Step, true);
-        if (Below(a.Lo, a.Hi) < share) return (-share * a.Hi / (1 - share), a.Hi, a.Step, true);
-        if (Below(a.Lo, a.Hi) > share) return (a.Lo, -a.Lo * (1 - share) / share, a.Step, true);
+        if (share >= 1) return a with { Lo = Math.Min(a.Lo, -a.Step), Hi = 0, Zero = true };
+        if (Below(a.Lo, a.Hi) < share) return a with { Lo = -share * a.Hi / (1 - share), Zero = true };
+        if (Below(a.Lo, a.Hi) > share) return a with { Hi = -a.Lo * (1 - share) / share, Zero = true };
         return a;
     }
 
-    private static VerticalAxis Axis(AxisSide side, (double Lo, double Hi, double Step, bool Zero) a, Box plot, bool lies, string? formatCode)
+    private static VerticalAxis Axis(AxisSide side, AxisRange a, Box plot, bool lies, string? formatCode)
     {
         var v = new VerticalAxis(side, a.Lo, a.Hi, EquatableList<(double, double, string)>.Empty, Broken: !a.Zero) { Lies = lies, FormatCode = formatCode };
         var digits = TickWriting.OfStep(a.Step, a.Lo, a.Hi);
@@ -1493,6 +1506,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         {
             var value = Math.Round(t, 12);
             if (value == 0) value = 0; // never "-0"
+            if (a.OfShares && value is < 0 or > 1) continue;
             ticks.Add((value, YOf(v, value, plot), TickWriting.Write(value, digits, formatCode)));
         }
         return v with { Ticks = ticks.ToEquatableList() };
@@ -1715,7 +1729,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     private static IEnumerable<EquatableList<DrawnPoint>> TotalLinesOf(Stack stack, StandingStack standing, VerticalAxis axis, Func<double, double> map, Box plot, double from, double to, double dpr)
     {
         var at = Bars.Along(stack).Where(a => a.X >= from && a.X <= to).ToDictionary(a => a.X);
-        if (!at.Values.Any(a => a.Mixed && a.Total is not null))
+        if (stack.Shares is not null || !at.Values.Any(a => a.Mixed && a.Total is not null))
             return [];
         var lines = new List<List<DrawnPoint>> { new() };
         for (var k = 0; k < standing.Positions.Length; k++)
@@ -1731,6 +1745,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // What a Stack of Levels must say of itself (ADR-0900): where it is not drawn, and what the line across it is.
     private static IEnumerable<string> AreaNotes(Stack stack, double from, double to)
     {
+        if (stack.Shares is { } shares)
+        {
+            foreach (var note in ShareNotes(stack, shares, from, to))
+                yield return note;
+            yield break;
+        }
         var at = Bars.Along(stack).Where(a => a.X >= from && a.X <= to).ToList();
         var lacking = at.Count(a => a.Total is null);
         if (lacking > 0)
@@ -1860,11 +1880,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         : lies ? (below || baseY + 2 > plot.X + plot.Width ? baseY - 2 : baseY + 2)
         : below || baseY - 2 < plot.Y ? baseY + 2 : baseY - 2;
 
-    private static IEnumerable<Stack> StacksOfBars(List<ChartSeries> members) => Bars.StacksOf(members).Where(stack => !stack.OfLevels && stack.Members.Count > 1);
-
     // What a panel's bars must say of themselves (ADR-0750): bars that do not fit, a Stack that lacks a value, and
     // what the line across a Stack of both signs is.
-    private static IEnumerable<string> StackNotes(List<ChartSeries> members, BarLayout laid, double from, double to)
+    private static IEnumerable<string> StackNotes(List<ChartSeries> members, List<Stack> stacks, BarLayout laid, double from, double to)
     {
         if (!laid.Fits && !laid.Alone)
         {
@@ -1873,8 +1891,15 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 yield return $"The bars at {Grouped(positions)} positions do not fit; narrow the range or {(laid.Down ? "make the chart taller" : "widen the chart")}.";
             yield break;
         }
-        foreach (var stack in StacksOfBars(members))
+        foreach (var stack in stacks.Where(stack => !stack.OfLevels))
         {
+            if (stack.Shares is { } shares)
+            {
+                foreach (var note in ShareNotes(stack, shares, from, to))
+                    yield return note;
+                continue;
+            }
+            if (stack.Members.Count < 2) continue;
             var at = Bars.Along(stack).Where(a => a.X >= from && a.X <= to).ToList();
             var lacking = at.Count(a => a.Total is null);
             if (lacking > 0)
@@ -1884,10 +1909,20 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         }
     }
 
-    private static IEnumerable<PlacedTotal> TotalsOf(List<ChartSeries> members, BarLayout laid, VerticalAxis? left, VerticalAxis? right, Func<double, double> map, Box plot, double from, double to)
+    // What the heights of a Stack of shares are, and where it has none and why (ADR-0901).
+    private static IEnumerable<string> ShareNotes(Stack stack, Shares shares, double from, double to)
+    {
+        yield return $"{stack.Name}: drawn as shares of its total{(stack.Members.Count < shares.Of.Members.Count ? ", hidden series included" : "")}.";
+        var without = Bars.Along(shares.Of).Where(a => a.X >= from && a.X <= to).Select(Shares.LackAt).ToList();
+        foreach (var (lack, where) in new[] { (Shares.Lack.Missing, "where a series has no value"), (Shares.Lack.Mixed, "where values of both signs stand in it"), (Shares.Lack.Zero, "where its total is zero") })
+            if (without.Count(w => w == lack) is > 0 and var count)
+                yield return $"{stack.Name}: no shares at {(count == 1 ? "1 position" : $"{Grouped(count)} positions")}, {where}.";
+    }
+
+    private static IEnumerable<PlacedTotal> TotalsOf(List<Stack> stacks, BarLayout laid, VerticalAxis? left, VerticalAxis? right, Func<double, double> map, Box plot, double from, double to)
     {
         if (!laid.Fits) yield break;
-        foreach (var stack in StacksOfBars(members))
+        foreach (var stack in stacks.Where(stack => !stack.OfLevels && stack.Members.Count > 1 && stack.Shares is null))
         {
             var first = stack.Members[0];
             var axis = first.Axis == AxisSide.Right ? right! : left!;
@@ -1965,7 +2000,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var max = candles.Count == 0 ? 1 : Math.Max(candles.Max(c => c.Volume ?? 0), 0);
         var (lo, hi, step) = TickLayout.Nice(0, max == 0 ? 1 : max);
         // Its series' code is its prices', not its volume's (ADR-0810).
-        var axis = Axis(AxisSide.Left, (lo, hi, step, true), plot, false, null);
+        var axis = Axis(AxisSide.Left, new(lo, hi, step, true, false), plot, false, null);
         var bars = candles.Where(c => c.Volume is not null).Select(c =>
         {
             var (x, half) = Extent(c, map, rowWidth);

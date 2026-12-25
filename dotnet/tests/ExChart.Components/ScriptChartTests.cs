@@ -316,6 +316,10 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("amount", series[0].GetProperty("kind").GetString());
         Assert.Equal("P&L", series[1].GetProperty("stack").GetString());
         Assert.Equal(JsonValueKind.Null, series[2].GetProperty("stack").ValueKind);
+        // ADR-0901: whether it is drawn as its share crosses with it.
+        var shares = Parsed(ChartWire.Definition(new ChartDefinition(axis, [carry with { Share = true }, trading with { Share = true }, limit with { Axis = AxisSide.Right }])).Json).GetProperty("series");
+        Assert.Equal([true, true, false], shares.EnumerateArray().Select(s => s.GetProperty("share").GetBoolean()));
+        Assert.All(series.EnumerateArray(), s => Assert.False(s.GetProperty("share").GetBoolean()));
 
         var formatted = trading with { Format = v => $"{v} USD" };
         var refused = Assert.Throws<NotSupportedException>(() => ChartWire.Definition(new ChartDefinition(axis, [carry, formatted]))).Message;

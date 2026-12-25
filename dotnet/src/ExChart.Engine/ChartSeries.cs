@@ -63,6 +63,12 @@ public sealed record ChartSeries
     /// </summary>
     public string? Stack { get; init; }
 
+    /// <summary>
+    /// Whether it is drawn as its share of what the whole Stack comes to, the hidden series included (ADR-0901), on an axis from
+    /// 0% to 100%: on every series of the Stack, or on none.
+    /// </summary>
+    public bool Share { get; init; }
+
     /// <summary>The keys its look is chosen by (ADR-0256); by default its colour key is its <see cref="Id"/>.</summary>
     public AppearanceKeys? Keys { get; init; }
 

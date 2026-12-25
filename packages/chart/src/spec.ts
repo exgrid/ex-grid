@@ -121,7 +121,7 @@ const surfaceKeys = [
 const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups'];
 const seriesKeys = [
-    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
+    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels',
 ];
 const forecastKeys = ['column', 'values', 'meaning'];
@@ -1107,6 +1107,10 @@ class Reader {
             throw refuse(`${path}.stack`, kind === 'change' ? `${path}.stack belongs to an amount or a level: a change stands on the ones before it, not on another series.`
                 : `${path}.stack belongs to an amount or a level: a ${kindText} added to another is no quantity.`);
         }
+        const share = optionalBool(s, 'share', path);
+        if (share === true && stack === undefined) {
+            throw refuse(`${path}.share`, `${path}.share draws a series as its share of what its stack comes to, and it names no stack.`);
+        }
         const axis = jsonMember(s, 'axis') === undefined ? 'left' : choice(s, 'axis', path, sideChoices, 'the vertical axis it reads on');
         const fromZero = optionalBool(s, 'fromZero', path);
         const formatCode = optionalString(s, 'format', path);
@@ -1150,6 +1154,7 @@ class Reader {
             ...(sizeBy === undefined ? {} : { sizeBy }),
             panel: panel === undefined ? '' : panel,
             ...(stack === undefined ? {} : { stack }),
+            ...(share === undefined ? {} : { share }),
             axis,
             ...(fromZero === undefined ? {} : { fromZero }),
             step,

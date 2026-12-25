@@ -59,9 +59,13 @@ interface HeldValue {
     readonly height: number;
 }
 
-/** How `stack`, whose series are Levels, stands: a position at which one of them has no value is a gap in all of them. */
+/** How `stack`, whose series are Levels, stands: a position at which one of them has no value is a gap in all of them, and so is one with no
+ * shares in a Stack drawn in them (ADR-0901). */
 export function standingLevels(stack: Stack): StandingStack {
-    const positions = [...new Set(stack.members.flatMap(s => s.points.map(p => p.x)))].toSorted((a, b) => a - b);
+    const { shares } = stack;
+    const positions = [...new Set((shares === undefined ? stack : shares.of).members.flatMap(s => s.points.map(p => p.x)))].toSorted((a, b) => a - b);
+    const wholes = positions.map(x => (shares === undefined ? 1 : shares.wholes.get(x)));
+    const wholeAt = (k: number): number => defined(wholes[k], 'a whole where the stack stands');
     const held = stack.members.map(s => {
         const own = positions.map((): HeldValue | undefined => undefined);
         s.points.forEach(({ x, y }, point) => {
@@ -72,14 +76,15 @@ export function standingLevels(stack: Stack): StandingStack {
         return own;
     });
     const valueOf = (member: number, k: number): HeldValue => defined(elementAt(held, member)[k], 'a value where the stack stands');
-    const valueAt = (member: number, k: number): number => valueOf(member, k).height;
+    // What shares are of stands on one side of zero at a position, whichever that is, and they stand up from zero.
+    const valueAt = (member: number, k: number): number => (shares === undefined ? valueOf(member, k).height : Math.abs(valueOf(member, k).height));
 
     const points = stack.members.map((): StandingPoint[] => []);
     const runs: Run[] = [];
     let start: number | undefined;
     positions.forEach((x, k) => {
-        const whole = held.every(own => own[k] !== undefined);
-        if (whole) {
+        const stands = wholes[k] !== undefined && held.every(own => own[k] !== undefined);
+        if (stands) {
             start = start === undefined ? k : start;
             let [up, down] = [0, 0];
             points.forEach((own, member) => {
@@ -87,11 +92,11 @@ export function standingLevels(stack: Stack): StandingStack {
                 const base = height < 0 ? down : up;
                 const end = base + height;
                 [up, down] = height < 0 ? [up, end] : [end, down];
-                own.push(Object.freeze({ x, base, end, point, value }));
+                own.push(Object.freeze({ x, base: base / wholeAt(k) + 0, end: end / wholeAt(k) + 0, point, value }));
             });
         }
-        if (start !== undefined && (!whole || k === positions.length - 1)) {
-            runs.push([start, whole ? k : k - 1]);
+        if (start !== undefined && (!stands || k === positions.length - 1)) {
+            runs.push([start, stands ? k : k - 1]);
             start = undefined;
         }
     });
@@ -113,7 +118,9 @@ export function standingLevels(stack: Stack): StandingStack {
                 elementAt(areas, member).push(Object.freeze(knots.slice(from, to + 1).map(({ at }, n) => {
                     const v = elementAt(heights, from + n);
                     const base = elementAt(negative ? down : up, from + n);
-                    return Object.freeze({ at, base, end: base + (negative ? Math.min(v, 0) : Math.max(v, 0)) });
+                    // The edges of a Stack of shares bend at its positions only, no value of it passing zero.
+                    const whole = shares === undefined ? 1 : Math.abs(wholeAt(at));
+                    return Object.freeze({ at, base: base / whole, end: (base + (negative ? Math.min(v, 0) : Math.max(v, 0))) / whole });
                 })));
                 from = to;
             }
@@ -160,10 +167,14 @@ function isBelow(a: number, b: number, along: number): boolean {
     return zero === 0 ? a < 0 || b < 0 : (along < zero ? a : b) < 0;
 }
 
-/** Where the Level `id` stands in `stack` at `x`, or `undefined` where one of the Stack's series has no value there. */
+/** Where the Level `id` stands in `stack` at `x`, or `undefined` where the Stack is not drawn there. */
 export function standingAt(stack: Stack, id: string, x: number): Pick<StandingPoint, 'base' | 'end'> | undefined {
     let [up, down] = [0, 0];
     let own: Pick<StandingPoint, 'base' | 'end'> | undefined;
+    const whole = stack.shares === undefined ? 1 : stack.shares.wholeAt(x);
+    if (whole === undefined) {
+        return undefined;
+    }
     for (const member of stack.members) {
         const y = member.points.find(p => p.x === x)?.y;
         if (y === undefined || y === null) {
@@ -172,7 +183,7 @@ export function standingAt(stack: Stack, id: string, x: number): Pick<StandingPo
         const v = toNumber(y);
         const base = v < 0 ? down : up;
         [up, down] = v < 0 ? [up, base + v] : [base + v, down];
-        own = member.id === id ? Object.freeze({ base, end: base + v }) : own;
+        own = member.id === id ? Object.freeze({ base: base / whole + 0, end: (base + v) / whole + 0 }) : own;
     }
     return own;
 }

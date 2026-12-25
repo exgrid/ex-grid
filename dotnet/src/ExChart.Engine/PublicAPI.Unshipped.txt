@@ -53,6 +53,8 @@ ExChart.Engine.ChartScene.XGroups.get -> ExChart.Engine.EquatableList<ExChart.En
 ExChart.Engine.ChartScene.XGroups.init -> void
 ExChart.Engine.ChartScene.XInset.get -> double
 ExChart.Engine.ChartScene.XInset.init -> void
+ExChart.Engine.ChartSeries.Share.get -> bool
+ExChart.Engine.ChartSeries.Share.init -> void
 ExChart.Engine.ChartSeries.Stack.get -> string?
 ExChart.Engine.ChartSeries.Stack.init -> void
 ExChart.Engine.DrawnBar

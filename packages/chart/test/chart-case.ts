@@ -594,7 +594,7 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack',
+            'details', 'edges', 'bars', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share',
         ]);
         const id = string(e['id'], 'a series\' id');
         const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change'], 'SeriesKind'));
@@ -607,6 +607,7 @@ export class ChartCase {
             ...optionalPart('axis', optional(e, 'axis', v => oneOf(v, ['left', 'right'], 'AxisSide'))),
             ...optionalPart('panel', optional(e, 'panel', v => string(v, 'panel'))),
             ...optionalPart('stack', optional(e, 'stack', v => string(v, 'stack'))),
+            ...optionalPart('share', optional(e, 'share', v => boolean(v, 'share'))),
             ...optionalPart('keys', optional(e, 'keys', appearanceKeys)),
             ...optionalPart('fromZero', optional(e, 'fromZero', v => boolean(v, 'fromZero'))),
             ...optionalPart('interpolated', optional(e, 'interpolated', v => boolean(v, 'interpolated'))),

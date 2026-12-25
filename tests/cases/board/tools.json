@@ -505,6 +505,7 @@
               "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
               "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
               "stack": { "type": "string", "description": "The stack of an amount or a level, for quantities that add up: a panel's series naming the same one stand on top of one another, amounts as bars and levels as areas, and their total is said under this name." },
+              "share": { "type": "boolean", "description": "Whether a series of a stack is drawn as its share of the stack's total, on an axis from 0% to 100%: give it to every series of the stack. Leave it out where the total matters as well." },
               "total": { "type": "string", "description": "A change's column of true and false, true where the row is a total the running value stands at, such as an opening or a closing value: y holds that total, and its bar is drawn from zero." },
               "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
               "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },

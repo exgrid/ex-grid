@@ -294,6 +294,7 @@ internal static class ChartWire
         w.WriteString("axis", Camel(s.Axis));
         w.WriteString("panel", s.Panel);
         WriteOptional(w, "stack", s.Stack);
+        w.WriteBoolean("share", s.Share);
         WriteOptional(w, "formatCode", s.FormatCode);
         WriteScript(w, "formatScript", s.FormatScript);
         if (s.Keys is { } keys)
