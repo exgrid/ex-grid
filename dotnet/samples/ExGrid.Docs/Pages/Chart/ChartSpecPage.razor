@@ -90,6 +90,19 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Values that hold, and an order book">
+        <p>
+            A <code>level</code> takes <code>"held": "following"</code> where each value holds until the next row, as a policy rate or a limit does, and is drawn as
+            <a href="exchart/series#levels-that-hold-until-they-change">stairs</a> (ADR-0944).
+        </p>
+        <p>
+            Asked for the depth of an order book, a model adds up nothing: <code>"depth": {"of": "bids"}</code> on an axis of numbers has the reader do it from the best price, as the "An order book" button below shows.
+            Where one table holds both sides, <code>where</code> says which rows are this one's, and <code>within</code> leaves out what lies too far from the market.
+            Bids and asks in one panel get the line in the middle, and <strong>the answer says the best prices, the spread and how many prices are not drawn</strong>, so the model can tell its reader.
+            <a href="exchart/candles#market-depth">The candles page</a> says more.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="A line a desk from one long table">
         <p>
             A query answers a long table: a row a month and desk, not a column a desk. <code>split</code> names the column

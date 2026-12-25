@@ -168,6 +168,18 @@ the higher; where its two ends have names, one quantity at two moments or as pla
 ([ADR-0908](./docs/adr/0908-a-span-lies-between-two-values-and-is-two-marks-where-its-ends-have-names.md)).
 _Avoid_: range bar or dumbbell in the API (a kind is the data's, not the drawing's), Interval (that is drawn about a value and says how sure it is), floating bar
 
+**Held Level**:
+A Level whose value stays as it is from one point to the next, until the next one or since the one before, and changes at once: a policy rate, a
+limit, an inventory. It has a value between its points and is drawn as stairs; beyond its last point nothing is known of it
+([ADR-0944](./docs/adr/0944-a-level-may-hold-its-value-between-its-points-and-an-order-books-depth-is-two-that-do.md)).
+_Avoid_: step line (how it is drawn, not what it is), forward fill, Rate over an interval (whose value is of the interval and not at each moment of it)
+
+**Market Depth**:
+What is bid in an order book at each price or higher, and offered at each price or lower, added up from the best price of its side. A helper makes
+it, or a Chart Spec asks for a side by name, as two Held Levels
+([ADR-0944](./docs/adr/0944-a-level-may-hold-its-value-between-its-points-and-an-order-books-depth-is-two-that-do.md)).
+_Avoid_: order book (the orders, before they are added up), liquidity, volume (what was traded)
+
 **Price Form**:
 Another way to draw the same price that leaves out part of what each day did: averaged candles (Heikin-Ashi), bricks (Renko), or columns of X and
 O (Point and Figure). A helper makes it, or a Chart Spec asks for it by name, and its name and Note say how

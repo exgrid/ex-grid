@@ -5,6 +5,7 @@
 // tests/cases/chart/.
 import { GridSummaryCells } from '@ex-grid/core';
 import type { ChartAxis, ChartSeries, ChartValue, SeriesKind } from './model';
+import { pointAt } from './held';
 import { elementAt } from './must';
 import { Shares } from './shares';
 import { standingLevels } from './stacked-areas';
@@ -160,11 +161,17 @@ export function placesOf(members: readonly ChartSeries[]): { readonly places: Re
     return { places, count };
 }
 
+/** Whether the Levels of a Stack hold their values between their points, which all of them do or none (ADR-0944). */
+export const isHeld = (stack: Stack): boolean => stack.members.some(s => s.held !== undefined);
+
+/** Every position any series of a Stack has a point at, in order. */
+export const positionsOf = (stack: Stack): readonly number[] => [...new Set(stack.members.flatMap(s => s.points.map(p => p.x)))].toSorted((a, b) => a - b);
+
 /** What `stack` holds at `x`, or `undefined` where none of its series has a value. */
 export function stackAt(stack: Stack, x: number): StackAt | undefined {
     const held = new Map<string, ChartValue>();
     for (const s of stack.members) {
-        const y = s.points.find(p => p.x === x)?.y;
+        const y = pointAt(s, x)?.point.y;
         if (y !== undefined && y !== null) {
             held.set(s.id, y);
         }
@@ -174,6 +181,12 @@ export function stackAt(stack: Stack, x: number): StackAt | undefined {
 
 /** What `stack` holds at each position where any of its series has a value, left to right. */
 export function stackedAt(stack: Stack): readonly StackAt[] {
+    if (isHeld(stack)) {
+        return positionsOf(stack).flatMap(x => {
+            const at = stackAt(stack, x);
+            return at === undefined ? [] : [at];
+        });
+    }
     const at = new Map<number, Map<string, ChartValue>>();
     for (const s of stack.members) {
         for (const p of s.points) {
@@ -300,6 +313,10 @@ export function checkStacks(series: readonly ChartSeries[]): void {
                 if (s.share !== first.share) {
                     const [share, value] = s.share ? [s, first] : [first, s];
                     throw new ChartRefusedError(`The stack '${stack.name}' draws '${share.name}' as a share and '${value.name}' as its value: one stack is read in one of the two.`);
+                }
+                if (s.held !== first.held) {
+                    const [held, other] = s.held === undefined ? [first, s] : [s, first];
+                    throw new ChartRefusedError(`The stack '${stack.name}' has '${held.name}', which holds its value ${held.held === 'following' ? 'until its next point' : 'since the point before'}, and '${other.name}', which ${other.held === undefined ? 'does not' : 'holds it the other way'}: between two points they do not add up.`);
                 }
                 if (s.formatCode !== first.formatCode) {
                     throw new ChartRefusedError(`The stack '${stack.name}' writes '${first.name}' with ${codeName(first)} and '${s.name}' with ${codeName(s)}: series in different units do not add up.`);

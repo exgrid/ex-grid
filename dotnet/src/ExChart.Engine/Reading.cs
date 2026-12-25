@@ -390,9 +390,12 @@ public static class ChartReadings
         }
         if (s.Kind == SeriesKind.Level)
         {
-            var i = points.ToList().FindIndex(q => q.X == x);
+            var i = Held.At(s, x);
             if (i < 0) return Make(null, "no point here", null);
-            return points[i].Y is { } value ? Make(s.Write(value), Join(Join(Join(ShareOf(value), Method(s, x)), Forecasts.At(s, x)?.Meaning), Bounds(s, x)), Stands(value.ToDouble())) : Make(null, "missing", null);
+            if (points[i].Y is not { } value) return Make(null, "missing", null);
+            // Between two of its points a held Level has another position's value, and says which (ADR-0944).
+            var since = points[i].X == x ? null : $"{(s.Held == StepSide.Preceding ? "held until" : "held since")} {axis.Write(points[i].X)}";
+            return Make(s.Write(value), Join(Join(Join(Join(ShareOf(value), Method(s, x)), since), Forecasts.At(s, points[i].X)?.Meaning), Bounds(s, x)), Stands(value.ToDouble()));
         }
 
         // A step names its interval (ADR-0253): the point whose value holds at x, and the interval it holds over.

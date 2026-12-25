@@ -106,6 +106,8 @@ internal static class HeatMaps
     {
         if (s.Kind is not (SeriesKind.Level or SeriesKind.Amount))
             return "is neither a Level nor an Amount: a cell of a heat map holds one value at one position.";
+        if (s.Held is not null)
+            return "holds its value between its points: a cell of a heat map holds the value at one position.";
         if (s.Stack is { } stack)
             return $"is in the stack '{stack}', and colours do not add up: a heat map takes its series without one.";
         if (s.Axis == AxisSide.Right)

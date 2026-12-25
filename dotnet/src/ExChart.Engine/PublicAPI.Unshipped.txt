@@ -117,6 +117,8 @@ ExChart.Engine.ChartSeries.Distribution.get -> ExChart.Engine.Distribution?
 ExChart.Engine.ChartSeries.Distribution.init -> void
 ExChart.Engine.ChartSeries.Ends.get -> ExChart.Engine.SpanEnds?
 ExChart.Engine.ChartSeries.Ends.init -> void
+ExChart.Engine.ChartSeries.Held.get -> ExChart.Engine.StepSide?
+ExChart.Engine.ChartSeries.Held.init -> void
 ExChart.Engine.ChartSeries.InBoxes.get -> ExChart.Engine.PriceBoxes?
 ExChart.Engine.ChartSeries.InBoxes.init -> void
 ExChart.Engine.ChartSeries.Share.get -> bool
@@ -169,6 +171,15 @@ ExChart.Engine.ChartUpdate.ReferenceLines.init -> void
 ExChart.Engine.Cumulative
 ExChart.Engine.Cumulative.Note.get -> string!
 ExChart.Engine.Cumulative.Points.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPoint>!
+ExChart.Engine.DepthRow
+ExChart.Engine.DepthRow.Deconstruct(out ExChart.Engine.ChartValue Price, out ExChart.Engine.ChartValue? Quantity) -> void
+ExChart.Engine.DepthRow.DepthRow() -> void
+ExChart.Engine.DepthRow.DepthRow(ExChart.Engine.ChartValue Price, ExChart.Engine.ChartValue? Quantity) -> void
+ExChart.Engine.DepthRow.Equals(ExChart.Engine.DepthRow other) -> bool
+ExChart.Engine.DepthRow.Price.get -> ExChart.Engine.ChartValue
+ExChart.Engine.DepthRow.Price.init -> void
+ExChart.Engine.DepthRow.Quantity.get -> ExChart.Engine.ChartValue?
+ExChart.Engine.DepthRow.Quantity.init -> void
 ExChart.Engine.Distribution
 ExChart.Engine.Distribution.<Clone>$() -> ExChart.Engine.Distribution!
 ExChart.Engine.Distribution.Boxes.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.DistributionBox!>!
@@ -359,6 +370,10 @@ ExChart.Engine.LegendEntry.Paired.get -> bool
 ExChart.Engine.LegendEntry.Paired.init -> void
 ExChart.Engine.LegendEntry.Stacked.get -> bool
 ExChart.Engine.LegendEntry.Stacked.init -> void
+ExChart.Engine.MarketDepth
+ExChart.Engine.MarketDepth.Note.get -> string!
+ExChart.Engine.MarketDepth.ReferenceLines.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ReferenceLine!>!
+ExChart.Engine.MarketDepth.Series.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartSeries!>!
 ExChart.Engine.PanelScene.ChangeKey.get -> ExChart.Engine.EquatableList<ExChart.Engine.ChangeKeyEntry!>!
 ExChart.Engine.PanelScene.ChangeKey.init -> void
 ExChart.Engine.PanelScene.EventFrames.get -> ExChart.Engine.EquatableList<ExChart.Engine.EventFrame!>!
@@ -713,6 +728,7 @@ override ExChart.Engine.ChartSpan.ToString() -> string!
 override ExChart.Engine.ChartUpdate.Equals(object? obj) -> bool
 override ExChart.Engine.ChartUpdate.GetHashCode() -> int
 override ExChart.Engine.ChartUpdate.ToString() -> string!
+override ExChart.Engine.DepthRow.GetHashCode() -> int
 override ExChart.Engine.Distribution.Equals(object? obj) -> bool
 override ExChart.Engine.Distribution.GetHashCode() -> int
 override ExChart.Engine.Distribution.ToString() -> string!
@@ -818,6 +834,8 @@ static ExChart.Engine.ChartUpdate.Of(string! seriesId, params System.Collections
 static ExChart.Engine.ChartUpdate.operator !=(ExChart.Engine.ChartUpdate? left, ExChart.Engine.ChartUpdate? right) -> bool
 static ExChart.Engine.ChartUpdate.operator ==(ExChart.Engine.ChartUpdate? left, ExChart.Engine.ChartUpdate? right) -> bool
 static ExChart.Engine.Cumulative.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPoint>! points) -> ExChart.Engine.Cumulative!
+static ExChart.Engine.DepthRow.operator !=(ExChart.Engine.DepthRow left, ExChart.Engine.DepthRow right) -> bool
+static ExChart.Engine.DepthRow.operator ==(ExChart.Engine.DepthRow left, ExChart.Engine.DepthRow right) -> bool
 static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, ExChart.Engine.WhiskerRule whiskers = ExChart.Engine.WhiskerRule.Fences) -> ExChart.Engine.Distribution!
 static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, double lowerPercentile, double upperPercentile) -> ExChart.Engine.Distribution!
 static ExChart.Engine.Distribution.operator !=(ExChart.Engine.Distribution? left, ExChart.Engine.Distribution? right) -> bool
@@ -858,6 +876,7 @@ static ExChart.Engine.Indicator.Stochastic(ExChart.Engine.ChartSeries! of, int p
 static ExChart.Engine.Indicator.TriangularAverage(ExChart.Engine.ChartSeries! of, int periods) -> ExChart.Engine.Indicator!
 static ExChart.Engine.Indicator.VolumeWeightedPrice(ExChart.Engine.ChartSeries! of, bool neverRestarts = false) -> ExChart.Engine.Indicator!
 static ExChart.Engine.Indicator.WeightedAverage(ExChart.Engine.ChartSeries! of, int periods) -> ExChart.Engine.Indicator!
+static ExChart.Engine.MarketDepth.Of(string! id, string! name, System.Collections.Generic.IReadOnlyList<ExChart.Engine.DepthRow>! bids, System.Collections.Generic.IReadOnlyList<ExChart.Engine.DepthRow>! asks, double? within = null, string? formatCode = null) -> ExChart.Engine.MarketDepth!
 static ExChart.Engine.PlacedArea.operator !=(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
 static ExChart.Engine.PlacedArea.operator ==(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
 static ExChart.Engine.PlacedBar.operator !=(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
@@ -898,6 +917,8 @@ static ExChart.Engine.SpanEnds.operator !=(ExChart.Engine.SpanEnds? left, ExChar
 static ExChart.Engine.SpanEnds.operator ==(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
 static ExChart.Engine.TargetValue.operator !=(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
+~override ExChart.Engine.DepthRow.Equals(object obj) -> bool
+~override ExChart.Engine.DepthRow.ToString() -> string
 ~override ExChart.Engine.DrawnBar.Equals(object obj) -> bool
 ~override ExChart.Engine.DrawnBar.ToString() -> string
 ~override ExChart.Engine.HeatCell.Equals(object obj) -> bool

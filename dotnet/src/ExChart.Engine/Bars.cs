@@ -43,6 +43,12 @@ internal sealed record Stack(string Name, IReadOnlyList<ChartSeries> Members)
 
     /// <summary>What its shares are of, where it is drawn in them (ADR-0901); null where it is drawn in its values.</summary>
     public Shares? Shares { get; init; }
+
+    /// <summary>Whether its Levels hold their values between their points, which all of them do or none (ADR-0944).</summary>
+    public bool Holds => Members.Any(s => s.Held is not null);
+
+    /// <summary>Every position any of its series has a point at, in order.</summary>
+    public double[] Positions => [.. Members.SelectMany(s => s.Points.Select(p => p.X)).Distinct().Order()];
 }
 
 /// <summary>
@@ -157,18 +163,16 @@ internal static class Bars
     {
         var held = new Dictionary<string, ChartValue>(StringComparer.Ordinal);
         foreach (var s in stack.Members)
-            foreach (var p in s.Points)
-                if (p.X == x)
-                {
-                    if (p.Y is { } y) held[s.Id] = y;
-                    break;
-                }
+            if (Held.ValueAt(s, x) is { } y)
+                held[s.Id] = y;
         return held.Count == 0 ? null : Holding(stack, x, held);
     }
 
     /// <summary>What <paramref name="stack"/> holds at each position where any of its series has a value, left to right.</summary>
     public static List<StackAt> Along(Stack stack)
     {
+        if (stack.Holds)
+            return stack.Positions.Select(x => At(stack, x)).OfType<StackAt>().ToList();
         var at = new SortedDictionary<double, Dictionary<string, ChartValue>>();
         foreach (var s in stack.Members)
             foreach (var p in s.Points)
@@ -257,6 +261,11 @@ internal static class Bars
                     {
                         var (share, value) = s.Share ? (s, first) : (first, s);
                         throw new ChartRefusedException($"The stack '{stack.Name}' draws '{share.Name}' as a share and '{value.Name}' as its value: one stack is read in one of the two.");
+                    }
+                    if (s.Held != first.Held)
+                    {
+                        var (held, other) = s.Held is null ? (first, s) : (s, first);
+                        throw new ChartRefusedException($"The stack '{stack.Name}' has '{held.Name}', which holds its value {(held.Held == StepSide.Following ? "until its next point" : "since the point before")}, and '{other.Name}', which {(other.Held is null ? "does not" : "holds it the other way")}: between two points they do not add up.");
                     }
                     if (s.FormatCode != first.FormatCode)
                         throw new ChartRefusedException($"The stack '{stack.Name}' writes '{first.Name}' with {CodeName(first)} and '{s.Name}' with {CodeName(s)}: series in different units do not add up.");

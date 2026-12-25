@@ -5,7 +5,7 @@ import { appearanceOf } from './appearance';
 import { groupsOf, levelsOf, placeDays, placeGroups, shareRoom, type PlacedGroup } from './axis-groups';
 import { momentText } from './day-numbers';
 import { edgesOf } from './bin-edges';
-import { barsOf, isBars, narrowestGap, placesOf, stackedAt, standsBeside, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
+import { barsOf, isBars, isHeld, narrowestGap, placesOf, stackAt, stackedAt, standsBeside, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions, volumePanelOf } from './definition';
 import { boxesIn, placesTaken, Slots } from './price-boxes';
@@ -38,6 +38,7 @@ import { placeCircles, slicesAt, type AskedCircle, type PlacedCircle } from './r
 import { withoutShares, type Shares } from './shares';
 import { drawSeries, marker, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
 import { heldEnds, reachOfSpan, spanNotes, spansOf, type DrawnSpan } from './spans';
+import { pointOver, stairs } from './held';
 import { isStackedLevel, standingAt, standingLevels, type StandingLevel, type StandingStack } from './stacked-areas';
 import { alone, thin, thinnedLine, thinnedThrough } from './thinning';
 import { measureShare, targetNotes } from './targets';
@@ -904,7 +905,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         }
         const members = visible.filter(s => s.panel === name);
         const stacks = stacksOf(members, definition.series);
-        const standing = new Map(stacks.filter(stack => stack.kind === 'level').map(stack => [stack.name, standingLevels(stack)] as const));
+        const standing = new Map(stacks.filter(stack => stack.kind === 'level').map(stack => [stack.name, standingLevels(stack, from, to)] as const));
         const standingOf = (s: ChartSeries): StandingLevel | undefined => (isStackedLevel(s) && s.stack !== undefined ? standing.get(s.stack)?.series.get(s.id) : undefined);
         const bars = barsOf(members, stacks);
         const drawings = new Map(members.map(s => [s.id, s.kind === 'priceRange'
@@ -2479,16 +2480,26 @@ function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: Ser
             ...(s.kind === 'level' && forecastAt(s, mk.x) !== undefined ? { filled: false } : {}),
         })),
         extrapolated: s.segments.filter(g => g.extrapolated === true).map(g => Object.freeze([map(Math.max(g.from, from)), map(Math.min(g.to, to))] as const)),
-        thinned: thinnedThrough(s.thinned.filter(t => t.to >= from && t.from <= to), thinned.thinned, inRange.lines.flatMap(l => l.map(p => p.x))),
+        thinned: thinnedThrough(s.thinned.filter(t => t.to >= from && t.from <= to), thinned.thinned, keptIn(s, inRange.lines)),
         whiskers: whiskers.map(wpx),
         bands: bands.map(b => Object.freeze(b.map(wpx))),
         intervalMeaning: s.interval === undefined ? null : s.interval.meaning,
     });
 }
 
+// The positions a series' lines have a point at: of stairs each once, and none where the range cuts them (ADR-0944).
+function keptIn(s: ChartSeries, lines: readonly (readonly DrawnPoint[])[]): readonly number[] {
+    const xs = lines.flatMap(l => l.map(p => p.x));
+    if (s.held === undefined) {
+        return xs;
+    }
+    const own = new Set(s.points.map(p => p.x));
+    return [...new Set(xs)].filter(x => own.has(x));
+}
+
 // A stacked Level as the axes and the labels take it: a line and a marker at what it and the ones before it come to.
 function standingDrawing({ points }: StandingLevel): SeriesDrawing {
-    return seriesDrawing([points.map(p => Object.freeze({ x: p.x, y: p.end }))], points.map(p => marker(p.x, p.end, true, { point: p.point })));
+    return seriesDrawing([points.map(p => Object.freeze({ x: p.x, y: p.end }))], points.filter(p => p.own).map(p => marker(p.x, p.end, true, { point: p.point })));
 }
 
 // Where a Stack's positions are in pixels, each a whole number along it and what is between two a fraction of the way (ADR-0900): straight there is
@@ -2514,7 +2525,7 @@ function areaPiece(s: ChartSeries, look: SeriesLook, isMarked: boolean, stack: S
     const toPixel = (at: number): number => (along(at) - start) * dpr;
     const px = (p: DrawnPoint): DrawnPoint => Object.freeze({ x: along(p.x), y: yOf(axis, p.y, plot) });
     const shown = areas.map(knots => knots.flatMap(k => (k.at >= first && k.at <= last ? [Object.freeze({ x: k.at, y: k.end, base: k.base })] : []))).filter(knots => knots.length > 1);
-    const standing = points.filter(p => p.x >= from && p.x <= to);
+    const standing = points.filter(p => p.own && p.x >= from && p.x <= to);
     const reaches = forecastReaches(s).map(([a, b]) => [lowerBound(stack.positions, a), lowerBound(stack.positions, b)] as const);
     const { drawing } = thin(seriesDrawing(
         shown.flatMap(knots => clipLine(knots, axis.min, axis.max, false)),
@@ -2625,14 +2636,27 @@ function totalLinesOf(stack: Stack, standing: StandingStack, axis: VerticalAxis,
         return [];
     }
     const lines: DrawnPoint[][] = [[]];
-    standing.positions.forEach((x, k) => {
-        const total = at.get(x)?.total;
-        if (total === undefined || total === null) {
-            lines.push([]);
-        } else {
-            elementAt(lines, lines.length - 1).push({ x: k, y: toNumber(total) });
-        }
-    });
+    if (isHeld(stack)) {
+        const { positions } = standing;
+        const totalOf = (x: number): number | undefined => {
+            const total = stackAt(stack, x)?.total;
+            return total === undefined || total === null ? undefined : toNumber(total);
+        };
+        const over = (k: number): number | undefined => {
+            const [a, b] = [elementAt(positions, k), elementAt(positions, k + 1)];
+            return stack.members.some(s => pointOver(s, a, b) === undefined) ? undefined : totalOf(elementAt(stack.members, 0).held === 'preceding' ? b : a);
+        };
+        lines.push(...stairs(positions.length, over, k => totalOf(elementAt(positions, k))).map(run => run.map(({ at: x, held }) => ({ x, y: held }))));
+    } else {
+        standing.positions.forEach((x, k) => {
+            const total = at.get(x)?.total;
+            if (total === undefined || total === null) {
+                lines.push([]);
+            } else {
+                elementAt(lines, lines.length - 1).push({ x: k, y: toNumber(total) });
+            }
+        });
+    }
     const along = alongStack(standing, map);
     return lines.filter(l => l.length > 1).flatMap(l => clipLine(l, axis.min, axis.max, false))
         .map(l => Object.freeze(thinnedLine(l, k => along(k) * dpr).map(p => Object.freeze({ x: along(p.x), y: yOf(axis, p.y, plot) }))));

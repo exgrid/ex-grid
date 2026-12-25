@@ -235,7 +235,7 @@ internal static class PointLabelling
     // A stacked Level's values where its Stack stands from `from` to `to`: each in the middle of its area, the last one at the plot's right where
     // there is room for it (ADR-0900).
     private static IEnumerable<DrawnValue> AreaValues(ChartSeries s, ChartAxis axis, StandingLevel standing, bool endInside, IReadOnlyDictionary<double, double>? wholes, double from, double to) =>
-        standing.Points.Where(p => p.X >= from && p.X <= to).Select(p => p with { Value = ShareOf(wholes, p.Value, p.X) }).Select(p => new DrawnValue((p.Base + p.End) / 2, p.X, p.X, p.Point, p.Value, PointName(s, axis, s.Points[p.Point]), p.Value.ToDouble(),
+        standing.Points.Where(p => p.Own && p.X >= from && p.X <= to).Select(p => p with { Value = ShareOf(wholes, p.Value, p.X) }).Select(p => new DrawnValue((p.Base + p.End) / 2, p.X, p.X, p.Point, p.Value, PointName(s, axis, s.Points[p.Point]), p.Value.ToDouble(),
             at => at == LabelAt.Last && !endInside ? Side.Right : p.End < p.Base ? Side.Below : Side.Above,
             at => at == LabelAt.Last && !endInside ? null : AtBar.Middle));
 

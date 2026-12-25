@@ -83,7 +83,8 @@ Handle, which lives for one conversation. What changed (Q4 of that grilling):
 *(2026-12-25: a series may ask for indicators by name, `"indicators": [{ "kind": "rsi" }]`, which the reader computes and names,
 [ADR-0940](0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md). A period is a rule and no figure of the data.
 In the same way it may ask for its prices as averaged candles, bricks or columns, `"form": { "kind": "renko" }`,
-[ADR-0943](0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md).)*
+[ADR-0943](0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md), and for the orders of a book added up from the best price,
+`"depth": { "of": "bids" }`, [ADR-0944](0944-a-level-may-hold-its-value-between-its-points-and-an-order-books-depth-is-two-that-do.md).)*
 
 ## Consequences
 

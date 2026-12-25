@@ -1,0 +1,19 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<p>
+    @foreach (var within in OrderBook.Distances)
+    {
+        <button type="button" aria-pressed="@(within == _within ? "true" : "false")" style="@(within == _within ? "font-weight: 600" : null)"
+                @onclick="() => Show(within)">@(within is { } share ? $"Within {share:0.0%}" : "The whole book")</button>
+    }
+</p>
+<ExChart Definition="_definition" Title="Coin, market depth" Width="720" Height="340" />
+
+@code {
+    private double? _within = 0.005;
+    private ChartDefinition _definition = OrderBook.Chart(0.005);
+
+    private void Show(double? within) => (_within, _definition) = (within, OrderBook.Chart(within));
+}

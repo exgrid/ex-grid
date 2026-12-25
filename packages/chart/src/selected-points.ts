@@ -2,6 +2,7 @@
 // read against the data and not against what is drawn, so a line thinned to its pixels loses none of its points. No event is heard here.
 import { stackOf, standsBeside } from './bars';
 import type { ChartDefinition } from './definition';
+import { pointAt } from './held';
 import type { ChartAxis, ChartSeries } from './model';
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
@@ -143,12 +144,16 @@ export function carriedPoints(before: ChartAxis, after: ChartAxis, selected: rea
 const sameNames = (a: ChartAxis, b: ChartAxis): boolean =>
     a.values === b.values && a.labels.length === b.labels.length && a.labels.every((_, i) => labelName(a, i) === labelName(b, i));
 
-/** The point of a series at a position of panel `panel`, or every one that what is drawn there stands for: a bar of several positions, or a thinned pixel. */
+/** The point of a series at a position of panel `panel`, or every one that what is drawn there stands for: a bar of several positions, or a thinned pixel; and
+ * between two points of a held Level, the one whose value holds there (ADR-0944). */
 export function pointsAt(definition: ChartDefinition, scene: ChartScene, panel: number, seriesId: string, position: number): ChosenPoints {
     const piece = elementAt(scene.panels, panel).series.find(p => p.id === seriesId);
     const drawn = piece === undefined ? undefined : [...piece.bars, ...piece.candles, ...piece.volumes, ...piece.thinned].find(b => b.from <= position && position <= b.to);
-    const [from, to] = drawn === undefined ? [position, position] : [drawn.from, drawn.to];
-    return chosen([[seriesId, heldWhere(seriesOf(definition, seriesId), x => x >= from && x <= to)]]);
+    const s = seriesOf(definition, seriesId);
+    const holding = s.held === undefined ? undefined : pointAt(s, position)?.point.x;
+    const at = holding === undefined ? position : holding;
+    const [from, to] = drawn === undefined ? [at, at] : [drawn.from, drawn.to];
+    return chosen([[seriesId, heldWhere(s, x => x >= from && x <= to)]]);
 }
 
 /** The points an Observation's mark stands for: its own, or every one on the device pixel where several were merged (ADR-0290). */
@@ -271,7 +276,7 @@ export function pixelsOf(scene: ChartScene): ReadonlyMap<number, number> {
 export function placer(definition: ChartDefinition, s: ChartSeries, panel: PanelScene, scene: ChartScene, standing?: StandingStack): (index: number) => Place | null {
     const across = pixelsOf(scene);
     const axis = s.axis === 'right' ? panel.right : panel.left;
-    const ends = standing === undefined ? undefined : new Map(defined(standing.series.get(s.id), `'${s.id}' in its stack`).points.map(p => [p.point, p.end]));
+    const ends = standing === undefined ? undefined : new Map(defined(standing.series.get(s.id), `'${s.id}' in its stack`).points.filter(p => p.own).map(p => [p.point, p.end]));
     return index => {
         const point = elementAt(s.points, index);
         const x = across.get(point.x);

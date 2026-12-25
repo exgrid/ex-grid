@@ -1,6 +1,7 @@
 // What a Stack drawn in shares of its whole is read in (ADR-0901): where it has none and why, what a height in its values is on the axis, and how a
 // share is written. The port of the C# engine's `Shares`, held to it by the shared cases under tests/cases/chart/.
-import { stackAt, stackedAt, type Stack, type StackAt } from './bars';
+import { isHeld, positionsOf, stackAt, stackedAt, type Stack, type StackAt } from './bars';
+import { pointAt } from './held';
 import { upToPlaces } from './invariant-text';
 import { defined } from './must';
 import { toNumber } from './values';
@@ -38,12 +39,18 @@ export class Shares {
         if (at === undefined || withoutShares(at) !== undefined) {
             return undefined;
         }
-        const values = this.of.members.map(s => s.points.find(p => p.x === x)?.y);
+        const values = this.of.members.map(s => pointAt(s, x)?.point.y);
         return values.reduce((sum: number, y) => sum + (y === undefined || y === null ? 0 : toNumber(y)), 0);
     }
 
     // Added up in the definition's order, as what is drawn is, so that the last one ends at the whole and not a rounding from it.
     #along(): ReadonlyMap<number, number> {
+        if (isHeld(this.of)) {
+            return new Map(positionsOf(this.of).flatMap(x => {
+                const whole = this.wholeAt(x);
+                return whole === undefined ? [] : [[x, whole] as const];
+            }));
+        }
         const sums = new Map<number, number>();
         for (const { points } of this.of.members) {
             for (const { x, y } of points) {

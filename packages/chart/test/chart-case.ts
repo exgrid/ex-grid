@@ -23,6 +23,7 @@ import {
 import { isPeriod, periodStart } from '../src/periods';
 import { candlePeriods, candlesOf } from '../src/price-ranges';
 import { indicatorOf, indicatorRecipes, type IndicatorRule } from '../src/indicators';
+import { marketDepthOf, type DepthRow } from '../src/market-depth';
 import { priceFormKinds, priceFormOf, type PriceFormKind, type PriceFormRule } from '../src/price-forms';
 import { cumulativeOf, rankingOf } from '../src/ranking';
 import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from '../src/reading';
@@ -66,7 +67,7 @@ export interface ChartFile {
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
     'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
-    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution', 'periodStart', 'indicator', 'priceForm',
+    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution', 'periodStart', 'indicator', 'priceForm', 'marketDepth',
 ] as const;
 
 // What a scene is laid out with, which the tooltip and the summary read their scene by.
@@ -435,6 +436,22 @@ export class ChartCase {
                 const { of, kind, box, ...rule } = allow(args, 'priceForm', ['of', 'kind', 'box', 'reversal', 'read']);
                 return priceFormOf(this.#series(of), priceFormRule(oneOf(kind, priceFormKinds, 'kind'), { ...rule, ...(box === undefined ? {} : { box: number(box) }) }));
             }
+            case 'marketDepth': {
+                const { id, name, bids, asks, within, formatCode } = allow(args, 'marketDepth', ['id', 'name', 'bids', 'asks', 'within', 'formatCode']);
+                const rows = (given: Json | undefined, what: string): DepthRow[] => (given === undefined ? [] : list(given, what).map(r => {
+                    const [at, quantity] = list(r, 'an order');
+                    const price = chartValue(at);
+                    if (price === null) {
+                        throw new Error('An order of a book has a price.');
+                    }
+                    return { price, quantity: chartValue(quantity) };
+                }));
+                return marketDepthOf({
+                    id: string(id, 'id'), name: string(name, 'name'), bids: rows(bids, 'bids'), asks: rows(asks, 'asks'),
+                    ...optionalPart('within', within === undefined ? undefined : number(within)),
+                    ...optionalPart('formatCode', formatCode === undefined ? undefined : string(formatCode, 'formatCode')),
+                });
+            }
             case 'cumulative': {
                 // How much of the whole is reached along a Consumer's points (ADR-0904).
                 const a = allow(args, 'cumulative', ['points']);
@@ -665,7 +682,7 @@ export class ChartCase {
             return fitted(allow(f['curve'], 'a curve', curveKeys(f['curve']))).series(string(f['id'], 'a series\' id'), string(f['name'], 'a series\' name'));
         }
         const e = allow(given, 'a series', [
-            'id', 'name', 'kind', 'step', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
+            'id', 'name', 'kind', 'step', 'held', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
             'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share',
         ]);
         const id = string(e['id'], 'a series\' id');
@@ -676,6 +693,7 @@ export class ChartCase {
             // A series that leaves out its kind declares none, as only an untyped caller can, and the definition refuses it (ADR-0253).
             kind: kind ?? undeclared,
             ...optionalPart('step', optional(e, 'step', v => oneOf(v, ['preceding', 'following'], 'StepSide'))),
+            ...optionalPart('held', optional(e, 'held', v => oneOf(v, ['preceding', 'following'], 'StepSide'))),
             ...optionalPart('axis', optional(e, 'axis', v => oneOf(v, ['left', 'right'], 'AxisSide'))),
             ...optionalPart('panel', optional(e, 'panel', v => string(v, 'panel'))),
             ...optionalPart('stack', optional(e, 'stack', v => string(v, 'stack'))),

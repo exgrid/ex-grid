@@ -144,10 +144,19 @@ public static class Thinning
                 if (line[k].Y > line[hi].Y) hi = k;
             }
             foreach (var k in new SortedSet<int> { i, lo, hi, j }) kept.Add(line[k]);
-            summaries.Add(new PixelSummary(line[i].X, line[j].X, line[lo].Y, line[hi].Y, j - i + 1));
+            summaries.Add(new PixelSummary(line[i].X, line[j].X, line[lo].Y, line[hi].Y, PositionsAmong(line, i, j)));
             i = j + 1;
         }
         return kept;
+    }
+
+    // How many positions the points from `i` to `j` stand at: a riser of stairs has two at one (ADR-0944).
+    private static int PositionsAmong(IReadOnlyList<DrawnPoint> line, int i, int j)
+    {
+        var count = 1;
+        for (var k = i + 1; k <= j; k++)
+            count += line[k].X == line[k - 1].X ? 0 : 1;
+        return count;
     }
 
     // A step thinned by its levels: each pixel column draws its lowest and its highest level across

@@ -24,7 +24,7 @@ class FakeDotNet implements DotNetHandle {
 
 function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
-        id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
+        id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', held: null, axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
         edges: [], bars: null, distribution: null, spans: null, ends: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
@@ -161,6 +161,12 @@ describe('a definition .NET wrote', () => {
         const [read] = readDefinition({ ...wire, axis: { ...wire.axis, values: 'dates', packed: true } }).series;
         expect(read?.inBoxes).toEqual({ size: 0.1, as: 'columns' });
         expect(readDefinition(definition()).series[0]?.inBoxes).toBeUndefined();
+    });
+
+    it('ADR-0944: a Level crosses with until when its values hold, and one known at its points alone with none', () => {
+        const level = { kind: 'level', names: null, rows: null, x: [0, 5, 10], y: [4.5, 4.25, 4] } as const;
+        expect(readDefinition(definition(series({ ...level, held: 'following' }))).series[0]?.held).toBe('following');
+        expect(readDefinition(definition(series(level))).series[0]?.held).toBeUndefined();
     });
 
     it('ADR-0909: what a bar is read against crosses as its name and a value a position, one it has not as none, and any other series with none', () => {

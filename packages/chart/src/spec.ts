@@ -25,6 +25,7 @@ import type {
     SeriesTarget, SpanEnds, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
+import { depthNote, drawnAs, middleOf, sideDepthOf, type DepthRow, type DepthSide, type SideDepth } from './market-depth';
 import { elementAt, itemAt } from './must';
 import { isPeriod, isPeriodChoice, periodIn, periodsAreWritten } from './periods';
 import { candlePeriods } from './price-ranges';
@@ -269,11 +270,12 @@ const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'group
 const binKeys = ['width', 'count'];
 const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
-    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'form', 'noRow', 'whiskers',
+    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'held', 'colour',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'form', 'depth', 'noRow', 'whiskers',
     'from', 'to', 'ends', 'target',
 ];
 const formKeys = ['kind', 'box', 'reversal', 'read'];
+const depthKeys = ['of', 'within', 'where'];
 const indicatorKeys = ['kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts'];
 const targetKeys = ['name', 'column', 'data', 'x', 'values'];
 const targetValueKeys = ['at', 'value'];
@@ -303,6 +305,7 @@ const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'da
 const noRowChoices: ReadonlyMap<string, 'zero'> = new Map([['zero', 'zero']]);
 const indicatorKinds: ReadonlyMap<string, IndicatorKind> = new Map([...indicatorRecipes.keys()].map(k => [k, k] as const));
 const formKinds: ReadonlyMap<string, PriceFormKind> = new Map(priceFormKinds.map(k => [k, k] as const));
+const depthSides: ReadonlyMap<string, DepthSide> = new Map([['bids', 'bids'], ['asks', 'asks']]);
 const figureReadings: ReadonlyMap<string, 'highLow' | 'close'> = new Map([['highLow', 'highLow'], ['close', 'close']]);
 const restartChoices: ReadonlyMap<string, 'daily' | 'never'> = new Map([['daily', 'daily'], ['never', 'never']]);
 const firstChoices: ReadonlyMap<string, 'largest' | 'smallest'> = new Map([['largest', 'largest'], ['smallest', 'smallest']]);
@@ -452,7 +455,7 @@ async function readBetween(root: JsonValue, series: readonly { readonly data: st
 }
 
 // The keys a series read from a Chart Source may carry: its line, read from x and y (ADR-0344), and how it is written.
-const sourcedSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'panel', 'axis', 'fromZero', 'step', 'format', 'line', 'marker', 'colourAs', 'pointLabels'];
+const sourcedSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'panel', 'axis', 'fromZero', 'step', 'held', 'format', 'line', 'marker', 'colourAs', 'pointLabels'];
 // The kinds a thinned line stands for.
 const sourcedKinds = ['level', 'rateOverInterval', 'amountPerPeriod'];
 
@@ -569,6 +572,8 @@ interface SeriesRead {
     readonly indicators: readonly IndicatorAsked[];
     // The form its price is drawn in where it is not its own rows' (ADR-0943).
     readonly form: FormAsked | undefined;
+    // The side of an order book its rows are, which are added up into its points (ADR-0944).
+    readonly depth: DepthRead | undefined;
     // What the series says having no row means (ADR-0905).
     readonly noRow: 'zero' | undefined;
     // What it is read against where that is not in its own rows (ADR-0909): the values of another table or of the spec, by position, found a place once every series' rows are read.
@@ -589,6 +594,19 @@ interface IndicatorAsked {
 interface FormAsked {
     readonly path: string;
     readonly rule: PriceFormRule;
+}
+
+// A side of an order book as a series asks for it, and which rows are of it: every one where `where` is not said.
+interface DepthAsked {
+    readonly path: string;
+    readonly side: DepthSide;
+    readonly within: number | undefined;
+    readonly meant: readonly boolean[];
+}
+
+// The same with its rows, the prices and what is bid or offered at each.
+interface DepthRead extends DepthAsked {
+    readonly rows: readonly DepthRow[];
 }
 
 // The table a series was read from, and the columns that say which of its points a row was read into; `x` is absent where its rows are the slices of one
@@ -722,7 +740,8 @@ class Reader {
         this.#drill = drillOf(root, axisElement, values, seriesArray, this.#opened);
         this.#gather(seriesArray);
         const read = this.#ordered(this.#targeted(this.#filled(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule)))), order);
-        const { bins, placed: counted } = this.#counted(this.#summed(placedSeries(read)), rule);
+        const { placed: deep, lines: middles } = this.#addedUpInDepth(placedSeries(read));
+        const { bins, placed: counted } = this.#counted(this.#summed(deep), rule);
         // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
         const whole = this.#reached(counted, read);
         const { placed, lines, panelHeights } = this.#indicated(this.#kept(whole, order));
@@ -788,7 +807,7 @@ class Reader {
             defined('heatMap', () => new ChartDefinition({ axis, series, heatMap }));
         }
         const linesElement = jsonMember(root, 'referenceLines');
-        const referenceLines = [...lines, ...(linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, whole.map(p => p.series), defined('', () => new ChartDefinition({ axis, series }))))];
+        const referenceLines = [...middles, ...lines, ...(linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, whole.map(p => p.series), defined('', () => new ChartDefinition({ axis, series }))))];
         const eventsElement = jsonMember(root, 'eventMarks');
         const eventMarks = eventsElement === undefined ? [] : this.#eventMarks(eventsElement, values, read, defined('', () => new ChartDefinition({ axis, series })));
         const totalsElement = jsonMember(root, 'stackLabels');
@@ -1539,8 +1558,8 @@ class Reader {
 
     // Where along the axis a row of the series stands, or `undefined` for one none of its points was read from.
     #placeOf({ own, value }: PlacedSeries, row: number, bins: Bins | undefined, values: AxisValues): number | undefined {
-        const { handle, counted, origin: { table, x, split, stack, endOf } } = own;
-        if (endOf !== undefined && elementAt(endOf, row) === null) {
+        const { handle, counted, depth, origin: { table, x, split, stack, endOf } } = own;
+        if ((endOf !== undefined && elementAt(endOf, row) === null) || (depth !== undefined && !elementAt(depth.meant, row))) {
             return undefined;
         }
         if (value !== undefined && split !== undefined && splitText(cell(table, split, row, handle), '', handle, row) !== value) {
@@ -1689,12 +1708,13 @@ class Reader {
                 }
             }
         }
+        const asked = this.#depth(s, path, kind, kindText, values, handle, table);
         const twoEnds = kind === 'span' ? this.#ends(s, path, name, handle, table) : undefined;
         const endOf = twoEnds?.endOf;
         const placed = counted === undefined ? rows : 0;
         for (let r = 0; r < placed; r++) {
-            // A row that is neither end of a span is none of the series', and makes no place on the axis.
-            if (endOf !== undefined && elementAt(endOf, r) === null) {
+            // A row that is neither end of a span is none of the series', and makes no place on the axis; nor does one of the other side of an order book.
+            if ((endOf !== undefined && elementAt(endOf, r) === null) || (asked !== undefined && !elementAt(asked.meant, r))) {
                 positions.push(Number.NaN);
                 continue;
             }
@@ -1723,6 +1743,7 @@ class Reader {
         let bars: readonly PriceBar[] | undefined;
         let spread: SeriesRead['spread'];
         let spans: readonly ChartSpan[] | undefined;
+        let depth: DepthRead | undefined;
         if (twoEnds !== undefined) {
             for (const c of priceColumns) {
                 if (jsonMember(s, c) !== undefined) {
@@ -1763,7 +1784,16 @@ class Reader {
             if (kind === 'distribution' && y !== undefined) {
                 spread = { values: columnValues(table, y, `${path}.y`, handle), rule: whiskersOf(s, path) };
             }
-            const read: ChartPoint[] = y === undefined || spread !== undefined ? [] : positions.map((at, r) => {
+            if (asked !== undefined && x !== undefined && y !== undefined) {
+                depth = {
+                    ...asked,
+                    rows: asked.meant.flatMap((meant, r) => {
+                        const price = meant ? valueOf(cell(table, x, r, handle), `${path}.x`, handle, r) : null;
+                        return price === null ? [] : [{ price, quantity: valueOf(cell(table, y, r, handle), `${path}.y`, handle, r) }];
+                    }),
+                };
+            }
+            const read: ChartPoint[] = y === undefined || spread !== undefined || depth !== undefined ? [] : positions.map((at, r) => {
                 const value = valueOf(cell(table, y, r, handle), `${path}.y`, handle, r);
                 return {
                     x: at, y: value,
@@ -1861,6 +1891,16 @@ class Reader {
         const axis = jsonMember(s, 'axis') === undefined ? 'left' : choice(s, 'axis', path, sideChoices, 'the vertical axis it reads on');
         const fromZero = optionalBool(s, 'fromZero', path);
         const formatCode = optionalString(s, 'format', path);
+        const heldTo = jsonMember(s, 'held') === undefined ? undefined : choice(s, 'held', path, stepChoices, 'until or since when each value holds');
+        if (heldTo !== undefined) {
+            if (kind !== 'level') {
+                throw refuse(`${path}.held`, `${path}.held is a level's, which keeps its value until the next one; a series of kind "${kindText}" does not${
+                    kind === 'rateOverInterval' || kind === 'amountPerPeriod' ? ', and says which interval its value is of in step' : ''}.`);
+            }
+            if (values === 'labels') {
+                throw refuse(`${path}.held`, `${path}.held is over what lies between two positions, and axis.values "labels" has nothing between two names.`);
+            }
+        }
         const step = jsonMember(s, 'step') === undefined ? 'preceding' : choice(s, 'step', path, stepChoices, 'which interval a step\'s point stands for');
         const mergeTo = jsonMember(s, 'mergeTo') === undefined ? undefined : choice(s, 'mergeTo', path, periodChoices, 'the period its candles stand for');
         if (mergeTo !== undefined && kind !== 'priceRange') {
@@ -1905,7 +1945,7 @@ class Reader {
             spans = paired.spans;
             split = paired.split;
             positions.splice(0, positions.length, ...paired.spans.map(b => b.x));
-        } else if (kind !== 'observation' && counted === undefined && spread === undefined) {
+        } else if (kind !== 'observation' && counted === undefined && spread === undefined && depth === undefined) {
             this.#onePosition(positions, split, splitColumn, values, kindText, path, handle, answer === undefined, x !== undefined);
         }
         const series: ChartSeriesOptions = {
@@ -1927,14 +1967,96 @@ class Reader {
             axis,
             ...(fromZero === undefined ? {} : { fromZero }),
             step,
+            ...(heldTo === undefined ? {} : { held: heldTo }),
             ...(mergeTo === undefined ? {} : { mergeTo }),
             ...(formatCode === undefined ? {} : { formatCode }),
             ...(answer === undefined ? {} : { thinned: answer.thinned }),
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, indicators, form, noRow, against: targeted?.against, handle,
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, indicators, form, depth, noRow, against: targeted?.against, handle,
             origin: { table, x, split: splitColumn, key, stack, endOf, summed: drilled?.summed } };
+    }
+
+    // The side of an order book a series asks its rows to be added up as (ADR-0944), and which of them are of it.
+    #depth(s: JsonObject, path: string, kind: SeriesKind, kindText: string, values: AxisValues, handle: string, table: ChartData): DepthAsked | undefined {
+        const e = jsonMember(s, 'depth');
+        if (e === undefined) {
+            return undefined;
+        }
+        const at = `${path}.depth`;
+        if (!isJsonObject(e)) {
+            throw refuse(at, `${at} is a JSON object: the side of the order book its rows are, such as {"of": "bids"}.`);
+        }
+        known(e, at, depthKeys);
+        const side = choice(e, 'of', at, depthSides, 'the side of the order book its rows are');
+        if (kind !== 'level') {
+            throw refuse(at, `${at} is what is bid or offered up to a price, which is a level, and kind "${kindText}" is another number.`);
+        }
+        if (values !== 'numbers') {
+            throw refuse(at, `${at} stands at prices, and axis.values is "${values}": it is read along numbers.`);
+        }
+        for (const [other, why] of depthRefuses) {
+            if (jsonMember(s, other) !== undefined) {
+                throw refuse(`${path}.${other}`, `${path}.${other} ${why}.`);
+            }
+        }
+        const share = jsonMember(e, 'within');
+        const within = share instanceof JsonNumber ? share.double : undefined;
+        if (share !== undefined && (within === undefined || !(within > 0 && within < 1))) {
+            throw refuse(`${at}.within`, `${at}.within is a share of the best price between 0 and 1, such as 0.02 for the prices within two percent of it.`);
+        }
+        const where = whereOf(e, at, handle, table);
+        const rows = Array.from({ length: table.rowCount }, (_, r) => r);
+        if (where === undefined) {
+            return { path: at, side, within, meant: rows.map(() => true) };
+        }
+        const texts = rows.map(r => whereText(cell(table, where.column, r, handle)));
+        this.#remarkUnheld(where.column, [where.equals], new Set(texts));
+        return { path: at, side, within, meant: texts.map(t => t === where.equals) };
+    }
+
+    // Every series, the sides of an order book among them added up from their best prices (ADR-0944), and the line in the middle of two that face each other in
+    // one panel. What the heights are is said once for both.
+    #addedUpInDepth(placed: readonly PlacedSeries[]): { readonly placed: readonly PlacedSeries[]; readonly lines: readonly ReferenceLine[] } {
+        const made = placed.map(of => {
+            const { series, own: { depth } } = of;
+            if (depth === undefined) {
+                return { of, depth, sides: [] };
+            }
+            const side = sideDepthOf(depth.side, depth.rows, depth.within);
+            if (typeof side === 'string') {
+                throw refuse(depth.path, `${depth.path}: "${series.name}" ${side}`);
+            }
+            return { of: { ...of, series: { ...series, ...(side === undefined ? {} : { points: side.points }), ...drawnAs(series.id, depth.side) } }, depth, sides: side === undefined ? [] : [side] };
+        });
+        const lines: ReferenceLine[] = [];
+        const panels = new Set(made.flatMap(({ of, depth }) => (depth === undefined ? [] : [of.series.panel])));
+        for (const panel of panels) {
+            const inPanel = made.filter(({ of, depth }) => depth !== undefined && of.series.panel === panel);
+            const [bids, asks] = (['bids', 'asks'] as const).map(side => inPanel.filter(({ depth }) => depth?.side === side));
+            const [bid, ask] = [bids?.[0], asks?.[0]];
+            // Of several books in one panel nothing says which sides face each other, so each is said alone.
+            if (bid?.depth === undefined || ask?.depth === undefined || inPanel.length > 2) {
+                for (const { of, depth, sides } of inPanel) {
+                    this.#noteDepth(of.series.name, sides, depth?.within);
+                }
+                continue;
+            }
+            if (bid.depth.within !== ask.depth.within) {
+                throw refuse(`${ask.depth.path}.within`, `${ask.depth.path}.within is not what ${bid.depth.path}.within is: both sides of a book are drawn to one distance from the best price, or one looks thinner than it is.`);
+            }
+            const sides = [...bid.sides, ...ask.sides];
+            this.#noteDepth(`${bid.of.series.name} and ${ask.of.series.name}`, sides, bid.depth.within);
+            lines.push(...middleOf(sides).map(line => ({ ...line, ...(panel === undefined ? {} : { panel }) })));
+        }
+        return { placed: made.map(({ of }) => of), lines };
+    }
+
+    #noteDepth(name: string, sides: readonly SideDepth[], within: number | undefined): void {
+        if (sides.length > 0) {
+            this.#remarks.add(depthNote(name, sides, within));
+        }
     }
 
     // What each bar is read against (ADR-0909): a column of the series' own rows, one a row; or another table's or the spec's values, whose places are found later.
@@ -2191,6 +2313,24 @@ const countRefuses: readonly (readonly [key: string, why: string])[] = [
     ['noRow', 'is left out where axis.bins divides x: a bin that holds no row is 0 as it is'],
     ['target', 'is one value a position, and a bar over a bin is how many rows it holds'],
     ['forecast', 'marks single rows, and a bar over a bin stands for every row in it: name the column in split, and each of its values is counted apart'],
+];
+
+// What a side of an order book does not say beside its price and its quantity (ADR-0944).
+const depthRefuses: readonly (readonly [key: string, why: string])[] = [
+    ['stack', 'is left out beside depth: each side is an area of its own, added up from its best price'],
+    ['share', 'is left out beside depth: each side is an area of its own, added up from its best price'],
+    ['split', 'is left out beside depth: write a series for each side, and name its rows in depth.where'],
+    ['held', 'is left out beside depth, which says it: what is bid or offered up to a price holds until the next one'],
+    ['label', 'names one row, and a point of the depth stands for every row at its price or a better one'],
+    ['key', 'names one row, and a point of the depth stands for every row at its price or a better one'],
+    ['colour', 'is read a row at a time, and a point of the depth stands for every row at its price or a better one'],
+    ['size', 'is read a row at a time, and a point of the depth stands for every row at its price or a better one'],
+    ['tooltip', 'is read a row at a time, and a point of the depth stands for every row at its price or a better one'],
+    ['interval', 'is read a row at a time, and a point of the depth stands for every row at its price or a better one'],
+    ['forecast', 'marks single rows, and a point of the depth stands for every row at its price or a better one'],
+    ['indicators', 'are computed along a price over time, and the depth is of one moment'],
+    ['form', 'is of a price over time, and the depth is of one moment'],
+    ['noRow', 'is left out beside depth: a price with no row has nothing bid or offered at it'],
 ];
 
 // What a series whose rows are the values of its boxes does not say beside its x and y (ADR-0907).
@@ -2610,6 +2750,8 @@ const heatRefuses: readonly (readonly [key: string, why: string])[] = [
     ['cumulative', 'its line would need a height'],
     ['indicators', 'their lines would need a height'],
     ['form', 'a cell draws no candle and no brick'],
+    ['held', 'a cell is of one position and holds nothing beyond it'],
+    ['depth', 'a cell is of one position and holds nothing beyond it'],
     ['interval', 'a colour shows one value and no bounds around it'],
     ['target', 'a colour has no height to read one against'],
     ['forecast', 'a colour does not tell an expected value from an actual one'],

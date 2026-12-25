@@ -47,6 +47,7 @@ public static class LatticeTables
         "desk-limits" => DeskTargets.Limits,
         "regional-pnl" => RegionalPnl.Table,
         "index" => Prices,
+        "orders" => OrderBook.Table,
         _ => null,
     };
 
@@ -517,6 +518,21 @@ public static class LatticeTables
             { "id": "index", "name": "Index", "kind": "priceRange", "data": "index", "x": "date",
               "open": "open", "high": "high", "low": "low", "close": "close", "format": "#,##0",
               "form": { "kind": "renko", "box": 500 } }
+          ]
+        }
+        """;
+
+    /// <summary>An order book as the exchange sends it: the spec names the two sides, and the reader adds each up from its best price.</summary>
+    public const string DepthSpec = """
+        {
+          "version": 1,
+          "title": "Coin, market depth",
+          "axis": { "values": "numbers", "format": "#,##0" },
+          "series": [
+            { "id": "bids", "name": "Bids", "kind": "level", "data": "orders", "x": "price", "y": "quantity", "format": "#,##0.0##",
+              "depth": { "of": "bids", "within": 0.01, "where": { "column": "side", "equals": "buy" } } },
+            { "id": "asks", "name": "Asks", "kind": "level", "data": "orders", "x": "price", "y": "quantity", "format": "#,##0.0##",
+              "depth": { "of": "asks", "within": 0.01, "where": { "column": "side", "equals": "sell" } } }
           ]
         }
         """;

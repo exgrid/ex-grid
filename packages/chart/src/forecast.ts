@@ -116,7 +116,8 @@ export function forecastReaches(s: ChartSeries): readonly Reach[] {
         const before = elementAt(xs, Math.max(first - 1, 0));
         const after = elementAt(xs, Math.min(last + 1, xs.length - 1));
         const [from, to] = [elementAt(xs, first), elementAt(xs, last)];
-        return [s.kind === 'level' ? [before, after] : s.step === 'preceding' ? [before, to] : [from, after]];
+        const side = s.kind === 'level' ? s.held : s.step;
+        return [side === undefined ? [before, after] : side === 'preceding' ? [before, to] : [from, after]];
     });
 }
 

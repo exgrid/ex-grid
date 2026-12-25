@@ -656,6 +656,22 @@
                   "read": { "enum": ["highLow", "close"], "description": "What a pointAndFigure reads; a priceRange's highs and lows where left out." }
                 }
               },
+              "depth": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["of"],
+                "description": "On a level, the side of an order book its rows are, for a chart of market depth: x is the column of prices, on an axis of numbers, and y of the quantities, in any order, several at one price or none. The chart adds them up from the best price outwards, writes the best prices and the spread in its notes and draws the middle. Give one series for the bids and one for the asks.",
+                "properties": {
+                  "of": { "enum": ["bids", "asks"] },
+                  "within": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "exclusiveMaximum": 1,
+                    "description": "How far from the best price a price may lie and be drawn, as a share of it: 0.02 for two percent, the same on both sides. The answer counts the prices left out."
+                  },
+                  "where": { "$ref": "#/$defs/where", "description": "The rows of this side, where one table holds both." }
+                }
+              },
               "noRow": {
                 "enum": ["zero"],
                 "description": "\"zero\" where a part of a stack or of a split that has no row at a position had nothing there, as trades or positions held do: otherwise it is missing, and its stack has no total. Never where a value may be unknown."
@@ -722,6 +738,10 @@
               "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
               "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
               "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },
+              "held": {
+                "enum": ["following", "preceding"],
+                "description": "On a level that changes at once and stays as it is in between, such as a policy rate, a limit or an inventory: following where each row's value holds until the next, preceding where it holds since the one before. It is drawn as stairs. Leave it out for one that was only looked at now and then, such as a price."
+              },
               "colour": { "$ref": "#/$defs/colour" },
               "size": { "$ref": "#/$defs/size" },
               "key": { "type": "string", "description": "An observation's column of node keys, which its edges name." },

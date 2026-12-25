@@ -195,9 +195,10 @@ public static class ChartSpec
     internal static readonly string[] BinKeys = ["width", "count"];
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
-        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "noRow", "whiskers", "from", "to", "ends", "target"];
+        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "held", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "from", "to", "ends", "target"];
     internal static readonly string[] FormKeys = ["kind", "box", "reversal", "read"];
+    internal static readonly string[] DepthKeys = ["of", "within", "where"];
     internal static readonly string[] IndicatorKeys = ["kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts"];
     internal static readonly string[] TargetKeys = ["name", "column", "data", "x", "values"];
     internal static readonly string[] TargetValueKeys = ["at", "value"];
@@ -573,6 +574,17 @@ public static class ChartSpec
                     "read": { "enum": ["highLow", "close"], "description": "What a pointAndFigure reads; a priceRange's highs and lows where left out." }
                   }
                 },
+                "depth": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["of"],
+                  "description": "On a level, the side of an order book its rows are, for a chart of market depth: x is the column of prices, on an axis of numbers, and y of the quantities, in any order, several at one price or none. The chart adds them up from the best price outwards, writes the best prices and the spread in its notes and draws the middle. Give one series for the bids and one for the asks.",
+                  "properties": {
+                    "of": { "enum": ["bids", "asks"] },
+                    "within": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1, "description": "How far from the best price a price may lie and be drawn, as a share of it: 0.02 for two percent, the same on both sides. The answer counts the prices left out." },
+                    "where": { "$ref": "#/$defs/where", "description": "The rows of this side, where one table holds both." }
+                  }
+                },
                 "noRow": { "enum": ["zero"], "description": "\"zero\" where a part of a stack or of a split that has no row at a position had nothing there, as trades or positions held do: otherwise it is missing, and its stack has no total. Never where a value may be unknown." },
                 "whiskers": {
                   "anyOf": [{ "enum": ["extremes"] }, { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }],
@@ -607,6 +619,7 @@ public static class ChartSpec
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
                 "fromZero": { "type": "boolean", "description": "Whether its axis reaches zero; false for a rate or a volatility." },
                 "step": { "enum": ["preceding", "following"], "description": "Which interval a step's point stands for." },
+                "held": { "enum": ["following", "preceding"], "description": "On a level that changes at once and stays as it is in between, such as a policy rate, a limit or an inventory: following where each row's value holds until the next, preceding where it holds since the one before. It is drawn as stairs. Leave it out for one that was only looked at now and then, such as a price." },
                 "colour": { "$ref": "#/$defs/colour" },
                 "size": { "$ref": "#/$defs/size" },
                 "key": { "type": "string", "description": "An observation's column of node keys, which its edges name." },
@@ -825,7 +838,15 @@ public static class ChartSpec
 
         // The form its price is drawn in where it is not its own rows' (ADR-0943).
         public FormAsked? Form { get; init; }
+
+        // The side of an order book its rows are, which are added up into its points, and those rows (ADR-0944).
+        public DepthAsked? Depth { get; init; }
+
+        public IReadOnlyList<DepthRow> Orders { get; init; } = [];
     }
+
+    // A side of an order book as a series asks for it, and which rows are of it: every one where `where` is not said.
+    private sealed record DepthAsked(string Path, bool IsBid, double? Within, bool[] Meant);
 
     // Another form a series asks for of its price, and where the spec does.
     private sealed record FormAsked(string Path, PriceForm.Rule Rule);
@@ -944,7 +965,8 @@ public static class ChartSpec
             foreach (var s in seriesArray.EnumerateArray())
                 read.Add(Series(s, $"series[{read.Count}]", values, round is not null, rule is not null));
             read = Ordered(Targeted(Filled(read)), order);
-            var (bins, counted) = Counted(Summed(Placed(read)), rule);
+            var (deep, middles) = AddedUpInDepth(Placed(read));
+            var (bins, counted) = Counted(Summed(deep), rule);
             // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
             var whole = WithReached(counted, read);
             var (placed, ownLines, panelHeights) = Indicated(Kept(whole, order));
@@ -998,7 +1020,7 @@ public static class ChartSpec
             if (heatMap is not null)
                 Defined("heatMap", () => new ChartDefinition(axis, series) { HeatMap = heatMap });
             IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement)
-                ? [.. ownLines, .. ReferenceLinesOf(linesElement, values, read, series, whole.ConvertAll(p => p.Series))] : ownLines;
+                ? [.. middles, .. ownLines, .. ReferenceLinesOf(linesElement, values, read, series, whole.ConvertAll(p => p.Series))] : [.. middles, .. ownLines];
             IReadOnlyList<EventMark> events = root.TryGetProperty("eventMarks", out var eventsElement) ? EventMarksOf(eventsElement, values, read, axis, series) : [];
             notes.AddRange(_remarks);
             var totals = root.TryGetProperty("stackLabels", out var totalsElement) ? Labels(totalsElement, "stackLabels", SeriesKind.Amount, "the total of a stack") : null;
@@ -1055,7 +1077,7 @@ public static class ChartSpec
         private double? PlaceOf(PlacedSeries of, int row, Bins? bins, AxisValues values)
         {
             var (handle, counted, (table, x, split, _, stack, ends, _)) = (of.Own.Handle, of.Own.Counted, of.Own.Origin);
-            if (ends is not null && ends[row] is null) return null;
+            if ((ends is not null && ends[row] is null) || of.Own.Depth is { } depth && !depth.Meant[row]) return null;
             if (of.Value is { } value && split is not null && SplitText(table.Value(split, row), "", handle, row) != value) return null;
             if (x is null) return stack is null ? null : _labels.Find([stack]);
             if (counted is not null) return bins?.MiddleOf(counted[row]);
@@ -1150,6 +1172,8 @@ public static class ChartSpec
             ("cumulative", "its line would need a height"),
             ("indicators", "their lines would need a height"),
             ("form", "a cell draws no candle and no brick"),
+            ("held", "a cell is of one position and holds nothing beyond it"),
+            ("depth", "a cell is of one position and holds nothing beyond it"),
             ("interval", "a colour shows one value and no bounds around it"),
             ("target", "a colour has no height to read one against"),
             ("forecast", "a colour does not tell an expected value from an actual one"),
@@ -2588,9 +2612,10 @@ public static class ChartSpec
                 foreach (var end in new[] { "from", "to", "ends" })
                     if (s.TryGetProperty(end, out _))
                         throw Refuse($"{path}.{end}", $"{path}.{end} belongs to a span, which lies between two values; a series of kind \"{kindText}\" does not.");
+            var depth = DepthOf(s, path, kind, kindText, values, handle, table);
             var twoEnds = kind == SeriesKind.Span ? EndsOf(s, path, name, handle, table) : null;
-            // A row that is neither end of a span is none of the series', and makes no place on the axis.
-            bool Meant(int r) => twoEnds?.OfRows is not { } of || of[r] is not null;
+            // A row that is neither end of a span is none of the series', and makes no place on the axis; nor does one of the other side of an order book.
+            bool Meant(int r) => (twoEnds?.OfRows is not { } of || of[r] is not null) && depth?.Meant[r] != false;
             var positions = new double[counted is null ? rows : 0];
             for (var r = 0; r < positions.Length; r++)
                 positions[r] = !Meant(r) ? double.NaN : x is null ? _labels.At([String(s, "stack", path) ?? throw Missing(path, "stack", "the whole its shares are of")])
@@ -2608,6 +2633,7 @@ public static class ChartSpec
             var result = new ChartSeries { Id = id, Name = name, Kind = kind };
             string? sum = null;
             Spread? spread = null;
+            var orders = new List<DepthRow>();
             if (kind == SeriesKind.PriceRange)
             {
                 if (s.TryGetProperty("y", out _))
@@ -2638,7 +2664,10 @@ public static class ChartSpec
                 (var total, sum) = WalkOf(s, path, kindText, values, handle, table);
                 if (kind == SeriesKind.Distribution)
                     spread = new Spread(Values(table, y, $"{path}.y", handle), WhiskersOf(s, path));
-                var points = new ChartPoint[spread is null ? positions.Length : 0];
+                for (var r = 0; depth is not null && r < rows; r++)
+                    if (Meant(r) && ValueOf(table.Value(x!, r), $"{path}.x", handle, r) is { } price)
+                        orders.Add(new DepthRow(price, ValueOf(table.Value(y, r), $"{path}.y", handle, r)));
+                var points = new ChartPoint[spread is null && depth is null ? positions.Length : 0];
                 for (var r = 0; r < points.Length; r++)
                     points[r] = new ChartPoint(positions[r], ValueOf(table.Value(y, r), $"{path}.y", handle, r))
                     {
@@ -2732,6 +2761,7 @@ public static class ChartSpec
                 Step = s.TryGetProperty("step", out _)
                     ? Choice(s, "step", path, new Dictionary<string, StepSide> { ["preceding"] = StepSide.Preceding, ["following"] = StepSide.Following }, "which interval a step's point stands for")
                     : StepSide.Preceding,
+                Held = HeldOf(s, path, kind, kindText, values),
                 Thinned = answer?.Thinned ?? [],
             };
             if (s.TryGetProperty("mergeTo", out _))
@@ -2771,13 +2801,109 @@ public static class ChartSpec
                 result = result with { Spans = paired };
                 positions = paired.Select(b => b.X).ToArray();
             }
-            else if (kind != SeriesKind.Observation && counted is null && spread is null)
+            else if (kind != SeriesKind.Observation && counted is null && spread is null && depth is null)
                 OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null, placed: x is not null);
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
             return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against, handle,
-                new SeriesOrigin(table, x, splitColumn, key, stack, twoEnds?.OfRows, summed)) { Indicators = indicators, Form = form };
+                new SeriesOrigin(table, x, splitColumn, key, stack, twoEnds?.OfRows, summed)) { Indicators = indicators, Form = form, Depth = depth, Orders = orders };
+        }
+
+        // Until when, or since when, a level holds each of its values, where it says it does (ADR-0944).
+        private static StepSide? HeldOf(JsonElement s, string path, SeriesKind kind, string kindText, AxisValues values)
+        {
+            if (!s.TryGetProperty("held", out _)) return null;
+            var held = Choice(s, "held", path, new Dictionary<string, StepSide> { ["preceding"] = StepSide.Preceding, ["following"] = StepSide.Following }, "until or since when each value holds");
+            if (kind != SeriesKind.Level)
+                throw Refuse($"{path}.held", $"{path}.held is a level's, which keeps its value until the next one; a series of kind \"{kindText}\" does not{(kind is SeriesKind.RateOverInterval or SeriesKind.AmountPerPeriod ? ", and says which interval its value is of in step" : "")}.");
+            if (values == AxisValues.Labels)
+                throw Refuse($"{path}.held", $"{path}.held is over what lies between two positions, and axis.values \"labels\" has nothing between two names.");
+            return held;
+        }
+
+        // The side of an order book a series asks its rows to be added up as (ADR-0944), and which of them are of it.
+        private DepthAsked? DepthOf(JsonElement s, string path, SeriesKind kind, string kindText, AxisValues values, string handle, IChartData table)
+        {
+            if (!s.TryGetProperty("depth", out var e)) return null;
+            var at = $"{path}.depth";
+            if (e.ValueKind != JsonValueKind.Object)
+                throw Refuse(at, $"{at} is a JSON object: the side of the order book its rows are, such as {{\"of\": \"bids\"}}.");
+            Known(e, at, DepthKeys);
+            var isBid = Choice(e, "of", at, new Dictionary<string, bool> { ["bids"] = true, ["asks"] = false }, "the side of the order book its rows are");
+            if (kind != SeriesKind.Level)
+                throw Refuse(at, $"{at} is what is bid or offered up to a price, which is a level, and kind \"{kindText}\" is another number.");
+            if (values != AxisValues.Numbers)
+                throw Refuse(at, $"{at} stands at prices, and axis.values is \"{(values == AxisValues.Labels ? "labels" : "dates")}\": it is read along numbers.");
+            foreach (var (other, why) in DepthRefuses)
+                if (s.TryGetProperty(other, out _))
+                    throw Refuse($"{path}.{other}", $"{path}.{other} {why}.");
+            double? within = null;
+            if (e.TryGetProperty("within", out var share))
+                within = share.ValueKind == JsonValueKind.Number && share.TryGetDouble(out var number) && number > 0 && number < 1 ? number
+                    : throw Refuse($"{at}.within", $"{at}.within is a share of the best price between 0 and 1, such as 0.02 for the prices within two percent of it.");
+            var rows = Enumerable.Range(0, table.RowCount);
+            if (Where(e, at, handle, table) is not { } where)
+                return new(at, isBid, within, [.. rows.Select(_ => true)]);
+            var texts = rows.Select(r => WhereText(table.Value(where.Column, r))).ToList();
+            RemarkUnheld(where.Column, [where.Value], texts.Distinct(StringComparer.Ordinal).ToList());
+            return new(at, isBid, within, [.. texts.Select(t => t == where.Value)]);
+        }
+
+        // What a side of an order book does not say beside its price and its quantity (ADR-0944).
+        private static readonly (string Key, string Why)[] DepthRefuses =
+        [
+            ("stack", "is left out beside depth: each side is an area of its own, added up from its best price"),
+            ("share", "is left out beside depth: each side is an area of its own, added up from its best price"),
+            ("split", "is left out beside depth: write a series for each side, and name its rows in depth.where"),
+            ("held", "is left out beside depth, which says it: what is bid or offered up to a price holds until the next one"),
+            ("label", "names one row, and a point of the depth stands for every row at its price or a better one"),
+            ("key", "names one row, and a point of the depth stands for every row at its price or a better one"),
+            ("colour", "is read a row at a time, and a point of the depth stands for every row at its price or a better one"),
+            ("size", "is read a row at a time, and a point of the depth stands for every row at its price or a better one"),
+            ("tooltip", "is read a row at a time, and a point of the depth stands for every row at its price or a better one"),
+            ("interval", "is read a row at a time, and a point of the depth stands for every row at its price or a better one"),
+            ("forecast", "marks single rows, and a point of the depth stands for every row at its price or a better one"),
+            ("indicators", "are computed along a price over time, and the depth is of one moment"),
+            ("form", "is of a price over time, and the depth is of one moment"),
+            ("noRow", "is left out beside depth: a price with no row has nothing bid or offered at it"),
+        ];
+
+        // Every series, the sides of an order book among them added up from their best prices (ADR-0944), and the line in the middle of two that face each other in
+        // one panel. What the heights are is said once for both.
+        private (List<PlacedSeries> Placed, List<ReferenceLine> Lines) AddedUpInDepth(List<PlacedSeries> placed)
+        {
+            var made = placed.ConvertAll(p =>
+            {
+                if (p.Own.Depth is not { } depth) return (Of: p, Sides: (IReadOnlyList<MarketDepth.Side>)[]);
+                var side = MarketDepth.SideOf(depth.IsBid, p.Own.Orders, depth.Within, out var refusal);
+                if (refusal is not null) throw Refuse(depth.Path, $"{depth.Path}: \"{p.Series.Name}\" {refusal}");
+                return (Of: p with { Series = side?.Drawn(p.Series) ?? MarketDepth.AsSide(p.Series, depth.IsBid) }, Sides: side is null ? [] : [side]);
+            });
+            void Note(string name, IReadOnlyList<MarketDepth.Side> sides, double? within)
+            {
+                if (sides.Count > 0) Remark(MarketDepth.NoteOf(name, sides, within));
+            }
+            var lines = new List<ReferenceLine>();
+            foreach (var panel in made.Where(m => m.Of.Own.Depth is not null).GroupBy(m => m.Of.Series.Panel, StringComparer.Ordinal))
+            {
+                var here = panel.ToList();
+                var (bids, asks) = (here.FindAll(m => m.Of.Own.Depth!.IsBid), here.FindAll(m => !m.Of.Own.Depth!.IsBid));
+                // Of several books in one panel nothing says which sides face each other, so each is said alone.
+                if (bids.Count != 1 || asks.Count != 1)
+                {
+                    foreach (var (of, own) in here)
+                        Note(of.Series.Name, own, of.Own.Depth!.Within);
+                    continue;
+                }
+                var (bid, ask) = (bids[0].Of, asks[0].Of);
+                if (bid.Own.Depth!.Within != ask.Own.Depth!.Within)
+                    throw Refuse($"{ask.Own.Depth.Path}.within", $"{ask.Own.Depth.Path}.within is not what {bid.Own.Depth.Path}.within is: both sides of a book are drawn to one distance from the best price, or one looks thinner than it is.");
+                List<MarketDepth.Side> sides = [.. bids[0].Sides, .. asks[0].Sides];
+                Note($"{bid.Series.Name} and {ask.Series.Name}", sides, bid.Own.Depth.Within);
+                lines.AddRange(MarketDepth.MiddleOf(sides).Select(line => line with { Panel = panel.Key }));
+            }
+            return (made.ConvertAll(m => m.Of), lines);
         }
 
         // What each bar is read against (ADR-0909): a column of the series' own rows, one a row; or another table's or the spec's values, whose places are found later.

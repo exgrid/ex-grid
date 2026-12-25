@@ -50,6 +50,26 @@ describe('the points chosen', () => {
         expect(of(chosenIn(definition, [{ seriesId: 'o', position: 4 }]))).toEqual({ o: [0, 1] });
     });
 
+    it('ADR-0944: on a tread of a held Level are the point whose value holds there, and stand where it does in a Stack', () => {
+        const at = (held: 'following' | 'preceding', position: number): Record<string, number[]> => {
+            const definition = numbers({ id: 'r', name: 'Rate', kind: 'level', held, points: [{ x: 0, y: 4 }, { x: 10, y: 3 }, { x: 20, y: 2 }] }, { id: 'y', name: 'Yield', kind: 'level', points: ys([1, 2]) });
+            return of(pointsAt(definition, buildScene(definition, metrics), 0, 'r', position));
+        };
+        expect([at('following', 7), at('preceding', 7), at('following', 10), at('following', 25)]).toEqual([{ r: [0] }, { r: [1] }, { r: [1] }, {}]);
+        // Its height in the Stack is the one at its own position, whatever the others come to further on.
+        const stacked = numbers(
+            { id: 'a', name: 'A', kind: 'level', stack: 'S', held: 'following', points: [{ x: 0, y: 1 }, { x: 4, y: 1 }] },
+            { id: 'b', name: 'B', kind: 'level', stack: 'S', held: 'following', points: [{ x: 0, y: 2 }, { x: 4, y: 2 }] },
+            { id: 'c', name: 'C', kind: 'level', stack: 'S', held: 'following', points: [{ x: 0, y: 1 }, { x: 2, y: 1 }, { x: 4, y: 1 }] },
+        );
+        const scene = buildScene(stacked, metrics);
+        const [plot, height] = [only(scene).plot, heightIn(scene)];
+        const around = (x: number, y: number): PointBox => ({ from: plot.x + plot.width * x / 4 - 1, to: plot.x + plot.width * x / 4 + 1, top: height(y) - 1, foot: height(y) + 1 });
+        expect(of(pointsInBox(stacked, scene, 0, around(0, 3)))).toEqual({ b: [0] });
+        expect(of(pointsInBox(stacked, scene, 0, around(2, 3)))).toEqual({});
+        expect(of(pointsInBox(stacked, scene, 0, around(2, 4)))).toEqual({ c: [1] });
+    });
+
     it('ADR-0935: are added, taken away and compared by what is chosen, not by how it was', () => {
         const held = chosen({ a: [1, 2], b: [0] });
         expect(of(withPoints(held, chosen({ a: [3], c: [4] })))).toEqual({ a: [1, 2, 3], b: [0], c: [4] });

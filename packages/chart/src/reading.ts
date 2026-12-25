@@ -21,6 +21,7 @@ import { segmentAt } from './series-drawing';
 import { withoutShares, writeShare, type Shares } from './shares';
 import { differenceOf, heldEnds, spansOf } from './spans';
 import { againstTarget } from './targets';
+import { pointAt } from './held';
 import { isStackedLevel, standingAt } from './stacked-areas';
 import { writeComputed, writeWithin } from './tick-writing';
 import { invariantText, toNumber, writeObject, writePosition, writeSpan, writeValue, yearsBetween } from './values';
@@ -479,11 +480,16 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
         return held === undefined ? make(null, 'no span here', null) : drawn === undefined ? make(null, 'missing', null) : make(...spanSays(s, held), y(drawn.to === null ? least(heldEnds(drawn)) : drawn.to));
     }
     if (s.kind === 'level') {
-        const point = points.find(q => q.x === x);
+        const point = pointAt(s, x)?.point;
         if (point === undefined) {
             return make(null, 'no point here', null);
         }
-        return point.y === null ? make(null, 'missing', null) : make(writeValue(s, point.y), join(join(join(shareOf(toNumber(point.y)), method(s, x)), forecast(s, x)), bounds(s, x)), stands(toNumber(point.y)));
+        if (point.y === null) {
+            return make(null, 'missing', null);
+        }
+        // Between two of its points a held Level has another position's value, and says which (ADR-0944).
+        const from = point.x === x ? null : `${s.held === 'preceding' ? 'held until' : 'held since'} ${writePosition(axis, point.x)}`;
+        return make(writeValue(s, point.y), join(join(join(join(shareOf(toNumber(point.y)), method(s, x)), from), forecast(s, point.x)), bounds(s, x)), stands(toNumber(point.y)));
     }
 
     // A step names its interval (ADR-0253): the point whose value holds at x, and the interval it holds over.

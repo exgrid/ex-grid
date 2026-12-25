@@ -70,7 +70,7 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
         {
             SeriesKind.Level => series.Sampler is { } f
                 ? Level(Sample(f, series.Segments, from, to, pixels, quotes ?? [], axis.EffectiveScale == AxisScale.Logarithmic), series.Segments, withMarkers: false)
-                : WithInterval(Level(series.Points, series.Segments, withMarkers: true), series),
+                : series.Held is not null ? Held.Drawing(series, from, to) : WithInterval(Level(series.Points, series.Segments, withMarkers: true), series),
             SeriesKind.PriceRange => new SeriesDrawing([], []) { Candles = PriceRanges.Candles(series, from, to, CandlePeriod.Row) },
             SeriesKind.RateOverInterval => Steps(series, axis, perYear: false),
             SeriesKind.AmountPerPeriod => Steps(series, axis, perYear: true),

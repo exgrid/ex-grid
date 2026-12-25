@@ -36,13 +36,15 @@ internal sealed class Shares(Stack of)
             return null;
         var whole = 0d;
         foreach (var s in Of.Members)
-            whole += s.Points.First(p => p.X == x).Y!.Value.ToDouble();
+            whole += Held.ValueAt(s, x)!.Value.ToDouble();
         return whole;
     }
 
     // Added up in the definition's order, as what is drawn is, so that the last one ends at the whole and not a rounding from it.
     private Dictionary<double, double> Along()
     {
+        if (Of.Holds)
+            return Of.Positions.Select(x => (X: x, Whole: WholeAt(x))).Where(at => at.Whole is not null).ToDictionary(at => at.X, at => at.Whole!.Value);
         var sums = new Dictionary<double, double>();
         foreach (var p in Of.Members.SelectMany(s => s.Points))
             sums[p.X] = sums.GetValueOrDefault(p.X) + (p.Y?.ToDouble() ?? 0);

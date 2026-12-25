@@ -127,6 +127,9 @@ function notACell(s: ChartSeries): string | undefined {
     if (s.kind !== 'level' && s.kind !== 'amount') {
         return 'is neither a Level nor an Amount: a cell of a heat map holds one value at one position.';
     }
+    if (s.held !== undefined) {
+        return 'holds its value between its points: a cell of a heat map holds the value at one position.';
+    }
     if (s.stack !== undefined) {
         return `is in the stack '${s.stack}', and colours do not add up: a heat map takes its series without one.`;
     }
