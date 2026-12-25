@@ -55,7 +55,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/25/2026 - 16:02:09 |
+| Generated on: | 12/25/2026 - 16:31:45 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2048 |
@@ -65,8 +65,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | Uncovered lines: | 13336 |
 | Coverable lines: | 130305 |
 | Total lines: | 185299 |
-| **Branch coverage:** | 85.3% (86408 of 101194) |
-| Covered branches: | 86408 |
+| **Branch coverage:** | 85.3% (86407 of 101194) |
+| Covered branches: | 86407 |
 | Total branches: | 101194 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -1973,7 +1973,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.ReferenceNode|100%||
 |ExSheet.Engine.Formulas.ReferenceRewriter|100%|87.5%|
 |ExSheet.Engine.Formulas.ReferenceShift|100%|96.1%|
-|ExSheet.Engine.Formulas.RegularExpression|94.4%|78.5%|
+|ExSheet.Engine.Formulas.RegularExpression|94.4%|78.3%|
 |ExSheet.Engine.Formulas.RegularExpression.AgainNode|100%||
 |ExSheet.Engine.Formulas.RegularExpression.AgainStep|100%||
 |ExSheet.Engine.Formulas.RegularExpression.AnyNode|100%||
@@ -2008,7 +2008,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.StructuredReferenceNode|100%||
 |ExSheet.Engine.Formulas.TextNode|100%||
 |ExSheet.Engine.Formulas.TextOrder|100%|97.5%|
-|ExSheet.Engine.Formulas.TextSearch|95%|83.6%|
+|ExSheet.Engine.Formulas.TextSearch|95%|83.4%|
 |ExSheet.Engine.Formulas.TextSearch.Character|100%||
 |ExSheet.Engine.Formulas.TextSearch.Keys|100%||
 |ExSheet.Engine.Formulas.TextSearch.Piece|100%||
