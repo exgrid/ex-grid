@@ -1,5 +1,6 @@
 // Where the user's Sketches stand on a scene (ADR-0942), and what a place on it is in the data's terms. All of it is worked out along the positions and along the
 // values, and turned onto the screen last, so a chart whose positions run down is drawn on as any other is. No event is heard here.
+import { writtenOn } from './back-to-back';
 import { levelReading, multipleOf, positionReading, roundStep, type AxisReading } from './crosshair';
 import { momentOf } from './day-numbers';
 import type { ChartDefinition } from './definition';
@@ -391,15 +392,16 @@ class Placing {
         const middle = (a.x + b.x) / 2;
         const [start, end] = [{ x: middle, y: a.y }, { x: middle, y: b.y }];
         const apart = this.#apart(from, to);
-        const texts = [...this.#written(), changeText(axis, from.value, to.value), ...(apart === undefined ? [] : [this.#words.over(apart)])];
+        const change = changeText(axis, from.value, to.value);
+        const texts = [...this.#written(), ...(change === undefined ? [] : [change]), ...(apart === undefined ? [] : [this.#words.over(apart)])];
         // Past the end the values go to: over it where they rise.
         const line = this.#line;
         const high = (texts.length + 0.5) * line;
         const [x, y] = [fill.x + fill.width / 2, fill.y + fill.height / 2];
         const rises = to.value >= from.value;
-        const block = this.#down ? this.#block(texts, rises ? fill.x + fill.width + line / 3 : fill.x - line / 3, y, rises ? 'start' : 'end', line / 4)
-            : this.#block(texts, x, rises ? fill.y - high / 2 - line / 4 : fill.y + fill.height + high / 2 + line / 4, 'middle', line / 4);
-        return { ...nothing, fill, lines: this.#stroke(start, end), thin: lines, head: this.#head(start, end), texts: [block] };
+        const block = (): SketchText => (this.#down ? this.#block(texts, rises ? fill.x + fill.width + line / 3 : fill.x - line / 3, y, rises ? 'start' : 'end', line / 4)
+            : this.#block(texts, x, rises ? fill.y - high / 2 - line / 4 : fill.y + fill.height + high / 2 + line / 4, 'middle', line / 4));
+        return { ...nothing, fill, lines: this.#stroke(start, end), thin: lines, head: this.#head(start, end), texts: texts.length === 0 ? [] : [block()] };
     }
 
     // How far apart two ends are: days and time between dates, a number between numbers, and between names nothing.
@@ -540,18 +542,25 @@ function cut({ x1, y1, x2, y2 }: ReferenceStroke, { x, y, width, height }: Box):
 const withoutNoise = (value: number): number => Number(value.toPrecision(12)) + 0;
 
 // A value on its axis: with its own decimals, to a thousandth of the axis' span or two of them, whichever is finer, or up to `most`.
-function writeOn(axis: VerticalAxis, value: number, most = Math.max(2, 3 - powerOf(axis.max - axis.min))): string {
+const writeOn = (axis: VerticalAxis, value: number, most?: number): string => writeAs(axis, writtenOn(axis, value), most);
+
+function writeAs(axis: VerticalAxis, value: number, most = Math.max(2, 3 - powerOf(axis.max - axis.min))): string {
     return axis.formatCode === undefined ? upToPlaces(value, Math.min(20, most))
         : writeTick(value, { places: Math.min(placesOf(value), most), power: powerOf(value) }, axis.formatCode);
 }
 
-// The change between two values, and in percent of the first, where that is above zero and the values are not in percent themselves.
-function changeText(axis: VerticalAxis, from: number, to: number): string {
+// The change between two values, and in percent of the first, where that is above zero and the values are not in percent themselves. Back to back it is one
+// between two lengths, and from one side to the other there is none (ADR-0955).
+function changeText(axis: VerticalAxis, one: number, other: number): string | undefined {
+    if (axis.backToBack && one * other < 0) {
+        return undefined;
+    }
+    const [from, to] = [writtenOn(axis, one), writtenOn(axis, other)];
     const change = withoutNoise(to - from);
     const sign = change > 0 ? '+' : '';
     const share = change / from * 100;
     const inPercent = axis.formatCode?.includes('%') === true;
-    return `${sign}${writeOn(axis, change)}${from > 0 && !inPercent ? ` (${sign}${upToPlaces(share, share === 0 ? 1 : Math.max(1, 1 - powerOf(share)))}%)` : ''}`;
+    return `${sign}${writeAs(axis, change)}${from > 0 && !inPercent ? ` (${sign}${upToPlaces(share, share === 0 ? 1 : Math.max(1, 1 - powerOf(share)))}%)` : ''}`;
 }
 
 function saysOf(space: SketchSpace, vertical: VerticalAxis | null, { kind, from, to }: Sketch, words: SketchWords): string {

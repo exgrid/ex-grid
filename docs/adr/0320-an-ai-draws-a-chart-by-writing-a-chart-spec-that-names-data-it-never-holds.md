@@ -109,3 +109,5 @@ one another.
 *Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* a series of the kind `flow` names the columns it runs `from` and `to` in place of `x`, or in `levels`, two or more, those each row runs through. `"flows": "sankey"` at the top of the spec says the form, which is the only one so far.
 
 *Note of 2026-12-25, [ADR-0952](./0952-a-stage-is-what-got-that-far-a-bar-as-wide-as-its-value-with-its-share-of-the-one-before.md):* a series of the kind `stage` names `x` and `y` as an `amount` does, and its steps run down the page unless the axis says `"down": false`. `"stages": "pyramid"` at the top of the spec puts the first at the foot, where a funnel, the form without it, has it at the top.
+
+*Note of 2026-12-25, [ADR-0955](./0955-bars-may-stand-back-to-back-each-side-read-by-its-length.md):* an `amount` may say `"mirrored": true`, or beside `split` name in a list the values of it whose bars run the other way from zero. The table's values are never turned below zero for it.

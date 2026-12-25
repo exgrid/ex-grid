@@ -47,6 +47,7 @@ public static class LatticeTables
         "holdings" => BookTree.Table,
         "deals" => MoneyFlows.DealTable,
         "quotes" => QuotePipeline.Table,
+        "open-interest" => OpenInterest.Table,
         "desk-risk" => DeskRisk.Table,
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
@@ -491,6 +492,19 @@ public static class LatticeTables
           "series": [
             { "id": "quotes", "name": "Requests", "kind": "stage", "data": "quotes",
               "x": "step", "y": "requests", "split": "segment", "format": "#,##0" }
+          ]
+        }
+        """;
+
+    /// <summary>Options open by strike from one long table, the puts' bars running the other way from zero.</summary>
+    public const string SidesSpec = """
+        {
+          "version": 1,
+          "title": "Options open by strike, in contracts",
+          "axis": { "values": "numbers", "title": "Strike", "down": true },
+          "series": [
+            { "id": "open", "name": "Open interest", "kind": "amount", "data": "open-interest",
+              "x": "strike", "y": "contracts", "split": "side", "mirrored": ["Put"], "format": "#,##0" }
           ]
         }
         """;

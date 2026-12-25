@@ -152,7 +152,7 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
     },
     {
         route: 'chart-lying', title: 'Bars that lie across', group: 'ExChart',
-        description: 'Positions that run down the side, each name whole beside its bar: under a line at their average, stacked, in plots side by side and by strike (ADR-0753).',
+        description: 'Positions that run down the side, each name whole beside its bar: under a line at their average, stacked, in plots side by side, and by strike with the puts and the calls back to back (ADR-0753, ADR-0955).',
     },
     {
         route: 'chart-walk', title: 'Changes that walk between totals', group: 'ExChart',

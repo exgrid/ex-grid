@@ -24,7 +24,7 @@ class FakeDotNet implements DotNetHandle {
 
 function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
-        id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', held: null, axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
+        id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', held: null, axis: 'left', panel: '', stack: null, share: false, mirrored: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
         edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, tree: null, flows: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
@@ -132,6 +132,12 @@ describe('a definition .NET wrote', () => {
         const pnl = series({ kind: 'amount', stack: 'Desks', share: true, names: null, rows: null });
         expect(readDefinition(definition(pnl)).series[0]?.share).toBe(true);
         expect(readDefinition(definition()).series[0]?.share).toBe(false);
+    });
+
+    it('ADR-0955: a mirrored series crosses as one, its values as they are, and any other as one that is not', () => {
+        const puts = readDefinition(definition(series({ kind: 'amount', mirrored: true, names: null, rows: null }))).series[0];
+        expect([puts?.mirrored, puts?.backToBack, puts?.points.map(p => p.y)]).toEqual([true, true, [0, 10, 2]]);
+        expect(readDefinition(definition()).series[0]?.mirrored).toBe(false);
     });
 
     it('ADR-0903: the width of an axis\' bins crosses, and none as none', () => {

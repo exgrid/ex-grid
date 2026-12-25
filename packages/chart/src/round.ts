@@ -74,6 +74,10 @@ export function roundRefusal(shape: RoundShape, axis: ChartAxis, series: readonl
     if (value !== undefined) {
         return `${a} is drawn of shares, and '${value.name}' is none: name the stack it is a part of and draw it as its share.`;
     }
+    const mirrored = series.find(s => s.mirrored);
+    if (mirrored !== undefined) {
+        return `'${mirrored.name}' is mirrored, and ${a.toLowerCase()} has no other side.`;
+    }
     const [first] = series;
     const other = series.find(s => first !== undefined && (s.stack !== first.stack || s.panel !== first.panel));
     if (first !== undefined && other !== undefined) {

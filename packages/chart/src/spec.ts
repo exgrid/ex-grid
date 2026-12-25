@@ -279,7 +279,7 @@ const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'held', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'form', 'depth', 'noRow', 'whiskers', 'outline', 'dots',
-    'from', 'to', 'ends', 'target', 'columns', 'levels',
+    'from', 'to', 'ends', 'target', 'columns', 'levels', 'mirrored',
 ];
 // What is said of a chart of Profiles, of its axis and of its series, which stand on scales of their own and at no positions (ADR-0949).
 const profileRootKeys = ['version', 'title', 'axis', 'series', 'matrix', 'notes'];
@@ -511,7 +511,7 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
         if (!isJsonObject(s)) throw refuse(path, `${path} is not an object: each series names its id, name, kind, data, x and y.`);
         for (const name of jsonMemberNames(s)) {
             // What a distribution's whiskers reach, and what a span lies between, are refused with their kinds, below, or by the reader where they are said of another.
-            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && !['whiskers', 'outline', 'dots', 'from', 'to', 'ends', 'columns', 'levels'].includes(name)) {
+            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && !['whiskers', 'outline', 'dots', 'from', 'to', 'ends', 'columns', 'levels', 'mirrored'].includes(name)) {
                 throw refuse(`${path}.${name}`, name === 'stack'
                     ? `${path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.`
                     : name === 'noRow' ? `${path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are.`
@@ -606,6 +606,8 @@ interface SeriesRead {
     readonly depth: DepthRead | undefined;
     // What the series says having no row means (ADR-0905).
     readonly noRow: 'zero' | undefined;
+    // The values of its split whose bars run the other way from zero (ADR-0955).
+    readonly mirrored?: readonly string[];
     // What it is read against where that is not in its own rows (ADR-0909): the values of another table or of the spec, by position, found a place once every series' rows are read.
     readonly against: TargetElsewhere | undefined;
     // The Data Handle its rows are of.
@@ -2371,6 +2373,7 @@ class Reader {
         if (share === true && stack === undefined) {
             throw refuse(`${path}.share`, `${path}.share draws a series as its share of what its stack comes to, and it names no stack.`);
         }
+        const mirrored = this.#mirrored(s, path, kind, kindText, splitColumn, split);
         const targetElement = jsonMember(s, 'target');
         const targeted = targetElement === undefined ? undefined : this.#target(targetElement, `${path}.target`, kind, kindText, stack, values, handle, table, x, positions);
         const cumulative = optionalString(s, 'cumulative', path);
@@ -2459,6 +2462,7 @@ class Reader {
             panel: panel === undefined ? '' : panel,
             ...(stack === undefined ? {} : { stack }),
             ...(share === undefined ? {} : { share }),
+            ...(mirrored === true ? { mirrored } : {}),
             axis,
             ...(fromZero === undefined ? {} : { fromZero }),
             step,
@@ -2469,8 +2473,37 @@ class Reader {
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, indicators, form, depth, noRow, against: targeted?.against, handle,
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, indicators, form, depth, noRow, ...(typeof mirrored === 'object' ? { mirrored } : {}), against: targeted?.against, handle,
             origin: { table, x, split: splitColumn, key, stack, endOf, summed: drilled?.summed } };
+    }
+
+    // Whether an amount's bars run the other way from zero (ADR-0955), or which values of its split have bars that do.
+    #mirrored(s: JsonObject, path: string, kind: SeriesKind, kindText: string, column: string | undefined, split: readonly SplitValue[] | undefined): boolean | readonly string[] {
+        const said = jsonMember(s, 'mirrored');
+        const at = `${path}.mirrored`;
+        if (said === undefined || said === null) {
+            return false;
+        }
+        if (kind !== 'amount') {
+            throw refuse(at, `${at} belongs to an amount, whose bars it runs the other way from zero: kind "${kindText}" has none that start there.`);
+        }
+        if (typeof said === 'boolean') {
+            return said;
+        }
+        if (!isJsonArray(said) || said.length === 0) {
+            throw refuse(at, `${at} is true or false, or beside split a list of its values whose bars run the other way, such as ["Put"].`);
+        }
+        if (column === undefined || split === undefined) {
+            throw refuse(at, `${at} lists values of split, and ${path} names no column in split: say true for a series that runs the other way whole.`);
+        }
+        const wanted = said.map((v, i) => {
+            if (typeof v !== 'string') {
+                throw refuse(`${at}[${String(i)}]`, `${at}[${String(i)}] is text: a value of split, as the series is named by it.`);
+            }
+            return v;
+        });
+        this.#remarkUnheld(column, wanted, new Set(split.map(({ value }) => value)));
+        return wanted;
     }
 
     // The side of an order book a series asks its rows to be added up as (ADR-0944), and which of them are of it.
@@ -3872,6 +3905,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
                 series: {
                     ...boxed(rowsOf(series, rows), own, rows),
                     ...(expected === undefined ? {} : { forecasts: forecastParts(positions, rows, expected) }),
+                    ...(own.mirrored?.includes(value) === true ? { mirrored: true } : {}),
                     id: `${series.id}/${value}`,
                     name: read.length === 1 ? value : fullName,
                     keys: { colour, ...(lineStyle === undefined ? {} : { lineStyle }), ...(shape === undefined ? {} : { marker: shape }) },

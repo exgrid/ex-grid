@@ -1,0 +1,31 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap" Class="mb-2">
+    <MudSwitch T="bool" Value="_byExpiry" ValueChanged="v => Show(v, _across)" Color="Color.Primary" Label="Stacked by expiry" />
+    <MudSwitch T="bool" Value="_across" ValueChanged="v => Show(_byExpiry, v)" Color="Color.Primary" Label="Strikes across the page" />
+</MudStack>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="_definition" Title="Options open by strike, in contracts" Width="900" Height="400"
+             Selected="_selected" OnSelectionChanged="s => _selected = s" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<p class="docs-muted">@OpenInterest.Say(_selected)</p>
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExChart Definition="OpenInterest.Tornado" Title="What moves the value of the swaps, in millions of USD" Width="900" Height="260" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private bool _byExpiry;
+    private bool _across;
+    private ChartDefinition _definition = OpenInterest.Chart(byExpiry: false, across: false);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool byExpiry, bool across)
+    {
+        (_byExpiry, _across) = (byExpiry, across);
+        _definition = OpenInterest.Chart(byExpiry, across);
+        _selected = ChartSelection.None;
+    }
+}

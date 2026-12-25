@@ -48,16 +48,18 @@ const byStrike = (values: readonly number[]): readonly ChartPoint[] => values.ma
 const strikes = new ChartDefinition({
     axis: { values: 'numbers', title: 'Strike', down: true },
     series: [
-        { id: 'puts', name: 'Puts', kind: 'amount', stack: 'Net', points: byStrike([-1200, -2600, -4100, -5200, -3800, -1500, -600, -250, -100]) },
-        { id: 'calls', name: 'Calls', kind: 'amount', stack: 'Net', points: byStrike([90, 260, 700, 2100, 4600, 5900, 4300, 2500, 1300]) },
+        // Back to back (ADR-0955): the puts to the left of zero, the calls to the right, and every value as it is.
+        { id: 'puts', name: 'Puts', kind: 'amount', mirrored: true, formatCode: '#,##0', pointLabels: { at: ['all'] }, points: byStrike([1200, 2600, 4100, 5200, 3800, 1500, 600, 250, 100]) },
+        { id: 'calls', name: 'Calls', kind: 'amount', formatCode: '#,##0', pointLabels: { at: ['all'] }, points: byStrike([90, 260, 700, 2100, 4600, 5900, 4300, 2500, 1300]) },
     ],
 });
 
 /** The page /chart-lying, React's alone (ADR-0753): a chart whose positions run down and whose bars lie, under a line at
- * their average, stacked beside another bar, in plots side by side, by strike, and in a chart too low for its names. */
+ * their average, stacked beside another bar, in plots side by side, back to back by strike, and in a chart too low for its names. */
 export function ChartLying(): ReactElement {
     const [clicked, setClicked] = useState('No bar clicked yet.');
     const [range, setRange] = useState('Every position is shown.');
+    const [strike, setStrike] = useState('No strike clicked yet.');
     return (
         <>
             <DemoNav route="chart-lying" />
@@ -87,8 +89,10 @@ export function ChartLying(): ReactElement {
                 <ExChart definition={panels} title="Three figures by desk" width={860} height={300} />
             </section>
             <section id="strikes">
-                <h2>Open interest by strike</h2>
-                <ExChart definition={strikes} title="Open interest by strike" width={620} height={380} />
+                <h2>Open interest by strike, puts and calls back to back</h2>
+                <ExChart definition={strikes} title="Open interest by strike" width={620} height={380}
+                    onPointClick={click => { setStrike(`Clicked ${click.seriesId} at ${String(click.position)}.`); }} />
+                <p id="strike">{strike}</p>
             </section>
         </>
     );

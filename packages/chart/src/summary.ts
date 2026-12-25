@@ -71,9 +71,9 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
             if (v !== null) {
                 // An axis of shares is of a whole, whatever room it has past it (ADR-0901).
                 const ofShares = panel.volumeOf === null && definition.series.some(s => s.panel === panel.name && s.axis === v.side && s.share);
-                const [from, to] = ofShares ? [Math.max(v.min, 0), Math.min(v.max, 1)] : [v.min, v.max];
+                const [from, to] = ofShares ? [Math.max(v.min, v.backToBack ? -1 : 0), Math.min(v.max, 1)] : [v.min, v.max];
                 const without = v.leftOut.map(b => range(b.from, b.to, v.formatCode)).join(' and ');
-                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${range(from, to, v.formatCode)}${without === '' ? '' : `, leaving out ${without}`}.`);
+                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${v.backToBack ? lengths(from, to, v.formatCode) : range(from, to, v.formatCode)}${without === '' ? '' : `, leaving out ${without}`}.`);
             }
         }
         for (const line of panel.referenceLines.filter(l => l.axis !== 'positions')) {
@@ -293,7 +293,7 @@ function shares(s: ChartSeries, seen: readonly Valued[], axis: ChartAxis, defini
         const [own] = held;
         return `${s.name}: ${writeValue(s, y)}${own === undefined ? '' : `, ${writeShare(own.share)} of ${String(s.stack)}`}${expected(forecastAt(s, x))}.`;
     }
-    const said = `${s.name} (share of ${String(s.stack)})`;
+    const said = `${s.name} (share of ${String(s.stack)}${s.mirrored ? ', mirrored' : ''})`;
     if (held.length === 0) {
         return `${said}: none in range.`;
     }
@@ -304,8 +304,20 @@ function shares(s: ChartSeries, seen: readonly Valued[], axis: ChartAxis, defini
 }
 
 // The Stack a series stands in with another: of one alone in its Stack, an area from zero, there is nothing to say.
-const standsIn = (s: ChartSeries, { series: all }: ChartDefinition): string =>
-    s.stack !== undefined && all.some(o => o.id !== s.id && o.stack === s.stack && o.panel === s.panel) ? ` (stacked in ${s.stack})` : '';
+const standsIn = (s: ChartSeries, { series: all }: ChartDefinition): string => aside([
+    ...(s.stack !== undefined && all.some(o => o.id !== s.id && o.stack === s.stack && o.panel === s.panel) ? [`stacked in ${s.stack}`] : []),
+    ...(s.mirrored ? ['mirrored'] : []),
+]);
+
+const aside = (said: readonly string[]): string => (said.length === 0 ? '' : ` (${said.join(', ')})`);
+
+// The lengths an axis whose bars stand back to back shows (ADR-0955): those of the one side, and of the other.
+function lengths(from: number, to: number, code: string | undefined): string {
+    if (from >= 0 || to <= 0) {
+        return range(Math.min(Math.abs(from), Math.abs(to)), Math.max(Math.abs(from), Math.abs(to)), code);
+    }
+    return `${range(0, to, code)} and the other way ${range(0, -from, code)}`;
+}
 
 // The forecast a value at `x` is of, which a held Level has from another of its positions (ADR-0944).
 function expectedAt(s: ChartSeries, x: number): ForecastPart | undefined {
@@ -447,19 +459,20 @@ function figures(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
     const seen = seenAlong(s, scene);
     const [first] = seen;
     const last = seen.at(-1);
+    const name = `${s.name}${s.mirrored ? ' (mirrored)' : ''}`;
     if (first === undefined || last === undefined) {
-        return `${s.name}: no value in range.`;
+        return `${name}: no value in range.`;
     }
     const said = (p: Valued): string => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(forecastAt(s, p.x))}`;
     const targeted = s.target === undefined ? '' : ` ${against(s, s.target, axis, scene)}`;
     if (seen.length === 1) {
-        return `${s.name}: 1 value, ${said(first)}.${targeted}`;
+        return `${name}: 1 value, ${said(first)}.${targeted}`;
     }
     const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
     const max = firstBy(seen, p => toNumber(p.y), (a, b) => a > b);
     // A sampled series is read at the plot's own positions, whose number says nothing of the data.
     const many = s.sampler === undefined ? `${String(seen.length)} values, ` : '';
-    return `${s.name}: ${many}first ${said(first)}, last ${said(last)}, least ${said(min)}, greatest ${said(max)}.${targeted}`;
+    return `${name}: ${many}first ${said(first)}, last ${said(last)}, least ${said(min)}, greatest ${said(max)}.${targeted}`;
 }
 
 // The values a series read along the axis shows in the scene's range.

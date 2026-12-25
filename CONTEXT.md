@@ -73,6 +73,12 @@ flow on its date. It claims no interval, which is what sets it apart from an Amo
 ([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)).
 _Avoid_: bar series, column (a grid's), histogram (what Amounts in Bins are called on the Docs Site)
 
+**Mirrored**:
+Said of an Amount whose bars run the other way from zero while its values stay as they are: puts beside calls. A panel that has one stands **back to back**: both sides
+are read by how long their bars are, on one scale, and nothing is worked out between the two
+([ADR-0955](./docs/adr/0955-bars-may-stand-back-to-back-each-side-read-by-its-length.md)).
+_Avoid_: negative (a value below zero, which a mirrored one is not), inverted, population pyramid (a pyramid is Stages'), butterfly, tornado (one Span an input)
+
 **Bin**:
 One of the equal stretches a chart's axis of numbers may be divided into, and what a position on such an axis stands for: an Amount there
 belongs to the whole stretch, most often how many values lie in it. It holds its lower edge and not its upper one. The Consumer counts, with a

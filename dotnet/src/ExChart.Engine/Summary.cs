@@ -45,9 +45,9 @@ public static class ChartSummary
             {
                 // An axis of shares is of a whole, whatever room it has past it (ADR-0901).
                 var ofShares = panel.VolumeOf is null && definition.Series.Any(s => s.Panel == panel.Name && s.Axis == v.Side && s.Share);
-                var (from, to) = ofShares ? (Math.Max(v.Min, 0), Math.Min(v.Max, 1)) : (v.Min, v.Max);
+                var (from, to) = ofShares ? (Math.Max(v.Min, v.BackToBack ? -1 : 0), Math.Min(v.Max, 1)) : (v.Min, v.Max);
                 var without = string.Join(" and ", v.LeftOut.Select(b => TickWriting.Range(b.From, b.To, v.FormatCode)));
-                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {TickWriting.Range(from, to, v.FormatCode)}{(without.Length == 0 ? "" : $", leaving out {without}")}.");
+                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {(v.BackToBack ? Lengths(from, to, v.FormatCode) : TickWriting.Range(from, to, v.FormatCode))}{(without.Length == 0 ? "" : $", leaving out {without}")}.");
             }
             foreach (var line in panel.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions))
                 parts.Add($"{named}{line.Says}.");
@@ -246,7 +246,7 @@ public static class ChartSummary
         var held = valued.Select(p => (p.X, Y: p.Y!.Value, Whole: WholeAt(p.X))).Where(p => p.Whole is not null).Select(p => (p.X, Share: p.Y.ToDouble() / p.Whole!.Value + 0d)).ToList();
         if (one)
             return $"{s.Name}: {s.Write(valued[0].Y!.Value)}{(held.Count == 0 ? "" : $", {Shares.Write(held[0].Share)} of {s.Stack}")}{Expected(Forecasts.At(s, valued[0].X)?.Meaning)}.";
-        var said = $"{s.Name} (share of {s.Stack})";
+        var said = $"{s.Name} (share of {s.Stack}{(s.Mirrored ? ", mirrored" : "")})";
         if (held.Count == 0) return $"{said}: none in range.";
         string At((double X, double Share) p) => $"{Shares.Write(p.Share)} at {axis.Write(p.X)}{Expected(ForecastAt(s, p.X)?.Meaning)}";
         var (max, min) = (held.MaxBy(p => p.Share), held.MinBy(p => p.Share));
@@ -254,8 +254,17 @@ public static class ChartSummary
     }
 
     // The Stack a series stands in with another: of one alone in its Stack, an area from zero, there is nothing to say.
-    private static string StandsIn(ChartSeries s, ChartDefinition definition) =>
-        s.Stack is { } stack && definition.Series.Any(o => o.Id != s.Id && o.Stack == stack && o.Panel == s.Panel) ? $" (stacked in {stack})" : "";
+    private static string StandsIn(ChartSeries s, ChartDefinition definition)
+    {
+        var stacked = s.Stack is { } stack && definition.Series.Any(o => o.Id != s.Id && o.Stack == stack && o.Panel == s.Panel) ? $"stacked in {stack}" : null;
+        var said = string.Join(", ", new[] { stacked, s.Mirrored ? "mirrored" : null }.OfType<string>());
+        return said.Length == 0 ? "" : $" ({said})";
+    }
+
+    // The lengths an axis whose bars stand back to back shows (ADR-0955): those of the one side, and of the other.
+    private static string Lengths(double from, double to, string? code) =>
+        from >= 0 || to <= 0 ? TickWriting.Range(Math.Min(Math.Abs(from), Math.Abs(to)), Math.Max(Math.Abs(from), Math.Abs(to)), code)
+            : $"{TickWriting.Range(0, to, code)} and the other way {TickWriting.Range(0, -from, code)}";
 
     // The forecast a value at `x` is of, which a held Level has from another of its positions (ADR-0944).
     private static ForecastPart? ForecastAt(ChartSeries s, double x) => Forecasts.At(s, s.Held is not null && Held.At(s, x) is >= 0 and var i ? s.Points[i].X : x);
@@ -355,15 +364,16 @@ public static class ChartSummary
     private static string Along(ChartSeries s, ChartAxis axis, ChartScene scene)
     {
         var seen = SeenAlong(s, scene);
-        if (seen.Count == 0) return $"{s.Name}: no value in range.";
+        var name = $"{s.Name}{(s.Mirrored ? " (mirrored)" : "")}";
+        if (seen.Count == 0) return $"{name}: no value in range.";
         string Said(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
         var targeted = s.Target is { } target ? $" {Against(s, target, axis, scene)}" : "";
-        if (seen.Count == 1) return $"{s.Name}: 1 value, {Said(seen[0])}.{targeted}";
+        if (seen.Count == 1) return $"{name}: 1 value, {Said(seen[0])}.{targeted}";
         var min = seen.MinBy(p => p.Y!.Value.ToDouble());
         var max = seen.MaxBy(p => p.Y!.Value.ToDouble());
         // A sampled series is read at the plot's own positions, whose number says nothing of the data.
         var many = s.Sampler is null ? string.Create(CultureInfo.InvariantCulture, $"{seen.Count} values, ") : "";
-        return $"{s.Name}: {many}first {Said(seen[0])}, last {Said(seen[^1])}, least {Said(min)}, greatest {Said(max)}.{targeted}";
+        return $"{name}: {many}first {Said(seen[0])}, last {Said(seen[^1])}, least {Said(min)}, greatest {Said(max)}.{targeted}";
     }
 
     // The values a series read along the axis shows in the scene's range.

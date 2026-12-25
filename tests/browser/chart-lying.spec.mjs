@@ -108,3 +108,30 @@ test('ADR-0753, CH-20: a click on a lying bar names it, and a drag down the rows
     const names = await boxes(chart, '.ex-chart-tick-x');
     expect([names.length, names[0].text, names.at(-1).text]).toEqual([6, 'Alder Insurance Group', 'Lark Aviation Leasing']);
 });
+
+test('ADR-0955, CH-111: puts and calls lie on either side of zero, a value written past each bar\'s end and on no bar, and a click names the side it is on @behaviour', async ({ page }) => {
+    const chart = page.locator('#strikes .ex-chart');
+    await chart.scrollIntoViewIfNeeded();
+    const [puts, calls] = [await bars(chart, 'puts'), await bars(chart, 'calls')];
+    const labels = await boxes(chart, '.ex-chart-labels text');
+    // Nine strikes, a bar and a value on each side of all of them, both sides from one zero.
+    expect([puts.length, calls.length, labels.length]).toEqual([9, 9, 18]);
+    const zero = puts[0].right;
+    expect([...puts.map(b => b.right), ...calls.map(b => b.left)].every(x => x === zero)).toBe(true);
+    for (const [side, own] of [['puts', puts], ['calls', calls]]) {
+        for (const [i, bar] of own.entries()) {
+            const beside = labels.filter(l => middle(l) > bar.top && middle(l) < bar.bottom && (side === 'puts' ? l.right <= bar.left : l.left >= bar.right));
+            expect(beside.length, `the ${side}' value at strike ${80 + 5 * i} stands past its bar`).toBe(1);
+        }
+    }
+
+    // The axis writes a length on both sides, and no sign.
+    const ticks = (await boxes(chart, '.ex-chart-tick:not(.ex-chart-tick-x)')).map(t => t.text);
+    expect(ticks).toEqual(ticks.toReversed());
+    expect(ticks.some(t => /[-\u2212]/.test(t))).toBe(false);
+
+    await page.mouse.click(...await at(chart, zero - 3, middle(puts[8])));
+    await expect(page.locator('#strike')).toHaveText('Clicked puts at 120.');
+    await page.mouse.click(...await at(chart, zero + 3, middle(calls[0])));
+    await expect(page.locator('#strike')).toHaveText('Clicked calls at 80.');
+});

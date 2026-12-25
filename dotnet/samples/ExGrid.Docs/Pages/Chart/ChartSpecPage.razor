@@ -164,6 +164,11 @@
             says how much got to the last step, its share of the first, and the step that lets the least through.
         </p>
         <p>
+            <code>"mirrored"</code> (ADR-0955) on an <code>amount</code> stands its bars <a href="exchart/series#bars-back-to-back">back to back</a> with the others': <code>true</code> for a series from a column of its own, or beside a
+            <code>split</code> the values of it that run the other way, as <code>"mirrored": ["Put"]</code> in the "Puts and calls" button's spec. The model never turns a value below zero to get there, and the answer gives every value as the table
+            has it. A value no row holds mirrors nothing, and the answer names those there are.
+        </p>
+        <p>
             <code>"bins"</code> on an axis of numbers makes a <a href="exchart/series#histograms">histogram</a> (ADR-0903): an
             <code>"amount"</code> then names <code>x</code> and no <code>y</code>, and is how many of its rows lie in each bin. The model counts
             nothing and names no edges. It writes <code>"bins": {}</code> for the width the values ask for, or

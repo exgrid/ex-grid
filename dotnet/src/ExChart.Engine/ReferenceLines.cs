@@ -39,6 +39,8 @@ internal static class ReferenceLines
             var instead = others.Count == 0 ? "" : !others.Contains("") ? $": name its panel, {named}" : $": leave its panel out{(named.Length == 0 ? "" : $", or name {named}")}";
             return $"'{line.Name}' stands on the {(line.Axis == ReferenceAxis.Left ? "left" : "right")} axis{(string.IsNullOrEmpty(panel) ? "" : $" of the panel '{panel}'")}, which no series reads on{instead}.";
         }
+        if (own.Find(s => s.Mirrored) is { } mirrored)
+            return $"'{line.Name}' stands at a value, on bars that stand back to back, as '{mirrored.Name}' is mirrored: it does not say on which side.";
         if (own.Find(s => s.Share) is { } share && new[] { line.At, line.From, line.To }.FirstOrDefault(v => v is { } at && at.ToDouble() is not (>= 0 and <= 1)) is { } beyond)
             return $"'{line.Name}' stands at {beyond} on the axis of the shares of '{share.Stack}', which run from 0 to 1: 0.25 is 25%.";
         return own.Find(s => s.Kind == SeriesKind.AmountPerPeriod) is not { } amount ? null

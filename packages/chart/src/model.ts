@@ -632,6 +632,11 @@ export interface ChartSeriesOptions {
      * 0% to 100%: on every series of the Stack, or on none.
      */
     readonly share?: boolean;
+    /**
+     * Whether an Amount's bars run the other way from zero, to the left or down (ADR-0955): its panel then stands back to back, its other Amounts on the one side and
+     * this on the other, on one scale of lengths. Its values are handed in, and written everywhere, as they are.
+     */
+    readonly mirrored?: boolean;
     /** The keys its look is chosen by (ADR-0256); by default its colour key is its id. */
     readonly keys?: AppearanceKeys;
     /** Whether its axis reaches zero; absent takes the default for its kind (ADR-0253, ADR-0290). */
@@ -731,6 +736,10 @@ export interface ChartSeries {
     readonly stack?: string;
     /** Whether it is drawn as its share of the whole Stack (ADR-0901). */
     readonly share: boolean;
+    /** Whether its bars run the other way from zero (ADR-0955). */
+    readonly mirrored: boolean;
+    /** Whether its panel has a mirrored Amount, so that a value below zero has no bar and its axis writes lengths (ADR-0955). */
+    readonly backToBack: boolean;
     /** The keys declared, if any. */
     readonly keys?: AppearanceKeys;
     /** Whether it said it reaches zero, if it said. */

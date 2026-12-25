@@ -253,7 +253,7 @@ public static class ChartReadings
             if (Bars.At(stack, x) is not { } at) continue;
             var all = definition.Series.Count(s => s.Panel == panel.Name && s.Stack == stack.Name);
             var shown = stack.Members.Count < all ? $"{stack.Members.Count} of {all} series" : null;
-            var lacks = at.Missing.Count == 0 ? null : $"no value for {string.Join(", ", at.Missing)}";
+            var lacks = at.Missing.Count == 0 ? null : $"no {Bars.LackOf(stack)} for {string.Join(", ", at.Missing)}";
             // What the shown ones are of the whole, which is all of it where every one is shown.
             var part = shown is not null && at.Total is { } sum && stack.Shares?.WholeAt(x) is { } whole ? Shares.Write(sum.ToDouble() / whole) : null;
             yield return new ReadingTotal($"{stack.Name} total", at.Total is { } total ? stack.Members[0].Write(total) : null,
@@ -265,7 +265,7 @@ public static class ChartReadings
     private static string? WithoutWhole(Shares shares, double x) => Bars.At(shares.Of, x) is not { } at ? null : Shares.LackAt(at) switch
     {
         null => null,
-        Shares.Lack.Missing => $"no shares: no value for {string.Join(", ", at.Missing)}",
+        Shares.Lack.Missing => $"no shares: no {Bars.LackOf(shares.Of)} for {string.Join(", ", at.Missing)}",
         Shares.Lack.Mixed => "no shares: values of both signs",
         Shares.Lack.Zero => "no shares: the total is zero",
         var lack => throw new InvalidOperationException($"No reason for {lack}."),
@@ -465,7 +465,7 @@ public static class ChartReadings
             {
                 var lo = held.MinBy(v => v.ToDouble());
                 var hi = held.MaxBy(v => v.ToDouble());
-                var height = s.Kind == SeriesKind.AmountPerPeriod ? (double?)null : Mid(lo, hi);
+                var height = s.Kind == SeriesKind.AmountPerPeriod ? null : BackToBack.Reach(s, Mid(lo, hi));
                 return Make($"{s.Write(lo)} – {s.Write(hi)}", $"{held.Count} points, {axis.WriteSpan(thinned.From, thinned.To)}", height is { } h ? Stands(h) : null);
             }
         }
@@ -483,7 +483,7 @@ public static class ChartReadings
         {
             if (!points.Any(q => q.X == x)) return Make(null, "no amount here", null);
             var own = points.First(q => q.X == x).Y;
-            var against = Targets.Against(s, x, own);
+            var against = s.BackToBack && own?.ToDouble() < 0 ? "below zero, not drawn" : Targets.Against(s, x, own);
             if (own is not { } amount) return Make(null, Join("missing", against), null);
             return Make(s.Write(amount), Join(Join(ShareOf(amount), against), Forecasts.At(s, x)?.Meaning), piece.Bars.Where(b => b.From <= x && x <= b.To).Select(b => (double?)b.EndY).FirstOrDefault());
         }

@@ -50,6 +50,14 @@ describe('the Crosshair (ADR-0818)', () => {
         expect(shares.at({ y: heightOf(shares.scene, 0.25) })).toEqual(['25.0%']);
     });
 
+    it('ADR-0955: back to back it writes how long a bar would be, on either side of zero, as pointed at and as read', () => {
+        const { scene, at } = laid({ axis: { values: 'labels', labels: ['a', 'b'] }, series: [level('n', [0, 30], { kind: 'amount' }), level('m', [10, 24], { kind: 'amount', mirrored: true })] });
+        expect([12.43, -12.43, 0].map(value => at({ y: heightOf(scene, value) }))).toEqual([['12.5'], ['12.5'], ['0']]);
+        expect(at({ y: heightOf(scene, -24), read: 'left' })).toEqual(['24']);
+        const coded = laid({ axis: { values: 'labels', labels: ['a', 'b'] }, series: [level('m', [10, 24], { kind: 'amount', mirrored: true, formatCode: '#,##0;(#,##0)' })] });
+        expect(coded.at({ y: heightOf(coded.scene, -20) })).toEqual(['20.0']);
+    });
+
     it('ADR-0945: beside a break a height is written as finely as anywhere, and inside one nothing is', () => {
         const { scene, at } = laid({ axis: { values: 'labels', labels: ['a', 'b', 'c'] }, series: [level('n', [20, 40, 9000])], axisBreaks: [{}] });
         const { left, plot } = elementAt(scene.panels, 0);

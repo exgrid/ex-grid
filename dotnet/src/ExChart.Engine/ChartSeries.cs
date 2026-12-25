@@ -76,6 +76,15 @@ public sealed record ChartSeries
     /// </summary>
     public bool Share { get; init; }
 
+    /// <summary>
+    /// Whether an Amount's bars run the other way from zero, to the left or down (ADR-0955): its panel then stands back to back, its other Amounts on the
+    /// one side and this on the other, on one scale of lengths. Its values are handed in, and written everywhere, as they are.
+    /// </summary>
+    public bool Mirrored { get; init; }
+
+    /// <summary>Whether its panel has a mirrored Amount, so that a value below zero has no bar and its axis writes lengths (ADR-0955). The definition says it.</summary>
+    public bool BackToBack { get; internal init; }
+
     /// <summary>The keys its look is chosen by (ADR-0256); by default its colour key is its <see cref="Id"/>.</summary>
     public AppearanceKeys? Keys { get; init; }
 

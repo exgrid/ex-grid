@@ -35,6 +35,8 @@ internal static class AxisBreaks
                 return $"A break is asked for on {where}, which no series reads on.";
             if (series.Any(s => s.Panel == b.Panel && s.Axis != b.Axis))
                 return $"A break is asked for on {where}, and series read on the other axis beside it: the break runs across the plot, and they leave nothing out.";
+            if (own.Exists(s => s.Mirrored))
+                return $"A break is asked for on {where}, whose bars stand back to back to be compared by their length: neither side leaves anything out.";
             if (own.Exists(s => s.Share))
                 return $"A break is asked for on {where}, which is one of shares: a whole with a piece left out is not one.";
             if (b.From is null != b.To is null)

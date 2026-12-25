@@ -17,7 +17,7 @@ public sealed record ChartDefinition
     public ChartDefinition(ChartAxis axis, IReadOnlyList<ChartSeries> series, IReadOnlyList<string>? notes = null)
     {
         Axis = axis.Timed(series);
-        Series = series;
+        Series = Engine.BackToBack.Of(series);
         Notes = notes ?? [];
         Validate();
         Profiles = null;
@@ -26,6 +26,7 @@ public sealed record ChartDefinition
         Stages = null;
         ValidatePacked();
         if (Boxes.Refusal(Axis, Series) is { } inBoxes) throw new ChartRefusedException(inBoxes);
+        if (Engine.BackToBack.Refusal(Series) is { } sides) throw new ChartRefusedException(sides);
         Bars.CheckStacks(Series);
         CheckDrawnAs();
     }

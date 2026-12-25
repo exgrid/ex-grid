@@ -5,6 +5,7 @@
 // tests/cases/chart/.
 import { GridSummaryCells } from '@ex-grid/core';
 import type { ChartAxis, ChartSeries, ChartValue, SeriesKind } from './model';
+import { reachOfValue } from './back-to-back';
 import { pointAt } from './held';
 import { elementAt } from './must';
 import { Shares } from './shares';
@@ -51,9 +52,9 @@ export interface Stack {
 export interface StackAt {
     /** The position across. */
     readonly x: number;
-    /** What its series add up to, or `null` where one of them has no value: a missing value is not a zero. */
+    /** What its series add up to, or `null` where one of them has no value, or back to back no bar (ADR-0955): a missing value is not a zero. */
     readonly total: ChartValue | null;
-    /** The names of the series that have no value there. */
+    /** The names of the series that have none there. */
     readonly missing: readonly string[];
     /** Whether values of both signs stand there, so that no bar ends at the total. */
     readonly mixed: boolean;
@@ -92,7 +93,8 @@ export const stackOf = (visible: readonly ChartSeries[], s: ChartSeries, all: re
     (s.stack === undefined ? undefined : stacksOf(visible.filter(o => o.panel === s.panel && o.stack === s.stack), all)[0]);
 
 /** Each Amount's bars by its identity, in its points' order: positive values up from zero and negative ones down
- * from it, each on what the earlier series of its Stack, one of `stacks`, reached there. A missing value is no bar. */
+ * from it, each on what the earlier series of its Stack, one of `stacks`, reached there. A missing value is no bar, and a mirrored
+ * Amount's bars run down (ADR-0955). */
 export function barsOf(members: readonly ChartSeries[], stacks: readonly Stack[]): ReadonlyMap<string, readonly DrawnBar[]> {
     const reachedIn = new Map<string, Map<number, Reached>>();
     const bars = new Map<string, readonly DrawnBar[]>();
@@ -110,7 +112,8 @@ export function barsOf(members: readonly ChartSeries[], stacks: readonly Stack[]
         }
         const own: DrawnBar[] = [];
         for (const [point, p] of s.points.entries()) {
-            if (p.y === null) {
+            const v = p.y === null ? undefined : reachOfValue(s, toNumber(p.y));
+            if (v === undefined) {
                 continue;
             }
             let at = reached.get(p.x);
@@ -118,10 +121,10 @@ export function barsOf(members: readonly ChartSeries[], stacks: readonly Stack[]
                 at = { up: 0, down: 0 };
                 reached.set(p.x, at);
             }
-            const v = toNumber(p.y);
-            const under = v < 0 ? at.down : at.up;
+            const down = s.mirrored || v < 0;
+            const under = down ? at.down : at.up;
             const over = under + v;
-            if (v < 0) {
+            if (down) {
                 at.down = over;
             } else {
                 at.up = over;
@@ -138,11 +141,12 @@ export function barsOf(members: readonly ChartSeries[], stacks: readonly Stack[]
 }
 
 /** The place each Amount, Change, Distribution and Span among `members` has at a position, by its identity, from 0, and how many places
- * there are (ADR-0750): one for each that stands alone, and one a Stack's series share, where the first of them stands. */
+ * there are (ADR-0750): one for each that stands alone, and one a Stack's series share, where the first of them stands. Back to back, each
+ * side has its own, the first of one facing the first of the other (ADR-0955). */
 export function placesOf(members: readonly ChartSeries[]): { readonly places: ReadonlyMap<string, number>; readonly count: number } {
     const places = new Map<string, number>();
     const stacks = new Map<string, number>();
-    let count = 0;
+    let [plain, mirrored] = [0, 0];
     for (const s of members) {
         if (!standsBeside(s)) {
             continue;
@@ -152,13 +156,13 @@ export function placesOf(members: readonly ChartSeries[]): { readonly places: Re
             places.set(s.id, shared);
             continue;
         }
+        const place = s.mirrored ? mirrored++ : plain++;
         if (s.stack !== undefined) {
-            stacks.set(s.stack, count);
+            stacks.set(s.stack, place);
         }
-        places.set(s.id, count);
-        count++;
+        places.set(s.id, place);
     }
-    return { places, count };
+    return { places, count: Math.max(plain, mirrored) };
 }
 
 /** Whether the Levels of a Stack hold their values between their points, which all of them do or none (ADR-0944). */
@@ -172,7 +176,7 @@ export function stackAt(stack: Stack, x: number): StackAt | undefined {
     const held = new Map<string, ChartValue>();
     for (const s of stack.members) {
         const y = pointAt(s, x)?.point.y;
-        if (y !== undefined && y !== null) {
+        if (y !== undefined && y !== null && adds(s, y)) {
             held.set(s.id, y);
         }
     }
@@ -190,7 +194,7 @@ export function stackedAt(stack: Stack): readonly StackAt[] {
     const at = new Map<number, Map<string, ChartValue>>();
     for (const s of stack.members) {
         for (const p of s.points) {
-            if (p.y === null) {
+            if (p.y === null || !adds(s, p.y)) {
                 continue;
             }
             const held = at.get(p.x);
@@ -203,6 +207,12 @@ export function stackedAt(stack: Stack): readonly StackAt[] {
     }
     return [...at].toSorted(([a], [b]) => a - b).map(([x, held]) => holding(stack, x, held));
 }
+
+/** What a series of `stack` lacks where the Stack has no total: a value, or back to back a bar, which a value below zero has none of either (ADR-0955). */
+export const lackOf = ({ members }: Stack): 'bar' | 'value' => (members.some(s => s.backToBack) ? 'bar' : 'value');
+
+// Whether a value is a part of its Stack: one below zero is none where bars stand back to back, and leaves the Stack without a total (ADR-0955).
+const adds = (s: ChartSeries, value: ChartValue): boolean => reachOfValue(s, toNumber(value)) !== undefined;
 
 function holding(stack: Stack, x: number, held: ReadonlyMap<string, ChartValue>): StackAt {
     const values = [...held.values()];
@@ -309,6 +319,10 @@ export function checkStacks(series: readonly ChartSeries[]): void {
                 }
                 if (s.axis !== first.axis) {
                     throw new ChartRefusedError(`The stack '${stack.name}' has '${first.name}' on the ${first.axis} axis and '${s.name}' on the ${s.axis}: one stack is read on one axis.`);
+                }
+                if (s.mirrored !== first.mirrored) {
+                    const [mirrored, plain] = s.mirrored ? [s, first] : [first, s];
+                    throw new ChartRefusedError(`The stack '${stack.name}' has '${mirrored.name}', which is mirrored, and '${plain.name}', which is not: a stack runs one way.`);
                 }
                 if (s.share !== first.share) {
                     const [share, value] = s.share ? [s, first] : [first, s];

@@ -466,6 +466,7 @@ export interface ChartScene {
 // @public
 export interface ChartSeries {
     readonly axis: AxisSide;
+    readonly backToBack: boolean;
     readonly bars: readonly PriceBar[];
     readonly colourBy?: PointColour;
     readonly details: readonly PointDetail[];
@@ -486,6 +487,7 @@ export interface ChartSeries {
     readonly keys?: AppearanceKeys;
     readonly kind: SeriesKind;
     readonly mergeTo?: CandlePeriod;
+    readonly mirrored: boolean;
     readonly name: string;
     readonly panel: string;
     readonly parts?: readonly ChartPart[];
@@ -527,6 +529,7 @@ export interface ChartSeriesOptions {
     readonly keys?: AppearanceKeys;
     readonly kind: SeriesKind;
     readonly mergeTo?: CandlePeriod;
+    readonly mirrored?: boolean;
     readonly name: string;
     readonly panel?: string;
     readonly parts?: readonly ChartPart[];
@@ -2592,6 +2595,7 @@ export function valueAt(axis: VerticalAxis, y: number, plot: Box): number;
 
 // @public
 export interface VerticalAxis {
+    readonly backToBack: boolean;
     readonly broken: boolean;
     readonly formatCode?: string;
     readonly gap: number;

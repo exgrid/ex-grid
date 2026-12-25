@@ -6,8 +6,9 @@ import { alongOf, broken, isLeftOut, valueAlong, worthOf, type LeftOut, type Unb
 import { groupsOf, levelsOf, placeGroups, placeSpans, shareRoom, type PlacedGroup } from './axis-groups';
 import type { Sessions } from './axis-spans';
 import { momentText } from './day-numbers';
+import { belowZeroNotes, writtenOn } from './back-to-back';
 import { edgesOf } from './bin-edges';
-import { barsOf, isBars, isHeld, narrowestGap, placesOf, stackAt, stackedAt, standsBeside, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
+import { barsOf, isBars, isHeld, lackOf, narrowestGap, placesOf, stackAt, stackedAt, standsBeside, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions, volumePanelOf } from './definition';
 import { boxesIn, placesTaken, Slots } from './price-boxes';
@@ -142,6 +143,8 @@ export interface VerticalAxis {
      * out so as not to touch the one before.
      */
     readonly lies: boolean;
+    /** Whether its bars stand back to back, so that a tick's label says how long a bar is on either side of zero, and its value which side it is on (ADR-0955). */
+    readonly backToBack: boolean;
     /** The format code that writes it, which the series on it share (ADR-0810); absent where it writes plain numbers. */
     readonly formatCode?: string;
 }
@@ -681,6 +684,8 @@ interface AxisRange {
     readonly zero: boolean;
     /** Whether it is of shares (ADR-0901), which has no tick under 0% or over 100%. */
     readonly shares: boolean;
+    /** Whether its ticks say lengths, on either side of zero (ADR-0955). */
+    readonly lengths: boolean;
     /** What it leaves out (ADR-0945). */
     readonly leftOut?: readonly LeftOut[];
 }
@@ -2271,9 +2276,10 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             hi = yTo ?? hi;
         }
         const shares = ss.some(s => s.share);
+        const lengths = ss.some(s => s.backToBack);
         if (logarithmic) {
             const [dlo, dhi] = narrowed && lo > 0 && hi > lo ? [lo, hi] : decades(lo, hi);
-            return { lo: dlo, hi: dhi, step: 0, zero: false, shares };
+            return { lo: dlo, hi: dhi, step: 0, zero: false, shares, lengths };
         }
         const asked = breaks.asked(side);
         const length = lies ? plot.width : plot.height;
@@ -2291,11 +2297,14 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
         };
         if (narrowed && hi > lo) {
             const left = parted();
-            return left === undefined ? { lo, hi, step: nice(lo, hi, count).step, zero: lo <= 0 && hi >= 0, shares }
-                : { ...left, zero: lo <= 0 && hi >= 0 && !isLeftOut(left, 0), shares };
+            return left === undefined ? { lo, hi, step: nice(lo, hi, count).step, zero: lo <= 0 && hi >= 0, shares, lengths }
+                : { ...left, zero: lo <= 0 && hi >= 0 && !isLeftOut(left, 0), shares, lengths };
         }
         if (shares) {
-            return { lo: 0, hi: roomOverWhole(headroom(side), length), step: nice(0, 1, count).step, zero: true, shares };
+            const [plain, mirrored] = [ss.some(s => !s.mirrored), ss.some(s => s.mirrored)];
+            // Two wholes back to back share the plot, and each has the room the labels past either need (ADR-0955).
+            const end = roomOverWhole(headroom(side), plain && mirrored ? length / 2 : length);
+            return { lo: mirrored ? -end : 0, hi: plain ? end : 0, step: nice(mirrored ? -1 : 0, plain ? 1 : 0, count).step, zero: true, shares, lengths };
         }
         if (ss.some(s => s.reachesZero)) {
             lo = Math.min(lo, 0);
@@ -2309,7 +2318,7 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
         const min = n.min > 0 && ends.some(end => end - n.min < n.step / 2) ? Math.max(0, n.min - n.step) : n.min;
         const max = n.max < 0 && ends.some(end => n.max - end < n.step / 2) ? Math.min(0, n.max + n.step) : n.max;
         const leftOut = left === undefined ? [] : left.leftOut;
-        return { lo: min, hi: max, step: n.step, zero: min <= 0 && max >= 0 && !isLeftOut({ leftOut }, 0), shares, leftOut };
+        return { lo: min, hi: max, step: n.step, zero: min <= 0 && max >= 0 && !isLeftOut({ leftOut }, 0), shares, lengths, leftOut };
     };
     let l = range('left');
     let r = range('right');
@@ -2380,8 +2389,9 @@ function niceWithLabels(round: typeof nice, lo: number, hi: number, count: numbe
 
 // Where an axis of shares ends (ADR-0901): at the whole, or as far over it as the labels that stand there need, where they leave a plot to see.
 function roomOverWhole(labels: readonly LabelHeadroom[], height: number): number {
-    const above = labels.filter(l => l.side === 'above' && height > 4 * l.room);
-    return greatest([1, ...above.map(l => (l.height * height) / (height - l.room - clearOfFrame))]);
+    // A mirrored bar's label stands below it (ADR-0955).
+    const past = labels.filter(l => (l.side === 'above' || (l.side === 'below' && l.height < 0)) && height > 4 * l.room);
+    return greatest([1, ...past.map(l => (Math.abs(l.height) * height) / (height - l.room - clearOfFrame))]);
 }
 
 // What such a label keeps between itself and the plot's frame, in pixels.
@@ -2656,7 +2666,7 @@ function stretch(a: AxisRange, share: number): AxisRange {
 
 function linearAxis(side: AxisSide, a: AxisRange, plot: Box, lies: boolean, formatCode: string | undefined, gap = 0): VerticalAxis {
     const { leftOut = [] } = a;
-    const bare: VerticalAxis = { side, min: a.lo, max: a.hi, ticks: [], broken: !a.zero, leftOut, gap: leftOut.length === 0 ? 0 : gap, logarithmic: false, lies, ...(formatCode === undefined ? {} : { formatCode }) };
+    const bare: VerticalAxis = { side, min: a.lo, max: a.hi, ticks: [], broken: !a.zero, leftOut, gap: leftOut.length === 0 ? 0 : gap, logarithmic: false, lies, backToBack: a.lengths, ...(formatCode === undefined ? {} : { formatCode }) };
     const digits = digitsOfStep(a.step, a.lo, a.hi);
     const ticks: VerticalTick[] = [];
     // Each part of the axis on its own, so that what lies between them costs nothing (ADR-0945).
@@ -2673,18 +2683,18 @@ function linearAxis(side: AxisSide, a: AxisRange, plot: Box, lies: boolean, form
         const values = [...steps.filter(v => ends.every(end => Math.abs(v - end) > a.step * 0.499)), ...ends].toSorted((one, other) => one - other);
         for (const value of values) {
             // Side by side there is room for one label at a break: the one the axis goes on from.
-            if ((a.shares && (value < 0 || value > 1)) || (lies && value === after?.from)) {
+            if ((a.shares && (value < (a.lengths ? -1 : 0) || value > 1)) || (lies && value === after?.from)) {
                 continue;
             }
             const own = ends.includes(value) ? { ...digits, places: Math.max(digits.places, digitsOfTick(value).places) } : digits;
-            ticks.push(Object.freeze([value, yOf(bare, value, plot), writeTick(value, own, formatCode)] as const));
+            ticks.push(Object.freeze([value, yOf(bare, value, plot), writeTick(writtenOn(bare, value), own, formatCode)] as const));
         }
     }
     return Object.freeze({ ...bare, ticks: Object.freeze(ticks) });
 }
 
 function logAxis(side: AxisSide, lo: number, hi: number, plot: Box, lies: boolean, formatCode: string | undefined): VerticalAxis {
-    const bare: VerticalAxis = { side, min: lo, max: hi, ticks: [], broken: false, leftOut: [], gap: 0, logarithmic: true, lies, ...(formatCode === undefined ? {} : { formatCode }) };
+    const bare: VerticalAxis = { side, min: lo, max: hi, ticks: [], broken: false, leftOut: [], gap: 0, logarithmic: true, lies, backToBack: false, ...(formatCode === undefined ? {} : { formatCode }) };
     const ticks = logSteps(lo, hi).map(t => Object.freeze([t, yOf(bare, t, plot), writeTick(t, digitsOfTick(t), formatCode)] as const));
     return Object.freeze({ ...bare, ticks: Object.freeze(ticks) });
 }
@@ -3055,7 +3065,7 @@ interface BarLayout {
     readonly fits: boolean;
     readonly plotLeft: number;
     readonly dpr: number;
-    // Whether one Amount stands alone at each position, so that a pixel can stand for several of its bars.
+    // Whether one Amount stands alone at each position, or one on each side of it (ADR-0955), so that a pixel can stand for several of its bars.
     readonly alone: boolean;
     readonly offset: (id: string) => number;
 }
@@ -3064,7 +3074,7 @@ function barLayout(members: readonly ChartSeries[], room: BarRoom, plotLeft: num
     const { places, count } = placesOf(members);
     return {
         down, binned: binWidth !== undefined, width: room.width, fits: room.fits, plotLeft, dpr,
-        alone: places.size === 1 && !members.some(s => s.kind === 'change'),
+        alone: [false, true].every(side => members.filter(s => standsBeside(s) && s.mirrored === side).length < 2) && !members.some(s => s.kind === 'change'),
         offset: id => (defined(places.get(id), `the place of '${id}'`) - (count - 1) / 2) * room.width,
     };
 }
@@ -3090,7 +3100,7 @@ function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
                 const baseY = y(b.base);
                 return Object.freeze({
                     x: map(b.x) + offset, halfWidth: width / 2, baseY,
-                    endY: s.stack === undefined ? seen(baseY, y(b.end), b.end < b.base) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
+                    endY: s.stack === undefined ? seen(baseY, y(b.end), s.mirrored || b.end < b.base) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
                     role: b.role, forecast: forecastAt(s, b.x) !== undefined,
                 });
             }),
@@ -3121,7 +3131,7 @@ function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
         const lo = Math.min(0, least(ends));
         const hi = Math.max(0, greatest(ends));
         if (hi >= axis.min && lo <= axis.max) {
-            const up = hi > 0 || lo === 0;
+            const up = !s.mirrored && (hi > 0 || lo === 0);
             const baseY = y(up ? lo : hi);
             placed.push(Object.freeze({
                 x: laid.plotLeft + (column + 0.5) / laid.dpr, halfWidth: 0.5 / laid.dpr, baseY, endY: seen(baseY, y(up ? hi : lo), !up),
@@ -3131,7 +3141,8 @@ function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
             }));
         }
         if (held.length > 1) {
-            thinned.push(Object.freeze({ from: first.x, to: last.x, min: least(ends), max: greatest(ends), count: held.length }));
+            const [min, max] = s.mirrored ? [0 - greatest(ends), 0 - least(ends)] : [least(ends), greatest(ends)];
+            thinned.push(Object.freeze({ from: first.x, to: last.x, min, max, count: held.length }));
         }
     }
     return pieceOf(s, look, s.name, false, { forecastLineStyle: forecastStyle, bars: placed, thinned });
@@ -3403,14 +3414,14 @@ function stackNotes(members: readonly ChartSeries[], stacks: readonly Stack[], l
         const count = s.points.filter(p => p.y === null && inRange(p.x)).length;
         return count === 0 ? [] : [`${s.name}: ${count === 1 ? '1 bin has no value.' : `${grouped(count)} bins have no value.`}`];
     });
-    return [...missing, ...stacks.filter(stack => stack.kind === 'amount').flatMap(stack => {
+    return [...missing, ...belowZeroNotes(members, inRange), ...stacks.filter(stack => stack.kind === 'amount').flatMap(stack => {
         if (stack.shares !== undefined) {
             return shareNotes(stack, stack.shares, from, to);
         }
         const at = stack.members.length < 2 ? [] : stackedAt(stack).filter(a => inRange(a.x));
         const lacking = at.filter(a => a.total === null).length;
         return [
-            ...(lacking === 0 ? [] : [`${stack.name}: ${lacking === 1 ? '1 stack lacks a value, so it has no total.' : `${grouped(lacking)} stacks lack a value, so they have no total.`}`]),
+            ...(lacking === 0 ? [] : [`${stack.name}: ${lacking === 1 ? `1 stack lacks a ${lackOf(stack)}, so it has no total.` : `${grouped(lacking)} stacks lack a ${lackOf(stack)}, so they have no total.`}`]),
             ...(at.some(a => a.mixed && a.total !== null) ? [`${stack.name}: the line across a stack marks its total, where values of both signs stand in it.`] : []),
         ];
     })];
@@ -3419,7 +3430,7 @@ function stackNotes(members: readonly ChartSeries[], stacks: readonly Stack[], l
 // What the heights of a Stack of shares are, and where it has none and why (ADR-0901).
 function shareNotes(stack: Stack, { of }: Shares, from: number, to: number): string[] {
     const without = stackedAt(of).filter(a => a.x >= from && a.x <= to).map(withoutShares);
-    const why = [['missing', 'where a series has no value'], ['mixed', 'where values of both signs stand in it'], ['zero', 'where its total is zero']] as const;
+    const why = [['missing', `where a series has no ${lackOf(of)}`], ['mixed', 'where values of both signs stand in it'], ['zero', 'where its total is zero']] as const;
     return [
         `${stack.name}: drawn as shares of its total${stack.members.length < of.members.length ? ', hidden series included' : ''}.`,
         ...why.flatMap(([reason, where]) => {
@@ -3581,7 +3592,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     // Its series' code is its prices', not its volume's (ADR-0810).
     const axis = withSteps(count => {
         const n = orItsEnds(nice)(0, max === 0 ? 1 : max, count);
-        return linearAxis('left', { lo: n.min, hi: n.max, step: n.step, zero: true, shares: false }, plot, false, undefined);
+        return linearAxis('left', { lo: n.min, hi: n.max, step: n.step, zero: true, shares: false, lengths: false }, plot, false, undefined);
     }, made => [made], lineHeight);
     const volumes = candles.flatMap(c => {
         if (c.volume === null) {

@@ -110,6 +110,8 @@ internal static class HeatMaps
             return "holds its value between its points: a cell of a heat map holds the value at one position.";
         if (s.Stack is { } stack)
             return $"is in the stack '{stack}', and colours do not add up: a heat map takes its series without one.";
+        if (s.Mirrored)
+            return "is mirrored, and a colour has no other side.";
         if (s.Axis == AxisSide.Right)
             return "reads on the right axis, and a heat map has one scale, its colours'.";
         if (s.Sampler is not null)

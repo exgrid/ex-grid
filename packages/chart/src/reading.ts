@@ -2,7 +2,8 @@
 // the pointer, each by its own Series Kind, an Observation's mark (ADR-0290) and an edge (ADR-0321). A value
 // is only ever one the Consumer handed in or its sampler answered; nothing is read between two points. The
 // port of the C# engine's `ChartReadings`, held to it by the shared cases under tests/cases/chart/.
-import { stackAt, stackOf, stacksOf } from './bars';
+import { reachOfValue } from './back-to-back';
+import { lackOf, stackAt, stackOf, stacksOf } from './bars';
 import type { ChartDefinition } from './definition';
 import { boxesOf, type DrawnBox } from './distributions';
 import { eventPosition, eventTextWidth } from './event-marks';
@@ -437,7 +438,7 @@ function totalsAt(definition: ChartDefinition, panel: PanelScene, visible: reado
         }
         const all = definition.series.filter(s => s.panel === panel.name && s.stack === stack.name).length;
         const shown = stack.members.length < all ? `${String(stack.members.length)} of ${String(all)} series` : null;
-        const lacks = at.missing.length === 0 ? null : `no value for ${at.missing.join(', ')}`;
+        const lacks = at.missing.length === 0 ? null : `no ${lackOf(stack)} for ${at.missing.join(', ')}`;
         // What the shown ones are of the whole, which is all of it where every one is shown.
         const whole = shown === null || at.total === null ? undefined : stack.shares?.wholeAt(x);
         const part = whole === undefined || at.total === null ? null : writeShare(toNumber(at.total) / whole);
@@ -457,7 +458,7 @@ function withoutWhole({ of }: Shares, x: number): string | null {
         case undefined:
             return null;
         case 'missing':
-            return `no shares: no value for ${defined(at, 'what the stack holds').missing.join(', ')}`;
+            return `no shares: no ${lackOf(of)} for ${defined(at, 'what the stack holds').missing.join(', ')}`;
         case 'mixed':
             return 'no shares: values of both signs';
         case 'zero':
@@ -554,7 +555,8 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
         if (held.length > 1) {
             const lo = firstBy(held, toNumber, (a, b) => a < b);
             const hi = firstBy(held, toNumber, (a, b) => a > b);
-            const at = s.kind === 'amountPerPeriod' ? null : stands((toNumber(lo) + toNumber(hi)) / 2);
+            const middle = s.kind === 'amountPerPeriod' ? undefined : reachOfValue(s, (toNumber(lo) + toNumber(hi)) / 2);
+            const at = middle === undefined ? null : stands(middle);
             return make(`${writeValue(s, lo)} – ${writeValue(s, hi)}`,
                 `${String(held.length)} points, ${writeSpan(axis, thinned.from, thinned.to)}`, at);
         }
@@ -576,7 +578,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
             return make(null, 'no amount here', null);
         }
         const bar = piece.bars.find(b => b.from <= x && x <= b.to);
-        const against = againstTarget(s, x, own.y);
+        const against = s.backToBack && own.y !== null && toNumber(own.y) < 0 ? 'below zero, not drawn' : againstTarget(s, x, own.y);
         return own.y === null ? make(null, join('missing', against), null)
             : make(writeValue(s, own.y), join(join(shareOf(toNumber(own.y)), against), forecast(s, x)), bar === undefined ? null : bar.endY);
     }

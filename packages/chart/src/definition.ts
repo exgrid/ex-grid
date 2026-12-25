@@ -2,6 +2,7 @@
 // refused when it is made, with the sentence that says why (spine rule 1).
 import { amountRefusal, checkStacks, standsBeside } from './bars';
 import { breaksRefusal } from './axis-breaks';
+import { backToBack, backToBackRefusal } from './back-to-back';
 import { binRefusal } from './bins';
 import { clockOf, dateOf, dayOfWeek, finerClock, momentOf } from './day-numbers';
 import { distributionRefusal, isWhole } from './distributions';
@@ -139,7 +140,7 @@ function checkedBoxes({ size, as }: PriceBoxes, where: string): PriceBoxes {
 /** One series with its defaults applied, its values checked. */
 export function chartSeries(options: ChartSeriesOptions): ChartSeries {
     const {
-        step = 'preceding', axis = 'left', panel = '', share = false, interpolated = false, segments = [], forecasts = [], details = [], edges = [], thinned = [],
+        step = 'preceding', axis = 'left', panel = '', share = false, mirrored = false, interpolated = false, segments = [], forecasts = [], details = [], edges = [], thinned = [],
     } = options;
     const where = `'${options.name}'`;
     const bars = options.bars === undefined ? [] : options.bars.map(b => Object.freeze({
@@ -196,6 +197,8 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         ...(keys === undefined ? {} : { keys: effectiveKeys }),
         ...(options.fromZero === undefined ? {} : { fromZero: options.fromZero }),
         share,
+        mirrored,
+        backToBack: mirrored,
         interpolated,
         // What the definition checked is copied and frozen, so a Consumer's later change to what it handed
         // in cannot reach past the checks (CONVENTIONS.md, "Immutable base plus a thin diff").
@@ -421,7 +424,7 @@ export class ChartDefinition {
     constructor(options: ChartDefinitionOptions) {
         const { notes = [], referenceLines = [], axisBreaks = [], eventMarks = [], firstKeys = [] } = options;
         const axis = chartAxis(options.axis);
-        this.#series = Object.freeze(options.series.map(chartSeries));
+        this.#series = backToBack(options.series.map(chartSeries));
         this.#axis = timed(axis, this.#series);
         this.#notes = Object.freeze([...notes]);
         validate(this.#axis, this.#series);
@@ -449,6 +452,10 @@ export class ChartDefinition {
         const inBoxes = boxesRefusal(this.#axis, this.#series);
         if (inBoxes !== undefined) {
             throw new ChartRefusedError(inBoxes);
+        }
+        const sidesProblem = backToBackRefusal(this.#series);
+        if (sidesProblem !== undefined) {
+            throw new ChartRefusedError(sidesProblem);
         }
         checkStacks(this.#series);
         this.#referenceLines = Object.freeze(referenceLines.map(l => checkedReferenceLine(l, this.#series)));

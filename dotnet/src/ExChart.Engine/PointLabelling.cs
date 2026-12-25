@@ -179,7 +179,7 @@ internal static class PointLabelling
             .Where(a => a.Total is not null && a.X >= from && a.X <= to && stack.Shares?.Wholes.ContainsKey(a.X) != false).Select(a =>
         {
             var total = a.Total!.Value.ToDouble();
-            var below = total < 0 && stack.Shares is null;
+            var below = stack.Members[0].Mirrored || (total < 0 && stack.Shares is null);
             var side = below ? Side.Below : Side.Above;
             var stands = reached[a.X].Append(0);
             return new DrawnValue(below ? stands.Min() : stands.Max(), a.X, a.X, -1, a.Total.Value, axis.Write(a.X), total,
@@ -238,7 +238,7 @@ internal static class PointLabelling
         {
             var p = s.Points[b.Point];
             var value = ShareOf(wholes, (steps is null ? p.Y : steps[b.Point]) ?? throw new InvalidOperationException($"A bar of '{s.Id}' has no value."), b.X);
-            var side = b.End < b.Base ? Side.Below : Side.Above;
+            var side = s.Mirrored || b.End < b.Base ? Side.Below : Side.Above;
             yield return new DrawnValue(stacked ? (b.Base + b.End) / 2 : b.End, b.X, b.X, b.Point, value, PointName(s, axis, p),
                 b.Role == BarRole.Total ? null : value.ToDouble(), _ => side, _ => stacked ? AtBar.Middle : AtBar.End);
         }
