@@ -601,7 +601,8 @@ function openedOn(spec: GridViewSpecReading): string {
 }
 
 // What a Value Field shows, as the answer says it: a Custom Aggregation by its name, of its field where it reads it (ADR-0888).
-function summarized(value: PivotValueField): string {
+function summarized(layout: PivotLayout, value: PivotValueField): string {
+    if (layout.calculatedFields?.some(({ name }) => name === value.field) === true) return `the calculated field ${value.field}`;
     const custom = value.customAggregation;
     if (custom === undefined) return `${aggregationTitle(value.aggregation)} of ${value.field}`;
     return pivotReadsOwnField(custom.expression) ? `${custom.name} of ${value.field}` : custom.name;
@@ -637,7 +638,7 @@ function sayView(view: BoundView): string {
             if (layout.rows.length > 0) parts.push(`rows ${and(layout.rows.map(f => placedAs(layout, f.field)))}`);
             if (layout.columns.length > 0) parts.push(`columns ${and(layout.columns.map(f => placedAs(layout, f.field)))}`);
             if (layout.filters.length > 0) parts.push(`filtered by ${and(layout.filters.map(f => placedAs(layout, f.field)))}`);
-            parts.push(layout.values.length === 0 ? 'no values' : `values ${and(layout.values.map(summarized))}`);
+            parts.push(layout.values.length === 0 ? 'no values' : `values ${and(layout.values.map(value => summarized(layout, value)))}`);
             const rows = view.snapshot === undefined ? 'a report' : count(view.snapshot.rowCount, 'row');
             return `${named} is a pivot of ${rows} of ${view.view.input}: ${parts.join('; ')}.`;
         }

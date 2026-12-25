@@ -1220,6 +1220,32 @@
       }
     },
     {
+      "name": "ADR-0889 §4, ADR-0914: a calculated field is refused by its name",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Price",
+            "aggregation": "sum"
+          }
+        ],
+        "calculatedFields": [
+          {
+            "name": "Price",
+            "formula": "=Amount/Quantity"
+          }
+        ]
+      },
+      "expect": {
+        "refused": "pivotTable",
+        "saying": "Price is a calculated field, which is not written into a PivotTable yet."
+      }
+    },
+    {
       "name": "ADR-0889 §4: the sum of a date part is refused, and its count is not",
       "data": "trades",
       "layout": {

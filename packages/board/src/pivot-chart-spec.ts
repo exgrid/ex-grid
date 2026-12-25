@@ -68,6 +68,11 @@ export function checkPivotChart(spec: BoardPivotChartSpec, path: string, pivot: 
     if (!spec.stack) return;
     if (spec.kind === 'level') throw new BoardRefusedError(`${path}.stack`, "Lines are not stacked: leave out 'stack', or draw the figures as an amount.");
     if (columns.length === 0) throw new BoardRefusedError(`${path}.stack`, `Pivot '${pivot.id}' has no columns to stack: place a field in its columns, or leave out 'stack'.`);
+    const formula = values.find(({ field }) => pivot.layout.calculatedFields?.some(({ name }) => name === field) === true);
+    if (formula !== undefined) {
+        throw new BoardRefusedError(`${path}.stack`, `The calculated field '${formula.field}' need not add up across the pivot's columns, so it is not stacked: `
+            + "leave out 'stack', or use a sum or a count.");
+    }
     const custom = values.find(({ customAggregation }) => customAggregation !== undefined);
     if (custom?.customAggregation !== undefined) {
         throw new BoardRefusedError(`${path}.stack`, `The custom aggregation '${custom.customAggregation.name}' of '${custom.field}' does not add up across the pivot's columns, so it is not stacked: `

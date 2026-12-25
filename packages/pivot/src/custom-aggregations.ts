@@ -55,14 +55,15 @@ export interface SummarizeBy {
     readonly numberFormat: string | undefined;
 }
 
-/** The choices of "Summarize value field by" on one Value Field, and what each stands for. */
+/** The choices of "Summarize value field by" on one Value Field, and what each stands for; a calculated field's is Sum
+ * alone (ADR-0914). */
 export class SummarizeChoices {
     readonly choices: readonly PivotChoice<PivotAggregationChoice>[];
     /** The choice the Value Field stands on. */
     readonly held: PivotAggregationChoice;
     readonly #meant = new Map<string, SummarizeBy>();
 
-    constructor(value: PivotValueField, offers: readonly PivotOfferedAggregation[], features: PivotSourceFeatures, words: PivotScreenWords) {
+    constructor(value: PivotValueField, offers: readonly PivotOfferedAggregation[], features: PivotSourceFeatures, words: PivotScreenWords, calculated: boolean) {
         const choices: PivotChoice<PivotAggregationChoice>[] = [];
         const add = (choice: PivotAggregationChoice, label: string, by: SummarizeBy): void => {
             const unanswered = unansweredBy(by, value.field, features);
@@ -71,11 +72,11 @@ export class SummarizeChoices {
                 ? { value: choice, label, enabled: true }
                 : { value: choice, label, enabled: false, reason: words.fill('aggregation-not-offered', words.word(pivotAggregationNameId(unanswered))) }));
         };
-        for (const aggregation of pivotAggregations) add(aggregation, words.word(pivotAggregationNameId(aggregation)), { aggregation, custom: undefined, numberFormat: undefined });
+        for (const aggregation of calculated ? ['sum'] as const : pivotAggregations) add(aggregation, words.word(pivotAggregationNameId(aggregation)), { aggregation, custom: undefined, numberFormat: undefined });
         const standing = value.customAggregation;
         let held: PivotAggregationChoice = value.aggregation;
         let named = false;
-        for (const offer of offers) {
+        for (const offer of calculated ? [] : offers) {
             const custom = pivotCustomAggregation({ name: offer.name, expression: offer.expression });
             const same = pivotCustomAggregationsEqual(custom, standing);
             if (!same && offer.fields !== undefined && !offer.fields.includes(value.field)) continue;

@@ -98,6 +98,7 @@ ExPivot.Engine.PivotIconStep.OrEqual.get -> bool
 ExPivot.Engine.PivotIconStep.PivotIconStep(ExPivot.Engine.PivotScalePlace! place, bool orEqual = true) -> void
 ExPivot.Engine.PivotIconStep.Place.get -> ExPivot.Engine.PivotScalePlace!
 ExPivot.Engine.PivotItemKey.ToValue() -> object?
+ExPivot.Engine.PivotLayout.CalculatedFieldReads(string! name) -> System.Collections.Generic.IReadOnlyList<string!>!
 ExPivot.Engine.PivotLayout.CalculatedFields.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotCalculatedField!>!
 ExPivot.Engine.PivotLayout.CalculatedFields.init -> void
 ExPivot.Engine.PivotReportMetadata.ConditionalScales.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotConditionalScale!>!

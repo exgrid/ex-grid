@@ -91,6 +91,11 @@ internal static class PivotChartSpec
             throw new BoardRefusedException($"{path}.stack", "Lines are not stacked: leave out 'stack', or draw the figures as an amount.");
         if (columns.Count == 0)
             throw new BoardRefusedException($"{path}.stack", $"Pivot '{pivot.Id}' has no columns to stack: place a field in its columns, or leave out 'stack'.");
+        if (values.FirstOrDefault(value => pivot.Layout.CalculatedFields.Any(field => field.Name == value.Field)) is { } formula)
+        {
+            throw new BoardRefusedException($"{path}.stack", $"The calculated field '{formula.Field}' need not add up across the pivot's columns, so it is not stacked: "
+                + "leave out 'stack', or use a sum or a count.");
+        }
         if (values.FirstOrDefault(value => value.CustomAggregation is not null) is { CustomAggregation: { } custom } own)
         {
             throw new BoardRefusedException($"{path}.stack", $"The custom aggregation '{custom.Name}' of '{own.Field}' does not add up across the pivot's columns, so it is not stacked: "

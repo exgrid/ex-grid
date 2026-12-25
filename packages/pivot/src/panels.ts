@@ -833,7 +833,7 @@ export class ValueFieldSettingsDraft implements PanelDraft<PivotValueFieldSettin
         this.#handlers = handlers;
         const { layout, index, words, features, customAggregations } = model;
         const value = elementAt(layout.values, index);
-        this.#summarize = new SummarizeChoices(value, customAggregations, features, words);
+        this.#summarize = new SummarizeChoices(value, customAggregations, features, words, layout.calculatedFields?.some(({ name }) => name === value.field) === true);
         const showValuesAsChoices = pivotShowValuesAsList.map(choice => Object.freeze<PivotChoice<PivotShowValuesAs>>({
             value: choice, label: words.word(pivotShowValuesAsNameId(choice)), enabled: true,
         }));

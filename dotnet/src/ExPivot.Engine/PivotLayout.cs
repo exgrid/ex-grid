@@ -421,6 +421,18 @@ public sealed record PivotLayout
         init => _calculatedFields = value is null ? throw new ArgumentNullException(nameof(CalculatedFields)) : PivotCalculatedFields.Checked(value);
     }
 
+    /// <summary>The source's fields a calculated field reads the sums of, itself or through another, each once (ADR-0914).</summary>
+    /// <param name="name">The calculated field, one of <see cref="CalculatedFields"/>.</param>
+    /// <exception cref="ArgumentException">The layout has no calculated field of that name.</exception>
+    /// <exception cref="InvalidOperationException">It reads itself, or is too large, which the message says.</exception>
+    public IReadOnlyList<string> CalculatedFieldReads(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (CalculatedFields.Named(name) is null)
+            throw new ArgumentException($"The layout has no calculated field named '{name}' (ADR-0914).", nameof(name));
+        return PivotCalculatedFields.Problem(CalculatedFields, name) is { } problem ? throw new InvalidOperationException(problem) : [.. PivotCalculatedFields.Reads(CalculatedFields, name)];
+    }
+
     /// <summary>The fields this layout can place, as the Field List shows them (ADR-0783): <paramref name="fields"/> in
     /// their order, a grouped one in its groups, and each group with a name of its own after the field it groups;
     /// then the calculated fields, in theirs (ADR-0914).</summary>

@@ -16,7 +16,7 @@ export {
 } from './aggregates/formula';
 export {
     calculatedFieldsEqual as pivotCalculatedFieldsEqual, calculatedReading as pivotCalculatedFieldsReading, calculatedReads as pivotCalculatedFieldReads,
-    pivotCalculatedField, type PivotCalculatedField,
+    calculatedProblem as pivotCalculatedFieldUncomputable, pivotCalculatedField, type PivotCalculatedField,
 } from './layout/calculated-field';
 export { calculatedFieldProblem as pivotCalculatedFieldProblem, removeCalculatedField, setCalculatedField, type PivotCalculatedFieldProblem } from './layout/layout-edits';
 export type { PivotLabel } from './words/pivot-words';

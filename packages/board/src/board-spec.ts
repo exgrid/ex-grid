@@ -7,7 +7,10 @@ import {
     readJsonText, shapeColumn, type DataShape, type JsonObject, type JsonValue,
 } from '@ex-grid/data';
 import type { AxisValues, ChartPeriod } from '@ex-grid/chart';
-import { isPivotTimeline, pivotExpressionReads, pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
+import {
+    aggregationTitle, isPivotTimeline, pivotCalculatedFieldReads, pivotCalculatedFieldUncomputable, pivotExpressionReads, pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError,
+    readPivotLayoutJson, type PivotLayout,
+} from '@ex-grid/pivot-engine';
 import { readChartView, type BoardChartSeries } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
@@ -604,7 +607,8 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
             throw new BoardRefusedError(`${path}.layout`, `The pivot groups field '${group.field}' as '${group.name}', which is a column of input '${data}'; a group takes the name of its own field, or one no column has.`);
         }
     }
-    const placed = [...layout.filters, ...layout.rows, ...layout.columns].map(f => sourceField(layout, f.field)).concat(layout.values.map(f => f.field));
+    const calculated = calculatedReadsOf(layout, input, data, `${path}.layout`);
+    const placed = [...layout.filters, ...layout.rows, ...layout.columns].map(f => sourceField(layout, f.field)).concat(layout.values.map(f => f.field).filter(name => !calculated.has(name)));
     for (const field of placed) {
         if (shapeColumn(input, field) === undefined) {
             throw new BoardRefusedError(`${path}.layout`, `The pivot places field '${field}', which input '${data}' does not declare.`);
@@ -613,6 +617,8 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
     checkLayout(layout, input, `${path}.layout`);
     // Written by whoever wrote the Board: a user who drops a ratio on Values sees `Sum of margin`, said for what it is (ADR-0802).
     const reads = layout.values.flatMap(({ field, aggregation, customAggregation }, i) => {
+        const sums = calculated.get(field);
+        if (sums !== undefined) return sums.map(read => ({ field: read, aggregation: 'sum' as const }));
         if (customAggregation === undefined) return [{ field, aggregation }];
         return pivotExpressionReads(customAggregation.expression, field).map(read => {
             if (shapeColumn(input, read.field) !== undefined) return read;
@@ -632,6 +638,38 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
         }
     }
     return Object.freeze({ kind: 'pivot', id, title, input: data, layout, data: Object.freeze([data]) });
+}
+
+// The calculated fields of a pivot's layout, each with the columns it sums (ADR-0914): what the engine would throw for once it
+// computes is refused here by its path.
+function calculatedReadsOf(layout: PivotLayout, input: DataShape, data: string, path: string): ReadonlyMap<string, readonly string[]> {
+    const { calculatedFields } = layout;
+    if (calculatedFields === undefined) return new Map();
+    const columns = new Set(input.columns.map(({ name }) => pivotFoldedText(name)));
+    const groups = new Set(layout.groups?.map(({ name }) => pivotFoldedText(name)));
+    const reads = new Map(calculatedFields.map(({ name }, i) => {
+        const at = `${path}.calculatedFields[${String(i)}]`;
+        const folded = pivotFoldedText(name);
+        if (columns.has(folded)) throw new BoardRefusedError(at, `The calculated field '${name}' has the name of a column of input '${data}'; name it otherwise.`);
+        if (groups.has(folded)) throw new BoardRefusedError(at, `The calculated field '${name}' has the name of a group; name it otherwise.`);
+        const uncomputable = pivotCalculatedFieldUncomputable(calculatedFields, name);
+        if (uncomputable !== undefined) throw new BoardRefusedError(at, uncomputable);
+        const fields = pivotCalculatedFieldReads(calculatedFields, name);
+        const unknown = fields.find(field => shapeColumn(input, field) === undefined);
+        if (unknown !== undefined) throw new BoardRefusedError(at, `The calculated field '${name}' reads '${unknown}', which input '${data}' does not declare.`);
+        return [name, fields] as const;
+    }));
+    for (const area of ['filters', 'rows', 'columns'] as const) {
+        layout[area].forEach(({ field }, i) => {
+            if (reads.has(field)) throw new BoardRefusedError(`${path}.${area}[${String(i)}]`, `The pivot places the calculated field '${field}' in ${area}; one stands in values only.`);
+        });
+    }
+    layout.values.forEach(({ field, aggregation, customAggregation }, i) => {
+        if (reads.has(field) && (aggregation !== 'sum' || customAggregation !== undefined)) {
+            throw new BoardRefusedError(`${path}.values[${String(i)}]`, `The calculated field '${field}' is summarised by ${customAggregation === undefined ? aggregationTitle(aggregation) : customAggregation.name}; a calculated field takes sum alone.`);
+        }
+    });
+    return reads;
 }
 
 // What a Pivot Layout's own reader leaves to the engine, which throws for it once it computes (ADR-0060, ADR-0061, ADR-0641):
@@ -664,6 +702,7 @@ function checkLayout(layout: PivotLayout, input: DataShape, path: string): void 
         });
     }
     const columns = new Set(input.columns.map(({ name }) => pivotFoldedText(name)));
+    const calculated = new Set(layout.calculatedFields?.map(({ name }) => pivotFoldedText(name)));
     const captions = new Set<string>();
     layout.values.forEach(({ field, caption }, i) => {
         if (caption === undefined) return;
@@ -671,6 +710,7 @@ function checkLayout(layout: PivotLayout, input: DataShape, path: string): void 
         const folded = pivotFoldedText(caption);
         if (caption === '') throw new BoardRefusedError(at, `The value of '${field}' has an empty caption; leave it out for Excel's own, such as Sum of ${field}.`);
         if (columns.has(folded)) throw new BoardRefusedError(at, `The value of '${field}' is captioned '${caption}', which is a column's name; caption it otherwise, such as Total ${caption}.`);
+        if (calculated.has(folded)) throw new BoardRefusedError(at, `The value of '${field}' is captioned '${caption}', which is a calculated field's name; caption it otherwise, such as Total ${caption}.`);
         if (captions.has(folded)) throw new BoardRefusedError(at, `Two values are captioned '${caption}'.`);
         captions.add(folded);
     });
