@@ -13,7 +13,7 @@
          9.4.0 this package's own selects have no role and no name where the keyboard is, and
          below 9.2.0 Field Settings can open with the keyboard nowhere; the grid's Wrapper,
          which it brings in, needs 9.6.0. -->
-    <PackageReference Include="MudBlazor" Version="[9.6.0,10.0.0)" />
+    <PackageReference Include="MudBlazor" Version="[9.16.0, 10.0.0)" />
   </ItemGroup>
 
   <ItemGroup>

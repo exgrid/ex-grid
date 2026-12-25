@@ -22,7 +22,7 @@
          .nuspec. Where MudBlazor's net10.0 build asks for a higher
          Microsoft.AspNetCore.Components.Web than the core's 10.0.0, that is MudBlazor's
          floor, not a choice made here. -->
-    <PackageReference Include="MudBlazor" Version="[9.6.0,10.0.0)" />
+    <PackageReference Include="MudBlazor" Version="[9.16.0, 10.0.0)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <!-- 9.x from its floor, 9.6.0, as ExGrid.MudBlazor takes it (ADR-0022, ADR-0205). -->
-    <PackageReference Include="MudBlazor" Version="[9.6.0,10.0.0)" />
+    <PackageReference Include="MudBlazor" Version="[9.16.0, 10.0.0)" />
   </ItemGroup>
 
   <ItemGroup>
