@@ -107,6 +107,10 @@ public static partial class BoardSpec
                 json.WritePropertyName("figure");
                 WriteFigure(json, figure.Figure);
                 break;
+            case BoardSheetView sheet:
+                json.WritePropertyName("sheet");
+                json.WriteRawValue(sheet.Spec);
+                break;
             default:
                 throw new InvalidOperationException($"Internal: a view of the type {view.GetType().Name}.");
         }

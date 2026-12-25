@@ -6,7 +6,8 @@
  * @packageDocumentation
  */
 export type {
-    BoardCell, BoardChartView, BoardFigureView, BoardGridView, BoardLink, BoardOutputDeclaration, BoardPivotView, BoardReading, BoardRow, BoardView,
+    BoardCell, BoardChartView, BoardFigureView, BoardGridView, BoardLink, BoardOutputDeclaration, BoardPivotView, BoardReading, BoardRow, BoardSheetView,
+    BoardView,
 } from './board-spec';
 export { boardDefaultRowHeight, boardInput, boardVersion, boardView, readBoard } from './board-spec';
 export type { GridViewSpecReading, ShapedColumn, ShapedTone } from './grid-view-spec';
@@ -15,6 +16,8 @@ export type {
     DifferenceTone, FigureBound, FigureComparison, FigureCondition, FigureMeasure, FigurePart, FigureRange, FigureSpecReading, FigureTrend, TrendPeriod,
 } from './figure-spec';
 export type { FigureCompared, FigureShown, FigureText, FigureTrendPoint, FigureTrendShown } from './figure';
+export type { SheetSpec, SheetSpecCell, SheetSpecFormat, SheetSpecWidth, SheetViewSpecReading } from './sheet-view-spec';
+export { readSheetViewSpec, sheetSpecMostCells } from './sheet-view-spec';
 export type { ShapedGrid, ShapedRow } from './shaped-grid';
 export { checkShapedPage, dateFormat, dateTimeFormat, fetchedColumns, integerFormat, shapedColumns, shapedGrid, shapedRows } from './shaped-grid';
 export type { BoardRangeEnd, BoardRangeEnds } from './board-range';
@@ -24,6 +27,8 @@ export { LinkCondition, narrowedPositions, narrowedSnapshot } from './link-condi
 export { BoardOutput } from './board-output';
 export type { BindBoardOptions, BindBoardThroughOptions, BoundView, SelectedRows } from './bound-board';
 export { BoundBoard, BoundChartView, BoundFigureView, BoundGridView, BoundPivotView, bindBoard, bindBoardThrough, boardChartPixels } from './bound-board';
+export { BoundSheetView } from './bound-sheet';
+export type { SheetTableRows } from './sheet-workbook';
 export type { BoardCellsQuery, BoardChartQuery, BoardQuery, BoardSource, PivotCellItems, ShapedPage } from './board-source';
 export { valuesUnder } from './board-source';
 export type { AnswerBoardOptions, BoardSpecAnswer, BoardSpecTool } from './board-tool';
@@ -32,6 +37,6 @@ export { sayFigures } from './board-figures';
 export type { DataDescriptionAnswer, DescribeDataTool } from './describe-data';
 export { answerDescribeData, describeDataTool, describeSnapshot } from './describe-data';
 export type { BoardColumnKinds, BoardDiffParts, BoardDiffReading } from './board-diff';
-export { BoardChartChange, BoardDiff, BoardGridChange, BoardPivotChange } from './board-diff';
+export { BoardChartChange, BoardDiff, BoardGridChange, BoardPivotChange, BoardSheetChange } from './board-diff';
 export type { BoardChrome, BoardHandle, BoardMounts, BoardOptions } from './create-board';
 export { boardGap, boardTitleHeight, createBoard, createBoardWith, familyMounts } from './create-board';

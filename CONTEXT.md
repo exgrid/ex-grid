@@ -200,7 +200,7 @@ _Avoid_: dataset id, reference
 
 **Board**:
 JSON an AI writes once and a workflow runs without AI: views of the family (grids, pivots, charts,
-Figure Views) laid out in rows and columns, the links that narrow one by another's selection, and the outputs it
+Figure Views, sheets) laid out in rows and columns, the links that narrow one by another's selection, and the outputs it
 hands on when the user confirms. Drawn by ExBoard, which never rewrites it
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
 _Avoid_: dashboard, layout, page
@@ -224,8 +224,8 @@ columns are the selected rows' own, compared as tuples, never as a list per colu
 _Avoid_: filter link, cross-filter, master-detail
 
 **Board Diff**:
-What the user changed while a Board ran (sorts, widths, a pivot's layout, a chart's range), raised as
-one diff the host may lay over the Board next time
+What the user changed while a Board ran (sorts, widths, a pivot's layout, a chart's range, a sheet's
+cells), raised as one diff the host may lay over the Board next time
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
 _Avoid_: board state, user settings
 

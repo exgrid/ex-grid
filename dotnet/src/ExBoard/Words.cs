@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ExBoard;
@@ -34,6 +35,32 @@ internal static partial class Words
     {
         var line = OneLine(text);
         return (line.Length > LabelLength ? $"{line[..LabelLength]}..." : line).Replace("|", "\\|", StringComparison.Ordinal);
+    }
+
+    /// <summary><paramref name="text"/> as JSON writes a string and nothing more, as JavaScript's <c>JSON.stringify</c>
+    /// does: a quote, a backslash, a control character and a lone surrogate escaped, and every other character as it is, so
+    /// that an AI reads a Formula or a name as the user typed it.</summary>
+    public static string JsonText(string text)
+    {
+        var json = new StringBuilder("\"", text.Length + 2);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            var paired = char.IsHighSurrogate(c) ? i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]) : i > 0 && char.IsHighSurrogate(text[i - 1]);
+            json.Append(c switch
+            {
+                '"' => "\\\"",
+                '\\' => "\\\\",
+                '\b' => "\\b",
+                '\f' => "\\f",
+                '\n' => "\\n",
+                '\r' => "\\r",
+                '\t' => "\\t",
+                _ when c < ' ' || (char.IsSurrogate(c) && !paired) => string.Create(CultureInfo.InvariantCulture, $"\\u{(int)c:x4}"),
+                _ => c.ToString(),
+            });
+        }
+        return json.Append('"').ToString();
     }
 
     [GeneratedRegex("[\\p{Cc}\\u2028\\u2029]+", RegexOptions.CultureInvariant)]

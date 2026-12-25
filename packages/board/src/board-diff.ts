@@ -15,14 +15,17 @@ import {
 import {
     PivotFormatError, PivotVersionError, readPivotLayoutJson, writePivotLayoutJson, type PivotLayout,
 } from '@ex-grid/pivot-engine';
+import { SheetDocumentError, WorkbookDocument } from '@ex-grid/sheet-engine';
 import { declaredInput, type BoardGridView, type BoardReading, type BoardView } from './board-spec';
 import { members } from './json-members';
+import { sameWorkbook, writesSheet } from './sheet-workbook';
 
 const rootKeys = ['version', 'views'];
-const partKinds = ['grid', 'pivot', 'chart'] as const;
+const partKinds = ['grid', 'pivot', 'chart', 'sheet'] as const;
 const gridKeys = ['viewState', 'hidden', 'kinds'];
 const pivotKeys = ['layout', 'kinds'];
 const chartKeys = ['hidden', 'range', 'scale'];
+const sheetKeys = ['written', 'workbook'];
 const rangeKeys = ['from', 'to', 'yFrom', 'yTo'] as const;
 const scales: readonly AxisScale[] = Object.freeze(['proportional', 'categories', 'logarithmic']);
 
@@ -90,6 +93,22 @@ export class BoardChartChange {
     }
 }
 
+/** A sheet's part of a Board Diff (ADR-0800): the Workbook as the Board wrote it when the user changed it, and as the user
+ * left it. It is laid only over a Board that writes the same sheet. */
+export class BoardSheetChange {
+    /** The Workbook Document the Board wrote. */
+    readonly written: WorkbookDocument;
+    /** The Workbook Document as the user left it. */
+    readonly workbook: WorkbookDocument;
+
+    /** A sheet's part. */
+    constructor(written: WorkbookDocument, workbook: WorkbookDocument) {
+        this.written = written;
+        this.workbook = workbook;
+        Object.freeze(this);
+    }
+}
+
 /** The parts of a Board Diff, each keyed by its view's id; a view has one part at most. */
 export interface BoardDiffParts {
     /** The grids' parts. */
@@ -98,6 +117,8 @@ export interface BoardDiffParts {
     readonly pivots?: ReadonlyMap<string, BoardPivotChange>;
     /** The charts' parts. */
     readonly charts?: ReadonlyMap<string, BoardChartChange>;
+    /** The sheets' parts. */
+    readonly sheets?: ReadonlyMap<string, BoardSheetChange>;
 }
 
 /** A Board Diff laid against a Board ({@link BoardDiff.fitTo}). */
@@ -110,8 +131,8 @@ export interface BoardDiffReading {
 
 /**
  * What the user changed in a running Board (ADR-0340, Q7), one part per view that differs from what the Board writes:
- * a grid's View State and the columns hidden from it, a pivot's layout, and a chart's hidden series, range and axis
- * (ADR-0272). Running a Board never rewrites it; the host may keep this per user ({@link BoardDiff.toJson}), read it
+ * a grid's View State and the columns hidden from it, a pivot's layout, a chart's hidden series, range and axis
+ * (ADR-0272), and a sheet's Workbook Document (ADR-0800). Running a Board never rewrites it; the host may keep this per user ({@link BoardDiff.toJson}), read it
  * back ({@link BoardDiff.read}) and lay it over the Board next time ({@link BoardDiff.fitTo}). Making it the default
  * is writing a new Board.
  */
@@ -127,15 +148,18 @@ export class BoardDiff {
     readonly pivots: ReadonlyMap<string, BoardPivotChange>;
     /** The charts' parts, by view id. */
     readonly charts: ReadonlyMap<string, BoardChartChange>;
+    /** The sheets' parts, by view id. */
+    readonly sheets: ReadonlyMap<string, BoardSheetChange>;
 
     /** A Diff of these parts. A view with more than one part is refused with a `TypeError`. */
     constructor(parts: BoardDiffParts) {
         this.grids = new Map(parts.grids);
         this.pivots = new Map(parts.pivots);
         this.charts = new Map(parts.charts);
+        this.sheets = new Map(parts.sheets);
         const named = new Set<string>();
-        for (const id of [...this.grids.keys(), ...this.pivots.keys(), ...this.charts.keys()]) {
-            if (named.has(id)) throw new TypeError(`View '${id}' has more than one part; a view is one of grid, pivot and chart.`);
+        for (const id of this.#ids()) {
+            if (named.has(id)) throw new TypeError(`View '${id}' has more than one part; a view is one of grid, pivot, chart and sheet.`);
             named.add(id);
         }
         Object.freeze(this);
@@ -143,17 +167,27 @@ export class BoardDiff {
 
     /** Whether the user changed nothing. */
     get isEmpty(): boolean {
-        return this.grids.size === 0 && this.pivots.size === 0 && this.charts.size === 0;
+        return this.grids.size === 0 && this.pivots.size === 0 && this.charts.size === 0 && this.sheets.size === 0;
+    }
+
+    /** Whether the user changed view `id`. */
+    has(id: string): boolean {
+        return this.grids.has(id) || this.pivots.has(id) || this.charts.has(id) || this.sheets.has(id);
+    }
+
+    #ids(): string[] {
+        return [...this.grids.keys(), ...this.pivots.keys(), ...this.charts.keys(), ...this.sheets.keys()];
     }
 
     /**
      * The Diff as JSON, byte for byte as ExBoard writes it, its views in the order of their ids:
      * `{"version":1,"views":{"blotter":{"grid":{"viewState":{…},"hidden":[…],"kinds":{"pnl":"decimal"}}},…}}`. A grid's
-     * View State is the core's View State JSON and a pivot's layout the Pivot Layout's, each with its own version;
+     * View State is the core's View State JSON, a pivot's layout the Pivot Layout's and a sheet's `written` and `workbook`
+     * are Workbook Documents, each with its own version;
      * `kinds` are the kinds the input declared the columns a part depends on as, when it was made.
      */
     toJson(): string {
-        const ids = ordinal([...this.grids.keys(), ...this.pivots.keys(), ...this.charts.keys()]);
+        const ids = ordinal(this.#ids());
         const views = ids.map(id => `${jsonStringText(id)}:${this.#part(id)}`);
         return `{"version":${BoardDiff.version},"views":{${views.join(',')}}}`;
     }
@@ -168,6 +202,8 @@ export class BoardDiff {
             // The Pivot Layout's own writer, its strings written again as ExBoard writes them.
             return `{"pivot":{"layout":${writeJsonText(readJsonText(writePivotLayoutJson(pivot.layout)))},"kinds":${kindsJson(pivot.kinds)}}}`;
         }
+        const sheet = this.sheets.get(id);
+        if (sheet !== undefined) return `{"sheet":{"written":${workbookJson(sheet.written)},"workbook":${workbookJson(sheet.workbook)}}}`;
         const chart = this.charts.get(id);
         if (chart === undefined) throw new Error(`Internal: view '${id}' has no part.`);
         const written = [`"hidden":${strings(chart.hiddenSeries)}`];
@@ -192,8 +228,8 @@ export class BoardDiff {
      * The Diff `json` holds, as {@link BoardDiff.toJson} wrote it. It is not yet laid against a Board:
      * {@link BoardDiff.fitTo} does that, and says what no longer fits. Refused, with a
      * {@link @ex-grid/data#BoardRefusedError} naming the path as a Board's refusal does: text that is not JSON, a
-     * version other than {@link BoardDiff.version}, a member it does not have, a view that is not one of grid, pivot and
-     * chart, a column both shown and hidden, or a part its own reader refuses.
+     * version other than {@link BoardDiff.version}, a member it does not have, a view that is not one of grid, pivot,
+     * chart and sheet, a column both shown and hidden, or a part its own reader refuses.
      */
     static read(json: string): BoardDiff {
         let root: JsonValue;
@@ -217,12 +253,13 @@ export class BoardDiff {
         const grids = new Map<string, BoardGridChange>();
         const pivots = new Map<string, BoardPivotChange>();
         const charts = new Map<string, BoardChartChange>();
+        const sheets = new Map<string, BoardSheetChange>();
         for (const id of jsonMemberNames(views)) {
             const part = jsonMember(views, id);
             const names = isJsonObject(part) ? jsonMemberNames(part) : [];
             const kind = partKinds.find(k => names.length === 1 && names[0] === k);
             if (!isJsonObject(part) || kind === undefined) {
-                throw new BoardRefusedError(`views.${id}`, `View '${id}''s part is an object holding one of grid, pivot and chart.`);
+                throw new BoardRefusedError(`views.${id}`, `View '${id}''s part is an object holding one of grid, pivot, chart and sheet.`);
             }
             const path = `views.${id}.${kind}`;
             const inner = jsonMember(part, kind);
@@ -230,10 +267,11 @@ export class BoardDiff {
                 case 'grid': grids.set(id, readGrid(inner, path)); break;
                 case 'pivot': pivots.set(id, readPivot(inner, path)); break;
                 case 'chart': charts.set(id, readChart(inner, path)); break;
+                case 'sheet': sheets.set(id, readSheet(inner, path)); break;
                 default: throw new Error(`Internal: ${String(kind satisfies never)} is not a kind of view.`);
             }
         }
-        return new BoardDiff({ grids, pivots, charts });
+        return new BoardDiff({ grids, pivots, charts, sheets });
     }
 
     /**
@@ -241,7 +279,7 @@ export class BoardDiff {
      * applied to something else (spine rule 1). A part of a view the Board no longer has, or no longer has of that
      * kind, is dropped; so is a column, a sort level or a column's filter on a column the grid no longer shows, a filter
      * set on a column declared another kind since, and a pivot layout placing a field its input no longer declares, or
-     * declares another kind. A column the grid shows that the part neither shows nor hides — one the Board has added
+     * declares another kind, and a sheet the Board writes otherwise than when the user changed it. A column the grid shows that the part neither shows nor hides — one the Board has added
      * since — is shown, last. A part that comes to what the Board writes is left out.
      */
     fitTo(board: BoardReading): BoardDiffReading {
@@ -249,6 +287,7 @@ export class BoardDiff {
         const grids = new Map<string, BoardGridChange>();
         const pivots = new Map<string, BoardPivotChange>();
         const charts = new Map<string, BoardChartChange>();
+        const sheets = new Map<string, BoardSheetChange>();
         for (const [id, change] of this.grids) {
             const view = viewOf(board, id, 'grid', dropped);
             if (view?.kind !== 'grid') continue;
@@ -269,7 +308,15 @@ export class BoardDiff {
             const view = viewOf(board, id, 'chart', dropped);
             if (view?.kind === 'chart' && !change.isNone) charts.set(id, change);
         }
-        return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts }), dropped: Object.freeze(dropped) });
+        for (const [id, change] of this.sheets) {
+            const view = viewOf(board, id, 'sheet', dropped);
+            if (view?.kind !== 'sheet') continue;
+            // The user's edits stand on the sheet they were made on: a row inserted moves what is under it, and laid over
+            // another sheet it would move something else (ADR-0800).
+            if (!writesSheet(board, view, change.written)) dropped.push(`views.${id}.sheet: the Board writes this sheet anew, so what the user changed in it is dropped.`);
+            else if (!sameWorkbook(change.workbook, change.written)) sheets.set(id, change);
+        }
+        return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts, sheets }), dropped: Object.freeze(dropped) });
     }
 
     /**
@@ -277,13 +324,14 @@ export class BoardDiff {
      * differently from `drawn` is the Board's newer word and drops the user's change to it — a grid's sorts, its filter,
      * its columns' order, a column's width or pin; a pivot's layout; a chart's range and scale, when its axis changed —
      * and every other part is kept. A part dropped where the user had changed it is named; one where the user had not is
-     * the Board's own and goes unsaid. What no longer fits `board` at all is {@link BoardDiff.fitTo}'s, laid after this.
+     * the Board's own and goes unsaid. A sheet's part is kept whole or dropped whole, by what it was made on. What no longer fits `board` at all is {@link BoardDiff.fitTo}'s, laid after this.
      */
     since(drawn: BoardReading, board: BoardReading): BoardDiffReading {
         const dropped: string[] = [];
         const grids = new Map<string, BoardGridChange>();
         const pivots = new Map<string, BoardPivotChange>();
         const charts = new Map<string, BoardChartChange>();
+        const sheets = this.sheets;
         for (const [id, change] of this.grids) {
             const was = drawn.views.find(view => view.id === id);
             const now = board.views.find(view => view.id === id);
@@ -305,7 +353,7 @@ export class BoardDiff {
                 charts.set(id, new BoardChartChange(change.hiddenSeries));
             } else charts.set(id, change);
         }
-        return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts }), dropped: Object.freeze(dropped) });
+        return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts, sheets }), dropped: Object.freeze(dropped) });
     }
 
     /** This Diff without the parts of the views `ids` names: what the user changed there is dropped, as a call's `reset`
@@ -313,7 +361,7 @@ export class BoardDiff {
     without(ids: Iterable<string>): BoardDiff {
         const gone = new Set(ids);
         const kept = <T>(parts: ReadonlyMap<string, T>) => new Map([...parts].filter(([id]) => !gone.has(id)));
-        return new BoardDiff({ grids: kept(this.grids), pivots: kept(this.pivots), charts: kept(this.charts) });
+        return new BoardDiff({ grids: kept(this.grids), pivots: kept(this.pivots), charts: kept(this.charts), sheets: kept(this.sheets) });
     }
 }
 
@@ -591,6 +639,28 @@ function readChart(node: JsonValue | undefined, path: string): BoardChartChange 
         if (scale === undefined) throw new BoardRefusedError(`${path}.scale`, `A chart's scale is one of ${scales.join(', ')}.`);
     }
     return new BoardChartChange(hidden, range, scale);
+}
+
+function readSheet(node: JsonValue | undefined, path: string): BoardSheetChange {
+    if (!isJsonObject(node)) throw new BoardRefusedError(path, "A sheet's part is an object holding the Workbook Documents 'written' and 'workbook'.");
+    members(node, sheetKeys, path, "A sheet's part");
+    const [written, workbook] = (['written', 'workbook'] as const).map(name => {
+        const document = jsonMember(node, name);
+        if (!isJsonObject(document)) throw new BoardRefusedError(`${path}.${name}`, `A sheet's part holds a Workbook Document in '${name}'.`);
+        try {
+            return WorkbookDocument.fromJson(jsonRawText(document));
+        } catch (error) {
+            if (!(error instanceof SheetDocumentError)) throw error;
+            throw new BoardRefusedError(`${path}.${name}`, error.message, { cause: error });
+        }
+    });
+    if (written === undefined || workbook === undefined) throw new Error('Internal: a sheet\'s part holds two documents.');
+    return new BoardSheetChange(written, workbook);
+}
+
+// ExSheet's own writer, its strings written again as ExBoard writes them.
+function workbookJson(document: WorkbookDocument): string {
+    return writeJsonText(readJsonText(document.toJson()));
 }
 
 function texts(node: JsonValue | undefined, path: string, message: string): readonly string[] {

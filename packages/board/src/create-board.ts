@@ -6,11 +6,13 @@ import { createChart, type ChartChrome, type ChartHandle, type ChartOptions } fr
 import { createGrid, type GridChrome, type GridHandle, type GridOptions, type TemporalLike } from '@ex-grid/core';
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
 import { createPivot, type PivotChrome, type PivotHandle, type PivotSelectionChangedEvent, type PivotViewOptions } from '@ex-grid/pivot';
+import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions } from '@ex-grid/sheet';
 import type { BoardDiff } from './board-diff';
 import type { BoardOutput } from './board-output';
 import type { BoardSource } from './board-source';
 import type { BoardCell, BoardReading, BoardRow } from './board-spec';
 import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotView } from './bound-board';
+import type { BoundSheetView } from './bound-sheet';
 import { emsOf, type FigureTrendPoint } from './figure';
 import { figureName, keptText } from './figure-spec';
 import { elementAt, messageOf } from './must';
@@ -59,7 +61,7 @@ export interface BoardOptions {
      */
     readonly diff?: BoardDiff | undefined;
     /** Raised when the user changes a view — a sort, a filter, a column's width, order, pinning or hiding, a pivot's
-     * layout, a chart's series, range or axis — with the whole Board Diff. The Board is never rewritten; the host
+     * layout, a chart's series, range or axis, a sheet's cells — with the whole Board Diff. The Board is never rewritten; the host
      * keeps this ({@link BoardDiff.toJson}) and hands it back as `diff` next time. */
     readonly onDiff?: (diff: BoardDiff) => void;
     /** The Chrome each kind of view is drawn with (ADR-0390): a Wrapper's, or the Consumer's own; the built-in
@@ -79,6 +81,8 @@ export interface BoardChrome {
     readonly pivot?: PivotChrome;
     /** The charts' Chrome. */
     readonly chart?: ChartChrome;
+    /** The sheets' Chrome (ADR-0800); left out, `grid` dresses the grid they are drawn by, and the built-in markup the rest. */
+    readonly sheet?: SheetChrome;
 }
 
 /** A Board drawn into an element, handed back by {@link createBoard}. */
@@ -104,10 +108,12 @@ export interface BoardMounts {
     readonly pivot: (element: HTMLElement, options: PivotViewOptions) => PivotHandle;
     /** Draws a chart view into `element`. */
     readonly chart: (element: HTMLElement, options: ChartOptions) => ChartHandle;
+    /** Draws a sheet view into `element`. */
+    readonly sheet: (element: HTMLElement, options: SheetOptions) => SheetHandle;
 }
 
-/** The family's own mounts, `createGrid`, `createPivot` and `createChart`, which {@link createBoard} draws with. */
-export const familyMounts: BoardMounts = Object.freeze({ grid: createGrid<ShapedRow>, pivot: createPivot, chart: createChart });
+/** The family's own mounts, `createGrid`, `createPivot`, `createChart` and `createSheet`, which {@link createBoard} draws with. */
+export const familyMounts: BoardMounts = Object.freeze({ grid: createGrid<ShapedRow>, pivot: createPivot, chart: createChart, sheet: createSheet });
 
 /**
  * Draws a Board into `element`, which becomes its root (ADR-0370 section 1): its views laid out in its rows, each
@@ -394,6 +400,7 @@ export class BoardDrawing {
             case 'pivot': this.#mounted.push(this.#pivot(bound, view, row, host, section)); break;
             case 'chart': this.#mounted.push(this.#chart(bound, view, row, cell, shares, host)); break;
             case 'figure': this.#mounted.push(drawnFigure(view, host, () => this.#share(row, cell, shares))); break;
+            case 'sheet': this.#mounted.push(this.#sheet(bound, view, row, cell, shares, host)); break;
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
         return section;
@@ -596,6 +603,47 @@ export class BoardDrawing {
         };
     }
 
+    #sheet(bound: BoundBoard, view: BoundSheetView, row: BoardRow, cell: BoardCell, shares: number, host: HTMLElement): Mounted {
+        // A Sheet stretches, and is as wide as Excel's last column. In an element as wide as what it holds, as the Wrappers'
+        // is, it would be given that width and paint every column of it: it holds nothing open, and asks for its share of
+        // the Board's width, as a figure does (ADR-0800).
+        const place = (): void => { host.style.setProperty('contain-intrinsic-inline-size', `${this.#share(row, cell, shares)}px`); };
+        host.style.setProperty('contain', 'inline-size');
+        place();
+        const options = (): SheetOptions => ({
+            document: view.document,
+            locale: this.#locale(),
+            // The height is the cells' (ADR-0800): the Sheet Tabs stand only where there is more than one Sheet to choose.
+            showSheetTabs: view.document.sheets.length > 1,
+            viewportHeight: row.height,
+            viewportWidth: 'stretch',
+            ...this.#sheetChrome(),
+            onWorkbookChanged: document => {
+                if (this.#bound !== bound) return;
+                view.edit(document);
+                this.#changed();
+            },
+        });
+        const sheet = this.#mounts.sheet(host, options());
+        let read = view.tables;
+        const push = (): void => {
+            for (const [name, rows] of read) sheet.pushLinkedTable(name, rows);
+            // An AI cannot see that a figure does not fit, so a column it gave no width is as wide as what it shows.
+            sheet.fitColumns();
+        };
+        push();
+        return {
+            destroy: () => { sheet.destroy(); },
+            redraw: () => {
+                place();
+                if (view.tables === read) return;
+                read = view.tables;
+                push();
+            },
+            dress: () => { sheet.update(options()); },
+        };
+    }
+
     // The pivots' Chrome: the Board's grid Chrome dresses their report grids where the pivot Chrome names none, as the
     // Razor ExBoard hands its Chrome to its pivots. Laid once for each Chrome handed, so a pivot handed the Board's
     // options again is handed the same object, and does not draw its parts again.
@@ -609,6 +657,13 @@ export class BoardDrawing {
         }
         const { pivot } = this.#laidPivot;
         return pivot === undefined ? {} : { chrome: pivot };
+    }
+
+    // The sheets' Chrome: their own, or the Board's grid Chrome, whose slots a Sheet hands to its grid.
+    #sheetChrome(): { readonly chrome?: SheetChrome } {
+        const chrome = this.#options.chrome;
+        if (chrome?.sheet !== undefined) return { chrome: chrome.sheet };
+        return chrome?.grid === undefined ? {} : { chrome: chrome.grid };
     }
 
     #locale(): string {

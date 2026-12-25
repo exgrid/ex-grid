@@ -198,12 +198,12 @@ mudchartdeps=$(grep -o '<dependency id="[^"]*" version="[^"]*"' <<<"$(group ExCh
   || fail "ExChart.MudBlazor's dependencies are not exactly ExChart and ExGrid.MudBlazor $version and MudBlazor [9.6.0, 10.0.0): $mudchartdeps"
 if grep -qiE '\.(js|mjs|cjs)$' <<<"$(entries ExChart.MudBlazor)"; then fail "ExChart.MudBlazor ships a script"; fi
 
-# ExBoard depends on exactly the three products it lays out, of the version it was built with, and on the
+# ExBoard depends on exactly the four products it lays out (ExSheet since ADR-0800), of the version it was built with, and on the
 # Arrow form its Script adapter sends each input's Snapshot in (ADR-0065's note of 2026-10-28), and on nothing
 # else: no engine references it (ADR-0340). The one file it serves is its Script Core's module (ADR-0370 section 1).
 boarddeps=$(grep -o '<dependency id="[^"]*" version="[^"]*"' <<<"$(group ExBoard)" | sort)
-[ "$boarddeps" = "$(printf '%s\n' "<dependency id=\"ExChart\" version=\"[$version]\"" "<dependency id=\"ExGrid\" version=\"[$version]\"" "<dependency id=\"ExGrid.Data.Arrow\" version=\"[$version]\"" "<dependency id=\"ExPivot\" version=\"[$version]\"" | sort)" ] \
-  || fail "ExBoard's dependencies are not exactly ExGrid, ExGrid.Data.Arrow, ExPivot and ExChart $version: $boarddeps"
+[ "$boarddeps" = "$(printf '%s\n' "<dependency id=\"ExChart\" version=\"[$version]\"" "<dependency id=\"ExGrid\" version=\"[$version]\"" "<dependency id=\"ExGrid.Data.Arrow\" version=\"[$version]\"" "<dependency id=\"ExPivot\" version=\"[$version]\"" "<dependency id=\"ExSheet\" version=\"[$version]\"" | sort)" ] \
+  || fail "ExBoard's dependencies are not exactly ExGrid, ExGrid.Data.Arrow, ExPivot, ExSheet and ExChart $version: $boarddeps"
 done
 boardassets=$(grep -E '^staticwebassets/' <<<"$(entries ExBoard)" | sort)
 [ "$boardassets" = "$(printf '%s\n' staticwebassets/ex-board.min.js staticwebassets/ex-board.min.js.map)" ] \

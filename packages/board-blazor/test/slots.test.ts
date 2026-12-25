@@ -81,6 +81,7 @@ function drawing(grid: Holds, pivot: Holds, slots: HTMLElement[], drawnWith: Boa
                 } as unknown as PivotHandle;
             },
             chart: () => { throw new Error('The Board draws no chart here.'); },
+            sheet: () => { throw new Error('The Board draws no sheet here.'); },
         };
         const mounts = withViews(family);
         const gridElement = document.createElement('div');
@@ -167,6 +168,7 @@ describe('A Board\'s Razor slots', () => {
             const mounts = withViews({
                 grid: () => { throw new Error('The Board draws no grid here.'); },
                 pivot: () => { throw new Error('The Board draws no pivot here.'); },
+                sheet: () => { throw new Error('The Board draws no sheet here.'); },
                 chart: (element, chartOptions) => {
                     chartsGiven.push(chartOptions);
                     const slot = document.createElement('div');

@@ -162,11 +162,11 @@
       }
     },
     {
-      "name": "ADR-0340: a Board refused at 'inputs' says why in one sentence: A Board declares at least one input.",
+      "name": "ADR-0340: a Board refused at 'inputs' says why in one sentence: A Board declares at least one input, unless every view is a sheet.",
       "read": "{\"version\": 1, \"inputs\": {}}",
       "refused": {
         "path": "inputs",
-        "message": "A Board declares at least one input."
+        "message": "A Board declares at least one input, unless every view is a sheet."
       }
     },
     {
@@ -322,19 +322,19 @@
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot, chart and figure.",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot, chart, figure and sheet.",
       "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"x\"}], \"layout\": [{\"views\": [\"x\"]}]}",
       "refused": {
         "path": "views[0]",
-        "message": "View 'x' is one of grid, pivot, chart and figure."
+        "message": "View 'x' is one of grid, pivot, chart, figure and sheet."
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot, chart and figure, not grid and chart.",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0]': View 'x' is one of grid, pivot, chart, figure and sheet, not grid and chart.",
       "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"x\", \"grid\": {}, \"chart\": {}}], \"layout\": [{\"views\": [\"x\"]}]}",
       "refused": {
         "path": "views[0]",
-        "message": "View 'x' is one of grid, pivot, chart and figure, not grid and chart."
+        "message": "View 'x' is one of grid, pivot, chart, figure and sheet, not grid and chart."
       }
     },
     {

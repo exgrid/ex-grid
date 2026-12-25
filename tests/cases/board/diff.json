@@ -94,11 +94,11 @@
       }
     },
     {
-      "name": "ADR-0340 Q7: a view's part holds one of grid, pivot and chart",
+      "name": "ADR-0340 Q7: a view's part holds one of grid, pivot, chart and sheet",
       "read": "{\"version\": 1, \"views\": {\"curve\": {\"chart\": {}, \"grid\": {}}}}",
       "refused": {
         "path": "views.curve",
-        "message": "View 'curve''s part is an object holding one of grid, pivot and chart."
+        "message": "View 'curve''s part is an object holding one of grid, pivot, chart and sheet."
       }
     },
     {
@@ -106,7 +106,7 @@
       "read": "{\"version\": 1, \"views\": {\"curve\": {\"table\": {}}}}",
       "refused": {
         "path": "views.curve",
-        "message": "View 'curve''s part is an object holding one of grid, pivot and chart."
+        "message": "View 'curve''s part is an object holding one of grid, pivot, chart and sheet."
       }
     },
     {

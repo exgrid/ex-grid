@@ -9,6 +9,7 @@ import { extremesOf, isPercent, textOf, type FigureTrendPoint, type FigureTrendS
 import { trendAxis } from './figure-spec';
 import { defined, elementAt, unreachable } from './must';
 import { integerFormat } from './shaped-grid';
+import { sheetFigures } from './sheet-said';
 import { and, count, grouped, label, oneLine } from './words';
 
 /** How many figures a pivot's report is told whole up to. */
@@ -46,6 +47,7 @@ function told(view: BoundView): string {
         case 'pivot': return pivot(view);
         case 'chart': return chart(view);
         case 'figure': return figure(view);
+        case 'sheet': return sheetFigures(view);
         default: return unreachable(view);
     }
 }

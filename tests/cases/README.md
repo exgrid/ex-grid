@@ -814,6 +814,8 @@ Board with ExBoard.Spec as a browser reads it.
 whole ([ADR-0760](../../docs/adr/0760-a-board-shows-one-figure-large-with-what-it-is-compared-with.md)), its `per`, each of its
 `compare` and its `trend` with what they took from the figure, each `where` as the list of what it keeps of a `column`:
 `values`, or `from` and `to`, a date's `{"day": …}` where it was written without a time; the
+a `sheet`'s `sheets` whole ([ADR-0800](../../docs/adr/0800-an-ai-makes-a-sheet-as-a-view-of-a-board.md)), each with its
+`cells` by address as they were filled (text as `{"text"}`, a Formula with its References moved), its `dates`, `formats`, `widths` and `frozen`; the
 `layout` as each row's `cells`, `[view, width]`, and `height`, and the `links` and `outputs`. A case about links or outputs
 alone says only those, in `links` or `outputs`. A refusal is `refused`, its `path` and its `message` whole, or `saying`,
 the words before a platform's own JSON parser speaks.

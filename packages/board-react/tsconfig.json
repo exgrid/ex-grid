@@ -13,7 +13,10 @@
       "@ex-grid/pivot": ["../pivot/src/index.ts"],
       "@ex-grid/pivot-engine": ["../pivot-engine/src/index.ts"],
       "@ex-grid/pivot-react": ["../pivot-react/src/index.ts"],
-      "@ex-grid/react": ["../react/src/index.ts"]
+      "@ex-grid/react": ["../react/src/index.ts"],
+      "@ex-grid/sheet": ["../sheet/src/index.ts"],
+      "@ex-grid/sheet-engine": ["../sheet-engine/src/index.ts"],
+      "@ex-grid/sheet-react": ["../sheet-react/src/index.ts"]
     }
   },
   "include": ["src", "test", "*.config.ts"]

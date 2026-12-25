@@ -338,6 +338,7 @@ ExSheet.Engine.FormulaCondition.Equals(ExSheet.Engine.FormulaCondition? other) -
 ExSheet.Engine.FormulaCondition.Formula.get -> string!
 ExSheet.Engine.FormulaCondition.Formula.init -> void
 ExSheet.Engine.FormulaCondition.FormulaCondition(string! Formula) -> void
+ExSheet.Engine.Entry.SheetNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExSheet.Engine.HiddenPositions
 ExSheet.Engine.HiddenPositions.Count.get -> long
 ExSheet.Engine.HiddenPositions.Equals(ExSheet.Engine.HiddenPositions? other) -> bool
@@ -461,6 +462,7 @@ ExSheet.Engine.Sheet.FrozenRows.get -> int
 ExSheet.Engine.Sheet.GetLook(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.ConditionalLook!
 ExSheet.Engine.Sheet.GetShownDrawing(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.ShownDrawing?
 ExSheet.Engine.Sheet.GetShownFormat(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.CellFormat!
+ExSheet.Engine.Sheet.GetDisplayIn(ExSheet.Engine.CellAddress address, System.Globalization.CultureInfo! culture) -> ExSheet.Engine.CellDisplay
 ExSheet.Engine.Sheet.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HintAt(string! text, int caret) -> ExSheet.Engine.ArgumentHint?

@@ -13,6 +13,8 @@ export default defineConfig({
             '@ex-grid/data': source('data'),
             '@ex-grid/pivot': source('pivot'),
             '@ex-grid/pivot-engine': source('pivot-engine'),
+            '@ex-grid/sheet': source('sheet'),
+            '@ex-grid/sheet-engine': source('sheet-engine'),
         },
     },
 });

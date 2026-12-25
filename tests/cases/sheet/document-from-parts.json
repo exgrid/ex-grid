@@ -63,6 +63,24 @@
       "then": [{"get": "undeclaredFunctions", "is": []}]
     },
     {
+      "name": "ADR-0800: the Sheets a Formula names, each once whatever its case, in its order, a quoted name as it is called",
+      "call": "Entry.parse",
+      "args": ["=SUM(Rates!B2:B9)+'My rates'!A1*RATES!$C$1+D4", {"culture": "invariant"}],
+      "then": [{"get": "sheetNames", "is": ["Rates", "My rates"]}]
+    },
+    {
+      "name": "ADR-0800: the Sheets a Formula names: a 3D Reference names the two its span ends at",
+      "call": "Entry.parse",
+      "args": ["=SUM(Jan:Mar!B2)", {"culture": "invariant"}],
+      "then": [{"get": "sheetNames", "is": ["Jan", "Mar"]}]
+    },
+    {
+      "name": "ADR-0800: the Sheets a Formula names: none where it reads its own Sheet and a Linked Table",
+      "call": "Entry.parse",
+      "args": ["=SUM(trades[pnl])+A1", {"culture": "invariant"}],
+      "then": [{"get": "sheetNames", "is": []}]
+    },
+    {
       "name": "ADR-0330 §4, ADR-0181: the names a Formula reads that nothing in it binds; a LET's names are bound: Rate and Other",
       "call": "Entry.parse",
       "args": ["=Rate*A1+LET(x,rate,x+Other)+TRUE", {"culture": "invariant"}],

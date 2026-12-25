@@ -71,10 +71,10 @@ export type ExSheetProps = Omit<SheetOptions, 'chrome' | 'toolbar'> & {
 /**
  * What a ref to an ExSheet reaches: the Sheet's handle, less what the adapter itself does with it (taking the props
  * again, and destroying the Sheet on unmount) and the hold of the Settled Mark, which is for a Framework Adapter whose
- * Chrome arrives later than its slot (ADR-0410 section 5), as ExGrid's ref leaves it out. Asked of a Sheet not mounted,
- * it throws.
+ * Chrome arrives later than its slot (ADR-0410 section 5), as ExGrid's ref leaves it out, and the widening a Board asks of
+ * a sheet an AI wrote (ADR-0800). Asked of a Sheet not mounted, it throws.
  */
-export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled'>;
+export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled' | 'fitColumns'>;
 
 /**
  * An Excel-like sheet with formulas. The element it renders is the Sheet's, which `@ex-grid/sheet` owns; every
@@ -84,9 +84,9 @@ export function ExSheet(props: ExSheetProps): ReactElement {
     const { ref, chrome, toolbar, ...given } = props;
     const element = useRef<HTMLDivElement>(null);
     const portals = useGridPortals();
-    const made = useRef<MadeMounts>({ slots: new Map() });
+    const made = useRef<SheetMountsMade>({ slots: new Map() });
     const contents = useRef<MadeToolbar>({ given: undefined, made: undefined, held: new Map() });
-    const sheetChrome = sheetChromeOf(chrome, portals, made.current);
+    const sheetChrome = sheetChromeMounts(chrome, portals, made.current);
     const sheetToolbar = sheetToolbarOf(toolbar, portals, contents.current);
     const sheetOptions: SheetOptions = {
         ...given,
@@ -176,12 +176,17 @@ export function ExSheet(props: ExSheetProps): ReactElement {
 // The mount functions made for the render functions handed, by slot: one handed again keeps its mount, so the
 // Sheet does not draw its parts again on every render. Every slot but the Toolbar Item's is made as ExGrid for React
 // makes its own, the grid's and the Sheet's alike, and the Sheet refuses a name it has not.
-interface MadeMounts {
+/** The mount functions {@link sheetChromeMounts} has made for a Sheet's render functions; begun as `{ slots: new Map() }`. */
+export interface SheetMountsMade {
+    /** The mounts by slot. */
     readonly slots: ChromeMountsMade;
+    /** The Toolbar Item's mount, and what it was made from. */
     toolbarItem?: { readonly render: unknown; readonly portals: GridPortals; readonly mount: SheetToolbarItemSlot };
-    // The Sheet's chrome made last, and what it was made from: the same chrome handed again is the same to the Sheet.
+    /** The Chrome the mounts were made from last: the same one handed again is the same to the Sheet. */
     given?: ExSheetChrome | undefined;
+    /** The portals they render through. */
     portals?: GridPortals;
+    /** The Chrome made last. */
     chrome?: SheetChrome;
 }
 
@@ -190,9 +195,10 @@ interface MadeMounts {
 // only by a press or the band's keys; a Sheet Tab's face shows only.
 const sheetKeyboardSlots: readonly string[] = ['formatCells'];
 
-// The Sheet's Chrome as the Sheet takes it: each render function as a mount function rendering through the portals.
-// Which slots there are is the Sheet's to check; a render function that is not a function is named here.
-function sheetChromeOf(given: ExSheetChrome | undefined, portals: GridPortals, made: MadeMounts): SheetChrome | undefined {
+/** The Sheet's Chrome as the Sheet takes it: each render function as a mount function rendering through the portals, for
+ * a component that draws Sheets as ExSheet does, ExBoard among them. Which slots there are is the Sheet's to check; a
+ * render function that is not a function is named here. */
+export function sheetChromeMounts(given: ExSheetChrome | undefined, portals: GridPortals, made: SheetMountsMade): SheetChrome | undefined {
     // Checked as a script may hand it, whatever its type says.
     const chrome: unknown = given;
     if (chrome === undefined) return undefined;
@@ -213,7 +219,7 @@ function sheetChromeOf(given: ExSheetChrome | undefined, portals: GridPortals, m
 
 // A Toolbar Item's mount: the render read as the part is drawn, as the C# Chrome's ToolbarItem is, so nothing drawn
 // leaves it to the built-in.
-function toolbarItemMount(render: unknown, portals: GridPortals, made: MadeMounts): SheetToolbarItemSlot {
+function toolbarItemMount(render: unknown, portals: GridPortals, made: SheetMountsMade): SheetToolbarItemSlot {
     const before = made.toolbarItem;
     if (before !== undefined && before.render === render && before.portals === portals) return before.mount;
     const mount: SheetToolbarItemSlot = (slot, context) => {

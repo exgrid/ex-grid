@@ -25,7 +25,7 @@ One repository, five products, each shipped as packages of its own:
 | **ExSheet** | A general-purpose sheet — cells addressed `A1`, Formulas computed as Excel computes them — drawn by ExGrid |
 | **ExPivot** | Excel's PivotTable — Filters, Columns, Rows and Values in a Fields pane — drawn by ExGrid |
 | **ExChart** | Charts of the data the grids show, or your application hands over, drawn as SVG — charted from a selection in a click |
-| **ExBoard** | A Board: grids, pivots, charts and single figures laid out over typed inputs, composed once as JSON (by an AI, say) and run again without it |
+| **ExBoard** | A Board: grids, pivots, charts, spreadsheets and single figures laid out over typed inputs, composed once as JSON (by an AI, say) and run again without it |
 
 Every product is written once, in TypeScript, and runs under React or Blazor
 ([ADR-0370](docs/adr/0370-the-whole-family-moves-to-typescript-and-blazor-only-adapts-it.md)): each one's
@@ -327,7 +327,7 @@ browser's own, or a polyfill such as `temporal-polyfill`. The other products and
 npm install @ex-grid/sheet-react@next   # the sheet; @ex-grid/sheet-engine alone computes, on a server too
 npm install @ex-grid/pivot-react@next   # the pivot table; @ex-grid/pivot-engine alone aggregates
 npm install @ex-grid/chart-react@next   # charts
-npm install @ex-grid/board-react@next   # a Board of grids, pivots, charts and figures
+npm install @ex-grid/board-react@next   # a Board of grids, pivots, charts, sheets and figures
 npm install @ex-grid/sheet-xlsx@next    # a Workbook opened from and saved to .xlsx
 npm install @ex-grid/pivot-xlsx@next    # a pivot report written to .xlsx
 npm install @ex-grid/pivot-chart@next   # a pivot report's chart, which @ex-grid/chart-react draws
@@ -388,7 +388,7 @@ dotnet add package ExPivot --prerelease             # the pivot table; ExPivot.E
 dotnet add package ExPivot.MudBlazor --prerelease
 dotnet add package ExChart --prerelease             # the charts; ExChart.Engine alone holds the definitions
 dotnet add package ExChart.MudBlazor --prerelease
-dotnet add package ExBoard --prerelease             # a Board of grids, pivots, charts and figures over typed inputs
+dotnet add package ExBoard --prerelease             # a Board of grids, pivots, charts, sheets and figures over typed inputs
 dotnet add package ExGrid.Data.Arrow --prerelease   # a Snapshot as Apache Arrow
 dotnet add package ExSheet.Xlsx --prerelease        # ExSheet opens and saves .xlsx; ExGrid.Data.Xlsx alone reads and writes the format
 dotnet add package ExPivot.Xlsx --prerelease        # a pivot report written to .xlsx

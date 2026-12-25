@@ -12,6 +12,7 @@ import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-s
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
 import { members, optionalText } from './json-members';
 import { elementAt } from './must';
+import { readSheetViewSpec, type SheetViewSpecReading } from './sheet-view-spec';
 
 /** A grid view (ADR-0342): its spec read against its input's declaration. */
 export interface BoardGridView {
@@ -72,8 +73,24 @@ export interface BoardFigureView {
     readonly data: readonly string[];
 }
 
-/** A view of a Board: a grid, a pivot, a chart or a figure over its inputs. */
-export type BoardView = BoardGridView | BoardPivotView | BoardChartView | BoardFigureView;
+/** A sheet view (ADR-0800): Sheets of Entries, Formulas among them, that read the Board's inputs by name. */
+export interface BoardSheetView {
+    /** What the view is. */
+    readonly kind: 'sheet';
+    /** The view's id, by which the layout places it. */
+    readonly id: string;
+    /** The view's title, or empty when it gives none. */
+    readonly title: string;
+    /** The sheet's spec, as JSON. */
+    readonly spec: string;
+    /** The sheet's spec, read against its inputs' declarations. */
+    readonly sheet: SheetViewSpecReading;
+    /** The inputs its Formulas read by name; none for a sheet that stands on its own. */
+    readonly data: readonly string[];
+}
+
+/** A view of a Board: a grid, a pivot, a chart, a figure or a sheet over its inputs. */
+export type BoardView = BoardGridView | BoardPivotView | BoardChartView | BoardFigureView | BoardSheetView;
 
 /** A view's place in a row: its id, and its share of the row's width, a whole number from 1 to 12. */
 export interface BoardCell {
@@ -87,8 +104,9 @@ export interface BoardCell {
 export interface BoardRow {
     /** The views in the row. */
     readonly cells: readonly BoardCell[];
-    /** The height, in CSS pixels, of each view's data: a grid's or a pivot's viewport, a chart's stage. A view's
-     * title and a chart's toolbar stand above it, and a Figure View is as tall as its text (ADR-0760). */
+    /** The height, in CSS pixels, of each view's data: a grid's or a pivot's viewport, a chart's stage, a sheet with
+     * its Formula Bar. A view's title and a chart's toolbar stand above it, and a Figure View is as tall as its text
+     * (ADR-0760). */
     readonly height: number;
 }
 
@@ -139,8 +157,8 @@ export const boardDefaultRowHeight = 320;
 const rootKeys = ['version', 'title', 'inputs', 'views', 'layout', 'links', 'outputs'];
 const outputKeys = ['from', 'on', 'confirm'];
 const linkKeys = ['from', 'to', 'on'];
-const viewKeys = ['id', 'title', 'grid', 'pivot', 'chart', 'figure'];
-const kinds = ['grid', 'pivot', 'chart', 'figure'] as const;
+const viewKeys = ['id', 'title', 'grid', 'pivot', 'chart', 'figure', 'sheet'];
+const kinds = ['grid', 'pivot', 'chart', 'figure', 'sheet'] as const;
 const pivotKeys = ['data', 'layout'];
 const rowKeys = ['views', 'widths', 'height'];
 
@@ -150,9 +168,9 @@ type Shapes = (name: string) => DataShape | undefined;
  * Reads a Board's JSON (ADR-0340). What it refuses, with a {@link @ex-grid/data#BoardRefusedError} naming the path and the reason
  * in one sentence: text that is not JSON, or a member written twice; a version missing, or other than
  * {@link boardVersion}; a member the Board does not have; an input's declaration; a view with no id, an id twice, or
- * other than one of grid, pivot, chart and figure; a view naming an input the Board does not declare, or a column or field the
+ * other than one of grid, pivot, chart, figure and sheet; a view naming an input the Board does not declare, or a column or field the
  * input does not declare; a pivot layout its reader refuses; a Chart Spec its reader refuses when read against the
- * declarations; a layout that places a view twice, leaves one out, names one that is not there, or gives widths or
+ * declarations; a sheet's spec {@link readSheetViewSpec} refuses; a layout that places a view twice, leaves one out, names one that is not there, or gives widths or
  * heights that are no widths or heights; a link from a view that is not a grid or a pivot, on a field a pivot does
  * not place in its rows or columns, to a view that is not there, to its own view or one that narrows it, on a column
  * its views' inputs do not all declare of one kind; and an output from a view that is not a grid, on a column its
@@ -200,10 +218,13 @@ function readRoot(root: JsonValue): BoardReading {
     const inputsValue = jsonMember(root, 'inputs');
     if (!isJsonObject(inputsValue)) throw new BoardRefusedError('inputs', "A Board declares its inputs, by name, in 'inputs'.");
     const inputs = jsonMemberNames(inputsValue).map(name => BoardInput.read(name, member(inputsValue, name), `inputs.${name}`));
-    if (inputs.length === 0) throw new BoardRefusedError('inputs', 'A Board declares at least one input.');
     const shape: Shapes = name => inputs.find(input => input.name === name)?.shape;
 
     const viewsValue = jsonMember(root, 'views');
+    // A sheet can stand on its own; every other view shows data (ADR-0800).
+    if (inputs.length === 0 && !(isJsonArray(viewsValue) && viewsValue.length > 0 && viewsValue.every(view => isJsonObject(view) && jsonMember(view, 'sheet') !== undefined))) {
+        throw new BoardRefusedError('inputs', 'A Board declares at least one input, unless every view is a sheet.');
+    }
     if (!isJsonArray(viewsValue) || viewsValue.length === 0) throw new BoardRefusedError('views', "A Board lists its views in 'views'.");
     const views: BoardView[] = [];
     viewsValue.forEach((view, i) => {
@@ -292,6 +313,7 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
             case 'pivot': fromData = from.input; break;
             case 'chart':
             case 'figure':
+            case 'sheet':
                 throw new BoardRefusedError(`${path}.from`,
                     `The link starts at view '${fromId}', a ${kindOf(from)}; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do.`);
             default: throw new Error(`Internal: ${String(from satisfies never)} is not a view.`);
@@ -379,7 +401,7 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
     const written = kinds.filter(k => jsonMember(view, k) !== undefined);
     const [kind] = written;
     if (written.length !== 1 || kind === undefined) {
-        throw new BoardRefusedError(path, `View '${id}' is one of grid, pivot, chart and figure${written.length === 0 ? '' : `, not ${written.join(' and ')}`}.`);
+        throw new BoardRefusedError(path, `View '${id}' is one of grid, pivot, chart, figure and sheet${written.length === 0 ? '' : `, not ${written.join(' and ')}`}.`);
     }
     const at = `${path}.${kind}`;
     const spec = member(view, kind);
@@ -396,6 +418,10 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
         case 'figure': {
             const figure = readFigureSpec(spec, at, shape);
             return Object.freeze({ kind, id, title, figure, data: Object.freeze([...figureInputs(figure)]) });
+        }
+        case 'sheet': {
+            const sheet = readSheetViewSpec(spec, shape, at);
+            return Object.freeze({ kind, id, title, spec: jsonRawText(spec), sheet, data: sheet.data });
         }
         default: throw new Error(`Internal: ${String(kind satisfies never)} is not a kind.`);
     }
