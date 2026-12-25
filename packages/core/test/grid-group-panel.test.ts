@@ -146,8 +146,8 @@ describe('the Group Panel', () => {
         expect([asked, chips(root)]).toEqual([[['Desk', 'Book'], ['Book']], ['Book']]);
     });
 
-    it('VZ-46 / ADR-0862: the column menu groups by a column and stops, with the panel or without it, and not by one that is not groupable', async () => {
-        const { root, asked } = await grouped(['Desk'], { showGroupPanel: false });
+    it.each([true, false])('VZ-46 / ADR-0862: the column menu groups by a column and stops, with the panel or without it, and not by one that is not groupable (shown: %s)', async showGroupPanel => {
+        const { root, asked } = await grouped(['Desk'], { showGroupPanel });
         openColumnMenu(root, 0);
         defined(item(root, 'Group by this column'), 'the command').click();
         await painted();
