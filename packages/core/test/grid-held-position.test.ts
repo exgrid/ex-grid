@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EditDiscardReason, GridEditIntent } from '../src/cells/edit-intent';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridSource } from '../src/source/grid-source';
 import type { RowKey } from '../src/source/row-key';
 import { mount, painted, q, scrollTo, trades, unmountAll, type Told, type Trade } from './grid-harness';

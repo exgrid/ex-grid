@@ -2,7 +2,8 @@ import type { CellPosition } from '../selection/cell';
 import type { SelectionRange } from '../selection/range';
 import { browserReports } from './browser-reports';
 import type { GridPopoverContext, GridPopoverPlace } from './consumer-popover';
-import { GridView, type GridOptions, type GridTurn, type GridViewRead, type ViewPlace } from './grid-view';
+import { GridView, type GridTurn } from './grid-view';
+import type { GridOptions, GridViewRead, ViewPlace } from './grid-options';
 
 /** A grid drawn into an element, handed back by {@link createGrid}. */
 export interface GridHandle<Row> {

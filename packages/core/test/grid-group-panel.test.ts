@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { groupedWith } from '../src/dom/group-panel';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { defined } from '../src/must';
 import { mount, painted, q, trades, type Trade } from './grid-harness';
 

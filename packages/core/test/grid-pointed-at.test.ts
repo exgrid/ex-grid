@@ -6,7 +6,7 @@
 // whose text was written from outside are handed to the Consumer that wrote it.
 import { afterEach, describe, expect, it } from 'vitest';
 import { actionColumn, type GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { GridPointedAt, type GridPointArrow, type GridPointedPress } from '../src/dom/pointed-at';
 import type { GridSelection } from '../src/selection/selection';
 import { mount, painted, q, trades, unmountAll, type Trade, styleOf } from './grid-harness';

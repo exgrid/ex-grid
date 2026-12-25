@@ -9,7 +9,7 @@ import type { GridColumn } from '../src/dom/grid-column';
 import { GridPresentationDefaults } from '../src/grid-presentation-defaults';
 import { cellTextMeasure } from '../src/dom/cell-paint';
 import { gridCellMetrics, gridCellTextMeasure, gridHeaderRequiredPx, gridTextGeometry, onGridCellFontLoaded, onGridFontLoaded } from '../src/text-geometry';
-import type { FontProblem, GridOptions } from '../src/dom/grid-view';
+import type { FontProblem, GridOptions } from '../src/dom/grid-options';
 import { mount, painted, rowsOf, unmountAll } from './grid-harness';
 
 afterEach(unmountAll);

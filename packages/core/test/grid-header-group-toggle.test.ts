@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { HeaderGroupToggle } from '../src/columns/header-groups';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridHeaderGroup, GridOptions } from '../src/dom/grid-view';
+import type { GridHeaderGroup, GridOptions } from '../src/dom/grid-options';
 import { GridSource } from '../src/source/grid-source';
 import { cell } from '../src/selection/cell';
 import { selectionRange } from '../src/selection/range';

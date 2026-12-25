@@ -10,7 +10,7 @@ import type { GridClearIntent } from '../src/clipboard/clear-intent';
 import type { GridPasteIntent } from '../src/clipboard/paste-intent';
 import { pasteRefusalLabelIds, columnPlaceholder as refusalColumnPlaceholder, rowPlaceholder as refusalRowPlaceholder } from '../src/chrome/refusal-words';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import type { GridReplaceRequest, GridReplaceWrite } from '../src/finding/replace';
 import type { CellPosition } from '../src/selection/cell';

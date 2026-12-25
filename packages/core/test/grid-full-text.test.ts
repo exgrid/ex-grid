@@ -3,7 +3,7 @@
 // (ADR-0859). What is cut is the grid's own decision from the widths it paints by, never a measurement.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { mount, painted, q, scrollTo, trades, unmountAll, type Trade } from './grid-harness';
 
 afterEach(unmountAll);

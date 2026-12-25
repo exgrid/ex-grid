@@ -2,7 +2,7 @@
 // Layer 2 (ADR-0350 section 13): a row's toggle (ADR-0710). The grid draws it and notifies; the source opens and closes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionColumn, type GridColumn, type GridRowToggled } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { gridLabelIds } from '../src/chrome/command-ids';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import { cell } from '../src/selection/cell';

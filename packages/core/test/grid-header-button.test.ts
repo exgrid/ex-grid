@@ -3,7 +3,7 @@
 // Header Group, and notifies its press with where that header stands; what opens is the Consumer's.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridHeaderButton, GridHeaderButtonPress, GridHeaderPlace } from '../src/dom/header-button';
 import { cell } from '../src/selection/cell';
 import { mount, painted, unmountAll } from './grid-harness';

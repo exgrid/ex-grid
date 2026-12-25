@@ -4,7 +4,7 @@
 // and a drag of the rows under it never leaps to it.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridSource as GridSourceShape, GroupSpans } from '../src/source/grid-source';
 import { GridSource } from '../src/source/grid-source';
 import { GroupSpanIndex } from '../src/viewport/group-spans';

@@ -3,7 +3,7 @@
 // field holds only what is typed and not yet asked.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { InMemoryGridSource } from '../src/source/in-memory-source';
 import { mount, painted, q, rowsOf, scrollTo, unmountAll } from './grid-harness';
 

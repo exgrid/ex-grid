@@ -9,7 +9,7 @@ import { Temporal } from 'temporal-polyfill';
 import { describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { FilterSpec, GridFilter } from '../src/query/filter';
 import { GridSource } from '../src/source/grid-source';
 import { japaneseGridWords } from '../src/chrome/japanese-grid-words';

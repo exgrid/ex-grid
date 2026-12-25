@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { GridEditIntent } from '../src/cells/edit-intent';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { selectionRange } from '../src/selection/range';
 import type { GridSelection } from '../src/selection/selection';
 import { mount, painted, q, trades, type Trade } from './grid-harness';

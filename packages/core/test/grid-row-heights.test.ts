@@ -4,7 +4,7 @@
 // they change, and paints no row again for a height that is not its own.
 import { afterEach, describe, expect, it } from 'vitest';
 import { GridSource } from '../src/source/grid-source';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { RowHeights } from '../src/viewport/row-heights';
 import { columns, mount, painted, q, scrollTo, trades, unmountAll, type Trade } from './grid-harness';
 

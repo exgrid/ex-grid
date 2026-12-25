@@ -10,7 +10,7 @@ import type { GridClearIntent } from '../src/clipboard/clear-intent';
 import type { GridPasteIntent } from '../src/clipboard/paste-intent';
 import type { GridColumn } from '../src/dom/grid-column';
 import type { GridContextMenuContext } from '../src/dom/grid-command';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import { Selection, type GridSelection } from '../src/selection/selection';
 import { GridSource } from '../src/source/grid-source';

@@ -9,7 +9,7 @@ import { checkedCompletion, completionPlace } from '../src/dom/completion';
 import { wireEditorCompletion } from '../src/dom/slot-wiring';
 import type { GridEditorCompletionSlotContext } from '../src/dom/grid-chrome';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { defined } from '../src/must';
 import type { SelectionRange } from '../src/selection/range';
 import { mount, painted, q, trades, unmountAll, type Trade, styleOf } from './grid-harness';

@@ -8,7 +8,7 @@
 // held in place, it would have the browser scroll the columns under it for nothing.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { GridView } from '../src/dom/grid-view';
 import { mount, painted, q, scrollTo, Told, trades, unmountAll, type Trade, styleOf } from './grid-harness';
 

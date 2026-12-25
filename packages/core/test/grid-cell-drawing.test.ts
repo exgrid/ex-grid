@@ -6,7 +6,7 @@ import type { CellAppearance } from '../src/cells/cell-appearance';
 import type { CellBar, CellIcon, CellMark } from '../src/cells/cell-drawing';
 import { CellTextMetrics } from '../src/columns/cell-text-metrics';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { GridSource } from '../src/source/grid-source';
 import { mount, painted, unmountAll } from './grid-harness';
 

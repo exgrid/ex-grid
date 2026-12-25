@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { GridColumn } from '../src/dom/grid-column';
 import type { GridChromeSlot, GridFindPanelSlotContext } from '../src/dom/grid-chrome';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { findAllPage, type GridFindAllPage, type GridFindAllRequest } from '../src/finding/find-all';
 import type { GridSelection } from '../src/selection/selection';
 import { GridSource } from '../src/source/grid-source';

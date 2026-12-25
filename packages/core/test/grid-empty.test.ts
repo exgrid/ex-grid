@@ -3,7 +3,7 @@
 // are rows is not known, and a way out where a filter left none.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridFilter } from '../src/query/filter';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { GridSource } from '../src/source/grid-source';
 import { InMemoryGridSource } from '../src/source/in-memory-source';
 import { columns, mount, painted, q, trades, unmountAll, type Trade } from './grid-harness';

@@ -3,7 +3,7 @@
 // inside its Filter; the box holds only what is typed and not yet asked.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GridFilter } from '../src/query/filter';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { InMemoryGridSource } from '../src/source/in-memory-source';
 import { columns, mount, painted, q, trades, unmountAll, type Trade } from './grid-harness';
 

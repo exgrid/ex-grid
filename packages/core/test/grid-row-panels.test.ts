@@ -3,7 +3,7 @@
 // nothing else in the grid knows of it: the rows keep their positions, the Selection its rectangles, the cells their height.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GridRowPanel } from '../src/dom/row-panel-slots';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import { GridSource } from '../src/source/grid-source';
 import { RowHeights } from '../src/viewport/row-heights';
 import { columns, mount, painted, q, scrollTo, trades, unmountAll, type Trade } from './grid-harness';

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { GridCommand, GridContextMenuContext } from '../src/dom/grid-command';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridSelection } from '../src/selection/selection';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import { columns, mount, painted, q, trades, type Trade, styleOf } from './grid-harness';

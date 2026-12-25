@@ -5,7 +5,7 @@
 // leaves (ADR-0011), and one that does not fit the rows is dropped as any would be.
 import { describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
-import type { GridOptions } from '../src/dom/grid-view';
+import type { GridOptions } from '../src/dom/grid-options';
 import type { GridSelection } from '../src/selection/selection';
 import { columns, mount, painted, q, scrollTo, trades, type Trade } from './grid-harness';
 
