@@ -241,6 +241,8 @@
     line-height: inherit;
     background: transparent;
     color: inherit;
+}
+.mud-ex-grid .ex-name-box .mud-ex-name-box {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

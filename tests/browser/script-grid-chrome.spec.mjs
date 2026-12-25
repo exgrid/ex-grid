@@ -180,7 +180,7 @@ test('ADR-0410 / ADR-0051: the Formula Bar\'s fields are MudBlazor\'s, and what 
     await settled(grid(page));
     await cell(page, 3, 1).click({ force: true });
     await settled(grid(page));
-    const text = grid(page).locator('input.mud-ex-formula-bar-text');
+    const text = grid(page).locator('textarea.mud-ex-formula-bar-text');
     await expect(grid(page).locator('input.mud-ex-name-box')).toHaveCount(1);
     await expect(text).not.toHaveValue('');
     // Typed into MudBlazor's field the moment it takes the keyboard, over a round trip: the core reads the field in the

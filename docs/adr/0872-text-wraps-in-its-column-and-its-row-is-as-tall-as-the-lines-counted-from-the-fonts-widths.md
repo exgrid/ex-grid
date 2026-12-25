@@ -113,6 +113,5 @@ where the Script Core does, which the shared cases hold (`tests/cases/columns/wr
 - `CONTEXT.md` gains **Wrapped Column** and **Row Fit**.
 - `ex-wrapped`, `--ex-line-pitch` and `--ex-lines-top` are internal ([ADR-0029](./0029-the-presentation-surface-is-a-short-list-of-classes-and-tokens.md)): the pitch is arithmetic, and a stylesheet that set another would hide a line.
 - The Definition of Done gains VZ-66 to VZ-70.
-- **The Cell Editor is one line**, and drops a line break its text holds. Text could hold one before this decision and could not be seen to; now it can. What the editor does with lines is a decision of its own
-  (0879 in this block of numbers).
+- A Wrapped Column's cells are edited on their lines ([ADR-0879](./0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md)).
 - ExSheet's Wrap Text, whose cells wrap one by one, rests on this one and is decided with its row heights.

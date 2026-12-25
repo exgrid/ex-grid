@@ -127,6 +127,7 @@ export type CellChangedAt<Row> = (row: Row, column: string) => number | undefine
 // @public
 export interface CellEditorView {
     readonly error: string | undefined;
+    readonly lines: boolean;
     readonly mode: 'overwrite' | 'caret' | 'point';
     readonly pending: boolean;
 }

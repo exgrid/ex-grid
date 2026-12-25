@@ -1105,6 +1105,7 @@ select.ex-filter-field { padding: 0; }
     position: static;
     z-index: auto;
     outline: none;
+    padding-top: 0;
     line-height: inherit;
     background: transparent;
     color: inherit;
@@ -1693,6 +1694,8 @@ select.ex-filter-field { padding: 0; }
     font-size: max(16px, 1em);
     line-height: normal;
 }
+/* A text of lines has room for a few there, and Enter breaks one (ADR-0879). */
+.ex-edit-dialog .ex-editor.ex-editor-framed.ex-editor-lines { height: 7.5em; padding-block: 8px; }
 /* A Chrome's own field (the cellEditor slot) fills the framed box, so its text and its own line stand across the
    whole touch target rather than at the top of it (ADR-0700 section 9). */
 .ex-edit-dialog .ex-editor.ex-editor-framed:not(input, textarea) { display: flex; }
@@ -1939,6 +1942,22 @@ select.ex-filter-field { padding: 0; }
 .ex-editor {
     outline: var(--ex-editor-outline, 2px solid Highlight);
     outline-offset: -1px;
+}
+/* An editor whose text stands on lines (ADR-0879): a text area, whose lines stand where a wrapped cell's do and
+   break in its cell's width. Its height is written inline, counted by the core; past the room there is it scrolls,
+   without a scrollbar, which would take a strip of the width its lines were counted in. */
+.ex-editor-lines, textarea.ex-editor {
+    line-height: var(--ex-line-pitch);
+    padding-top: var(--ex-lines-top);
+}
+textarea.ex-editor, .ex-editor textarea {
+    display: block;
+    resize: none;
+    overflow: auto;
+    scrollbar-width: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-autospace: no-autospace;
 }
 /* An edit whose keyboard is elsewhere is told apart (ADR-0018 section 6, ED-27): while DOM focus
    is outside the grid's root, the Cell Editor's outline is 1px wide, in the style and colour

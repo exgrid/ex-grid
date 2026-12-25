@@ -903,7 +903,8 @@ _Avoid_: Ctrl (that names one platform's key), Cmd, accel key
 The single input floated over the cell being edited. **Never placed inside the row** — that
 breaks row memoisation
 ([ADR-0010](./docs/adr/0010-chrome-seams-column-menu-editor-loading.md)). This is where
-uncommitted text lives.
+uncommitted text lives. Over a Wrapped Column's cell, or a text with line breaks, it holds them and is as tall
+as its lines ([ADR-0879](./docs/adr/0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md)).
 _Avoid_: input, editing cell
 
 **Column Editor**:

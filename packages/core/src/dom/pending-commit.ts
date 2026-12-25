@@ -325,10 +325,15 @@ export function keyDefault(field: HTMLInputElement | HTMLTextAreaElement, key: K
             if (isA(field, 'HTMLTextAreaElement') || field.list !== null) return 'lost';
             return reach(to);
         }
+        // In a text area, the start or the end of the line the text itself breaks: where its layout wraps one is not read.
         case 'Home':
-            return plain || word ? reach(0) : 'none';
-        case 'End':
-            return plain || word ? reach(value.length) : 'none';
+            if (!plain && !word) return 'none';
+            return reach(word ? 0 : value.slice(0, moving).lastIndexOf('\n') + 1);
+        case 'End': {
+            if (!plain && !word) return 'none';
+            const ends = word ? -1 : value.indexOf('\n', moving);
+            return reach(ends === -1 ? value.length : ends);
+        }
         default: {
             // A character: Control and Alt together type one, as AltGr does, and Option alone does where Command is
             // the primary key (ADR-0010).

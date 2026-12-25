@@ -116,7 +116,9 @@ import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture, type GridColumnWidthChange,
 } from './column-gestures';
-import { RowFitting } from './row-fitting';
+import { type EditorField, fieldLines, fieldText, hasLines, oneLine, writeField } from './editor-lines';
+import { edgePx, RowFitting } from './row-fitting';
+import { lineCount, WrapGeometry } from '../columns/wrapped-text';
 import { draggedRowHeightPx, leastRowHeightPx, rowsResizedWith, type GridRowHeightChange, type RowResizeGesture } from './row-gestures';
 import { CopiedRange } from './copied-range';
 import type { GridCommand, GridContextMenuContext } from './grid-command';
@@ -124,7 +126,7 @@ import {
     contextMenuRoomPx, contextMenuStyle, editDialogStyle, fillBarStyle, framedContextMenuStyle, MenuItems, popoverAcross, popoverMinWidthPx, besideCellStyle, underCellStyle, type CellBoxPx, type MenuKeyTable, type MenuPlace, type VisualRect,
 } from './menu-popover';
 import {
-    checkedChrome, columnMenuExtra, ShownSlot, SlottedEditor, SlottedFilterPanel, SlottedFindPanel, SlottedMenu, type EditorField,
+    checkedChrome, columnMenuExtra, ShownSlot, SlottedEditor, SlottedFilterPanel, SlottedFindPanel, SlottedMenu,
     type CellEditorView, type GridCellMessageSlotContext, type GridChrome,
     type GridChromeSlot, type GridLoadingIndicatorSlotContext, type GridMenuSlotContext,
 } from './grid-chrome';
@@ -1831,6 +1833,8 @@ interface OpenEdit<Row> {
     readonly element: HTMLElement;
     /** The Chrome's contents, where its cellEditor slot draws the field. */
     readonly slot: SlottedEditor | undefined;
+    /** Whether its text stands on lines, in a text area as wide as its cell (ADR-0879). */
+    readonly lines: boolean;
     /** Opened by touch: the editing dialog the field stands in, placed against the visual viewport instead of over the
      * cell, with its OK and Cancel, for the whole of the edit (ADR-0045 Q11, ADR-0700 section 9). */
     readonly dialog?: EditDialog | undefined;
@@ -2059,6 +2063,7 @@ interface BarReading<Row> {
     readonly placeholder: boolean;
     readonly text: string;
     readonly borrowed: boolean;
+    readonly lines: boolean;
     readonly named: string;
     readonly editable: boolean;
     readonly nameBoxLabel: string;
@@ -2887,6 +2892,8 @@ export class GridView<Row> {
     // fitted stand past what a grid can scroll.
     #rowFitting: RowFitting<Row> | undefined;
     #rowFitToldTo: GridSource<Row> | undefined;
+    // The widths a text is broken over lines by, a wrapped cell's and an editor's (ADR-0872, ADR-0879).
+    #lineMetrics: CellTextMetrics | undefined;
     #cappedHeights: { readonly named: RowHeights; readonly fitting: RowFitting<Row>; readonly total: number; readonly bandPx: number; readonly heights: RowHeights } | undefined;
     #appearanceStyle: OwnStyleSheet | undefined;
     #appearanceVersion = -1;
@@ -4495,9 +4502,10 @@ export class GridView<Row> {
     // where something it answers by moved: a source asks every row again for a new fit.
     #fitRows(source: GridSource<Row>, taken: Taken<Row>): void {
         const toggles = this.#rowToggle;
+        this.#lineMetrics = taken.lineFont?.metrics ?? taken.metrics.cellMetrics;
         const fitting = RowFitting.of({
             rowHeightPx: taken.metrics.rowHeightPx, fontSizePx: taken.metrics.fontSizePx,
-            metrics: taken.lineFont?.metrics ?? taken.metrics.cellMetrics,
+            metrics: this.#lineMetrics,
             columns: this.#columns.map((resolved, c) => ({ resolved, widthPx: resolved.spec.resolveWidthPx(itemAt(this.#autoWidths, c)) })),
             toggle: toggles === undefined ? undefined
                 : { column: toggles.column, levelPx: this.#metrics.headerGroupToggleWidthPx, depthOf: row => depthOf(toggles, row), from: toggles.depth },
@@ -7183,7 +7191,14 @@ export class GridView<Row> {
         return true;
     }
 
-    #startEdit(at: CellPosition, mode: OpenEdit<Row>['mode'], text: string, surface: OpenEdit<Row>['surface'] = 'cell', onOwnText = false,
+    // Whether a cell's text, opened as `text`, is edited on lines (ADR-0879): in a wrapped column always, and elsewhere
+    // where the text has a line break, which an input would drop. An entry its column reads (a choice, a day, a number of
+    // ADR-0850) is one line, wrapped or not.
+    #editedOnLines(row: Row, { column, editor }: ResolvedColumn<Row>, text: string): boolean {
+        return hasLines(text) || (editor === undefined && this.#rowFitting?.wrapsCell(row, column.name) === true);
+    }
+
+    #startEdit(at: CellPosition, mode: OpenEdit<Row>['mode'], opening: string, surface: OpenEdit<Row>['surface'] = 'cell', onOwnText = false,
         framed = false): void {
         // An edit opening ends the Copied Range, as an edit ends Excel's copy mode (ADR-0170), and a flagged cell's
         // message, which the editor's own outranks from here on (ADR-0034).
@@ -7202,10 +7217,14 @@ export class GridView<Row> {
             this.#followArmed = { focus, target: at };
         }
         const doc = this.#root.ownerDocument;
-        const { column, editor } = itemAt(this.#columns, at.column);
+        const resolved = itemAt(this.#columns, at.column);
+        const { column, editor } = resolved;
         // A checkbox's write is typed by nobody: the core's own field stands in for it (ADR-0850).
         const checks = editor?.kind === 'checkbox';
         const declared = checks ? undefined : this.#chrome?.cellEditor;
+        const held = defined(this.#rowAt(at.row), 'the row an edit opens on');
+        const lines = this.#editedOnLines(held.row, resolved, opening);
+        const text = fieldLines(opening);
         // A Chrome's cellEditor draws the field in a box of the core's (ADR-0390); it hands the field over once
         // drawn, and the keyboard owed is given then, as to the core's own.
         const slot: SlottedEditor | undefined = declared === undefined ? undefined : new SlottedEditor(doc, declared,
@@ -7213,7 +7232,7 @@ export class GridView<Row> {
             (): CellEditorView => {
                 const edit = this.#edit;
                 if (edit === undefined || edit.slot !== slot) throw new Error('Internal: the cell editor\'s view is read while its edit is not open.');
-                return { mode: edit.mode, error: edit.error, pending: this.#pending !== undefined && this.#pending.edit === edit };
+                return { mode: edit.mode, error: edit.error, pending: this.#pending !== undefined && this.#pending.edit === edit, lines: edit.lines };
             },
             (control, preventScroll, owed) => {
                 if (this.#edit?.slot !== slot) return;
@@ -7229,14 +7248,12 @@ export class GridView<Row> {
                 field.readOnly = this.#pending !== undefined && this.#pending.edit === edit;
                 this.#invalidate();
             });
-        const element = slot?.box ?? doc.createElement('input');
+        const element = slot?.box ?? doc.createElement(lines ? 'textarea' : 'input');
         element.className = 'ex-editor';
-        if (isA(element, 'HTMLInputElement')) {
-            element.value = text;
-            // The software keyboard of digits where the platform has one. iOS's has no minus sign, so a column that takes a
-            // negative number keeps the whole keyboard (ADR-0850).
-            if (editor?.kind === 'number' && editor.min !== undefined && editor.min >= 0) element.inputMode = 'decimal';
-        }
+        if (slot === undefined) builtInEditor(element).value = text;
+        // The software keyboard of digits where the platform has one. iOS's has no minus sign, so a column that takes a
+        // negative number keeps the whole keyboard (ADR-0850).
+        if (slot === undefined && editor?.kind === 'number' && editor.min !== undefined && editor.min >= 0) element.inputMode = 'decimal';
         // One uncommitted text in two places: what is typed in the cell is shown in the bar (ADR-0051), and a
         // press back into the cell types there again. Heard on the box a Chrome draws in, as its field's events rise.
         element.addEventListener('input', this.#onEditorTyped);
@@ -7252,11 +7269,10 @@ export class GridView<Row> {
         // The coloured text is laid over the core's own field only, whose text it is measured to match (ADR-0057).
         if (slot === undefined) this.#hearSurface(builtInEditor(element));
         const rowKey = this.#source.rowKey;
-        const held = defined(this.#rowAt(at.row), 'the row an edit opens on');
         const dialog = framed ? this.#editDialog(at) : undefined;
         const opened: OpenEdit<Row> = {
             dialog,
-            cell: at, mode, element, slot, source: this.#source, columnNames: this.#columnNames, sequence: this.#sequence(),
+            cell: at, mode, element, slot, lines, source: this.#source, columnNames: this.#columnNames, sequence: this.#sequence(),
             key: rowKey === undefined ? undefined : keyOf(rowKey, held.row, 'The row an edit opens on'),
             seenText: this.#paintedTextAt(at), openedOn: held.row, error: undefined,
             awaits: this.#userWritesOver(at), rebaseOwed: false, surface, untypedText: onOwnText ? text : undefined,
@@ -7418,6 +7434,14 @@ export class GridView<Row> {
         if (this.#completionListOpen() && this.#completionMoved(edit)) this.#requestCompletion(edit);
         const listed = this.#completionListOpen();
         const overPoint = listed && this.#completionOverPoint(edit);
+        // Alt+Enter breaks the line, as in Excel; in the editing dialog, whose OK commits and whose software keyboard has
+        // no Alt, Enter does (ADR-0879).
+        if (edit.lines && isA(event.target, 'HTMLTextAreaElement')
+            && (canonical === 'Alt+Enter' || (canonical === 'Enter' && edit.dialog !== undefined && !listed))) {
+            this.#taken(event);
+            typeText(event.target, '\n', 'insertLineBreak');
+            return;
+        }
         const keys = listed ? overPoint ? 'completionOverPoint' : 'completion'
             : edit.mode === 'caret' ? 'editing' : edit.mode === 'overwrite' ? 'overwrite' : this.#pointedFromOutside ? 'pointed' : 'point';
         if (!editingKeysByMode[keys].includes(canonical)) {
@@ -8644,7 +8668,7 @@ export class GridView<Row> {
     #untouched(edit: OpenEdit<Row>): boolean {
         if (edit.untypedText === undefined) return false;
         const field = this.#surfaceOf(edit);
-        return field !== undefined && this.#composingIn !== field && field.value === edit.untypedText;
+        return field !== undefined && this.#composingIn !== field && fieldText(field, edit.untypedText) === edit.untypedText;
     }
 
     // Holds the editor (ADR-0034, ADR-0142): the typing stays, the keyboard stays in it, and the Consumer's
@@ -8932,7 +8956,8 @@ export class GridView<Row> {
     #typed(edit: OpenEdit<Row>): void {
         const stood = this.#endPointing();
         if (edit.mode === 'point') edit.mode = this.#modeAfterPointing(edit);
-        if (stood) this.#invalidate();
+        // An editor of lines grows with what is typed in it (ADR-0879).
+        if (stood || edit.lines) this.#invalidate();
         this.#tellPointState();
     }
 
@@ -9776,7 +9801,8 @@ export class GridView<Row> {
         const text = edit === undefined ? '' : this.#editorText(edit);
         const stretches = edit === undefined || outlines.askedFor !== text ? [] : layers.highlights.coloursOf(outlines.asked, this.#pointedSpan(edit));
         // The core's own field only: a Chrome's field is drawn in a look the layer is not measured against (ADR-0057).
-        const cellField = edit === undefined || edit.slot !== undefined ? undefined : builtInEditor(edit.element);
+        // An editor of lines is not coloured: the layer is one line (ADR-0879).
+        const cellField = edit === undefined || edit.slot !== undefined || !isA(edit.element, 'HTMLInputElement') ? undefined : edit.element;
         this.#gateReferenceText(layers, layers.cell, cellField, text, stretches);
         const barShown = edit !== undefined && this.#formulaBarDeclared.shown;
         setAttribute(layers.bar.element, 'style', `left: ${this.#metrics.nameBoxWidthPx}px`);
@@ -10295,7 +10321,7 @@ export class GridView<Row> {
     };
 
     // Typed in the bar: the one uncommitted text, shown over the cell as well (ADR-0051).
-    readonly #onBarTyped = (text: string, inputType: string): void => {
+    readonly #onBarTyped = (typed: string, inputType: string): void => {
         if (this.#edit === undefined) this.#onBarFocused();
         const edit = this.#edit;
         // No edit could open, though the last pass left the field writable (the column, the Selection or the rows
@@ -10303,6 +10329,14 @@ export class GridView<Row> {
         if (edit === undefined) {
             this.#invalidate();
             return;
+        }
+        // A paste of lines, which a text area takes, is typed in one line where the cell's own field takes one (ADR-0879).
+        const text = edit.lines ? typed : oneLine(typed);
+        const field = this.#bar.text;
+        if (text !== typed && field !== undefined) {
+            const { selectionStart, selectionEnd } = field;
+            this.#bar.showText(text);
+            field.setSelectionRange(selectionStart, selectionEnd);
         }
         this.#writeEditorText(edit, text);
         // Typed in the bar, a step of the edit's history as typing in the cell is; an undo there is the history's own.
@@ -10412,6 +10446,7 @@ export class GridView<Row> {
             text: edit === undefined ? read.text : this.#editorText(edit),
             borrowed: edit === undefined && read.borrowed,
             editable: edit !== undefined || read.editable,
+            lines: edit === undefined ? read.lines : edit.lines,
             nameBoxLabel: read.nameBoxLabel,
             textLabel: read.textLabel,
         });
@@ -10762,6 +10797,7 @@ export class GridView<Row> {
             focus, range, row: held?.row, declared, cellPaint: this.#cellPaint, columns: this.#columns, commandLabel: this.#commandLabel,
             editHeard: this.#editHeard, placeholder: this.#placeholderMode, text, borrowed, named: this.#nameOfFocus(focus, range),
             editable: focus !== undefined && held !== undefined && !borrowed && this.#isEditableCell(focus) && this.#typesInto(focus),
+            lines: focus !== undefined && held !== undefined && this.#editedOnLines(held.row, itemAt(this.#columns, focus.column), text),
             nameBoxLabel: this.#labelOf(gridLabelIds.nameBox),
             textLabel: this.#labelOf(gridLabelIds.formulaBar),
         };
@@ -14901,8 +14937,8 @@ export class GridView<Row> {
         if (!isA(grip, 'Element') || !this.#rowGrips.has(grip) || geometry === undefined) return undefined;
         const pressed = this.#pressedRowOf(grip);
         if (pressed === undefined) return undefined;
-        const edgePx = geometry.viewportTopPxOf(pressed.index, this.#scrollTopPx) + geometry.heightPxOf(pressed.index);
-        return { at: cellPosition(pressed.index, this.#firstVisibleColumn), leftPx: event.offsetX, topPx: edgePx - this.#metrics.resizeGripWidthPx + event.offsetY };
+        const endPx = geometry.viewportTopPxOf(pressed.index, this.#scrollTopPx) + geometry.heightPxOf(pressed.index);
+        return { at: cellPosition(pressed.index, this.#firstVisibleColumn), leftPx: event.offsetX, topPx: endPx - this.#metrics.resizeGripWidthPx + event.offsetY };
     }
 
     #endRowGesture(): void {
@@ -17302,7 +17338,7 @@ export class GridView<Row> {
         // The coloured text stands under the core's own field only: a Chrome's field is drawn in a look the layer is not
         // measured against (ADR-0057, ADR-0390).
         const layers = this.#referenceTextLayers();
-        const layer = edit.slot === undefined ? layers?.cell.element : undefined;
+        const layer = edit.slot === undefined && !edit.lines ? layers?.cell.element : undefined;
         // Over a Pinned Row the editor stands in its band, laid out against the rows the band holds (ADR-0600).
         const band = edit.dialog !== undefined || this.#away(edit) ? undefined : this.#bandOf(edit.cell.row);
         this.#editorBand = band;
@@ -17310,7 +17346,8 @@ export class GridView<Row> {
         if (edit.dialog !== undefined) {
             // In the editing dialog the field takes the dialog's width, wherever its cell has scrolled (ADR-0700 section 9).
             const look = this.#editorLook(edit);
-            setAttribute(element, 'class', look === undefined ? 'ex-editor ex-editor-framed' : `ex-editor ex-editor-framed ${look}`);
+            const base = edit.lines ? 'ex-editor ex-editor-framed ex-editor-lines' : 'ex-editor ex-editor-framed';
+            setAttribute(element, 'class', look === undefined ? base : `${base} ${look}`);
             setAttribute(element, 'style', undefined);
             setAttribute(element, 'data-ex-cell', `${edit.cell.row} ${edit.cell.column}`);
             if (element.parentNode !== edit.dialog.field) edit.dialog.field.append(element);
@@ -17323,9 +17360,9 @@ export class GridView<Row> {
             const look = this.#editorLook(edit);
             // The coloured text's mark is the gate's (#gateReferenceTexts), and is kept here.
             const shown = element.classList.contains('ex-reference-text-shown') ? ' ex-reference-text-shown' : '';
-            const base = away ? 'ex-editor ex-editor-away' : 'ex-editor';
+            const base = (away ? 'ex-editor ex-editor-away' : 'ex-editor') + (edit.lines ? ' ex-editor-lines' : '');
             setAttribute(element, 'class', `${look === undefined ? base : `${base} ${look}`}${shown}`);
-            setAttribute(element, 'style', box.style);
+            setAttribute(element, 'style', away || !edit.lines ? box.style : box.style + this.#editorLinesStyle(edit, band === undefined));
             setAttribute(element, 'data-ex-cell', `${at.row} ${at.column}`);
             if (layer !== undefined) {
                 // The coloured text takes the editor's box and look, so its characters stand where the field's do.
@@ -17356,6 +17393,26 @@ export class GridView<Row> {
             return [anchor];
         }
         return layer === undefined ? [element] : [layer, element];
+    }
+
+    // What an editor of lines adds to its cell's box (ADR-0879): its lines a pitch apart from where the cell's first stands,
+    // and room for all of them, grown down over the rows below and, past the Viewport's bottom edge, up. It is counted, as
+    // a row's height is, never measured. In a band of Pinned Rows, which clips, it keeps its cell's height and scrolls.
+    #editorLinesStyle(edit: OpenEdit<Row>, grows: boolean): string {
+        const { rowHeightPx, fontSizePx } = this.#metrics;
+        const wrapping = new WrapGeometry(rowHeightPx, fontSizePx);
+        const metrics = defined(this.#lineMetrics, 'the widths a text is broken by');
+        const widthPx = itemAt(this.#columns, edit.cell.column).spec.resolveWidthPx(itemAt(this.#autoWidths, edit.cell.column));
+        const count = lineCount(this.#editorText(edit), metrics.contentWidthPx(widthPx) - edgePx, metrics, Number.POSITIVE_INFINITY);
+        const style = `; --ex-line-pitch: ${wrapping.linePitchPx}px; --ex-lines-top: ${wrapping.topPxFor(count)}px; padding-bottom: 0px`;
+        const geometry = this.#geometry;
+        if (!grows || geometry === undefined) return style;
+        const cellPx = geometry.heightPxOf(edit.cell.row);
+        const topPx = geometry.viewportTopPxOf(edit.cell.row, this.#scrollTopPx);
+        const roomPx = this.#visibleHeightPx - this.#bandHeightPx;
+        const heightPx = Math.max(cellPx, Math.min(wrapping.heightPxFor(count), roomPx));
+        const raisedPx = Math.max(0, Math.min(topPx + heightPx - roomPx, topPx));
+        return `${style}; height: ${heightPx}px${raisedPx > 0 && heightPx > cellPx ? `; margin-top: ${-raisedPx}px` : ''}`;
     }
 
     // Whether the editor, or a message, is away from the rows painted (ADR-0011), or under a pager from the page: the
@@ -17551,7 +17608,7 @@ export class GridView<Row> {
 
     // Writes the edit's uncommitted text, as typing in the Formula Bar does (ADR-0051).
     #writeEditorText(edit: OpenEdit<Row>, text: string): void {
-        if (edit.slot === undefined) builtInEditor(edit.element).value = text;
+        if (edit.slot === undefined) writeField(builtInEditor(edit.element), text);
         else edit.slot.text = text;
     }
 
@@ -18227,8 +18284,8 @@ function headerClass(align: GridColumn<unknown>['align'], pinned: boolean, mark:
         + (gap === undefined ? '' : headingGapClasses[gap]);
 }
 
-// The core's own editor, the field its edit's box is (ADR-0010).
-function builtInEditor(element: HTMLElement): HTMLInputElement {
-    if (!isA(element, 'HTMLInputElement')) throw new Error('Internal: the built-in Cell Editor is an input.');
+// The core's own editor, the field its edit's box is (ADR-0010): a text area where its text stands on lines (ADR-0879).
+function builtInEditor(element: HTMLElement): EditorField {
+    if (!isA(element, 'HTMLInputElement') && !isA(element, 'HTMLTextAreaElement')) throw new Error('Internal: the built-in Cell Editor is an input or a text area.');
     return element;
 }

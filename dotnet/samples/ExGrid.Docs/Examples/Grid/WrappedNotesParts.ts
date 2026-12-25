@@ -1,8 +1,11 @@
-import { GridSource, type GridColumn, type GridColumnWidthChange } from '@ex-grid/core';
+import { GridSource, type GridColumn, type GridColumnWidthChange, type GridEditIntent } from '@ex-grid/core';
 import { sampleNotes, type DeskNote } from './DeskNotes';
 
 /** Every row is in hand, so the source knows how tall each one's text makes it (ADR-0872). */
 export const source = GridSource.from(sampleNotes(3000));
+
+/** What was typed, its line breaks with it: another row, never the same one changed, so the source fits it anew. */
+export const write = ({ row, value }: GridEditIntent<DeskNote>): void => { source.replaceRow(row, { ...row, text: value }); };
 
 /** The columns' widths, which the page keeps: a column that wraps declares one. */
 export interface Widths {
@@ -23,6 +26,6 @@ export const columnsAt = (widths: Widths): readonly GridColumn<DeskNote>[] => [
     { name: 'Id', type: 'number', value: n => n.id, width: widths.Id },
     { name: 'Desk', type: 'text', value: n => n.desk, width: widths.Desk },
     { name: 'Author', type: 'text', value: n => n.author, width: widths.Author },
-    { name: 'Text', type: 'text', value: n => n.text, header: 'Note', width: widths.Text, wrap: true },
+    { name: 'Text', type: 'text', value: n => n.text, header: 'Note', width: widths.Text, wrap: true, editable: true },
     { name: 'Next', type: 'text', value: n => n.next, header: 'Next step', width: widths.Next, wrap: { maxLines: 2 } },
 ];

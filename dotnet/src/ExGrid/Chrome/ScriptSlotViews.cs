@@ -178,7 +178,8 @@ public sealed record GridLoadingView(bool IsLoading, int PlaceholderRowCount);
 /// The Formula Bar's text field when the Script Core draws the grid (ADR-0051, ADR-0410 section 3). It carries nothing,
 /// and is drawn once: the text, the field's name and its <c>readonly</c> are the core's, set on the field in the browser
 /// as the Focus moves, never a round trip behind it. The core also marks its box <c>ex-formula-bar-borrowed</c> while
-/// the text is not the Focus cell's own (ADR-0125), so a stylesheet dims it there.
+/// the text is not the Focus cell's own (ADR-0125), so a stylesheet dims it there. A <c>textarea</c> shows a text of lines
+/// as it is, and an <c>input</c> in one line, whose breaks are lost once the user types there (ADR-0879).
 /// </summary>
 public sealed record GridFormulaBarTextView;
 
@@ -213,7 +214,13 @@ public sealed record GridNameBoxView;
 /// <param name="Error">The sentence a Reject or a refusal holds the editor with, while one does; null otherwise. The
 /// core has marked the field <c>aria-invalid</c> and described it by the message already.</param>
 /// <param name="IsPending">Whether the commit is pending (ADR-0380 section 3): the core has made the field read only.</param>
-public sealed record GridCellEditorView(string Column, ColumnType Type, string InitialText, CellEditMode Mode, string? Error, bool IsPending);
+public sealed record GridCellEditorView(string Column, ColumnType Type, string InitialText, CellEditMode Mode, string? Error, bool IsPending)
+{
+    /// <summary>Whether the text stands on lines (ADR-0879): its column wraps, or it has a line break of its own. Draw a
+    /// <c>textarea</c> then, and an <c>input</c> otherwise: an <c>input</c> drops line breaks, so it shows the text in one
+    /// line, and loses its breaks once the user types.</summary>
+    public bool Lines { get; init; }
+}
 
 /// <summary>
 /// A column's filter panel when the Script Core draws the grid (ADR-0009, ADR-0044, ADR-0410 section 3):

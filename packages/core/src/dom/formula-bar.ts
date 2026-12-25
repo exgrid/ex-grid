@@ -6,12 +6,13 @@
 // both cores' bars.
 
 import { isA } from './any-window';
+import { writeField, type EditorField } from './editor-lines';
 import { writeStyle } from './own-styles';
 import { GridMetrics, type GridDensity } from '../grid-metrics';
 import type { CellPosition } from '../selection/cell';
 import type { SelectionRange } from '../selection/range';
 import {
-    BarField, ViewListeners, type EditorField, type FormulaBarTextView, type GridChromeSlot, type GridFormulaBarTextSlotContext, type GridNameBoxSlotContext,
+    BarField, ViewListeners, type FormulaBarTextView, type GridChromeSlot, type GridFormulaBarTextSlotContext, type GridNameBoxSlotContext,
 } from './grid-chrome';
 import type { GridColumn } from './grid-column';
 import { isImeKey } from './ime-key';
@@ -101,6 +102,8 @@ export interface FormulaBarPaint {
     readonly text: string;
     readonly borrowed: boolean;
     readonly editable: boolean;
+    /** Whether the text stands on lines (ADR-0879). */
+    readonly lines: boolean;
     readonly nameBoxLabel: string;
     readonly textLabel: string;
 }
@@ -268,7 +271,7 @@ export class FormulaBar {
     showText(text: string): void {
         this.#shownText = text;
         const shown = this.#text.field();
-        if (shown !== undefined && shown.value !== text) shown.value = text;
+        if (shown !== undefined) writeField(shown, text);
     }
 
     paint(paint: FormulaBarPaint): void {
@@ -285,6 +288,7 @@ export class FormulaBar {
             this.#view = Object.freeze({ readOnly: !paint.editable, borrowed: paint.borrowed });
             this.#listeners.tell();
         }
+        this.#fitBuiltIn(paint.lines);
         const text = this.#text.field();
         if (text !== undefined) this.#showText(text);
         // Mounted once the bar has painted: contents that cannot be drawn are thrown with the bar laid out.
@@ -316,9 +320,13 @@ export class FormulaBar {
         });
     }
 
-    #makeText(mount: GridChromeSlot<GridFormulaBarTextSlotContext> | undefined): BarField<GridFormulaBarTextSlotContext> {
+    #makeText(mount: GridChromeSlot<GridFormulaBarTextSlotContext> | undefined, lines = false): BarField<GridFormulaBarTextSlotContext> {
         // The text field wears the Cell Editor's class: it is the editor's second surface (ADR-0051).
-        if (mount === undefined) return BarField.builtIn(field(this.#doc, 'ex-editor ex-formula-bar-text'));
+        if (mount === undefined) {
+            const text = field(this.#doc, 'ex-editor ex-formula-bar-text', lines);
+            text.classList.toggle('ex-formula-bar-borrowed', this.#view.borrowed);
+            return BarField.builtIn(text);
+        }
         const box = this.#doc.createElement('div');
         box.className = 'ex-editor ex-formula-bar-text';
         box.classList.toggle('ex-formula-bar-borrowed', this.#view.borrowed);
@@ -330,6 +338,16 @@ export class FormulaBar {
             fieldTraits(handed);
             this.#showText(handed);
         });
+    }
+
+    // The core's own text field is a text area while the text stands on lines, and an input otherwise (ADR-0879). One that
+    // holds the keyboard is left as it is: the pass after it has let go makes it anew.
+    #fitBuiltIn(lines: boolean): void {
+        const old = this.#text;
+        if (old.mount !== undefined || isA(old.box, 'HTMLTextAreaElement') === lines || this.#doc.activeElement === old.box) return;
+        this.#text = this.#makeText(undefined, lines);
+        old.box.replaceWith(this.#text.box);
+        old.dispose();
     }
 
     #showName(name: EditorField): void {
@@ -348,7 +366,7 @@ export class FormulaBar {
         if (paint === undefined) return;
         setAttr(text, 'aria-label', paint.textLabel);
         // Written only when it differs: a write moves the caret, and the text the user is typing is already there.
-        if (text.value !== this.#shownText) text.value = this.#shownText;
+        writeField(text, this.#shownText);
         text.readOnly = !paint.editable;
     }
 }
@@ -359,8 +377,8 @@ function fieldTraits(handed: EditorField): void {
     for (const [name, value] of Object.entries({ tabindex: '-1', autocomplete: 'off', spellcheck: 'false' })) setAttr(handed, name, value);
 }
 
-function field(doc: Document, className: string): HTMLInputElement {
-    const input = doc.createElement('input');
+function field(doc: Document, className: string, lines = false): EditorField {
+    const input = doc.createElement(lines ? 'textarea' : 'input');
     input.className = className;
     for (const [name, value] of Object.entries({ tabindex: '-1', autocomplete: 'off', spellcheck: 'false' })) input.setAttribute(name, value);
     return input;

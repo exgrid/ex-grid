@@ -46,7 +46,7 @@ interface WrappedColumn<Row> {
 
 // A column's edges are put on Device Pixels, so it may be painted up to one narrower than it declares (ADR-0090): its
 // lines are broken a pixel short of it, and no line is ever wider than the cell it stands in.
-const edgePx = 1;
+export const edgePx = 1;
 
 /** The wrapped columns of one grid under one set of widths: immutable, and the same object while none of them moved. */
 export class RowFitting<Row> implements GridRowFit<Row> {
@@ -140,6 +140,12 @@ export class RowFitting<Row> implements GridRowFit<Row> {
         if (cell === undefined) return undefined;
         const painted = paintedLines(cell.text, cell.roomPx, cell.metrics, this.#geometry.linesIn(heightPx));
         return { ...painted, topPx: this.#geometry.topPxFor(painted.lines.length) };
+    }
+
+    /** Whether the row's cell of `column` wraps: every cell of a wrapped column but a number among text. */
+    wrapsCell(row: Row, column: string): boolean {
+        const wrapped = this.#wrapped.get(column);
+        return wrapped !== undefined && this.#cellOf(row, wrapped.column, wrapped.roomPx) !== undefined;
     }
 
     #cellOf(row: Row, column: GridColumn<Row>, columnRoomPx: number): { readonly text: string; readonly roomPx: number; readonly metrics: CellTextMetrics } | undefined {
