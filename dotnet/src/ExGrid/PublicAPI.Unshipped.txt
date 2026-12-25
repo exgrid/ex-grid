@@ -1,4 +1,5 @@
 #nullable enable
+const ExGrid.Chrome.ColumnEditorLabelIds.ChoicesNotArrived = "column-editor-choices-not-arrived" -> string!
 const ExGrid.Chrome.GridCommandIds.GroupBy = "group-by" -> string!
 const ExGrid.Chrome.GridCommandIds.Ungroup = "ungroup" -> string!
 const ExGrid.Chrome.GridLabelIds.GroupPanel = "group-panel" -> string!

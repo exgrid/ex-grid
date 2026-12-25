@@ -132,4 +132,29 @@ describe('The Column Panel (ADR-0856)', () => {
         expect(() => mount<Trade>(declared(everyName, unheard, { columnChoices: choices.slice(1) }))).toThrow(new RegExp(`'${first}', which is not among its column choices`, 'u'));
         expect(() => mount<Trade>(declared(everyName, unheard, { columnChoices: [...choices, { name: first }] }))).toThrow(/twice/u);
     });
+
+    it('FL-42: Escape reports nothing', async () => {
+        const heard = vi.fn<(chosen: ColumnsChosen) => void>();
+        const { root, view } = mount<Trade>(declared(everyName, heard));
+        await painted();
+        view.openColumnPanel();
+        await painted();
+        await check(rowAt(root, 1));
+        await key(root.ownerDocument.activeElement, 'Escape');
+        expect([root.querySelector('.ex-column-panel'), heard.mock.calls]).toEqual([null, []]);
+    });
+
+    it.each([
+        ['another order', (heard: (chosen: ColumnsChosen) => void) => declared(everyName.toReversed(), heard)],
+        ['other choices', (heard: (chosen: ColumnsChosen) => void) => declared(everyName, heard, { columnChoices: [...choices, { name: 'Added' }] })],
+    ])('FL-44: %s closes it too, and nothing is reported', async (_, given) => {
+        const heard = vi.fn<(chosen: ColumnsChosen) => void>();
+        const { root, view } = mount<Trade>(declared(everyName, heard));
+        await painted();
+        view.openColumnPanel();
+        await painted();
+        view.update(given(heard));
+        await painted();
+        expect([root.querySelector('.ex-column-panel'), heard.mock.calls]).toEqual([null, []]);
+    });
 });

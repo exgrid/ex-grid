@@ -6854,7 +6854,10 @@ export class GridView<Row> {
         if (choices.listed === undefined) {
             this.#pend(defined(choices.asked, 'the choices a commit waits for'), {
                 controller: new AbortController(), edit, phase: 'verdict', cancelled: () => { this.#commitCancelled(edit, name); },
-            }, retake, again);
+            }, retake, again, () => {
+                // Nothing can judge the text, so it is held with the reason; a new edit asks again (ADR-0850 section 3).
+                if (this.#edit === edit) this.#holdEdit(edit, this.#labelOf(columnEditorLabelIds.choicesNotArrived));
+            });
             return false;
         }
         const shown = this.#completionListOpen() ? this.#completion : undefined;

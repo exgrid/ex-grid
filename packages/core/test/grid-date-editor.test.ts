@@ -120,6 +120,15 @@ describe('A date\'s editor (ADR-0851)', () => {
         expect(edits).toEqual([['2027-02-01', '2027-02-01']]);
     });
 
+    it('ED-73: Tab writes the day chosen by key', async () => {
+        const { root, edits } = await grid(0, 0);
+        await key('F2');
+        await key('ArrowDown', { altKey: true });
+        await key('ArrowRight');
+        await key('Tab');
+        expect([edits, root.querySelector('input.ex-editor')]).toEqual([[['2026-12-25', '2026-12-25']], null]);
+    });
+
     it('ED-73: Escape gives back the text the choosing began on and closes the calendar, and a second one leaves the edit', async () => {
         const { root, edits } = await grid(0, 0);
         await key('F2');

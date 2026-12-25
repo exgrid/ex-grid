@@ -116,6 +116,8 @@ public static class BuiltInCommandLabels
         ColumnEditorLabelIds.NextMonth => "Next month",
         ColumnEditorLabelIds.MoreChoices =>
             ColumnEditorLabelIds.ShownPlaceholder + " of " + ColumnEditorLabelIds.CountPlaceholder + " choices. Type to narrow the list.",
+        ColumnEditorLabelIds.ChoicesNotArrived =>
+            "The choices for this cell could not be read, so nothing was written. Press Escape and edit the cell again.",
         GridLabelIds.CellEditor => GridLabelIds.ColumnPlaceholder + ", row " + GridLabelIds.RowPlaceholder,
         GridLabelIds.EditorModeEnter => "Enter mode",
         GridLabelIds.EditorModeEdit => "Edit mode",

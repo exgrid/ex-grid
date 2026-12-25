@@ -1,4 +1,5 @@
 // What a grid with no rows shows in their place (ADR-0859): one sentence, and a button that clears the filter that left none.
+import { writeStyle } from './own-styles';
 
 /** What it shows now. */
 interface EmptyShown {
@@ -21,7 +22,7 @@ export class EmptyMessage {
         const { box, words, button } = made;
         const news = box.parentNode === null || words.textContent !== shown.said;
         this.#onClear = shown.onClear;
-        if (box.getAttribute('style') !== shown.style) box.setAttribute('style', shown.style);
+        writeStyle(box, shown.style);
         if (words.textContent !== shown.said) words.textContent = shown.said;
         if (shown.clear === undefined) button.remove();
         else {

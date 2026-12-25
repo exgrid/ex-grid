@@ -156,4 +156,14 @@ describe('The whole text of what is cut (ADR-0859)', () => {
         expect(() => mount<Trade>({ ...options, hideFullText: 'yes' as unknown as boolean })).toThrow('hideFullText');
         expect(() => mount<Trade>({ ...options, showEmptyMessage: 1 as unknown as boolean })).toThrow('showEmptyMessage');
     });
+
+    it('FN-24: it follows the row under the pointer: another row\'s text there takes it away', async () => {
+        const grid = await mounted();
+        const { root, view } = grid;
+        await rest(grid, 10, 30);
+        expect(shown(root)).toBe(`${long} 1000`);
+        view.update({ ...options, rows: trades(40).toReversed() });
+        await painted();
+        expect(shown(root)).not.toBe(`${long} 1000`);
+    });
 });

@@ -88,6 +88,7 @@ export const japaneseGridWordTable: ReadonlyMap<string, string> = new Map([
     ['column-editor-previous-month', '前の月'],
     ['column-editor-next-month', '次の月'],
     ['column-editor-more-choices', '{count} 件のうち {shown} 件を表示しています。入力すると絞り込めます。'],
+    ['column-editor-choices-not-arrived', 'このセルの選択肢を読み込めなかったため、何も書き込んでいません。Esc キーを押して、もう一度セルを編集してください。'],
     ['copy', 'コピー'],
     ['copy-with-headers', '見出しを含めてコピー'],
     ['paste', '貼り付け'],

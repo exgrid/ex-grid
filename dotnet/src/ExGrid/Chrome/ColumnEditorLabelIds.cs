@@ -45,4 +45,7 @@ public static class ColumnEditorLabelIds
 
     /// <summary>The line under a list of choices too long to show whole.</summary>
     public const string MoreChoices = "column-editor-more-choices";
+
+    /// <summary>A commit whose row's choices failed to arrive.</summary>
+    public const string ChoicesNotArrived = "column-editor-choices-not-arrived";
 }

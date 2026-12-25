@@ -170,4 +170,23 @@ describe('The Filter Builder (ADR-0855)', () => {
         await open(root);
         expect((q(root, '.ex-builder-operator') as HTMLSelectElement).value).toBe('period-today');
     });
+
+    it('FL-39: Cancel asks for nothing', async () => {
+        const source = sourced({ columns: {}, where });
+        const { root } = mount<Trade>(shown(source));
+        await painted();
+        await open(root);
+        type(at(root, '.ex-builder-value', 1), '9');
+        await press(q(root, '.ex-builder-cancel'));
+        expect([root.querySelector('.ex-builder'), source.snapshot().filter?.where]).toEqual([null, where]);
+    });
+
+    it('FL-40: the refusal is announced', async () => {
+        const { root } = mount<Trade>(shown(sourced()));
+        await painted();
+        await open(root);
+        await choose(at(root, '.ex-builder-column', 0), 'Notional');
+        await apply(root);
+        expect(q(root, '.ex-announce').textContent).toBe('Enter a value.');
+    });
 });

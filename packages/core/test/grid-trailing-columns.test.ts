@@ -3,7 +3,7 @@
 // `tests/cases/columns/trailing-geometry.json`'s; here is what the grid writes for the browser to hold them by.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GridOptions } from '../src/dom/grid-view';
-import { mount, painted, q, trades, unmountAll, type Trade } from './grid-harness';
+import { mount, painted, q, scrollTo, trades, unmountAll, type Trade } from './grid-harness';
 
 const rows = trades(20);
 // Twenty columns of 100 in the harness's 800: 2,000 to scroll through.
@@ -68,5 +68,45 @@ describe('Trailing Pinned Columns (ADR-0857)', () => {
         command?.click();
         await painted();
         expect(heard.mock.calls).toEqual([[19]]);
+    });
+
+    it('VZ-50, VZ-54: a Header Group over the pinned columns is held with them, and the menu never asks for a boundary through one or through the leading block', async () => {
+        const headerGroups = [{ label: 'Greeks', columns: ['C17', 'C18', 'C19'] }];
+        const { root } = mount<Trade>(options({ headerGroups, pinnedTrailingColumnCount: 3, pinnedColumnCount: 2, onPinnedTrailingCountChanged: vi.fn<(count: number) => void>() }));
+        await painted();
+        const group = q(root, '.ex-header-group');
+        expect([group.textContent, group.style.left, group.style.width, group.parentElement?.className]).toEqual(['Greeks', '500px', '300px', 'ex-header-groups-pinned']);
+        const offered = async (column: number): Promise<boolean | undefined> => {
+            q(root, `.ex-header-cell[aria-colindex="${column}"] .ex-menu-button`).click();
+            await painted();
+            const item = [...root.ownerDocument.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(each => each.textContent.includes('Pin from this column to the right'));
+            const answer = item === undefined ? undefined : !(item instanceof HTMLButtonElement && item.disabled) && item.getAttribute('aria-disabled') !== 'true';
+            document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await painted();
+            return answer;
+        };
+        expect([await offered(4), await offered(19), await offered(1)], 'C3, through the group, through the leading block').toEqual([true, false, false]);
+    });
+
+    it('VZ-51: the Cell Editor stands over the pinned column it writes, at every scroll', async () => {
+        const { root } = mount<Trade>(options({ columns: columns.map(column => ({ ...column, editable: true })), onEdit: () => { /* taken */ } }));
+        await painted();
+        root.focus();
+        for (const [name, init] of [['ArrowDown', {}], ['End', {}], ['F2', {}]] as const) {
+            document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+            await painted();
+        }
+        const editor = q(root, 'input.ex-editor');
+        expect([editor.style.left, editor.style.width]).toEqual(['700px', '100px']);
+        await scrollTo(root, 0, 500);
+        expect(q(root, 'input.ex-editor').style.left).toBe('700px');
+    });
+
+    it('VZ-53: a box that widens again holds both blocks again', async () => {
+        const { root, view } = mount<Trade>(options({ pinnedColumnCount: 4, pinnedTrailingColumnCount: 4 }));
+        await painted();
+        view.update(options({ pinnedColumnCount: 4, pinnedTrailingColumnCount: 4, viewportWidth: 900 }));
+        await painted();
+        expect(held(q(root, '.ex-viewport .ex-row'), '.ex-cell')).toEqual(['17 300px', '18 200px', '19 100px', '20 0px']);
     });
 });
