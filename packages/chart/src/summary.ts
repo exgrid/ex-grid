@@ -5,6 +5,7 @@ import { stackedAt, stackOf, stacksOf } from './bars';
 import { edgesOf } from './bin-edges';
 import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
+import { boxesOf, reachOf, type DrawnBox } from './distributions';
 import { summaryOfEvents } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
 import type { PlacedHeatMap } from './heat-map';
@@ -144,6 +145,9 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: 
     if (s.kind === 'change') {
         return walk(s, axis, scene);
     }
+    if (s.kind === 'distribution') {
+        return boxes(s, axis, scene);
+    }
     const seen = seenAlong(s, scene);
     if (seen.length === 0) {
         return `${s.name}: no value in range.`;
@@ -160,6 +164,19 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: 
         return `${nameOf(s)}: maximum ${at(max)}${lowest}.`;
     }
     return `${nameOf(s)}: maximum ${at(max)}.`;
+}
+
+// A Distribution's highest and lowest median, and how far its values reach (ADR-0907).
+function boxes(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
+    const seen = boxesOf(s).filter(b => b.x >= scene.xFrom && b.x <= scene.xTo);
+    if (seen.length === 0) {
+        return `${s.name}: no value in range.`;
+    }
+    const [max, min] = [firstBy(seen, b => b.median, (a, b) => a > b), firstBy(seen, b => b.median, (a, b) => a < b)];
+    const at = (b: DrawnBox): string => `${writeValue(s, b.median)} at ${writePosition(axis, b.x)}`;
+    const reaches = seen.map(reachOf);
+    return `${s.name}: ${seen.length === 1 ? `median ${at(max)}` : `${String(seen.length)} boxes, highest median ${at(max)}, lowest ${at(min)}`}; the values run from ${
+        writeValue(s, least(reaches.map(r => r[0])))} to ${writeValue(s, greatest(reaches.map(r => r[1])))}.`;
 }
 
 // A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.

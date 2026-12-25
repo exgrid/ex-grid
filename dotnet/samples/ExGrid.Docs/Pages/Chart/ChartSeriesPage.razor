@@ -10,6 +10,7 @@
             <li><strong>Rate over an interval</strong>: a hazard rate, or an instantaneous forward. A step with a filled end where it takes the value and an open end where it does not, and no riser.</li>
             <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year, and the Notes say which one the height is.</li>
             <li><strong>Amount</strong>: a quantity that belongs whole to one position, as a desk's P&amp;L, a counterparty's notional or a cash flow on its date. A bar from zero to its value. See <a href="exchart/series#amounts-as-bars">Amounts as bars</a> below.</li>
+            <li><strong>Distribution</strong>: many values at one position, as a desk's days. A box from its lower to its upper quartile, with its median and its whiskers. See <a href="exchart/series#box-plots">Box plots</a> below.</li>
             <li><strong>Change</strong>: what a position adds to the ones before it, as each step of a P&amp;L explain. A bar from where the last one ended. See <a href="exchart/series#waterfall">Waterfall</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
@@ -241,6 +242,38 @@
             What needs a height is refused by name: a limit, an event, a stack, a forecast, an interval, a logarithmic axis.
         </p>
         <DocsExample Builtin="typeof(HeatMaps)" Mud="typeof(HeatMapsMud)" Files="@(["Examples/Chart/DeskHeat.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Box plots">
+        <p>
+            How the days of six desks are spread, beside one another: a <a href="exchart/series#histograms">histogram</a> shows one desk well and six
+            badly. A series declared <code>SeriesKind.Distribution</code> (<code>kind: 'distribution'</code> in TypeScript and in a Chart Spec, ADR-0907)
+            has a <strong>box</strong> at each position: half of the values lie in it, the heavy line across is the median, the cross the mean, and
+            a circle is one value beyond the whiskers.
+        </p>
+        <p>
+            <strong>The Notes say what the whiskers reach</strong>, on every chart, because box plots do not agree on it: the last value within one and a
+            half times the box, the lowest and the highest, the 5th and the 95th percentile are all in use, and the same days look different in each. The
+            same goes for the quartiles, which are computed one of nine ways. So boxes that do not say it are refused. Where a box stands for
+            fewer than five values, the Notes count it: it is drawn from fewer figures than it shows.
+        </p>
+        <p>
+            <strong>The chart computes nothing itself.</strong> <code>Distribution.Of(groups)</code> from <code>ExChart.Engine</code>
+            (<code>distributionOf</code> in TypeScript) takes the values at each position and says what it did: the quartiles are Excel's
+            <code>QUARTILE.INC</code>, and the whiskers reach the last value within one and a half times the box, <code>WhiskerRule.Extremes</code> the
+            lowest and the highest, or two percentiles, as 5 and 95 in the second chart below. None of the values past them is dropped, and missing
+            ones are counted. Boxes a database computed are handed in as they are, with your own words for how: the third chart's come from
+            a query with <code>PERCENTILE_CONT</code>. A box whose figures disagree, such as a median outside its quartiles, is refused and named.
+        </p>
+        <p>
+            Several series stand side by side, beside Amounts too, on names, dates or numbers, and lie on
+            <a href="exchart/series#horizontal-bars">an axis that runs down</a>. The vertical axis does not start at zero unless
+            <code>FromZero = true</code> asks for it, for a box is read by its place and not by its length. The tooltip gives every figure and how many values
+            they stand for, "View as table" a column each. Boxes narrower than three pixels are not drawn, and the Notes count them: the median of two
+            boxes cannot be made from them, so nothing is merged. Narrow the range, or draw the quartiles as a Level's
+            <a href="exchart/candles#intervals">Interval</a>. A stack, a forecast and Point Labels are refused by name.
+        </p>
+        <DocsExample Builtin="typeof(BoxPlots)" Mud="typeof(BoxPlotsMud)" Files="@(["Examples/Chart/DeskSpread.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Horizontal bars">

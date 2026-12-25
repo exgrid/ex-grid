@@ -1,6 +1,6 @@
 /**
  * ExChart in TypeScript (ADR-0370): a chart's definition, checked when it is made, and the scene it is
- * laid out as in CSS pixels — panels, axes, ticks, each series' lines, markers, candles and intervals —
+ * laid out as in CSS pixels — panels, axes, ticks, each series' lines, markers, candles, boxes and intervals —
  * what its tooltip, its summary and its files say, the fits and interpolations a Consumer hands in, and a 3D
  * surface as the mesh its entry draws and the 2D charts its slices are; the Chart Spec, a chart said in JSON as
  * an AI writes it and a Board holds it, read against the tables its Data Handles name and answered as the tool an
@@ -15,7 +15,7 @@
  */
 export type {
     AppearanceKeys, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
-    ChartSeriesOptions, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
+    ChartSeriesOptions, ChartValue, Distribution, DistributionBox, EventMark, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
     PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
 } from './model';
 export type { BarRole } from './bars';
@@ -35,7 +35,7 @@ export type { ColourKey, KeyTick, SizeEntry, SizeKey } from './point-scales';
 export { buildScene, legendMembers, positionAt, valueAt, yOf } from './scene';
 export type {
     ChangeKeyEntry, ChangeWords, ChartEdgeMark, ChartMark, ChartScene, HorizontalTick, LegendAlign, LegendEntry, LegendPlacement, LegendPosition, PanelScene,
-    PlacedBar, PlacedCandle, PlacedJoin, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
+    PlacedBar, PlacedBox, PlacedCandle, PlacedJoin, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
 } from './scene';
 export type { PlacedGroup } from './axis-groups';
 export { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from './reading';
@@ -62,6 +62,8 @@ export type { ChartSpecAnswer } from './spec-answer';
 export type { SurfaceColourBar, SurfaceFace, SurfaceMesh, SurfaceMeshNode, SurfaceMeshPoint, SurfaceTick } from './surface-mesh';
 export { Bins, binsOf } from './bins';
 export type { BinRule } from './bins';
+export { distributionOf } from './distributions';
+export type { DistributionGroup, DistributionRule } from './distributions';
 export { cumulativeOf, rankingOf } from './ranking';
 export type { Cumulative, Ranking, RankingRule } from './ranking';
 export { FittedCurve, fitLeastSquares, fitPolynomial, fitTheilSen, theilSenLimit } from './fitting';

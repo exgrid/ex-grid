@@ -1009,6 +1009,37 @@
       }
     },
     {
+      "name": "ADR-0907: a distribution read from a Chart Source is refused at its kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "distribution",
+            "data": "steps",
+            "x": "x",
+            "y": "y",
+            "whiskers": "extremes"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 3,
+        "versions": {
+          "steps": []
+        }
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"distribution\" needs every value of its boxes, and a Chart Source leaves rows out; a series read from one is a level, a rateOverInterval or an amountPerPeriod.",
+        "asked": 0
+      }
+    },
+    {
       "name": "ADR-0344: a Data Handle no source answers for is refused at its series",
       "spec": {
         "version": 1,

@@ -19,7 +19,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
         ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
-         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative"];
+         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -203,6 +203,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 var made = Bins.Of(Values("values"), args.TryGetProperty("width", out var width) ? Number(width) : null, args.TryGetProperty("count", out var count) ? count.GetInt32() : null);
                 return new { Bins = made, Counts = made.Count(Values(args.TryGetProperty("counted", out _) ? "counted" : "values")) };
             }
+            case "distribution":
+                return Boxes(args);
             case "ranking":
             {
                 // The names a Consumer ranks by their values (ADR-0904).
@@ -598,7 +600,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
         Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
-            "details", "edges", "bars", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share");
+            "details", "edges", "bars", "distribution", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
@@ -661,6 +663,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("edges", out var edges))
             s = s with { Edges = edges.EnumerateArray().Select(g => new ChartEdge(Key(g[0]), Key(g[1]))).ToList() };
         if (e.TryGetProperty("bars", out var bars)) s = s with { Bars = Bars(bars) };
+        if (e.TryGetProperty("distribution", out var distribution)) s = s with { Distribution = Boxes(distribution) };
         if (e.TryGetProperty("mergeTo", out var merge)) s = s with { MergeTo = Enum<CandlePeriod>(merge) };
         if (e.TryGetProperty("interval", out var interval)) s = s with { Interval = Interval(interval) };
         if (e.TryGetProperty("xInterval", out var xInterval)) s = s with { XInterval = Interval(xInterval) };
@@ -829,6 +832,36 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             return new PixelSummary(Position(p.GetProperty("from")), Position(p.GetProperty("to")), Number(p.GetProperty("min")), Number(p.GetProperty("max")),
                 p.GetProperty("count").GetInt32());
         }).ToList();
+
+    // A Distribution's boxes as they are, each `[x, low, lower quartile, median, upper quartile, high, what else it says]`, or of the values `of` holds at
+    // each position, made by the helper a Consumer calls (ADR-0907).
+    private static Distribution Boxes(JsonElement e)
+    {
+        if (e.TryGetProperty("of", out var of))
+        {
+            Allow(e, "the values of a distribution", "of", "whiskers", "percentiles");
+            var groups = of.EnumerateArray().Select(g => new DistributionGroup(Position(g[0]), g[1].EnumerateArray().Select(Value)));
+            return e.TryGetProperty("percentiles", out var ends) ? Distribution.Of(groups, Number(ends[0]), Number(ends[1]))
+                : Distribution.Of(groups, e.TryGetProperty("whiskers", out var rule) ? Enum<WhiskerRule>(rule) : WhiskerRule.Fences);
+        }
+        Allow(e, "a distribution", "whiskers", "quartiles", "missing", "boxes");
+        return new Distribution(e.GetProperty("whiskers").GetString()!, e.GetProperty("boxes").EnumerateArray().Select(b =>
+        {
+            var says = b.GetArrayLength() > 6 ? b[6] : default;
+            if (says.ValueKind == JsonValueKind.Object) Allow(says, "what a box says", "mean", "beyond", "count");
+            JsonElement? Says(string key) => says.ValueKind == JsonValueKind.Object && says.TryGetProperty(key, out var held) ? held : null;
+            return new DistributionBox(Position(b[0]), Value(b[1]), Value(b[2]), Value(b[3]), Value(b[4]), Value(b[5]))
+            {
+                Mean = Says("mean") is { } mean ? Value(mean) : null,
+                Beyond = Says("beyond") is { } beyond ? beyond.EnumerateArray().Select(v => Value(v)!.Value).ToList() : [],
+                Count = Says("count") is { } count ? count.GetInt32() : null,
+            };
+        }).ToList())
+        {
+            Quartiles = Text(e, "quartiles") ?? "",
+            Missing = e.TryGetProperty("missing", out var missing) ? missing.GetInt32() : 0,
+        };
+    }
 
     private static SeriesDrawing Drawing(JsonElement e)
     {

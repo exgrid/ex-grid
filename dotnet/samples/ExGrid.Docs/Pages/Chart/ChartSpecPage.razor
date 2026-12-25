@@ -26,7 +26,7 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Percentages and dates">
@@ -117,6 +117,13 @@
             the series' own name does not. A cell with no row has no colour and is counted in the answer, unless
             <code>"noRow": "zero"</code> says it is a zero. A limit, an event, a stack or a forecast, which a colour cannot show, is refused in words
             that say so.
+        </p>
+        <p>
+            Three thousand rows of daily P&amp;L are twelve boxes. A series of <code>"kind": "distribution"</code> (ADR-0907) takes every row at a
+            position as a value of its <a href="exchart/series#box-plots">box</a>, and a <code>split</code> puts a box for each value of the column
+            side by side, as the "A box plot" button shows. <code>"whiskers"</code> is <code>"extremes"</code> or two percentiles, as
+            <code>[5, 95]</code>; left out, they reach the last value within one and a half times the box. The answer says which, with the highest and the lowest
+            median. A Chart Source, which leaves rows out, does not take one: its boxes would be made from the rows that were left.
         </p>
         <p>
             Without a split, two rows of a line at one position are refused, naming the rows, the position and

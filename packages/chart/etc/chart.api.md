@@ -369,6 +369,7 @@ export interface ChartSeries {
     readonly bars: readonly PriceBar[];
     readonly colourBy?: PointColour;
     readonly details: readonly PointDetail[];
+    readonly distribution?: Distribution;
     readonly edges: readonly ChartEdge[];
     readonly effectiveKeys: AppearanceKeys;
     readonly forecasts: readonly Required<ForecastPart>[];
@@ -402,6 +403,7 @@ export interface ChartSeriesOptions {
     readonly bars?: readonly PriceBar[];
     readonly colourBy?: PointColour;
     readonly details?: readonly PointDetail[];
+    readonly distribution?: Distribution;
     readonly edges?: readonly ChartEdge[];
     readonly forecasts?: readonly ForecastPart[];
     readonly format?: (value: ChartValue) => string;
@@ -636,6 +638,42 @@ export function datePosition(date: string | TemporalPlainDateLike): number;
 
 // @public
 export const defaultSurfaceView: SurfaceView;
+
+// @public
+export interface Distribution {
+    readonly boxes: readonly DistributionBox[];
+    readonly missing?: number;
+    readonly quartiles?: string;
+    readonly whiskers: string;
+}
+
+// @public
+export interface DistributionBox {
+    readonly beyond?: readonly ChartValue[];
+    readonly count?: number | null;
+    readonly high: ChartValue | null;
+    readonly low: ChartValue | null;
+    readonly lowerQuartile: ChartValue | null;
+    readonly mean?: ChartValue | null;
+    readonly median: ChartValue | null;
+    readonly upperQuartile: ChartValue | null;
+    readonly x: number;
+}
+
+// @public
+export interface DistributionGroup {
+    readonly values: Iterable<ChartValue | null>;
+    readonly x: number;
+}
+
+// @public
+export function distributionOf(groups: Iterable<DistributionGroup>, rule?: DistributionRule): Distribution;
+
+// @public
+export interface DistributionRule {
+    readonly percentiles?: readonly [lower: number, upper: number];
+    readonly whiskers?: 'fences' | 'extremes';
+}
 
 // @public
 export interface DrawnEdge {
@@ -1077,6 +1115,20 @@ export interface PlacedBar {
 }
 
 // @public
+export interface PlacedBox {
+    readonly beyondY: readonly number[];
+    readonly body: readonly [lower: number, upper: number] | null;
+    readonly caps: readonly number[];
+    readonly halfWidth: number;
+    readonly meanY: number | null;
+    readonly medianY: number | null;
+    readonly point: number;
+    readonly position: number;
+    readonly whiskers: readonly (readonly [from: number, to: number])[];
+    readonly x: number;
+}
+
+// @public
 export interface PlacedCandle {
     readonly closeY: number;
     readonly from: number;
@@ -1404,7 +1456,9 @@ export type SeriesKind =
 /** A quantity that belongs whole to one position, a desk's P&L or a cash flow on its date: a bar from zero (ADR-0750). */
 | 'amount'
 /** What a position adds to the ones before it: a bar from where they had come to, between the totals (ADR-0751). */
-| 'change';
+| 'change'
+/** Many values at one position, said by their quartiles, their median and how far they reach: a box with whiskers (ADR-0907). */
+| 'distribution';
 
 // @public
 export interface SeriesLook {
@@ -1420,6 +1474,7 @@ export interface SeriesPiece {
     readonly areas: readonly PlacedArea[];
     readonly bands: readonly (readonly DrawnWhisker[])[];
     readonly bars: readonly PlacedBar[];
+    readonly boxes: readonly PlacedBox[];
     readonly candles: readonly PlacedCandle[];
     readonly colourDiverging: boolean;
     readonly edges: readonly DrawnEdge[];

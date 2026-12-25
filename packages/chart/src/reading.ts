@@ -4,12 +4,14 @@
 // port of the C# engine's `ChartReadings`, held to it by the shared cases under tests/cases/chart/.
 import { stackAt, stackOf, stacksOf } from './bars';
 import type { ChartDefinition } from './definition';
+import { boxesOf, type DrawnBox } from './distributions';
 import { eventPosition, eventTextWidth } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
+import { grouped } from './invariant-text';
 import { resolveMetrics, type ChartMetrics, type ChartMetricsResolved } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, DistributionBox, ForecastPart, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt, unreachable } from './must';
-import { firstBy } from './numbers';
+import { firstBy, greatest } from './numbers';
 import { pointName } from './point-labels';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
@@ -110,8 +112,8 @@ export function readingAt(definition: ChartDefinition, scene: ChartScene, metric
     const m = resolveMetrics(metrics);
     const height = Math.max(1, Math.floor(p.plot.height / m.lineHeight) - 2 - totals.length);
     const written = writePosition(axis, position);
-    const happened = beside(eventsNear(scene, position).map(e => readingEvent(definition, e, written)), m, Math.max(height / 2, height - lines.length));
-    const room = Math.max(1, height - happened.height);
+    const happened = beside(eventsNear(scene, position).map(e => readingEvent(definition, e, written)), m, Math.max(height / 2, height - lines.reduce((sum, l) => sum + linesTaken(l), 0)));
+    const room = Math.max(1, Math.floor((height - happened.height) / greatest([1, ...lines.map(linesTaken)])));
     const shown = lines.length <= room ? lines
         : lines.map((l, i) => ({ l, i, d: l.y === null ? Infinity : Math.abs(l.y - pointerY) }))
             .toSorted((a, b) => (a.d === b.d ? a.i - b.i : a.d < b.d ? -1 : 1)).slice(0, room).map(t => t.l);
@@ -450,6 +452,14 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
         const bar = piece.bars.find(b => b.from === x);
         return make(step.value === null ? null : writeValue(s, step.value), join(stepNote(s, axis, step), forecast(s, x)), bar === undefined ? null : bar.endY);
     }
+    if (s.kind === 'distribution') {
+        const held = s.distribution?.boxes.find(b => b.x === x);
+        if (held === undefined) {
+            return make(null, 'no box here', null);
+        }
+        const drawn = boxesOf(s).find(b => b.x === x);
+        return drawn === undefined || held.median === null ? make(null, 'missing', null) : make(writeValue(s, held.median), boxNote(s, held, drawn), y(drawn.median));
+    }
     if (s.kind === 'level') {
         const point = points.find(q => q.x === x);
         if (point === undefined) {
@@ -480,6 +490,20 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
     return make(writeValue(s, held), join(`${written} a year`, note), y(yearly));
 }
 
+
+// What a box says beside its median (ADR-0907); its mean is in the table.
+function boxNote(s: ChartSeries, { beyond = [], count = null }: DistributionBox, drawn: DrawnBox): string {
+    const between = (from: ChartValue, to: ChartValue): string => `${writeValue(s, from)} – ${writeValue(s, to)}`;
+    const [lowest, highest] = beyond.length === 0 ? [0, 0] : [firstBy(beyond, toNumber, (a, b) => a < b), firstBy(beyond, toNumber, (a, b) => a > b)];
+    return [
+        'median', `box ${between(drawn.lowerQuartile, drawn.upperQuartile)}`, `whiskers ${between(drawn.low, drawn.high)}`,
+        ...(beyond.length === 0 ? [] : [`${grouped(beyond.length)} beyond (${lowest === highest ? writeValue(s, lowest) : between(lowest, highest)})`]),
+        ...(count === null ? [] : [`of ${count === 1 ? '1 value' : `${grouped(count)} values`}`]),
+    ].join(', ');
+}
+
+/** How many lines of text a series takes in the tooltip: a box says what one line has no room for (ADR-0907). */
+export const linesTaken = ({ kind, value }: ReadingLine): number => (kind === 'distribution' && value !== null ? 3 : 1);
 
 // A candle's four values, its change from the previous candle's close and its volume; a merged candle names
 // its period and how many rows it holds (ADR-0300, ADR-0302). In a volume panel, the volume alone.

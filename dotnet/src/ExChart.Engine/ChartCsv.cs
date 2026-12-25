@@ -51,8 +51,8 @@ public static partial class ChartCsv
             if (Extra(s, points) is { Count: > 0 } extra)
             {
                 // A Price Range's every row, and an Interval's bounds named by their meaning (ADR-0300, ADR-0303).
-                var kind = s.Kind == SeriesKind.PriceRange ? "price range" : "interval";
-                if (s.Kind != SeriesKind.PriceRange)
+                var kind = s.Kind == SeriesKind.PriceRange ? "price range" : s.Kind == SeriesKind.Distribution ? "distribution" : "interval";
+                if (s.Kind is not (SeriesKind.PriceRange or SeriesKind.Distribution))
                     foreach (var p in points)
                     {
                         var (pk, pm) = KindOf(s, p.X);
@@ -117,7 +117,7 @@ public static partial class ChartCsv
         var columns = new List<(string Header, Dictionary<double, string> Values)>();
         foreach (var (s, points) in shown)
         {
-            if (s.Kind == SeriesKind.PriceRange)
+            if (s.Kind is SeriesKind.PriceRange or SeriesKind.Distribution)
             {
                 columns.AddRange(Extra(s, points));
                 continue;
@@ -267,7 +267,7 @@ public static partial class ChartCsv
     }
 
     // The columns a series carries beyond its points: a Price Range's open, high, low, close and
-    // volume, and an Interval's lower and upper bounds, each named by its meaning.
+    // volume, a Distribution's figures, and an Interval's lower and upper bounds, each named by its meaning.
     private static List<(string Header, Dictionary<double, string> Values)> Extra(ChartSeries s, IReadOnlyList<ChartPoint> points)
     {
         var xs = points.Select(p => p.X).ToHashSet();
@@ -281,6 +281,23 @@ public static partial class ChartCsv
             if (PriceRanges.HasOpen(s)) cols.Add(("open", x => V(bars[x].Open)));
             cols.AddRange([("high", x => V(bars[x].High)), ("low", x => V(bars[x].Low)), ("close", x => V(bars[x].Close))]);
             if (s.Bars.Any(b => b.Volume is not null)) cols.Add(("volume", x => V(bars[x].Volume)));
+            return Of([.. cols]);
+        }
+        if (s.Distribution is { } distribution)
+        {
+            var boxes = distribution.Boxes.Where(b => xs.Contains(b.X)).ToDictionary(b => b.X);
+            // The values beyond the whiskers are too many for a table: how far they reach, and how many they are (ADR-0907).
+            string Lowest(DistributionBox b) => V(b.Low is { } low ? b.Beyond.Prepend(low).MinBy(v => v.ToDouble()) : null);
+            string Highest(DistributionBox b) => V(b.High is { } high ? b.Beyond.Prepend(high).MaxBy(v => v.ToDouble()) : null);
+            var beyond = boxes.Values.Any(b => b.Beyond.Count > 0);
+            var cols = new List<(string, Func<double, string>)>();
+            if (beyond) cols.Add(("lowest", x => Lowest(boxes[x])));
+            cols.AddRange([("lower whisker", x => V(boxes[x].Low)), ("lower quartile", x => V(boxes[x].LowerQuartile)), ("median", x => V(boxes[x].Median)),
+                ("upper quartile", x => V(boxes[x].UpperQuartile)), ("upper whisker", x => V(boxes[x].High))]);
+            if (beyond)
+                cols.AddRange([("highest", x => Highest(boxes[x])), ("values beyond the whiskers", x => boxes[x].Whole ? boxes[x].Beyond.Count.ToString(CultureInfo.InvariantCulture) : "")]);
+            if (boxes.Values.Any(b => b.Mean is not null)) cols.Add(("mean", x => V(boxes[x].Mean)));
+            if (boxes.Values.Any(b => b.Count is not null)) cols.Add(("values", x => boxes[x].Count?.ToString(CultureInfo.InvariantCulture) ?? ""));
             return Of([.. cols]);
         }
         if (s.Interval is { } iv)

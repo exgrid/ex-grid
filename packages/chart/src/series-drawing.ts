@@ -1,6 +1,7 @@
 // What one series draws, in the axes' units, before any pixel (ADR-0253): a Level's points joined only to
 // their neighbours, a step's levels with filled and open ends, a gap where a value is missing.
 import { barsOf, type DrawnBar } from './bars';
+import { boxesOf, type DrawnBox } from './distributions';
 import { walkBars } from './walks';
 import type { ChartAxis, ChartPoint, ChartSeries, IntervalBound, Segment, SeriesInterval, SeriesSampler } from './model';
 import { elementAt, unreachable } from './must';
@@ -66,15 +67,17 @@ export interface SeriesDrawing {
     readonly bands: readonly (readonly DrawnWhisker[])[];
     /** An Amount's bars (ADR-0750), or a Change's (ADR-0751). */
     readonly bars: readonly DrawnBar[];
+    /** A Distribution's boxes (ADR-0907). */
+    readonly boxes: readonly DrawnBox[];
 }
 
 /** A drawing of these lines and markers, and nothing else. */
 export function seriesDrawing(lines: readonly (readonly DrawnPoint[])[], markers: readonly DrawnMarker[],
-    more: Partial<Pick<SeriesDrawing, 'candles' | 'whiskers' | 'bands' | 'bars'>> = {}): SeriesDrawing {
-    const { candles = [], whiskers = [], bands = [], bars = [] } = more;
+    more: Partial<Pick<SeriesDrawing, 'candles' | 'whiskers' | 'bands' | 'bars' | 'boxes'>> = {}): SeriesDrawing {
+    const { candles = [], whiskers = [], bands = [], bars = [], boxes = [] } = more;
     return Object.freeze({
         lines: Object.freeze(lines), markers: Object.freeze(markers),
-        candles: Object.freeze(candles), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands), bars: Object.freeze(bars),
+        candles: Object.freeze(candles), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands), bars: Object.freeze(bars), boxes: Object.freeze(boxes),
     });
 }
 
@@ -120,6 +123,8 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
             return seriesDrawing([], [], { bars: [...barsOf([series], []).values()].flat() });
         case 'change':
             return seriesDrawing([], [], { bars: walkBars(series) });
+        case 'distribution':
+            return seriesDrawing([], [], { boxes: boxesOf(series) });
         default:
             return unreachable(series.kind);
     }

@@ -142,7 +142,8 @@
             "candles": [],
             "whiskers": [],
             "bands": [],
-            "bars": []
+            "bars": [],
+            "boxes": []
           }
         },
         {

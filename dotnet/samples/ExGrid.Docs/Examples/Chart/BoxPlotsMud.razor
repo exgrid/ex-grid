@@ -1,0 +1,21 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskSpread.LastYear" Title="Daily P&L by desk, 2026, USD thousands" Width="720" Height="340" Chrome="MudChartChrome.Default" OnPointClick="Clicked" />
+    <p role="status">@_clicked</p>
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskSpread.TwoYears" Title="Daily P&L by desk and year, USD thousands" Width="720" Height="340" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskSpread.Slippage" Title="What a fill cost against the mid, basis points" Width="720" Height="300" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private string _clicked = "Click a box.";
+
+    // A box's position is its desk's place on the axis.
+    private void Clicked(ChartPointClick click) => _clicked = $"Clicked: {DeskSpread.LastYear.Axis.Labels[(int)click.Position]}";
+}

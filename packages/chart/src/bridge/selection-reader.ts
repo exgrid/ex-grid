@@ -358,7 +358,7 @@ function reachesZero<Row>(column: string, d: GridChartDeclarations<Row>): boolea
     const kind = kindOf(column, d);
     const fromZero = fromZeroOf(column, d);
     return kind === 'amountPerPeriod' || kind === 'amount'
-        || (kind === 'observation' || kind === 'priceRange' ? fromZero === true : fromZero !== false);
+        || (kind === 'observation' || kind === 'priceRange' || kind === 'distribution' ? fromZero === true : fromZero !== false);
 }
 
 function title<Row>(d: GridChartDeclarations<Row>): string {

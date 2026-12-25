@@ -22,7 +22,9 @@ export type SeriesKind =
     /** A quantity that belongs whole to one position, a desk's P&L or a cash flow on its date: a bar from zero (ADR-0750). */
     | 'amount'
     /** What a position adds to the ones before it: a bar from where they had come to, between the totals (ADR-0751). */
-    | 'change';
+    | 'change'
+    /** Many values at one position, said by their quartiles, their median and how far they reach: a box with whiskers (ADR-0907). */
+    | 'distribution';
 
 /** What a point of a Change is in its walk (ADR-0751): a change; a total handed in, such as an opening or a closing value;
  * or a sum the chart adds up, whose point has no value. */
@@ -174,6 +176,40 @@ export interface PriceBar {
     readonly close: ChartValue | null;
     /** The quantity traded, or `null` (absent is the same). */
     readonly volume?: ChartValue | null;
+}
+
+/** One box of a Distribution (ADR-0907): the many values of a position in five figures, each no smaller than the one before it. One that lacks a figure is not drawn. */
+export interface DistributionBox {
+    /** The position: a label's index, a number or a day number. */
+    readonly x: number;
+    /** Where the lower whisker ends, or `null`. */
+    readonly low: ChartValue | null;
+    /** The value a quarter of them lie below, or `null`. */
+    readonly lowerQuartile: ChartValue | null;
+    /** The value in their middle, or `null`. */
+    readonly median: ChartValue | null;
+    /** The value a quarter of them lie above, or `null`. */
+    readonly upperQuartile: ChartValue | null;
+    /** Where the upper whisker ends, or `null`. */
+    readonly high: ChartValue | null;
+    /** Their mean, drawn as a cross; none where it is `null` or absent. */
+    readonly mean?: ChartValue | null;
+    /** The values beyond the whiskers, one by one. */
+    readonly beyond?: readonly ChartValue[];
+    /** How many values the box stands for, if it says. */
+    readonly count?: number | null;
+}
+
+/** What a Distribution is drawn from (ADR-0907): its boxes, and what they say. `distributionOf` makes it of the values. */
+export interface Distribution {
+    /** What the whiskers reach — "the lowest and the highest value", "percentiles 5 and 95"; required, and said in the Notes. */
+    readonly whiskers: string;
+    /** How the quartiles were computed, said beside them: "QUARTILE.INC". */
+    readonly quartiles?: string;
+    /** How many values had none, which the Notes say; none by default. */
+    readonly missing?: number;
+    /** The boxes, one a position, in any order. */
+    readonly boxes: readonly DistributionBox[];
 }
 
 /** An Interval's bounds at one position of its series (ADR-0303). */
@@ -400,6 +436,8 @@ export interface ChartSeriesOptions {
     readonly bars?: readonly PriceBar[];
     /** A Price Range's period fixed by the Consumer (ADR-0302). */
     readonly mergeTo?: CandlePeriod;
+    /** A Distribution's boxes and what they say (ADR-0907); its points are then each box's median, or a gap. */
+    readonly distribution?: Distribution;
     /** The vertical Interval (ADR-0303, ADR-0304). */
     readonly interval?: SeriesInterval;
     /** An Observation's horizontal Interval (ADR-0304). */
@@ -447,7 +485,7 @@ export interface ChartSeries {
     readonly forecasts: readonly Required<ForecastPart>[];
     /** The labels beside its points, if any. */
     readonly pointLabels?: Required<PointLabels>;
-    /** Its points; a Price Range's are its closes. */
+    /** Its points; a Price Range's are its closes, and a Distribution's its medians. */
     readonly points: readonly ChartPoint[];
     /** Its colour scale, if any. */
     readonly colourBy?: PointColour;
@@ -461,6 +499,8 @@ export interface ChartSeries {
     readonly bars: readonly PriceBar[];
     /** A Price Range's fixed period, if any. */
     readonly mergeTo?: CandlePeriod;
+    /** A Distribution's boxes and what they say, if it is one (ADR-0907). */
+    readonly distribution?: Distribution;
     /** Its vertical Interval, if any. */
     readonly interval?: SeriesInterval;
     /** Its horizontal Interval, if any. */

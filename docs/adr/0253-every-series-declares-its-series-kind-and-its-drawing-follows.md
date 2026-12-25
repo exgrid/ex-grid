@@ -24,6 +24,8 @@ A seventh, the **Change** — what a position adds to the ones before it, drawn 
 was added by [ADR-0751](./0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md) on the same day. And a Level that
 names a Stack, which says that it adds up with the others there, is drawn as an area on them and always from zero
 ([ADR-0900](./0900-levels-that-add-up-stand-on-one-another-as-areas-and-no-area-is-drawn-where-one-has-no-value.md)).
+An eighth, the **Distribution** — many values at one position, drawn as a box with its median and its whiskers — was added by
+[ADR-0907](./0907-a-distribution-is-a-box-a-position-that-says-what-its-whiskers-reach.md).
 
 *2026-10-19:* a fourth kind, **Observation** — one thing measured on two quantities, drawn as an
 unjoined marker on two value axes — was added for scatter (ADR-0290).

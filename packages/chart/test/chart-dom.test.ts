@@ -146,6 +146,25 @@ function heat(options: Partial<ChartDefinitionOptions> = {}): ChartDefinition {
     });
 }
 
+// Boxes a step apart on an axis of numbers, the second with values beyond its whiskers and no mean (ADR-0907).
+function spread(count: number): ChartDefinition {
+    return new ChartDefinition({
+        axis: { values: 'numbers' },
+        series: [{
+            id: 'p', name: 'P&L', kind: 'distribution', distribution: {
+                whiskers: 'percentiles 5 and 95',
+                boxes: Array.from({ length: count }, (_, x) =>
+                    ({ x, low: x + 1, lowerQuartile: x + 2, median: x + 3, upperQuartile: x + 4, high: x + 5, count: 40, ...(x === 1 ? { beyond: [-3, 12] } : { mean: x + 3.2 }) })),
+            },
+        }],
+    });
+}
+
+// The paths within the first element a selector names, by their class and how many strokes each has.
+const boxPaths = (root: HTMLElement, within: string): (readonly [name: string | null, strokes: number | undefined])[] =>
+    [...root.querySelectorAll(`${within} path`)].filter(e => e.matches('[class^="ex-chart-whiskers"], [class^="ex-chart-box"]'))
+        .map(e => [e.getAttribute('class'), e.getAttribute('d')?.match(/M/g)?.length] as const);
+
 // The paths of a heat map's cells in their svg, by their class.
 const cellPaths = (root: HTMLElement): (readonly [name: string | null, boxes: number | undefined])[] =>
     [...root.querySelectorAll('.ex-chart-svg .ex-chart-cells path')].map(e => [e.getAttribute('class'), e.getAttribute('d')?.match(/M/g)?.length] as const);
@@ -854,6 +873,27 @@ describe('createChart', () => {
         expect(clicks).toEqual(['swaps 0', 'futures 0']);
         expect(ranges).toEqual([]);
         expect(root.querySelector('.ex-chart-band')).toBeNull();
+    });
+
+    it('ADR-0907, CH-56: a Distribution is five paths however many boxes it has, its swatch a box, and the text on a phone\'s width in full', () => {
+        const { root } = mount({ definition: spread(3) });
+        expect(boxPaths(root, '.ex-chart-svg .ex-chart-series')).toEqual([['ex-chart-whiskers', 12], ['ex-chart-boxes', 3], ['ex-chart-box-medians', 3], ['ex-chart-box-means', 4], ['ex-chart-box-beyond', 2]]);
+        expect(boxPaths(root, '.ex-chart-legend-entry')).toEqual([['ex-chart-whiskers', 2], ['ex-chart-boxes', 1], ['ex-chart-box-medians', 1]]);
+        expect(boxPaths(mount({ definition: spread(60) }).root, '.ex-chart-svg .ex-chart-series')).toHaveLength(5);
+        expect(q(root, '.ex-chart-notes').textContent).toBe("P&L: a box holds the middle half of the values, the line in it is the median, the cross the mean, and the whiskers reach percentiles 5 and 95.");
+        // What fits no box is said, and leaves no path.
+        const none = mount({ definition: spread(400) }).root;
+        expect(boxPaths(none, '.ex-chart-svg .ex-chart-series')).toEqual([]);
+        expect(q(none, '.ex-chart-notes').textContent).toBe('400 boxes do not fit; narrow the range or widen the chart.');
+    });
+
+    it('ADR-0907, CH-56: the tooltip says a box\'s figures and what lies beyond, and a click names its position', () => {
+        const clicks: string[] = [];
+        const { root } = mount({ definition: spread(3), onPointClick: c => { clicks.push(`${c.seriesId} ${String(c.position)}`); } });
+        pointer('pointermove', at(root, 0.5));
+        expect(q(root, '.ex-chart-tooltip').textContent).toBe('1P&L4median, box 3 – 5, whiskers 2 – 6, 2 beyond (-3 – 12), of 40 values');
+        ['pointerdown', 'pointerup'].forEach(type => { pointer(type, at(root, 0.5)); });
+        expect(clicks).toEqual(['p 1']);
     });
 
     it('ADR-0906, CH-55: a heat map is a path for each band, however many cells hold it, a line through each cell with no value, and names beside its rows', () => {

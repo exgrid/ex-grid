@@ -54,6 +54,8 @@ internal static class ReferenceLines
         var where = $"The {what} of '{series.Name}'";
         if (series.Kind == SeriesKind.PriceRange)
             throw new ChartRefusedException($"{where} is not one value: each of its candles holds four prices.");
+        if (series.Kind == SeriesKind.Distribution)
+            throw new ChartRefusedException($"{where} is of values the chart does not hold: each of its boxes stands for many. Compute it from them.");
         if (series.Kind == SeriesKind.Change)
             throw new ChartRefusedException($"{where} is no height its walk comes to: its values are the steps between them, and its totals.");
         if (series.Stack is { } stack)

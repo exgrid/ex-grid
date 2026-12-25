@@ -96,7 +96,7 @@ internal static class TickWriting
     }
 
     // The power of ten of `value`'s first digit: 5 for 150000, and 0 for 0.
-    private static int PowerOf(double value)
+    internal static int PowerOf(double value)
     {
         if (value == 0) return 0;
         var written = Math.Abs(value).ToString("E11", CultureInfo.InvariantCulture);

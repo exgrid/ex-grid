@@ -20,8 +20,8 @@ function placesOf(value: number): number {
     return written.slice(0, at).replace('.', '').replace(/0+$/, '').length - 1 - Number(written.slice(at + 1));
 }
 
-// The power of ten of `value`'s first digit: 5 for 150000, and 0 for 0.
-function powerOf(value: number): number {
+/** The power of ten of `value`'s first digit: 5 for 150000, and 0 for 0. */
+export function powerOf(value: number): number {
     return value === 0 ? 0 : Number(Math.abs(value).toExponential(11).split('e')[1]);
 }
 

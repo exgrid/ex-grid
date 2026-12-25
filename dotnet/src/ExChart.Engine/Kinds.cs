@@ -42,6 +42,12 @@ public enum SeriesKind
     /// they had come to, between the totals its points are handed or ask for (<see cref="ChartPoint.Part"/>, ADR-0751).
     /// </summary>
     Change,
+
+    /// <summary>
+    /// Many values at one position, such as the days of a desk, said by their quartiles, their median and how far they reach: a box with whiskers, its axis not
+    /// from zero (<see cref="ChartSeries.Distribution"/>, ADR-0907).
+    /// </summary>
+    Distribution,
 }
 
 /// <summary>What a point of a Change is in its walk (ADR-0751).</summary>

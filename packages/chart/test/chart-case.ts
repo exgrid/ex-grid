@@ -9,11 +9,13 @@ import { ChartDefinition, chartAxis, chartSeries, meanLine, medianLine } from '.
 import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../src/invariant-text';
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
-    AppearanceKeys, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, PixelSummary, PointDetail, PriceBar,
+    AppearanceKeys, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
     AxisScale, EventMark, ForecastPart, HeatMap, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
+import { distributionOf } from '../src/distributions';
+import { itemAt } from '../src/must';
 import { fitLeastSquares, fitPolynomial, fitTheilSen, type FitSpace, type FittedCurve } from '../src/fitting';
 import {
     Interpolant1D, Interpolant2D, interpolateBilinear, interpolateLinear, interpolateNaturalCubicSpline, interpolateTriangles,
@@ -61,7 +63,7 @@ export interface ChartFile {
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
     'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
-    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative',
+    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution',
 ] as const;
 
 // What a scene is laid out with, which the tooltip and the summary read their scene by.
@@ -395,6 +397,8 @@ export class ChartCase {
                 const made = binsOf(values('values'), { ...optionalPart('width', optional(a, 'width', number)), ...optionalPart('count', optional(a, 'count', number)) });
                 return { bins: made, counts: made.count(values(a['counted'] === undefined ? 'values' : 'counted')) };
             }
+            case 'distribution':
+                return distribution(args);
             case 'ranking': {
                 // The names a Consumer ranks by their values (ADR-0904).
                 const a = allow(args, 'ranking', ['names', 'values', 'first', 'most']);
@@ -628,10 +632,10 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share',
+            'details', 'edges', 'bars', 'distribution', 'mergeTo', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share',
         ]);
         const id = string(e['id'], 'a series\' id');
-        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change'], 'SeriesKind'));
+        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution'], 'SeriesKind'));
         return {
             id,
             name: string(e['name'], 'a series\' name'),
@@ -663,6 +667,7 @@ export class ChartCase {
             ...optionalPart('details', optional(e, 'details', v => list(v, 'details').map(detail))),
             ...optionalPart('edges', optional(e, 'edges', v => list(v, 'edges').map(edge))),
             ...optionalPart('bars', optional(e, 'bars', bars)),
+            ...optionalPart('distribution', optional(e, 'distribution', distribution)),
             ...optionalPart('mergeTo', optional(e, 'mergeTo', v => oneOf(v, candlePeriods, 'CandlePeriod'))),
             ...optionalPart('interval', optional(e, 'interval', interval)),
             ...optionalPart('xInterval', optional(e, 'xInterval', interval)),
@@ -1221,6 +1226,35 @@ function byIndex(given: Json | undefined, i: number): ChartValue | null {
         default:
             throw new Error(`${name} is not a generated value.`);
     }
+}
+
+// A Distribution's boxes as they are, each `[x, low, lower quartile, median, upper quartile, high, what else it says]`, or of the values `of` holds at each
+// position, made by the helper a Consumer calls (ADR-0907).
+function distribution(given: Json | undefined): Distribution {
+    if (isObject(given) && given['of'] !== undefined) {
+        const d = allow(given, 'the values of a distribution', ['of', 'whiskers', 'percentiles']);
+        const ends = optional(d, 'percentiles', v => list(v, 'percentiles').map(number));
+        return distributionOf(list(d['of'], 'of').map(g => ({ x: position(list(g, 'a group')[0]), values: list(list(g, 'a group')[1], 'its values').map(chartValue) })), {
+            ...optionalPart('whiskers', optional(d, 'whiskers', v => oneOf(v, ['fences', 'extremes'] as const, 'whiskers'))),
+            ...(ends === undefined ? {} : { percentiles: [itemAt(ends, 0), itemAt(ends, 1)] as const }),
+        });
+    }
+    const d = allow(given, 'a distribution', ['whiskers', 'quartiles', 'missing', 'boxes']);
+    return {
+        whiskers: string(d['whiskers'], 'whiskers'),
+        ...optionalPart('quartiles', optional(d, 'quartiles', v => string(v, 'quartiles'))),
+        ...optionalPart('missing', optional(d, 'missing', v => whole(v, 'missing'))),
+        boxes: list(d['boxes'], 'boxes').map(b => {
+            const [x, low, lowerQuartile, median, upperQuartile, high, says = {}] = list(b, 'a box');
+            const more = allow(says, 'what a box says', ['mean', 'beyond', 'count']);
+            return {
+                x: position(x), low: chartValue(low), lowerQuartile: chartValue(lowerQuartile), median: chartValue(median), upperQuartile: chartValue(upperQuartile), high: chartValue(high),
+                ...optionalPart('mean', optional(more, 'mean', chartValue)),
+                ...optionalPart('beyond', optional(more, 'beyond', v => list(v, 'beyond').map(number))),
+                ...optionalPart('count', optional(more, 'count', number)),
+            };
+        }),
+    };
 }
 
 function bars(given: Json): PriceBar[] {

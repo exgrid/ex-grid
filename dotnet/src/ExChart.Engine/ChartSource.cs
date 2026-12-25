@@ -210,7 +210,8 @@ public static class ChartSource
                 throw new ChartSpecRefusedException(path, $"{path} is not an object: each series names its id, name, kind, data, x and y.");
             foreach (var p in s.EnumerateObject())
             {
-                if (!SeriesKeys.Contains(p.Name) && ChartSpec.SeriesKeys.Contains(p.Name))
+                // What a distribution's whiskers reach is refused with its kind, below, or by the reader where it is said of another.
+                if (!SeriesKeys.Contains(p.Name) && ChartSpec.SeriesKeys.Contains(p.Name) && p.Name != "whiskers")
                     throw new ChartSpecRefusedException($"{path}.{p.Name}", p.Name == "stack"
                         ? $"{path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel."
                         : p.Name == "noRow" ? $"{path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are."
@@ -221,6 +222,7 @@ public static class ChartSource
             if (kind is not null && !Kinds.Contains(kind) && ChartSpec.KindNames.Contains(kind))
                 throw new ChartSpecRefusedException($"{path}.kind", kind == "observation"
                     ? $"{path}.kind \"observation\" draws each row as a point of its own, which a Chart Source does not thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod."
+                    : kind == "distribution" ? $"{path}.kind \"distribution\" needs every value of its boxes, and a Chart Source leaves rows out; a series read from one is a level, a rateOverInterval or an amountPerPeriod."
                     : $"{path}.kind \"{kind}\" does not draw a line a Chart Source can thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod.");
             string Text(string key) => s.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString()!
                 : throw new ChartSpecRefusedException($"{path}.{key}", $"{path}.{key} names a column, and is needed: a series read from a Chart Source is asked for its \"data\", its \"x\" and its \"y\".");

@@ -428,6 +428,21 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"centre":null,"title":null}""", Sent(new HeatMap()).GetRawText());
     }
 
+    [Fact] // ADR-0907: a Distribution crosses as its boxes and what they say, its medians made again in the browser half, and its figures' writing with it
+    public void A_distribution_reaches_the_browser_half_as_its_boxes()
+    {
+        var pnl = Distribution.Of([new DistributionGroup(0, [1m, 2m, 3m, 4m, 40m, null]), new DistributionGroup(1, [null])]);
+        var sent = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Rates", "FX"]),
+            [ChartSeries.Boxes("p", "P&L", pnl) with { Format = v => $"{v} m" }])).Json).GetProperty("series")[0];
+        Assert.Equal("distribution", sent.GetProperty("kind").GetString());
+        Assert.Equal("""{"whiskers":"the last value within 1.5 times the box's length","quartiles":"QUARTILE.INC","missing":2,"boxes":[[0,1,2,3,4,4,10,5,[40]],[1,null,null,null,null,null,null,null,[]]]}""",
+            sent.GetProperty("distribution").GetRawText().Replace("\\u0027", "'", StringComparison.Ordinal));
+        Assert.Equal(0, sent.GetProperty("x").GetArrayLength());
+        Assert.Contains(sent.GetProperty("texts").EnumerateArray(), t => t[1].GetString() == "40 m");
+        var bar = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json).GetProperty("series")[0];
+        Assert.Equal(JsonValueKind.Null, bar.GetProperty("distribution").ValueKind);
+    }
+
     [Fact] // ADR-0815: an Event Mark crosses member for member, each it does not give as null
     public void Event_marks_cross_member_for_member()
     {

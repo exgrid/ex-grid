@@ -15,6 +15,7 @@ import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
 import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfTicks, readMoment } from './day-numbers';
 import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, meanLine, medianLine } from './definition';
+import { distributionOf, type DistributionRule } from './distributions';
 import { grouped, roundTrip } from './invariant-text';
 import type {
     AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
@@ -129,7 +130,7 @@ const binKeys = ['width', 'count'];
 const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'noRow',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'noRow', 'whiskers',
 ];
 const forecastKeys = ['column', 'values', 'meaning'];
 const pointLabelKeys = ['at', 'text'];
@@ -149,7 +150,7 @@ const priceColumns = ['open', 'high', 'low', 'close', 'volume'] as const;
 // The choices a key takes, in the order a refusal lists them.
 const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'], ['change', 'change'],
-    ['observation', 'observation'], ['priceRange', 'priceRange'],
+    ['observation', 'observation'], ['priceRange', 'priceRange'], ['distribution', 'distribution'],
 ]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
 // What a series may say having no row means (ADR-0905); a value that is missing has a row, and stays missing.
@@ -288,7 +289,8 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
         const path = `series[${String(i)}]`;
         if (!isJsonObject(s)) throw refuse(path, `${path} is not an object: each series names its id, name, kind, data, x and y.`);
         for (const name of jsonMemberNames(s)) {
-            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name)) {
+            // What a distribution's whiskers reach is refused with its kind, below, or by the reader where it is said of another.
+            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && name !== 'whiskers') {
                 throw refuse(`${path}.${name}`, name === 'stack'
                     ? `${path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.`
                     : name === 'noRow' ? `${path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are.`
@@ -301,6 +303,7 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
         if (kind !== undefined && !sourcedKinds.includes(kind) && kinds.has(kind)) {
             throw refuse(`${path}.kind`, kind === 'observation'
                 ? `${path}.kind "observation" draws each row as a point of its own, which a Chart Source does not thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod.`
+                : kind === 'distribution' ? `${path}.kind "distribution" needs every value of its boxes, and a Chart Source leaves rows out; a series read from one is a level, a rateOverInterval or an amountPerPeriod.`
                 : `${path}.kind "${kind}" does not draw a line a Chart Source can thin; a series read from one is a level, a rateOverInterval or an amountPerPeriod.`);
         }
         const column = (key: string): string => {
@@ -370,6 +373,8 @@ interface SeriesRead {
     readonly expected: readonly (string | undefined)[] | undefined;
     // What each row holds, where the series is a count of its rows in bins (ADR-0903), which has no points until every series is read.
     readonly counted: readonly (ChartValue | null)[] | undefined;
+    // What each row holds, and what the whiskers reach, where the rows at a position are the values of one box (ADR-0907).
+    readonly spread: { readonly values: readonly (ChartValue | null)[]; readonly rule: DistributionRule } | undefined;
     // What the line that says how much of the whole is reached is called, where an amount asks for one (ADR-0904).
     readonly cumulative: string | undefined;
     // What the series says having no row means (ADR-0905).
@@ -1172,6 +1177,15 @@ class Reader {
                 }
             }
         }
+        if (kind === 'distribution') {
+            for (const [other, why] of boxRefuses) {
+                if (jsonMember(s, other) !== undefined) {
+                    throw refuse(`${path}.${other}`, `${path}.${other} ${why}.`);
+                }
+            }
+        } else if (jsonMember(s, 'whiskers') !== undefined) {
+            throw refuse(`${path}.whiskers`, `${path}.whiskers belongs to a distribution, whose boxes have them; a series of kind "${kindText}" has none.`);
+        }
         const placed = counted === undefined ? rows : 0;
         for (let r = 0; r < placed; r++) {
             if (x === undefined) {
@@ -1197,6 +1211,7 @@ class Reader {
         let points: readonly ChartPoint[] | undefined;
         let sum: string | undefined;
         let bars: readonly PriceBar[] | undefined;
+        let spread: SeriesRead['spread'];
         if (kind === 'priceRange') {
             if (jsonMember(s, 'y') !== undefined) {
                 throw refuse(`${path}.y`, `${path}.y belongs to a series of one value a row; a priceRange reads open, high, low and close.`);
@@ -1226,7 +1241,10 @@ class Reader {
             const y = counted === undefined ? requiredColumn(s, 'y', path, handle, table) : undefined;
             const { total, sum: added } = walkOf(s, path, kindText, values, handle, table);
             sum = added;
-            const read: ChartPoint[] = y === undefined ? [] : positions.map((at, r) => {
+            if (kind === 'distribution' && y !== undefined) {
+                spread = { values: columnValues(table, y, `${path}.y`, handle), rule: whiskersOf(s, path) };
+            }
+            const read: ChartPoint[] = y === undefined || spread !== undefined ? [] : positions.map((at, r) => {
                 const value = valueOf(cell(table, y, r, handle), `${path}.y`, handle, r);
                 return {
                     x: at, y: value,
@@ -1235,7 +1253,7 @@ class Reader {
                     ...(total === undefined || !flagOf(cell(table, total, r, handle), `${path}.total`, handle, r) ? {} : { part: 'total' as const }),
                 };
             });
-            points = counted === undefined ? read : undefined;
+            points = counted === undefined && spread === undefined ? read : undefined;
         }
         let edges: readonly ChartEdge[] | undefined;
         const edgesElement = jsonMember(s, 'edges');
@@ -1330,8 +1348,8 @@ class Reader {
         if (line !== undefined && drawnAsBars) {
             throw refuse(`${path}.line`, `${path}.line is a line's pattern, and kind "${kindText}" is drawn as bars.`);
         }
-        if (line !== undefined && (kind === 'priceRange' || (kind === 'observation' && edges === undefined))) {
-            throw refuse(`${path}.line`, `${path}.line is a line's pattern, and ${kind === 'priceRange' ? 'a priceRange' : 'an observation without edges'} draws none.`);
+        if (line !== undefined && (kind === 'priceRange' || kind === 'distribution' || (kind === 'observation' && edges === undefined))) {
+            throw refuse(`${path}.line`, `${path}.line is a line's pattern, and ${kind === 'observation' ? 'an observation without edges' : `a ${kindText}`} draws none.`);
         }
         const marker = jsonMember(s, 'marker') === undefined ? undefined : choice(s, 'marker', path, markerChoices, 'its markers\' shape');
         if (marker !== undefined && drawnAsBars) {
@@ -1340,12 +1358,15 @@ class Reader {
         if (marker !== undefined && kind === 'priceRange') {
             throw refuse(`${path}.marker`, `${path}.marker is a point's shape, and a priceRange draws candles.`);
         }
+        if (marker !== undefined && kind === 'distribution') {
+            throw refuse(`${path}.marker`, `${path}.marker is a point's shape, and a distribution draws boxes.`);
+        }
         const colourAs = optionalString(s, 'colourAs', path);
         const forecastElement = jsonMember(s, 'forecast');
         const expected = forecastElement === undefined ? undefined : this.#expected(forecastElement, `${path}.forecast`, kind, kindText, handle, table);
         const labelsElement = jsonMember(s, 'pointLabels');
         const pointLabels = labelsElement === undefined ? undefined : pointLabelsOf(labelsElement, `${path}.pointLabels`, kind, kindText);
-        if (kind !== 'observation' && counted === undefined) {
+        if (kind !== 'observation' && counted === undefined && spread === undefined) {
             this.#onePosition(positions, split, splitColumn, values, kindText, path, handle, answer === undefined, x !== undefined);
         }
         const series: ChartSeriesOptions = {
@@ -1370,13 +1391,13 @@ class Reader {
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, cumulative, noRow, handle };
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, handle };
     }
 
     // What each row's value is where it is a forecast (ADR-0812), and `undefined` where it was measured. A value no row
     // holds is a remark and no refusal: a saved chart is drawn again over rows that may hold no forecast any more.
     #expected(f: JsonValue, path: string, kind: SeriesKind, kindText: string, handle: string, table: ChartData): readonly (string | undefined)[] {
-        if (kind === 'observation' || kind === 'priceRange') {
+        if (kind === 'observation' || kind === 'priceRange' || kind === 'distribution') {
             throw refuse(path, `${path} belongs to a series with one value at a position, a level, a rateOverInterval, an amountPerPeriod, an amount or a change; kind "${kindText}" is none of these.`);
         }
         if (!isJsonObject(f)) {
@@ -1480,6 +1501,52 @@ const countRefuses: readonly (readonly [key: string, why: string])[] = [
     ['noRow', 'is left out where axis.bins divides x: a bin that holds no row is 0 as it is'],
     ['forecast', 'marks single rows, and a bar over a bin stands for every row in it: name the column in split, and each of its values is counted apart'],
 ];
+
+// What a series whose rows are the values of its boxes does not say beside its x and y (ADR-0907).
+const boxRefuses: readonly (readonly [key: string, why: string])[] = [
+    ['label', 'names one row, and a box stands for every row at its position'],
+    ['key', 'names one row, and a box stands for every row at its position'],
+    ['colour', 'is read a row at a time, and a box stands for every row at its position: name the column in split, and each of its values has boxes of its own'],
+    ['size', 'is read a row at a time, and a box stands for every row at its position'],
+    ['tooltip', 'is read a row at a time, and a box stands for every row at its position: its tooltip gives its five figures'],
+    ['pointLabels', 'writes one value beside a point, and a box has five'],
+];
+
+// What the whiskers of a distribution's boxes reach, as the spec asks for them (ADR-0907).
+function whiskersOf(s: JsonObject, path: string): DistributionRule {
+    const said = jsonMember(s, 'whiskers');
+    if (said === undefined) {
+        return {};
+    }
+    if (said === 'extremes') {
+        return { whiskers: 'extremes' };
+    }
+    const at = `${path}.whiskers`;
+    const [lower, upper] = isJsonArray(said) && said.length === 2 ? said.map(v => (v instanceof JsonNumber ? v.double : Number.NaN)) : [];
+    if (lower === undefined || upper === undefined || !(lower >= 0 && lower <= 25 && upper >= 75 && upper <= 100)) {
+        throw refuse(at, `${at} is "extremes", or two percentiles, the one from 0 to 25 and the other from 75 to 100, such as [5, 95]; left out, they reach the last value within 1.5 times the box's length.`);
+    }
+    return { percentiles: [lower, upper] };
+}
+
+// The series as boxes of some of its rows, each of all their values at one position (ADR-0907).
+function boxed(series: ChartSeriesOptions, { positions, spread }: SeriesRead, rows: readonly number[]): ChartSeriesOptions {
+    if (spread === undefined) {
+        return series;
+    }
+    const held = new Map<number, (ChartValue | null)[]>();
+    for (const r of rows) {
+        const x = elementAt(positions, r);
+        const value = itemAt(spread.values, r);
+        const values = held.get(x);
+        if (values === undefined) {
+            held.set(x, [value]);
+        } else {
+            values.push(value);
+        }
+    }
+    return { ...series, distribution: distributionOf([...held].toSorted(([a], [b]) => a - b).map(([x, values]) => ({ x, values })), spread.rule) };
+}
 
 // The bins an axis of numbers is divided into, as the spec asks for them (ADR-0903).
 function binsOfAxis(axis: JsonObject, values: AxisValues, scale: AxisScale | undefined, series: readonly JsonValue[]): BinRule | undefined {
@@ -1900,8 +1967,10 @@ function forecastParts(positions: readonly number[], rows: Iterable<number>, exp
 // The chart's series: each the spec names, a split one as a series a value, with its look (ADR-0811).
 function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
     const splitIn = new Map<string, number>();
-    return read.flatMap(({ series, split, line, marker, colourAs, sum, positions, expected, counted }, i): readonly PlacedSeries[] => {
+    return read.flatMap((own, i): readonly PlacedSeries[] => {
+        const { split, line, marker, colourAs, sum, positions, expected, counted } = own;
         const path = `series[${String(i)}]`;
+        const series = split === undefined || split.length === 0 ? boxed(own.series, own, [...positions.keys()]) : own.series;
         if (split === undefined) {
             const colour = colourAs === undefined ? series.id : colourOfSeries(read, colourAs, path);
             const keys = { colour, ...(line === undefined ? {} : { lineStyle: line }), ...(marker === undefined ? {} : { marker }) };
@@ -1910,7 +1979,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
         if (colourAs !== undefined) {
             throw refuse(`${path}.colourAs`, `${path}.colourAs is not said beside split: each value of the split has a colour of its own.`);
         }
-        const drawnAsBars = series.kind === 'amount' || series.kind === 'change';
+        const drawnAsBars = series.kind === 'amount' || series.kind === 'change' || series.kind === 'distribution';
         // The panel's splits of bars are counted apart from its others: a bar and a line of one colour are told apart.
         const among = `${drawnAsBars ? 'bars' : 'lines'}/${series.panel === undefined ? '' : series.panel}`;
         const before = splitIn.get(among);
@@ -1931,7 +2000,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
                 sum,
                 counted: counted === undefined ? undefined : rows.map(r => itemAt(counted, r)),
                 series: {
-                    ...rowsOf(series, rows),
+                    ...boxed(rowsOf(series, rows), own, rows),
                     ...(expected === undefined ? {} : { forecasts: forecastParts(positions, rows, expected) }),
                     id: `${series.id}/${value}`,
                     name: read.length === 1 ? value : fullName,
