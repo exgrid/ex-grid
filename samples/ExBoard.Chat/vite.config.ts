@@ -42,7 +42,7 @@ const chatApi: Plugin = {
     },
 };
 
-const packages = ['core', 'react', 'chart', 'chart-react', 'data', 'pivot-engine', 'pivot', 'pivot-react', 'sheet-engine', 'sheet', 'sheet-react', 'board', 'board-react'];
+const packages = ['core', 'react', 'chart', 'chart-react', 'data', 'pivot-engine', 'pivot-chart', 'pivot', 'pivot-react', 'sheet-engine', 'sheet', 'sheet-react', 'board', 'board-react'];
 
 export default defineConfig({
     plugins: [chatApi],

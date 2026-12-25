@@ -502,7 +502,7 @@ public static partial class BoardSpec
             }
             case BoundPivotView when diff.Pivots.ContainsKey(id):
                 return $"{id} laid out by the user";
-            case BoundChartView when diff.Charts.TryGetValue(id, out var change):
+            case BoundChartView or BoundPivotChartView when diff.Charts.TryGetValue(id, out var change):
             {
                 var parts = new List<string>();
                 if (change.HiddenSeries.Count > 0)
@@ -577,6 +577,9 @@ public static partial class BoardSpec
                     return $"{named} is a chart that cannot be drawn: {e.Message}";
                 }
                 return $"{named} is a chart. {ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, chart.Reading.Title)}";
+            case BoundPivotChartView { View: BoardPivotChartView { Chart: var ofPivot } }:
+                return $"{named} is the chart of pivot {ofPivot.Pivot}, in {(ofPivot.Lines ? "lines" : ofPivot.Stack ? "stacked bars" : "bars")}{(ofPivot.Down ? ", laid across" : "")}"
+                    + $"{(ofPivot.ByValue ? ", placed by value" : "")}, and follows it.";
             case BoundFigureView { Figure: var figure }:
                 // What a part took from the figure is said with the rest of it, so that what the AI left out is seen.
                 var tone = figure.Tone is { } sign ? $", {Toned(sign == ShapedTone.Sign ? DifferenceTone.Sign : DifferenceTone.Negative)}" : "";
@@ -868,21 +871,38 @@ public static partial class BoardSpec
                         }
                       },
                       "chart": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": ["version", "axis", "series"],
-                        "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. A panel's amounts stand side by side, and those naming one stack on top of one another. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
-                        "properties": {
-                          "version": { "const": 1, "description": "The version of the Chart Spec." },
-                          "title": { "type": "string", "description": "The chart's title." },
-                          "axis": { "$ref": "#/$defs/axis" },
-                          "series": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/series" } },
-                          "notes": {
-                            "type": "array",
-                            "items": { "type": "string" },
-                            "description": "Lines said under the chart, such as the data's source."
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["version", "axis", "series"],
+                            "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. A panel's amounts stand side by side, and those naming one stack on top of one another. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
+                            "properties": {
+                              "version": { "const": 1, "description": "The version of the Chart Spec." },
+                              "title": { "type": "string", "description": "The chart's title." },
+                              "axis": { "$ref": "#/$defs/axis" },
+                              "series": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/series" } },
+                              "notes": {
+                                "type": "array",
+                                "items": { "type": "string" },
+                                "description": "Lines said under the chart, such as the data's source."
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["pivot"],
+                            "description": "The chart of a pivot of this Board, beside it or anywhere on it: its rows across, its columns and values as series, its own figures. It follows the pivot as the user lays it out, filters it or narrows it, so use it whenever a chart shows what a pivot adds up, and write no Chart Spec for it.",
+                            "properties": {
+                              "pivot": { "type": "string", "description": "The id of the pivot's view." },
+                              "kind": { "enum": ["amount", "level"], "description": "amount, bars from zero, when left out; level, lines, only where the rows are in an order, as dates are." },
+                              "stack": { "type": "boolean", "description": "The pivot's columns on top of one another, for sums and counts." },
+                              "down": { "type": "boolean", "description": "Bars laid across with their names beside them, for long names or many." },
+                              "across": { "enum": ["names", "values"], "description": "values places a single row field of dates or numbers in proportion; names when left out." }
+                            }
                           }
-                        }
+                        ]
                       },
                       "figure": {
                         "type": "object",

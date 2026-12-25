@@ -86,6 +86,8 @@ public static partial class BoardSpec
         BoundGridView grid => GridTold(grid),
         BoundPivotView pivot => PivotTold(pivot),
         BoundChartView chart => ChartTold(chart),
+        // Said once, under the pivot (ADR-0895).
+        BoundPivotChartView { View: BoardPivotChartView chart } => $": the figures of {OneLine(chart.Chart.Pivot)}.",
         BoundFigureView figure => FigureTold(figure),
         BoundSheetView sheet => SheetSaid.Figures(sheet),
         _ => throw new InvalidOperationException($"Internal: a view of the type {view.GetType().Name}."),

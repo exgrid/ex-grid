@@ -13,6 +13,7 @@ import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
 import { whereAsFilter } from './grid-where';
 import { members, optionalText } from './json-members';
 import { defined, elementAt } from './must';
+import { checkPivotChart, namesPivot, readPivotChartSpec, type BoardPivotChartSpec } from './pivot-chart-spec';
 import { readSheetViewSpec, type SheetViewSpecReading } from './sheet-view-spec';
 import { count, quoted } from './words';
 
@@ -61,6 +62,20 @@ export interface BoardChartView {
     readonly data: readonly string[];
 }
 
+/** The chart of one of the Board's pivots (ADR-0895): made from that pivot's report, and following it. */
+export interface BoardPivotChartView {
+    /** What the view is; the Board writes it as a `chart` with the member `pivot`. */
+    readonly kind: 'pivotChart';
+    /** The view's id, by which the layout places it. */
+    readonly id: string;
+    /** The view's title, or empty when it gives none. */
+    readonly title: string;
+    /** The pivot it is the chart of, and how it is drawn. */
+    readonly chart: BoardPivotChartSpec;
+    /** The inputs the view reads: its pivot's one. */
+    readonly data: readonly string[];
+}
+
 /** A Figure View (ADR-0760): one Aggregation of one column, large, with what it is compared with. */
 export interface BoardFigureView {
     /** What the view is. */
@@ -91,8 +106,8 @@ export interface BoardSheetView {
     readonly data: readonly string[];
 }
 
-/** A view of a Board: a grid, a pivot, a chart, a figure or a sheet over its inputs. */
-export type BoardView = BoardGridView | BoardPivotView | BoardChartView | BoardFigureView | BoardSheetView;
+/** A view of a Board: a grid, a pivot, a chart, a pivot's chart, a figure or a sheet over its inputs. */
+export type BoardView = BoardGridView | BoardPivotView | BoardChartView | BoardPivotChartView | BoardFigureView | BoardSheetView;
 
 /** A view's place in a row: its id, and its share of the row's width, a whole number from 1 to 12. */
 export interface BoardCell {
@@ -237,6 +252,17 @@ function readRoot(root: JsonValue): BoardReading {
         if (views.some(v => v.id === read.id)) throw new BoardRefusedError(`views[${i}].id`, `Two views have the id '${read.id}'.`);
         views.push(read);
     });
+    // A pivot may stand after its chart, so a chart is read against it once every view is (ADR-0895).
+    views.forEach((view, i) => {
+        if (view.kind !== 'pivotChart') return;
+        const { chart } = view;
+        const path = `views[${i}].chart`;
+        const pivot = views.find(v => v.id === chart.pivot);
+        if (pivot === undefined) throw new BoardRefusedError(`${path}.pivot`, `The chart is of pivot '${chart.pivot}', which the Board does not have.`);
+        if (pivot.kind !== 'pivot') throw new BoardRefusedError(`${path}.pivot`, `The chart is of view '${chart.pivot}', a ${kindOf(pivot)}; it names a pivot.`);
+        checkPivotChart(chart, path, pivot, declared(shape, pivot.input));
+        views[i] = Object.freeze({ ...view, data: pivot.data });
+    });
 
     const layout = readLayout(root, views);
     const links = readLinks(root, views, shape);
@@ -258,7 +284,7 @@ function declared(shape: Shapes, name: string): DataShape {
 }
 
 function kindOf(view: BoardView): string {
-    return view.kind;
+    return view.kind === 'pivotChart' ? 'chart' : view.kind;
 }
 
 function readOutputs(root: JsonObject, views: readonly BoardView[], inputs: readonly BoardInput[]): readonly BoardOutputDeclaration[] {
@@ -337,6 +363,7 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
             case 'grid': fromData = from.grid.data; break;
             case 'pivot': fromData = from.input; break;
             case 'chart':
+            case 'pivotChart':
             case 'figure':
             case 'sheet':
                 throw new BoardRefusedError(`${path}.from`,
@@ -347,7 +374,12 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
         const to = names(link, 'to', `${path}.to`, "A link names the views it narrows, in 'to'.");
         to.forEach((target, t) => {
             if (target === fromId) throw new BoardRefusedError(`${path}.to[${t}]`, `The link narrows its own view '${fromId}'; a view's selection narrows other views.`);
-            if (!views.some(v => v.id === target)) throw new BoardRefusedError(`${path}.to[${t}]`, `The link narrows view '${target}', which the Board does not have.`);
+            const narrowed = views.find(v => v.id === target);
+            if (narrowed === undefined) throw new BoardRefusedError(`${path}.to[${t}]`, `The link narrows view '${target}', which the Board does not have.`);
+            if (narrowed.kind === 'pivotChart') {
+                throw new BoardRefusedError(`${path}.to[${t}]`, `The link narrows view '${target}', the chart of pivot '${narrowed.chart.pivot}', which follows it: `
+                    + `${narrowed.chart.pivot === fromId ? "a pivot's own selection does not narrow it" : `name '${narrowed.chart.pivot}' instead`}.`);
+            }
         });
 
         const on = names(link, 'on', `${path}.on`, "A link names the columns it compares, in 'on'.");
@@ -437,6 +469,8 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
         }
         case 'pivot': return readPivot(id, title, spec, at, shape);
         case 'chart': {
+            // Its input is its pivot's, which may stand after it: filled in once every view is read.
+            if (namesPivot(spec)) return Object.freeze({ kind: 'pivotChart', id, title, chart: readPivotChartSpec(spec, at), data: Object.freeze([]) });
             const data = readChartView(spec, at, shape);
             return Object.freeze({ kind, id, title, spec: jsonRawText(spec), data });
         }

@@ -106,6 +106,9 @@ public static partial class BoardSpec
                 json.WritePropertyName("chart");
                 json.WriteRawValue(chart.Spec);
                 break;
+            case BoardPivotChartView { Chart: var ofPivot }:
+                PivotChartSpec.Write(json, ofPivot);
+                break;
             case BoardFigureView figure:
                 json.WritePropertyName("figure");
                 WriteFigure(json, figure.Figure);

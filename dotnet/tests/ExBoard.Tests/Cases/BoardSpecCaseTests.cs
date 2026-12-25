@@ -100,7 +100,7 @@ public class BoardSpecCaseTests
 
     private static JsonNode View(BoardView view)
     {
-        var shown = new JsonObject { ["id"] = view.Id, ["kind"] = BoardSpec.KindOf(view), ["title"] = view.Title, ["data"] = Names(view.Data) };
+        var shown = new JsonObject { ["id"] = view.Id, ["kind"] = view is BoardPivotChartView ? "pivotChart" : BoardSpec.KindOf(view), ["title"] = view.Title, ["data"] = Names(view.Data) };
         switch (view)
         {
             case BoardGridView grid:
@@ -126,6 +126,12 @@ public class BoardSpecCaseTests
                 shown["rows"] = Names(pivot.Layout.Rows.Select(f => f.Field));
                 shown["columns"] = Names(pivot.Layout.Columns.Select(f => f.Field));
                 shown["values"] = Names(pivot.Layout.Values.Select(f => f.Field));
+                break;
+            case BoardPivotChartView { Chart: var chart }:
+                shown["chart"] = new JsonObject
+                {
+                    ["pivot"] = chart.Pivot, ["kind"] = chart.Lines ? "level" : "amount", ["stack"] = chart.Stack, ["down"] = chart.Down, ["across"] = chart.ByValue ? "values" : "names",
+                };
                 break;
             case BoardFigureView figure:
                 shown["figure"] = Figure(figure.Figure);

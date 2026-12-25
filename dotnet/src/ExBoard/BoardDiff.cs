@@ -377,7 +377,7 @@ public sealed class BoardDiff
         }
         foreach (var (id, change) in Charts)
         {
-            if (Of<BoardChartView>(board, id, "chart", dropped) is not null && !change.IsNone)
+            if ((board.View(id) as BoardPivotChartView ?? (BoardView?)Of<BoardChartView>(board, id, "chart", dropped)) is not null && !change.IsNone)
                 charts[id] = change;
         }
         foreach (var (id, change) in Sheets)
@@ -519,8 +519,8 @@ public sealed class BoardDiff
         }
         foreach (var (id, change) in Charts)
         {
-            if (drawn.View(id) is BoardChartView was && board.View(id) is BoardChartView now
-                && !JsonNode.DeepEquals(AxisOf(was.Spec), AxisOf(now.Spec)) && (change.Range is not null || change.Scale is not null))
+            if (drawn.View(id) is BoardChartView or BoardPivotChartView && board.View(id) is BoardChartView or BoardPivotChartView
+                && !SameAxis(drawn, board, id) && (change.Range is not null || change.Scale is not null))
             {
                 dropped.Add($"views.{id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose are dropped.");
                 charts[id] = new BoardChartChange(change.HiddenSeries, null, null);
@@ -640,6 +640,17 @@ public sealed class BoardDiff
 
     // Whether two filters are the same condition, as a View State compares them.
     private static bool SameFilter(GridFilter? a, GridFilter? b) => new GridViewState([], [], a) == new GridViewState([], [], b);
+
+    // Whether a chart's positions are what they were: a Chart Spec's axis, or, for the chart of a pivot (ADR-0895), how that pivot is
+    // laid out and what stands across.
+    private static bool SameAxis(BoardReading drawn, BoardReading board, string id) => (drawn.View(id), board.View(id)) switch
+    {
+        (BoardChartView was, BoardChartView now) => JsonNode.DeepEquals(AxisOf(was.Spec), AxisOf(now.Spec)),
+        (BoardPivotChartView was, BoardPivotChartView now) => was.Chart.ByValue == now.Chart.ByValue && LaidOut(drawn, was) == LaidOut(board, now),
+        _ => false,
+    };
+
+    private static string LaidOut(BoardReading board, BoardPivotChartView chart) => PivotLayoutJson.Write(((BoardPivotView)board.View(chart.Chart.Pivot)!).Layout);
 
     // A Chart Spec's axis, null where it has none.
     private static JsonNode? AxisOf(string spec) => JsonNode.Parse(spec) is JsonObject root ? root["axis"] : null;

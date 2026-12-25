@@ -23,7 +23,7 @@ public sealed record BoardReading(string Title, IReadOnlyList<BoardInput> Inputs
     public BoardView? View(string id) => Views.FirstOrDefault(v => v.Id == id);
 }
 
-/// <summary>A view of a Board: a grid, a pivot, a chart, a figure or a sheet over its inputs.</summary>
+/// <summary>A view of a Board: a grid, a pivot, a chart, a pivot's chart, a figure or a sheet over its inputs.</summary>
 public abstract record BoardView
 {
     private protected BoardView(string id, string title)
@@ -344,6 +344,19 @@ public static partial class BoardSpec
                 throw new BoardRefusedException($"views[{i - 1}].id", $"Two views have the id '{read.Id}'.");
             views.Add(read);
         }
+        // A pivot may stand after its chart, so a chart is read against it once every view is (ADR-0895).
+        for (var v = 0; v < views.Count; v++)
+        {
+            if (views[v] is not BoardPivotChartView { Chart: var chart } view)
+                continue;
+            var at = $"views[{v}].chart";
+            var named = views.FirstOrDefault(one => one.Id == chart.Pivot)
+                ?? throw new BoardRefusedException($"{at}.pivot", $"The chart is of pivot '{chart.Pivot}', which the Board does not have.");
+            if (named is not BoardPivotView pivot)
+                throw new BoardRefusedException($"{at}.pivot", $"The chart is of view '{chart.Pivot}', a {KindOf(named)}; it names a pivot.");
+            PivotChartSpec.Check(chart, at, pivot, Shape(pivot.Input)!);
+            views[v] = new BoardPivotChartView(view.Id, view.Title, chart, pivot.Data);
+        }
 
         var layout = ReadLayout(root, views);
         var links = ReadLinks(root, views, Shape);
@@ -437,6 +450,11 @@ public static partial class BoardSpec
                     throw new BoardRefusedException($"{path}.to[{t}]", $"The link narrows its own view '{fromId}'; a view's selection narrows other views.");
                 if (!views.Any(v => v.Id == to[t]))
                     throw new BoardRefusedException($"{path}.to[{t}]", $"The link narrows view '{to[t]}', which the Board does not have.");
+                if (views.First(v => v.Id == to[t]) is BoardPivotChartView { Chart.Pivot: var ofPivot })
+                {
+                    throw new BoardRefusedException($"{path}.to[{t}]", $"The link narrows view '{to[t]}', the chart of pivot '{ofPivot}', which follows it: "
+                        + $"{(ofPivot == fromId ? "a pivot's own selection does not narrow it" : $"name '{ofPivot}' instead")}.");
+                }
             }
 
             var on = Names(link, "on", $"{path}.on", "A link names the columns it compares, in 'on'.");
@@ -520,7 +538,7 @@ public static partial class BoardSpec
     {
         BoardGridView => "grid",
         BoardPivotView => "pivot",
-        BoardChartView => "chart",
+        BoardChartView or BoardPivotChartView => "chart",
         BoardFigureView => "figure",
         BoardSheetView => "sheet",
         _ => throw new InvalidOperationException($"Internal: a view of the type {view.GetType().Name}."),
@@ -545,6 +563,8 @@ public static partial class BoardSpec
             "pivot" => ReadPivot(id, title, spec, at, shape),
             "figure" => new BoardFigureView(id, title, FigureSpec.Read(spec, at, shape)),
             "sheet" => new BoardSheetView(id, title, spec.GetRawText(), SheetViewSpec.Read(spec, at, shape)),
+            // Its input is its pivot's, which may stand after it: filled in once every view is read.
+            _ when PivotChartSpec.NamesPivot(spec) => new BoardPivotChartView(id, title, PivotChartSpec.Read(spec, at), []),
             _ => ReadChart(id, title, spec, at, shape),
         };
     }

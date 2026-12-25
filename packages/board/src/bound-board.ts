@@ -18,7 +18,7 @@ import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPiv
 import { BoardOutput, valueJson } from './board-output';
 import { valuesUnder, type BoardSource, type PivotCellItems } from './board-source';
 import {
-    declaredInput, type BoardChartView, type BoardFigureView, type BoardGridView, type BoardLink, type BoardOutputDeclaration, type BoardPivotView, type BoardReading,
+    declaredInput, type BoardChartView, type BoardFigureView, type BoardGridView, type BoardLink, type BoardOutputDeclaration, type BoardPivotChartView, type BoardPivotView, type BoardReading,
 } from './board-spec';
 import { BoundSheetView } from './bound-sheet';
 import { EnteredInput, type BoardEntry } from './entered-input';
@@ -60,7 +60,7 @@ export interface BindBoardThroughOptions extends BindBoardOptions {
 }
 
 /** A view of a bound Board. */
-export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundFigureView | BoundSheetView;
+export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundPivotChartView | BoundFigureView | BoundSheetView;
 
 /**
  * How many pixels a chart over a server input asks its source for (ADR-0344): the device pixels of a plot 1,024 CSS
@@ -247,6 +247,7 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
                 if (view.data.some(name => held.has(name))) return new BoundChartView(view, undefined);
                 return new BoundChartView(view, readChart(view, bound, inputs, `views[${i}].chart`, undefined));
             }
+            case 'pivotChart': return new BoundPivotChartView(view);
             case 'figure': {
                 const { figure } = view;
                 const at = `views[${i}].figure`;
@@ -310,7 +311,8 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
                 if (change !== undefined) view.changeLayout(change.layout);
                 break;
             }
-            case 'chart': {
+            case 'chart':
+            case 'pivotChart': {
                 const change = diff.charts.get(view.view.id);
                 if (change !== undefined) view.layOver(change);
                 break;
@@ -324,6 +326,13 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
             }
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
         }
+    }
+    // Told of a layout only once what the Diff laid out is laid: a range the user chose is of that report.
+    for (const view of views) {
+        if (view.kind !== 'pivotChart') continue;
+        const pivot = views.find(one => one.view.id === view.view.chart.pivot);
+        if (pivot?.kind !== 'pivot') throw new Error(`Internal: chart '${view.view.id}' is of no pivot.`);
+        view.follow(pivot);
     }
     const made = new BoundBoard(board, data.host, data.read, data.computed, held, inputs, views, dropped);
     fillFrom(made, data.entered);
@@ -421,7 +430,8 @@ export class BoundBoard {
             switch (view.kind) {
                 case 'grid': { const change = view.change; if (change !== undefined) grids.set(id, change); break; }
                 case 'pivot': { const change = view.change; if (change !== undefined) pivots.set(id, change); break; }
-                case 'chart': { const change = view.change; if (change !== undefined) charts.set(id, change); break; }
+                case 'chart':
+                case 'pivotChart': { const change = view.change; if (change !== undefined) charts.set(id, change); break; }
                 case 'figure': break;
                 case 'sheet': { const change = view.change; if (change !== undefined) sheets.set(id, change); break; }
                 default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
@@ -527,6 +537,8 @@ export class BoundBoard {
                     if (view.view.input === name) view.refresh(read, changed, () => { this.#narrowView(id); });
                     break;
                 case 'chart': if (view.view.data.includes(name)) this.#narrowView(id); break;
+                // It is made again as its pivot's source or layout is.
+                case 'pivotChart': break;
                 case 'figure':
                     if (!view.view.data.includes(name)) break;
                     if (view.served) void this.askFigure(id);
@@ -1008,6 +1020,8 @@ export class BoundBoard {
                 }
                 break;
             }
+            // No link reaches it: its pivot is narrowed (ADR-0895).
+            case 'pivotChart': break;
             case 'figure': {
                 if (view.served) void this.askFigure(id);
                 else this.readFigure(view);
@@ -1440,6 +1454,7 @@ export class BoundPivotView {
     readonly #shape: DataShape;
     #selected = 0;
     #asking: AbortController | undefined;
+    readonly #charts: BoundPivotChartView[] = [];
 
     /** What kind of view it is. */
     readonly kind = 'pivot';
@@ -1478,7 +1493,13 @@ export class BoundPivotView {
     /** The user changed the layout from the field list or a header (ADR-0059). */
     changeLayout(layout: PivotLayout): void {
         this.layout = layout;
+        for (const chart of this.#charts) chart.laidOut();
         this.#overdue?.();
+    }
+
+    /** @internal Tells `chart`, which is of this pivot, of every layout from now on. */
+    tells(chart: BoundPivotChartView): void {
+        this.#charts.push(chart);
     }
 
     /** @internal Its input's rows as the user has filled them in now (ADR-0806). `show` draws them: at once where the report reads one
@@ -1589,9 +1610,7 @@ export class BoundChartView {
 
     /** A series hidden or shown from the legend (ADR-0271). */
     changeVisibility(key: string, hidden: boolean): void {
-        if (this.hiddenSeries.includes(key) === hidden) return;
-        // A part's hidden series are its keys once each, in order.
-        this.hiddenSeries = new BoardChartChange(hidden ? [...this.hiddenSeries, key] : this.hiddenSeries.filter(k => k !== key)).hiddenSeries;
+        this.hiddenSeries = seriesHidden(this.hiddenSeries, key, hidden);
     }
 
     /** The range narrowed, or returned to the whole with undefined (ADR-0273). A chart over a server input asks its
@@ -1657,6 +1676,80 @@ export class BoundChartView {
         this.#asked++;
         this.#controller?.abort();
     }
+}
+
+/** The chart of one of the Board's pivots (ADR-0895): made from that pivot's source and layout as they stand, by the Board as
+ * it is drawn. What the user changes in it is kept here, in the data's terms. */
+export class BoundPivotChartView {
+    #pivot: BoundPivotView | undefined;
+
+    /** What kind of view it is. */
+    readonly kind = 'pivotChart';
+    /** The view as the Board writes it. */
+    readonly view: BoardPivotChartView;
+    /** The keys of the series the user hid, in order: a new array each time it changes (ADR-0272). */
+    hiddenSeries: readonly string[] = Object.freeze([]);
+    /** The range the user narrowed the chart to, or undefined for the whole (ADR-0273). A new layout of the pivot returns it to
+     * the whole, since a position is then another place in the report. */
+    range: ChartRange | undefined;
+    /** The axis the user switched to, or undefined for the declared one (ADR-0251). */
+    scale: AxisScale | undefined;
+
+    /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}. */
+    constructor(view: BoardPivotChartView) {
+        this.view = view;
+    }
+
+    /** The pivot it is the chart of. */
+    get pivot(): BoundPivotView {
+        if (this.#pivot === undefined) throw new Error(`Internal: chart '${this.view.id}' follows no pivot yet.`);
+        return this.#pivot;
+    }
+
+    /** What the user changed, or undefined where nothing is. */
+    get change(): BoardChartChange | undefined {
+        const change = new BoardChartChange(this.hiddenSeries, this.range, this.scale);
+        return change.isNone ? undefined : change;
+    }
+
+    /** A series hidden or shown from the legend (ADR-0271). */
+    changeVisibility(key: string, hidden: boolean): void {
+        this.hiddenSeries = seriesHidden(this.hiddenSeries, key, hidden);
+    }
+
+    /** The range narrowed, or returned to the whole with undefined (ADR-0273). */
+    changeRange(range: ChartRange | undefined): void {
+        this.range = range === undefined ? undefined : Object.freeze({ ...range });
+    }
+
+    /** The axis switched under Chart Filters (ADR-0251). */
+    changeScale(scale: AxisScale): void {
+        this.scale = scale;
+    }
+
+    /** @internal A part of a Diff already fitted to this view. */
+    layOver(change: BoardChartChange): void {
+        this.hiddenSeries = change.hiddenSeries;
+        this.range = change.range;
+        this.scale = change.scale;
+    }
+
+    /** @internal Follows `pivot` from now on. */
+    follow(pivot: BoundPivotView): void {
+        this.#pivot = pivot;
+        pivot.tells(this);
+    }
+
+    /** @internal Its pivot has a new layout. */
+    laidOut(): void {
+        this.range = undefined;
+    }
+}
+
+// The hidden series with `key` hidden or shown: its keys once each, in order, and the same array where nothing changed.
+function seriesHidden(were: readonly string[], key: string, hidden: boolean): readonly string[] {
+    if (were.includes(key) === hidden) return were;
+    return new BoardChartChange(hidden ? [...were, key] : were.filter(k => k !== key)).hiddenSeries;
 }
 
 // A chart reads only what its inputs declare or compute: a column the source has beside them is not there for it (ADR-0341).

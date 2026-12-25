@@ -62,6 +62,7 @@ const alias = {
     '@ex-grid/data': path.join(workspace, 'data/src/index.ts'),
     '@ex-grid/pivot': path.join(workspace, 'pivot/src/index.ts'),
     '@ex-grid/chart': path.join(workspace, 'chart/src/index.ts'),
+    '@ex-grid/pivot-chart': path.join(workspace, 'pivot-chart/src/index.ts'),
     '@ex-grid/pivot-engine': path.join(workspace, 'pivot-engine/src/index.ts'),
     '@ex-grid/sheet': path.join(workspace, 'sheet/src/index.ts'),
     '@ex-grid/sheet-engine': path.join(workspace, 'sheet-engine/src/index.ts'),

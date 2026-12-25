@@ -50,7 +50,7 @@ public sealed class BoundBoard
     public BoardDiff Diff => new(
         Parts(Views.OfType<BoundGridView>().Select(v => (v.View.Id, v.Change))),
         Parts(Views.OfType<BoundPivotView>().Select(v => (v.View.Id, v.Change))),
-        Parts(Views.OfType<BoundChartView>().Select(v => (v.View.Id, v.Change))),
+        Parts(Views.OfType<BoundChartView>().Select(v => (v.View.Id, v.Change)).Concat(Views.OfType<BoundPivotChartView>().Select(v => (v.View.Id, v.Change)))),
         Parts(Views.OfType<BoundSheetView>().Select(v => (v.View.Id, v.Change))),
         Parts(_entered.Select(input => (input.Key, input.Value.Change))));
 
@@ -886,6 +886,7 @@ public sealed class BoundBoard
                 // Read through Chart Sources, the server's thinning where the data lives, once bound (ADR-0344).
                 BoardChartView chart when chart.Data.Any(held.ContainsKey) => new BoundChartView(chart, null!) { Thinned = true },
                 BoardChartView chart => new BoundChartView(chart, ReadChart(chart, bound, inputs, $"{path}.chart", null)),
+                BoardPivotChartView chart => new BoundPivotChartView(chart),
                 BoardFigureView figure => FigureOf(figure, $"{path}.figure", held, culture),
                 // A Linked Table is pushed whole (ADR-0049): there is no page of one a Formula could sum.
                 BoardSheetView sheet when sheet.Data.FirstOrDefault(held.ContainsKey) is { } served => throw new BoardRefusedException($"{path}.sheet",
@@ -915,11 +916,17 @@ public sealed class BoundBoard
                 case BoundChartView chart when laid.Diff.Charts.TryGetValue(chart.View.Id, out var change):
                     chart.LayOver(change);
                     break;
+                case BoundPivotChartView chart when laid.Diff.Charts.TryGetValue(chart.View.Id, out var change):
+                    chart.LayOver(change);
+                    break;
                 case BoundSheetView sheet when laid.Diff.Sheets.TryGetValue(sheet.View.Id, out var change):
                     sheet.Edit(change.Workbook, change.Moved);
                     break;
             }
         }
+        // Told of a layout only once what the Diff laid out is laid: a range the user chose is of that report.
+        foreach (var chart in views.OfType<BoundPivotChartView>())
+            views.OfType<BoundPivotView>().First(pivot => pivot.View.Id == ((BoardPivotChartView)chart.View).Chart.Pivot).Charts.Add(chart);
         var made = new BoundBoard(board, data, held, views, laid.Dropped.AsReadOnly());
         foreach (var chart in views.OfType<BoundChartView>().Where(c => c.Thinned))
             chart.Ask = () => made.AskAsync(chart, default);
@@ -1203,7 +1210,15 @@ public sealed class BoundPivotView : BoundView
     private readonly DataShape _shape;
 
     /// <summary>The user changed the layout from the field list or a header (ADR-0059).</summary>
-    public void ChangeLayout(PivotLayout layout) => Layout = layout ?? throw new ArgumentNullException(nameof(layout));
+    public void ChangeLayout(PivotLayout layout)
+    {
+        Layout = layout ?? throw new ArgumentNullException(nameof(layout));
+        foreach (var chart in Charts)
+            chart.ChangeRange(null);
+    }
+
+    // The charts of this pivot (ADR-0895): a new layout returns each to its whole, since a position is then another place.
+    internal List<BoundPivotChartView> Charts { get; } = [];
 
     /// <summary>The layout, or null where it is the Board's.</summary>
     public BoardPivotChange? Change => PivotLayoutJson.Write(Layout) == PivotLayoutJson.Write(((BoardPivotView)View).Layout)
@@ -1302,6 +1317,51 @@ public sealed class BoundChartView : BoundView
     /// <summary>Why the chart is not drawn, naming the path, when its spec cannot draw the rows its links
     /// let through; null while it is drawn. <see cref="Reading"/> is then of other rows, and not shown.</summary>
     public string? Refusal { get; internal set; }
+}
+
+/// <summary>The chart of one of the Board's pivots (ADR-0895), which the browser makes from that pivot's report: what the user
+/// changes in it is kept here.</summary>
+public sealed class BoundPivotChartView : BoundView
+{
+    internal BoundPivotChartView(BoardPivotChartView view)
+        : base(view)
+    {
+    }
+
+    /// <summary>The keys of the series the user hid (ADR-0272).</summary>
+    public IReadOnlySet<string> HiddenSeries { get; private set; } = new SortedSet<string>(StringComparer.Ordinal);
+
+    /// <summary>The range the user narrowed the chart to, or null for the whole. A new layout of the pivot returns it to the
+    /// whole.</summary>
+    public ChartRange? Range { get; private set; }
+
+    /// <summary>The axis the user switched to, or null for the declared one.</summary>
+    public AxisScale? Scale { get; private set; }
+
+    /// <summary>What the user changed, or null where nothing is.</summary>
+    public BoardChartChange? Change => HiddenSeries.Count == 0 && Range is null && Scale is null ? null : new BoardChartChange(HiddenSeries, Range, Scale);
+
+    /// <summary>A series hidden or shown from the legend (ADR-0271).</summary>
+    public void ChangeVisibility(SeriesVisibility change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var hidden = new SortedSet<string>(HiddenSeries, StringComparer.Ordinal);
+        if (change.Hidden ? hidden.Add(change.Key) : hidden.Remove(change.Key))
+            HiddenSeries = hidden;
+    }
+
+    /// <summary>The range narrowed, or returned to the whole with null (ADR-0273).</summary>
+    public void ChangeRange(ChartRange? range) => Range = range;
+
+    /// <summary>The axis switched under Chart Filters (ADR-0251).</summary>
+    public void ChangeScale(AxisScale scale) => Scale = scale;
+
+    internal void LayOver(BoardChartChange change)
+    {
+        HiddenSeries = new SortedSet<string>(change.HiddenSeries, StringComparer.Ordinal);
+        Range = change.Range;
+        Scale = change.Scale;
+    }
 }
 
 /// <summary>

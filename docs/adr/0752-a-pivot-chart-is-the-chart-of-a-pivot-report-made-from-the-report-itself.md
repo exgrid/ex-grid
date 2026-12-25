@@ -160,4 +160,5 @@ last one (ADR-0068): two readers of one would drop each other's versions, and th
 
 ## Later
 
-A Board's chart over a pivot, so that an AI can ask for one; and a chart that writes its figures in a locale, which is ExChart's to decide.
+A chart that writes its figures in a locale, which is ExChart's to decide. *(2026-12-25: a Board's chart over a pivot, which stood here, is
+[ADR-0895](0895-a-boards-chart-may-be-the-chart-of-one-of-its-pivots.md).)*

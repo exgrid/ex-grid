@@ -440,7 +440,7 @@ export class BoardDiff {
         }
         for (const [id, change] of this.charts) {
             const view = viewOf(board, id, 'chart', dropped);
-            if (view?.kind === 'chart' && !change.isNone) charts.set(id, change);
+            if ((view?.kind === 'chart' || view?.kind === 'pivotChart') && !change.isNone) charts.set(id, change);
         }
         for (const [id, change] of this.sheets) {
             const view = viewOf(board, id, 'sheet', dropped);
@@ -494,7 +494,8 @@ export class BoardDiff {
         for (const [id, change] of this.charts) {
             const was = drawn.views.find(view => view.id === id);
             const now = board.views.find(view => view.id === id);
-            if (was?.kind === 'chart' && now?.kind === 'chart' && axisOf(was.spec) !== axisOf(now.spec)
+            const [before, after] = [was === undefined ? undefined : axisOf(drawn, was), now === undefined ? undefined : axisOf(board, now)];
+            if (before !== undefined && after !== undefined && before !== after
                 && (change.range !== undefined || change.scale !== undefined)) {
                 dropped.push(`views.${id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose are dropped.`);
                 charts.set(id, new BoardChartChange(change.hiddenSeries));
@@ -742,9 +743,16 @@ function sameWidth(a: ColumnViewState['width'], b: ColumnViewState['width']): bo
     return 'px' in a ? 'px' in b && a.px === b.px : !('px' in b);
 }
 
-// A Chart Spec's axis, as text to compare: none is the empty text.
-function axisOf(spec: string): string {
-    const root = readJsonText(spec);
+// What a chart's positions are, as text to compare: a Chart Spec's axis, where none is the empty text, or the layout of the pivot
+// whose chart it is (ADR-0895); a view that is no chart has none.
+function axisOf(board: BoardReading, view: BoardView): string | undefined {
+    if (view.kind === 'pivotChart') {
+        const pivot = board.views.find(one => one.id === view.chart.pivot);
+        if (pivot?.kind !== 'pivot') throw new Error(`Internal: chart '${view.id}' is of no pivot.`);
+        return `${view.chart.across} ${writePivotLayoutJson(pivot.layout)}`;
+    }
+    if (view.kind !== 'chart') return undefined;
+    const root = readJsonText(view.spec);
     const axis = isJsonObject(root) ? jsonMember(root, 'axis') : undefined;
     return axis === undefined ? '' : writeJsonText(axis);
 }
@@ -783,8 +791,9 @@ function viewOf(board: BoardReading, id: string, kind: BoardView['kind'], droppe
         dropped.push(`views.${id}.${kind}: the Board no longer has view '${id}'.`);
         return undefined;
     }
-    if (view.kind !== kind) {
-        dropped.push(`views.${id}.${kind}: view '${id}' is now a ${view.kind}, not a ${kind}.`);
+    const now = view.kind === 'pivotChart' ? 'chart' : view.kind;
+    if (now !== kind) {
+        dropped.push(`views.${id}.${kind}: view '${id}' is now a ${now}, not a ${kind}.`);
         return undefined;
     }
     return view;
