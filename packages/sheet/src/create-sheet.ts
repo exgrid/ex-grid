@@ -5181,8 +5181,11 @@ class SheetView {
         if (edges !== undefined) for (const change of changes) edges.update(this.#source.sheet, change);
         let options = false;
         // A whole row's or column's Cell Format reaches cells that hold nothing, which the engine names no row of:
-        // every painted row is read again, and the grid repaints those whose look changed (ADR-0071).
-        if (changes.some(change => change.reformatsUnnamedRows)) {
+        // every painted row is read again, and the grid repaints those whose look changed (ADR-0071). An insertion or a
+        // deletion is among these changes, and moves the hidden and filtered rows and columns after it (ADR-0731
+        // section 2): the grid is then shown the rows and columns that are left, as a Hide shows them.
+        const reformats = changes.some(change => change.reformatsUnnamedRows);
+        if (reformats) {
             this.#appearance = this.#appearanceFor(++this.#reading);
             options = true;
         }
@@ -5191,6 +5194,10 @@ class SheetView {
         const { sheet } = this.#source;
         if (this.#circled.has(sheet)) this.#circleReading += 1;
         if (this.#circled.has(sheet) || (this.#buttons?.sheet === sheet && this.#buttons.validations !== sheet.dataValidations)) options = true;
+        if (reformats && !this.#source.places.isOf(sheet)) {
+            this.#showPlacesMoved();
+            return;
+        }
         // The widths the Sheet records follow the change, its undo and redo included (ADR-0046).
         const widths = [...new Set(changes.flatMap(change => change.columns))];
         if (widths.length > 0 && this.#columns.read(this.#source.sheet, widths)) options = true;
@@ -5205,6 +5212,27 @@ class SheetView {
         // A change may reach cells under the Selection that the Window does not hold, a recalculation or a whole
         // column's format among them: the Selection Summary is asked again (ADR-0130).
         this.#grid?.refreshSummary();
+    }
+
+    // The Sheet shown under the places its rows and columns stand in now (ADR-0731 section 3): under a new Row Sequence
+    // Version, scrolled where it was, with the Selection on the Sheet's cells it was on.
+    #showPlacesMoved(): void {
+        const grid = this.#grid;
+        const sheet = this.#source.sheet;
+        const before = this.#source.places;
+        const view = grid?.readView();
+        this.#resizing = undefined;
+        this.#edges = undefined;
+        this.#columns.read(sheet);
+        this.#source.show(sheet);
+        if (grid !== undefined && view !== undefined) {
+            const version = this.#source.snapshot().rowSequenceVersion;
+            grid.showViewWith(view, version);
+            const placed = mappedSelection(view.selection, before, this.#source.places);
+            grid.placeSelection(placed.ranges, placed.focus, version);
+        }
+        grid?.update(this.#gridOptions());
+        grid?.refreshSummary();
     }
 
     // `match`, where given, is a Find step's match on `sheet` (ADR-0332 §5): selected and taken as the current match in
