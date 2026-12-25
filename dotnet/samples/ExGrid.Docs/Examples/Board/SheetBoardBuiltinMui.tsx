@@ -5,8 +5,8 @@ import { ExBoard, type ExBoardChrome } from '@ex-grid/board-react';
 import { muiChrome } from '@ex-grid/mui';
 import { muiPivotChrome } from '@ex-grid/pivot-mui';
 import { muiSheetChrome } from '@ex-grid/sheet-mui';
-import { Alert, Button, Paper, TextField } from '@mui/material';
-import { answer, sheetCall } from './SheetBoard';
+import { Alert, Button, Paper, Stack, TextField } from '@mui/material';
+import { answer, readCells, sheetCall } from './SheetBoard';
 
 // ExBoard has no Wrapper: each kind of view takes its product's MUI Chrome, made once, outside the component.
 const chrome: ExBoardChrome = { grid: muiChrome, pivot: muiPivotChrome, sheet: muiSheetChrome };
@@ -22,6 +22,9 @@ export default function SheetBoardMui(): ReactElement {
     const [drawn, setDrawn] = useState(firstBound);
     const [said, setSaid] = useState({ text: first.text, accepted: true });
     const [call, setCall] = useState(sheetCall);
+    // The cells asked about, and what read_sheet answers of them.
+    const [cells, setCells] = useState('plan!E3');
+    const [read, setRead] = useState('');
     // What the user has changed on the Board drawn, as the Board last raised it.
     const [changed, setChanged] = useState<BoardDiff>(() => firstBound.diff);
     // The Diff the answer bound and the tables, made once per answer: a new object each render would bind the Board afresh.
@@ -45,6 +48,11 @@ export default function SheetBoardMui(): ReactElement {
             <Paper variant="outlined" className="mui-ex-grid mui-ex-pivot mui-ex-sheet">
                 <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} width={900} temporal={Temporal} chrome={chrome} />
             </Paper>
+            <Stack direction="row" spacing={1} sx={{ my: 1 }}>
+                <TextField size="small" label="Cells" value={cells} onChange={event => { setCells(event.target.value); }} />
+                <Button variant="outlined" onClick={() => { setRead(readCells(cells, drawn.board, changed)); }}>Read the cells</Button>
+            </Stack>
+            {read === '' ? null : <Alert severity="info" icon={false} sx={{ whiteSpace: 'pre-wrap' }}>{read}</Alert>}
         </>
     );
 }

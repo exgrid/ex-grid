@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using ExSheet.Engine;
+using static ExBoard.SheetCells;
 using static ExBoard.Words;
 
 namespace ExBoard;
@@ -15,7 +16,8 @@ internal static class SheetSaid
     private const int CellsTold = 40;
 
     /// <summary>A sheet said in words: its Sheets, each with the cells in use and its Formulas, then the Formulas that
-    /// answer an error, and the values of its inputs no sheet number holds.</summary>
+    /// answer an error, each with the cell where it began, the values of its inputs no sheet number holds, and what looks
+    /// wrong in it (ADR-0805).</summary>
     public static string Say(BoundSheetView view)
     {
         var workbook = view.Computed;
@@ -29,20 +31,29 @@ internal static class SheetSaid
         });
         var text = new StringBuilder($"a sheet{(data.Count == 0 ? "" : $" over {And(data)}")}: {string.Join("; ", sheets)}.");
         var errors = workbook.Sheets
-            .SelectMany(sheet => FormulasOf(sheet).Select(address => (Name: NameOf(workbook, sheet, address), Value: sheet.GetValue(address))))
+            .SelectMany(sheet => FormulasOf(sheet).Select(address => (Place: new CellPlace(sheet, address), Value: sheet.GetValue(address))))
             .Where(answer => answer.Value is { IsError: true, Error: not ErrorValue.GettingData })
-            .Select(answer => (answer.Name, Value: answer.Value!.Value))
+            .Select(answer => (answer.Place, Value: answer.Value!.Value))
             .ToList();
-        var answered = errors.Where(answer => !answer.Value.IsRefused).Select(answer => $"{answer.Name} {answer.Value}").ToList();
-        var refused = errors.Where(answer => answer.Value.IsRefused).Select(answer => answer.Name).ToList();
+        var answered = errors.Where(answer => !answer.Value.IsRefused).ToList();
+        var refused = errors.Where(answer => answer.Value.IsRefused).ToList();
         if (answered.Count > 0)
-            text.Append(CultureInfo.InvariantCulture, $" Formulas that answer an error: {Told(answered)}.");
+            text.Append(CultureInfo.InvariantCulture, $" Formulas that answer an error: {Told(answered, answer => $"{NameOf(workbook, answer.Place)} {answer.Value}{From(workbook, answer.Place)}")}.");
         if (refused.Count > 0)
-            text.Append(CultureInfo.InvariantCulture, $" Formulas ExSheet does not calculate as they are written, since its answer could differ from Excel's: {Told(refused)}.");
+            text.Append(CultureInfo.InvariantCulture, $" Formulas ExSheet does not calculate as they are written, since its answer could differ from Excel's: {Told(refused, answer => NameOf(workbook, answer.Place))}.");
         if (view.Unheld is { Count: > 0 } unheld)
             text.Append(CultureInfo.InvariantCulture, $" Shown as #NUM!, since no number of a sheet holds them: {string.Join(", ", unheld.Select(one => $"{Count(one.Count, "value")} of {one.Column}"))}.");
+        if (SheetChecks.Of(view) is { Count: > 0 } checks)
+            text.Append(' ').Append(SayChecks(checks));
         return text.ToString();
     }
+
+    /// <summary>What is worth looking at again in a sheet (ADR-0805).</summary>
+    public static string SayChecks(IReadOnlyList<SheetCheck> checks) => $"Worth checking: {Told(checks, check => check.Text)}.";
+
+    // Where an error a cell shows began, for one that did not begin in it.
+    private static string From(Workbook workbook, CellPlace place) =>
+        ErrorSource(workbook, place) is var source && source != place ? $" from {NameOf(workbook, source)}" : "";
 
     /// <summary>What a sheet's Formulas come to, in the order of their cells: each as its cell shows it, a Formula that
     /// spills with the cells it fills.</summary>
@@ -53,7 +64,7 @@ internal static class SheetSaid
         {
             var spills = SpillsOf(sheet);
             return FormulasOf(sheet).Select(address =>
-                $"{NameOf(workbook, sheet, address)} {Shown(sheet, address)}{(spills.TryGetValue(address, out var over) ? $" (spills over {over})" : "")}");
+                $"{NameOf(workbook, new CellPlace(sheet, address))} {Shown(new CellPlace(sheet, address))}{(spills.TryGetValue(address, out var over) ? $" (spills over {over})" : "")}");
         }).ToList();
         return figures.Count == 0 ? ": no Formula." : $": {Told(figures)}.";
     }
@@ -98,13 +109,14 @@ internal static class SheetSaid
     private static string Held(Workbook workbook, string sheet, string at) =>
         workbook.Find(sheet) is { } found && SheetViewWorkbook.CellJson(found, CellAddress.Parse(at)) is var json && json != "null" ? json : "empty";
 
-    private static string Told(IReadOnlyList<string> items)
+    private static string Told(IReadOnlyList<string> items) => Told(items, item => item);
+
+    // The first cells said, and how many more there are: only those are worked out.
+    private static string Told<T>(IReadOnlyList<T> items, Func<T, string> say)
     {
         var more = items.Count - CellsTold;
-        return string.Join("; ", items.Take(CellsTold)) + (more > 0 ? string.Create(CultureInfo.InvariantCulture, $"; and {more:N0} more") : "");
+        return string.Join("; ", items.Take(CellsTold).Select(say)) + (more > 0 ? string.Create(CultureInfo.InvariantCulture, $"; and {more:N0} more") : "");
     }
-
-    private static List<CellAddress> FormulasOf(Sheet sheet) => [.. sheet.EntryAddresses.Where(address => sheet.GetEntry(address) is { IsFormula: true }).Order()];
 
     // The cells from the first to the last that hold or show anything.
     private static CellRange? UsedRange(Sheet sheet)
@@ -127,21 +139,5 @@ internal static class SheetSaid
             spills[anchor] = new CellRange(anchor, new CellAddress(Math.Max(last.Row, address.Row), Math.Max(last.Column, address.Column)));
         }
         return spills;
-    }
-
-    private static string NameOf(Workbook workbook, Sheet sheet, CellAddress address) =>
-        workbook.Sheets.Count == 1 ? address.ToString() : FormulaEntry.ReferenceText(new CellRange(address), sheet.Name);
-
-    // A cell's Value as it is shown, in the invariant culture, as every figure of an answer is written (ADR-0761).
-    private static string Shown(Sheet sheet, CellAddress address)
-    {
-        if (sheet.GetValue(address) is not { } value)
-            return "empty";
-        // TODAY and NOW wait for the day the screen is shown on, which the answer does not know.
-        if (value is { IsError: true, Error: ErrorValue.GettingData })
-            return "is computed on the screen";
-        var shown = sheet.GetDisplayIn(address, CultureInfo.InvariantCulture);
-        // What a cell shows as #### is said as the number it holds.
-        return shown.CannotShow ? value.ToString() : shown.Text.Length == 0 ? "empty" : Label(shown.Text);
     }
 }

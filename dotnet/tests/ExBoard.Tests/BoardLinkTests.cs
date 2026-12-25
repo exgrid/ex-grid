@@ -27,7 +27,7 @@ public sealed class BoardLinkTests : BunitContext
     private static string Board(string links, string views = $"{Blotter}, {Other}, {Limits}, {Quotes}, {Pivot}, {Chart}") =>
         $$"""
         {"version": 1, {{Inputs}}, "views": [{{views}}],
-         "layout": [{"views": [{{string.Join(", ", System.Text.RegularExpressions.Regex.Matches(views, "\"id\": (\"[A-Za-z]+\"), \"(grid|pivot|chart)\"").Select(m => m.Groups[1].Value))}}]}],
+         "layout": [{"views": [{{string.Join(", ", System.Text.RegularExpressions.Regex.Matches(views, "\"id\": (\"[A-Za-z]+\"), \"(grid|pivot|chart|sheet)\"").Select(m => m.Groups[1].Value))}}]}],
          "links": [{{links}}]}
         """;
 
@@ -286,5 +286,17 @@ public sealed class BoardLinkTests : BunitContext
         Assert.Null(board.ConditionOf(board.Board.Links[1]));
         Assert.Equal(5, blotter.Grid!.Source.Window.Count);
     }
+    [Fact] // ADR-0805: an input's column a selection on the Board narrows is told by the rows it lets through
+    public void A_sheet_read_while_narrowed_tells_the_rows_let_through()
+    {
+        var reading = BoardSpec.Read(Board("""{"from": "blotter", "to": ["plan"], "on": ["desk"]}""",
+            $$$"""{{{Blotter}}}, {"id": "plan", "sheet": {"data": ["trades"], "sheets": [{"name": "Plan", "cells": {"A1": "=SUM(trades[pnl])"}}]}}"""));
+        var board = BoundBoard.Bind(reading, Data(reading));
+        Assert.Equal("plan!A1 and what it comes from:\n- A1 =SUM(trades[pnl]) is 1500\n- trades[pnl] is 5 rows", BoardSpec.ReadSheet("""{"cells": "plan!A1"}""", board).Text);
 
+        board.Select("blotter", Rows(0));
+
+        Assert.Equal("plan!A1 and what it comes from:\n- A1 =SUM(trades[pnl]) is 400\n- trades[pnl] is 2 rows, those a selection on the Board lets through",
+            BoardSpec.ReadSheet("""{"cells": "plan!A1"}""", board).Text);
+    }
 }

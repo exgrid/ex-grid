@@ -53,7 +53,7 @@ function Step({ step, answer }: { readonly step: ChatStep; readonly answer: Extr
     if (step.kind === 'text') return <div className="chat-text">{step.text}</div>;
     if (step.kind === 'result') return <div className="chat-text">{step.text}</div>;
     const refused = answer !== undefined && !answer.accepted;
-    const said = answer === undefined ? '' : refused ? ' → refused' : step.name === 'draw_board' ? ' → drawn' : ' → described';
+    const said = answer === undefined ? '' : refused ? ' → refused' : step.name === 'draw_board' ? ' → drawn' : step.name === 'read_sheet' ? ' → read' : ' → described';
     // A describe_data call is short enough to name its handle; a Board is shown when opened.
     const handle = step.name === 'describe_data' ? handleOf(step.input) : '';
     return (

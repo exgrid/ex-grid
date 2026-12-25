@@ -126,6 +126,21 @@
             changed sheet is refused with each cell the user changed, and the model writes them into its new one. Below, type
             another growth rate, change FX's <code>0.12</code> or a formula in the call, and send it.
         </p>
+        <p>
+            Asked why a cell shows what it shows, the model reads it with a tool of its own, <code>read_sheet</code>
+            (<code>BoardSpec.ReadSheetTool</code>, <code>readSheetTool</code> in TypeScript), whose input names the cells:
+            <code>{"{"}"cells": "plan!E3"{"}"}</code>, a range, or <code>"plan"</code> for the whole sheet. One cell is answered with
+            its formula and each cell and input it comes from, down to the figures typed; what the user set is told with
+            what the Board had written there. The host passes the Board as the user has it, bound with their Diff, to
+            <code>BoardSpec.ReadSheet(call, bound)</code>, <code>answerReadSheet(call, bound)</code> in TypeScript.
+        </p>
+        <p>
+            Both tools say what is worth checking in a sheet, as Excel's Error Checking does: a formula or a typed number between two cells
+            that hold one formula filled along, a total whose range stops short of the numbers above it, a formula that reads an empty
+            cell, and a number the user set as text. Nothing is refused for it. An error is told with the cell where it
+            began. Below the sheet, read <code>plan!E3</code>; then type a number over <code>E3</code> and read
+            <code>plan</code>.
+        </p>
         <DocsExample Builtin="typeof(SheetBoardBuiltin)" Mud="typeof(SheetBoardMud)" Files="@(["Examples/Board/SheetBoard.cs"])" />
         <p>
             A Board that may hold a sheet needs ExSheet's stylesheet on the page beside the other products':
@@ -224,7 +239,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            27,100 characters, some 6,800 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            27,200 characters, some 6,800 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -365,8 +380,8 @@
         <p>
             The whole loop runs in the repository's chat sample,
             <a href="https://github.com/exgrid/ex-grid/tree/main/samples/ExBoard.Chat">samples/ExBoard.Chat</a>: the
-            user asks in words, Claude calls <code>describe_data</code> and <code>draw_board</code>, the server answers
-            both over the tables it holds, and the page draws the Board beside the chat. The key stays on the server and
+            user asks in words, Claude calls <code>describe_data</code>, <code>draw_board</code> and <code>read_sheet</code>, the server answers
+            them over the tables it holds, and the page draws the Board beside the chat. The key stays on the server and
             the rows never pass through the model. With no credentials, <code>npm run replay</code> plays a conversation
             a model held with the tools, from a vague request narrowed over four turns, and says on the page that it is a
             replay.

@@ -68,6 +68,9 @@ export function answerBoardSpec(json: string, tables: (handle: string) => Snapsh
 export function answerDescribeData(json: string, tables: (handle: string) => Snapshot | undefined): DataDescriptionAnswer;
 
 // @public
+export function answerReadSheet(json: string, bound: BoundBoard): SheetReadingAnswer;
+
+// @public
 export function bindBoard(board: BoardReading, data: Readonly<Record<string, Snapshot>>, options?: BindBoardOptions): BoundBoard;
 
 // @public
@@ -585,6 +588,8 @@ export class BoundSheetView {
     computed(): Workbook;
     get document(): WorkbookDocument;
     edit(document: WorkbookDocument, moved?: boolean): void;
+    // @internal
+    get isNarrowed(): boolean;
     readonly kind = "sheet";
     // @internal
     narrowTo(conditions: readonly LinkCondition[]): void;
@@ -775,6 +780,9 @@ export function readBoard(json: string): BoardReading;
 // @public
 export function readGridViewSpec(spec: JsonValue, inputs: (name: string) => DataShape | undefined, path: string): GridViewSpecReading;
 
+// @public
+export const readSheetTool: DescribeDataTool;
+
 // Warning: (ae-forgotten-export) The symbol "Shapes" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -878,6 +886,12 @@ export interface ShapedTotalRow {
     readonly figures: ReadonlyMap<string, ShapedFigure>;
     readonly kind: 'total';
     readonly rows: readonly ShapedDetailRow[];
+}
+
+// @public
+export interface SheetReadingAnswer {
+    readonly accepted: boolean;
+    readonly text: string;
 }
 
 // @public

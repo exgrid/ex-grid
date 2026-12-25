@@ -1,19 +1,22 @@
 // What draw_board's answer says of a sheet (ADR-0800): what stands on it, what its Formulas come to, and what the user
 // has changed. C#'s SheetSaid, held to the same words by the shared cases.
 
-import { CellAddress, CellRange, Culture, referenceText, type Sheet, type Value, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, referenceText, type Sheet, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import type { BoardSheetChange } from './board-diff';
 import type { BoundSheetView } from './bound-sheet';
-import { defined, unreachable } from './must';
+import { unreachable } from './must';
+import { errorSource, formulasOf, nameOf, shown, type CellPlace } from './sheet-cells';
+import { checksOf, type SheetCheck } from './sheet-checks';
 import type { SheetConflict } from './sheet-merge';
 import { cellJson, changedCells } from './sheet-workbook';
-import { and, count, label } from './words';
+import { and, count, grouped } from './words';
 
 /** How many cells of a sheet an answer names, whatever it says of them. */
 const cellsTold = 40;
 
 /** A sheet said in words: its Sheets, each with the cells in use and its Formulas, then the Formulas that answer an
- * error, and the values of its inputs no sheet number holds. */
+ * error, each with the cell where it began, the values of its inputs no sheet number holds, and what looks wrong in it
+ * (ADR-0805). */
 export function saySheet(view: BoundSheetView): string {
     const workbook = view.computed();
     const { data } = view.view;
@@ -24,19 +27,32 @@ export function saySheet(view: BoundSheetView): string {
             : `${sheet.name}, ${used.toString()} with ${formulas.length === 0 ? 'no Formula' : count(formulas.length, 'Formula')}`;
     });
     let text = `a sheet${data.length === 0 ? '' : ` over ${and(data)}`}: ${sheets.join('; ')}.`;
-    const answers = workbook.sheets.flatMap(sheet => formulasOf(sheet).map(address => ({ name: nameOf(workbook, sheet, address), value: sheet.getValue(address) })));
-    const errors = answers.filter(({ value }) => value?.isError === true && value.error !== '#GETTING_DATA');
-    const refused = errors.filter(({ value }) => value?.isRefused === true);
-    const answered = errors.filter(({ value }) => value?.isRefused !== true);
-    if (answered.length > 0) text += ` Formulas that answer an error: ${told(answered.map(({ name, value }) => `${name} ${errorOf(value)}`))}.`;
+    const errors = workbook.sheets.flatMap(sheet => formulasOf(sheet).map(address => ({ place: { sheet, address }, value: sheet.getValue(address) })))
+        .flatMap(({ place, value }) => (value?.isError === true && value.error !== '#GETTING_DATA' ? [{ place, value }] : []));
+    const refused = errors.filter(({ value }) => value.isRefused);
+    const answered = errors.filter(({ value }) => !value.isRefused);
+    if (answered.length > 0) text += ` Formulas that answer an error: ${told(answered, ({ place, value }) => `${nameOf(workbook, place)} ${value.error}${from(workbook, place)}`)}.`;
     if (refused.length > 0) {
-        text += ` Formulas ExSheet does not calculate as they are written, since its answer could differ from Excel's: ${told(refused.map(({ name }) => name))}.`;
+        text += ` Formulas ExSheet does not calculate as they are written, since its answer could differ from Excel's: ${told(refused, ({ place }) => nameOf(workbook, place))}.`;
     }
     const { unheld } = view;
     if (unheld.length > 0) {
         text += ` Shown as #NUM!, since no number of a sheet holds them: ${unheld.map(({ column, count: many }) => `${count(many, 'value')} of ${column}`).join(', ')}.`;
     }
+    const checks = checksOf(view);
+    if (checks.length > 0) text += ` ${sayChecks(checks)}`;
     return text;
+}
+
+/** What is worth looking at again in a sheet (ADR-0805). */
+export function sayChecks(checks: readonly SheetCheck[]): string {
+    return `Worth checking: ${told(checks, ({ text }) => text)}.`;
+}
+
+// Where an error a cell shows began, for one that did not begin in it.
+function from(workbook: Workbook, place: CellPlace): string {
+    const [name, source] = [nameOf(workbook, place), nameOf(workbook, errorSource(workbook, place))];
+    return source === name ? '' : ` from ${source}`;
 }
 
 /** What a sheet's Formulas come to, in the order of their cells: each as its cell shows it, a Formula that spills with
@@ -47,10 +63,10 @@ export function sheetFigures(view: BoundSheetView): string {
         const spills = spillsOf(sheet);
         return formulasOf(sheet).map(address => {
             const over = spills.get(address.toString());
-            return `${nameOf(workbook, sheet, address)} ${shown(sheet, address)}${over === undefined ? '' : ` (spills over ${over.toString()})`}`;
+            return `${nameOf(workbook, { sheet, address })} ${shown({ sheet, address })}${over === undefined ? '' : ` (spills over ${over.toString()})`}`;
         });
     });
-    return figures.length === 0 ? ': no Formula.' : `: ${told(figures)}.`;
+    return figures.length === 0 ? ': no Formula.' : `: ${told(figures, figure => figure)}.`;
 }
 
 /** What the user has changed on a sheet, as the AI that drew it is told: each cell that now holds something else, or that
@@ -63,14 +79,14 @@ export function saySheetChange(change: BoardSheetChange): string {
     return told([...deleted.map(name => `the Sheet '${name}' is deleted`), ...cells.map(({ sheet, address, json }) => {
         const name = several ? referenceText(new CellRange(address), sheet) : address.toString();
         return json === 'null' ? `${name} is now empty` : `${name} is now ${json}`;
-    })]);
+    })], text => text);
 }
 
 /** Why cells the user changed do not stand in the sheet a Board writes now (ADR-0804): `change` holds both. */
 export function sayConflicts(change: BoardSheetChange, user: WorkbookDocument, conflicts: readonly SheetConflict[]): string {
     const [mine, sent] = [Workbook.open(user), Workbook.open(change.written)];
     const several = mine.sheets.length > 1 || sent.sheets.length > 1;
-    return told(conflicts.map(conflict => {
+    return told(conflicts, conflict => {
         const { sheet } = conflict;
         switch (conflict.kind) {
             case 'removed': return `the Sheet '${sheet}', which the user changed and the Board leaves out`;
@@ -83,7 +99,7 @@ export function sayConflicts(change: BoardSheetChange, user: WorkbookDocument, c
             }
             default: return unreachable(conflict);
         }
-    }));
+    });
 }
 
 function held(workbook: Workbook, sheet: string, at: string): string {
@@ -92,13 +108,10 @@ function held(workbook: Workbook, sheet: string, at: string): string {
     return json === 'null' ? 'empty' : json;
 }
 
-function told(items: readonly string[]): string {
+// The first cells said, and how many more there are: only those are worked out.
+function told<T>(items: readonly T[], say: (item: T) => string): string {
     const more = items.length - cellsTold;
-    return `${items.slice(0, cellsTold).join('; ')}${more > 0 ? `; and ${count(more, 'more')}`.replace(/s$/u, '') : ''}`;
-}
-
-function formulasOf(sheet: Sheet): readonly CellAddress[] {
-    return sheet.entryAddresses.filter(address => sheet.getEntry(address)?.isFormula === true).toSorted((a, b) => a.compareTo(b));
+    return `${items.slice(0, cellsTold).map(item => say(item)).join('; ')}${more > 0 ? `; and ${grouped(more)} more` : ''}`;
 }
 
 // The cells from the first to the last that hold or show anything.
@@ -125,24 +138,4 @@ function spillsOf(sheet: Sheet): ReadonlyMap<string, CellRange> {
         spills.set(anchor.toString(), new CellRange(anchor, new CellAddress(Math.max(last.row, address.row), Math.max(last.column, address.column))));
     }
     return spills;
-}
-
-function nameOf(workbook: Workbook, sheet: Sheet, address: CellAddress): string {
-    return workbook.sheets.length === 1 ? address.toString() : referenceText(new CellRange(address), sheet.name);
-}
-
-// A cell's Value as it is shown, in the invariant culture, as every figure of an answer is written (ADR-0761).
-function shown(sheet: Sheet, address: CellAddress): string {
-    const value = sheet.getValue(address);
-    if (value === undefined) return 'empty';
-    // TODAY and NOW wait for the day the screen is shown on, which the answer does not know.
-    if (value.isError && value.error === '#GETTING_DATA') return 'is computed on the screen';
-    const { text, cannotShow } = sheet.getDisplayIn(address, Culture.invariant);
-    // What a cell shows as #### is said as the number it holds.
-    if (cannotShow) return value.toString();
-    return text === '' ? 'empty' : label(text);
-}
-
-function errorOf(value: Value | undefined): string {
-    return defined(value, 'an answer').error;
 }
