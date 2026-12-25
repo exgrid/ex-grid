@@ -1,6 +1,6 @@
 // LEFT, RIGHT, MID, LEN, TRIM, CONCAT, TEXT, TEXTJOIN, CONCATENATE, SUBSTITUTE, REPLACE, FIND, REPT, EXACT,
 // NUMBERVALUE and VALUE (C#'s Functions.Text.cs); UPPER, LOWER, PROPER and SEARCH as the Windows runs observed
-// them (Functions.ObservedText.cs, TextSearch.cs). Characters are counted as Excel counts them, in UTF-16 code units.
+// them (Functions.ObservedText.cs). Characters are counted as Excel counts them, in UTF-16 code units.
 import { CellAddress } from '../../cell-address';
 import { parseNumber } from '../../constant-parser';
 import { isAscii, isAsciiDigit, isAsciiLetter, isWhiteSpace } from '../../dotnet';
@@ -10,7 +10,7 @@ import { Value } from '../../value';
 import type { FunctionCall } from '../function-definition';
 import { Operand } from '../operand';
 import { powerOfTen } from '../rounding';
-import { findText } from '../text-search';
+import { findText, isListedCharacter } from '../text-search';
 import { isArray, numberArgument, numberResult, scalarArgument, textArgument, truthOf, unlifted } from './shared';
 
 /** The most characters a cell holds; CONCAT is `#VALUE!` past it. */
@@ -408,7 +408,7 @@ export function upper(call: FunctionCall): Operand {
     let result = '';
     for (let i = 0; i < text.length; i++) {
         const c = text.charAt(i);
-        if (!observedCaseCharacter(c)) return call.evaluator.refuse();
+        if (!observedCaseCharacter(c) && !hasNoCase(c)) return call.evaluator.refuse();
         result += observedUpper(c);
     }
     return textResult(result);
@@ -419,7 +419,7 @@ export function lower(call: FunctionCall): Operand {
     if (text instanceof Operand) return text;
     for (let i = 0; i < text.length; i++) {
         const c = text.charAt(i);
-        if (!observedCaseCharacter(c) && c !== 'Α' && c !== 'Ο') return call.evaluator.refuse();
+        if (!observedCaseCharacter(c) && c !== 'Α' && c !== 'Ο' && !hasNoCase(c)) return call.evaluator.refuse();
     }
     if (!observedSigmaContexts(text)) return call.evaluator.refuse();
     let result = '';
@@ -460,7 +460,10 @@ export function proper(call: FunctionCall): Operand {
     const text = textArgument(call, 0);
     if (text instanceof Operand) return text;
     for (let i = 0; i < text.length; i++) {
-        if (!observedCaseCharacter(text.charAt(i))) return call.evaluator.refuse();
+        const c = text.charAt(i);
+        if (!observedCaseCharacter(c) && !hasNoCase(c)) return call.evaluator.refuse();
+        // Whether a kana or an ideograph is a letter to PROPER, so that the one after it keeps its small letter, is not known.
+        if (i > 0 && observedCaseLetter(c) && isScriptWithoutCase(text.charAt(i - 1))) return call.evaluator.refuse();
     }
     // Only isolated sigma letters were observed for PROPER; its word context is separate from LOWER's.
     for (const word of text.split(' ')) {
@@ -481,7 +484,10 @@ function observedCaseLetter(c: string): boolean {
     return isAsciiLetter(c.charCodeAt(0)) || 'éÉßẞıİǱǲǳﬃσςΣ'.includes(c);
 }
 
-/** SEARCH, whose folding is its own (`findText`): dotless i does not equal i, although UPPER maps both to I. */
+/**
+ * SEARCH: where one text is first found in another, from a character on. Its folding is observed for ASCII and eight
+ * characters more; beyond them it answers where no folding would change the answer (text-search.ts).
+ */
 export function searchText(call: FunctionCall): Operand {
     const wanted = textArgument(call, 0);
     if (wanted instanceof Operand) return wanted;
@@ -494,11 +500,21 @@ export function searchText(call: FunctionCall): Operand {
         start = given;
     }
     start = Math.trunc(start);
-    const found = findText(wanted, within, Math.min(Math.max(start, 1), within.length + 1) - 1);
-    if (found === 'refused') return call.evaluator.refuse();
     if (start < 1 || start > within.length) return Operand.ofError('#VALUE!');
-    if (wanted.length === 0) return Operand.of(Value.fromNumber(start));
+    if (wanted.length === 0) return Array.from(within).every(isListedCharacter) ? Operand.of(Value.fromNumber(start)) : call.evaluator.refuse();
+    const found = findText(wanted, within, start - 1);
+    if (found === 'refused') return call.evaluator.refuse();
     return found === undefined ? Operand.ofError('#VALUE!') : Operand.of(Value.fromNumber(found + 1));
+}
+
+/** Whether the character is a sign, or of a script that has no capital and small letters: kana, an ideograph, Hangul. UPPER, LOWER and PROPER leave it. */
+function hasNoCase(c: string): boolean {
+    return isScriptWithoutCase(c) || (isListedCharacter(c) && !isAscii(c.charCodeAt(0)) && !/[À-ÖØ-öø-ÿŒœŸЀ-џＡ-Ｚａ-ｚıİσςΣ]/u.test(c));
+}
+
+/** Whether the character is a kana, an ideograph or a Hangul syllable, or one of their marks. */
+function isScriptWithoutCase(c: string): boolean {
+    return /[々〆ぁ-ゖ゛-ゞァ-ヾ㐀-䶿一-鿿가-힣ｦ-ﾟ]/u.test(c);
 }
 
 /** An explicit alphabet keeps the result independent of an operating system's Unicode tables. */

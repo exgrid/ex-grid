@@ -186,15 +186,14 @@ internal static partial class FunctionLibrary
         || value.Kind == ValueKind.Text && value.Text.All(c => char.IsAsciiLetterOrDigit(c) || c == ' ');
 
     /// <summary>
-    /// Exact legacy matching, including wildcards, is observed for ASCII text only. The Windows
-    /// error-key cases establish #N/A for an absent key with #N/A in the vector; they do not pin
-    /// whether a later matching key wins over an earlier Error Value. Refuse that unobserved
-    /// outcome rather than borrow XLOOKUP's error-skipping rule.
+    /// Exact legacy matching, including wildcards, is observed for ASCII text; text beyond it is matched where no folding
+    /// of it would change the answer (<see cref="TextSearch"/>). The Windows error-key cases establish #N/A for an absent
+    /// key with #N/A in the vector; they do not pin whether a later matching key wins over an earlier Error Value. Refuse
+    /// that unobserved outcome rather than borrow XLOOKUP's error-skipping rule.
     /// </summary>
     private static SearchOutcome LegacyExact(Evaluator evaluator, IEnumerable<(int Index, Value Value)> candidates, Value wanted)
     {
-        if (wanted.Kind == ValueKind.Text && !wanted.Text.All(char.IsAscii))
-            return new SearchOutcome(null, evaluator.Refuse());
+        var isWantedText = wanted.Kind == ValueKind.Text ? TextKeyMatcher(wanted.Text) : null;
         var errorSeen = false;
         var unobservedError = false;
         foreach (var (index, candidate) in candidates)
@@ -206,12 +205,18 @@ internal static partial class FunctionLibrary
                 continue;
             }
             if (candidate.Kind != wanted.Kind) continue;
-            if (candidate.Kind == ValueKind.Text && !candidate.Text.All(char.IsAscii))
-                return new SearchOutcome(null, evaluator.Refuse());
-            var matches = wanted.Kind == ValueKind.Text
-                ? Wildcard.Matches(wanted.Text, candidate.Text) : SameKindEqual(candidate, wanted);
-            if (matches) return errorSeen ? new SearchOutcome(null, evaluator.Refuse()) : new SearchOutcome(index, null);
+            var matches = isWantedText is null ? SameKindEqual(candidate, wanted) : isWantedText(candidate.Text);
+            if (matches is null || matches.Value && errorSeen) return new SearchOutcome(null, evaluator.Refuse());
+            if (matches.Value) return new SearchOutcome(index, null);
         }
         return new SearchOutcome(null, unobservedError ? evaluator.Refuse() : null);
+    }
+
+    // Whether a text is the key wanted; null where Excel's answer is not known.
+    private static Func<string, bool?> TextKeyMatcher(string wanted)
+    {
+        var ascii = TextSearch.IsAscii(wanted);
+        var beyondAscii = TextSearch.WholeTextMatcher(wanted, TildeReading.EscapesItself);
+        return text => ascii && TextSearch.IsAscii(text) ? Wildcard.Matches(wanted, text) : beyondAscii(text);
     }
 }

@@ -115,6 +115,18 @@
                 -2) answers only over a lookup array sorted as the mode says; otherwise it is <code>#VALUE!</code>.
             </li>
             <li>
+                <b>Text beyond ASCII in a criterion, an exact lookup or <code>SEARCH</code>.</b>
+                <code>COUNTIF</code>, <code>SUMIF</code> and their kin, <code>VLOOKUP</code>, <code>HLOOKUP</code>,
+                <code>MATCH</code> and <code>SEARCH</code> match Japanese, accented and any other text:
+                <code>=SUMIF(A2:A9, "会議費", B2:B9)</code>. Whether Excel tells <code>É</code> from <code>é</code>,
+                full width from half, or Hiragana from Katakana has not been asked in every one of them, so where the
+                answer would depend on it, as <code>"ア"</code> against a cell of <code>あ</code>, the Formula is
+                <code>#VALUE!</code>. So is a criterion that Excel may read as a number, such as
+                <code>１００</code>, where it meets a number. <code>UPPER</code>, <code>LOWER</code> and
+                <code>PROPER</code> leave kana, ideographs and Hangul as they are, and refuse full-width letters and
+                accented ones other than <code>é</code>.
+            </li>
+            <li>
                 <b>An Error Value among <code>SORT</code>'s or <code>SORTBY</code>'s keys</b> sorts after numbers,
                 text and booleans, and before a blank, and descending before numbers, text and booleans, as Excel
                 sorts it: <code>=SORT(A1:A2)</code> over <code>#N/A</code> and 7 shows 7 first. Two different Error
