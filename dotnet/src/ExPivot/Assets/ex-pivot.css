@@ -409,6 +409,27 @@
     border-radius: 2px;
 }
 .ex-pivot-toggle:focus-visible { outline: 2px solid var(--ex-focus-outline, CanvasText); outline-offset: 0; }
+/* An outer column Item's toggle (ADR-0781): the grid's own button on the Item's Header Group (ADR-0400), drawn as the
+   row's button above is, a boxed + or −, in place of the chevron ExGrid or a Wrapper paints there as a mask. Its label
+   stands beside it, as Excel's does and as a row's: centred over many columns, the two would stand far apart. */
+.ex-pivot .ex-pivot-sheet .ex-header-group:has(> .ex-header-group-toggle) { text-align: left; }
+.ex-pivot .ex-pivot-sheet .ex-header-group-toggle::before {
+    content: "+";
+    box-sizing: border-box;
+    width: var(--ex-pivot-indent);
+    height: var(--ex-pivot-indent);
+    font-weight: 600;
+    line-height: calc(var(--ex-pivot-indent) - 2px);
+    text-align: center;
+    color: var(--ex-pivot-toggle-color, CanvasText);
+    background: var(--ex-pivot-toggle-background, transparent);
+    border: 1px solid var(--ex-pivot-toggle-border-color, rgba(128, 128, 128, 0.6));
+    border-radius: 2px;
+    -webkit-mask: none;
+    mask: none;
+    forced-color-adjust: auto;
+}
+.ex-pivot .ex-pivot-sheet .ex-header-group-toggle[aria-expanded="true"]::before { content: "\2212"; }
 
 /* Touch (ADR-0045 Q8/Q12, ADR-0700 section 13). A field or an entry is dragged by a finger on its grip, shown
    where a pointer is coarse; the rest of the item stays a tap's and the list's native scroll's. Where the screen

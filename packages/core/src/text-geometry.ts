@@ -160,16 +160,19 @@ export function gridTextGeometry(options: GridTextOptions = {}): GridTextGeometr
  * an em of slack, the column-menu button's band when `menuButton`, and the sort mark's box when `sortable`; under
  * `headerDisplay: 'compact'`, its label, the slack and the one Header Box's room when either (ADR-0500). While the
  * column is `filtered`, a header with no box for the funnel is charged one: the button's band where a standard
- * header has no button, and the Header Box where a compact one has neither (ADR-0502). A Consumer that fixes a
- * column's width beside the grid's own charges its header alike. */
+ * header has no button, and the Header Box where a compact one has neither (ADR-0502). With `toggle`, the label is a
+ * Header Group's and stands beside the toggle that opens and closes it (ADR-0400). A Consumer that fixes a column's
+ * width beside the grid's own charges its header alike. */
 export function gridHeaderRequiredPx(label: string,
     options: GridTextOptions & {
         readonly menuButton: boolean; readonly sortable: boolean; readonly headerDisplay?: GridHeaderDisplay; readonly filtered?: boolean;
+        readonly toggle?: boolean;
     }): number {
-    const { menuButton, sortable, headerDisplay, filtered } = options;
-    return metricsAt(options).headerRequiredPx({
+    const { menuButton, sortable, headerDisplay, filtered, toggle } = options;
+    const metrics = metricsAt(options);
+    return metrics.headerRequiredPx({
         label, menuButton, sortable, ...(headerDisplay === undefined ? {} : { display: headerDisplay }), ...(filtered === undefined ? {} : { filtered }),
-    });
+    }) + (toggle === true ? metrics.headerGroupToggleWidthPx : 0);
 }
 
 /**

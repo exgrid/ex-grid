@@ -54,6 +54,14 @@ describe('gridHeaderRequiredPx', () => {
         expect(gridHeaderRequiredPx('Region', { density: 'standard', menuButton: true, sortable: true }))
             .toBe(bare + metrics.menuButtonBandPx + metrics.sortMarkWidthPx);
     });
+
+    it('ADR-0781, ADR-0400: charges a Header Group\'s toggle at the density\'s width beside the label', () => {
+        for (const density of ['standard', 'excel'] as const) {
+            const label = { density, menuButton: false, sortable: false };
+            expect(gridHeaderRequiredPx('2025', { ...label, toggle: true }) - gridHeaderRequiredPx('2025', label))
+                .toBeCloseTo(GridMetrics.resolve({ density }).headerGroupToggleWidthPx, 9);
+        }
+    });
 });
 
 describe('gridCellMetrics', () => {

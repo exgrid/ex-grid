@@ -3,7 +3,7 @@
 // tested there: here the grid is a stand-in that records what the pivot hands it, and the tests judge what the
 // pivot decides — what it asks, which answer it shows, what the Field List draws and marks, what it refuses.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CellTextMetrics, GridPresentationDefaults, systemClock } from '@ex-grid/core';
+import { CellTextMetrics, GridPresentationDefaults, gridHeaderRequiredPx, systemClock } from '@ex-grid/core';
 import type {
     CellPosition, CopyPlan, GridCommand, GridFindRequest, GridFindResult, GridHandle, GridOptions, GridSelection, GridSummaryResult, SelectionRange, SummaryFigure,
 } from '@ex-grid/core';
@@ -104,6 +104,17 @@ interface Placed {
     readonly version: number;
 }
 
+const askedMore = (): never => { throw new Error('The pivot asks a Selection nothing but its Focus.'); };
+
+/** A Selection of the Focus's cell alone, or an empty one. */
+function selectionAt(focus: CellPosition | undefined): GridSelection {
+    const range = focus === undefined ? undefined : { topRow: focus.row, leftColumn: focus.column, rowCount: 1, columnCount: 1 };
+    return {
+        ranges: range === undefined ? [] : [range], isEmpty: focus === undefined, focus, extent: focus, focusRange: range, cellCount: focus === undefined ? 0 : 1,
+        contains: askedMore, coversColumn: askedMore, coversRow: askedMore, wholeColumns: askedMore, equals: askedMore,
+    };
+}
+
 /** The grids as the pivot sees them: the report's, by the options it was last handed, and each details grid. */
 class GridStandIn {
     options: GridOptions<PivotDisplayRow> | undefined;
@@ -111,6 +122,8 @@ class GridStandIn {
     destroyed = false;
     readonly details: DetailsGrid[] = [];
     readonly placed: Placed[] = [];
+    /** Where the user's Focus stands in the report's grid, as the grid would say it. */
+    focus: CellPosition | undefined;
     /** The element the report's grid was mounted into. */
     element: HTMLElement | undefined;
     /** The Input Root the report's grid found as it was mounted, as the real grid looks for it once. */
@@ -132,7 +145,11 @@ class GridStandIn {
                 return true;
             },
             placeMatch: () => { throw new Error('The pivot places no match.'); },
-            readView: () => { throw new Error('The pivot reads no view.'); },
+            // Read of the report's grid alone, for the Focus a column Item's toggle was pressed with (ADR-0781).
+            readView: () => {
+                if (element !== this.element) throw new Error('The pivot reads no view of a details grid.');
+                return { rowSequenceVersion: 0, selection: selectionAt(this.focus), scrollTopPx: 0, scrollLeftPx: 0 };
+            },
             writePointedText: () => { throw new Error('The pivot writes no pointed text.'); },
             takeBackPointedText: () => { throw new Error('The pivot takes back no pointed text.'); },
             showViewWith: () => { throw new Error('The pivot shows no view.'); },
@@ -307,6 +324,22 @@ function tick(root: HTMLElement, name: string): void {
     box.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+/** The report's column headers: each Header Group's label with its toggle's state, over the leaf headers it stands on. */
+function columnHeads(grid: GridStandIn): { readonly groups: readonly string[]; readonly leaves: readonly string[] } {
+    const { headerGroups, columns, pinnedColumnCount } = grid.current;
+    return {
+        groups: defined(headerGroups, 'the Header Groups').map(({ label, columns: members, expanded }) =>
+            `${expanded === undefined ? '' : expanded ? '\u2212' : '+'}${label}/${members.length}`),
+        leaves: columns.slice(pinnedColumnCount).map(column => defined(column.header, 'a leaf header')),
+    };
+}
+
+function toggleColumnItem(grid: GridStandIn, label: string, focusColumn?: string): void {
+    const { id, expanded } = defined(grid.current.headerGroups?.find(group => group.label === label), `the Header Group '${label}'`);
+    if (id === undefined || expanded === undefined) throw new Error(`The Header Group '${label}' draws no toggle.`);
+    defined(grid.current.onHeaderGroupToggled, 'what hears the toggles')({ id, expanded: !expanded, ...(focusColumn === undefined ? {} : { focusColumn }) });
+}
+
 describe('ExPivot\'s report', () => {
     it('ADR-0059: a layout handed in is drawn as one grid, its labels pinned and its rows the report\'s', async () => {
         const { grid } = mount({ source: local(), layout: byRegion });
@@ -352,6 +385,101 @@ describe('ExPivot\'s report', () => {
         expect(groups.map(group => group.label)).toEqual(['Credit', 'FX', 'Rates', 'Grand Total']);
         const labels = new Set(grid.current.columns.slice(0, grid.current.pinnedColumnCount).map(column => column.name));
         for (const group of groups) for (const column of group.columns) expect(labels.has(column)).toBe(false);
+    });
+
+    it('ADR-0781: an outer column Item collapses from its Header Group\'s toggle to one column under it, headed by the group alone, and expands again', async () => {
+        const changed: PivotLayout[] = [];
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount'] }), onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        // Neither a subtotal's column nor the grand total's stands for an Item to open or close.
+        const open = { groups: ['\u2212EU/2', '\u2212US/2'], leaves: ['Credit', 'Rates', 'EU Total', 'FX', 'Rates', 'US Total', 'Grand Total'] };
+        expect(columnHeads(grid)).toEqual(open);
+
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        // The Item's label is its group's, at its field's tier, and the leaf header under it stands empty, as in Excel.
+        expect(columnHeads(grid)).toEqual({ groups: ['\u2212US/2', '+EU/1'], leaves: ['', 'FX', 'Rates', 'US Total', 'Grand Total'] });
+        expect(changed).toHaveLength(1);
+
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid)).toEqual(open);
+        expect(changed).toHaveLength(2);
+    });
+
+    it('ADR-0781: under several Value Fields a collapsed column Item heads its Value Fields\' columns, and the innermost field\'s Items draw no toggle', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount', { field: 'Amount', aggregation: 'count' }] }) });
+        await settled();
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid)).toEqual({
+            groups: ['+EU/2', 'FX/2', 'Rates/2', '\u2212US/4', 'US Total/2', 'Grand Total/2'],
+            leaves: Array.from({ length: 5 }, () => ['Sum of Amount', 'Count of Amount']).flat(),
+        });
+    });
+
+    it('ADR-0781: a collapsed Item\'s column is as wide as its label and toggle ask, which an Auto width does not charge', async () => {
+        const long = { region: 'A region with a long name', desk: 'FX', amount: 1 };
+        const source = new RecordPivotSource([long, { ...long, desk: 'Rates' }], [
+            pivotRecordField<typeof long>({ name: 'Region', type: 'text', value: trade => trade.region }),
+            pivotRecordField<typeof long>({ name: 'Desk', type: 'text', value: trade => trade.desk }),
+            pivotRecordField<typeof long>({ name: 'Amount', type: 'number', value: trade => trade.amount }),
+        ]);
+        const { grid } = mount({ source, layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount'] }) });
+        await settled();
+        expect(grid.current.columns.map(column => column.width)).toEqual([undefined, undefined, undefined, undefined]);
+        toggleColumnItem(grid, long.region);
+        await settled();
+        const needed = Math.ceil(gridHeaderRequiredPx(long.region, { menuButton: false, sortable: false, toggle: true }));
+        expect(grid.current.columns.map(column => column.width)).toEqual([{ auto: true, minPx: needed, maxPx: 400 }, undefined]);
+    });
+
+    it('ADR-0781, spine rule 6: two presses of one painted toggle collapse the Item once', async () => {
+        const changed: PivotLayout[] = [];
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount'] }), onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        toggleColumnItem(grid, 'EU');
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid).groups).toEqual(['\u2212US/2', '+EU/1']);
+        expect(changed).toHaveLength(1);
+    });
+
+    it('ADR-0781, ADR-0400 section 9: the Focus keeps its row and its column through a column Item\'s toggle, and goes to the Item\'s first column where its own went', async () => {
+        const booked = [
+            { region: 'EU', desk: 'FX', book: 'B1', amount: 1 }, { region: 'EU', desk: 'Rates', book: 'B2', amount: 2 },
+            { region: 'US', desk: 'FX', book: 'B3', amount: 3 }, { region: 'US', desk: 'Rates', book: 'B3', amount: 4 },
+        ];
+        const source = new RecordPivotSource(booked, [
+            pivotRecordField<typeof booked[0]>({ name: 'Region', type: 'text', value: trade => trade.region }),
+            pivotRecordField<typeof booked[0]>({ name: 'Desk', type: 'text', value: trade => trade.desk }),
+            pivotRecordField<typeof booked[0]>({ name: 'Book', type: 'text', value: trade => trade.book }),
+            pivotRecordField<typeof booked[0]>({ name: 'Amount', type: 'number', value: trade => trade.amount }),
+        ]);
+        const { grid } = mount({ source, layout: createPivotLayout({ rows: ['Desk'], columns: ['Region', 'Book'], values: ['Amount'] }) });
+        await settled();
+        const names = (): readonly string[] => grid.current.columns.map(column => column.name);
+        const bring = async (): Promise<void> => {
+            await settled();
+            await grid.current.source?.needRange({ start: 0, count: 10 });
+        };
+        // On EU's second Book, which goes with its Item: to EU's one column.
+        grid.focus = { row: 1, column: 2 };
+        toggleColumnItem(grid, 'EU', names()[2]);
+        await bring();
+        expect(grid.placed.map(placed => placed.focus)).toEqual([{ row: 1, column: 1 }]);
+        // On the grand total's column, which stays, wherever it stands now.
+        const total = names().length - 1;
+        grid.focus = { row: 0, column: total };
+        toggleColumnItem(grid, 'EU', names()[total]);
+        await bring();
+        expect(grid.placed.at(-1)?.focus).toEqual({ row: 0, column: names().length - 1 });
+        expect(names().length - 1).toBeGreaterThan(total);
+        // With no Focus, nothing is placed.
+        grid.focus = undefined;
+        toggleColumnItem(grid, 'EU');
+        await bring();
+        expect(grid.placed).toHaveLength(2);
     });
 
     it('ADR-0005: a value cell copies its own number, not the text it shows', async () => {

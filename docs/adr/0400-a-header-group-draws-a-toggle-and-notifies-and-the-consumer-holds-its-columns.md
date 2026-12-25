@@ -254,7 +254,9 @@ C# runner reads (ADR-0350's note of 2026-10-27).
 - No group sort and no aggregate.
 - No per-row Hidden Mark, and no gathering of hidden cells' states into a shown cell.
 - ExSheet and ExPivot do not take it yet. ExPivot's column Items collapse by their own rule; using this
-  toggle for them is a decision of its own.
+  toggle for them is a decision of its own. *(2026-12-24: made in
+  [ADR-0781](./0781-an-outer-column-item-collapses-from-its-header-groups-toggle.md). An outer column Item of a Pivot
+  Report collapses from this toggle and by these keys.)*
 - No Consumer rebinding of the two keys on a grid that toggles, as no key the core answers can be rebound
   (ADR-0050, item 14).
 

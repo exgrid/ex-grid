@@ -112,7 +112,8 @@
             would. The Selection is dropped when the columns change, but the Focus survives the toggle: it comes
             back on the same row, in its own column when that is still shown and otherwise in the group's first
             member. A closed group keeps at least one column shown, a summary column say, so its toggle has
-            somewhere to stand.
+            somewhere to stand. A group's label never widens its columns: where a closed group stands on one, give
+            that column's Auto width a <code>minPx</code> of <code>gridHeaderRequiredPx(label, { ..., toggle: true })</code>.
         </p>
         <p>
             A closed group can wear a <strong>Hidden Mark</strong>: give it <code>hiddenMark</code> with a Cell
