@@ -6,8 +6,8 @@
 
 import { itemKeysEqual, pivotItemKey, type PivotItemKey } from '../items/item-key';
 import {
-    pivotTakesBaseField, pivotTakesBaseItem, showValuesAsTitle, type PivotAggregation, type PivotArea, type PivotAxis, type PivotLabelComparison,
-    type PivotReportForm, type PivotShowValuesAs, type PivotSortDirection, type PivotTopBasis, type PivotValueComparison,
+    pivotSlicers, pivotTakesBaseField, pivotTakesBaseItem, showValuesAsTitle, type PivotAggregation, type PivotArea, type PivotAxis, type PivotLabelComparison,
+    type PivotReportForm, type PivotShowValuesAs, type PivotSlicer, type PivotSortDirection, type PivotTopBasis, type PivotValueComparison,
 } from './pivot-enums';
 import { pivotFieldGroups, type PivotFieldGroup, type PivotFieldGroupInput } from './field-group';
 
@@ -66,6 +66,9 @@ export interface PivotFieldPlacement {
     readonly labelFilter?: PivotLabelFilter;
     /** The field's Value Filter, or absent for none; as a Label Filter, the one filter the field carries (ADR-0641). */
     readonly valueFilter?: PivotValueFilter;
+    /** The field's slicer above the report, or absent for none (ADR-0881): it changes how the field's filter is shown and
+     * set, and no figure. It goes where the field goes, and leaves the report with it. */
+    readonly slicer?: PivotSlicer;
 }
 
 /** The Item a Show Values As is calculated against (ADR-0780): the one before or after the cell's own, in the
@@ -143,6 +146,8 @@ export interface PivotFieldPlacementInput {
     readonly labelFilter?: PivotLabelFilter;
     /** The field's Value Filter. */
     readonly valueFilter?: PivotValueFilter;
+    /** The field's slicer; none when left out. */
+    readonly slicer?: PivotSlicer;
 }
 
 /** A Value Field's settings, each its default when left out: Sum, the default caption, no calculation,
@@ -262,7 +267,7 @@ function keys(list: readonly PivotItemKey[] | undefined): readonly PivotItemKey[
 
 /** A placement of the field, its settings checked and frozen. */
 export function createPivotFieldPlacement(input: string | PivotFieldPlacementInput): PivotFieldPlacement {
-    const { field, sort, hiddenItems, subtotals = true, collapsed = false, toggledItems, labelFilter, valueFilter }: PivotFieldPlacementInput =
+    const { field, sort, hiddenItems, subtotals = true, collapsed = false, toggledItems, labelFilter, valueFilter, slicer }: PivotFieldPlacementInput =
         typeof input === 'string' ? { field: input } : input;
     const placement: { -readonly [K in keyof PivotFieldPlacement]: PivotFieldPlacement[K] } = {
         field: fieldName(field),
@@ -274,6 +279,10 @@ export function createPivotFieldPlacement(input: string | PivotFieldPlacementInp
     };
     if (labelFilter !== undefined) placement.labelFilter = pivotLabelFilter(labelFilter.comparison, labelFilter.value, labelFilter.value2);
     if (valueFilter !== undefined) placement.valueFilter = pivotValueFilter(valueFilter);
+    if (slicer !== undefined) {
+        if (!pivotSlicers.includes(slicer)) throw new TypeError(`'${slicer as string}' is not a slicer: ${pivotSlicers.join(', ')} (ADR-0881).`);
+        placement.slicer = slicer;
+    }
     return Object.freeze(placement);
 }
 

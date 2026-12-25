@@ -81,6 +81,12 @@ export const pivotValueComparisons: readonly PivotValueComparison[] = Object.fre
 /** What Top 10's count counts: Items, a percentage of the total, or a sum to reach (ADR-0641). */
 export type PivotTopBasis = 'items' | 'percent' | 'sum';
 
+/** The kinds of slicer a placed field has (ADR-0881): `buttons`, one for each Item. */
+export type PivotSlicer = 'buttons';
+
+/** The kinds of slicer. */
+export const pivotSlicers: readonly PivotSlicer[] = Object.freeze(['buttons']);
+
 /** Every Top 10 basis, in the C# engine's order. */
 export const pivotTopBases: readonly PivotTopBasis[] = Object.freeze(['items', 'percent', 'sum']);
 

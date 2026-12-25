@@ -3088,6 +3088,157 @@ describe('ExPivot\'s report filter band (ADR-0061)', () => {
     });
 });
 
+/** The buttons of a field's slicer, `☑` for an Item the report shows. */
+function slicerItems(root: HTMLElement, caption: string): string[] {
+    return [...slicerBox(root, caption).querySelectorAll('.ex-pivot-slicer-item')]
+        .map(button => `${button.getAttribute('aria-pressed') === 'true' ? '☑' : '☐'} ${button.textContent}`);
+}
+
+function slicerBox(root: HTMLElement, caption: string): HTMLElement {
+    const box = [...root.querySelectorAll<HTMLElement>('.ex-pivot-slicer')].find(slicer => slicer.getAttribute('aria-label') === caption);
+    if (box === undefined) throw new Error(`No slicer of '${caption}' stands.`);
+    return box;
+}
+
+function slicerItem(root: HTMLElement, caption: string, label: string): HTMLButtonElement {
+    const found = [...slicerBox(root, caption).querySelectorAll<HTMLButtonElement>('.ex-pivot-slicer-item')].find(button => button.textContent === label);
+    if (found === undefined) throw new Error(`The slicer of '${caption}' has no '${label}'.`);
+    return found;
+}
+
+function slicerControl(root: HTMLElement, caption: string, label: string): HTMLButtonElement {
+    const found = slicerBox(root, caption).querySelector<HTMLButtonElement>(`.ex-pivot-slicer-button[aria-label="${label}"]`);
+    if (found === null) throw new Error(`The slicer of '${caption}' has no '${label}'.`);
+    return found;
+}
+
+function pressItem(root: HTMLElement, caption: string, label: string, held: MouseEventInit = {}): void {
+    slicerItem(root, caption, label).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...held }));
+}
+
+/** A key pressed where the keyboard is. */
+function pressKey(key: string): void {
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+}
+
+function hiddenIn(view: PivotView, fieldName: string): readonly (string | undefined)[] | undefined {
+    const layout = view.shownLayout;
+    return [...layout.filters, ...layout.rows, ...layout.columns].find(placement => placement.field === fieldName)?.hiddenItems.map(item => item.value);
+}
+
+describe('ExPivot\'s slicers (ADR-0881)', () => {
+    const sliced = createPivotLayout({ filters: [{ field: 'Desk', slicer: 'buttons' }], rows: ['Region'], values: ['Amount'] });
+
+    it('ADR-0881: a slicer stands above the report with a button for each Item, and takes its field out of the report filter band', async () => {
+        const { root } = mount({ source: local(), layout: sliced });
+        await settled();
+        expect(slicerItems(root, 'Desk')).toEqual(['☑ Credit', '☑ FX', '☑ Rates']);
+        expect(root.querySelector('.ex-pivot-slicers')?.nextElementSibling?.classList.contains('ex-pivot-sheet')).toBe(true);
+        expect(root.querySelector('.ex-pivot-filters')).toBeNull();
+        expect(slicerControl(root, 'Desk', 'Clear Filter').getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('ADR-0881: a press shows one Item, Ctrl adds and takes away, Shift shows a run, and Clear Filter shows them all', async () => {
+        const { root, view } = mount({ source: local(), layout: sliced });
+        await settled();
+        pressItem(root, 'Desk', 'FX');
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual(['Credit', 'Rates']);
+        expect(slicerItems(root, 'Desk')).toEqual(['☐ Credit', '☑ FX', '☐ Rates']);
+        pressItem(root, 'Desk', 'Rates', { ctrlKey: true });
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual(['Credit']);
+        pressItem(root, 'Desk', 'Credit');
+        pressItem(root, 'Desk', 'Rates', { shiftKey: true });
+        pressItem(root, 'Desk', 'FX', { shiftKey: true });
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual(['Rates']);
+        slicerControl(root, 'Desk', 'Clear Filter').click();
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual([]);
+    });
+
+    it('ADR-0881, spine rule 6: presses faster than the report each act on the one before', async () => {
+        const { root, view } = mount({ source: local(), layout: sliced });
+        await settled();
+        pressItem(root, 'Desk', 'Credit');
+        pressItem(root, 'Desk', 'FX', { metaKey: true });
+        pressItem(root, 'Desk', 'Credit', { metaKey: true });
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual(['Rates', 'Credit']);
+    });
+
+    it('ADR-0881: Multi-Select adds and takes away with no key held, and the last Item taken away shows them all', async () => {
+        const { root, view } = mount({ source: local(), layout: sliced });
+        await settled();
+        const multi = slicerControl(root, 'Desk', 'Multi-Select');
+        multi.click();
+        expect(multi.getAttribute('aria-pressed')).toBe('true');
+        pressItem(root, 'Desk', 'Credit');
+        pressItem(root, 'Desk', 'FX');
+        await settled();
+        expect(slicerItems(root, 'Desk')).toEqual(['☐ Credit', '☐ FX', '☑ Rates']);
+        pressItem(root, 'Desk', 'Rates');
+        await settled();
+        expect(hiddenIn(view, 'Desk')).toEqual([]);
+    });
+
+    it('ADR-0881: a slicer of a row field shows what its Label Filter hides, and a press takes the filter\'s place whatever key is held', async () => {
+        const { root, view } = mount({
+            source: local(), layout: createPivotLayout({ rows: [{ field: 'Desk', slicer: 'buttons', labelFilter: { comparison: 'equals', value: 'FX' } }], values: ['Amount'] }),
+        });
+        await settled();
+        expect(slicerItems(root, 'Desk')).toEqual(['☐ Credit', '☑ FX', '☐ Rates']);
+        pressItem(root, 'Desk', 'Credit', { ctrlKey: true });
+        await settled();
+        expect(view.shownLayout.rows[0]?.labelFilter).toBeUndefined();
+        expect(hiddenIn(view, 'Desk')).toEqual(['FX', 'Rates']);
+    });
+
+    it('ADR-0881: a field\'s menu adds its slicer and takes it away, and the filter stays', async () => {
+        const { root, view } = mount({ source: local(), layout: byRegion });
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Add as Slicer').click();
+        await settled();
+        pressItem(root, 'Region', 'US');
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Remove Slicer').click();
+        await settled();
+        expect(root.querySelector('.ex-pivot-slicers')).toBeNull();
+        expect(hiddenIn(view, 'Region')).toEqual(['EU']);
+    });
+
+    it('ADR-0881: the arrow keys, Home and End move among the Items, one of which Tab reaches; the keyboard stays on its Item as the report changes', async () => {
+        const { root } = mount({ source: local(), layout: sliced });
+        await settled();
+        const tabbed = (): (string | null)[] => [...slicerBox(root, 'Desk').querySelectorAll<HTMLElement>('.ex-pivot-slicer-item')].filter(item => item.tabIndex === 0).map(item => item.textContent);
+        expect(tabbed()).toEqual(['Credit']);
+        slicerItem(root, 'Desk', 'Credit').focus();
+        pressKey('ArrowDown');
+        expect(document.activeElement?.textContent).toBe('FX');
+        pressKey('End');
+        pressKey('ArrowDown');
+        expect(document.activeElement?.textContent).toBe('Rates');
+        pressKey('Home');
+        pressKey('ArrowUp');
+        expect(document.activeElement?.textContent).toBe('Credit');
+        pressItem(root, 'Desk', 'Credit');
+        await settled();
+        expect(document.activeElement?.textContent).toBe('Credit');
+        expect(tabbed()).toEqual(['Credit']);
+    });
+
+    it('ADR-0881: a field of more Items than a slicer draws says so, and draws none', async () => {
+        const many = Array.from({ length: 1001 }, (_, i) => ({ region: `R${i}`, desk: 'FX', amount: 1 }));
+        const { root } = mount({ source: new RecordPivotSource(many, fields), layout: createPivotLayout({ filters: [{ field: 'Region', slicer: 'buttons' }], values: ['Amount'] }) });
+        await settled();
+        expect(slicerBox(root, 'Region').querySelector('.ex-pivot-slicer-note')?.textContent).toBe('Too many items for a slicer. Use Filter….');
+        expect(slicerItems(root, 'Region')).toEqual([]);
+    });
+});
+
 const byRegionAndDesk: PivotLayout = createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'] });
 
 /** Double clicks a cell of the report, once its first rows are held. */

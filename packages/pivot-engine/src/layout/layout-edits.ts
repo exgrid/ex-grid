@@ -15,7 +15,7 @@ import { fillWord } from '../words/pivot-words';
 import {
     endsBeforeStart, fieldGroupsEqual, groupNamed, noRoomForDays, pivotDateUnits, pivotFieldGroups, sameGroupOf, tooManyRanges, type PivotDateUnit, type PivotFieldGroup,
 } from './field-group';
-import type { PivotAggregation, PivotArea, PivotAxis, PivotReportForm } from './pivot-enums';
+import type { PivotAggregation, PivotArea, PivotAxis, PivotReportForm, PivotSlicer } from './pivot-enums';
 import {
     createPivotFieldPlacement, createPivotValueField, isItemCollapsed, labelFiltersEqual, placementOf, placementsIn, pivotLabelFilter, pivotSort, pivotValueFilter, sortsEqual, valueFiltersEqual, withLayout,
     valuesPlace, withPlacement, type PivotFieldPlacement, type PivotFieldPlacementInput, type PivotLabelFilter, type PivotLayout, type PivotSort, type PivotValueFilter, type PivotValueField, type PivotValueFieldInput,
@@ -281,6 +281,22 @@ export function setValueFilter(layout: PivotLayout, field: string, filter: Pivot
         }
         if (valueFiltersEqual(p.valueFilter, checked)) return p;
         return createPivotFieldPlacement({ ...withoutFilters(p), hiddenItems: [], valueFilter: checked });
+    });
+}
+
+/**
+ * A field's slicer, as Add as Slicer and Remove Slicer set it, or `undefined` for none (ADR-0881). A field that stands
+ * nowhere among Filters, Rows and Columns is placed last in Filters, since what filters a report stands in an Area; one
+ * that has its slicer taken away stays where it stands, and its filter with it.
+ */
+export function setSlicer(layout: PivotLayout, field: string, slicer: PivotSlicer | undefined): PivotLayout {
+    if (placementOf(layout, field) === undefined) {
+        return slicer === undefined ? layout : insert(layout, 'filters', createPivotFieldPlacement({ field, slicer }), layout.filters.length);
+    }
+    return update(layout, field, p => {
+        if (p.slicer === slicer) return p;
+        const { slicer: _held, ...rest } = p;
+        return createPivotFieldPlacement(slicer === undefined ? rest : { ...rest, slicer });
     });
 }
 

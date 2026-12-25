@@ -9,7 +9,7 @@ import { pivotItemKey, type PivotItemKey } from '../items/item-key';
 import { pivotFieldGroups } from './field-group';
 import { fieldGroupJson, readFieldGroup } from './field-group-json';
 import {
-    pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTopBases, pivotValueComparisons, type PivotAggregation,
+    pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotSlicers, pivotShowValuesAsList, pivotTopBases, pivotValueComparisons, type PivotAggregation,
     type PivotItemKind, type PivotShowValuesAs,
 } from './pivot-enums';
 import {
@@ -23,6 +23,8 @@ export const pivotLayoutJsonVersion = 1;
 /** The newest version this reader reads, and the one this writer writes for a layout that groups a field (ADR-0783): a
  * reader of an earlier version refuses it, where it would otherwise show every number or date by itself. */
 export const pivotLayoutJsonNewestVersion = 4;
+
+// A slicer has no version of its own (ADR-0881): a reader that knows none shows the same figures, under the same filter.
 
 // A layout that places Σ Values (ADR-0782): a reader of an earlier version would show it innermost.
 const valuesPositionVersion = 3;
@@ -81,6 +83,7 @@ function placementJson(placement: PivotFieldPlacement): Record<string, unknown> 
         if (filter.basis !== undefined) value['basis'] = filter.basis;
         json['valueFilter'] = value;
     }
+    if (placement.slicer !== undefined) json['slicer'] = placement.slicer;
     return json;
 }
 
@@ -180,6 +183,9 @@ function readPlacements(root: JsonObject, name: string): PivotFieldPlacement[] {
         }
         const valueFilter = readValueFilter(element);
         const hiddenItems = readKeys(element, 'hiddenItems');
+        const slicerName = optionalString(element, 'slicer');
+        const slicer = pivotSlicers.find(candidate => candidate === slicerName);
+        if (slicerName !== undefined && slicer === undefined) throw new PivotFormatError(`'${slicerName}' is not a slicer this reader knows.`);
         if (labelFilter !== undefined && hiddenItems.length > 0) {
             throw new PivotFormatError("A field has 'hiddenItems' or a 'labelFilter', not both.");
         }
@@ -195,6 +201,7 @@ function readPlacements(root: JsonObject, name: string): PivotFieldPlacement[] {
             toggledItems: readKeys(element, 'toggledItems'),
             ...(labelFilter === undefined ? {} : { labelFilter }),
             ...(valueFilter === undefined ? {} : { valueFilter }),
+            ...(slicer === undefined ? {} : { slicer }),
         });
     });
 }

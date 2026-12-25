@@ -176,6 +176,13 @@ public enum PivotValueComparison
     Bottom,
 }
 
+/// <summary>The kind of slicer a placed field has (ADR-0881).</summary>
+public enum PivotSlicer
+{
+    /// <summary>A button for each Item.</summary>
+    Buttons = 0,
+}
+
 /// <summary>What Top 10's operand counts (ADR-0641).</summary>
 public enum PivotTopBasis
 {

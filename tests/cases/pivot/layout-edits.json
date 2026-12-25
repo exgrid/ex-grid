@@ -1310,6 +1310,28 @@
       ]
     },
     {
+      "name": "ADR-0881: a slicer is added to a field where it stands, and to one that stands nowhere in Filters; it goes with the field, and taken away it leaves the filter",
+      "layout": {"rows": [{"field": "Region", "hiddenItems": [{"kind": "text", "value": "East"}]}]},
+      "edits": [
+        {"setSlicer": "Region", "slicer": "buttons"},
+        {"setSlicer": "Online", "slicer": "buttons", "on": "previous"},
+        {"move": {"area": "rows", "index": 0}, "to": "filters", "index": 0, "field": "Region", "on": "previous"},
+        {"setHiddenItems": "Region", "hidden": [], "items": [], "on": "previous"},
+        {"setSlicer": "Region", "slicer": "buttons", "on": "previous"},
+        {"setSlicer": "Region", "slicer": null},
+        {"setSlicer": "Product", "slicer": null}
+      ],
+      "expect": [
+        {"layout": {"form": "compact", "valuesAxis": "columns", "subtotalsAtTop": true, "grandTotalRow": true, "grandTotalColumn": true, "repeatItemLabels": false, "filters": [], "rows": [{"field": "Region", "hiddenItems": [{"kind": "text", "value": "East"}], "slicer": "buttons"}], "columns": [], "values": []}},
+        {"layout": {"form": "compact", "valuesAxis": "columns", "subtotalsAtTop": true, "grandTotalRow": true, "grandTotalColumn": true, "repeatItemLabels": false, "filters": [{"field": "Online", "slicer": "buttons"}], "rows": [{"field": "Region", "hiddenItems": [{"kind": "text", "value": "East"}], "slicer": "buttons"}], "columns": [], "values": []}},
+        {"layout": {"form": "compact", "valuesAxis": "columns", "subtotalsAtTop": true, "grandTotalRow": true, "grandTotalColumn": true, "repeatItemLabels": false, "filters": [{"field": "Region", "hiddenItems": [{"kind": "text", "value": "East"}], "slicer": "buttons"}, {"field": "Online", "slicer": "buttons"}], "rows": [], "columns": [], "values": []}},
+        {"layout": {"form": "compact", "valuesAxis": "columns", "subtotalsAtTop": true, "grandTotalRow": true, "grandTotalColumn": true, "repeatItemLabels": false, "filters": [{"field": "Region", "slicer": "buttons"}, {"field": "Online", "slicer": "buttons"}], "rows": [], "columns": [], "values": []}},
+        {"same": true},
+        {"same": true},
+        {"same": true}
+      ]
+    },
+    {
       "name": "ADR-0641: a Label Filter is set, replaced, cleared; setting one clears Hidden Items, and hiding Items clears it",
       "layout": {
         "rows": [{"field": "Region", "hiddenItems": [{"kind": "text", "value": "West"}]}],

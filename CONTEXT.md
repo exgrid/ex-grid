@@ -1622,6 +1622,12 @@ appears later is shown
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: filtered item, excluded value, and Filter (that is ExGrid's model of conditions)
 
+**Slicer**:
+A placed field's Hidden Items drawn as buttons above the report, one for each Item, pressed while the report
+shows it. It is another way to set the one filter the field has, never a second filter
+([ADR-0881](./docs/adr/0881-a-slicer-is-a-placed-fields-filter-drawn-as-buttons.md)).
+_Avoid_: filter bar, chips, quick filter; and slice for it (work done in slices between frames is something else)
+
 **Order Key**:
 A Pivot Field's function from a value to what its Items are ordered by, ascending — a tenor to its
 length. An Item it gives no key comes after the keyed ones. It orders Items and never makes two

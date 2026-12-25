@@ -65,6 +65,8 @@ ExPivot.Engine.PivotField.Group.get -> ExPivot.Engine.PivotFieldGroup?
 ExPivot.Engine.PivotFieldGroup
 ExPivot.Engine.PivotFieldGroup.Field.get -> string!
 ExPivot.Engine.PivotFieldGroup.Name.get -> string!
+ExPivot.Engine.PivotFieldPlacement.Slicer.get -> ExPivot.Engine.PivotSlicer?
+ExPivot.Engine.PivotFieldPlacement.Slicer.init -> void
 ExPivot.Engine.PivotGrouping
 ExPivot.Engine.PivotGrouping.PivotGrouping(ExPivot.Engine.PivotGrouping! original) -> void
 ExPivot.Engine.PivotItemPage.PivotItemPage(string! sourceVersion, System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotItemKey!>! items, int total, bool wholeNumbers) -> void
@@ -109,6 +111,8 @@ ExPivot.Engine.PivotShowValuesAs.RankLargestToSmallest = 13 -> ExPivot.Engine.Pi
 ExPivot.Engine.PivotShowValuesAs.RankSmallestToLargest = 12 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.RunningTotalIn = 10 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAsExtensions
+ExPivot.Engine.PivotSlicer
+ExPivot.Engine.PivotSlicer.Buttons = 0 -> ExPivot.Engine.PivotSlicer
 ExPivot.Engine.PivotSourceFeatures.GroupsFields.get -> bool
 ExPivot.Engine.PivotSourceFeatures.PivotSourceFeatures(System.Collections.Generic.IEnumerable<ExPivot.Engine.PivotAggregation>! aggregations, bool canRefresh, bool countsItems, bool answersLevels, bool excludesPaths, bool groupsFields) -> void
 ExPivot.Engine.PivotSourceRefusalKind.FieldNotGroupable = 6 -> ExPivot.Engine.PivotSourceRefusalKind
@@ -154,6 +158,7 @@ static ExPivot.Engine.PivotItemKey.For(object? value, ExPivot.Engine.PivotFieldG
 static ExPivot.Engine.PivotLayoutEdits.EntriesIn(ExPivot.Engine.PivotLayout! layout, ExPivot.Engine.PivotArea area) -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotEntry>!
 static ExPivot.Engine.PivotLayoutEdits.GroupingOf(ExPivot.Engine.PivotLayout! layout, string! field) -> ExPivot.Engine.PivotGrouping?
 static ExPivot.Engine.PivotLayoutEdits.SetGrouping(ExPivot.Engine.PivotLayout! layout, string! field, ExPivot.Engine.PivotGrouping? grouping, System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotField!>! fields, ExPivot.Engine.PivotOptions? options = null) -> ExPivot.Engine.PivotLayout!
+static ExPivot.Engine.PivotLayoutEdits.SetSlicer(ExPivot.Engine.PivotLayout! layout, string! field, ExPivot.Engine.PivotSlicer? slicer) -> ExPivot.Engine.PivotLayout!
 static ExPivot.Engine.PivotRangeGrouping.operator !=(ExPivot.Engine.PivotRangeGrouping? left, ExPivot.Engine.PivotRangeGrouping? right) -> bool
 static ExPivot.Engine.PivotRangeGrouping.operator ==(ExPivot.Engine.PivotRangeGrouping? left, ExPivot.Engine.PivotRangeGrouping? right) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.IsPercentage(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool

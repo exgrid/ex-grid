@@ -125,6 +125,8 @@ public class PivotLayoutCaseTests
                 : null;
             return (PivotLayoutEdits.SetLabelFilter(layout, (string)labelled!, filter), null);
         }
+        if (step["setSlicer"] is { } sliced)
+            return (PivotLayoutEdits.SetSlicer(layout, (string)sliced!, (string?)step["slicer"] == "buttons" ? PivotSlicer.Buttons : null), null);
         if (step["setValueFilter"] is { } valued)
         {
             // The filter as a layout's JSON writes one, or null to clear it (ADR-0641).

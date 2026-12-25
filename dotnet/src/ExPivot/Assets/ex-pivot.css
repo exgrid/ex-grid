@@ -405,6 +405,65 @@
 .ex-pivot-filter-anchor { position: relative; min-width: 140px; }
 .ex-pivot-filter-active { border-color: var(--ex-pivot-accent-color, Highlight); }
 
+/* The slicers, between the Pivot Toolbar and the report (ADR-0881): a box a field, its Items' buttons
+   scrolling inside it. A button pressed is an Item the report shows. */
+.ex-pivot-slicers { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 6px; }
+.ex-pivot-slicer {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 170px;
+    min-width: 120px;
+    box-sizing: border-box;
+    color: var(--ex-pivot-pane-color, CanvasText);
+    background: var(--ex-pivot-pane-background, Canvas);
+    border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-pivot-slicer-heading {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 2px 2px 6px;
+    border-bottom: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-pivot-slicer-caption { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ex-pivot-slicer-button {
+    display: inline-flex;
+    flex: none;
+    padding: 2px;
+    cursor: pointer;
+    color: inherit;
+    background: transparent;
+    border: 1px solid transparent;
+}
+.ex-pivot-slicer-button:hover { background: var(--ex-pivot-hover-background, ButtonFace); }
+.ex-pivot-slicer-button[aria-pressed="true"] { border-color: var(--ex-pivot-accent-color, Highlight); }
+.ex-pivot-slicer-button[aria-disabled="true"] { cursor: default; color: var(--ex-pivot-muted-color, GrayText); background: transparent; }
+.ex-pivot-slicer-icon { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.ex-pivot-slicer-items { position: relative; display: flex; flex-direction: column; gap: 2px; max-height: 8.5em; padding: 3px; overflow: auto; }
+.ex-pivot-slicer-items:empty { display: none; }
+.ex-pivot-slicer-item {
+    display: block;
+    flex: none;
+    font: inherit;
+    padding: 1px 6px;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    color: var(--ex-pivot-muted-color, GrayText);
+    background: transparent;
+    border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
+}
+.ex-pivot-slicer-item[aria-pressed="true"] {
+    color: var(--ex-pivot-entry-color, ButtonText);
+    background: var(--ex-pivot-entry-background, ButtonFace);
+    border-color: var(--ex-pivot-accent-color, Highlight);
+    box-shadow: inset 3px 0 0 var(--ex-pivot-accent-color, Highlight);
+}
+.ex-pivot-slicer-button:focus-visible, .ex-pivot-slicer-item:focus-visible { outline: 2px solid var(--ex-focus-outline, CanvasText); outline-offset: -1px; }
+.ex-pivot-slicer-note { padding: 4px 6px; color: var(--ex-pivot-muted-color, GrayText); font-size: 0.9em; }
+
 /* A label cell's own content (ADR-0059): the indent is written inline from C#, and the button
    takes the indent's width, so a child's label starts where its parent's did. The button carries
    ex-interactive, which ex-grid.css gives the pointer. */

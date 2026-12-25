@@ -21,7 +21,7 @@ export { excelFormatCode } from './text/excel-format-code';
 export { PivotFormatError, PivotOrderKeyError, PivotVersionError } from './errors';
 export type {
     PivotAggregation, PivotArea, PivotAxis, PivotColumnRole, PivotDatePart, PivotFieldType, PivotItemKind, PivotLabelComparison, PivotReportForm, PivotRowRole,
-    PivotShowValuesAs, PivotSortDirection, PivotTopBasis, PivotValueComparison,
+    PivotShowValuesAs, PivotSlicer, PivotSortDirection, PivotTopBasis, PivotValueComparison,
 } from './layout/pivot-enums';
 export {
     aggregationTitle, isPivotPercentage, pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTakesBaseField,
@@ -45,7 +45,7 @@ export { pivotLayoutJsonNewestVersion, pivotLayoutJsonVersion, readPivotLayoutJs
 export type { PivotEditResult, PivotEntry, PivotFieldInfo, PivotGrouping, PivotGroupingProblem, PivotLayoutChoice, PivotRefusal } from './layout/layout-edits';
 export {
     chooseLayout, defaultAggregation, entriesIn, groupingOf, isLayoutChosen, isValuesPseudoField, layoutChoiceChanges, moveEntry, pivotGroupingProblem, pivotLayoutChoices, pivotValueCaptions,
-    placeField, refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setSort, setSubtotals, setValueField, setValueFilter, tickField,
+    placeField, refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setSlicer, setSort, setSubtotals, setValueField, setValueFilter, tickField,
     untickField, valuesPseudoField,
 } from './layout/layout-edits';
 export type {

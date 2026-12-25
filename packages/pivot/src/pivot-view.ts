@@ -23,7 +23,7 @@ import {
 import {
     FetchingPivotSource, LocalPivotReportSource, chooseLayout, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
     layoutChoiceChanges, pivotFieldsUnder, pivotLayoutChoices, pivotTakesBaseField, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
-    itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotField, type PivotFieldGroup, type PivotFieldPlacement, type PivotItemInfo, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice,
+    itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotField, type PivotFieldGroup, type PivotFieldPlacement, type PivotItemInfo, type PivotItemKey, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice,
     type PivotReportCopyCell, type PivotReportRefusal, type PivotReportSettings, type PivotSourceChanged, type PivotReportState, type PivotSlicing, type PivotSource, type PivotToggle,
     pivotReportDetailsQuery, PivotItemPage, itemsOfPage, PivotChangeTimes, type PivotFieldItem,
 } from '@ex-grid/pivot-engine';
@@ -36,6 +36,7 @@ import { DetailsSheets, type MountGrid } from './details-view';
 import { entryMenuCommands, entryOfField, groupableField, type EntryMenuCommand, type EntryPanel } from './entry-menu';
 import { FieldListView, fieldOf, sameEntry, type FieldListEdit, type FieldListHandlers, type FieldListMove } from './field-list';
 import { entryKey, SlottedFieldList } from './field-list-slot';
+import { SlicerStrip, slicerPressed } from './slicers';
 import { hearTouchGrips } from './touch-field-drag';
 import { itemFilterPanel } from './item-filter';
 import { ItemListings, itemsProblemText, pendingFirst, searchItems, type FieldItems, type ItemsUnder } from './items';
@@ -563,6 +564,8 @@ export class PivotView {
     // The report filter band (ADR-0061): each report filter's elements, kept while it stands in Filters.
     readonly #band: HTMLElement;
     readonly #bandFilters = new Map<string, BandFilter>();
+    // The slicers above the report, while a placed field has one (ADR-0881).
+    readonly #slicers: SlicerStrip;
     readonly #layoutButton: HTMLButtonElement;
     readonly #layoutLabel: HTMLElement;
     readonly #backdrop: HTMLElement;
@@ -721,6 +724,18 @@ export class PivotView {
         this.#toolbarStart = start;
         this.#band = div('ex-pivot-filters');
         this.#band.setAttribute('role', 'group');
+        this.#slicers = new SlicerStrip(document, {
+            press: (field, key, how, from) => {
+                const page = this.#itemsOf(field).listed;
+                if (page === undefined) return;
+                const items = page.items.map(item => item.key);
+                // A Label or Value Filter gives way to the Item pressed, whatever it hides just now: which Items those are
+                // is known only once the report has landed, and a press means the same before (spine rule 6).
+                this.#slicerEdit(field, (now, placement) =>
+                    slicerPressed(now, field, items, placement.hiddenItems, key, placement.labelFilter === undefined && placement.valueFilter === undefined ? how : 'only', from));
+            },
+            clear: field => { this.#slicerEdit(field, now => setHiddenItems(now, field, [], []).layout); },
+        });
         const end = div('ex-pivot-toolbar-end');
         // Refresh asks the Pivot Source again, offered only by a source that can be asked again (ADR-0066).
         this.#refreshButton = document.createElement('button');
@@ -2462,6 +2477,7 @@ export class PivotView {
             this.#parts.place('layout', shown.popup.element);
         }
         this.#drawBand();
+        this.#drawSlicers();
         if (shown?.kind === 'band') this.#parts.place(bandName(shown.field), shown.popup.element);
         // Under what is open from the Pivot Toolbar, a press anywhere else closes it.
         if (shown?.kind === 'layout' || shown?.kind === 'band') {
@@ -2503,7 +2519,7 @@ export class PivotView {
             layoutMenu: Object.freeze({ label: words.word('layout-menu'), open: this.#open?.kind === 'layout' }),
             ...(this.#options.source.features.canRefresh ? { refresh: Object.freeze({ label: words.word('refresh') }) } : {}),
             fieldList: Object.freeze({ label: words.word('field-list-toggle'), shown: this.#fieldListShown }),
-            reportFilters: this.#layoutAhead.filters.length > 0,
+            reportFilters: this.#layoutAhead.filters.some(placement => placement.slicer === undefined),
             ...(this.#refusal === undefined ? {} : { refusal: this.#refusal }),
         }));
         const mount = this.#chrome?.toolbar;
@@ -2553,7 +2569,8 @@ export class PivotView {
         const open = this.#open;
         const view = this.#bandSlot.viewOf(Object.freeze({
             name: words.word('report-filters'),
-            filters: Object.freeze(this.#layoutAhead.filters.map(placement => {
+            // A report filter with a slicer is shown and set there (ADR-0881).
+            filters: Object.freeze(this.#layoutAhead.filters.filter(placement => placement.slicer === undefined).map(placement => {
                 const caption = this.#captionOf(this.#layoutAhead, placement.field);
                 return Object.freeze({
                     field: placement.field,
@@ -2588,6 +2605,42 @@ export class PivotView {
         } else {
             this.#parts.place('report-filters', band);
         }
+    }
+
+    // The slicers (ADR-0881), under the Pivot Toolbar and what it says: a box for each placed field that has one, Filters'
+    // first, then the columns' and the rows'. One taken away while it holds the keyboard hands it to the Field List's toggle.
+    #drawSlicers(): void {
+        const layout = this.#layoutAhead;
+        const placed = [...layout.filters, ...layout.columns, ...layout.rows].filter(placement => placement.slicer !== undefined);
+        const strip = this.#slicers.element;
+        const held = strip.contains(this.#root.ownerDocument.activeElement);
+        this.#slicers.draw(placed.map(placement => Object.freeze({
+            field: placement.field,
+            caption: this.#captionOf(layout, placement.field),
+            items: this.#itemsOf(placement.field),
+            hidden: this.#hiddenOf(layout, placement),
+            filtered: placement.hiddenItems.length > 0 || placement.labelFilter !== undefined || placement.valueFilter !== undefined,
+        })), this.#words);
+        if (placed.length === 0) strip.remove();
+        else if (strip.parentNode === null) this.#sheet.before(strip);
+        if (held && !strip.contains(this.#root.ownerDocument.activeElement)) this.#parts.focus('field-list');
+    }
+
+    // The Items a field of the report leaves out: its Hidden Items, or those the engine judged its Label or Value Filter to
+    // hide in the report on screen, while that report carries the same filter.
+    #hiddenOf(layout: PivotLayout, placement: PivotFieldPlacement): readonly PivotItemKey[] {
+        if (placement.labelFilter === undefined && placement.valueFilter === undefined) return placement.hiddenItems;
+        const { answer, layout: shown } = this.#shown;
+        if (answer === undefined || shown !== layout) return [];
+        return answer.metadata.filteredItems.find(judged => judged.field === placement.field)?.hiddenItems ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- a filter that hides no whole Item names none
+    }
+
+    // A press on a slicer, made to the layout the report is on; one on a field that has left it since means nothing.
+    #slicerEdit(field: string, edit: (layout: PivotLayout, placement: PivotFieldPlacement) => PivotLayout): void {
+        this.#reportEdit(now => {
+            const at = placementOf(now, field);
+            return at === undefined ? undefined : edit(now, elementAt(placementsIn(now, at.area), at.index));
+        });
     }
 
     #drawBuiltInBand(view: PivotReportFiltersView): void {

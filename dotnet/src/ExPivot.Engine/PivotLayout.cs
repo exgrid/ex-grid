@@ -168,6 +168,11 @@ public sealed record PivotFieldPlacement
     /// filter the field carries (ADR-0641).</summary>
     public PivotValueFilter? ValueFilter { get; init; }
 
+    /// <summary>The field's slicer above the report, or null for none (ADR-0881): it changes how the
+    /// field's filter is shown and set, and no figure. It goes where the field goes, and leaves the
+    /// report with it.</summary>
+    public PivotSlicer? Slicer { get; init; }
+
     /// <summary>The Item paths the engine judged this field's Value Filter to hide, each the Items
     /// of its axis from the outermost down to this field's (ADR-0641): set only on the effective
     /// layout the engine asks with, never on a layout a Consumer holds, and never written.</summary>
