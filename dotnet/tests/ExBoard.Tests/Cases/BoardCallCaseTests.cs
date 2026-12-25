@@ -33,9 +33,11 @@ public class BoardCallCaseTests
         var entry = Read(Path.Combine(Root, path))["cases"]!.AsArray().Single(c => (string?)c!["name"] == name)!.AsObject();
         // These cases' host knows no Data Handle: every input is bound by value, or refused.
         // A case with `drawn` and `diff` answers a Board sent again over one the user changed (ADR-0722).
-        var drawn = entry["drawn"] is { } previous ? BoardSpec.Answer((string)previous!, _ => null).Board : null;
+        // One with `asks` is of a host that has an AI for AI Columns (ADR-0893).
+        var asks = (bool?)entry["asks"] ?? false;
+        var drawn = entry["drawn"] is { } previous ? BoardSpec.Answer((string)previous!, _ => null, null, null, null, true, null, asks).Board : null;
         var diff = entry["diff"] is { } changed ? BoardDiff.Read((string)changed!) : null;
-        var answer = BoardSpec.Answer((string)entry["call"]!, _ => null, null, diff, drawn, figures: true, (double?)entry["width"]);
+        var answer = BoardSpec.Answer((string)entry["call"]!, _ => null, null, diff, drawn, figures: true, (double?)entry["width"], asks);
         Assert.Equal((string)entry["text"]!, answer.Text);
         Assert.Equal((bool)entry["accepted"]!, answer.Accepted);
         // What the host is told of the cells the call changes (ADR-0890).

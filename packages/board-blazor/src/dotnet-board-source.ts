@@ -50,6 +50,19 @@ export interface PivotMaking {
 
 let calls = 0;
 
+/** One question to .NET that no source is asked, under a number of its own among theirs, so an abort tells .NET it no longer waits. */
+export async function askDotNet(dotnet: DotNetCaller, cancel: (call: number) => void, method: string, json: string, signal: AbortSignal): Promise<unknown> {
+    signal.throwIfAborted();
+    const call = ++calls;
+    const aborted = (): void => { cancel(call); };
+    signal.addEventListener('abort', aborted, { once: true });
+    try {
+        return await dotnet.invokeMethodAsync(method, call, json);
+    } finally {
+        signal.removeEventListener('abort', aborted);
+    }
+}
+
 /**
  * The C# source bound to an input, asked through .NET by its number. .NET numbers a source anew under each Board's
  * declaration of the input, so `declared` is the one it holds the number under: what the source is asked carries the

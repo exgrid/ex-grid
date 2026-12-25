@@ -102,6 +102,7 @@ ExGrid.Cells.CellMark.Colour.get -> ExGrid.Cells.RgbColour
 ExGrid.Cells.CellMark.Equals(ExGrid.Cells.CellMark? other) -> bool
 ExGrid.Cells.CellMark.Label.get -> string!
 ExGrid.Cells.EditVerdictKind.Discard = 3 -> ExGrid.Cells.EditVerdictKind
+ExGrid.Cells.CellState.Generated = 5 -> ExGrid.Cells.CellState
 ExGrid.Components.ExGrid<TRow>.RowToggleLabel.get -> System.Func<TRow!, string?>?
 ExGrid.Components.ExGrid<TRow>.RowToggleLabel.set -> void
 ExGrid.FetchedShapedGrid.Arranged(System.Collections.Generic.IReadOnlyList<ExGrid.ColumnViewState!>! shown) -> System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<ExGrid.ShapedRow!>!>!

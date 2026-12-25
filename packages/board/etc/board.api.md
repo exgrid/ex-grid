@@ -59,6 +59,7 @@ import { WorkbookDocument } from '@ex-grid/sheet-engine';
 
 // @public
 export interface AnswerBoardOptions extends Pick<BindBoardOptions, 'locale' | 'diff' | 'drawn'> {
+    readonly asks?: boolean;
     readonly figures?: boolean;
     readonly width?: number;
 }
@@ -71,6 +72,19 @@ export function answerDescribeData(json: string, tables: (handle: string) => Sna
 
 // @public
 export function answerReadSheet(json: string, bound: BoundBoard): SheetReadingAnswer;
+
+// @public
+export function askColumn(bound: BoundBoard, input: string, column: string, ai: BoardAi, options?: {
+    readonly signal?: AbortSignal;
+    readonly onAnswered?: (asked: AskedColumn) => void;
+}): Promise<AskedColumn>;
+
+// @public
+export interface AskedColumn {
+    readonly answered: number;
+    readonly reason: string | undefined;
+    readonly refused: number;
+}
 
 // @public
 export function bindBoard(board: BoardReading, data: Readonly<Record<string, Snapshot>>, options?: BindBoardOptions): BoundBoard;
@@ -88,6 +102,30 @@ export function bindBoardThrough(board: BoardReading, data: Readonly<Record<stri
 // @public
 export interface BindBoardThroughOptions extends BindBoardOptions {
     readonly signal?: AbortSignal;
+}
+
+// @public
+export interface BoardAi {
+    readonly ask: (ask: BoardAsk, signal: AbortSignal) => Promise<unknown>;
+    readonly batch?: number;
+    readonly parallel?: number;
+    readonly upTo?: number;
+}
+
+// @public
+export interface BoardAnswer {
+    readonly key: readonly BoardValue[];
+    readonly of: string;
+    readonly value: BoardValue;
+}
+
+// @public
+export interface BoardAsk {
+    readonly column: string;
+    readonly input: string;
+    readonly prompt: string;
+    readonly rowCount: number;
+    readonly schema: string;
 }
 
 // @public
@@ -200,7 +238,8 @@ export interface BoardDiffReading {
 
 // @public
 export class BoardEnteredChange {
-    constructor(key: readonly string[], kinds: BoardColumnKinds, rows: Iterable<BoardEnteredRow>);
+    constructor(key: readonly string[], kinds: BoardColumnKinds, rows: Iterable<BoardEnteredRow>, answered?: ReadonlyMap<string, readonly BoardAnswer[]>);
+    readonly answered: ReadonlyMap<string, readonly BoardAnswer[]>;
     readonly key: readonly string[];
     readonly kinds: BoardColumnKinds;
     readonly rows: readonly BoardEnteredRow[];
@@ -287,6 +326,7 @@ export function boardOfChart(chartSpec: string, tables: (handle: string) => Data
 
 // @public
 export interface BoardOptions {
+    readonly ai?: BoardAi | undefined;
     readonly board: BoardReading;
     readonly chrome?: BoardChrome | undefined;
     readonly data: Readonly<Record<string, Snapshot>>;
@@ -304,11 +344,12 @@ export interface BoardOptions {
 // @public
 export class BoardOutput {
     // @internal
-    constructor(name: string, input: string, takenFrom: Snapshot, condition: LinkCondition, kinds: readonly SnapshotKind[], entered?: readonly string[]);
+    constructor(name: string, input: string, takenFrom: Snapshot, condition: LinkCondition, kinds: readonly SnapshotKind[], entered?: readonly string[], fromAi?: readonly (readonly string[])[]);
     readonly condition: LinkCondition;
     readonly entered: readonly string[];
     // @internal
     get enteredKinds(): readonly SnapshotKind[];
+    readonly fromAi: readonly (readonly string[])[];
     readonly input: string;
     readonly name: string;
     readonly sourceVersion: bigint;
@@ -453,6 +494,12 @@ export function boardView(board: BoardReading, id: string): BoardView | undefine
 export class BoundBoard {
     // @internal
     constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, read: Map<string, Snapshot>, computed: Map<string, ComputedSnapshot>, sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[]);
+    answer(name: string, column: string, answers: readonly {
+        readonly row: number;
+        readonly value: BoardValue;
+    }[]): string | undefined;
+    answered(name: string, row: number, column: string): BoardValue | undefined;
+    answeredCount(name: string, column: string): number;
     // @internal
     askChart(id: string): Promise<void>;
     // @internal
@@ -470,8 +517,10 @@ export class BoundBoard {
     readonly dropped: readonly string[];
     enter(name: string, entries: readonly BoardEntry[]): string | undefined;
     enteredRows(name: string): readonly number[];
+    filledRows(name: string): readonly number[];
     gridCondition(link: BoardLink, selection: SelectedRows): LinkCondition | undefined;
     isEntered(name: string, row: number, column: string): boolean;
+    isFromAi(name: string, row: number, column: string): boolean;
     narrow(link: BoardLink, condition: LinkCondition | undefined): void;
     // @internal
     readBy(name: string): Snapshot | undefined;
@@ -486,6 +535,7 @@ export class BoundBoard {
     subscribe(listener: () => void): () => void;
     // @internal
     tellFailed(): void;
+    unanswered(name: string, column: string): readonly number[];
     view(id: string): BoundView;
     readonly views: readonly BoundView[];
 }
@@ -565,6 +615,7 @@ export class BoundGridView {
         readonly source: BoardSource;
         readonly alsoRead: readonly DataShapeColumn[];
     }, locale: string, path: string);
+    get asked(): readonly string[];
     // @internal
     begin(failed: () => void): void;
     get change(): BoardGridChange | undefined;
@@ -609,6 +660,7 @@ export class BoundGridView {
     readonly view: BoardGridView;
     get viewState(): GridViewState;
     withheld: string | undefined;
+    writtenOver(bound: BoundBoard, row: ShapedRow, column: string): string | undefined;
 }
 
 // @public

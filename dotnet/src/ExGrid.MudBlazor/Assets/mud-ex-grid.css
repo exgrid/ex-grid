@@ -76,6 +76,7 @@
     /* Cell State (ADR-0006): the palette's own error and info. */
     --ex-state-error-color: var(--mud-palette-error);
     --ex-state-modified-mark: var(--mud-palette-info);
+    --ex-state-generated-mark: var(--mud-palette-tertiary);
     --ex-state-stale-color: var(--mud-palette-text-secondary);
     --ex-state-missing-background: var(--mud-palette-background-gray);
     /* A Header Group's toggle (ADR-0400 section 7): Material's ChevronRight while the group is collapsed and its
@@ -176,6 +177,17 @@
     border-color: var(--mud-palette-lines-inputs);
 }
 :where(.mud-ex-grid .ex-action:hover) { background-image: linear-gradient(var(--mud-palette-action-default-hover), var(--mud-palette-action-default-hover)); }
+/* A Board's own buttons under a view, which hand rows on or have an AI fill a column in (ADR-0340, ADR-0893): MudBlazor's reset
+   takes a native button's border and ground away, and left words nobody would take for a button. */
+.mud-ex-grid :where(.ex-board-confirm, .ex-board-ask) {
+    padding: 3px 9px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+}
+.mud-ex-grid :where(.ex-board-confirm, .ex-board-ask):hover { background-image: linear-gradient(var(--mud-palette-action-default-hover), var(--mud-palette-action-default-hover)); }
+.mud-ex-grid :where(.ex-board-confirm, .ex-board-ask):focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
 .mud-ex-grid .mud-ex-grid-toolbar {
     padding-left: 8px;
     padding-right: 8px;

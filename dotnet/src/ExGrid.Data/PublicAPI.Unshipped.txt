@@ -29,8 +29,10 @@ ExGrid.Data.DataShapeColumn.Computed.init -> void
 ExGrid.Data.DataShapeColumn.Entered.get -> ExGrid.Data.EnteredColumn?
 ExGrid.Data.DataShapeColumn.Entered.init -> void
 ExGrid.Data.EnteredColumn
+ExGrid.Data.EnteredColumn.Ask.get -> string?
 ExGrid.Data.EnteredColumn.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>?
-ExGrid.Data.EnteredColumn.EnteredColumn(string! name, ExGrid.Data.SnapshotKind kind, System.Collections.Generic.IEnumerable<string!>? choices = null, string? startsAs = null) -> void
+ExGrid.Data.EnteredColumn.EnteredColumn(string! name, ExGrid.Data.SnapshotKind kind, System.Collections.Generic.IEnumerable<string!>? choices = null, string? startsAs = null, string? ask = null, System.Collections.Generic.IEnumerable<string!>? reads = null) -> void
 ExGrid.Data.EnteredColumn.Kind.get -> ExGrid.Data.SnapshotKind
 ExGrid.Data.EnteredColumn.Name.get -> string!
+ExGrid.Data.EnteredColumn.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExGrid.Data.EnteredColumn.StartsAs.get -> string?

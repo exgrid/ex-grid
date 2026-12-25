@@ -488,6 +488,7 @@
     pointer-events: auto;
 }
 .ex-hidden-mark-modified { background: var(--ex-state-modified-mark, rgba(106, 68, 166, 0.9)); }
+.ex-hidden-mark-generated { background: var(--ex-state-generated-mark, rgba(0, 121, 140, 0.95)); }
 .ex-hidden-mark-error { background: var(--ex-state-error-color, #b3261e); }
 .ex-hidden-mark-stale { background: var(--ex-state-stale-color, #8a6d1f); }
 /* A missing cell's token is a faint tint, which on a 6px corner of the header cannot be seen: the
@@ -653,6 +654,20 @@
     height: 6px;
     background: var(--ex-state-modified-mark, rgba(106, 68, 166, 0.9));
     clip-path: polygon(0 0, 100% 0, 100% 100%);
+    pointer-events: none;
+}
+/* A value an AI wrote (ADR-0893): a four-pointed star where the Modified mark stands, so that the two
+   are told apart by their shape and not by their colour alone. */
+:where(.ex-cell.ex-state-generated) { position: relative; }
+.ex-cell.ex-state-generated::after {
+    content: "";
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    width: 9px;
+    height: 9px;
+    background: var(--ex-state-generated-mark, rgba(0, 121, 140, 0.95));
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
     pointer-events: none;
 }
 /* The Change Highlight (ADR-0068): the Consumer said the cell's shown value changed less than
@@ -1908,6 +1923,7 @@
     /* An error's message is told from a description as its cell is from its neighbours. */
     .ex-message.ex-message-error { color: LinkText; outline-color: LinkText; }
     .ex-cell.ex-state-modified { outline: 1px solid Highlight; outline-offset: -2px; }
+    .ex-cell.ex-state-generated::after { forced-color-adjust: none; background: CanvasText; }
     /* A Header Group's toggle and its Hidden Mark keep their pictures (ADR-0400 section 7): the
        toggle's icon in ButtonText and the mark's shape in Highlight, so neither disappears. */
     .ex-header-group-toggle::before, .ex-row-toggle::before { forced-color-adjust: none; background-color: ButtonText; }

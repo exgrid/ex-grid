@@ -76,6 +76,7 @@ const sentences: Readonly<Record<CellState, string | undefined>> = Object.freeze
     missing: 'No close of business figure was received.',
     error: 'The close of business figure failed its check.',
     modified: 'Overridden by the desk.',
+    generated: 'Answered by an AI.',
 });
 const messageOf = (row: DemoPosition, column: GridColumn<DemoPosition>): string | undefined => sentences[stateOf(row, column)];
 

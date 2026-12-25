@@ -31,8 +31,13 @@ public sealed class BoardOutput
     private readonly Snapshot? _takenFrom;
     private readonly SnapshotKind[] _kinds;
 
-    internal BoardOutput(string name, string input, Snapshot takenFrom, LinkCondition condition, SnapshotKind[] kinds, IReadOnlyList<string>? entered = null)
-        : this(name, input, takenFrom, takenFrom.Version, condition, kinds) => Entered = entered ?? [];
+    internal BoardOutput(string name, string input, Snapshot takenFrom, LinkCondition condition, SnapshotKind[] kinds, IReadOnlyList<string>? entered = null,
+        IReadOnlyList<IReadOnlyList<string>>? fromAi = null)
+        : this(name, input, takenFrom, takenFrom.Version, condition, kinds)
+    {
+        Entered = entered ?? [];
+        FromAi = fromAi ?? [];
+    }
 
     private BoardOutput(string name, string input, Snapshot? takenFrom, long sourceVersion, LinkCondition condition, SnapshotKind[] kinds)
     {
@@ -69,7 +74,9 @@ public sealed class BoardOutput
             ? new DataShapeColumn(column, held.Kind)
             : throw new InvalidOperationException($"Internal: output '{name}' hands on column '{column}', which the Snapshot it was taken from does not have.")).ToArray();
         var condition = ConditionOf(input, columns, root.GetProperty("values"), $"output '{name}'");
-        return new BoardOutput(name, input, takenFrom, condition, [.. columns.Select(column => column.Kind)], entered);
+        IReadOnlyList<IReadOnlyList<string>> fromAi = root.TryGetProperty("fromAi", out var written)
+            ? [.. written.EnumerateArray().Select(row => (IReadOnlyList<string>)[.. row.EnumerateArray().Select(Text)])] : [];
+        return new BoardOutput(name, input, takenFrom, condition, [.. columns.Select(column => column.Kind)], entered, fromAi);
     }
 
     /// <summary>
@@ -147,6 +154,10 @@ public sealed class BoardOutput
     /// of the rows selected.</summary>
     public IReadOnlyList<string> Entered { get; } = [];
 
+    /// <summary>For each of the condition's tuples, those of its columns whose value an AI wrote and no person has written over
+    /// (ADR-0893); empty where the input has no AI Column.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> FromAi { get; } = [];
+
     /// <summary>
     /// The rows of <paramref name="data"/> the condition lets through, in its order, as a Snapshot of
     /// their own; for an output of what the user filled in, the rows its keys name, with the columns filled in after them
@@ -205,7 +216,8 @@ public sealed class BoardOutput
     /// <c>yyyy-MM-dd</c> or, with a time of day, <c>yyyy-MM-ddTHH:mm:ss</c> and its fraction of a second
     /// to the tick (as a Board Input reads one), a boolean as one, a Blank as null,
     /// and a double that is no number (NaN, an infinity) as text, which JSON's numbers cannot hold. An output of what the user
-    /// filled in names those of <c>on</c> that are in <c>"entered"</c>, after it.
+    /// filled in names those of <c>on</c> that are in <c>"entered"</c>, after it, and with an AI Column those of each of
+    /// <c>values</c> an AI wrote in <c>"fromAi"</c>, last (ADR-0893).
     /// </summary>
     public string ToJson()
     {
@@ -236,6 +248,18 @@ public sealed class BoardOutput
                 json.WriteEndArray();
             }
             json.WriteEndArray();
+            if (FromAi.Count > 0)
+            {
+                json.WriteStartArray("fromAi");
+                foreach (var columns in FromAi)
+                {
+                    json.WriteStartArray();
+                    foreach (var column in columns)
+                        json.WriteStringValue(column);
+                    json.WriteEndArray();
+                }
+                json.WriteEndArray();
+            }
             json.WriteEndObject();
         }
         return System.Text.Encoding.UTF8.GetString(stream.ToArray());

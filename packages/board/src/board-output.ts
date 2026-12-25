@@ -26,13 +26,18 @@ export class BoardOutput {
      * selected. */
     readonly entered: readonly string[];
 
+    /** For each of the condition's tuples, those of its columns whose value an AI wrote and no person has written over (ADR-0893);
+     * empty where the input has no AI Column. */
+    readonly fromAi: readonly (readonly string[])[];
+
     /** @internal The kinds of `entered`, in its order, which the data of the input does not say. */
     get enteredKinds(): readonly SnapshotKind[] {
         return this.#kinds.slice(this.#kinds.length - this.entered.length);
     }
 
     /** @internal Made by a bound Board when the user confirms. */
-    constructor(name: string, input: string, takenFrom: Snapshot, condition: LinkCondition, kinds: readonly SnapshotKind[], entered: readonly string[] = []) {
+    constructor(name: string, input: string, takenFrom: Snapshot, condition: LinkCondition, kinds: readonly SnapshotKind[], entered: readonly string[] = [],
+        fromAi: readonly (readonly string[])[] = []) {
         this.name = name;
         this.input = input;
         this.#takenFrom = takenFrom;
@@ -40,6 +45,7 @@ export class BoardOutput {
         this.sourceVersion = takenFrom.version;
         this.condition = condition;
         this.entered = Object.freeze([...entered]);
+        this.fromAi = Object.freeze(fromAi.map(columns => Object.freeze([...columns])));
         Object.freeze(this);
     }
 
@@ -89,12 +95,12 @@ export class BoardOutput {
      * The output as JSON: `{"output": "chosen", "input": "trades", "version": 3, "on": ["desk"], "values": [["Rates"]]}`.
      * A Decimal is written as its number, a double that is no number as .NET writes it (`"NaN"`, `"Infinity"`), and
      * a Date as `yyyy-MM-dd`, or with its time where it has one. An output of what the user filled in names those of `on` that are
-     * in `"entered"`, after it.
+     * in `"entered"`, after it, and with an AI Column those of each of `values` an AI wrote in `"fromAi"`, last (ADR-0893).
      */
     toJson(): string {
         const values = this.condition.values.map(tuple => `[${tuple.map((value, i) => valueJson(value, this.#kinds[i], JSON.stringify, JSON.stringify)).join(',')}]`);
         return `{"output":${JSON.stringify(this.name)},"input":${JSON.stringify(this.input)},"version":${this.sourceVersion},`
-            + `"on":${names(this.condition.on)},${this.entered.length === 0 ? '' : `"entered":${names(this.entered)},`}"values":[${values.join(',')}]}`;
+            + `"on":${names(this.condition.on)},${this.entered.length === 0 ? '' : `"entered":${names(this.entered)},`}"values":[${values.join(',')}]${this.fromAi.length === 0 ? '' : `,"fromAi":[${this.fromAi.map(names).join(',')}]`}}`;
     }
 }
 

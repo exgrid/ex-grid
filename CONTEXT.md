@@ -231,6 +231,12 @@ take only the choices its declaration lists
 ([ADR-0806](./docs/adr/0806-a-board-input-has-columns-the-user-fills-in-kept-beside-the-data.md)).
 _Avoid_: input column (a Board Input is another thing), editable column (a grid's own), annotation
 
+**AI Column**:
+An Entered Column whose cells an AI answers, row by row, from the columns it is shown, to one question the declaration asks. An answer
+is kept with what the user filled in until the question or the row's values move, wears a mark, and gives way to what the user writes
+([ADR-0893](./docs/adr/0893-a-column-an-ai-answers-row-by-row-is-asked-once-and-kept.md)).
+_Avoid_: AI function (no Formula asks a model), generated column (a database's computed one), prompt column
+
 **Link**:
 A Board's statement that a selection in one view narrows others to the rows whose values in named
 columns are the selected rows' own, compared as tuples, never as a list per column
@@ -753,7 +759,7 @@ _Avoid_: focus mode, edit mode (confusable with Caret)
 
 **Cell State**:
 The generic vocabulary the grid understands for "this cell is in an unusual state" — normal /
-stale / missing / error / modified. The appearance belongs to the theme; any accompanying data
+stale / missing / error / modified / generated. The appearance belongs to the theme; any accompanying data
 (tooltip text, for instance) stays opaque and is rendered by the Consumer. **The Consumer's own
 vocabulary does not enter the grid**
 ([ADR-0006](./docs/adr/0006-grid-owns-a-generic-cell-state-vocabulary.md)).

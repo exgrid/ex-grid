@@ -11,11 +11,11 @@ import {
     type GridSelection, type GridSource, type TemporalLike,
 } from '@ex-grid/core';
 import {
-    BoardRefusedError, type BoardInput, type ComputedSnapshot, type DataShape, type DataShapeColumn, type Snapshot, type SnapshotKind,
+    BoardRefusedError, type BoardInput, type ComputedSnapshot, type DataShape, type DataShapeColumn, type EnteredColumn, type Snapshot, type SnapshotKind,
 } from '@ex-grid/data';
 import { SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
 import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, kindsOf, placed, type BoardSheetChange } from './board-diff';
-import { BoardOutput } from './board-output';
+import { BoardOutput, valueJson } from './board-output';
 import { valuesUnder, type BoardSource, type PivotCellItems } from './board-source';
 import {
     declaredInput, type BoardChartView, type BoardFigureView, type BoardGridView, type BoardLink, type BoardOutputDeclaration, type BoardPivotView, type BoardReading,
@@ -27,7 +27,7 @@ import { divided, figureOver, figureShown, trendMeasured, trendOf, trendOver, ty
 import { askSource, measureServed, sameQuestion, trendServed, type AskServed, type ServedAnswer, type ServedQuestion } from './figure-served';
 import type { FigureMeasure, FigurePart, FigureTrend } from './figure-spec';
 import { checkUngathered } from './grid-view-spec';
-import { LinkCondition, narrowedPositions, narrowedSnapshot, valueAt } from './link-condition';
+import { LinkCondition, narrowedPositions, narrowedSnapshot, valueAt, type BoardValue } from './link-condition';
 import {
     checkedColumns, checkShapedPage, checkShownDigits, checkSortsShown, engineFilterAt, fetchedColumns, gatheringOf, resized, rowsOptions, shapedRows, totalled,
     type ShapedDetailRow, type ShapedGathering, type ShapedRow,
@@ -447,7 +447,53 @@ export class BoundBoard {
             const choices = input.column(column)?.entered?.choices;
             if (choices !== undefined && typeof value === 'string' && !choices.includes(value)) return notAChoice(column, value, choices);
         }
-        const now = was.with(entries);
+        return this.#take(input, was.with(entries), entries.map(entry => entry.column));
+    }
+
+    /** The rows of input `name` its AI Column `column` has no answer for yet (ADR-0893), by their positions, in the data's order: not one the
+     * user has filled in, nor one whose columns to read are all Blank. A column no AI answers is refused with a `RangeError`. */
+    unanswered(name: string, column: string): readonly number[] {
+        const { entered, declared } = this.#aiColumn(name, column);
+        return entered.unanswered(declared);
+    }
+
+    /**
+     * Writes what an AI answered of input `name`'s AI Column `column` (ADR-0893): each a value of its kind for a row, or `null` where the
+     * row does not tell, all of them or none. What the user wrote in a row stands over it. The views follow, and the refusals are, as
+     * {@link BoundBoard.enter}'s.
+     */
+    answer(name: string, column: string, answers: readonly { readonly row: number; readonly value: BoardValue }[]): string | undefined {
+        const { input, entered, declared } = this.#aiColumn(name, column);
+        if (answers.length === 0) return undefined;
+        for (const { row, value } of answers) {
+            if (!Number.isInteger(row) || row < 0 || row >= heldData(this.data, name).rowCount) throw new RangeError(`Input '${name}' has no row ${String(row)}.`);
+            if (declared.choices !== undefined && typeof value === 'string' && !declared.choices.includes(value)) return notAChoice(column, value, declared.choices);
+        }
+        return this.#take(input, entered.withAnswers(column, answers.map(({ row, value }) => [row, value])), [column]);
+    }
+
+    /** What an AI answered of `column` in the row at `row` of input `name`, whether the user has written over it or not (ADR-0893): `null`
+     * where it said that the row does not tell, and undefined where it has not answered. */
+    answered(name: string, row: number, column: string): BoardValue | undefined {
+        return this.#entered.get(name)?.answer(row, column);
+    }
+
+    /** How many rows of input `name` an AI has answered in its AI Column `column` (ADR-0893). */
+    answeredCount(name: string, column: string): number {
+        return this.#aiColumn(name, column).entered.answeredCount(column);
+    }
+
+    #aiColumn(name: string, column: string): { readonly input: BoardInput; readonly entered: EnteredInput; readonly declared: EnteredColumn } {
+        const input = this.#inputs.get(name);
+        const entered = this.#entered.get(name);
+        const declared = input?.column(column)?.entered;
+        if (input === undefined || entered === undefined || declared?.ask === undefined) throw new RangeError(`Column '${column}' of input '${name}' is not one an AI answers.`);
+        return { input, entered, declared };
+    }
+
+    // Shows `now` in place of what was filled in of `input`, or answers why it cannot be: every view that reads one of `columns` follows.
+    #take(input: BoardInput, now: EnteredInput, columns: readonly string[]): string | undefined {
+        const { name } = input;
         const grids = this.views.filter(view => view.kind === 'grid').filter(view => view.view.grid.data === name);
         let computed: ComputedSnapshot | undefined;
         const { snapshot } = now;
@@ -462,7 +508,7 @@ export class BoundBoard {
         this.#entered.set(name, now);
         this.#read.set(name, read);
         if (computed !== undefined) this.#computed.set(name, computed);
-        const changed = new Set([...entries.map(entry => entry.column), ...input.computed.map(column => column.name)]);
+        const changed = new Set([...columns, ...input.computed.map(column => column.name)]);
         for (const grid of grids) {
             grid.refresh(read, this.#narrowingOf(grid.view.id));
             const id = grid.view.id;
@@ -497,6 +543,18 @@ export class BoundBoard {
     /** Whether the user wrote `column` in the row at `row` of input `name`. */
     isEntered(name: string, row: number, column: string): boolean {
         return this.#entered.get(name)?.has(row, column) === true;
+    }
+
+    /** Whether what stands in `column` of the row at `row` of input `name` is an AI's, and no person has written over it (ADR-0893). */
+    isFromAi(name: string, row: number, column: string): boolean {
+        const answer = this.answered(name, row, column);
+        return answer !== undefined && answer !== null && !this.isEntered(name, row, column);
+    }
+
+    /** The positions of the rows of input `name` that the user or an AI has filled in: those an output of what is filled in hands on. */
+    filledRows(name: string): readonly number[] {
+        const entered = this.#entered.get(name);
+        return entered === undefined ? [] : entered.filled;
     }
 
     /** The view whose id is `id`; an id the Board does not have is refused with a `RangeError`. */
@@ -679,7 +737,7 @@ export class BoundBoard {
      * the user filled in, whether anything is. */
     canConfirm(name: string): boolean {
         const declared = this.board.outputs.find(output => output.name === name);
-        if (declared?.entered === true) return this.enteredRows(this.#gridOf(declared).view.grid.data).length > 0;
+        if (declared?.entered === true) return this.filledRows(this.#gridOf(declared).view.grid.data).length > 0;
         return this.#taken.has(name);
     }
 
@@ -702,11 +760,12 @@ export class BoundBoard {
             return kind;
         });
         if (declared.entered) {
-            const rows = this.enteredRows(input.name);
+            const rows = this.filledRows(input.name);
             if (rows.length === 0) return undefined;
             const columns = declared.on.map(column => heldData(this.#read, input.name).column(column));
             const filled = new LinkCondition(declared.on, rows.map(row => columns.map(column => valueAt(column, row))));
-            return new BoardOutput(name, input.name, heldData(this.data, input.name), filled, kinds, input.entered.map(column => column.name));
+            return new BoardOutput(name, input.name, heldData(this.data, input.name), filled, kinds, input.entered.map(column => column.name),
+                input.entered.some(({ ask }) => ask !== undefined) ? rows.map(row => input.entered.filter(({ name: column }) => this.isFromAi(input.name, row, column)).map(column => column.name)) : []);
         }
         const taken = this.#taken.get(name);
         if (taken === undefined) return undefined;
@@ -1308,6 +1367,19 @@ export class BoundGridView {
     /** Whether the user fills in columns of this grid (ADR-0806). */
     get isEntered(): boolean {
         return this.#typed.size > 0;
+    }
+
+    /** The AI Columns this grid shows, in its columns' order as declared (ADR-0893). */
+    get asked(): readonly string[] {
+        return [...this.#typed.values()].filter(cell => cell.asked).map(cell => cell.column);
+    }
+
+    /** What an AI had answered where the user has written over it (ADR-0893); undefined for any other cell. */
+    writtenOver(bound: BoundBoard, row: ShapedRow, column: string): string | undefined {
+        const { data } = this.view.grid;
+        if (row.kind !== 'detail' || !bound.isEntered(data, row.at, column)) return undefined;
+        const answer = bound.answered(data, row.at, column);
+        return answer === undefined ? undefined : answer === null ? 'The AI found no answer in this row.' : `The AI had written ${typeof answer === 'string' ? answer : valueJson(answer, this.#typed.get(column)?.kind, text => text, String)}.`;
     }
 
     /** What `text`, typed or pasted into an Entered Column, says: the value to write, `undefined` for an empty one, which takes away

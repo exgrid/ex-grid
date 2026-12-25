@@ -16,7 +16,7 @@ public sealed class BoardInput
     private static readonly string[] DeclarationKeys = ["columns", "key", "entered", "computed"];
     private static readonly string[] ColumnKeys = ["name", "type"];
     private static readonly string[] ComputedKeys = ["name", "formula"];
-    private static readonly string[] EnteredKeys = ["name", "type", "choices", "startsAs"];
+    private static readonly string[] EnteredKeys = ["name", "type", "choices", "startsAs", "ask", "reads"];
 
     private static readonly Dictionary<string, SnapshotKind> Kinds = new(StringComparer.Ordinal)
     {
@@ -222,7 +222,22 @@ public sealed class BoardInput
                 startsAs = startsValue.ValueKind == JsonValueKind.String ? startsValue.GetString()
                     : throw new BoardRefusedException($"{at}.startsAs", $"Column '{name}' starts as a column of the input, named by a string.");
             }
-            entered.Add(new EnteredColumn(name, kind, choices, startsAs));
+            string? ask = null;
+            if (column.TryGetProperty("ask", out var askValue))
+            {
+                ask = askValue.ValueKind == JsonValueKind.String ? askValue.GetString()
+                    : throw new BoardRefusedException($"{at}.ask", $"The question of column '{name}' is a text.");
+            }
+            List<string>? reads = null;
+            if (column.TryGetProperty("reads", out var readsValue))
+            {
+                var said = $"Column '{name}' lists the columns it reads, in 'reads'.";
+                if (readsValue.ValueKind != JsonValueKind.Array)
+                    throw new BoardRefusedException($"{at}.reads", said);
+                reads = [.. readsValue.EnumerateArray().Select(read => read.ValueKind == JsonValueKind.String ? read.GetString()!
+                    : throw new BoardRefusedException($"{at}.reads", said))];
+            }
+            entered.Add(new EnteredColumn(name, kind, choices, startsAs, ask, reads));
         }
         return entered;
     }
@@ -294,6 +309,14 @@ public sealed class BoardInput
                     }
                     if (column.StartsAs is { } startsAs)
                         json.WriteString("startsAs", startsAs);
+                    if (column.Ask is { } ask)
+                    {
+                        json.WriteString("ask", ask);
+                        json.WriteStartArray("reads");
+                        foreach (var read in column.Reads)
+                            json.WriteStringValue(read);
+                        json.WriteEndArray();
+                    }
                     json.WriteEndObject();
                 }
                 json.WriteEndArray();

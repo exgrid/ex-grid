@@ -32,6 +32,8 @@ export { BoundBoard, BoundChartView, BoundFigureView, BoundGridView, BoundPivotV
 export { BoundSheetView } from './bound-sheet';
 export type { BoardEntry } from './entered-input';
 export type { TypedReading } from './entered-text';
+export type { AskedColumn, BoardAi, BoardAsk } from './board-ask';
+export { askColumn } from './board-ask';
 export type { SheetTableRows } from './sheet-workbook';
 export type { BoardCellsQuery, BoardChartQuery, BoardQuery, BoardSource, PivotCellItems, ShapedPage } from './board-source';
 export { valuesUnder } from './board-source';
@@ -43,7 +45,7 @@ export { answerDescribeData, describeDataTool, describeSnapshot } from './descri
 export type { BoardCellRevision } from './sheet-revision';
 export type { SheetReadingAnswer } from './sheet-reading';
 export { answerReadSheet, readSheetTool } from './sheet-reading';
-export type { BoardColumnKinds, BoardDiffParts, BoardDiffReading, BoardEnteredRow } from './board-diff';
+export type { BoardColumnKinds, BoardDiffParts, BoardDiffReading, BoardAnswer, BoardEnteredRow } from './board-diff';
 export { BoardChartChange, BoardDiff, BoardEnteredChange, BoardGridChange, BoardGridGroups, BoardPivotChange, BoardSheetChange } from './board-diff';
 export type { BoardChrome, BoardHandle, BoardMounts, BoardOptions } from './create-board';
 export { boardGap } from './board-sight';

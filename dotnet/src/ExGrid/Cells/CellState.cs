@@ -3,7 +3,7 @@ namespace ExGrid.Cells;
 /// <summary>
 /// The generic vocabulary the grid understands for "this cell is in an unusual state"
 /// (ADR-0006). The Consumer's own vocabulary — as-of stamps, scenario Overrides,
-/// staleness policies — stays outside: it is mapped onto these five on the way in, and
+/// staleness policies — stays outside: it is mapped onto these on the way in, and
 /// whatever data accompanies it stays opaque and is rendered by the Consumer.
 ///
 /// <para>Distinct from the two value-derived reasons a cell can look different. Format
@@ -16,8 +16,8 @@ namespace ExGrid.Cells;
 /// same thing and neither needs a branch on the render path.</para>
 ///
 /// <para>Adding a value later is easy; changing what one means is a breaking change.
-/// These five are induced from two Consumers that arrived at the same shape
-/// independently, and should be revisited when a third appears.</para>
+/// The first five are induced from two Consumers that arrived at the same shape
+/// independently; <see cref="Generated"/> joined them with ExBoard's AI Columns (ADR-0893).</para>
 /// </summary>
 public enum CellState
 {
@@ -39,4 +39,7 @@ public enum CellState
     /// <summary>The value was overridden — by a user's edit through the Overlay
     /// (ADR-0007), or by a what-if scenario the Consumer holds.</summary>
     Modified,
+
+    /// <summary>The value was written by an AI, and no person has written over it (ADR-0893).</summary>
+    Generated,
 }

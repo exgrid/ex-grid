@@ -85,6 +85,13 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public bool ReviewChanges { get; set; }
 
+    /// <summary>
+    /// The application's own AI, which answers the Board's AI Columns row by row (ADR-0893). Under a grid that shows one stands how
+    /// many rows have no answer, and a button that has them answered; nothing is asked before it is pressed, unless
+    /// <see cref="BoardAi.UpTo"/> says so. Without it the grid says that nobody answers the column.
+    /// </summary>
+    [Parameter] public BoardAi? Ai { get; set; }
+
     /// <summary>Raised when the user confirms an output the Board declares (ADR-0340, Q6), and only then: a selection on
     /// the way raises nothing.</summary>
     [Parameter] public EventCallback<BoardOutput> OnOutput { get; set; }
@@ -584,6 +591,18 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         json.WriteString("locale", culture.Length == 0 ? "invariant" : culture);
         json.WriteBoolean("sanitizeFormulas", SanitizeFormulas);
         json.WriteBoolean("reviewChanges", ReviewChanges);
+        if (Ai is { } ai)
+        {
+            json.WriteStartObject("ai");
+            json.WriteNumber("batch", ai.Batch);
+            json.WriteNumber("parallel", ai.Parallel);
+            json.WriteNumber("upTo", ai.UpTo);
+            json.WriteEndObject();
+        }
+        else
+        {
+            json.WriteNull("ai");
+        }
         json.WriteStartArray("hears");
         if (OnOutput.HasDelegate)
             json.WriteStringValue("output");
@@ -710,12 +729,30 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         if (_disposed)
             await RefusedAsDisposedAsync("The Board was disposed, and asks its sources nothing more.");
         var held = _sourceCrossing[number];
+        return await AnsweredAsync(call, token => ask(held, token));
+    }
+
+    // A batch of an AI Column's rows (ADR-0893), which the application's AI answers with the text its model wrote.
+    internal async Task<string> AskAiAsync(long call, string question)
+    {
+        if (_disposed)
+            await RefusedAsDisposedAsync("The Board was disposed, and asks its AI nothing more.");
+        var ai = Ai ?? throw new InvalidOperationException("The Board's Ai was taken away while it was asked.");
+        using var document = JsonDocument.Parse(question);
+        var root = document.RootElement;
+        var ask = new BoardAsk(Text(root.GetProperty("input")), Text(root.GetProperty("column")), root.GetProperty("rowCount").GetInt32(), Text(root.GetProperty("prompt")),
+            Text(root.GetProperty("schema")));
+        return await AnsweredAsync(call, async token => await ai.Ask(ask, token) ?? throw new InvalidOperationException($"The Board's Ai answered nothing for column '{ask.Column}'."));
+    }
+
+    private async Task<T> AnsweredAsync<T>(long call, Func<CancellationToken, Task<T>> ask)
+    {
         using var cancellation = new CancellationTokenSource();
         if (!_asked.TryAdd(call, cancellation))
             throw new InvalidOperationException($"Internal: the browser asked question {call} twice.");
         try
         {
-            return await ask(held, cancellation.Token);
+            return await ask(cancellation.Token);
         }
         finally
         {

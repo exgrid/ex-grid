@@ -56,6 +56,7 @@
     /* Cell State (ADR-0006): the theme's error, and the primary for a Modified mark. */
     --ex-state-error-color: var(--mantine-color-error);
     --ex-state-modified-mark: var(--mantine-primary-color-filled);
+    --ex-state-generated-mark: var(--mantine-color-teal-filled);
     --ex-state-stale-color: var(--mantine-color-dimmed);
     --ex-state-missing-background: var(--mantine-color-default-hover);
     /* A Header Group's toggle (ADR-0400 section 7): the chevron Mantine's own Accordion draws, pointing right while

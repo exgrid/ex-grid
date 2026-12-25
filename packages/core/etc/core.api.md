@@ -173,7 +173,7 @@ export interface CellPosition {
 }
 
 // @public
-export type CellState = 'normal' | 'stale' | 'missing' | 'error' | 'modified';
+export type CellState = 'normal' | 'stale' | 'missing' | 'error' | 'modified' | 'generated';
 
 // @public
 export interface CellTextMeasure {

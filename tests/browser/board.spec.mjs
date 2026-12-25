@@ -319,3 +319,79 @@ test('ADR-0806: a block copied from a spreadsheet spills over the columns to fil
     await expect(entry(page, 'B-3', 4)).toHaveText('');
     await expect(entry(page, 'B-3', 5)).toHaveText('3,837.50');
 });
+
+// The Board on /board-asked (ADR-0893): nine complaints whose team an AI fills in, four rows a batch. The page's stand-in for the
+// model answers a batch when the page's own button is pressed, so no reading here depends on a clock.
+
+/** How many cells of the blotter are painted as an AI's. */
+const starred = (page) => grid(page, 'list').locator('.ex-viewport .ex-cell.ex-state-generated');
+
+test('ADR-0893: the rows are asked for once the user says so, a batch at a time, and what the user types stands over the AI\'s @behaviour', async ({ page }) => {
+    await page.goto('/board-asked');
+    const list = view(page, 'list');
+    const said = list.locator('.ex-board-ask-status');
+    const team = (id) => grid(page, 'list').locator('.ex-viewport [role=row]').filter({ has: page.getByText(id, { exact: true }) }).locator('[aria-colindex="3"]');
+    await expect(said).toHaveText('9 of 9 rows have no Team yet.');
+    await expect(page.locator('#out')).toHaveText('0');
+
+    await list.getByRole('button', { name: 'Have the AI fill in Team' }).click();
+    await page.locator('#answer').click();
+
+    await expect(said).toHaveText('The AI is filling in Team: 5 rows left.');
+    await expect(team('C-1')).toHaveText('Billing');
+    await expect(team('C-4')).toHaveText('');
+    await expect(starred(page)).toHaveCount(3);
+
+    await team('C-1').click({ force: true });
+    await page.keyboard.type('pr');
+    await page.keyboard.press('Enter');
+    await expect(team('C-1')).toHaveText('Product');
+    await expect(team('C-1')).toHaveClass(/ex-state-modified/);
+    await expect(starred(page)).toHaveCount(2);
+    await team('C-1').click({ force: true });
+    await expect(list.getByRole('tooltip')).toHaveText('The AI had written Billing.');
+
+    // The batch still out fails: what was answered stays, and the rest can be asked for again.
+    await page.locator('#fail').click();
+    await expect(said).toHaveText('5 of 9 rows have no Team yet. The AI did not answer: Too many requests.');
+    await list.getByRole('button', { name: 'Have the AI fill in Team' }).click();
+    await page.locator('#answer').click();
+    await expect(said).toHaveText('The AI is filling in Team: 1 row left.');
+    await page.locator('#answer').click();
+    await expect(said).toHaveText('Every row has its Team, the AI\'s marked \u2726, but for 1 row that does not tell.');
+    await expect(list.getByRole('button', { name: 'Have the AI fill in Team' })).toBeHidden();
+
+    await expect(list.locator('.ex-board-entered-count')).toHaveText('8 rows filled in, 7 with a value from the AI');
+
+    await team('C-1').click({ force: true });
+    await page.keyboard.press('Delete');
+    await expect(team('C-1')).toHaveText('Billing');
+    await expect(starred(page)).toHaveCount(8);
+    await settled(grid(page, 'teams'));
+    expect(await grid(page, 'teams').locator('[role=row]').evaluateAll(rows => rows
+        .map(row => [...row.querySelectorAll('[role=gridcell], [role=rowheader]')].map(cell => cell.textContent.trim()).join(' ')).filter(row => row !== '')))
+        .toEqual(['Billing 3', 'Delivery 3', 'Product 2', '(blank) 1', 'Grand Total 9']);
+});
+
+test('ADR-0893: a Board drawn again over its Diff shows the same answers and asks nothing, and hands on which are the AI\'s @behaviour', async ({ page }) => {
+    await page.goto('/board-asked');
+    const list = view(page, 'list');
+    const ask = list.getByRole('button', { name: 'Have the AI fill in Team' });
+    await ask.click();
+    await page.locator('#answer').click();
+    await expect(starred(page)).toHaveCount(3);
+
+    // Stopped with a batch out: what that batch answers is not taken.
+    await list.getByRole('button', { name: 'Stop' }).click();
+    await page.locator('#answer').click();
+    await expect(page.locator('#out')).toHaveText('0');
+    await expect(list.locator('.ex-board-ask-status')).toHaveText('5 of 9 rows have no Team yet.');
+    await page.locator('#again').click();
+
+    await expect(starred(page)).toHaveCount(3);
+    await expect(list.locator('.ex-board-ask-status')).toHaveText('5 of 9 rows have no Team yet.');
+    await expect(page.locator('#out')).toHaveText('0');
+    await list.getByRole('button', { name: 'Send to the teams' }).click();
+    await expect(page.locator('#raised')).toHaveText('{"output":"routed","input":"complaints","version":0,"on":["id","team"],"entered":["team"],'
+        + '"values":[["C-1","Billing"],["C-2","Delivery"],["C-3","Product"]],"fromAi":[["team"],["team"],["team"]]}');
+});
