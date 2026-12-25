@@ -266,6 +266,10 @@ from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minu
 - **What is asked of the built npm packages is a job of its own**, beside the Script Core's own checks: an application
   takes them, and the C# engines are asked the questions they are.
 - **The Server host is published without its compressed copies too** (section 4): writing them took 20 of its 26 seconds.
+- **What a change to a Wrapper asks for besides is cut as well** (WR-10; added after 0.7.0). Layer 3 at the MudBlazor floor
+  is two shards for each host, and the Wrappers' layer 2 at the versions of their range two halves. Each was one job of
+  seven to eight minutes, after the three that the floor's hosts take, so a run with a Wrapper in it took 13.6 minutes
+  (run 51751076558), and most stacks have one.
 - **A run that another replaces ends at once.** GitHub starts no run of a pull request while the one before it is ending,
   and that one's verdict waited for a runner to say that it had been called off. Of 103 runs in sixteen hours 34 were held
   back so, by 26 seconds in the middle and by seven minutes at most. The verdict of a run called off is now cancelled with
