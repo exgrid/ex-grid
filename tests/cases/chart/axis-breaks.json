@@ -1,0 +1,3310 @@
+{
+  "about": "The stretches a vertical axis leaves out (ADR-0945): where the chart puts one, what keeps it from hiding a value, what the Notes and the summary say, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0945: with no ends said, the widest stretch nothing stands in is left out, on round steps of what is left, and the Notes say it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 60,
+              "to": 8980
+            }
+          ]
+        },
+        {
+          "at": "panels.0.left.min",
+          "is": 0
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": 9000
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "20",
+            "40",
+            "60",
+            "8980",
+            "9000"
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The vertical axis leaves out 60 to 8980: heights across the break do not compare."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a step is as high above the break as below it, and the break takes the same height whatever it leaves out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.gap",
+          "is": 17.5
+        },
+        {
+          "at": "panels.0.plot.y",
+          "is": 26
+        },
+        {
+          "at": "panels.0.plot.height",
+          "is": 345
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            0
+          ],
+          "near": 1e-06,
+          "is": 371.0
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            20
+          ],
+          "near": 1e-06,
+          "is": 289.125
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            40
+          ],
+          "near": 1e-06,
+          "is": 207.25
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            60
+          ],
+          "near": 1e-06,
+          "is": 125.375
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            8980
+          ],
+          "near": 1e-06,
+          "is": 107.875
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            8990
+          ],
+          "near": 1e-06,
+          "is": 66.9375
+        },
+        {
+          "yOf": [
+            0,
+            "left",
+            9000
+          ],
+          "near": 1e-06,
+          "is": 26.0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: values much the same size leave nothing out, and nothing is said",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: nothing is left out where the rest would not stand twice as high",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                20
+              ],
+              [
+                2,
+                60
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: zero is on the chart where the axis reaches it, and is not left out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                8200
+              ],
+              [
+                1,
+                8600
+              ],
+              [
+                2,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 250,
+              "to": 8000
+            }
+          ]
+        },
+        {
+          "at": "panels.0.left.min",
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: an axis that need not reach zero has none to keep",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                -9000
+              ],
+              [
+                1,
+                50
+              ],
+              [
+                2,
+                60
+              ]
+            ],
+            "fromZero": false
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.0.zeroY",
+          "is": null
+        },
+        {
+          "at": "panels.0.left.broken",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: two stretches are left out where the second doubles the height again",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                40
+              ],
+              [
+                1,
+                60
+              ],
+              [
+                2,
+                20
+              ],
+              [
+                3,
+                900
+              ],
+              [
+                4,
+                5000
+              ],
+              [
+                5,
+                50
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 100,
+              "to": 850
+            },
+            {
+              "from": 950,
+              "to": 4950
+            }
+          ]
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "50",
+            "100",
+            "850",
+            "900",
+            "950",
+            "4950",
+            "5000"
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The vertical axis leaves out 100 to 850 and 950 to 4950: heights across the breaks do not compare."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: the chart leaves out two at the most by itself",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                1000
+              ],
+              [
+                4,
+                50000
+              ],
+              [
+                5,
+                2000000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "count": true,
+          "is": 2
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a plot too low to give a break its height leaves nothing out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 110
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a value half way up keeps neither stretch from being left out",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                30
+              ],
+              [
+                2,
+                4400
+              ],
+              [
+                3,
+                4600
+              ],
+              [
+                4,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "count": true,
+          "is": 2
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a break that is said ends where it is said, to the digit",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                24
+              ],
+              [
+                2,
+                512
+              ],
+              [
+                3,
+                28
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "axis": "left",
+            "from": 57.5,
+            "to": 481
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 57.5,
+              "to": 481
+            }
+          ]
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "20",
+            "40",
+            "57.5",
+            "481",
+            "500",
+            "520"
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The vertical axis leaves out 57.5 to 481: heights across the break do not compare."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: an end that stands on no step is written all the same, and a step nearer than half a step gives way to it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                24
+              ],
+              [
+                2,
+                512
+              ],
+              [
+                3,
+                28
+              ]
+            ],
+            "formatCode": "0.0"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 47.25,
+            "to": 481
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0.0",
+            "20.0",
+            "47.25",
+            "481.0",
+            "500.0",
+            "520.0"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: where the values lie, only the end the axis goes on from is written",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                24
+              ],
+              [
+                2,
+                512
+              ],
+              [
+                3,
+                28
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 57.5,
+            "to": 481
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "20",
+            "40",
+            "481",
+            "500",
+            "520"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: several breaks may be said on one axis, in any order",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                5
+              ],
+              [
+                1,
+                8
+              ],
+              [
+                2,
+                300
+              ],
+              [
+                3,
+                310
+              ],
+              [
+                4,
+                7000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 320,
+            "to": 6990
+          },
+          {
+            "from": 20,
+            "to": 290
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 20,
+              "to": 290
+            },
+            {
+              "from": 320,
+              "to": 6990
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a break a value stands inside is not drawn, and the Notes name the value",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 40,
+            "to": 8000
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The vertical axis is drawn whole from 40 to 8000: 42 stands there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a value at the very end of a break is beside it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                60
+              ],
+              [
+                2,
+                900
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 60,
+            "to": 900
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 60,
+              "to": 900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a break with nothing on one side of it leaves nothing out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                60
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 100,
+            "to": 900
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: the open of a candle that passes through a break is not hidden",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Price",
+            "kind": "priceRange",
+            "bars": [
+              [
+                {
+                  "date": "2026-01-05"
+                },
+                95,
+                110,
+                90,
+                105
+              ],
+              [
+                {
+                  "date": "2026-01-06"
+                },
+                500,
+                900,
+                100,
+                880
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 125,
+              "to": 475
+            },
+            {
+              "from": 525,
+              "to": 850
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a candle whose body reaches from side to side is cut",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Price",
+            "kind": "priceRange",
+            "bars": [
+              [
+                {
+                  "date": "2026-01-05"
+                },
+                95,
+                110,
+                90,
+                105
+              ],
+              [
+                {
+                  "date": "2026-01-06"
+                },
+                108,
+                900,
+                100,
+                880
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "count": true,
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a line the values are read against is on the chart, and is not left out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 4000
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "count": true,
+          "is": 2
+        },
+        {
+          "at": "panels.0.referenceLines",
+          "map": "says",
+          "is": [
+            "Limit: 4000"
+          ]
+        },
+        {
+          "at": "panels.0.referenceLines.0.lines",
+          "count": true,
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a line the axis need not reach does not keep a stretch, and is not shown inside one",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 4000,
+            "reach": false
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 60,
+              "to": 8980
+            }
+          ]
+        },
+        {
+          "at": "notes",
+          "mentions": "Not shown, being outside the range drawn: Limit: 4000."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: nor is a band that lies inside one",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ],
+        "referenceLines": [
+          {
+            "name": "Alert",
+            "from": 4000,
+            "to": 5000,
+            "reach": false
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 60,
+              "to": 8980
+            }
+          ]
+        },
+        {
+          "at": "notes",
+          "mentions": "Not shown, being outside the range drawn: Alert: 4000 to 5000."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a label over a bar below the break has its room below it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                59
+              ],
+              [
+                3,
+                9000
+              ]
+            ],
+            "pointLabels": {
+              "at": [
+                "all"
+              ]
+            }
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 75,
+              "to": 8975
+            }
+          ]
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "text",
+          "is": [
+            "42",
+            "35",
+            "59",
+            "9000"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: where the values lie, the tick before the break leaves its room to the one after, and lengths are what does not compare",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 60,
+              "to": 8980
+            }
+          ]
+        },
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "20",
+            "40",
+            "8980",
+            "9000"
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The values' axis leaves out 60 to 8980: lengths across the break do not compare."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a logarithmic axis leaves nothing out",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "yScale": "logarithmic"
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "empty": true
+        },
+        {
+          "at": "panels.0.left.logarithmic",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a range drawn over a break keeps it, on an axis from end to end as drawn",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "yFrom": 10,
+          "yTo": 9003
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 60,
+              "to": 8980
+            }
+          ]
+        },
+        {
+          "at": "panels.0.left.min",
+          "is": 10
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": 9003
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a range drawn on one side of it has none",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "yFrom": 10,
+          "yTo": 45
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "empty": true
+        },
+        {
+          "at": "panels.0.left.max",
+          "is": 45
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a series hidden is no longer a reason to leave a stretch out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          },
+          {
+            "id": "w",
+            "name": "Other",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                40
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "v"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "empty": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a break is on one panel's axis, and its Note names the panel",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ],
+            "panel": "Rate"
+          },
+          {
+            "id": "w",
+            "name": "Other",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ],
+            "panel": "Yield"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "panel": "Rate"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "panels.1.left.leftOut",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "mentions": "Rate: the vertical axis leaves out 60 to 8980: heights across the break do not compare."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a break is written as its axis is",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0.2
+              ],
+              [
+                1,
+                0.31
+              ],
+              [
+                2,
+                0.27
+              ],
+              [
+                3,
+                45
+              ]
+            ],
+            "formatCode": "0%"
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "The vertical axis leaves out 40% to 4490%: heights across the break do not compare."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: in a stack every bar's two ends are kept",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                24
+              ],
+              [
+                2,
+                500
+              ],
+              [
+                3,
+                28
+              ]
+            ],
+            "stack": "All"
+          },
+          {
+            "id": "w",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                12
+              ],
+              [
+                1,
+                14
+              ],
+              [
+                2,
+                16
+              ],
+              [
+                3,
+                15
+              ]
+            ],
+            "stack": "All"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 60,
+            "to": 480
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "is": [
+            {
+              "from": 60,
+              "to": 480
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: so a stack whose lower bar ends inside a break is whole",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                24
+              ],
+              [
+                2,
+                500
+              ],
+              [
+                3,
+                28
+              ]
+            ],
+            "stack": "All"
+          },
+          {
+            "id": "w",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                12
+              ],
+              [
+                1,
+                14
+              ],
+              [
+                2,
+                16
+              ],
+              [
+                3,
+                15
+              ]
+            ],
+            "stack": "All"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 60,
+            "to": 505
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.leftOut",
+          "empty": true
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The vertical axis is drawn whole from 60 to 505: 500 stands there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: the summary says what the axis leaves out with where it runs",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "D7",
+            "D8",
+            "D9",
+            "D10",
+            "D11",
+            "D12"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                35
+              ],
+              [
+                2,
+                28
+              ],
+              [
+                3,
+                47
+              ],
+              [
+                4,
+                21
+              ],
+              [
+                5,
+                33
+              ],
+              [
+                6,
+                25
+              ],
+              [
+                7,
+                39
+              ],
+              [
+                8,
+                31
+              ],
+              [
+                9,
+                26
+              ],
+              [
+                10,
+                22
+              ],
+              [
+                11,
+                9000
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "title": "Exposure"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "has": "Left axis, 0 to 9000, leaving out 60 to 8980."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a break is refused where series read on the other axis beside it",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          },
+          {
+            "id": "r",
+            "name": "Rate",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ],
+            "axis": "right"
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A break is asked for on the left axis, and series read on the other axis beside it: the break runs across the plot, and they leave nothing out."
+    },
+    {
+      "name": "ADR-0945: a break is refused on an axis no series reads on",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "axis": "right"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A break is asked for on the right axis, which no series reads on."
+    },
+    {
+      "name": "ADR-0945: a break is refused on a panel there is none of",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "panel": "Rate"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A break is asked for on the left axis of the panel 'Rate', which no series reads on."
+    },
+    {
+      "name": "ADR-0945: a break is refused on an axis of shares",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                24
+              ],
+              [
+                2,
+                500
+              ],
+              [
+                3,
+                28
+              ]
+            ],
+            "stack": "All",
+            "share": true
+          },
+          {
+            "id": "w",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                12
+              ],
+              [
+                1,
+                14
+              ],
+              [
+                2,
+                16
+              ],
+              [
+                3,
+                15
+              ]
+            ],
+            "stack": "All",
+            "share": true
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A break is asked for on the left axis, which is one of shares: a whole with a piece left out is not one."
+    },
+    {
+      "name": "ADR-0945: a break with one end is refused",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 2
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A break on the left axis has one end: it runs from a value to a value, or has neither and the chart leaves out the widest stretch nothing stands in."
+    },
+    {
+      "name": "ADR-0945: a break that ends before it starts is refused",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 3,
+            "to": 2
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A break on the left axis ends before it starts, or where it does."
+    },
+    {
+      "name": "ADR-0945: two breaks that overlap are refused",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 1,
+            "to": 2
+          },
+          {
+            "from": 2,
+            "to": 3
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Two breaks on the left axis overlap."
+    },
+    {
+      "name": "ADR-0945: a break with no ends beside one with ends is refused",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 1,
+            "to": 2
+          },
+          {}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Of the breaks on the left axis, one says no ends: the chart chooses them all, or none."
+    },
+    {
+      "name": "ADR-0945: a chart drawn round is one of shares",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3",
+            "D4"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                24
+              ],
+              [
+                2,
+                500
+              ],
+              [
+                3,
+                28
+              ]
+            ],
+            "stack": "All",
+            "share": true
+          },
+          {
+            "id": "w",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                12
+              ],
+              [
+                1,
+                14
+              ],
+              [
+                2,
+                16
+              ],
+              [
+                3,
+                15
+              ]
+            ],
+            "stack": "All",
+            "share": true
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": "A break is asked for on the left axis, which is one of shares: a whole with a piece left out is not one."
+    },
+    {
+      "name": "ADR-0945: a heat map has no such axis",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "D1",
+            "D2",
+            "D3"
+          ]
+        },
+        "series": [
+          {
+            "id": "v",
+            "name": "Value",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": "An axis break leaves out a stretch of a vertical axis, and a heat map has none its values stand on."
+    }
+  ]
+}

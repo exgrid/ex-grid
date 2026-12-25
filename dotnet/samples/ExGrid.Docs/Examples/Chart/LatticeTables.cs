@@ -48,6 +48,7 @@ public static class LatticeTables
         "regional-pnl" => RegionalPnl.Table,
         "index" => Prices,
         "orders" => OrderBook.Table,
+        "exposure-by-counterparty" => FarValues.Table,
         _ => null,
     };
 
@@ -533,6 +534,20 @@ public static class LatticeTables
               "depth": { "of": "bids", "within": 0.01, "where": { "column": "side", "equals": "buy" } } },
             { "id": "asks", "name": "Asks", "kind": "level", "data": "orders", "x": "price", "y": "quantity", "format": "#,##0.0##",
               "depth": { "of": "asks", "within": 0.01, "where": { "column": "side", "equals": "sell" } } }
+          ]
+        }
+        """;
+
+    /// <summary>One counterparty far above the others: the spec asks for an Axis Break, and the chart finds where nothing stands.</summary>
+    public const string FarSpec = """
+        {
+          "version": 1,
+          "title": "Exposure by counterparty, USD m",
+          "axis": { "values": "labels", "title": "Counterparty" },
+          "axisBreaks": [{ "axis": "left" }],
+          "series": [
+            { "id": "exposure", "name": "Exposure", "kind": "amount", "data": "exposure-by-counterparty", "x": "counterparty", "y": "exposure",
+              "format": "#,##0", "pointLabels": { "at": ["all"] } }
           ]
         }
         """;

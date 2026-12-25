@@ -1,4 +1,16 @@
 #nullable enable
+ExChart.Engine.AxisBreak
+ExChart.Engine.AxisBreak.<Clone>$() -> ExChart.Engine.AxisBreak!
+ExChart.Engine.AxisBreak.Axis.get -> ExChart.Engine.AxisSide
+ExChart.Engine.AxisBreak.Axis.init -> void
+ExChart.Engine.AxisBreak.AxisBreak() -> void
+ExChart.Engine.AxisBreak.Equals(ExChart.Engine.AxisBreak? other) -> bool
+ExChart.Engine.AxisBreak.From.get -> ExChart.Engine.ChartValue?
+ExChart.Engine.AxisBreak.From.init -> void
+ExChart.Engine.AxisBreak.Panel.get -> string!
+ExChart.Engine.AxisBreak.Panel.init -> void
+ExChart.Engine.AxisBreak.To.get -> ExChart.Engine.ChartValue?
+ExChart.Engine.AxisBreak.To.init -> void
 ExChart.Engine.AxisClock
 ExChart.Engine.AxisClock.Day = 0 -> ExChart.Engine.AxisClock
 ExChart.Engine.AxisClock.Millisecond = 3 -> ExChart.Engine.AxisClock
@@ -63,6 +75,8 @@ ExChart.Engine.ChartAxis.Opens.get -> System.Collections.Generic.IReadOnlyList<i
 ExChart.Engine.ChartAxis.Opens.init -> void
 ExChart.Engine.ChartAxis.Periods.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPeriod!>!
 ExChart.Engine.ChartAxis.Periods.init -> void
+ExChart.Engine.ChartDefinition.AxisBreaks.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.AxisBreak!>!
+ExChart.Engine.ChartDefinition.AxisBreaks.init -> void
 ExChart.Engine.ChartDefinition.FirstKeys.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.AppearanceKeys!>!
 ExChart.Engine.ChartDefinition.FirstKeys.init -> void
 ExChart.Engine.ChartDefinition.HeatMap.get -> ExChart.Engine.HeatMap?
@@ -364,6 +378,15 @@ ExChart.Engine.Indicator.Note.get -> string!
 ExChart.Engine.Indicator.PanelHeights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
 ExChart.Engine.Indicator.ReferenceLines.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ReferenceLine!>!
 ExChart.Engine.Indicator.Series.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartSeries!>!
+ExChart.Engine.LeftOut
+ExChart.Engine.LeftOut.Deconstruct(out double From, out double To) -> void
+ExChart.Engine.LeftOut.Equals(ExChart.Engine.LeftOut other) -> bool
+ExChart.Engine.LeftOut.From.get -> double
+ExChart.Engine.LeftOut.From.init -> void
+ExChart.Engine.LeftOut.LeftOut() -> void
+ExChart.Engine.LeftOut.LeftOut(double From, double To) -> void
+ExChart.Engine.LeftOut.To.get -> double
+ExChart.Engine.LeftOut.To.init -> void
 ExChart.Engine.LegendEntry.Kind.get -> ExChart.Engine.SeriesKind
 ExChart.Engine.LegendEntry.Kind.init -> void
 ExChart.Engine.LegendEntry.Paired.get -> bool
@@ -704,6 +727,10 @@ ExChart.Engine.TargetValue.Value.get -> ExChart.Engine.ChartValue?
 ExChart.Engine.TargetValue.Value.init -> void
 ExChart.Engine.TargetValue.X.get -> double
 ExChart.Engine.TargetValue.X.init -> void
+ExChart.Engine.VerticalAxis.Gap.get -> double
+ExChart.Engine.VerticalAxis.Gap.init -> void
+ExChart.Engine.VerticalAxis.LeftOut.get -> ExChart.Engine.EquatableList<ExChart.Engine.LeftOut>!
+ExChart.Engine.VerticalAxis.LeftOut.init -> void
 ExChart.Engine.VerticalAxis.Lies.get -> bool
 ExChart.Engine.VerticalAxis.Lies.init -> void
 ExChart.Engine.WalkPart
@@ -713,6 +740,9 @@ ExChart.Engine.WalkPart.Total = 1 -> ExChart.Engine.WalkPart
 ExChart.Engine.WhiskerRule
 ExChart.Engine.WhiskerRule.Extremes = 1 -> ExChart.Engine.WhiskerRule
 ExChart.Engine.WhiskerRule.Fences = 0 -> ExChart.Engine.WhiskerRule
+override ExChart.Engine.AxisBreak.Equals(object? obj) -> bool
+override ExChart.Engine.AxisBreak.GetHashCode() -> int
+override ExChart.Engine.AxisBreak.ToString() -> string!
 override ExChart.Engine.ChangeKeyEntry.Equals(object? obj) -> bool
 override ExChart.Engine.ChangeKeyEntry.GetHashCode() -> int
 override ExChart.Engine.ChangeKeyEntry.ToString() -> string!
@@ -757,6 +787,7 @@ override ExChart.Engine.HeatMap.Equals(object? obj) -> bool
 override ExChart.Engine.HeatMap.GetHashCode() -> int
 override ExChart.Engine.HeatMap.ToString() -> string!
 override ExChart.Engine.HeatRow.GetHashCode() -> int
+override ExChart.Engine.LeftOut.GetHashCode() -> int
 override ExChart.Engine.PlacedArea.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedArea.GetHashCode() -> int
 override ExChart.Engine.PlacedArea.ToString() -> string!
@@ -801,6 +832,8 @@ override ExChart.Engine.SpanEnds.ToString() -> string!
 override ExChart.Engine.TargetValue.Equals(object? obj) -> bool
 override ExChart.Engine.TargetValue.GetHashCode() -> int
 override ExChart.Engine.TargetValue.ToString() -> string!
+static ExChart.Engine.AxisBreak.operator !=(ExChart.Engine.AxisBreak? left, ExChart.Engine.AxisBreak? right) -> bool
+static ExChart.Engine.AxisBreak.operator ==(ExChart.Engine.AxisBreak? left, ExChart.Engine.AxisBreak? right) -> bool
 static ExChart.Engine.Bins.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartValue?>! values, double? width = null, int? count = null) -> ExChart.Engine.Bins!
 static ExChart.Engine.ChangeKeyEntry.operator !=(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
 static ExChart.Engine.ChangeKeyEntry.operator ==(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
@@ -876,6 +909,8 @@ static ExChart.Engine.Indicator.Stochastic(ExChart.Engine.ChartSeries! of, int p
 static ExChart.Engine.Indicator.TriangularAverage(ExChart.Engine.ChartSeries! of, int periods) -> ExChart.Engine.Indicator!
 static ExChart.Engine.Indicator.VolumeWeightedPrice(ExChart.Engine.ChartSeries! of, bool neverRestarts = false) -> ExChart.Engine.Indicator!
 static ExChart.Engine.Indicator.WeightedAverage(ExChart.Engine.ChartSeries! of, int periods) -> ExChart.Engine.Indicator!
+static ExChart.Engine.LeftOut.operator !=(ExChart.Engine.LeftOut left, ExChart.Engine.LeftOut right) -> bool
+static ExChart.Engine.LeftOut.operator ==(ExChart.Engine.LeftOut left, ExChart.Engine.LeftOut right) -> bool
 static ExChart.Engine.MarketDepth.Of(string! id, string! name, System.Collections.Generic.IReadOnlyList<ExChart.Engine.DepthRow>! bids, System.Collections.Generic.IReadOnlyList<ExChart.Engine.DepthRow>! asks, double? within = null, string? formatCode = null) -> ExChart.Engine.MarketDepth!
 static ExChart.Engine.PlacedArea.operator !=(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
 static ExChart.Engine.PlacedArea.operator ==(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
@@ -927,6 +962,8 @@ static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, 
 ~override ExChart.Engine.HeatColumn.ToString() -> string
 ~override ExChart.Engine.HeatRow.Equals(object obj) -> bool
 ~override ExChart.Engine.HeatRow.ToString() -> string
+~override ExChart.Engine.LeftOut.Equals(object obj) -> bool
+~override ExChart.Engine.LeftOut.ToString() -> string
 ~override ExChart.Engine.PlacedBar.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedBar.ToString() -> string
 ~override ExChart.Engine.PlacedBrick.Equals(object obj) -> bool

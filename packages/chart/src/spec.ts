@@ -20,7 +20,7 @@ import { priceFormKinds, priceFormOrRefusal, type PriceForm, type PriceFormKind,
 import { indicatorOf, indicatorRecipes, indicatorRefusal, numbersOf, type IndicatorKind, type IndicatorRule } from './indicators';
 import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
+    AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
     SeriesTarget, SpanEnds, StepSide,
 } from './model';
@@ -202,6 +202,11 @@ export class ChartSpecReading {
         if (crosshair) {
             said.push('Its axes say the value and the position under the pointer.');
         }
+        for (const { axis: side = 'left', panel = '', from, to } of definition.axisBreaks) {
+            const where = `${side} axis${panel === '' ? '' : ` of the panel "${panel}"`}`;
+            said.push(from === undefined || to === undefined ? `Its ${where} leaves out the widest stretch with nothing in it, where the rest could not be read beside it, and the chart says which.`
+                : `Its ${where} leaves out ${roundTrip(toNumber(from))} to ${roundTrip(toNumber(to))}, unless a value stands there, and the chart says so.`);
+        }
         return said;
     }
 
@@ -259,7 +264,7 @@ export interface ChartPointRows {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'surface', 'notes'];
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles',
@@ -284,6 +289,7 @@ const forecastKeys = ['column', 'values', 'meaning'];
 const pointLabelKeys = ['at', 'text'];
 const labelAts: readonly LabelAt[] = ['first', 'last', 'highest', 'lowest', 'all'];
 const labelTexts: readonly LabelText[] = ['series', 'name', 'value'];
+const axisBreakKeys = ['axis', 'panel', 'from', 'to'];
 const referenceLineKeys = ['name', 'at', 'from', 'to', 'axis', 'panel', 'tone', 'reach'];
 const eventRowKeys = ['data', 'x', 'label', 'text', 'where', 'series', 'tone'];
 const eventKeys = ['at', 'name', 'text', 'series', 'tone'];
@@ -703,7 +709,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -808,6 +814,12 @@ class Reader {
         }
         const linesElement = jsonMember(root, 'referenceLines');
         const referenceLines = [...middles, ...lines, ...(linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, whole.map(p => p.series), defined('', () => new ChartDefinition({ axis, series }))))];
+        const breaksElement = jsonMember(root, 'axisBreaks');
+        const axisBreaks = breaksElement === undefined ? [] : axisBreaksOf(breaksElement);
+        if (axisBreaks.length > 0) {
+            const chart = defined('', () => new ChartDefinition({ axis, series }));
+            defined('axisBreaks', () => new ChartDefinition({ axis, series: chart.series, axisBreaks }));
+        }
         const eventsElement = jsonMember(root, 'eventMarks');
         const eventMarks = eventsElement === undefined ? [] : this.#eventMarks(eventsElement, values, read, defined('', () => new ChartDefinition({ axis, series })));
         const totalsElement = jsonMember(root, 'stackLabels');
@@ -820,7 +832,7 @@ class Reader {
         const remarks = [...this.#remarks];
         return new ChartSpecReading({
             title: title === undefined ? '' : title,
-            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, eventMarks, panelHeights, ...totals, ...shaped })),
+            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, axisBreaks, eventMarks, panelHeights, ...totals, ...shaped })),
             remarks,
             rowsAt: this.#rowsUnder(placed, bins, values),
             opened: this.#opened,
@@ -2708,7 +2720,7 @@ function checkRound(round: RoundShape, root: JsonObject, axis: JsonObject, value
     if (optionalBool(axis, 'down', 'axis') === true) {
         throw refuse('axis.down', `axis.down runs the names down an axis, and ${a} has none.`);
     }
-    for (const key of ['referenceLines', 'eventMarks']) {
+    for (const key of ['referenceLines', 'axisBreaks', 'eventMarks']) {
         if (jsonMember(root, key) !== undefined) {
             throw refuse(key, `${key} stand on an axis, and ${a} has none.`);
         }
@@ -2780,7 +2792,7 @@ function heatMapOf(heat: JsonValue, root: JsonObject, axis: JsonObject, scale: A
     if (scale === 'logarithmic') {
         throw refuse('axis.scale', 'axis.scale "logarithmic" makes every column narrower than the last, and the columns of a heat map are each a step of the axis\' own units.');
     }
-    for (const key of ['referenceLines', 'eventMarks', 'stackLabels']) {
+    for (const key of ['referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels']) {
         if (jsonMember(root, key) !== undefined) {
             throw refuse(key, `${key} is not said beside heatMap, which has no heights: its values are colours.`);
         }
@@ -2919,6 +2931,15 @@ function drillOf(root: JsonObject, axis: JsonObject, values: AxisValues, series:
     for (const [key, why] of drillRefusesOfChart) {
         if (jsonMember(root, key) !== undefined) {
             throw refuse(key, `${key} is not said beside axis.drill: ${why}.`);
+        }
+    }
+    const breaks = jsonMember(root, 'axisBreaks');
+    for (const [i, b] of (isJsonArray(breaks) ? breaks : []).entries()) {
+        for (const key of ['from', 'to']) {
+            if (isJsonObject(b) && jsonMember(b, key) !== undefined) {
+                const path = `axisBreaks[${String(i)}].${key}`;
+                throw refuse(path, `${path} is where the bars it was said for leave a stretch out, and a click opens others: with neither from nor to the chart finds the stretch among each.`);
+            }
         }
     }
     for (const [i, s] of series.entries()) {
@@ -3572,14 +3593,33 @@ function defined<T>(path: string, define: () => T): T {
     }
 }
 
+// The stretches the vertical axes leave out (ADR-0945).
+function axisBreaksOf(list: JsonValue): AxisBreak[] {
+    if (!isJsonArray(list)) {
+        throw refuse('axisBreaks', 'axisBreaks is a list of breaks, each with its axis, such as [{"axis": "left"}].');
+    }
+    return list.map((b, i) => {
+        const path = `axisBreaks[${String(i)}]`;
+        if (!isJsonObject(b)) {
+            throw refuse(path, `${path} is a JSON object.`);
+        }
+        known(b, path, axisBreakKeys);
+        const axis = jsonMember(b, 'axis') === undefined ? 'left' : choice(b, 'axis', path, sideChoices, 'the vertical axis it is on');
+        const panel = optionalString(b, 'panel', path);
+        const ends = (['from', 'to'] as const).flatMap((key): (readonly [key: string, value: number])[] =>
+            (jsonMember(b, key) === undefined ? [] : [[key, writtenPlace(jsonMember(b, key), `${path}.${key}`, 'numbers', '')]]));
+        return { axis, ...(panel === undefined ? {} : { panel }), ...Object.fromEntries(ends) };
+    });
+}
+
 function known(o: JsonObject, path: string, keys: readonly string[]): void {
     for (const name of jsonMemberNames(o)) {
         if (!keys.includes(name)) {
             const at = path === '' ? name : `${path}.${name}`;
             const value = jsonMember(o, name);
-            // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width (ADR-0903), a target its values (ADR-0909), an indicator
+            // A Reference Line's, an axis break's (ADR-0945) and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width (ADR-0903), a target its values (ADR-0909), an indicator
             // what it is computed over (ADR-0940), a form its box (ADR-0943) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
-            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && !path.endsWith('.form') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
+            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('axisBreaks[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && !path.endsWith('.form') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

@@ -14,10 +14,11 @@
  * @packageDocumentation
  */
 export type {
-    AppearanceKeys, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartPoint, ChartSeries,
+    AppearanceKeys, AxisBreak, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartPoint, ChartSeries,
     ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, DistributionBox, EventMark, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
     PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StepSide, TargetValue, WalkPart,
 } from './model';
+export type { LeftOut } from './axis-breaks';
 export type { BarRole } from './bars';
 export { ChartDefinition, meanLine, medianLine } from './definition';
 export type { ChartDefinitionOptions } from './definition';

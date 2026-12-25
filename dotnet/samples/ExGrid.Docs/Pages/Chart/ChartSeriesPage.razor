@@ -686,4 +686,27 @@
         </p>
         <DocsExample Builtin="typeof(AxisCodes)" Mud="typeof(AxisCodesMud)" Files="@(["Examples/Chart/LimitUse.cs"])" />
     </DocsSection>
+
+    <DocsSection Title="One value far from the others">
+        <p>
+            Ten counterparties between 20 and 50 and a clearing house at 9,000: on one axis the ten are a line along its foot. <code>AxisBreaks = [new AxisBreak()]</code>
+            has the axis leave out <strong>the widest stretch nothing on the chart stands in</strong>, and the ten can be read again (ADR-0945). The chart chooses it afresh whenever what it shows
+            changes, as when a series is hidden from the legend, takes two at most, and leaves nothing out where that would not at least double the height of the rest.
+        </p>
+        <p>
+            Where you know the ends, write them: <code>new AxisBreak { From = 0.0455m, To = 0.092m }</code>, as on the repo rate below. <strong>A value inside is never hidden</strong>:
+            if one comes to stand there the axis is drawn whole, and a note says which value it was. <code>Axis</code> and <code>Panel</code> name another axis than the left one.
+        </p>
+        <p>
+            An axis with a piece left out can mislead, so the chart draws none it was not asked for, and one that it draws is hard to miss. A band with torn edges cuts through every bar and line,
+            the axis writes both ends of the break, and a note, which stands under a saved file as well, says that heights across it do not compare. On either side a step
+            is equally high, so two bars that both pass through still compare with each other. Inside the band the crosshair reads nothing, and a rectangle drawn over it
+            narrows the axis as anywhere else.
+        </p>
+        <p>
+            A panel whose series read on both axes is refused, since the band would cut the series of the other axis too, and so are shares of a stack, pies and heat maps. On a logarithmic axis, which
+            shows values far apart by itself, breaks do not apply.
+        </p>
+        <DocsExample Builtin="typeof(BrokenAxes)" Mud="typeof(BrokenAxesMud)" Files="@(["Examples/Chart/FarValues.cs"])" CodeOpen="true" />
+    </DocsSection>
 </DocsPage>

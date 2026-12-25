@@ -261,6 +261,12 @@ of the positions, is no series, and is said in the Notes where the chart does no
 ([ADR-0814](./docs/adr/0814-a-chart-draws-the-lines-its-values-are-read-against-and-says-each-ones-name-and-value.md)).
 _Avoid_: plot line, plot band, cross line, strip line, threshold; Reference alone, which is a formula's
 
+**Axis Break**:
+A stretch of a vertical axis that a chart leaves out, so that a value far from the others leaves those readable: asked for by the Consumer, who writes its ends
+or has the chart find the widest stretch nothing stands in. One scale runs on past it, a torn band cuts all that passes through, and the Notes say it; one with a value inside
+is not drawn ([ADR-0945](./docs/adr/0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)).
+_Avoid_: scale break, broken axis; gap (a value that is missing); packed axis, which leaves out positions with no session
+
 **Target** (of a chart's bars):
 What each bar of an Amount is read against at its own position, such as each desk's limit or each month's budget, with a required name that says
 which. It is drawn as a line across the bar, is no series, and is never a judgement: the chart says above and below, not good and bad

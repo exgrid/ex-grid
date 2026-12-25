@@ -163,6 +163,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Two years of prices, forty desks and a scatter, zoomed about the pointer by Ctrl with the wheel, by two fingers and by the plus and minus keys, and moved along by the names under them, on a page that a plain wheel still scrolls (ADR-0933).',
     },
     {
+        route: 'chart-breaks', title: 'Axes that leave a stretch out', group: 'ExChart',
+        description: 'Twelve desks of which one is two hundred times the others, a margin that spiked on two days and a stack of revenue, each with the empty stretch of its axis left out between torn edges, and what is left out said under the chart (ADR-0945).',
+    },
+    {
         route: 'chart-periods', title: 'Periods over a chart', group: 'ExChart',
         description: 'A fund\'s value over three years with buttons for its last month, three months, the year to date and so on, counted from the last day and moved on as a day is added, on a page of its own and on a Board that opens at the last month (ADR-0939).',
     },

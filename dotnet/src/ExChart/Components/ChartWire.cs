@@ -154,6 +154,19 @@ internal static class ChartWire
             WriteSeries(w, s, held);
         w.WriteEndArray();
         WriteReferenceLines(w, definition.ReferenceLines);
+        w.WriteStartArray("axisBreaks");
+        foreach (var b in definition.AxisBreaks)
+        {
+            w.WriteStartObject();
+            w.WriteString("axis", Camel(b.Axis));
+            w.WriteString("panel", b.Panel);
+            w.WritePropertyName("from");
+            WriteValue(w, b.From);
+            w.WritePropertyName("to");
+            WriteValue(w, b.To);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
         WriteEventMarks(w, definition.EventMarks);
         WriteLabels(w, "stackLabels", definition.StackLabels);
         w.WriteStartObject("panelHeights");

@@ -232,6 +232,8 @@ function drag(root: HTMLElement, from: number, to: number): void {
     pointer('pointerup', at(root, to));
 }
 
+const isBefore = (element: Element, later: Element): boolean => (element.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
 function click(element: Element): void {
     element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 }
@@ -2589,5 +2591,48 @@ describe('a chart whose positions open', () => {
         expect(() => createChart(root, { definition: levelOf([]), onOpenedChanged: 'no' })).toThrow(TypeError);
         // @ts-expect-error -- a name that is no text
         expect(() => createChart(root, { definition: levelOf([]), opened: [1] })).toThrow(TypeError);
+    });
+
+    it('ADR-0945: what an axis leaves out is one band over the series and over what is chosen of them, and is gone with the series that asked for it', () => {
+        const far = new ChartDefinition({
+            axis: { values: 'labels', labels: ['a', 'b', 'c'] }, axisBreaks: [{}],
+            series: [{ id: 'low', name: 'Low', kind: 'amount', points: points([20, 40, 30]) }, { id: 'high', name: 'High', kind: 'amount', points: points([25, 35, 9000]) }],
+        });
+        const { root } = mount({ definition: far, selected: [{ seriesId: 'high', position: 2 }] });
+        const bands = [...root.querySelectorAll('.ex-chart-left-out')];
+        // One over the series, and one over the chosen bar, which is drawn above the series' own band.
+        expect(bands).toHaveLength(2);
+        const drawn = [...root.querySelectorAll('.ex-chart-series')].filter(series => !bands.some(band => isBefore(series, band)));
+        expect(drawn).toEqual([]);
+        expect(bands.some(band => isBefore(q(root, '.ex-chart-selected', SVGElement), band))).toBe(true);
+        expect(q(root, '.ex-chart-notes').textContent).toContain('leaves out 60 to 8980');
+        click(q(root, '.ex-chart-legend-entry[data-series="high"]'));
+        expect(root.querySelector('.ex-chart-left-out')).toBeNull();
+    });
+
+    it('ADR-0945: a rectangle over a break is read in the data\'s values on both sides of it, and one that ends inside it ends at its edge', () => {
+        const ranges: (ChartRange | null)[] = [];
+        const { root } = mount({ onRangeChanged: r => { ranges.push(r); }, definition: new ChartDefinition({
+            axis: { values: 'numbers' }, axisBreaks: [{ from: 60, to: 8980 }],
+            series: [{ id: 'n', name: 'N', kind: 'observation', points: [{ x: 0, y: 20 }, { x: 5, y: 40 }, { x: 10, y: 9000 }] }],
+        }) });
+        const rectangle = (down: number): ChartRange => {
+            pointer('pointermove', at(root, 0, 0));
+            pointer('pointerdown', at(root, 0, 0));
+            pointer('pointermove', at(root, 1, down));
+            pointer('pointerup', at(root, 1, down));
+            const range = ranges.at(-1);
+            if (range === undefined || range === null) {
+                throw new Error('No range was raised.');
+            }
+            return range;
+        };
+        // The middle of the band, as a share of the plot's height.
+        const drawn = String(q(root, '.ex-chart-left-out').getAttribute('d')).slice(1, -1).split('L').map(point => Number(point.split(',')[1]));
+        const plot = hit(root).style;
+        const inside = ((Math.min(...drawn) + Math.max(...drawn)) / 2 - parseFloat(plot.top)) / parseFloat(plot.height);
+        expect(inside).toBeGreaterThan(0.2);
+        expect(inside).toBeLessThan(0.8);
+        expect(rectangle(inside).yFrom).toBe(8980);
     });
 });

@@ -50,6 +50,21 @@ describe('the Crosshair (ADR-0818)', () => {
         expect(shares.at({ y: heightOf(shares.scene, 0.25) })).toEqual(['25.0%']);
     });
 
+    it('ADR-0945: beside a break a height is written as finely as anywhere, and inside one nothing is', () => {
+        const { scene, at } = laid({ axis: { values: 'labels', labels: ['a', 'b', 'c'] }, series: [level('n', [20, 40, 9000])], axisBreaks: [{}] });
+        const { left, plot } = elementAt(scene.panels, 0);
+        if (left === null) {
+            throw new Error('No left axis.');
+        }
+        const { from, to } = elementAt(left.leftOut, 0);
+        expect([from, to]).toEqual([60, 8980]);
+        // A quarter of a pixel to the side of the break its own height is on.
+        expect([at({ y: heightOf(scene, from) + 0.25 }), at({ y: heightOf(scene, to) - 0.25 })]).toEqual([['60'], ['8980']]);
+        const middle = (heightOf(scene, from) + heightOf(scene, to)) / 2;
+        expect(middle).toBeGreaterThan(plot.y);
+        expect(at({ y: middle })).toEqual([]);
+    });
+
     it('ADR-0818: a logarithmic axis is written to the step of the height itself', () => {
         const definition = new ChartDefinition({ axis: { values: 'numbers' }, series: [level('n', [1, 100_000])] });
         const scene = buildScene(definition, metrics, { view: { yScale: 'logarithmic' } });

@@ -1178,7 +1178,7 @@
       },
       "refused": {
         "path": "colour",
-        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, eventMarks, stackLabels, round, heatMap, surface, notes."
+        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, surface, notes."
       }
     },
     {

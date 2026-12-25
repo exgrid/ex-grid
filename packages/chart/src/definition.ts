@@ -1,6 +1,7 @@
 // What a chart is of, in the data's own terms (ADR-0251). A definition that cannot be drawn honestly is
 // refused when it is made, with the sentence that says why (spine rule 1).
 import { amountRefusal, checkStacks, standsBeside } from './bars';
+import { breaksRefusal } from './axis-breaks';
 import { binRefusal } from './bins';
 import { clockOf, dateOf, dayOfWeek, finerClock, momentOf } from './day-numbers';
 import { distributionRefusal, isWhole } from './distributions';
@@ -10,7 +11,7 @@ import { forecastRefusal } from './forecast';
 import { heldRefusal } from './held';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, HeatMap, PointLabels, PriceBoxes, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
+    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, HeatMap, PointLabels, PriceBoxes, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { boxesRefusal } from './price-boxes';
@@ -323,6 +324,8 @@ export interface ChartDefinitionOptions {
     readonly notes?: readonly string[];
     /** The lines its values are read against: a limit, a target, a quarter (ADR-0814); none by default. */
     readonly referenceLines?: readonly ReferenceLine[];
+    /** The stretches its vertical axes leave out (ADR-0945); none by default. */
+    readonly axisBreaks?: readonly AxisBreak[];
     /** What happened along the axis, named in a strip above the plots (ADR-0815); none by default. */
     readonly eventMarks?: readonly EventMark[];
     /** What each Stack comes to, written past its end (ADR-0817); its `series` is the Stack's name. None by default. */
@@ -358,6 +361,7 @@ export class ChartDefinition {
     readonly #series: readonly ChartSeries[];
     readonly #notes: readonly string[];
     readonly #referenceLines: readonly ReferenceLine[];
+    readonly #axisBreaks: readonly AxisBreak[];
     readonly #eventMarks: readonly EventMark[];
     readonly #stackLabels: Required<PointLabels> | undefined;
     readonly #panelHeights: Readonly<Record<string, number>>;
@@ -371,7 +375,7 @@ export class ChartDefinition {
 
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
-        const { notes = [], referenceLines = [], eventMarks = [], firstKeys = [] } = options;
+        const { notes = [], referenceLines = [], axisBreaks = [], eventMarks = [], firstKeys = [] } = options;
         const axis = chartAxis(options.axis);
         this.#series = Object.freeze(options.series.map(chartSeries));
         this.#axis = timed(axis, this.#series);
@@ -404,6 +408,11 @@ export class ChartDefinition {
             throw new ChartRefusedError(heatProblem);
         }
         this.#heatMap = heat === undefined ? undefined : Object.freeze({ ...heat });
+        this.#axisBreaks = Object.freeze(axisBreaks.map(({ axis: side = 'left', panel = '', ...ends }) => Object.freeze({ axis: side, panel, ...ends })));
+        const breakProblem = breaksRefusal(this.#axisBreaks, this.#series, heat);
+        if (breakProblem !== undefined) {
+            throw new ChartRefusedError(breakProblem);
+        }
         this.#firstKeys = Object.freeze(firstKeys.map(k => Object.freeze({ ...k })));
         const axisProblem = navigatorRefusal(this.#axis, options.round) ?? wholeRefusal(this.#axis, options.whole) ?? crosshairRefusal(this.#axis.crosshair, options.round, heat);
         if (axisProblem !== undefined) {
@@ -440,6 +449,11 @@ export class ChartDefinition {
     /** The labels of its Stacks' totals, if it asks for them (ADR-0817). */
     get stackLabels(): Required<PointLabels> | undefined {
         return this.#stackLabels;
+    }
+
+    /** The stretches its vertical axes leave out, each with its axis and its panel (ADR-0945). */
+    get axisBreaks(): readonly AxisBreak[] {
+        return this.#axisBreaks;
     }
 
     /** How high its panels stand against one another, by name; one that is not here stands at 1 (ADR-0941). */
@@ -511,7 +525,7 @@ export class ChartDefinition {
     // What this chart was made of, as options.
     get #options(): ChartDefinitionOptions {
         return {
-            axis: this.#axis, series: this.#series, notes: this.#notes, referenceLines: this.#referenceLines, eventMarks: this.#eventMarks, firstKeys: this.#firstKeys, panelHeights: this.#panelHeights,
+            axis: this.#axis, series: this.#series, notes: this.#notes, referenceLines: this.#referenceLines, axisBreaks: this.#axisBreaks, eventMarks: this.#eventMarks, firstKeys: this.#firstKeys, panelHeights: this.#panelHeights,
             ...(this.#stackLabels === undefined ? {} : { stackLabels: this.#stackLabels }),
             ...(this.#round === undefined ? {} : { round: this.#round }),
             ...(this.#heatMap === undefined ? {} : { heatMap: this.#heatMap }),

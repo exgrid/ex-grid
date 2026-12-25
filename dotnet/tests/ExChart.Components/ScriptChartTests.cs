@@ -607,6 +607,16 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"Rate":0.5}""", Parsed(ChartWire.Definition(said).Json).GetProperty("panelHeights").GetRawText());
     }
 
+    [Fact] // ADR-0945: the browser half is told what an axis leaves out, its ends to the digit, or that the chart finds them
+    public void What_an_axis_leaves_out_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "Rate", SeriesKind.Level, [P(0, 1), P(1, 2)]) with { Panel = "Rate" }]);
+        string Breaks(params AxisBreak[] breaks) => Parsed(ChartWire.Definition(chart with { AxisBreaks = breaks }).Json).GetProperty("axisBreaks").GetRawText();
+        Assert.Equal("[]", Breaks());
+        Assert.Equal("""[{"axis":"left","panel":"Rate","from":null,"to":null}]""", Breaks(new AxisBreak { Panel = "Rate" }));
+        Assert.Equal("""[{"axis":"left","panel":"Rate","from":0.1,"to":60}]""", Breaks(new AxisBreak { Panel = "Rate", From = 0.1m, To = 60 }));
+    }
+
     [Fact] // ADR-0903: the browser half is told how wide the axis' bins are, and that any other axis has none
     public void The_width_of_the_bins_reaches_the_browser_half()
     {

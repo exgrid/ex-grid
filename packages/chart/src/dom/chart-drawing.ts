@@ -13,7 +13,7 @@ import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
 import { isInkTurned, type HeatKey, type PlacedHeatMap } from '../heat-map';
 import { onCircle, type PlacedCircle, type PlacedSlice } from '../round';
-import { beyondRadius, endRadius, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedBrick, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
+import { beyondRadius, endRadius, yOf, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedBrick, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { elementAt } from '../must';
@@ -164,6 +164,34 @@ export const rect = (x0: number, y0: number, x1: number, y1: number): string =>
     `M${n(x0)},${n(Math.min(y0, y1))}H${n(x1)}V${n(Math.max(y0, y1))}H${n(x0)}Z`;
 
 const vLine = (x: number, y0: number, y1: number): string => `M${n(x)},${n(y0)}V${n(y1)}`;
+
+/**
+ * What a panel's axis leaves out, drawn as a band of the background with torn edges over all that passes through it, the plot's own frame included (ADR-0945):
+ * across the plot, or down it where the values lie. Its points grow with the plot's width and not with the chart's.
+ */
+export function breaksMarkup(panel: PanelScene, lineHeight: number): string {
+    const p = panel.plot;
+    const [bands, edges] = [[] as string[], [] as string[]];
+    for (const axis of [panel.left, panel.right]) {
+        if (axis === null) {
+            continue;
+        }
+        const past = lineHeight / 5;
+        const [start, length] = [(axis.lies ? p.y : p.x) - past, (axis.lies ? p.height : p.width) + 2 * past];
+        const teeth = Math.max(2, Math.round(length / (lineHeight * 0.4)));
+        const at: Place = axis.lies ? lying : across;
+        for (const { from, to } of axis.leftOut) {
+            const [near, far] = [yOf(axis, from, p), yOf(axis, to, p)];
+            // Both edges inside the gap, one running beside the other, so that no value beside it is covered.
+            const depth = (far - near) / 4;
+            const edge = (level: number): string[] => Array.from({ length: teeth + 1 }, (_, i) => at(start + length * i / teeth, level + (i % 2 === 0 ? 0 : depth)));
+            const [one, other] = [edge(near), edge(far - depth)];
+            bands.push(`M${one.join('L')}L${other.toReversed().join('L')}Z`);
+            edges.push(`M${one.join('L')}M${other.join('L')}`);
+        }
+    }
+    return path('ex-chart-left-out', bands.join('')) + path('ex-chart-left-out-edge', edges.join(''));
+}
 
 // The class each bar is filled by: a rise hollow, a fall half filled, and every other solid (ADR-0751).
 const riseClass = 'ex-chart-bars ex-chart-bars-rise';
@@ -749,6 +777,9 @@ export function slicesMarkup(piece: SeriesPiece, circles: readonly PlacedCircle[
 /** The outline of the slice the pointer is over (ADR-0902). */
 export const sliceGuideMarkup = (circle: PlacedCircle, slice: PlacedSlice): string => path('ex-chart-slice-over', sliceOutline(circle, slice));
 
+/** Whether an axis of the panel leaves a stretch out (ADR-0945). */
+export const leavesOut = ({ left, right }: PanelScene): boolean => [left, right].some(axis => axis !== null && axis.leftOut.length > 0);
+
 /** Every part of the panels, in drawing order and keyed as the screen keeps them: each panel's axes, series and legend, then the keys. */
 export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart[] {
     const parts: DrawingPart[] = [];
@@ -803,6 +834,9 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             parts.push(...totals);
         }
         parts.push(...panel.series.filter(p => !standsBeside(p) && !p.stacked).map(drawn));
+        if (leavesOut(panel)) {
+            parts.push({ key: `left-out:${panel.name}`, markup: breaksMarkup(panel, lineHeight) });
+        }
         if (panel.eventRings.length > 0 || panel.eventFrames.length > 0) {
             parts.push({ key: `event-rings:${panel.name}`, markup: eventRingsMarkup(panel, lineHeight) });
         }
@@ -845,14 +879,15 @@ export function navigatorMarkup(scene: ChartScene, lineHeight: number): string {
     if (scene.heatMap !== null) {
         return cellsMarkup(scene.heatMap);
     }
-    const { plot, series } = elementAt(scene.panels, 0);
+    const panel = elementAt(scene.panels, 0);
+    const { plot, series } = panel;
     const drawn = (piece: SeriesPiece): string => seriesMarkup({
         ...piece, markers: [], extrapolated: [], bricks: columnsAsBars(piece.bricks), boxes: piece.boxes.map(b => ({ ...b, meanY: null, beyondY: [] })),
         spans: piece.spans.map(s => (s.paired ? { ...s, fromY: null, toY: null } : s)),
     }, plot, lineHeight, scene.down) + (piece.markers.length === 0 ? '' : element('g', [['class', lookClasses(piece.look)]], dotsMarkup(piece)));
     const [beside, lines] = [series.filter(standsBeside), series.filter(p => !standsBeside(p))];
     return series.filter(p => p.areas.length > 0).map(p => areasMarkup(p, scene.down)).join('') + beside.map(p => joinsMarkup(p, scene.down) + drawn(p)).join('')
-        + [...lines.filter(p => p.stacked), ...lines.filter(p => !p.stacked)].map(drawn).join('');
+        + [...lines.filter(p => p.stacked), ...lines.filter(p => !p.stacked)].map(drawn).join('') + (leavesOut(panel) ? breaksMarkup(panel, lineHeight) : '');
 }
 
 // Each column's marks, which follow one another, as one bar over them all; a brick is a bar already.

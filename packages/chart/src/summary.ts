@@ -52,7 +52,8 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
                 // An axis of shares is of a whole, whatever room it has past it (ADR-0901).
                 const ofShares = panel.volumeOf === null && definition.series.some(s => s.panel === panel.name && s.axis === v.side && s.share);
                 const [from, to] = ofShares ? [Math.max(v.min, 0), Math.min(v.max, 1)] : [v.min, v.max];
-                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${range(from, to, v.formatCode)}.`);
+                const without = v.leftOut.map(b => range(b.from, b.to, v.formatCode)).join(' and ');
+                parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${range(from, to, v.formatCode)}${without === '' ? '' : `, leaving out ${without}`}.`);
             }
         }
         for (const line of panel.referenceLines.filter(l => l.axis !== 'positions')) {

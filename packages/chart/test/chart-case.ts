@@ -9,7 +9,7 @@ import { ChartDefinition, chartAxis, chartSeries, meanLine, medianLine } from '.
 import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../src/invariant-text';
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
-    AppearanceKeys, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
+    AppearanceKeys, AxisBreak, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
     AxisScale, EventMark, ForecastPart, HeatMap, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
@@ -565,12 +565,13 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
             series,
             ...optionalPart('referenceLines', optional(d, 'referenceLines', v => list(v, 'referenceLines').map(l => referenceLineOf(l, series)))),
+            ...optionalPart('axisBreaks', optional(d, 'axisBreaks', v => list(v, 'axisBreaks').map(axisBreakOf))),
             ...optionalPart('eventMarks', optional(d, 'eventMarks', v => list(v, 'eventMarks').map(eventMarkOf))),
             ...optionalPart('stackLabels', optional(d, 'stackLabels', pointLabelsOf)),
             ...optionalPart('panelHeights', optional(d, 'panelHeights', h => Object.fromEntries(Object.entries(isObject(h) ? h : {}).map(([name, height]) => [name, number(height)])))),
@@ -1202,6 +1203,15 @@ function referenceLineOf(given: Json, series: readonly ChartSeriesOptions[]): Re
         ...optionalPart('tone', optional(g, 'tone', v => oneOf(v, ['negative', 'positive'], 'ReferenceTone'))),
         ...optionalPart('reach', optional(g, 'reach', v => boolean(v, 'reach'))),
         ...optionalPart('method', optional(g, 'method', v => string(v, 'method'))),
+    };
+}
+
+/** An Axis Break (ADR-0945). */
+function axisBreakOf(given: Json): AxisBreak {
+    const g = allow(given, 'an axis break', ['axis', 'panel', 'from', 'to']);
+    return {
+        ...optionalPart('axis', optional(g, 'axis', v => oneOf(v, ['left', 'right'], 'AxisSide'))), ...optionalPart('panel', optional(g, 'panel', v => string(v, 'panel'))),
+        ...optionalPart('from', optional(g, 'from', number)), ...optionalPart('to', optional(g, 'to', number)),
     };
 }
 
