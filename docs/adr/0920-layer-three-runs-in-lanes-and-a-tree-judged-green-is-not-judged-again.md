@@ -294,10 +294,25 @@ from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minu
 - **A download cut off half way is tried again**, in the .NET action and the Upstream Watch, and the check that installs
   the packages asks the registry for what it held an hour ago. A run turned red on each of these in the week of 2026-12-18
   and green when it was run again.
-- **A checkout that goes silent is given up after half a minute and tried again** (added after 0.7.0). Git waits for a
-  server without an end: three checkouts of 2026-12-25 stood for ten minutes or more without a word, and each held up its
-  whole run. A sound one takes two to fifteen seconds. `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, at the top
-  of the workflow, end such a transfer, and actions/checkout tries three times by itself.
+- **A checkout on a slow connection is given up after twenty seconds and tried again on another.** Of 2,960 checkouts of
+  2026-12-25 ten took three to sixteen minutes, where ten seconds do, and each held up its whole run. They came at 0.18 to
+  0.30 megabytes a second, and what the same job downloaded next came at its usual speed.
+  `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, at the top of the workflow, end a transfer that stays under a
+  megabyte a second for twenty seconds, and actions/checkout then tries again, three times in all, what it fetches. What
+  the checkout itself still has to fetch it asks for once, which is every file of a job that leaves some out; so such a
+  job fetches them all with the rest (`filter`), in the same 8 to 10 seconds. Tried on a scratch branch behind a proxy
+  whose first connection passed a quarter of a megabyte a second, a checkout was done after 43 and 51 seconds
+  ([run 51812100864](https://github.com/exgrid/ex-grid/actions/runs/51812100864)).
+  *This bullet first said that such a checkout went silent, and gave up what stayed under a thousand bytes a second. None
+  had gone silent, so that limit would have ended none of the ten.*
+- **Changed specs are repeated on up to three runners a host** (`tests/browser/repeat-shards.mjs`; ADR-0056 rule 4). On
+  one, five of the 34 runs of 2026-12-25 that repeated any had a job of 17 to 20 minutes for it, each for a stack that
+  changed 13 to 31 spec files. A runner takes some four minutes of them, 70 tests of the React host's or 40 of a Blazor
+  host's, so most pushes ask for as many as before; and for fewer where a host has no test in the files, as one in seven
+  of these jobs had none. The files are cut as the Hunt's are, and a file whose tests are dealt out to the lanes is now
+  dealt out to the shards as well: those are the longest, and kept whole they would leave one shard at nine minutes where
+  the others end at six. Reckoned from the time each file took in those five runs, their longest job runs its tests for 6
+  to 8 minutes.
 
 **What it costs.** A run asks for seventeen of the organization's twenty runners at once, where it asked for ten, and for
 some ten runner minutes more. Two that start together therefore wait for each other, and the pair ends about when it did

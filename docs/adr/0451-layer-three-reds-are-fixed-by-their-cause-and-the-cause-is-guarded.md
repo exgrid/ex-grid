@@ -310,6 +310,9 @@ what it never reached as skipped), says what Playwright reported outside any tes
 file took to the job's summary. A shard that outgrows its job ends red with its records kept and the file that took
 the time named, never cancelled with nothing said.
 
+*Since 2026-12-25 no tag is needed: the tests of every file that deals its tests out to the lanes one at a time go round
+the shards, the differential test's among them (ADR-0920 section 9).*
+
 ## The nights of 2026-11-12 and 2026-11-14
 
 Each night one run of one test failed, in the same job, the Hunt's Server host on Chrome, shard 1: the tenth pass of

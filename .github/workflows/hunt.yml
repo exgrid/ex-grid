@@ -51,8 +51,8 @@ on:
       - tests/browser/counted-run.sh
       - tests/browser/lanes.sh
       - tests/browser/shard-files.mjs
+      - tests/browser/listing.mjs
       - tests/browser/fixtures.mjs
-      - tests/browser/tags.mjs
       - tests/browser/latency-proxy.mjs
 
 permissions:
@@ -126,8 +126,8 @@ jobs:
           retention-days: 3
 
   # Three shards each, every one in four lanes (lanes.sh, ADR-0920). A shard keeps a spec file's tests
-  # together, except the differential test's, which go round the shards (shard-files.mjs), and
-  # --repeat-each repeats every test inside its shard. It took ten shards while a runner drove one test at a
+  # together, except where the file deals them out, the differential test's among them: those go round the
+  # shards (shard-files.mjs). --repeat-each repeats every test inside its shard. It took ten shards while a runner drove one test at a
   # time: with the widened run 85 jobs, 35 hours of runners a night, which held every runner the organization has
   # from the pull requests for two hours. Four at once at most, and two of the widened run's, leave them the rest.
   hunt:

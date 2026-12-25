@@ -58,10 +58,12 @@ env:
   # Coverage is measured where it is read, on main for the badges, and on the weekly run or a dispatch: it gates
   # nothing, and on a pull request it took five minutes of runners to report (ADR-0920).
   COVERAGE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && !inputs.version }}
-  # A checkout that goes silent is given up after half a minute, and tried again by the action itself: git waits for a
-  # server without an end, and a checkout that hangs holds up its whole run (ADR-0920 section 9).
-  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
-  GIT_HTTP_LOW_SPEED_TIME: '30'
+  # A checkout on a slow connection is given up after twenty seconds and tried again on another: three in a thousand come
+  # at a quarter of a megabyte a second and take from three to sixteen minutes, where ten seconds do (ADR-0920 section
+  # 9). actions/checkout tries three times what it fetches, and only once what the checkout itself still has to fetch: a
+  # job that leaves files out therefore fetches them too, `filter: blob:limit=1g` below, in the same ten seconds.
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000000'
+  GIT_HTTP_LOW_SPEED_TIME: '20'
 
 jobs:
   # What this run has to judge. Everything, unless a run has judged this very tree green already (ADR-0920
@@ -556,15 +558,28 @@ jobs:
     if: needs.changes.outputs.layer3 == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      repeats: ${{ steps.repeats.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
         with:
+          filter: blob:limit=1g
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
             !/verification/
 
       - uses: ./.github/actions/dotnet
+
+      # Asked here, where Playwright is installed and every run that repeats a spec comes by: which hosts have a test
+      # among the changed specs, and over how many runners each spreads them (browser-repeat).
+      - name: The runners that repeat the changed specs
+        id: repeats
+        if: needs.changes.outputs.specs != ''
+        working-directory: tests/browser
+        run: |
+          shards=$(node repeat-shards.mjs ${{ needs.changes.outputs.specs }})
+          echo "shards=${shards}" >> "$GITHUB_OUTPUT"
 
       - name: Publish the WebAssembly DemoHost
         working-directory: dotnet
@@ -625,6 +640,7 @@ jobs:
       # run ends is then the run's own.
       - uses: actions/checkout@v7
         with:
+          filter: blob:limit=1g
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -689,6 +705,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          filter: blob:limit=1g
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -771,6 +788,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          filter: blob:limit=1g
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -839,6 +857,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          filter: blob:limit=1g
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -897,6 +916,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          filter: blob:limit=1g
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -974,6 +994,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          filter: blob:limit=1g
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -1068,25 +1089,25 @@ jobs:
   # times over on each host and in both browsers (tests/browser/README.md, "Before a new or changed spec goes in"). A
   # test that fails one time in a few fails here, on the branch that wrote it, rather than later on a branch that did
   # not touch it. Only the files themselves: a change to a helper they import is the full run's to cover. retries stays 0
-  # (ADR-0026), so a repeat that fails is a failure, and counted-run.sh fails the job unless every test the files list
-  # ran three times (ADR-0220).
+  # (ADR-0026), so a repeat that fails is a failure, and counted-run.sh fails the job unless every test its shard lists
+  # ran three times (ADR-0220). Up to three runners a host share them (tests/browser/repeat-shards.mjs, ADR-0920 section
+  # 9): on one, a push that changes thirty files waited nineteen minutes for them alone.
   # Only on a pull request: a merge queue's group (ADR-0690) carries heads whose changed specs were
   # repeated on their own pull requests, and repeating them all again together is hours of runners.
   browser-repeat:
-    name: Changed specs, three times, against ${{ matrix.hosting }} (Linux, headed)
+    name: Changed specs, three times, against ${{ matrix.part.host }}, shard ${{ matrix.part.shard }}/${{ matrix.part.shards }} (Linux, headed)
     needs: [changes, hosts]
     if: needs.changes.outputs.specs != ''
     runs-on: ubuntu-24.04
-    # Three times over is three full runs of each file, on one runner: a pull request that changes
-    # a third of the suite took about two hours, one test at a time.
-    timeout-minutes: 150
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        hosting: [wasm, server, react]
+        part: ${{ fromJSON(needs.hosts.outputs.repeats) }}
     steps:
       - uses: actions/checkout@v7
         with:
+          filter: blob:limit=1g
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -1104,14 +1125,18 @@ jobs:
         working-directory: tests/browser
         env:
           EXGRID_HOSTS: ${{ github.workspace }}/hosts
-          EXGRID_HOSTING: ${{ matrix.hosting }}
-        run: ./lanes.sh 4 ./counted-run.sh 3 ${{ needs.changes.outputs.specs }} --project=chrome --project=msedge
+          EXGRID_HOSTING: ${{ matrix.part.host }}
+          EXGRID_SHARD: ${{ matrix.part.shard }}/${{ matrix.part.shards }}
+        run: |
+          tests=$(node shard-files.mjs ${{ needs.changes.outputs.specs }})
+          test -n "${tests}" || { echo "::error::Shard ${EXGRID_SHARD} takes no test, though repeat-shards.mjs asked for it."; exit 1; }
+          ./lanes.sh 4 ./counted-run.sh 3 "${tests}" --project=chrome --project=msedge
 
       - name: Keep the run's records
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: layer3-repeat-${{ matrix.hosting }}
+          name: layer3-repeat-${{ matrix.part.host }}-${{ matrix.part.shard }}
           path: |
             verification/
             tests/browser/test-results/

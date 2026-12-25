@@ -487,7 +487,9 @@ or changes three times, against each host on Chrome and on Edge, until each has 
 commit whose repeats passed, on its own branch or on the nearest one it stands on: a run that the next
 push replaced, or whose repeats were red, leaves its files to the next. They take the files themselves,
 not those that import a helper the pull request changed: the full run covers those. A push with nothing
-left to repeat starts none of these jobs, and says so in the summary of the `changes` job.
+left to repeat starts none of these jobs, and says so in the summary of the `changes` job. Up to three
+runners a host share the files (`repeat-shards.mjs`, ADR-0920 section 9), cut as the hunt's shards are,
+below; a host that has no test in them has none.
 
 ### Every repetition counted, and the daily hunt
 
@@ -501,9 +503,9 @@ so does the daily hunt, `.github/workflows/hunt.yml`, which gates nothing:
   to re-run. A shard is a list of tests, chosen by `shard-files.mjs` from Playwright's own listing and
   handed to it as `--test-list`, never Playwright's `--shard`: that one cuts the tests after
   `--repeat-each` has multiplied them, and the hunt's first run took a third of a shard's repetitions
-  that way, which `counted-run.sh` refused. A file's tests stay in one shard, except a file whose test
-  is tagged `SPREAD` (`{ tag: SPREAD }`, from `tags.mjs`, which `fixtures.mjs` passes on), whose tests go round the shards one at a
-  time: the differential test's, each of which takes 15 to 30 seconds on the Server host. Each job
+  that way, which `counted-run.sh` refused. A file's tests stay in one shard, except where the file deals
+  them out (`test.describe.configure({ mode: 'parallel' })` at its top): those go round the shards one at a
+  time, among them the differential test's, each of which takes 15 to 30 seconds on the Server host. Each job
   stops its run with `--global-timeout` about half an hour before the job's own limit, and
   `counted-run.sh` writes the time each spec file took to the summary, so a shard that outgrows its job
   says which file took the time. To see what a night's shard took, with the seed that night's run drew
