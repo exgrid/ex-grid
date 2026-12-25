@@ -18,7 +18,7 @@ import { standsBeside } from '../bars';
 import { edgesOf } from '../bin-edges';
 import { ChartDefinition } from '../definition';
 import { resolveMetrics, type ChartMetrics, type ChartView } from '../metrics';
-import type { AxisScale, ChartAxis } from '../model';
+import type { AxisScale, AxisValues, ChartAxis } from '../model';
 import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
@@ -39,6 +39,7 @@ import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, typ
 import { bandMarkup, boxRefusalMarkup, cellGuideMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
+import { ChartSync, groupOf, indexRead, isReadAlong, rangeHere, type SharedRange, type SharedReading, type SyncedChart, type SyncGroup } from './chart-sync';
 import { readEnd, writeEnd } from './range-text';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { selectionMarkup } from './selection-drawing';
@@ -109,6 +110,8 @@ export interface ChartOptions {
     readonly range?: ChartRange | null;
     /** Hears the user narrow the range, or return it to the whole (`null`). */
     readonly onRangeChanged?: (range: ChartRange | null) => void;
+    /** The charts it is read and narrowed together with (ADR-0932): those handed the same one. None unless given. */
+    readonly sync?: ChartSync;
     /** The scale the horizontal axis is switched to, taken back from `onScaleChanged`; absent for the declared one. */
     readonly scale?: AxisScale;
     /** Hears the user switch the horizontal axis under Chart Filters. */
@@ -328,11 +331,14 @@ export class ChartElement {
     // What is chosen, as the definition drawn counts it, and what is drawn of it, each kept while what it is made from stands.
     #chosenFrom: { readonly definition: ChartDefinition; readonly selected: readonly SelectedPoint[]; readonly points: ChosenPoints } | null = null;
     #chosenDrawn: { readonly built: Built; readonly points: ChosenPoints; readonly parts: ReadonlyMap<string, DrawingPart> } | null = null;
-    // Who holds the reading (ADR-0930): the pointer over a plot, a tap whose finger has left, or the keyboard; and where the last tap or key
-    // left it, in the data's terms too, by which it is found again when the chart is drawn anew.
-    #heldBy: 'pointer' | 'tap' | 'keys' = 'pointer';
+    // Who holds the reading (ADR-0930): the pointer over a plot, a tap whose finger has left, the keyboard, or another chart of its Chart Sync
+    // (ADR-0932); and where the last tap or key left it, in the data's terms too, by which it is found again when the chart is drawn anew.
+    #heldBy: 'pointer' | 'tap' | 'keys' | 'sync' = 'pointer';
     #held: { readonly place: ReadPlace; readonly name: NamedPlace } | null = null;
     #stopTap: (() => void) | null = null;
+    // The charts it is read and narrowed together with (ADR-0932), and how they reach it.
+    #sync: SyncGroup | null = null;
+    readonly #synced: SyncedChart = { follow: (values, reading) => { this.#follow(values, reading); }, narrowWith: range => { this.#narrowWith(range); } };
     // Where on the screen the pointer last moved to. A browser reports a move under a pointer at rest when the page changes beneath it.
     #movedTo = '';
 
@@ -448,6 +454,7 @@ export class ChartElement {
         this.#version = 1;
         // A chart its Chrome cannot draw is not made: what it attached is taken back, and the error thrown on.
         try {
+            this.#takeSync();
             this.#paint();
         } catch (error) {
             this.destroy();
@@ -467,6 +474,7 @@ export class ChartElement {
         const moved = carried !== this.#selected;
         this.#selected = carried;
         this.#rebuild();
+        this.#takeSync();
         this.#paint();
         if (moved) {
             this.raiseSelection();
@@ -491,6 +499,7 @@ export class ChartElement {
         this.#alive();
         if (this.#range !== null) {
             this.#showRange(null);
+            this.#sync?.narrow(this.#synced, null);
         }
     }
 
@@ -500,6 +509,7 @@ export class ChartElement {
             return;
         }
         this.#destroyed = true;
+        this.#sync?.leave(this.#synced);
         for (const stop of this.#unlisten) {
             stop();
         }
@@ -552,10 +562,10 @@ export class ChartElement {
 
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
-        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome }: {
+        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
             readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
-            readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown;
+            readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown; readonly sync?: unknown;
         } = options;
         checkedChartChrome(chrome);
         if (!(definition instanceof ChartDefinition)) {
@@ -571,6 +581,9 @@ export class ChartElement {
             if (value !== undefined && typeof value !== 'function') {
                 throw new TypeError(`An ExChart's ${name} is a function.`);
             }
+        }
+        if (sync !== undefined && !(sync instanceof ChartSync)) {
+            throw new TypeError('An ExChart\'s sync is a ChartSync, the same one as the charts it is read and narrowed with (ADR-0932).');
         }
         if (selected !== undefined && !(Array.isArray(selected) && selected.every(isSelectedPoint))) {
             throw new TypeError('An ExChart\'s selected is a list of the points chosen, each its seriesId, a text, and its position, a finite number (ADR-0935).');
@@ -690,11 +703,16 @@ export class ChartElement {
         }
         // What a key or a tap holds is found again in the data's terms: at its position, or at the nearest (ADR-0930, ADR-0272).
         const place = this.#held === null ? undefined : placeNamed(this.#options.definition, scene, this.#held.name);
-        if (this.#heldBy !== 'pointer' && place !== undefined) {
+        if ((this.#heldBy === 'tap' || this.#heldBy === 'keys') && place !== undefined) {
             this.#hold(place, this.#heldBy);
             return;
         }
         this.#held = this.#held === null || place === undefined ? null : { ...this.#held, place };
+        const shared = this.#heldBy === 'sync' ? this.#readElsewhere : null;
+        if (shared !== null) {
+            this.#readShared(shared);
+            return;
+        }
         this.#setHeldBy('pointer');
         if (this.#pointerIndex !== null) {
             this.#read(this.#pointerIndex, this.#pointerPanel, this.#readingY);
@@ -917,9 +935,9 @@ export class ChartElement {
         return m === undefined ? undefined : elementAt(defined(this.#options.definition.series.find(s => s.id === m.seriesId), `the series ${m.seriesId}`).points, m.point).x;
     }
 
-    // The position that opens and whose reading is on screen.
+    // The position that opens and whose reading is on screen, by a reader of this chart.
     get #openingRead(): number | null {
-        return this.#reading === null || this.#pointerIndex === null || this.#tooltipDismissedAt !== null ? null : this.#openingAt(this.#pointerPanel, this.#pointerIndex);
+        return this.#reading === null || this.#heldBy === 'sync' || this.#pointerIndex === null || this.#tooltipDismissedAt !== null ? null : this.#openingAt(this.#pointerPanel, this.#pointerIndex);
     }
 
     // A click at `position`: whether it opens, and so chooses nothing. A tap that was the first to read it goes nowhere yet.
@@ -968,7 +986,7 @@ export class ChartElement {
     // What the tooltip says of going in where it stands, for whoever reads there.
     get #hint(): string | null {
         const [press, index] = [this.#press, this.#pointerIndex];
-        if (index === null || this.#selecting || this.#openingAt(this.#pointerPanel, index) === null || (press !== null && (press.index !== index || this.#onlyReads))) {
+        if (index === null || this.#heldBy === 'sync' || this.#selecting || this.#openingAt(this.#pointerPanel, index) === null || (press !== null && (press.index !== index || this.#onlyReads))) {
             return null;
         }
         return this.#word(this.#heldBy === 'keys' ? chartWordIds.openByKey : this.#heldBy === 'tap' ? chartWordIds.openByTap : chartWordIds.openByClick);
@@ -1044,7 +1062,7 @@ export class ChartElement {
     }
 
     // Who holds the reading. A tap's is let go by a press anywhere outside the plots, heard on the document only while it stands.
-    #setHeldBy(by: 'pointer' | 'tap' | 'keys'): void {
+    #setHeldBy(by: 'pointer' | 'tap' | 'keys' | 'sync'): void {
         this.#heldBy = by;
         if ((by === 'tap') === (this.#stopTap !== null)) {
             return;
@@ -1084,11 +1102,101 @@ export class ChartElement {
         return heightAt(this.#options.definition, scene, place) ?? (scene.down ? plot.x + plot.width / 2 : plot.y + plot.height / 2);
     }
 
-    // The reading held by a tap or a key goes; the pointer's, if it rests over a plot, is read again.
-    #letGo(): void {
-        if (this.#heldBy === 'pointer') {
+    // ---- Read and narrowed with others (ADR-0932) ----
+
+    // Joins the charts of the Chart Sync handed, and leaves those of the one before it. Read already, they are read here too, unless this chart is.
+    #takeSync(): void {
+        const { sync } = this.#options;
+        const group = sync === undefined ? null : groupOf(sync);
+        if (group === this.#sync) {
             return;
         }
+        this.#sync?.leave(this.#synced);
+        this.#sync = group;
+        if (this.#heldBy === 'sync') {
+            this.#setHeldBy('pointer');
+            this.#clearPointer();
+        }
+        group?.join(this.#synced);
+        const shared = this.#pointerIndex === null ? this.#readElsewhere : null;
+        if (shared !== null) {
+            this.#setHeldBy('sync');
+            this.#readShared(shared);
+        }
+    }
+
+    // What is read on the others, where it means something here: this chart is read along its axis, which holds the same values.
+    get #readElsewhere(): SharedReading | null {
+        return this.#sync === null || !isReadAlong(this.#scene) ? null : this.#sync.readingOf(this.#options.definition.axis.values);
+    }
+
+    // Shows what is read on another chart, in the first panel, at its middle: which line the reader is nearest to is known only where they are.
+    #readShared(reading: SharedReading): void {
+        const scene = this.#scene;
+        const [first] = scene.panels;
+        const index = indexRead(reading, this.#options.definition.axis, scene);
+        this.#read(index, 0, first === undefined ? 0 : scene.down ? first.plot.x + first.plot.width / 2 : first.plot.y + first.plot.height / 2);
+    }
+
+    // Another chart reads there now, or none does: then the pointer's reading, if it rests over a plot, is made again, as after a key's.
+    #follow(values: AxisValues, reading: SharedReading | null): void {
+        if (values !== this.#options.definition.axis.values || !isReadAlong(this.#scene)) {
+            return;
+        }
+        if (reading === null) {
+            if (this.#heldBy === 'sync') {
+                this.#toPointer();
+            }
+            return;
+        }
+        this.#setHeldBy('sync');
+        this.#tooltipDismissedAt = null;
+        this.#readShared(reading);
+        this.#paintPointer();
+    }
+
+    // Tells the others what is read here, by whoever reads it, or that nothing is.
+    #shareReading(): void {
+        if (this.#sync !== null && this.#heldBy !== 'sync') {
+            this.#sync.read(this.#synced, this.#readHere);
+        }
+    }
+
+    get #readHere(): SharedReading | null {
+        const { definition } = this.#options;
+        const [scene, index, strip] = [this.#scene, this.#pointerIndex, this.#pointedStrip];
+        if (index === null || !isReadAlong(scene)) {
+            return null;
+        }
+        const position = strip === null ? elementAt(scene.positions, index)[0]
+            : elementAt(definition.eventMarks, elementAt(elementAt(strip.marks, index).events, 0).event).at;
+        return { axis: definition.axis, position };
+    }
+
+    // Another chart was narrowed there, or returned to the whole. What a scatter's rectangle narrowed of its axis up is its own.
+    #narrowWith(range: SharedRange | null): void {
+        const own = range === null ? null : rangeHere(range, this.#options.definition.axis);
+        if (own === undefined || this.#scene.round !== null) {
+            return;
+        }
+        const held = this.#range;
+        const next: ChartRange | null = own === null ? null : {
+            ...own, ...(held?.yFrom === undefined ? {} : { yFrom: held.yFrom }), ...(held?.yTo === undefined ? {} : { yTo: held.yTo }),
+        };
+        if (!sameRange(next, held)) {
+            this.#showRange(next);
+            this.#options.onRangeChanged?.(next);
+        }
+    }
+
+    // The reading held by a tap or a key goes; the pointer's, if it rests over a plot, is read again.
+    #letGo(): void {
+        if (this.#heldBy === 'tap' || this.#heldBy === 'keys') {
+            this.#toPointer();
+        }
+    }
+
+    #toPointer(): void {
         this.#setHeldBy('pointer');
         this.#clearPointer();
         if (this.#over !== null) {
@@ -1100,7 +1208,7 @@ export class ChartElement {
     // Where the next key goes on from: what is shown, whoever reads it, or where the keyboard last was, or the first place there is.
     get #standing(): ReadPlace | undefined {
         const { definition } = this.#options;
-        return this.#heldBy === 'pointer' && this.#pointerIndex !== null ? placeAt(definition, this.#scene, this.#pointerPanel, this.#pointerIndex, this.#readingY)
+        return (this.#heldBy === 'pointer' || this.#heldBy === 'sync') && this.#pointerIndex !== null ? placeAt(definition, this.#scene, this.#pointerPanel, this.#pointerIndex, this.#readingY)
             : this.#held !== null ? this.#held.place : firstPlace(definition, this.#scene);
     }
 
@@ -1730,8 +1838,14 @@ export class ChartElement {
     // ---- What the user changes ----
 
     #setRange(range: ChartRange | null): void {
+        const { axis } = this.#options.definition;
+        const [sync, along] = [this.#sync, this.#scene.round === null];
         this.#showRange(range);
         this.#options.onRangeChanged?.(range);
+        // The others, once the page has heard this one: what it raises for them is what it raises for this one (ADR-0932).
+        if (along) {
+            sync?.narrow(this.#synced, range === null ? null : { axis, ...(range.from === undefined ? {} : { from: range.from }), ...(range.to === undefined ? {} : { to: range.to }) });
+        }
     }
 
     #showRange(range: ChartRange | null): void {
@@ -2067,6 +2181,7 @@ export class ChartElement {
             this.#showToolbarSlot(toolbarMount);
         }
         this.#showMenuSlot();
+        this.#shareReading();
     }
 
     #paintToolbar(): void {
@@ -2436,6 +2551,7 @@ export class ChartElement {
         }
         this.#parts = parts;
         this.#paintTooltip();
+        this.#shareReading();
     }
 
     #paintTooltip(): void {

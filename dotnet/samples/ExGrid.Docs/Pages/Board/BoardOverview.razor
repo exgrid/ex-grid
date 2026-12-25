@@ -276,6 +276,20 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Charts read together">
+        <p>
+            <code>"sync": [["pnl", "volatility"]]</code> lists the charts that are
+            <MudLink Href="exchart/tooltip#charts-read-together">read and narrowed together</MudLink>, by their views' ids: point at a
+            day on one and the other shows it too, and a range dragged across either narrows both. It is no link. It filters no
+            rows and goes both ways, and each chart's range is one of the user's changes as it was.
+        </p>
+        <DocsExample Builtin="typeof(SyncedBoardBuiltin)" Mud="typeof(SyncedBoardMud)" Files="@(["Examples/Board/SyncedBoard.cs"])" />
+        <p>
+            Reading refuses, by its path, a list of fewer than two, a view that stands in two lists or twice in one, one that is
+            no chart, one drawn as circles or as a surface, a pivot's chart, and charts whose axes hold other values, such as dates beside names.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Slicers for the whole Board">
         <p>
             A link that says <code>"by": "filters"</code> narrows by what its pivot is filtered to, not by the cells

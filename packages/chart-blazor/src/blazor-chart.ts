@@ -6,12 +6,13 @@
 import {
     createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartOptions,
     type ChartPointClick, type ChartRange, type LegendPlacement, type SelectedPoint, type SeriesVisibility, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
-    type SurfaceSlice, type SurfaceView,
+    type ChartSync, type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
 import type { GridDensity } from '@ex-grid/core';
 import { crossingCalls, HeldMessages, type WireHeld } from '@ex-grid/blazor-shared';
 import { chartRazorChrome, chartRazorSlots } from './razor-slots';
 import { ScriptFunctionError, ScriptModules, type ScriptCalls, type WireScript } from './scripts';
+import { SyncHeld } from './syncs';
 import {
     readDefinition, readSelection, readSurface, scriptsOf, surfaceScriptsOf, writeSelection, type WireDefinition, type WireSelection, type WireSurface,
 } from './wire';
@@ -47,6 +48,8 @@ export interface WireChartOptions {
     readonly selectionHeard: number;
     /** The names gone into, outermost first (ADR-0937); empty for none. */
     readonly opened: readonly string[];
+    /** The name of the Chart Sync it was handed (ADR-0932), which no other has; `null` for none. */
+    readonly sync: string | null;
     readonly fileName: string | null;
     /** Whether a saved CSV is made safe for a spreadsheet (ADR-0591). */
     readonly sanitizeFormulas: boolean;
@@ -114,6 +117,7 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
     const selections = new Selections(send, () => generation);
     const handlers = chartHandlers(send, () => generation, () => { rangeOn = generation; }, selections);
     const slots = chartRazorSlots(crossing);
+    const syncHeld = new SyncHeld();
     const place = new Place<ChartHandle, ChartOptions>(root, (options: ChartOptions) => createChart(root, options));
     // The definition drawn, or none while the chart is refused in its place. It and its generation move only once the
     // chart has drawn it: until then a click is on the definition still drawn (spine rule 6).
@@ -140,8 +144,9 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
         const ready = drawing;
         const chrome = next.options.razorSlots === null ? undefined : chartRazorChrome(slots, next.options.razorSlots);
         const selected = selections.taken(next.options);
+        const sync = syncHeld.take(next.options.sync);
         selections.hold();
-        if (place.draw(() => chartOptions(next.options, ready, handlers, chrome, selected), size)) {
+        if (place.draw(() => chartOptions(next.options, ready, handlers, chrome, selected, sync), size)) {
             definition = ready;
             generation = drawn;
         } else {
@@ -171,6 +176,7 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
             // nothing to ask .NET of.
             slots.dispose();
             place.destroy();
+            syncHeld.release();
             holding.clear();
         },
     });
@@ -511,7 +517,9 @@ function chartHandlers(send: Send, generation: () => number, ranged: () => void,
     });
 }
 
-function chartOptions(wire: WireChartOptions, definition: ChartDefinition, handlers: ChartHandlers, chrome: ChartChrome | undefined, selected: readonly SelectedPoint[]): ChartOptions {
+function chartOptions(
+    wire: WireChartOptions, definition: ChartDefinition, handlers: ChartHandlers, chrome: ChartChrome | undefined, selected: readonly SelectedPoint[], sync: ChartSync | undefined,
+): ChartOptions {
     const hears = new Set(wire.hears);
     return {
         definition,
@@ -536,6 +544,7 @@ function chartOptions(wire: WireChartOptions, definition: ChartDefinition, handl
         ...(hears.has('scaleChanged') ? { onScaleChanged: handlers.onScaleChanged } : {}),
         selected,
         opened: wire.opened,
+        ...(sync === undefined ? {} : { sync }),
         ...(hears.has('pointClick') ? { onPointClick: handlers.onPointClick } : {}),
         ...(hears.has('selectionChanged') ? { onSelectionChanged: handlers.onSelectionChanged } : {}),
         ...(hears.has('openedChanged') ? { onOpenedChanged: handlers.onOpenedChanged } : {}),

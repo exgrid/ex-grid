@@ -1,0 +1,22 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskAndMarket.Pnl" Title="P&L a day, USD millions" Width="720" Height="260"
+             Sync="_sync" Range="_range" OnRangeChanged="r => _range = r" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<p style="margin: 12px 0">The desk is short of volatility. Point at its worst days, then look at the market's week below.</p>
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskAndMarket.Volatility" Title="Implied volatility, each Friday" Width="520" Height="240"
+             Sync="_sync" Range="_range" OnRangeChanged="r => _range = r" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    // One Chart Sync, kept in a field and handed to each chart that belongs together.
+    private readonly ChartSync _sync = new();
+
+    // Both raise the range, whichever was dragged, so one field keeps it for the two.
+    private ChartRange? _range;
+}

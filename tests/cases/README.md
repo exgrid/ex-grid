@@ -900,9 +900,9 @@ the input computes) and, where it has them, its `groupBy`, its `openLevels` and 
 `values`, or `from` and `to`, a date's `{"day": …}` where it was written without a time; the
 a `sheet`'s `sheets` whole ([ADR-0800](../../docs/adr/0800-an-ai-makes-a-sheet-as-a-view-of-a-board.md)), each with its
 `cells` by address as they were filled (text as `{"text"}`, a Formula with its References moved), its `dates`, `formats`, `widths` and `frozen`; the
-`layout` as each row's `cells`, `[view, width]`, and `height`, and the `links` and `outputs`, one of what the user filled in
-([ADR-0806](../../docs/adr/0806-a-board-input-has-columns-the-user-fills-in-kept-beside-the-data.md)) with `entered`. A case about links or outputs
-alone says only those, in `links` or `outputs`. A refusal is `refused`, its `path` and its `message` whole, or `saying`,
+`layout` as each row's `cells`, `[view, width]`, and `height`, the charts read together (`sync`), and the `links` and `outputs`, one of what the user filled in
+([ADR-0806](../../docs/adr/0806-a-board-input-has-columns-the-user-fills-in-kept-beside-the-data.md)) with `entered`. A case about links, outputs
+or charts read together alone says only those. A refusal is `refused`, its `path` and its `message` whole, or `saying`,
 the words before a platform's own JSON parser speaks.
 
 ## `boardDiff`

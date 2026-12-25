@@ -48,6 +48,8 @@ leave it at that position, or at the nearest where that one is gone, and the nex
 
 The menu the keyboard opened (Shift+F10) hands it back to where it was when it closes, as a menu of the grid does.
 
+*(2026-12-24, [ADR-0932](0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md).)* **What is read on one chart of a Chart Sync shows on the others**, and an arrow key on one of those goes on from there.
+
 ## Considered
 
 - **A focusable element a point** (Highcharts): nodes that grow with the data, which [ADR-0252](0252-a-chart-renders-as-svg-elements-in-components-that-skip-their-render.md) keeps from growing.

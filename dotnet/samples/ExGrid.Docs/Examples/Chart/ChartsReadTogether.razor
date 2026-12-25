@@ -1,0 +1,17 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<ExChart Definition="DeskAndMarket.Pnl" Title="P&L a day, USD millions" Width="720" Height="260"
+         Sync="_sync" Range="_range" OnRangeChanged="r => _range = r" />
+<p style="margin: 12px 0">The desk is short of volatility. Point at its worst days, then look at the market's week below.</p>
+<ExChart Definition="DeskAndMarket.Volatility" Title="Implied volatility, each Friday" Width="520" Height="240"
+         Sync="_sync" Range="_range" OnRangeChanged="r => _range = r" />
+
+@code {
+    // One Chart Sync, kept in a field and handed to each chart that belongs together.
+    private readonly ChartSync _sync = new();
+
+    // Both raise the range, whichever was dragged, so one field keeps it for the two.
+    private ChartRange? _range;
+}

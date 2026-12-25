@@ -2,7 +2,7 @@
 // own mounts, ExGrid's createGrid, ExPivot's createPivot and ExChart's createChart, laid out as the Board's rows.
 // Nothing of a Board that does not bind is drawn: a part drawn beside a refusal would look like the whole.
 
-import { createChart, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint } from '@ex-grid/chart';
+import { ChartSync, createChart, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint } from '@ex-grid/chart';
 import { createGrid, EditorCompletion, type GridChrome, type GridHandle, type GridOptions, type PasteRefusalReason, type SelectionRange, type TemporalLike } from '@ex-grid/core';
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
 import { followPivotChart, type PivotChart, type PivotChartFollowing } from '@ex-grid/pivot-chart';
@@ -203,6 +203,8 @@ export class BoardDrawing {
     #sheets: KeptSheet[] = [];
     #kept: KeptSheet[] = [];
     #keptLocale: string | undefined;
+    // The Chart Sync each chart drawn is read and narrowed with, by its view's id (ADR-0932).
+    #syncs: ReadonlyMap<string, ChartSync> = new Map();
     #unsubscribe: (() => void)[] = [];
     // Each AI Column asked for on the Board as bound, by its input and name: what stops it while it is, and what was said once it ended.
     readonly #asks = new Map<string, { readonly stop: AbortController | undefined; readonly ended: string | undefined }>();
@@ -388,6 +390,10 @@ export class BoardDrawing {
             said.append(made('span', 'ex-board-dropped-lead', 'Not laid over, as the Board has changed:'), list);
             root.append(said);
         }
+        this.#syncs = new Map(board.sync.flatMap(together => {
+            const sync = new ChartSync();
+            return together.map(id => [id, sync] as const);
+        }));
         try {
             for (const row of board.layout) root.append(this.#row(bound, row));
         } finally {
@@ -951,6 +957,7 @@ export class BoardDrawing {
         const stage = made('div', 'ex-board-chart');
         const id = view.view.id;
         const linked = bound.board.links.some(link => link.from === id);
+        const sync = this.#syncs.get(id);
         const changed = () => {
             if (this.#bound !== bound) return;
             chart.update(options());
@@ -961,6 +968,8 @@ export class BoardDrawing {
                 definition: view.reading.definition,
                 title: view.reading.title,
                 ...this.#chartOptions(bound, view, row, this.#share(row, cell, shares), changed),
+                // Read and narrowed with the charts the Board lists it with; each raises its own range, which is its view's (ADR-0932).
+                ...(sync === undefined ? {} : { sync }),
                 opened: view.opened,
                 onOpenedChanged: opened => { if (this.#bound === bound) bound.openChart(id, opened); changed(); },
                 // The points selected narrow the views the chart's links reach (ADR-0936); where none starts at it, selecting would do nothing, and is not offered.

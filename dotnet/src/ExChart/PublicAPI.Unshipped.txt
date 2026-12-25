@@ -6,6 +6,8 @@ ExChart.ChartSelection.Deconstruct(out ExChart.Engine.EquatableList<ExChart.Sele
 ExChart.ChartSelection.Equals(ExChart.ChartSelection? other) -> bool
 ExChart.ChartSelection.Points.get -> ExChart.Engine.EquatableList<ExChart.SelectedPoint!>!
 ExChart.ChartSelection.Points.init -> void
+ExChart.ChartSync
+ExChart.ChartSync.ChartSync() -> void
 ExChart.Chrome.ChartCommandView.Pressed.get -> bool?
 ExChart.Chrome.ChartCommandView.Pressed.init -> void
 ExChart.Components.ExChart.OnOpenedChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>
@@ -16,6 +18,8 @@ ExChart.Components.ExChart.Opened.get -> System.Collections.Generic.IReadOnlyLis
 ExChart.Components.ExChart.Opened.set -> void
 ExChart.Components.ExChart.Selected.get -> ExChart.ChartSelection?
 ExChart.Components.ExChart.Selected.set -> void
+ExChart.Components.ExChart.Sync.get -> ExChart.ChartSync?
+ExChart.Components.ExChart.Sync.set -> void
 ExChart.SelectedPoint
 ExChart.SelectedPoint.<Clone>$() -> ExChart.SelectedPoint!
 ExChart.SelectedPoint.Deconstruct(out string! SeriesId, out double Position, out object? Row) -> void

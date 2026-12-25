@@ -87,6 +87,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// <summary>Raised when the user narrows the range or returns it to the whole; null for the whole.</summary>
     [Parameter] public EventCallback<ChartRange?> OnRangeChanged { get; set; }
 
+    /// <summary>The charts it is read and narrowed together with (ADR-0932): those handed the same one; null for none. Keep it in a field: one made in the
+    /// markup is another at every render, and joins no charts.</summary>
+    [Parameter] public ChartSync? Sync { get; set; }
+
     /// <summary>The scale the horizontal axis is switched to, taken back from <see cref="OnScaleChanged"/>; null for the declared one.</summary>
     [Parameter] public AxisScale? Scale { get; set; }
 
@@ -467,6 +471,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         foreach (var name in Opened ?? [])
             json.WriteStringValue(name);
         json.WriteEndArray();
+        WriteText(json, "sync", Sync?.Id);
         WriteText(json, "fileName", FileName);
         json.WriteBoolean("sanitizeFormulas", SanitizeFormulas);
         if (Chrome?.ScriptSlots is { } slots and not ChartScriptSlots.None)

@@ -45,7 +45,7 @@ function definition(s: WireSeries = series()): WireDefinition {
 
 const options: WireChartOptions = {
     width: 800, height: 400, density: 'standard', title: null, description: null, legend: null, axisStyle: null, independentScales: null,
-    colourSlots: 10, hiddenSeries: null, range: null, scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
+    colourSlots: 10, hiddenSeries: null, range: null, scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], sync: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
 };
 
 // A chart whose page hears its selection (ADR-0935).
@@ -618,6 +618,42 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         await chart.update(JSON.stringify({ ...opening(['Americas', 'FX']), definition: desks, generation: 2 }));
         expect(element.querySelector('.ex-chart-trail [aria-current]')?.textContent).toBe('FX');
         chart.dispose();
+    });
+
+    it('ADR-0932: charts told one name are read and narrowed together, each raising its own range, and nothing of the reading crosses', async () => {
+        const told = (sync: string | null): WireChart => ({
+            circuit: false, options: { ...options, hears: ['rangeChanged'], sync }, definition: definition(series({ kind: 'level', x: [0, 5, 10], names: null, rows: null })), generation: 1,
+        });
+        const nets = [new FakeDotNet(), new FakeDotNet(), new FakeDotNet()] as const;
+        const elements = [root(), root(), root()] as const;
+        const charts = await Promise.all([
+            attachChart(elements[0], nets[0], JSON.stringify(told('one'))),
+            attachChart(elements[1], nets[1], JSON.stringify(told('one'))),
+            attachChart(elements[2], nets[2], JSON.stringify(told('two'))),
+        ]);
+        const read = (): (string | undefined)[] => elements.map(e => e.querySelector('.ex-chart-tooltip-position')?.textContent);
+        const layer = elements[0].querySelector('.ex-chart-hit');
+        if (!(layer instanceof HTMLElement)) throw new Error('No hit layer.');
+        const send = (type: string, across: number): void => {
+            const at: PointerEventInit & Pick<MouseEvent, 'offsetX' | 'offsetY'> = { offsetX: parseFloat(layer.style.width) * across, offsetY: 50, bubbles: true, pointerId: 1, button: 0 };
+            layer.dispatchEvent(new PointerEvent(type, at));
+        };
+        send('pointermove', 0.5);
+        expect(read()).toEqual(['5', '5', undefined]);
+        expect(nets.flatMap(net => net.heard)).toEqual([]);
+        send('pointerdown', 0.5);
+        send('pointermove', 1);
+        send('pointerup', 1);
+        const narrowed = { kind: 'rangeChanged', payload: { generation: 1, range: { from: 5, to: 10 } } };
+        expect(nets.map(net => net.heard)).toEqual([[narrowed], [narrowed], []]);
+        // Handed another, a chart leaves those of the one before; and .NET's refusal of one's range returns the others'.
+        const [first, second] = charts;
+        first.dropRange(1);
+        expect(nets[1].heard.at(-1)).toEqual({ kind: 'rangeChanged', payload: { generation: 1, range: null } });
+        await second.update(JSON.stringify({ circuit: false, options: { ...options, sync: null } }));
+        send('pointermove', 0);
+        expect(read()).toEqual(['0', undefined, undefined]);
+        charts.forEach(chart => { chart.dispose(); });
     });
 
     it('ADR-0935, spine rule 6: a selection .NET refused as made on replaced data is raised again once the new is drawn, in its terms and under its number', async () => {

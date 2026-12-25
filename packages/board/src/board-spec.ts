@@ -6,6 +6,7 @@ import {
     BoardInput, BoardRefusedError, JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText,
     readJsonText, shapeColumn, type DataShape, type JsonObject, type JsonValue,
 } from '@ex-grid/data';
+import type { AxisValues } from '@ex-grid/chart';
 import { isPivotTimeline, pivotExpressionReads, pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
 import { readChartView, type BoardChartSeries } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
@@ -65,6 +66,8 @@ export interface BoardChartView {
     readonly data: readonly string[];
     /** What each of its series reads its points from: what a link that starts at the chart is held to (ADR-0936). */
     readonly series: readonly BoardChartSeries[];
+    /** What the positions of its axis are: what charts read together share (ADR-0932). Undefined for one drawn as circles, which is read along no axis. */
+    readonly axis: AxisValues | undefined;
 }
 
 /** The chart of one of the Board's pivots (ADR-0895): made from that pivot's report, and following it. */
@@ -178,6 +181,8 @@ export interface BoardReading {
     readonly links: readonly BoardLink[];
     /** The outputs, in the order the Board declares them. */
     readonly outputs: readonly BoardOutputDeclaration[];
+    /** The charts read and narrowed together (ADR-0932), by their views' ids, a list for each that belong together. */
+    readonly sync: readonly (readonly string[])[];
 }
 
 /** The version of the Board this reader reads. */
@@ -186,7 +191,7 @@ export const boardVersion = 1;
 /** A row's height when the layout gives none, in CSS pixels. */
 export const boardDefaultRowHeight = 320;
 
-const rootKeys = ['version', 'title', 'inputs', 'views', 'layout', 'links', 'outputs'];
+const rootKeys = ['version', 'title', 'inputs', 'views', 'layout', 'links', 'outputs', 'sync'];
 const outputKeys = ['from', 'on', 'entered', 'confirm'];
 const linkKeys = ['from', 'to', 'on', 'by'];
 const viewKeys = ['id', 'title', 'grid', 'pivot', 'chart', 'figure', 'sheet'];
@@ -205,7 +210,8 @@ type Shapes = (name: string) => DataShape | undefined;
  * declarations; a sheet's spec {@link readSheetViewSpec} refuses; a layout that places a view twice, leaves one out, names one that is not there, or gives widths or
  * heights that are no widths or heights; a link from a view that is not a grid, a pivot or a chart, on a field a pivot does
  * not place in its rows or columns or a column a chart's series do not all have, to a view that is not there, to its own view or one that narrows it, on a column
- * its views' inputs do not all declare of one kind; a pivot that sums a column dividing by another (ADR-0802); and an
+ * its views' inputs do not all declare of one kind; charts read together that are fewer than two, are no charts drawn along
+ * an axis, stand in two lists, or whose axes hold other values; a pivot that sums a column dividing by another (ADR-0802); and an
  * output from a view that is not a grid, on a column its input does not declare or computes, or with no confirm action to raise it.
  */
 export function readBoard(json: string): BoardReading {
@@ -279,7 +285,7 @@ function readRoot(root: JsonValue): BoardReading {
     const layout = readLayout(root, views);
     const links = readLinks(root, views, shape);
     return Object.freeze({
-        title, inputs: Object.freeze(inputs), views: Object.freeze(views), layout, links, outputs: readOutputs(root, views, inputs),
+        title, inputs: Object.freeze(inputs), views: Object.freeze(views), layout, links, outputs: readOutputs(root, views, inputs), sync: readSync(root, views),
     });
 }
 
@@ -355,6 +361,36 @@ function readOutputs(root: JsonObject, views: readonly BoardView[], inputs: read
         outputs.push(Object.freeze({ name, from: fromId, on, entered: entered === true, confirm }));
     }
     return Object.freeze(outputs);
+}
+
+// The charts read together (ADR-0932), each held to the first of its list.
+function readSync(root: JsonObject, views: readonly BoardView[]): readonly (readonly string[])[] {
+    const list = jsonMember(root, 'sync');
+    if (list === undefined) return Object.freeze([]);
+    if (!isJsonArray(list)) throw new BoardRefusedError('sync', "A Board lists the charts read together in 'sync', a list of views for each that belong together.");
+    const placed = new Set<string>();
+    return Object.freeze(list.map((together, s) => {
+        const path = `sync[${s}]`;
+        const few = 'Charts are read together two or more at a time: a list names at least two views.';
+        const ids = namesIn(together, path, few);
+        if (ids.length < 2) throw new BoardRefusedError(path, few);
+        let first: { readonly id: string; readonly axis: AxisValues } | undefined;
+        ids.forEach((id, i) => {
+            const at = `${path}[${i}]`;
+            const view = views.find(v => v.id === id);
+            if (view === undefined) throw new BoardRefusedError(at, `The list names view '${id}', which the Board does not have.`);
+            if (view.kind === 'pivotChart') throw new BoardRefusedError(at, `The list names view '${id}', the chart of a pivot, which is read with no other chart.`);
+            if (view.kind !== 'chart') throw new BoardRefusedError(at, `The list names view '${id}', a ${kindOf(view)}; charts are read together, and no other view.`);
+            if (view.axis === undefined) throw new BoardRefusedError(at, `The list names view '${id}', drawn as circles, which are read along no axis.`);
+            if (placed.has(id)) throw new BoardRefusedError(at, `View '${id}' stands in another list already; a chart is read with those of one list.`);
+            placed.add(id);
+            first ??= { id, axis: view.axis };
+            if (view.axis !== first.axis) {
+                throw new BoardRefusedError(at, `View '${id}' is along ${view.axis} and view '${first.id}' along ${first.axis}; charts read together have axes that hold the same.`);
+            }
+        });
+        return ids;
+    }));
 }
 
 function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes): readonly BoardLink[] {
@@ -472,7 +508,10 @@ function reaches(links: readonly BoardLink[], from: string, to: string): boolean
 }
 
 function names(owner: JsonObject, name: string, path: string, missing: string): readonly string[] {
-    const list = jsonMember(owner, name);
+    return namesIn(jsonMember(owner, name), path, missing);
+}
+
+function namesIn(list: JsonValue | undefined, path: string, missing: string): readonly string[] {
     if (!isJsonArray(list) || list.length === 0) throw new BoardRefusedError(path, missing);
     const read: string[] = [];
     list.forEach((item, i) => {
@@ -506,8 +545,8 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
         case 'chart': {
             // Its input is its pivot's, which may stand after it: filled in once every view is read.
             if (namesPivot(spec)) return Object.freeze({ kind: 'pivotChart', id, title, chart: readPivotChartSpec(spec, at), data: Object.freeze([]) });
-            const { data, series } = readChartView(spec, at, shape);
-            return Object.freeze({ kind, id, title, spec: jsonRawText(spec), data, series });
+            const { data, series, axis } = readChartView(spec, at, shape);
+            return Object.freeze({ kind, id, title, spec: jsonRawText(spec), data, series, axis });
         }
         case 'figure': {
             const figure = readFigureSpec(spec, at, shape);

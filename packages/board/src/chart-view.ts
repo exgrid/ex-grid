@@ -3,7 +3,7 @@
 // declarations alone so that a column an input does not declare is refused with the rest of the Board.
 
 import { BoardRefusedError, isJsonArray, isJsonObject, jsonMember, jsonRawText, type DataShape, type JsonObject, type JsonValue } from '@ex-grid/data';
-import { ChartSpecRefusedError, readChartSpec, type ChartData } from '@ex-grid/chart';
+import { ChartSpecRefusedError, readChartSpec, type AxisValues, type ChartData } from '@ex-grid/chart';
 
 /** Said where a Board's chart is a Chart Spec of a 3D surface. */
 export const surfaceRefusal =
@@ -21,6 +21,7 @@ export interface BoardChartSeries {
 export interface ChartViewReads {
     readonly data: readonly string[];
     readonly series: readonly BoardChartSeries[];
+    readonly axis: AxisValues | undefined;
 }
 
 /** Reads a chart view's spec standing at `path`. */
@@ -71,7 +72,11 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
         const x = isJsonObject(one) ? jsonMember(one, 'x') : undefined;
         return typeof from === 'string' ? [Object.freeze({ data: from, x: typeof x === 'string' ? x : undefined })] : [];
     });
-    return Object.freeze({ data: Object.freeze(data), series: Object.freeze(read) });
+    const axis = jsonMember(spec, 'axis');
+    const values = isJsonObject(axis) && jsonMember(spec, 'round') === undefined ? jsonMember(axis, 'values') : undefined;
+    return Object.freeze({
+        data: Object.freeze(data), series: Object.freeze(read), axis: values === 'dates' || values === 'numbers' || values === 'labels' ? values : undefined,
+    });
 }
 
 /** An input's declared columns as a table of no rows. */

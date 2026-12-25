@@ -68,6 +68,8 @@ Window**: read from the Window, a row only filtered out of the grid would be rep
 scrolls the grid to that row and puts Focus on it. Nothing links on hover, in either direction: it
 would cost a round trip per pointer move on the Server host, draw a second hover band beside the
 grid's own (ADR-0029), and widen the chart's JavaScript entry (ADR-0255).
+*(2026-12-24: charts are read together with charts, in the browser alone, where the page hands them one Chart Sync,
+[ADR-0932](./0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md). A grid and a chart still are not.)*
 
 ## A level read away from zero
 

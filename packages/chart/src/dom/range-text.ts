@@ -24,8 +24,8 @@ function upper(text: string): string {
 // with one point, and an exponent; no group separator.
 const floatText = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
-// The last moment of a day each Clock writes, so that the end shown again reads as the end it was.
-const lastOfDay: Readonly<Record<ChartAxis['clock'], number>> = { day: 0, minute: 86_340_000, second: 86_399_000, millisecond: 86_399_999 };
+/** The last moment of a day each Clock writes, so that the end shown again reads as the end it was. */
+export const lastOfDay: Readonly<Record<ChartAxis['clock'], number>> = { day: 0, minute: 86_340_000, second: 86_399_000, millisecond: 86_399_999 };
 
 /**
  * Reads `text` as a position of `axis`; empty or blank text is the axis' own end. Where the positions have times, a day alone is its start as
