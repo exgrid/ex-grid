@@ -491,6 +491,62 @@ export type CustomFunctionValue = number | string | boolean | Value;
 export function cycleReference(text: string, selectionStart: number, selectionEnd: number): ReferenceCycle | undefined;
 
 // @public
+export class DataBar {
+    constructor(parts: DataBarParts);
+    readonly axis: DataBarAxis;
+    readonly axisColour: CellColour;
+    readonly borderColour: CellColour | undefined;
+    readonly colour: CellColour;
+    readonly direction: DataBarDirection;
+    equals(other: DataBar): boolean;
+    readonly gradient: boolean;
+    // @internal
+    mapFormulas(map: (formula: string) => string): DataBar;
+    readonly max: DataBarEnd;
+    readonly maxLength: number;
+    readonly min: DataBarEnd;
+    readonly minLength: number;
+    readonly negativeBorderColour: CellColour | undefined;
+    readonly negativeColour: CellColour | undefined;
+    readonly showsValue: boolean;
+    with(parts: Partial<DataBarParts>): DataBar;
+}
+
+// @public
+export const dataBarAxes: readonly DataBarAxis[];
+
+// @public
+export type DataBarAxis = 'automatic' | 'middle' | 'none';
+
+// @public
+export type DataBarDirection = 'context' | 'leftToRight' | 'rightToLeft';
+
+// @public
+export const dataBarDirections: readonly DataBarDirection[];
+
+// @public
+export type DataBarEnd = {
+    readonly at: 'auto';
+} | ScalePlace;
+
+// @public
+export interface DataBarParts {
+    readonly axis?: DataBarAxis | undefined;
+    readonly axisColour?: CellColour | undefined;
+    readonly borderColour?: CellColour | undefined;
+    readonly colour: CellColour;
+    readonly direction?: DataBarDirection | undefined;
+    readonly gradient?: boolean | undefined;
+    readonly max?: DataBarEnd | undefined;
+    readonly maxLength?: number | undefined;
+    readonly min?: DataBarEnd | undefined;
+    readonly minLength?: number | undefined;
+    readonly negativeBorderColour?: CellColour | undefined;
+    readonly negativeColour?: CellColour | undefined;
+    readonly showsValue?: boolean | undefined;
+}
+
+// @public
 export class DeclaredFunction {
     static get all(): readonly DeclaredFunction[];
     readonly arguments: string;
@@ -576,6 +632,12 @@ export type FormatCondition = {
 } | {
     readonly kind: 'colourScale';
     readonly points: readonly ColourScalePoint[];
+} | {
+    readonly kind: 'dataBar';
+    readonly bar: DataBar;
+} | {
+    readonly kind: 'iconSet';
+    readonly icons: IconSet;
 };
 
 // @public
@@ -656,6 +718,50 @@ export interface HiddenRun {
 
 // @public
 export type HorizontalAlignment = 'general' | 'left' | 'center' | 'right';
+
+// @public
+export function iconCount(set: IconSetName): number;
+
+// @public
+export class IconSet {
+    constructor(parts: IconSetParts);
+    equals(other: IconSet): boolean;
+    iconAt(step: number): SetIcon | undefined;
+    readonly icons: readonly (SetIcon | undefined)[] | undefined;
+    // @internal
+    mapFormulas(map: (formula: string) => string): IconSet;
+    readonly reversed: boolean;
+    readonly set: IconSetName;
+    readonly showsValue: boolean;
+    readonly steps: readonly IconStep[];
+    with(parts: Partial<IconSetParts>): IconSet;
+}
+
+// @public
+export type IconSetName = '3Arrows' | '3ArrowsGray' | '3Flags' | '3TrafficLights1' | '3TrafficLights2' | '3Signs' | '3Symbols' | '3Symbols2' | '4Arrows' | '4ArrowsGray' | '4RedToBlack' | '4Rating' | '4TrafficLights' | '5Arrows' | '5ArrowsGray' | '5Rating' | '5Quarters' | '3Stars' | '3Triangles' | '5Boxes';
+
+// @public
+export const iconSetNames: readonly IconSetName[];
+
+// @public
+export interface IconSetParts {
+    readonly icons?: readonly (SetIcon | undefined)[] | undefined;
+    readonly reversed?: boolean | undefined;
+    readonly set: IconSetName;
+    readonly showsValue?: boolean | undefined;
+    readonly steps?: readonly IconStep[] | undefined;
+}
+
+// @public
+export type IconStep = {
+    readonly at: 'number' | 'percent' | 'percentile';
+    readonly value: number;
+    readonly orEqual?: boolean;
+} | {
+    readonly at: 'formula';
+    readonly formula: string;
+    readonly orEqual?: boolean;
+};
 
 // @public
 export class LinkedTable {
@@ -793,7 +899,24 @@ export class RepeatedKeyError extends Error {
 export const rowCount = 1048576;
 
 // @public
+export type ScalePlace = {
+    readonly at: 'min' | 'max';
+} | {
+    readonly at: 'number' | 'percent' | 'percentile';
+    readonly value: number;
+} | {
+    readonly at: 'formula';
+    readonly formula: string;
+};
+
+// @public
 export function serialFromDate(year: number, month: number, day: number): number | undefined;
+
+// @public
+export interface SetIcon {
+    readonly index: number;
+    readonly set: IconSetName;
+}
 
 // @public
 export class Sheet {
@@ -938,6 +1061,7 @@ export class Sheet {
     getRowAlignment(row: number): HorizontalAlignment | undefined;
     getRowLocked(row: number): boolean | undefined;
     getRowNumberFormat(row: number): NumberFormat | undefined;
+    getShownDrawing(address: CellAddress): ShownDrawing | undefined;
     getShownFormat(address: CellAddress): CellFormat;
     getValue(address: CellAddress): Value | undefined;
     getWidthOnEntry(address: CellAddress): number | undefined;
@@ -1416,6 +1540,26 @@ export class SheetStep {
     redo(): SheetChange;
     readonly sheet: Sheet;
     undo(): SheetChange;
+}
+
+// @public
+export interface ShownDataBar {
+    readonly axis: {
+        readonly at: number;
+        readonly colour: CellColour;
+    } | undefined;
+    readonly borderColour: CellColour | undefined;
+    readonly colour: CellColour;
+    readonly fade: 'left' | 'right' | undefined;
+    readonly from: number;
+    readonly to: number;
+}
+
+// @public
+export interface ShownDrawing {
+    readonly bar: ShownDataBar | undefined;
+    readonly icon: SetIcon | undefined;
+    readonly showsValue: boolean;
 }
 
 // @public
