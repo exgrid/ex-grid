@@ -63,8 +63,9 @@ not in the page the grid holds. It is refused so.
 ### 3. In a sheet
 
 An entry names a `range`, and its `when` is a Formula written for the range's first cell, `"=C2<-B2"`, as Excel's rule by formula
-is. Each becomes a Conditional Format of the Sheet, in Excel's order: judged by the engine, following what the user types, listed
-in the Rules Manager for the user to change, and written to `.xlsx`.
+is. Each becomes a Conditional Format of the Sheet, in Excel's order: judged by the engine, following what the user types, and
+written to `.xlsx`, where Excel's Rules Manager lists it. A Board's sheet shows no toolbar, so ExSheet's own Rules Manager is not reached
+there; an ExSheet that opens the same document with one lists them too.
 
 - **The looks stand before the paints**, whatever order they are written in, so that a look shows over a ground here as in a grid. Among
   the looks the first that holds decides.
