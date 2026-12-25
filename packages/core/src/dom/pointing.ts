@@ -18,7 +18,7 @@ import type { OpenEdit } from './open-edit';
 
 /** What Point asks of the grid. */
 export type PointingHost<Row> = Pick<GridHost<Row>,
-    'answerOut' | 'askReferences' | 'away' | 'closeCompletion' | 'destroyed' | 'editText' | 'extent' | 'invalidate'
+    'askReferences' | 'away' | 'closeCompletion' | 'destroyed' | 'editText' | 'extent' | 'inputOrder' | 'invalidate'
     | 'openEdit' | 'options' | 'requestCompletion' | 'reveals' | 'selection' | 'setDragging'>;
 
 // What the writes of one pointing join in the edit's undo history: the References written as the outline moves, by
@@ -478,7 +478,7 @@ export class Pointing<Row> {
         if (typeof given !== 'string' || given === '') throw new TypeError('A text written from outside is a non-empty string (ADR-0058).');
         const edit = this.#grid.openEdit;
         // A commit waiting on its verdict keeps the text that verdict judges (ADR-0380).
-        if (this.#grid.destroyed || edit === undefined || this.#grid.answerOut || this.state() === 'none') return false;
+        if (this.#grid.destroyed || edit === undefined || this.#grid.inputOrder.answerOut || this.state() === 'none') return false;
         if (!this.continues(edit)) {
             // Nothing this Point wrote stands: the text goes in at the caret.
             this.end();
@@ -507,7 +507,7 @@ export class Pointing<Row> {
     takeBackFromOutside(): boolean {
         const edit = this.#grid.openEdit;
         const before = this.#before;
-        if (this.#grid.destroyed || edit === undefined || this.#grid.answerOut || before === undefined || !this.#fromOutside
+        if (this.#grid.destroyed || edit === undefined || this.#grid.inputOrder.answerOut || before === undefined || !this.#fromOutside
             || !this.continues(edit)) return false;
         this.#before = undefined;
         this.#grid.setDragging(false);

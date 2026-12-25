@@ -18,8 +18,8 @@ import type { GridHost } from './grid-host';
 
 /** What adding and deleting rows asks of the grid. */
 export type RowEditsHost<Row> = Pick<GridHost<Row>,
-    'asOneStep' | 'destroyed' | 'focusAt' | 'handedVersion' | 'invalidate' | 'labelOf' | 'options' | 'placeWork'
-    | 'reconcileSelection' | 'sayRefusal' | 'selection' | 'sequence' | 'source' | 'state' | 'totalRows'>;
+    'asOneStep' | 'destroyed' | 'focusAt' | 'handedVersion' | 'invalidate' | 'labelOf' | 'options'
+    | 'reconcileSelection' | 'sayRefusal' | 'selection' | 'sequence' | 'source' | 'state' | 'totalRows' | 'works'>;
 
 /** What the Consumer said it did with a rows' intent, and where the Focus goes for it (ADR-0858). */
 type RowsDone<Row> =
@@ -96,7 +96,7 @@ export class RowEdits<Row> {
             this.#grid.invalidate();
         };
         const answer = this.#grid.asOneStep(raise);
-        if (isThenable(answer)) this.#grid.placeWork(async () => { await answer; answered(); });
+        if (isThenable(answer)) this.#grid.works.place(async () => { await answer; answered(); });
         else answered();
     }
 

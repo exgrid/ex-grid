@@ -20,9 +20,9 @@ import type { OpenEdit, EditChoices, EditCalendar } from './open-edit';
 
 /** What the help under an editor asks of the grid. */
 export type EntryHelpHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'answerOut' | 'askReferences' | 'bandHeightPx' | 'bar' | 'barPx' | 'cellLeftPx' | 'commitCancelled'
-    | 'commitEdit' | 'destroyed' | 'editText' | 'entryContext' | 'formulaBarPx' | 'gateReferenceTexts' | 'geometry'
-    | 'holdEdit' | 'ids' | 'invalidate' | 'labelOf' | 'openEdit' | 'options' | 'pend' | 'point' | 'root' | 'scroller'
+    'answer' | 'askReferences' | 'bandHeightPx' | 'bar' | 'barPx' | 'cellLeftPx' | 'commitCancelled' | 'commitEdit'
+    | 'destroyed' | 'editText' | 'entryContext' | 'formulaBarPx' | 'gateReferenceTexts' | 'geometry' | 'holdEdit'
+    | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf' | 'openEdit' | 'options' | 'point' | 'root' | 'scroller'
     | 'scrollTopPx' | 'visibleHeightPx' | 'visibleWidthPx'>;
 
 /** Stands the candidates, the choices or the calendar under the editor, and writes into the edit what is taken from them. */
@@ -320,7 +320,7 @@ export class EntryHelp<Row> {
         if (choices === undefined) return true;
         const name = itemAt(this.#grid.options.columns, edit.cell.column).column.name;
         if (choices.listed === undefined) {
-            this.#grid.pend(defined(choices.asked, 'the choices a commit waits for'), {
+            this.#grid.inputOrder.pend(defined(choices.asked, 'the choices a commit waits for'), {
                 controller: new AbortController(), edit, phase: 'verdict', cancelled: () => { this.#grid.commitCancelled(edit, name); },
             }, retake, again, () => {
                 // Nothing can judge the text, so it is held with the reason; a new edit asks again (ADR-0850 section 3).
@@ -393,7 +393,7 @@ export class EntryHelp<Row> {
     // A day pressed: written, as a press on a choice writes it, the Focus staying on its cell.
     #chooseDay(day: IsoDay): void {
         const edit = this.#grid.openEdit;
-        if (edit?.calendar === undefined || this.#grid.answerOut) return;
+        if (edit?.calendar === undefined || this.#grid.inputOrder.answerOut) return;
         this.#grid.answer();
         this.#writeDay(edit, day);
         this.#grid.commitEdit(false);

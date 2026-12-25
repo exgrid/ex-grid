@@ -13,11 +13,11 @@ import type { ClientPoint } from './open-edit';
 /** What touch asks of the grid. */
 export type TouchInputHost<Row> = Pick<GridHost<Row>,
     'answer' | 'apply' | 'bands' | 'cellLeftPx' | 'cellUnder' | 'commitEdit' | 'contactAt' | 'destroyed' | 'draggedFrom'
-    | 'dragging' | 'edgeScroll' | 'extent' | 'fillHandle' | 'geometry' | 'invalidate' | 'isEditableCell' | 'keepTab'
-    | 'keyField' | 'layers' | 'openContextMenu' | 'openEdit' | 'openingTextAt' | 'options' | 'point'
+    | 'dragging' | 'edgeScroll' | 'extent' | 'fillHandle' | 'geometry' | 'inputOrder' | 'invalidate' | 'isEditableCell'
+    | 'keepTab' | 'keyField' | 'layers' | 'openContextMenu' | 'openEdit' | 'openingTextAt' | 'options' | 'point'
     | 'reconcileSelection' | 'reports' | 'root' | 'rowPanels' | 'scrollLeftPx' | 'scrollTopPx' | 'selection'
-    | 'sequence' | 'setDragging' | 'spacer' | 'startEdit' | 'stepInTurn' | 'styles' | 'tellEditNotOpened' | 'tookPress'
-    | 'typesInto' | 'viewport' | 'viewportYOf' | 'visible'>;
+    | 'sequence' | 'setDragging' | 'spacer' | 'startEdit' | 'styles' | 'tellEditNotOpened' | 'tookPress' | 'typesInto'
+    | 'viewport' | 'viewportYOf' | 'visible'>;
 
 // The Selection Handle as its layer drew it (ADR-0700): its box's top-left in the layer, and the layer.
 interface DrawnSelectionHandle {
@@ -286,7 +286,7 @@ export class TouchInput<Row> {
             if (candidate.kind === 'longPress') this.#openMenu(press.at, press.leftPx, press.topPx, press.client);
             else if (candidate.kind === 'doubleTap') this.edit(press.at, press.client);
         };
-        if (!this.#grid.stepInTurn(take)) take();
+        if (!this.#grid.inputOrder.stepInTurn(take)) take();
     }
 
     // A long press on the rows: the Selection's actions, as a secondary click opens them (ADR-0045 Q5). Inside the
@@ -337,7 +337,7 @@ export class TouchInput<Row> {
             if (focus === undefined || geometry === undefined) return;
             this.#openMenu(focus, this.#grid.cellLeftPx(focus.column), geometry.viewportTopPxOf(focus.row, this.#grid.scrollTopPx), press.client);
         };
-        if (!this.#grid.stepInTurn(take)) take();
+        if (!this.#grid.inputOrder.stepInTurn(take)) take();
     }
 
     // A finger taken on the Selection Handle (ADR-0045 Q6, ADR-0700): the drag follows it wherever it goes, the Viewport

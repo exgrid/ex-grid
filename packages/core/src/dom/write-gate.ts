@@ -17,9 +17,9 @@ import type { OpenEdit } from './open-edit';
 
 /** What a write's way to the Consumer asks of the grid. */
 export type WriteGateHost<Row> = Pick<GridHost<Row>,
-    'aimDropped' | 'apply' | 'extent' | 'firstVisibleCell' | 'labelOf' | 'noteUserWrite' | 'options' | 'pend'
-    | 'pendingUnderWay' | 'reconcileSelection' | 'refuse' | 'say' | 'sayRefusal' | 'selection' | 'sequence' | 'source'
-    | 'state' | 'userWriteAnswered'>;
+    'aims' | 'apply' | 'extent' | 'firstVisibleCell' | 'inputOrder' | 'labelOf' | 'noteUserWrite' | 'options'
+    | 'reconcileSelection' | 'refuse' | 'say' | 'sayRefusal' | 'selection' | 'sequence' | 'source' | 'state'
+    | 'userWriteAnswered'>;
 
 /** What every write the grid raises goes through, whichever gesture raised it. */
 export class WriteGate<Row> {
@@ -86,7 +86,7 @@ export class WriteGate<Row> {
     pend(
         answer: PromiseLike<unknown>, intent: GridPasteIntent | GridFillIntent, controller: AbortController, written: UserWrite, landed: () => void,
     ): void {
-        this.#grid.pend(answer, {
+        this.#grid.inputOrder.pend(answer, {
             controller, edit: undefined, phase: 'intent', underWay: true,
             cancelled: () => {
                 this.answered(intent, written, true);
@@ -100,7 +100,7 @@ export class WriteGate<Row> {
             return true;
         }, () => { this.answered(intent, written, true); });
         // Said once, as it starts: the root says it for as long as it lasts (ADR-0240 section 12).
-        if (this.#grid.pendingUnderWay) this.#grid.say(this.#grid.labelOf(pasteUnderWayId));
+        if (this.#grid.inputOrder.underWay) this.#grid.say(this.#grid.labelOf(pasteUnderWayId));
     }
 
     // Whether a write key is the grid's: someone hears the write, and some column takes one.
@@ -121,7 +121,7 @@ export class WriteGate<Row> {
     target(): Selection | undefined {
         this.#grid.source.publishGathered?.();
         this.#grid.reconcileSelection();
-        const dropped = this.#grid.aimDropped;
+        const dropped = this.#grid.aims.dropped?.reason;
         if (dropped !== undefined) {
             this.#grid.refuse({ kind: 'paste', reason: dropped === 'sourceChanged' ? 'sourceChanged' : 'orderMoved' });
             return undefined;
@@ -169,7 +169,7 @@ export class WriteGate<Row> {
         const reading = Promise.all(ask.runs.map(async run => (holds(run)
             ? window.slice(run.start - windowStart, run.start - windowStart + run.count)
             : source.rows(run, controller.signal))));
-        this.#grid.pend(reading, {
+        this.#grid.inputOrder.pend(reading, {
             controller, edit, phase: 'rows',
             cancelled: cancelled ?? ((): void => { this.#grid.refuse({ kind: 'paste', reason: 'cancelled' }); }),
         }, false, answers => {

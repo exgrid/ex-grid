@@ -480,6 +480,10 @@ export interface PendingCommit<Row> {
     readonly stilled: HTMLInputElement | HTMLTextAreaElement | undefined;
 }
 
+/** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
+export type PendingDetails<Row> =
+    Pick<PendingCommit<Row>, 'controller' | 'edit' | 'phase' | 'cancelled' | 'underWay' | 'answersCancel' | 'answeredBeforeCancel'>;
+
 /**
  * The turn of work placed in the Input Order, handed to that work (ADR-0240 section 6). Work placed through it runs at
  * once, inside that turn, rather than after the inputs held behind it: the inputs made meanwhile wait behind both. It

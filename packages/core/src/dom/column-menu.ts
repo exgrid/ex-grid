@@ -24,8 +24,8 @@ import type { GridHost } from './grid-host';
 
 /** What a column's menu asks of the grid. */
 export type ColumnMenuHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'answerInput' | 'apply' | 'columnDrag' | 'columnNamed' | 'commitEdit' | 'extent' | 'firstVisibleRow'
-    | 'fittedPx' | 'grouping' | 'ids' | 'invalidate' | 'labelOf' | 'openColumnPanel' | 'options' | 'pointedAtNow'
+    'answer' | 'apply' | 'columnDrag' | 'columnNamed' | 'commitEdit' | 'extent' | 'firstVisibleRow' | 'fittedPx'
+    | 'grouping' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf' | 'openColumnPanel' | 'options' | 'pointedAtNow'
     | 'popovers' | 'reconcileSelection' | 'root' | 'sayRefusal' | 'selection' | 'source' | 'state' | 'styles'
     | 'takeChromeFocus' | 'toggledFocus' | 'touch'>;
 
@@ -130,7 +130,7 @@ export class ColumnMenu<Row> {
         };
         const slot = this.#grid.options.chrome?.filterPanel;
         if (slot === undefined) return new FilterPanel(doc, model, answers);
-        return new SlottedFilterPanel(doc, slot, model, { ...answers, answered: this.#grid.answerInput },
+        return new SlottedFilterPanel(doc, slot, model, { ...answers, answered: this.#grid.inputOrder.answerInput },
             (control, preventScroll, owed) => { this.#grid.takeChromeFocus(control, preventScroll, owed); });
     }
 

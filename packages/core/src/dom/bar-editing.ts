@@ -15,10 +15,10 @@ import type { GridHost } from './grid-host';
 
 /** What the Formula Bar asks of the grid. */
 export type BarEditingHost<Row> = Pick<GridHost<Row>,
-    'afterTyping' | 'answer' | 'bar' | 'caretMoved' | 'discardedAim' | 'dragging' | 'editedOnLines' | 'editsIn'
-    | 'editText' | 'fieldFocused' | 'fillHandle' | 'formulaBarPx' | 'headings' | 'heldRowAt' | 'invalidate' | 'labelOf'
-    | 'openEdit' | 'openingTextAt' | 'options' | 'placeholderMode' | 'point' | 'popovers' | 'reconcileSelection'
-    | 'root' | 'scroller' | 'selection' | 'startEdit' | 'takeKeyboard' | 'typesInto'>;
+    'afterTyping' | 'aims' | 'answer' | 'bar' | 'caretMoved' | 'dragging' | 'editedOnLines' | 'editsIn' | 'editText'
+    | 'fieldFocused' | 'fillHandle' | 'formulaBarPx' | 'headings' | 'heldRowAt' | 'invalidate' | 'labelOf' | 'openEdit'
+    | 'openingTextAt' | 'options' | 'placeholderMode' | 'point' | 'popovers' | 'reconcileSelection' | 'root'
+    | 'scroller' | 'selection' | 'startEdit' | 'takeKeyboard' | 'typesInto'>;
 
 // What the Formula Bar last read of the Focus, and what it was read through (ADR-0051).
 interface BarReading<Row> {
@@ -84,7 +84,7 @@ export class BarEditing<Row> {
         // The bar holds the keyboard now: a menu standing closes without taking it back (ADR-0050, item 16).
         this.#grid.popovers.close(false);
         this.#grid.reconcileSelection();
-        if (this.#grid.discardedAim()) return;
+        if (this.#grid.aims.discarded()) return;
         const focus = this.#grid.selection.focus;
         const held = focus === undefined ? undefined : this.#grid.heldRowAt(focus.row);
         if (focus === undefined || held === undefined || !this.#grid.editsIn(focus.column, held.row) || !this.#grid.typesInto(focus) || !this.#grid.bar.editable) return;

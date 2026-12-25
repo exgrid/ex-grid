@@ -12,7 +12,7 @@ import type { RowBand } from './row-bands';
 
 /** What the Keyboard Field asks of the grid. */
 export type KeyboardFieldHost<Row> = Pick<GridHost<Row>,
-    'aimNow' | 'bands' | 'canEdit' | 'destroyed' | 'editorPlace' | 'editorTyped' | 'editText' | 'firstVisibleCell'
+    'aims' | 'bands' | 'canEdit' | 'destroyed' | 'editorPlace' | 'editorTyped' | 'editText' | 'firstVisibleCell'
     | 'focusEditor' | 'invalidate' | 'keyField' | 'keyFieldLayer' | 'openEdit' | 'options' | 'placement'
     | 'reconcileSelection' | 'reveals' | 'root' | 'rowAt' | 'scrollClearance' | 'selection' | 'styles' | 'takesTyping'
     | 'typeAimed' | 'visible' | 'write'>;
@@ -102,7 +102,7 @@ export class KeyboardField<Row> {
         this.#grid.keyField.classList.add('ex-key-field-composing');
         if (this.#grid.openEdit !== undefined) return;
         this.#grid.reconcileSelection();
-        this.#aim = this.#grid.aimNow();
+        this.#aim = this.#grid.aims.now();
         // Whole, clear of the header band and the Pinned Columns, where a scroll left it partly under them too
         // (ADR-0204's section of 2026-12-12). A Focus wholly in view moves nothing.
         const focus = this.#grid.selection.focus;

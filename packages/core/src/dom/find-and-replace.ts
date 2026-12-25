@@ -33,11 +33,11 @@ import type { HeaderMatches } from './header-band';
 
 /** What Find asks of the grid. */
 export type FindHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'answerInput' | 'apply' | 'askSummaryAgain' | 'asOneStep' | 'destroyed' | 'entryContext' | 'extent'
-    | 'heardNow' | 'inOrder' | 'intentAnswered' | 'invalidate' | 'labelOf' | 'noteUserWrite' | 'openingTextAt'
-    | 'options' | 'paintedTextAt' | 'pend' | 'pendStep' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root'
-    | 'rowAt' | 'rowNumbered' | 'rowNumberOf' | 'sayRefusal' | 'selection' | 'sequence' | 'slotsDrawn' | 'slotsOwed'
-    | 'source' | 'state' | 'stepInTurn' | 'supersedeFill' | 'takeChromeFocus' | 'totalRows' | 'verdictOf'>;
+    'answer' | 'apply' | 'askSummaryAgain' | 'asOneStep' | 'destroyed' | 'entryContext' | 'extent' | 'heardNow'
+    | 'inputOrder' | 'intentAnswered' | 'invalidate' | 'labelOf' | 'noteUserWrite' | 'openingTextAt' | 'options'
+    | 'paintedTextAt' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root' | 'rowAt' | 'rowNumbered' | 'rowNumberOf'
+    | 'sayRefusal' | 'selection' | 'sequence' | 'slotsDrawn' | 'slotsOwed' | 'source' | 'state' | 'supersedeFill'
+    | 'takeChromeFocus' | 'totalRows' | 'verdictOf' | 'works'>;
 
 // The names of columns, as a request carries them.
 function named<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
@@ -227,8 +227,8 @@ export class FindAndReplace<Row> {
         if (slot === undefined) return new FindPanel(doc, this.#held, label, answers);
         return new SlottedFindPanel(doc, slot, this.#held, label,
             {
-                ...answers, answered: this.#grid.answerInput, close: () => { this.#grid.popovers.close(true); },
-                inTurn: input => { if (!this.#grid.stepInTurn(input)) input(); },
+                ...answers, answered: this.#grid.inputOrder.answerInput, close: () => { this.#grid.popovers.close(true); },
+                inTurn: input => { if (!this.#grid.inputOrder.stepInTurn(input)) input(); },
             },
             (control, preventScroll, owed) => { this.#grid.takeChromeFocus(control, preventScroll, owed); });
     }
@@ -321,7 +321,7 @@ export class FindAndReplace<Row> {
      * nobody's, and an Escape cancels it.
      */
     #step(backward: boolean): void {
-        if (this.#grid.stepInTurn(() => { this.#step(backward); })) return;
+        if (this.#grid.inputOrder.stepInTurn(() => { this.#step(backward); })) return;
         const source = this.#grid.source;
         if (this.#grid.popovers.findPlace === undefined || this.#held.text === '' || source.find === undefined) return;
         this.giveUpStep();
@@ -377,7 +377,7 @@ export class FindAndReplace<Row> {
             throw error;
         });
         // Cancelled by an Escape: nothing moves, and no "No match" is claimed, as for a step given up.
-        this.#grid.pendStep(landed, stepping, () => {
+        this.#grid.inputOrder.pendStep(landed, stepping, () => {
             if (this.#stepping !== stepping) return;
             this.#stepping = undefined;
             this.#setOutcome({ kind: 'none' });
@@ -623,7 +623,7 @@ export class FindAndReplace<Row> {
             const answer = choicesOf(editor, holding.row, name);
             if (isThenable(answer)) {
                 const { row } = holding;
-                this.#grid.pend(answer, { controller, edit: undefined, phase: 'verdict', cancelled }, false, later => {
+                this.#grid.inputOrder.pend(answer, { controller, edit: undefined, phase: 'verdict', cancelled }, false, later => {
                     this.#replaceOne({ row, listed: checkedChoices(later, name) });
                     return true;
                 });
@@ -657,7 +657,7 @@ export class FindAndReplace<Row> {
                 replaced();
                 return;
             }
-            this.#grid.pend(answer, {
+            this.#grid.inputOrder.pend(answer, {
                 controller, edit: undefined, phase: 'intent',
                 cancelled: () => {
                     this.#grid.intentAnswered(intent, written, true);
@@ -753,7 +753,7 @@ export class FindAndReplace<Row> {
             // inputs made meanwhile wait for it, so a key lands where it would had the drawing come at once (spine rule
             // 6). What is owed is the grid's whole, which may wait on more than the panel: later, never elsewhere.
             if (lentTo !== null && standing instanceof SlottedFindPanel && this.#grid.slotsOwed && !this.#grid.destroyed) {
-                void this.#grid.inOrder(async () => { await this.#grid.slotsDrawn(); giveBack(); });
+                void this.#grid.works.inOrder(async () => { await this.#grid.slotsDrawn(); giveBack(); });
             } else {
                 giveBack();
             }
@@ -829,7 +829,7 @@ export class FindAndReplace<Row> {
      * The Focus does not move: the list is the whole set, and a line chosen from it moves the Focus there.
      */
     #listAll(): void {
-        if (this.#grid.stepInTurn(() => { this.#listAll(); })) return;
+        if (this.#grid.inputOrder.stepInTurn(() => { this.#listAll(); })) return;
         const panel = this.#grid.popovers.findPlace;
         const source = this.#grid.source;
         if (panel === undefined || this.#held.text === '' || !this.#canFindAll) return;
@@ -861,7 +861,7 @@ export class FindAndReplace<Row> {
      * order: what the contents list is theirs to drop.
      */
     #listOwn(made: () => GridFindAllList): void {
-        if (this.#grid.stepInTurn(() => { this.#listOwn(made); })) return;
+        if (this.#grid.inputOrder.stepInTurn(() => { this.#listOwn(made); })) return;
         const panel = this.#grid.popovers.findPlace;
         if (panel === undefined || this.#held.text === '') return;
         this.#dropList();
@@ -1004,7 +1004,7 @@ export class FindAndReplace<Row> {
         });
         if (pended === undefined) return;
         // Cancelled by an Escape: no list is shown for a first page, and a choice waiting on its page moves nothing.
-        this.#grid.pendStep(landed, controller, () => {
+        this.#grid.inputOrder.pendStep(landed, controller, () => {
             if (list.asking.get(page) !== controller) return;
             list.asking.delete(page);
             if (pended === 'first' && this.#list === list) this.#dropList();
@@ -1067,7 +1067,7 @@ export class FindAndReplace<Row> {
      * End's in a long list, waits for its page as an answer out, and is chosen once it is in.
      */
     #choose(list: FindAllHeld<Row>, index: number): void {
-        if (this.#grid.stepInTurn(() => { this.#choose(list, index); })) return;
+        if (this.#grid.inputOrder.stepInTurn(() => { this.#choose(list, index); })) return;
         this.#chooseNow(list, index, true);
     }
 

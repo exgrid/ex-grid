@@ -8,8 +8,8 @@ import { enterPanel } from './keyboard-target';
 
 /** What the keyboard's way into a Row Panel asks of the grid. */
 export type RowPanelKeyboardHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'buttons' | 'extent' | 'inOrder' | 'keyboardHere' | 'options' | 'reconcileSelection' | 'reveals' | 'rowAt'
-    | 'rowPanelHeightsNow' | 'rowPanels' | 'selection' | 'takeKeyboard'>;
+    'apply' | 'buttons' | 'extent' | 'keyboardHere' | 'options' | 'reconcileSelection' | 'reveals' | 'rowAt'
+    | 'rowPanelHeightsNow' | 'rowPanels' | 'selection' | 'takeKeyboard' | 'works'>;
 
 // F6 taken and its panel not entered yet (ADR-0876 section 6): the row, and what lets go of the inputs made since.
 interface RowPanelEntry {
@@ -43,7 +43,7 @@ export class RowPanelKeyboard<Row> {
         this.#owed?.entered();
         this.#owed = undefined;
         if (this.#grid.rowAt(focus.row) !== undefined) {
-            void this.#grid.inOrder(() => new Promise<void>(resolve => { this.#owed = { row: focus.row, entered: resolve }; }));
+            void this.#grid.works.inOrder(() => new Promise<void>(resolve => { this.#owed = { row: focus.row, entered: resolve }; }));
         }
         this.#grid.reveals.show(focus);
         return true;

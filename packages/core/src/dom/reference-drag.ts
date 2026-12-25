@@ -18,7 +18,7 @@ import type { PointedText } from './pointing';
 
 /** What dragging a Reference Outline asks of the grid. */
 export type ReferenceDragHost<Row> = Pick<GridHost<Row>,
-    'answerOut' | 'askReferences' | 'bands' | 'closeCompletion' | 'editText' | 'extent' | 'geometry' | 'invalidate'
+    'askReferences' | 'bands' | 'closeCompletion' | 'editText' | 'extent' | 'geometry' | 'inputOrder' | 'invalidate'
     | 'openEdit' | 'options' | 'point' | 'readableEdge' | 'referenceOutlines' | 'root' | 'scrollLeftPx' | 'setDragging'
     | 'styles' | 'visible'>;
 
@@ -90,7 +90,7 @@ export class ReferenceDrag<Row> {
         const { referencesIn, moveReference } = this.#grid.options.referenceOutlines;
         // While cells are chosen for a Reference by touch, the outline's own handle extends it, and no grip stands over
         // that handle (ADR-0700 section 12).
-        return this.#grid.openEdit !== undefined && referencesIn !== undefined && moveReference !== undefined && !this.#grid.answerOut
+        return this.#grid.openEdit !== undefined && referencesIn !== undefined && moveReference !== undefined && !this.#grid.inputOrder.answerOut
             && this.#grid.openEdit.dialog?.stage === undefined;
     }
 

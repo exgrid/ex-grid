@@ -13,8 +13,8 @@ import type { GridHost } from './grid-host';
 
 /** What the error step asks of the grid. */
 export type ErrorStepHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'destroyed' | 'extent' | 'invalidate' | 'labelOf' | 'options' | 'pendStep' | 'reconcileSelection'
-    | 'reveals' | 'sayRefusal' | 'selection' | 'source' | 'state' | 'stepInTurn' | 'totalRows'>;
+    'apply' | 'destroyed' | 'extent' | 'inputOrder' | 'invalidate' | 'labelOf' | 'options' | 'reconcileSelection'
+    | 'reveals' | 'sayRefusal' | 'selection' | 'source' | 'state' | 'totalRows'>;
 
 /** The step to the next cell in error, asked of the Consumer. */
 export class ErrorStep<Row> {
@@ -45,7 +45,7 @@ export class ErrorStep<Row> {
      * (ADR-0451 section 3).
      */
     take(backward: boolean): void {
-        if (this.#grid.stepInTurn(() => { this.take(backward); })) return;
+        if (this.#grid.inputOrder.stepInTurn(() => { this.take(backward); })) return;
         const ask = defined(this.#grid.options.findError, 'the error step\'s findError');
         this.giveUp();
         this.#grid.reconcileSelection();
@@ -73,7 +73,7 @@ export class ErrorStep<Row> {
             if (isA(error, 'DOMException') && error.name === 'AbortError') return;
             throw error;
         });
-        this.#grid.pendStep(landed, stepping, () => {
+        this.#grid.inputOrder.pendStep(landed, stepping, () => {
             if (this.#stepping !== stepping) return;
             this.#stepping = undefined;
             this.#grid.invalidate();

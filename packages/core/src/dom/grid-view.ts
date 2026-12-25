@@ -11,26 +11,17 @@
 import { isA } from './any-window';
 import { showCaret } from './caret-shown';
 import { AutoWidth } from '../columns/auto-width';
-import { fieldCopyFlavours } from '../clipboard/clipboard-data';
 import { pasteShape, planPaste } from '../clipboard/clipboard-rules';
-import { commitAlreadyLandedId, commitCancelledId, heldInputLostId, typingNotTakenId } from '../chrome/refusal-words';
+import { commitAlreadyLandedId, commitCancelledId } from '../chrome/refusal-words';
 import { builtInCommandLabel } from '../chrome/command-labels';
 import { gridLabelIds, reloadNoticeLabelIds } from '../chrome/command-ids';
-import { filledWords } from '../chrome/filled-words';
-import { historyLabelIds } from '../chrome/history-words';
-import type { GridHistory, GridStepDirection, GridStepOutcome } from '../history/grid-history';
-import { placedCells, restoredCells, type GridRestored } from '../history/restored';
 import type { GridFilter } from '../query/filter';
 import { GridPasteIntent } from '../clipboard/paste-intent';
 import { ColumnGeometry, type ColumnRange } from '../columns/column-geometry';
 import type { HeaderGroup } from '../columns/header-groups';
 import { entryFor, textFor } from '../cells/display-text';
 import { checkedVerdict, GridEditIntent, type EditDiscardReason, type EditVerdict } from '../cells/edit-intent';
-import {
-    cancelsPending, editsAsTyped, elementDefault, eventAgain, heldEvent, heldEventTypes, heldInputOf, inputDefault, isClipboardKey,
-    keyDefault, selectionOf, typedField, typeText, type HeldInput, type PendingCommit, type GridTurn,
-} from './pending-commit';
-import { HeldTextCommit } from './held-text-commit';
+import { keyDefault, typeText, type PendingCommit, type GridTurn } from './pending-commit';
 import { EditHistory, isHistoryInput } from './edit-history';
 import type { GridMetrics, GridHeaderDisplay } from '../grid-metrics';
 import type { CellAppearance } from '../cells/cell-appearance';
@@ -44,13 +35,12 @@ import {
 import { cell as cellPosition, sameCell, type CellPosition, type GridExtent } from '../selection/cell';
 import { HeldSelection } from '../selection/held';
 import type { MergedRanges } from '../selection/merged-ranges';
-import { bottomRow, fromCorners, rangeCellCount, rangeContains, rightColumn, selectionRange, type SelectionRange } from '../selection/range';
+import { bottomRow, fromCorners, rangeContains, rightColumn, selectionRange, type SelectionRange } from '../selection/range';
 import type { ReadableEdge } from '../paint/selection-styles';
 import { Selection } from '../selection/selection';
 import { nextSort } from '../query/sort';
 import type { GridSource, GridSourceState } from '../source/grid-source';
 import { filterSearching, filtersEqual, searchesEqual, specsEqual } from '../source/filters';
-import { InMemoryGridSource } from '../source/in-memory-source';
 import { refuseRepeatedRows } from '../source/distinct-rows';
 import { keyOf, type RowKey } from '../source/row-key';
 import { rowRange, type RowRange } from '../viewport/row-range';
@@ -74,7 +64,7 @@ import { RowPanelSlots } from './row-panel-slots';
 import { editDialogStyle, fillBarStyle, type CellBoxPx, type VisualRect } from './menu-popover';
 import { ShownSlot, SlottedEditor, type CellEditorView, type GridLoadingIndicatorSlotContext } from './grid-chrome';
 import { GridMarks } from './grid-marks';
-import { headerOf, searchedColumnsOf, type GridColumn, type ResolvedColumn } from './grid-column';
+import { searchedColumnsOf, type GridColumn, type ResolvedColumn } from './grid-column';
 import { moveByKey, movingKinds } from './key-moves';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderPlace } from './header-button';
@@ -118,7 +108,7 @@ import { StatusLine } from './status-line';
 import { CellMessage } from './cell-message';
 import type { OrderTaken } from './order-taken';
 import type { PressedRow } from './pressed-row';
-import type { DroppedAim, TypingAim } from './dropped-aim';
+import type { TypingAim } from './dropped-aim';
 import { ColumnDrag } from './column-drag';
 import { RowResize } from './row-resize';
 import { TouchInput } from './touch-input';
@@ -150,6 +140,13 @@ import { HighlightTimer } from './highlight-timer';
 import { RowHeadings } from './row-headings';
 import { CellPainter, besideTextPx } from './cell-painter';
 import { RowPainter } from './row-painter';
+import { gridInputRoot } from './input-root';
+import { PlacedWorks } from './placed-works';
+import { HeldInputs } from './held-inputs';
+import { RowsAsked } from './rows-asked';
+import { TypingAims } from './typing-aims';
+import { InputOrder } from './input-order';
+import { HistorySteps } from './history-steps';
 
 // The source's state, its Window checked for a row that stands twice, a null row or a null key, unless the source
 // vouches that it holds none (ADR-0141): a new Window is walked whole, once, and a Window the grid already checked is not.
@@ -180,12 +177,6 @@ function checkPlace({ range, focus }: ViewPlace): void {
     }
 }
 
-// A commit's gesture that will not be taken again, as its commit did not land: a held row command it was stops being
-// followed (ADR-0240's note of 2026-10-19).
-function dropTrigger(trigger: HeldInput | undefined): void {
-    if (trigger?.kind === 'turn') trigger.dropped?.();
-}
-
 // How often a grid filtered by a period looks whether the day has turned, at the longest: a timer for the midnight alone
 // is late by as long as the machine slept (ADR-0854).
 const dayTurnCheckMs = 600_000;
@@ -214,29 +205,9 @@ interface TopShown {
     readonly intoPx: number;
 }
 
-// Work of the Consumer's in the Input Order (ADR-0240 sections 6 and 12, ADR-0330 section 10), from the place it took
-// until it ends.
-interface PlacedWork {
-    /** The number the stamp names cancellable work by (`data-ex-work-placed`, `data-ex-work`). */
-    readonly id: number;
-    /** Handed to the work as its signal, and aborted by the Escape that cancels it. */
-    readonly controller: AbortController;
-    /** Says that an Escape came after the work had landed (true) or found nothing to cancel (false); none for work
-     * an Escape does not cancel. */
-    readonly tooLate: ((landed: boolean) => void) | undefined;
-    /** Answers the caller with nothing run, for work still waiting as the grid goes. */
-    readonly neverRan: () => void;
-    started: boolean;
-    ended: 'landed' | 'cancelled' | 'failed' | undefined;
-}
-
 // A press on the editing dialog's button keeps the keyboard in the field, and the software keyboard up (ADR-0700).
 function keepKeyboard(event: Event): void {
     event.preventDefault();
-}
-
-function isInMemory<Row>(source: GridSource<Row>): source is InMemoryGridSource<Row> {
-    return source instanceof InMemoryGridSource;
 }
 
 /** The stretch half of the root's style (ADR-0028, "Which element takes the box"). */
@@ -245,47 +216,6 @@ function stretchRootStyle(width: ViewportSize, height: ViewportSize): string {
     return width === 'stretch'
         ? '; display: flex; flex-direction: column; height: 100%; flex: 1 1 auto; min-height: 0; min-width: 0'
         : '; display: flex; flex-direction: column; height: 100%; flex: 1 1 auto; min-height: 0';
-}
-
-/** The element a grid at `root` hears its input on (ADR-0240): the nearest Input Root around it, never one beyond a grid
- * it is nested in, as the C# script found it, or `root` itself. A Framework Adapter that hears a grid's input before the
- * grid does listens there. */
-export function gridInputRoot(root: HTMLElement): HTMLElement {
-    const around = root.parentElement?.closest<HTMLElement>('[data-ex-input-root], .ex-grid');
-    return around?.hasAttribute('data-ex-input-root') === true ? around : root;
-}
-
-/** The surfaces that joined an Input Root from elsewhere on the page, and the grids that hear them there. */
-interface JoinedSurfaces {
-    readonly surfaces: Set<HTMLElement>;
-    readonly heardBy: Set<(surface: HTMLElement, joined: boolean) => void>;
-}
-
-const joinedSurfaces = new WeakMap<HTMLElement, JoinedSurfaces>();
-
-function joinedTo(inputRoot: HTMLElement): JoinedSurfaces {
-    let joined = joinedSurfaces.get(inputRoot);
-    if (joined === undefined) joinedSurfaces.set(inputRoot, joined = { surfaces: new Set(), heardBy: new Set() });
-    return joined;
-}
-
-/**
- * Joins `surface`, a part of the product drawn elsewhere on the page, to `inputRoot`, the product's Input Root (ADR-0240
- * section 6, ADR-0784): an input made on it takes its place in the Input Order of the grid that hears that root, as one
- * made on a surface inside it does, and one of a grid drawn there later too. Answers the function that takes it away.
- */
-export function joinInputRoot(inputRoot: HTMLElement, surface: HTMLElement): () => void {
-    if (inputRoot.contains(surface) || surface.contains(inputRoot)) throw new Error('A surface joins an Input Root from outside it: this one stands inside it, or around it.');
-    const joined = joinedTo(inputRoot);
-    if (joined.surfaces.has(surface)) throw new Error('This surface joined this Input Root already.');
-    joined.surfaces.add(surface);
-    surface.setAttribute('data-ex-input-surface', '');
-    for (const hear of joined.heardBy) hear(surface, true);
-    return () => {
-        if (!joined.surfaces.delete(surface)) return;
-        surface.removeAttribute('data-ex-input-surface');
-        for (const hear of joined.heardBy) hear(surface, false);
-    };
 }
 
 /**
@@ -339,8 +269,6 @@ export class GridView<Row> {
     // checkbox, with whether it was painted marked; and a press on one, from its mousedown until its click, with
     // the row it was painted in, or on the header's, with the order and source it was made under (MK-9).
     readonly #rowMarks: GridMarks<Row>;
-    // The field held typing changed last, whose text is committed when it is left (ADR-0210).
-    readonly #heldText = new HeldTextCommit();
     // The visual viewport, reported while a frame placed against it stands, and how to stop hearing of it (ADR-0262).
     #visualViewport: VisualRect | undefined;
     #stopVisualViewport: (() => void) | undefined;
@@ -349,18 +277,6 @@ export class GridView<Row> {
     #staleFilter: GridFilter | undefined;
     // Whether the grid answered the Escape now held down, whose repeats it then takes and does nothing with (DC-62).
     #escapeAnswered = false;
-    // What a step put back, as the source's state last said it, and the one still to be shown (ADR-0790 section 3). One
-    // the state already held as the source was taken is an earlier step's, and is not shown.
-    #restoredSeen: GridRestored<Row> | undefined;
-    #restoredOwed: GridRestored<Row> | undefined;
-    /** What a step taken by a key (ADR-0790), or typing on a row not in hand (ADR-0204), waits with, until the Focus's row is
-     * in hand. */
-    #focusRowAwaited: (() => void) | undefined;
-    // Whether what waits is typing, whose cell the view stays at until it is taken (ADR-0204's section of 2026-12-25).
-    #typingAwaitsRow = false;
-    // Whether typing that waited so was just refused: what was typed behind it goes with it, until another gesture says where
-    // the next key is aimed, or everything held has been taken.
-    #typingRefused = false;
 
     // The Cell Editor (ADR-0010) and what stands for the keyboard while none is open (ADR-0080).
     #edit: OpenEdit<Row> | undefined;
@@ -378,13 +294,6 @@ export class GridView<Row> {
     #held = HeldSelection.empty(0);
     // The source the held Selection was last reconciled with, to tell another source from a moved order.
     #heldSource: GridSource<Row> | undefined;
-    // A Selection the rows or the source dropped since the last paint: what a key typed meanwhile was aimed at
-    // (ADR-0142).
-    #droppedAim: DroppedAim | undefined;
-    // Every Selection the rows or the source dropped, counted, and the last: a composition is aimed at what was
-    // painted when it began, however many paints come before it ends (ADR-0142).
-    #drops = 0;
-    #lastDrop: DroppedAim | undefined;
     #columnNames: readonly string[] = [];
     // The Selection the Consumer last heard.
     #raised: Selection = Selection.empty;
@@ -424,7 +333,6 @@ export class GridView<Row> {
     #measuredVisible: RowRange | undefined;
     #placeholderMode = false;
     #cancelSettle: (() => void) | undefined;
-    #lastRaised: { readonly range: RowRange; readonly windowStart: number; readonly windowCount: number; answered: boolean } | undefined;
     readonly #written = new Map<string, string>();
     #layoutId = 0;
     #paintId = 0;
@@ -460,32 +368,6 @@ export class GridView<Row> {
     // The Row Headings (ADR-0050, item 1): the width the column geometry was made with, and the one style string every heading and the
     // corner are painted with: a new string only when the width moves, so a row compares it without painting.
     #leadPx = 0;
-    // A Pending Commit (ADR-0380 section 3), and the stamps given so far. `#input` is the last input the root heard
-    // ahead of everything in it: while its dispatch is under way, it is the gesture a commit made in its handler
-    // waits with. `#retaking` carries that gesture from a verdict answered to the intent it raises.
-    #pending: PendingCommit<Row> | undefined;
-    #pendingStamps = 0;
-    // Work of the Consumer's placed and not ended, in the order it was placed; the cancellable one whose turn is under
-    // way; the count that numbers each; and whether cancellable work's handling is being called (ADR-0240 section 12).
-    #works: PlacedWork[] = [];
-    // How many pendings of work started inside a turn stand at the head of that turn's held inputs.
-    readonly #heldInsideTurn = new WeakMap<PendingCommit<Row>, number>();
-    #workUnderWay: PlacedWork | undefined;
-    #worksPlaced = 0;
-    #workStarting = false;
-    #input: Event | undefined;
-    // The input a Chrome slot's callback last counted (ADR-0220).
-    #inputAnswered: Event | undefined;
-    #retaking: HeldInput | undefined;
-    // An Escape cancelled a commit, and its repeats are its own.
-    #escapeCancelled = false;
-    // Presses let through behind a pending input for the drag the browser starts from them (ADR-0362), each with the
-    // control its default focuses and whether the product was kept from hearing that focus, until its turn.
-    readonly #letThrough = new WeakMap<Event, LetThroughPress>();
-    // The latest of them while its release has not come: the focus its default makes is kept from the product.
-    #pressFocusing: LetThroughPress | undefined;
-    // Those whose turn has not come, in their order.
-    readonly #pressesWaiting: LetThroughPress[] = [];
     #scrollOwed = false;
     // The views this grid read (readView), each holding the grid's own Selection and the set of rows it was read of; the
     // one handed back to be shown when the grid takes the version it names, in place of the empty Selection a new
@@ -530,6 +412,7 @@ export class GridView<Row> {
     static #hostOf<Row>(view: GridView<Row>): GridHost<Row> {
         return {
             get root() { return view.#root; },
+            get inputRoot() { return view.#inputRoot; },
             get reports() { return view.#reports; },
             get ids() { return view.#ids; },
             get scroller() { return view.#scroller; },
@@ -537,6 +420,8 @@ export class GridView<Row> {
             get options() { return view.#options; },
             get source() { return view.#source; },
             get state() { return view.#state; },
+            get rowsAsked() { return view.#rowsAsked; },
+            rowInHand: at => view.#rowInHand(at),
             sequence: () => view.#sequence(),
             orderNow: () => view.#orderNow(),
             stillUnder: given => view.#stillUnder(given),
@@ -548,6 +433,7 @@ export class GridView<Row> {
             get columnNames() { return view.#columnNames; },
             get visible() { return view.#visible; },
             get placeholderMode() { return view.#placeholderMode; },
+            get passOwed() { return view.#passOwed; },
             get scrollable() { return view.#scrollable; },
             get editing() { return view.#edit !== undefined; },
             isEditableCell: at => view.#isEditableCell(at),
@@ -557,11 +443,11 @@ export class GridView<Row> {
             takesTyping: at => view.#takesTyping(at),
             startEdit: (at, mode, opening, surface, onOwnText, framed) => { view.#startEdit(at, mode, opening, surface, onOwnText, framed); },
             tellEditNotOpened: at => { view.#tellEditNotOpened(at); },
-            discardedAim: () => view.#discardedAim(),
             get openEdit() { return view.#edit; },
             get editorPlace() { return view.#editorPlace; },
             away: edit => view.#away(edit),
             get editText() { return view.#editText; },
+            get aims() { return view.#aims; },
             get colouredText() { return view.#colouredText; },
             colouring: () => view.#colouring(),
             editedOnLines: (row, given, text) => view.#editedOnLines(row, given, text),
@@ -596,6 +482,8 @@ export class GridView<Row> {
             get panelKeyboard() { return view.#panelKeyboard; },
             rowPanelHeightsNow: () => view.#rowPanelHeightsNow(),
             get keyField() { return view.#keyField; },
+            get typing() { return view.#typing; },
+            get metaIsPrimary() { return view.#metaIsPrimary; },
             get keyFieldLayer() { return view.#keyFieldLayer; },
             get header() { return view.#header; },
             get headerPx() { return view.#headerPx; },
@@ -669,8 +557,6 @@ export class GridView<Row> {
             get held() { return view.#held; },
             reconcileSelection: () => { view.#reconcileSelection(); },
             get toggledFocus() { return view.#toggledFocus; },
-            get aimDropped() { return view.#aimDropped; },
-            aimNow: () => view.#aimNow(),
             typeAimed: (text, aim) => { view.#typeAimed(text, aim); },
             firstVisibleCell: () => view.#firstVisibleCell(),
             get firstVisibleColumn() { return view.#firstVisibleColumn; },
@@ -683,6 +569,7 @@ export class GridView<Row> {
             sayRefusal: words => { view.#live.sayRefusal(words); },
             refuse: (refusal, column, row) => { view.#live.refuse(refusal, column, row); },
             say: sentence => { view.#live.say(sentence); },
+            sayOver: words => { view.#live.sayOver(words); },
             get message() { return view.#message; },
             invalidate: () => { view.#invalidate(); },
             write: (element, key, name, value) => { view.#write(element, key, name, value); },
@@ -707,20 +594,15 @@ export class GridView<Row> {
             takeChromeFocus: (control, preventScroll, owed) => { view.#takeChromeFocus(control, preventScroll, owed); },
             get slotsOwed() { return view.#settledHolds > 0; },
             slotsDrawn: () => view.#slotsDrawn(),
+            get inputOrder() { return view.#inputOrder; },
+            get heldInputs() { return view.#heldInputs; },
+            get heldCommands() { return view.#heldCommands; },
+            get works() { return view.#works; },
             get answer() { return view.#answer; },
-            get answerInput() { return view.#answerInput; },
+            answerEscape: () => { view.#answerEscape(); },
             showSettled: settled => { view.#showSettled(settled); },
             lookSettled: () => { view.#lookSettled(); },
-            stepInTurn: step => view.#stepInTurn(step),
             stepToError: backward => { view.#errorStep.take(backward); },
-            pendStep: (landed, stepping, cancelled) => { view.#pendStep(landed, stepping, cancelled); },
-            pend: (answer, pending, retake, answered, failed) => { view.#pend(answer, pending, retake, answered, failed); },
-            get answerOut() { return view.#answerOut; },
-            get pendingUnderWay() { return view.#pendingUnderWay; },
-            retakenAs: (turn, run) => view.#retakenAs(turn, run),
-            pendingOn: turn => view.#pendingOn(turn),
-            inOrder: handling => view.inOrder(handling),
-            placeWork: work => { view.#placeOwnWork(work); },
             commitEdit: (retake, judged) => view.#commitEdit(retake, judged),
             answerRowCommand: () => view.#answerRowCommand(),
             commitCancelled: (edit, column) => { view.#commitCancelled(edit, column); },
@@ -734,6 +616,7 @@ export class GridView<Row> {
             hasTaker: heard => view.#gate.hasTaker(heard),
             pasteCommand: () => view.#pastes.command(),
             get copies() { return view.#copies; },
+            get pastes() { return view.#pastes; },
             clearSelected: () => { view.#writeKeys.clear(); },
             insertRows: side => { view.#rowEdits.insert(side); },
             deleteRows: () => { view.#rowEdits.delete(); },
@@ -849,6 +732,18 @@ export class GridView<Row> {
     readonly #cells = new CellPainter<Row>(this.#host);
     // The rows as painted, and what paints each again only where what it shows has changed (ADR-0003).
     readonly #rowPainter = new RowPainter<Row>(this.#host);
+    // The Consumer's work in the Input Order, and the grid's own (ADR-0240 section 6).
+    readonly #works = new PlacedWorks<Row>(this.#host);
+    // What takes a held input again at its turn, where it lands then (ADR-0380 section 3).
+    readonly #heldInputs = new HeldInputs<Row>(this.#host);
+    // The rows asked of the source (ADR-0001), and what waits for the Focus's among them.
+    readonly #rowsAsked = new RowsAsked<Row>(this.#host);
+    // What typing is aimed at (ADR-0142), and whether it waits for its row (ADR-0204).
+    readonly #aims = new TypingAims<Row>(this.#host);
+    // The Input Order (ADR-0240): what answer is out, and the inputs held behind it.
+    readonly #inputOrder = new InputOrder<Row>(this.#host);
+    // Undo and redo (ADR-0790): a step asked of the history, and what it put back shown.
+    readonly #history = new HistorySteps<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -966,25 +861,7 @@ export class GridView<Row> {
                 this.#onScroll();
             };
             this.#scroller.addEventListener('scroll', onScroll, { passive: true });
-            // Every input, heard on the Input Root ahead of the grid's own listeners, so a Pending Commit holds it first
-            // (ADR-0380 section 3), and holds what is made on the product's surfaces around the grid too (ADR-0240).
-            const inputRoot = this.#inputRoot;
-            const hearInputs = (around: HTMLElement, hear: boolean): void => {
-                if (hear) {
-                    for (const type of heldEventTypes) around.addEventListener(type, this.#onInput, true);
-                    around.addEventListener('focusin', this.#onPressFocused, true);
-                    around.addEventListener('dragstart', this.#onDragStarted, true);
-                    return;
-                }
-                for (const type of heldEventTypes) around.removeEventListener(type, this.#onInput, true);
-                around.removeEventListener('focusin', this.#onPressFocused, true);
-                around.removeEventListener('dragstart', this.#onDragStarted, true);
-            };
-            hearInputs(inputRoot, true);
-            // The surfaces that joined it from elsewhere on the page (ADR-0784), now and while the grid stands.
-            const { surfaces, heardBy } = joinedTo(inputRoot);
-            for (const surface of surfaces) hearInputs(surface, true);
-            heardBy.add(hearInputs);
+            this.#inputOrder.hear();
             // The keys, heard on the root in the capture phase, ahead of anything inside it (ADR-0018).
             root.addEventListener('keydown', this.#onKeyDown, true);
             this.#viewport.addEventListener('mousedown', this.#onPress);
@@ -1018,10 +895,7 @@ export class GridView<Row> {
             this.#stops.push(
                 () => { this.#scroller.removeEventListener('scroll', onScroll); },
                 () => { this.#touch.detach(); },
-                () => {
-                    heardBy.delete(hearInputs);
-                    for (const around of [inputRoot, ...surfaces]) hearInputs(around, false);
-                },
+                () => { this.#inputOrder.stopHearing(); },
                 () => { root.removeEventListener('keydown', this.#onKeyDown, true); },
                 () => { this.#viewport.removeEventListener('mousedown', this.#onPress); },
                 () => { this.#spacer.removeEventListener('mousedown', this.#onContentPress); },
@@ -1239,20 +1113,11 @@ export class GridView<Row> {
         this.#writeKeys.abandon();
         this.#errorStep.giveUp();
         this.#find.giveUpStep();
-        // A commit pending as the grid goes is cancelled: nothing is to be written, and its held inputs go with it.
-        this.#pending?.controller.abort();
-        this.#pending = undefined;
-        this.#lookForFocusRow();
+        this.#inputOrder.giveUp();
+        this.#rowsAsked.look();
         this.#heldCommands.forget();
-        this.#heldText.retire();
-        // Work of the Consumer's is cancelled, and work still waiting never runs (ADR-0240 section 12).
-        const works = this.#works;
-        this.#works = [];
-        this.#workUnderWay = undefined;
-        for (const work of works) {
-            work.controller.abort();
-            if (!work.started) work.neverRan();
-        }
+        this.#heldInputs.giveUp();
+        this.#works.giveUp();
         // An edit open as the grid goes ends with it: the Consumer hears the end of every open (ADR-0050
         // section 6). The typing goes with the grid, which is the Consumer's own doing.
         this.#edit?.slot?.dispose();
@@ -1345,10 +1210,9 @@ export class GridView<Row> {
             this.#unsubscribe = source.subscribe(this.#onSource);
             const { window, windowStart } = this.#state;
             this.#state = checkedState(source, undefined);
-            this.#restoredSeen = this.#state.restored;
-            this.#restoredOwed = undefined;
+            this.#history.begin(this.#state.restored);
             this.#sequenceOffset = shown === undefined ? 0 : shown + 1 - this.#state.rowSequenceVersion;
-            this.#lastRaised = undefined;
+            this.#rowsAsked.forget();
             this.#userWrites.takenIn(window, windowStart);
         }
         this.#options = taken;
@@ -1517,11 +1381,7 @@ export class GridView<Row> {
         const previous = this.#state;
         const { window, windowStart } = previous;
         this.#state = checkedState(this.#source, previous);
-        const { restored } = this.#state;
-        if (restored !== undefined && restored !== this.#restoredSeen) {
-            this.#restoredSeen = restored;
-            this.#restoredOwed = restored;
-        }
+        this.#history.takeIn(this.#state.restored);
         this.#heldCommands.noteRowsLeft();
         this.#statusLine.rowsHanded(previous);
         this.#userWrites.takenIn(window, windowStart);
@@ -1571,10 +1431,7 @@ export class GridView<Row> {
         const top = this.#landedUntoldPx === undefined ? held : this.#scrollTopPx;
         if (top === this.#scrollTopPx && left === this.#scrollLeftPx) return;
         this.#reveals.scrolledAway();
-        // Typing that waits for its row keeps the view at its cell: a wheel still turning would leave the row unasked for,
-        // and the typing with nowhere to go (ADR-0204's section of 2026-12-25).
-        const focus = this.#held.selection.focus;
-        if (this.#typingAwaitsRow && focus !== undefined) this.#revealTyped(focus);
+        this.#aims.follow();
         // A pointer at rest is over another cell now: the rest is waited for again from the next movement (ADR-0034).
         this.#message.dropRest();
         // The rows moved under a still pointer: the band would stand on a row the pointer is no longer over. It
@@ -1651,8 +1508,8 @@ export class GridView<Row> {
         this.#focusEditor();
         this.#colouredText.gate();
         this.#tellHeldPosition();
-        this.#raiseRangeIfUncovered();
-        this.#lookForFocusRow();
+        this.#rowsAsked.ask();
+        this.#rowsAsked.look();
         this.#raiseSelection();
         this.#referenceOutlines.tellKeys(this.#colouring(), this.#options.referenceOutlines.onReferenceKeyColoursChanged);
         this.#point.tellOwed();
@@ -1670,7 +1527,7 @@ export class GridView<Row> {
             && !this.#copies.writing && this.#viewportReport !== undefined && this.#ceilingPx !== undefined
             && !this.#ceilingUnpainted
             && !this.#popovers.fetching
-            && !this.#find.out && !this.#errorStep.out && !this.#statusLine.countingErrors && this.#pending === undefined
+            && !this.#find.out && !this.#errorStep.out && !this.#statusLine.countingErrors && !this.#inputOrder.answerOut
             && !this.#message.owed && this.#settledHolds === 0);
     }
 
@@ -1994,49 +1851,6 @@ export class GridView<Row> {
         if (this.#rowHeadings.restyle(leadPx)) this.#rowPainter.forgetPlaceholders();
     }
 
-    #raiseRangeIfUncovered(): void {
-        // Mid-fling the range is passing through; settling raises the one landed on (ADR-0004).
-        const range = this.#visible;
-        if (this.#placeholderMode) return;
-        const { window, windowStart } = this.#state;
-        // With a margin, the Window must hold the rows either side of those on screen too, or they are asked for now,
-        // while those on screen may still be held. The request names the rows on screen all the same (ADR-0183).
-        const needed = range === undefined ? undefined : this.#withMargin(range);
-        if (range === undefined || needed === undefined || (needed.start >= windowStart && needed.start + needed.count <= windowStart + window.length)) {
-            this.#lastRaised = undefined;
-            return;
-        }
-        // Asked once, and not again until the Window moved: where it sits counts, never which instance it
-        // is, or a source answering with rows that still miss would be asked forever (ADR-0001).
-        const last = this.#lastRaised;
-        if (last !== undefined && last.range.start === range.start && last.range.count === range.count
-            && last.windowStart === windowStart && last.windowCount === window.length) {
-            return;
-        }
-        const raised = { range, windowStart, windowCount: window.length, answered: false };
-        this.#lastRaised = raised;
-        // A source whose fetch fails says so through its own rejection, which reaches the page unheard as
-        // any unhandled error does: nothing here makes it go away (ADR-0025), a `finally` included.
-        void Promise.resolve(this.#source.needRange(rowRange(range.start, range.count))).finally(() => {
-            raised.answered = true;
-            this.#lookForFocusRow();
-        });
-    }
-
-    // The rows on screen and the Range Request Margin either side, clamped into the total (ADR-0183): what the Window
-    // must hold for no request to be made. Never short of the rows on screen, whatever the total says: a Window that
-    // does not hold them is uncovered at any margin.
-    #withMargin(onScreen: RowRange): RowRange {
-        const margin = this.#options.rangeRequestMargin;
-        if (margin === 0) return onScreen;
-        const end = onScreen.start + onScreen.count;
-        const start = Math.max(0, onScreen.start - margin);
-        // A total not known yet bounds nothing: the margin reaches past the Window's end however far it ends.
-        const total = this.#state.totalCount;
-        const last = total === undefined ? end + margin : Math.max(end, Math.min(total, end + margin));
-        return rowRange(start, last - start);
-    }
-
     // ---- The Selection, the keys and the press (ADR-0011, ADR-0012, ADR-0052) ----------------------------
 
     get #extent(): GridExtent {
@@ -2062,11 +1876,6 @@ export class GridView<Row> {
             throw new RangeError(`The merged range at (${past.topRow}, ${past.leftColumn}), ${past.rowCount} × ${past.columnCount}, reaches outside the grid (${rows} rows × ${columns} columns) (ADR-0877).`);
         }
         this.#mergedChecked = { mergedCells, rows, columns };
-    }
-
-    // Why the Selection a write would be aimed at went, while nothing has taken its place (ADR-0011), or none.
-    get #aimDropped(): EditDiscardReason | undefined {
-        return this.#droppedAim?.reason;
     }
 
     // Drops the Selection when the positions it is written in stop meaning what they meant (ADR-0011): the
@@ -2109,7 +1918,7 @@ export class GridView<Row> {
             this.#viewScrollUnclamped = true;
         }
         this.#rowEdits.takenIn(was, columnsMoved);
-        this.#showRestored(was);
+        this.#history.show(was);
         // Cells merged or unmerged under a Selection that stands: its ranges hold whole merges again (ADR-0877).
         const { mergedCells } = this.#state;
         if (mergedCells !== this.#mergedReconciled || ahead !== undefined) {
@@ -2117,14 +1926,12 @@ export class GridView<Row> {
             this.#held = this.#held.with(this.#held.selection.refitted(this.#extent));
         }
         if (!was.isEmpty && this.#held.selection.isEmpty) {
-            this.#droppedAim = {
+            this.#aims.lost({
                 focus: columnsMoved ? undefined : was.focus,
                 reason: this.#source === this.#heldSource ? 'orderMoved' : 'sourceChanged',
                 chosenAction: columnsMoved || was.focus === undefined ? undefined : this.#buttons.chosenAt(was.focus),
                 told: false,
-            };
-            this.#drops += 1;
-            this.#lastDrop = this.#droppedAim;
+            });
         }
         this.#heldSource = this.#source;
         this.#columnNames = names;
@@ -2148,9 +1955,7 @@ export class GridView<Row> {
 
     // Takes a gesture's Selection; whether it changed anything.
     #apply(next: Selection): boolean {
-        // A gesture's own Selection is what the next key is aimed at.
-        this.#droppedAim = undefined;
-        this.#typingRefused = false;
+        this.#aims.taken();
         if (next.equals(this.#held.selection)) return false;
         this.#held = this.#held.with(next);
         return true;
@@ -2167,132 +1972,6 @@ export class GridView<Row> {
         if (before === undefined ? focus !== undefined : focus === undefined || !sameCell(before, focus)) this.#message.focusMoved(focus);
         this.#live.follow(selection);
         this.#options.onSelectionChanged?.(selection);
-    }
-
-    // Ctrl+Z or Ctrl+Y asked of the history. One answered later is waited for in the Input Order, as a declared key's
-    // answer is: the inputs made meanwhile land where they would had it come at once.
-    #step(history: GridHistory, direction: GridStepDirection): void {
-        // What a live source gathered is on screen first, as before a commit (ADR-0142 D5): a cell a step is refused over is
-        // one the user can see.
-        this.#source.publishGathered?.();
-        const can: unknown = direction === 'undo' ? history.canUndo : history.canRedo;
-        if (typeof can !== 'boolean') {
-            throw new TypeError(`The grid's history answered ${String(can)} for ${direction === 'undo' ? 'canUndo' : 'canRedo'}: it is true or false (ADR-0790).`);
-        }
-        if (!can) {
-            this.#live.sayOver(this.#labelOf(historyLabelIds[direction].nothing));
-            return;
-        }
-        const seen = this.#restoredSeen;
-        const answer = direction === 'undo' ? history.undo() : history.redo();
-        if (isThenable(answer)) {
-            this.#placeOwnWork(async () => {
-                this.#stepped(direction, await answer, seen);
-                await this.#stepShown(seen);
-            });
-            return;
-        }
-        this.#stepped(direction, answer, seen);
-        const shown = this.#stepShown(seen);
-        if (shown !== undefined) this.#placeOwnWork(() => shown);
-    }
-
-    // A step may bring the Focus to a row the Window does not hold yet, and what is typed next is typed into it: an edit
-    // cannot start before the row is there (ADR-0012), so the step is out until it is, or until nothing brings it any more.
-    #stepShown(seen: GridRestored<Row> | undefined): Promise<void> | undefined {
-        const { window, totalCount } = this.#state;
-        return this.#destroyed || this.#restoredSeen === seen || window.length === totalCount ? undefined : this.#focusRowAnswered();
-    }
-
-    // Kept once the Focus's row is in hand, or once nothing brings it any more. One input waits at a time: those after it
-    // are held behind it.
-    #focusRowAnswered(): Promise<void> {
-        if (this.#focusRowAwaited !== undefined) throw new Error('Internal: one input waits for the Focus\'s row at a time.');
-        return new Promise(resolve => {
-            this.#focusRowAwaited = resolve;
-            this.#invalidate();
-        });
-    }
-
-    // Looked at once each pass has asked for the rows it shows, and once what it asked is answered.
-    #lookForFocusRow(): void {
-        const awaited = this.#focusRowAwaited;
-        if (awaited === undefined || this.#focusRowComing()) return;
-        this.#focusRowAwaited = undefined;
-        awaited();
-    }
-
-    // Whether the Focus's row is still to come: a pass or a fling's settle has yet to ask for it, or it was asked for and
-    // the source has neither answered nor said that it is done loading.
-    #focusRowComing(): boolean {
-        const { focus } = this.#held.selection;
-        if (this.#destroyed || focus === undefined || this.#rowInHand(focus) !== undefined) return false;
-        if (this.#passOwed || this.#placeholderMode) return true;
-        const raised = this.#lastRaised;
-        return raised !== undefined && focus.row >= raised.range.start && focus.row < raised.range.start + raised.range.count
-            && (!raised.answered || this.#state.loading);
-    }
-
-    // What became of a step. One that the source has said more of, by the cells it put back, is said by those.
-    #stepped(direction: GridStepDirection, outcome: GridStepOutcome | void, seen: GridRestored<Row> | undefined): void {
-        if (this.#destroyed) return;
-        const ids = historyLabelIds[direction];
-        if (typeof outcome !== 'object' || outcome.kind === 'done') {
-            if (this.#restoredSeen === seen) this.#live.sayOver(this.#labelOf(ids.done));
-            return;
-        }
-        if (outcome.kind === 'nothing') {
-            this.#live.sayOver(this.#labelOf(ids.nothing));
-            return;
-        }
-        const { row, column, message } = outcome;
-        const { window, windowStart } = this.#state;
-        const at = window.indexOf(row as Row); // oxlint-disable-line typescript/no-unsafe-type-assertion -- looked for among the rows, not read as one
-        const named = column === undefined ? undefined : this.#options.columns.find(each => each.column.name === column);
-        this.#live.sayOver(message ?? (named === undefined ? this.#labelOf(ids.refused)
-            : filledWords(this.#labelOf(at < 0 ? ids.refusedColumn : ids.refusedCell), { column: headerOf(named), row: String(windowStart + at + 1) })));
-        this.#options.onRefused?.({ kind: 'history', reason: 'stepRefused', direction, row: at < 0 ? undefined : window[at], column, message });
-    }
-
-    // Shows what a step put back (ADR-0790 section 3), whoever asked for it: its cells selected, the first of them brought
-    // into view, and the step said. An edit open keeps the Selection where it is, and the step is said over it.
-    #showRestored(was: Selection): void {
-        const restored = this.#restoredOwed;
-        if (restored === undefined) return;
-        this.#restoredOwed = undefined;
-        const { window, windowStart } = this.#state;
-        const { ranges, hidden } = restored.cells === undefined
-            ? restoredCells(restored.rows, this.#options.columns.map(({ column, editable }) => ({ value: column.value, editable })), this.#rowsHeld(window), windowStart)
-            : placedCells(restored.cells, this.#options.columns.map(({ column }) => column.name));
-        const first = ranges[0];
-        if (first !== undefined && this.#edit === undefined) {
-            const target = cellPosition(first.topRow, first.leftColumn);
-            const placed = Selection.empty.placeRanges(ranges, target, this.#extent);
-            // As a Consumer's placement does: a drag's next move does not reshape the place from the old anchor, and the
-            // Context Menu's commands were opened over other cells. The find panel stands.
-            this.#setDragging(false);
-            this.#buttons.leaveCell();
-            if (this.#popovers.kind === 'context') this.#popovers.close(true);
-            this.#apply(placed);
-            // Brought into view though the Selection is the one that stood: the user may have scrolled away from it.
-            this.#reveals.show(target);
-        }
-        const { wentFrom } = restored;
-        // Rows that went leave nothing to select, and the keyboard is not left nowhere: the row in their place has it (ADR-0858).
-        if (first === undefined && wentFrom !== undefined && this.#edit === undefined && this.#totalRows > 0 && this.#options.columns.length > 0) {
-            const column = was.focus === undefined ? 0 : Math.min(was.focus.column, this.#options.columns.length - 1);
-            this.#focusAt(cellPosition(Math.min(wentFrom, this.#totalRows - 1), column));
-        }
-        const ids = historyLabelIds[restored.direction];
-        const count = ranges.reduce((cells, range) => cells + rangeCellCount(range), 0);
-        this.#live.sayOver(filledWords(this.#labelOf(count === 0 ? hidden ? ids.hidden : ids.done : hidden ? ids.partHidden : ids.cells), { count: String(count) }));
-    }
-
-    // The Window as the source holds it: a tree's parent is painted with the figures of the rows under it (ADR-0861), and a
-    // step puts back the row held.
-    #rowsHeld(window: readonly Row[]): readonly Row[] {
-        const source = this.#source;
-        return isInMemory(source) && source.tree !== undefined ? window.map(row => source.ownRowOf(row)) : window;
     }
 
     readonly #onKeyDown = (event: KeyboardEvent): void => {
@@ -2348,7 +2027,6 @@ export class GridView<Row> {
         // A stage of choosing a Reference is peeled next: the edit's text and caret go back, and the edit goes on (Q21).
         if (escape && !event.repeat && this.#edit?.dialog?.stage !== undefined) {
             this.#leaveReferenceStage(false);
-            this.#escapeAnswered = true;
             this.#taken(event);
             return;
         }
@@ -2356,14 +2034,11 @@ export class GridView<Row> {
         if (escape && !event.repeat && this.#fillHandle.preview !== undefined) {
             this.#setDragging(false);
             this.#fillHandle.cancelPreview();
-            this.#escapeAnswered = true;
             this.#taken(event);
             return;
         }
         // A column handle standing is peeled next: it goes, and a drag of it applies nothing (ADR-0700 section 10).
         if (escape && !event.repeat && this.#columnDrag.cancelHandle()) {
-            this.#escapeAnswered = true;
-            this.#invalidate();
             this.#taken(event);
             return;
         }
@@ -2482,7 +2157,7 @@ export class GridView<Row> {
         // like any other, and only places the Focus (ADR-0012): it never fires or enters a cell the user has not
         // seen focused.
         if (action.kind === 'engage') {
-            const dropped = this.#droppedAim;
+            const dropped = this.#aims.dropped;
             if (dropped !== undefined) {
                 this.#taken(event);
                 this.#buttons.refuseDropped(dropped);
@@ -2519,7 +2194,7 @@ export class GridView<Row> {
         if (this.#edit === undefined && (action.kind === 'undo' || action.kind === 'redo')) {
             if (this.#options.history !== undefined) {
                 this.#taken(event);
-                this.#step(this.#options.history, action.kind);
+                this.#history.step(this.#options.history, action.kind);
                 return;
             }
             const heard = action.kind === 'undo' ? this.#options.onUndo : this.#options.onRedo;
@@ -2658,6 +2333,12 @@ export class GridView<Row> {
         this.#invalidate();
     }
 
+    // An Escape answered ahead of its turn, which no key handler of the grid's hears: it is counted, and its repeats are its own.
+    #answerEscape(): void {
+        this.#escapeAnswered = true;
+        this.#answered += 1;
+    }
+
     #moveByKey(action: GridKeyAction, key: string): void {
         this.#reconcileSelection();
         const geometry = this.#geometry;
@@ -2703,8 +2384,8 @@ export class GridView<Row> {
         const { actions, template } = resolved;
         // Where Space writes, it waits for the row as a character does; an action, or a control in a cell, is not
         // reached for on a row nobody can see.
-        if (actions.length === 0 && template === undefined && this.#typingWaitsFor(focus)) {
-            if (!this.#typingRefused) this.#takeOnceRowHere(focus, () => { this.#engage(); });
+        if (actions.length === 0 && template === undefined && this.#aims.waitsFor(focus)) {
+            if (!this.#aims.refused) this.#aims.takeOnceRowHere(focus, () => { this.#engage(); });
             return;
         }
         if (held === undefined) return;
@@ -2993,16 +2674,9 @@ export class GridView<Row> {
         return this.#placeholderMode && this.#bands.bandOf(at.row) === undefined ? undefined : this.#rowOf(at);
     }
 
-    // Whether what is typed on a cell waits for its row (ADR-0204's section of 2026-12-25): its column is Editable, and the
-    // row, scrolled away from or still being read, is not there to ask or to type into.
-    #typingWaitsFor(at: CellPosition): boolean {
-        return this.#options.onEdit !== undefined && at.column < this.#options.columns.length && itemAt(this.#options.columns, at.column).editable
-            && this.#rowInHand(at) === undefined;
-    }
-
     // Whether typing on a cell opens an edit, now or once its row is there: what the Keyboard Field takes text by.
     #takesTyping(at: CellPosition): boolean {
-        return (this.#isEditableCell(at) || this.#typingWaitsFor(at)) && this.#typesInto(at);
+        return (this.#isEditableCell(at) || this.#aims.waitsFor(at)) && this.#typesInto(at);
     }
 
     // Tells the Consumer that an edit was asked for on a cell whose column is Editable and whose row answers no
@@ -3111,7 +2785,7 @@ export class GridView<Row> {
     // Whether the key is answered: opened, or thrown away with the Selection it was aimed at.
     #tryOpenEdit(mode: OpenEdit<Row>['mode'], typed: string | undefined): boolean {
         this.#reconcileSelection();
-        if (this.#discardedAim()) return true;
+        if (this.#aims.discarded()) return true;
         const extent = this.#extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) return false;
         let selection = this.#held.selection;
@@ -3121,10 +2795,10 @@ export class GridView<Row> {
             selection = selection.click(start, extent);
         }
         const focus = defined(selection.focus, 'the Focus of a Selection that is not empty');
-        if (this.#typingRefused) return true;
-        if (this.#typingWaitsFor(focus) && this.#typesInto(focus)) {
+        if (this.#aims.refused) return true;
+        if (this.#aims.waitsFor(focus) && this.#typesInto(focus)) {
             this.#apply(selection);
-            this.#takeOnceRowHere(focus, () => { this.#tryOpenEdit(mode, typed); });
+            this.#aims.takeOnceRowHere(focus, () => { this.#tryOpenEdit(mode, typed); });
             return true;
         }
         if (!this.#isEditableCell(focus)) {
@@ -3135,62 +2809,6 @@ export class GridView<Row> {
         this.#apply(selection);
         if (typed === undefined) this.#startEdit(focus, mode, this.#openingTextAt(focus), 'cell', true);
         else this.#startEdit(focus, mode, typed);
-        return true;
-    }
-
-    // Typing aimed at the Focus while its row is not in hand (ADR-0204's section of 2026-12-25): a wheel took it out of the
-    // Window, or it is still being read. The cell is brought into view, as an edit opening brings it, which asks for its row,
-    // and `take` is the input's turn once the row is there; the inputs made meanwhile are held behind it, as behind a Pending
-    // Commit, so all of it lands as it would had the row been in hand. What it was aimed at is checked again then: a Selection
-    // dropped since throws it away and is told (ADR-0142), and a row that did not come, or another cell that has the Focus by
-    // now, takes none of it, which is said.
-    #takeOnceRowHere(at: CellPosition, take: () => void): void {
-        // Asked and not answered with the row, the range is asked again: typing is a new gesture, and is told to be made again.
-        if (this.#lastRaised?.answered === true && !this.#state.loading) this.#lastRaised = undefined;
-        const [drops, sequence] = [this.#drops, this.#sequence()];
-        const turn: HeldInput = {
-            kind: 'turn',
-            take: () => {
-                this.#reconcileSelection();
-                if (drops !== this.#drops) {
-                    this.#droppedAim = this.#lastDrop;
-                    this.#discardedAim();
-                    return;
-                }
-                const focus = this.#held.selection.focus;
-                if (focus === undefined || !sameCell(focus, at) || sequence !== this.#sequence() || this.#rowInHand(at) === undefined) {
-                    this.#typingRefused = true;
-                    this.#live.sayRefusal(this.#labelOf(typingNotTakenId));
-                    return;
-                }
-                take();
-            },
-        };
-        this.#retakenAs(turn, () => {
-            this.#typingAwaitsRow = true;
-            this.#revealTyped(at);
-            this.#pend(this.#focusRowAnswered(), { controller: new AbortController(), edit: undefined, phase: 'work', cancelled: () => undefined }, true, () => {
-                this.#typingAwaitsRow = false;
-                return true;
-            });
-        });
-    }
-
-    // The cell typed on brought whole into the Viewport, and followed by the page (ADR-0204).
-    #revealTyped(at: CellPosition): void {
-        this.#reveals.showAndFollow(at, true);
-    }
-
-    // Typing aimed at a Selection the rows or the source took away since it was painted is thrown away, never
-    // opened on the first cell of an order the user has not seen; the Consumer hears it once (ADR-0142, decided
-    // 2026-10-08). Whether there was such an aim.
-    #discardedAim(): boolean {
-        const dropped = this.#droppedAim;
-        if (dropped === undefined) return false;
-        if (!dropped.told && dropped.focus !== undefined && (this.#isEditableCell(dropped.focus) || this.#typingWaitsFor(dropped.focus))) {
-            dropped.told = true;
-            this.#options.onEditDiscarded?.(dropped.reason);
-        }
         return true;
     }
 
@@ -3214,7 +2832,7 @@ export class GridView<Row> {
         // is: the page brings it into the window at the nearest edge once it is painted, while the keyboard is still
         // this grid's. A Formula Bar edit is typed where the user already is, and moves nothing.
         const focus = this.#held.selection.focus;
-        if (surface === 'cell' && focus !== undefined && sameCell(focus, at)) this.#revealTyped(at);
+        if (surface === 'cell' && focus !== undefined && sameCell(focus, at)) this.#reveals.showAndFollow(at, true);
         const doc = this.#root.ownerDocument;
         const resolved = itemAt(this.#options.columns, at.column);
         const { column, editor } = resolved;
@@ -3231,7 +2849,7 @@ export class GridView<Row> {
             (): CellEditorView => {
                 const edit = this.#edit;
                 if (edit === undefined || edit.slot !== slot) throw new Error('Internal: the cell editor\'s view is read while its edit is not open.');
-                return { mode: edit.mode, error: edit.error, pending: this.#pending !== undefined && this.#pending.edit === edit, lines: edit.lines };
+                return { mode: edit.mode, error: edit.error, pending: this.#inputOrder.pending?.edit === edit, lines: edit.lines };
             },
             (control, preventScroll, owed) => {
                 if (this.#edit?.slot !== slot) return;
@@ -3244,7 +2862,7 @@ export class GridView<Row> {
             field => {
                 const edit = this.#edit;
                 if (edit?.slot !== slot) return;
-                field.readOnly = this.#pending !== undefined && this.#pending.edit === edit;
+                field.readOnly = this.#inputOrder.pending?.edit === edit;
                 this.#invalidate();
             });
         const element = slot?.box ?? doc.createElement(lines ? 'textarea' : 'input');
@@ -3414,7 +3032,7 @@ export class GridView<Row> {
         // settles, as behind Blazor's awaited OnDeclaredKey (ADR-0240's note of 2026-10-19). A failure the handler throws
         // is thrown here, and one its promise rejects with reaches the page as that rejection, unheard.
         const answer = heard(pressed);
-        if (isThenable(answer)) this.#placeOwnWork(() => answer);
+        if (isThenable(answer)) this.#works.place(() => answer);
         return true;
     }
 
@@ -3551,7 +3169,8 @@ export class GridView<Row> {
         // One commit at a time (ADR-0142): nothing is committed, nor placed after it, while another is pending. Work of
         // the Consumer's out is no commit: with no edit open there is nothing to commit, and a command it calls as it
         // lands is taken (ADR-0240 section 6).
-        if (this.#pending !== undefined && (this.#pending.phase === 'verdict' || this.#pending.phase === 'intent' || this.#edit !== undefined)) return false;
+        const { pending } = this.#inputOrder;
+        if (pending !== undefined && (pending.phase === 'verdict' || pending.phase === 'intent' || this.#edit !== undefined)) return false;
         const edit = this.#edit;
         if (edit === undefined) return true;
         // Made on the newest rows the source holds: one that gathers live changes puts them out now
@@ -3626,7 +3245,7 @@ export class GridView<Row> {
         const written = this.#userWrites.note(away ? [] : [fromCorners(landing.cell, landing.cell)]);
         const answer = this.#gate.hear(() => heard(intent), failed => { this.#gate.answered(intent, written, failed); });
         if (answer !== undefined) {
-            this.#pend(answer, {
+            this.#inputOrder.pend(answer, {
                 controller, edit, phase: 'intent',
                 cancelled: () => {
                     this.#gate.answered(intent, written, true);
@@ -3650,7 +3269,7 @@ export class GridView<Row> {
         const { validate, name } = column.column;
         const given: unknown = validate === undefined ? { kind: 'accept' } : validate(row, text, controller.signal);
         if (!isThenable(given)) return checkedVerdict(given, name);
-        this.#pend(given, { ...pending, controller, phase: 'verdict' }, retake, answer => again(checkedVerdict(answer, name)));
+        this.#inputOrder.pend(given, { ...pending, controller, phase: 'verdict' }, retake, answer => again(checkedVerdict(answer, name)));
         return undefined;
     }
 
@@ -3683,367 +3302,6 @@ export class GridView<Row> {
         this.#options.onRefused?.({ kind: 'commit', reason: 'cancelled', cell: edit.cell, column });
     }
 
-    // ---- A Pending Commit (ADR-0380 section 3) ------------------------------------------------------------
-    //
-    // A verdict, or the Consumer's answer to an intent, may be a promise. While it is out the commit is pending:
-    // the root carries a stamp, set in the handler of the gesture that committed, so the next input's handler sees
-    // it however fast it follows; the editor stands read-only with its text and the keyboard; and every input made
-    // meanwhile is held, in the order it was made, and taken once the answer has come, against what it left. Typed
-    // fast or slow, the same inputs end with the same cells (spine rule 6). An Escape whose keydown sees the stamp
-    // cancels instead: an input that acts ahead of its turn (ADR-0240 section 12).
-
-    // A commit's answer is out. `answered` takes it, against the rows as they stand then, and says whether the
-    // commit landed: the gesture that made it is then taken again, where `retake` allows, and the held inputs after
-    // it. `failed` takes back what an answer that failed leaves, and the failure is rethrown once they are taken.
-    #pend<T>(answer: PromiseLike<T>, pending: Pick<PendingCommit<Row>, 'controller' | 'edit' | 'phase' | 'cancelled' | 'underWay' | 'answersCancel' | 'answeredBeforeCancel'>, retake: boolean,
-        answered: (value: T) => boolean, failed?: () => void): void {
-        const input = this.#input;
-        const trigger: HeldInput | undefined = !retake ? undefined
-            : this.#retaking ?? (input !== undefined && input.eventPhase !== Event.NONE ? heldEvent(input) : undefined);
-        // The field that holds the keyboard takes no input of its own either, so no IME starts in it meanwhile.
-        const holder = typedField(this.#keyboardHolder());
-        const stilled = holder === undefined || (pending.edit !== undefined && this.#editText.holds(pending.edit, holder)) ? undefined : holder;
-        this.#pendingStamps += 1;
-        const out: PendingCommit<Row> = { ...pending, stamp: this.#pendingStamps, trigger, held: [], stilled };
-        this.#pending = out;
-        this.#root.setAttribute('data-ex-pending-commit', String(out.stamp));
-        this.#markPending(out, true);
-        this.#showSettled(false);
-        this.#invalidate();
-        // oxlint-disable-next-line ex-grid/no-catch -- a failed answer holds nothing: the inputs are taken, and the failure rethrown
-        void Promise.resolve(answer).then(value => {
-            if (!this.#unpend(out)) return;
-            if (out.cancelling === true) {
-                // The cancel came after the handler had answered (ED-34): its answer is taken, the gesture that made the
-                // commit keeps no meaning, as the Escape's turn closes nothing, and which happened is said.
-                let landed = false;
-                try {
-                    landed = answered(value);
-                    out.answeredBeforeCancel?.(landed);
-                } finally {
-                    this.#afterAnswer(out, false);
-                }
-                return;
-            }
-            this.#retaking = out.trigger;
-            let landed = false;
-            try {
-                landed = answered(value);
-            } finally {
-                this.#retaking = undefined;
-                this.#afterAnswer(out, landed);
-            }
-        }, (error: unknown) => {
-            if (!this.#unpend(out)) return;
-            if (out.cancelling === true && error === out.controller.signal.reason) {
-                // The cancel came in time: nothing was written, and it is said as a cancel is (ED-34).
-                try {
-                    out.cancelled();
-                } finally {
-                    this.#afterAnswer(out, false);
-                }
-                return;
-            }
-            try {
-                failed?.();
-            } finally {
-                this.#afterAnswer(out, false);
-            }
-            throw error;
-        });
-    }
-
-    // The answer is in, or the commit cancelled: the stamp goes, and the editor takes input again. False where the
-    // commit was no longer pending: cancelled already, its editor taken away, or the grid destroyed.
-    #unpend(out: PendingCommit<Row>): boolean {
-        if (this.#pending !== out || this.#destroyed) return false;
-        this.#pending = undefined;
-        this.#root.removeAttribute('data-ex-pending-commit');
-        this.#markPending(out, false);
-        this.#invalidate();
-        return true;
-    }
-
-    // The editor of a Pending Commit, and the field that holds the keyboard, take no input of their own, and the
-    // editor says it is busy (ADR-0380 section 3).
-    #markPending(out: PendingCommit<Row>, pending: boolean): void {
-        // The Keyboard Field goes back to what its cell takes, which the row that came meanwhile may have settled.
-        if (out.stilled !== undefined) out.stilled.readOnly = pending || (out.stilled === this.#keyField && !this.#typing.takesText());
-        const edit = out.edit;
-        if (edit === undefined) return;
-        const field = this.#editText.field(edit);
-        if (field !== undefined) field.readOnly = pending;
-        if (pending) edit.element.setAttribute('aria-busy', 'true');
-        else edit.element.removeAttribute('aria-busy');
-        edit.slot?.review();
-    }
-
-    // What an answer leaves to take: the gesture, where the commit landed, and the inputs held behind it. A commit
-    // that goes on pending, its intent now out, keeps them waiting.
-    #afterAnswer(out: PendingCommit<Row>, landed: boolean): void {
-        const next = this.#pending;
-        if (next !== undefined) {
-            next.held.push(...out.held);
-            if (next.trigger !== out.trigger) dropTrigger(out.trigger);
-            return;
-        }
-        if (!landed) dropTrigger(out.trigger);
-        this.#takeAgain(landed && out.trigger !== undefined ? [out.trigger, ...out.held] : out.held);
-    }
-
-    // Runs what a held turn asks, the turn being what an answer it has to wait for takes again.
-    #retakenAs<Answer>(turn: HeldInput, run: () => Answer): Answer {
-        const retaking = this.#retaking;
-        this.#retaking = turn;
-        try {
-            return run();
-        } finally {
-            this.#retaking = retaking;
-        }
-    }
-
-    // Whether the answer out takes this turn again once it lands.
-    #pendingOn(turn: HeldInput): boolean {
-        return this.#pending?.trigger === turn;
-    }
-
-    // The held inputs taken in their order. One that makes another commit pending holds the rest behind it. Those that
-    // could not be taken are said, once.
-    #takeAgain(inputs: readonly HeldInput[]): void {
-        let lost = false;
-        for (let i = 0; i < inputs.length && !this.#destroyed; i++) {
-            const next = this.#pending;
-            if (next !== undefined) {
-                next.held.push(...inputs.slice(i));
-                break;
-            }
-            if (!this.#takeTyped(itemAt(inputs, i))) lost = true;
-        }
-        this.#typingRefused = false;
-        if (this.#destroyed) return;
-        if (lost) this.#live.sayRefusal(this.#labelOf(heldInputLostId));
-        this.#lookSettled();
-    }
-
-    // One held input taken at its turn, and the field it typed into noted, so leaving the field commits that text as
-    // the browser would have had the user typed it (ADR-0210). Text put in with no key lands on the field it was put in;
-    // the rest where the keyboard is. The Keyboard Field's text and the built-in Cell Editor's are the grid's own, which
-    // it hears as they are typed.
-    #takeTyped(input: HeldInput): boolean {
-        const holder = this.#keyboardHolder();
-        const put = input.kind === 'event' && input.event.type === 'beforeinput' && isA(input.event.target, 'Element') && input.event.target.isConnected
-            ? input.event.target : holder;
-        const edit = this.#edit;
-        const own = put === this.#keyField || (edit !== undefined && edit.slot === undefined && put === this.#editText.field(edit));
-        const field = own ? undefined : typedField(put);
-        const before = field?.value;
-        // Text put into the field that holds the keyboard goes through the browser's own editing, which commits it itself.
-        const byBrowser = field !== undefined && editsAsTyped(field);
-        const taken = this.#takeOne(input);
-        if (field !== undefined && before !== undefined && field.isConnected && field.value !== before) this.#heldText.typed(field, before, byBrowser);
-        return taken;
-    }
-
-    // One held input, taken at its turn where it lands now. A key, typed text and the clipboard's commands go to
-    // what holds the keyboard; a press to where it was made. An event made again has no default of its own, so
-    // what the browser would have done with one the page left alone is done here: a field types or moves its caret,
-    // a control is pressed, Tab moves on, a press focuses. False for one that cannot be taken again.
-    #takeOne(input: HeldInput): boolean {
-        const holder = this.#keyboardHolder();
-        const field = typedField(holder);
-        const grids = holder === this.#root || holder === this.#keyField;
-        switch (input.kind) {
-            case 'paste': {
-                const { flavours } = input;
-                if (!grids) {
-                    if (field !== undefined && flavours !== undefined) typeText(field, flavours.text, 'insertFromPaste');
-                } else if (flavours === undefined) {
-                    this.#live.refuse({ kind: 'paste', reason: 'unreadable' });
-                } else {
-                    this.#pastes.flavours(flavours.text, flavours.html);
-                }
-                return true;
-            }
-            case 'copy':
-            case 'cut':
-                if (field !== undefined && !grids) this.#fieldCopy(field, input.kind === 'cut');
-                // The grid's copy, by the asynchronous route a menu's takes: the event that carried data is gone.
-                // The grid has no cut of its own (ADR-0005).
-                else if (grids && input.kind === 'copy') this.#copies.command(false);
-                return true;
-            case 'turn':
-                input.take();
-                return true;
-            case 'event':
-                break;
-        }
-        const { event } = input;
-        if (isA(event, 'CompositionEvent') && event.type === 'compositionend') {
-            // A composition held whole is taken as its text (ADR-0380 section 3).
-            if (field !== undefined && event.data !== '') typeText(field, event.data, 'insertText');
-            return true;
-        }
-        // A key held had its default prevented, so no text followed it: text put in a field while input was held came
-        // with no key, a drop, a dictation or an automation's fill, and is put in again (ADR-0380 section 3).
-        if (event.type === 'beforeinput' && isA(event, 'InputEvent') && !event.isComposing && !event.inputType.includes('Composition')) {
-            const target = typedField(isA(event.target, 'Element') && event.target.isConnected ? event.target : holder);
-            // An undo or a redo asked by the browser's menu, in an open edit: its history's (ADR-0380 section 3's note
-            // of 2026-11-07).
-            const walk = target === undefined ? undefined : this.#editText.historyOf(target);
-            if (walk !== undefined && isHistoryInput(event.inputType)) {
-                walk(event.inputType === 'historyRedo');
-                return true;
-            }
-            return target !== undefined && inputDefault(target, event) !== 'lost';
-        }
-        if (event.type === 'compositionstart' || event.type === 'compositionupdate' || event.type === 'beforeinput' || event.type === 'input') {
-            return true;
-        }
-        let again = eventAgain(event, input.offset);
-        if (isA(event, 'KeyboardEvent')) {
-            // A key an IME was composing carries none of its text: it cannot be typed again.
-            if (event.type === 'keydown' && isImeKey(event)) return false;
-            this.#heldText.handOn(holder, event, () => holder.dispatchEvent(again));
-            if (event.type !== 'keydown' || again.defaultPrevented) return true;
-            const done = field === undefined ? 'none' : keyDefault(field, event, this.#metaIsPrimary, this.#editText.historyOf(field));
-            return (done === 'none' ? elementDefault(holder, event) : done) !== 'lost';
-        }
-        // A press lands where it was made. A pass may have painted that control anew since: it lands then on what stands
-        // at the same point, and on nothing where nothing of the grid's does.
-        let target = event.target;
-        const letThrough = this.#letThrough.get(event);
-        if (letThrough !== undefined) {
-            this.#pressesWaiting.splice(this.#pressesWaiting.indexOf(letThrough), 1);
-            if (this.#pressFocusing === letThrough) this.#pressFocusing = undefined;
-            // Its drag has run, and may have taken what it pressed away: the press is not made again on what stands there
-            // since.
-            if (!isA(target, 'Element') || !target.isConnected) return true;
-        }
-        if (!isA(target, 'Element') || !target.isConnected) {
-            const doc = this.#root.ownerDocument;
-            const under = isA(event, 'MouseEvent') && typeof doc.elementFromPoint === 'function' ? doc.elementFromPoint(event.clientX, event.clientY) : null;
-            target = under !== null && this.#inInputRoot(under) ? under : null;
-            // Its offsets were into what it pressed: into what stands there now, the browser works them out from the point.
-            again = eventAgain(event, undefined);
-        }
-        if (!isA(target, 'Element')) return false;
-        target.dispatchEvent(again);
-        if (event.type !== 'mousedown' || again.defaultPrevented) return true;
-        if (letThrough === undefined) {
-            pressedControl(target)?.focus({ preventScroll: true });
-            return true;
-        }
-        // A press let through for its drag gives the keyboard back to what it pressed, only while the keyboard is still
-        // the instance's or on nothing: a click elsewhere since put it where the user wanted it. Where its default left
-        // the keyboard there already, the product hears now the focus it was kept from (ADR-0362).
-        const doc = this.#root.ownerDocument;
-        const active = doc.activeElement;
-        if (active !== null && active !== doc.body && !this.#inInputRoot(active)) return true;
-        const control = labelledControl(target);
-        if (control === undefined) return true;
-        const told = letThrough.kept && control === active;
-        control.focus({ preventScroll: true });
-        if (told) control.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-        return true;
-    }
-
-    // What holds the keyboard in the grid now: what has DOM focus inside the Input Root, the grid or a surface of the
-    // product's around it, or, where the keyboard has left it, what the grid would hand it to (ADR-0080).
-    #keyboardHolder(): HTMLElement {
-        let active = this.#root.ownerDocument.activeElement;
-        // A press let through for its drag moved DOM focus ahead of its turn: until that turn, the keyboard is where it
-        // was pressed from, unless an answer since moved it on (ADR-0362).
-        const waiting = this.#pressesWaiting[0];
-        if (waiting !== undefined && active === waiting.control && waiting.from !== null && waiting.from.isConnected) active = waiting.from;
-        if (isA(active, 'HTMLElement') && (this.#root.contains(active) || this.#inProductSurface(active))) return active;
-        const edit = this.#edit;
-        if (edit !== undefined && edit.element.isConnected) return this.#editText.field(edit) ?? edit.element;
-        return this.#keyField.isConnected ? this.#keyField : this.#root;
-    }
-
-    // A copy or a cut in a text field, taken at its turn: its selected text goes to the clipboard as the field's own
-    // copy would put it, and a cut deletes it.
-    #fieldCopy(field: HTMLInputElement | HTMLTextAreaElement, cut: boolean): void {
-        const start = selectionOf(field, 'start');
-        const end = selectionOf(field, 'end');
-        if (start === end) return;
-        const text = field.value.slice(start, end);
-        // oxlint-disable-next-line ex-grid/no-catch -- a field's copy the browser refused is said, as the grid's own is; anything else is rethrown
-        void this.#reports.writeClipboard(this.#root, Promise.resolve(fieldCopyFlavours(text))).then(undefined, (error: unknown) => {
-            if (this.#destroyed) return;
-            if (typeof error === 'object' && error !== null && Reflect.get(error, 'name') === 'NotAllowedError') {
-                this.#live.refuse({ kind: 'copy', reason: 'clipboardUnavailable' });
-                return;
-            }
-            throw error;
-        });
-        if (cut) typeText(field, '', 'deleteByCut');
-    }
-
-    // Every input on the Input Root, heard ahead of everything in it; one not in this grid's order passes. With no
-    // commit pending an input in the grid is noted as the input under way, and one on a surface around it is that
-    // surface's; while one is, it is held in its turn, nothing inside hearing it and the browser's own meaning
-    // prevented, and an Escape cancels the commit instead. A move with no button down is the hover's, and passes. A clipboard
-    // key keeps its default, which is the copy, cut or paste event held in its turn after it.
-    readonly #onInput = (event: Event): void => {
-        const pending = this.#pending;
-        if (!this.#holds(event)) return;
-        if (pending === undefined) {
-            if (isA(event.target, 'Node') && this.#root.contains(event.target)) this.#input = event;
-            // The repeats of an Escape that cancelled are that Escape's, and close nothing (ADR-0012).
-            if (isA(event, 'KeyboardEvent') && event.type === 'keydown') {
-                if (event.repeat && event.key === 'Escape' && this.#escapeCancelled) {
-                    event.stopImmediatePropagation();
-                    event.preventDefault();
-                    return;
-                }
-                if (!event.repeat) this.#escapeCancelled = false;
-            }
-            return;
-        }
-        if (isA(event, 'MouseEvent') && event.type === 'mousemove' && event.buttons === 0) return;
-        event.stopImmediatePropagation();
-        // The release of a press let through for its drag: the focus its default made is the product's again to hear.
-        if (event.type === 'mouseup') this.#pressFocusing = undefined;
-        // Cancellable work placed is what the stamp names, so an Escape cancels it first, behind a commit too (ADR-0240
-        // section 12); with none, a commit's Escape cancels the commit, and work no Escape cancels holds it as a key.
-        const workPlaced = this.#works.some(work => work.tooLate !== undefined);
-        if (cancelsPending(event) && (workPlaced || pending.phase !== 'work')) {
-            event.preventDefault();
-            if (workPlaced) this.#cancelWork(pending, isA(event, 'KeyboardEvent') && event.repeat);
-            else this.#cancelPending(pending);
-            return;
-        }
-        // A press the browser may drag from keeps its default, from which the browser starts the drag: a press whose
-        // default is prevented starts none. The product hears it, and the focus its default made, only at its turn
-        // (ADR-0362 and its note of 2026-10-26).
-        if (startsDrag(event, within => this.#inInputRoot(within))) {
-            const press: LetThroughPress = { from: this.#root.ownerDocument.activeElement, control: pressedControl(event.target), kept: false };
-            this.#letThrough.set(event, press);
-            this.#pressesWaiting.push(press);
-            this.#pressFocusing = press;
-        } else if (event.cancelable && !isClipboardKey(event)) {
-            event.preventDefault();
-        }
-        if (isA(event, 'MouseEvent') && this.#heldCommands.hold(event, pending)) return;
-        pending.held.push(heldInputOf(event));
-    };
-
-    // The focus the default of a press let through for its drag gave the control it pressed, kept from the product until
-    // the press's turn, behind the inputs held before it (ADR-0362's note of 2026-10-26).
-    readonly #onPressFocused = (event: FocusEvent): void => {
-        const press = this.#pressFocusing;
-        if (press === undefined || press.control === undefined || event.target !== press.control) return;
-        event.stopImmediatePropagation();
-        press.kept = true;
-    };
-
-    // A drag started: the default of the press it started from has done its focusing, and a focus an earlier answer
-    // moves during the drag is the product's to hear.
-    readonly #onDragStarted = (): void => {
-        this.#pressFocusing = undefined;
-    };
-
     // A click on a row command, answered: the stamp counts it, and an open edit is committed first, as any click away
     // does. False where a Reject, a refusal or an answer still out holds the edit, and the click keeps no meaning of its
     // own, or waits for that answer.
@@ -4051,57 +3309,6 @@ export class GridView<Row> {
         this.#answered += 1;
         this.#invalidate();
         return this.#commitEdit();
-    }
-
-    // Whether an input is in this grid's order (ADR-0240 ticket 04): any made in the grid; on the product's surfaces
-    // around it, in its Input Root and not inside another grid's or another Input Root, a key, typed text or a
-    // clipboard command, and a press only on a control that claims it (`data-ex-claims`), as the C# script holds
-    // them. A press on any other control there keeps its own default, which a press taken again could not bring about.
-    #holds(event: Event): boolean {
-        const { target } = event;
-        if (!isA(target, 'Node')) return false;
-        if (this.#root.contains(target)) return true;
-        if (!this.#inProductSurface(target)) return false;
-        if (!isA(event, 'MouseEvent')) return true;
-        const element = isA(target, 'Element') ? target : target.parentElement;
-        const claimant = element?.closest('[data-ex-claims]');
-        return claimant !== null && claimant !== undefined && this.#inInputRoot(claimant);
-    }
-
-    // Whether a node stands in the Input Root, or on a surface that joined it from elsewhere on the page.
-    #inInputRoot(node: Node): boolean {
-        return this.#inputRoot.contains(node) || [...joinedTo(this.#inputRoot).surfaces].some(surface => surface.contains(node));
-    }
-
-    // Whether a node stands on a surface of the product's own around the grid: in its Input Root or on one that joined
-    // it, and in no other grid, Input Root or other product's surface inside it.
-    #inProductSurface(node: Node): boolean {
-        if (this.#inputRoot === this.#root || !this.#inInputRoot(node)) return false;
-        const element = isA(node, 'Element') ? node : node.parentElement;
-        const nearest = element?.closest<HTMLElement>('[data-ex-input-root], [data-ex-input-surface], .ex-grid');
-        return nearest === this.#inputRoot || (nearest !== null && nearest !== undefined && joinedTo(this.#inputRoot).surfaces.has(nearest));
-    }
-
-    // Escape on a Pending Commit (ADR-0380 section 3). Its keydown saw the stamp, so the answer has not been taken:
-    // the signal is aborted, nothing is written, and the cancel is said. The editor stays with the text, the inputs
-    // held before the Escape are taken in it, and the Escape's own turn closes nothing, its repeats included.
-    #cancelPending(pending: PendingCommit<Row>): void {
-        this.#escapeAnswered = true;
-        this.#escapeCancelled = true;
-        this.#answered += 1;
-        // A handler that answers a cancel says whether it came in time (ED-34): the signal is aborted and the commit
-        // stays pending, holding the inputs after the Escape, until it settles. A second Escape meanwhile adds nothing.
-        if (pending.phase === 'intent' && pending.answersCancel?.() === true) {
-            if (pending.cancelling === true) return;
-            pending.cancelling = true;
-            pending.controller.abort();
-            return;
-        }
-        if (!this.#unpend(pending)) return;
-        pending.controller.abort();
-        pending.cancelled();
-        dropTrigger(pending.trigger);
-        this.#takeAgain(pending.held);
     }
 
     // ---- Work of the Consumer's in the Input Order (ADR-0240 sections 6 and 12, ADR-0330 section 10) ----------
@@ -4120,7 +3327,7 @@ export class GridView<Row> {
      * too, and does what it was typed to do. Once the grid is destroyed it runs nothing.
      */
     inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void> {
-        return this.#inOrderWithin(handling, undefined);
+        return this.#works.inOrder(handling);
     }
 
     /**
@@ -4140,176 +3347,7 @@ export class GridView<Row> {
      * @throws Error Called while cancellable work's handling is being called: one Escape could not say which it cancels.
      */
     cancellableInOrder(handling: (signal: AbortSignal) => void | PromiseLike<void>, cancelledTooLate: (landed: boolean) => void): Promise<boolean> {
-        return this.#cancellableWithin(handling, cancelledTooLate, () => undefined);
-    }
-
-    // The grid's inOrder and a turn's, the turn's placed `within` the work it was handed to.
-    #inOrderWithin(handling: (turn: GridTurn) => void | PromiseLike<void>, within: (() => PlacedWork) | undefined): Promise<void> {
-        if (typeof handling !== 'function') throw new TypeError('inOrder takes the work as a function (ADR-0240).');
-        return this.#placeWork((_signal, work) => handling(this.#turnOf(work)), undefined, within?.()).then(() => undefined);
-    }
-
-    #cancellableWithin(
-        handling: (signal: AbortSignal) => void | PromiseLike<void>, cancelledTooLate: (landed: boolean) => void, within: () => PlacedWork | undefined,
-    ): Promise<boolean> {
-        if (typeof handling !== 'function' || typeof cancelledTooLate !== 'function') {
-            throw new TypeError('cancellableInOrder takes the work and what says a cancel came too late, as functions (ADR-0240).');
-        }
-        const outer = within();
-        if (this.#workStarting) {
-            throw new Error('Cancellable work cannot be placed while cancellable work starts: one Escape could not say which it cancels. Place it once the work under way has ended (ADR-0240).');
-        }
-        return this.#placeWork(handling, cancelledTooLate, outer);
-    }
-
-    // The turn handed to `work`: what is placed through it starts at once, inside the work's turn, while that work has
-    // not ended (ADR-0240 section 6).
-    #turnOf(work: PlacedWork): GridTurn {
-        const within = (): PlacedWork => {
-            if (work.ended !== undefined) throw new Error('This turn has ended: place the work with the grid\'s own inOrder (ADR-0240 section 6).');
-            return work;
-        };
-        return {
-            inOrder: handling => this.#inOrderWithin(handling, within),
-            cancellableInOrder: (handling, cancelledTooLate) => this.#cancellableWithin(handling, cancelledTooLate, within),
-        };
-    }
-
-    // Work of the grid's own in its place in the order, whose end nobody waits for.
-    #placeOwnWork(work: () => void | PromiseLike<void>): void {
-        void this.#placeWork(work, undefined, undefined);
-    }
-
-    // Work in its place in the order: at once when nothing is pending or when it is placed inside a turn under way
-    // (`within`), else after the inputs held so far. Placed inside a turn, it is pending, if at all, once that turn's
-    // own work has ended: the inputs held meanwhile wait behind both.
-    #placeWork(handling: (signal: AbortSignal, work: PlacedWork) => void | PromiseLike<void>, tooLate: ((landed: boolean) => void) | undefined, within: PlacedWork | undefined): Promise<boolean> {
-        if (this.#destroyed) return Promise.resolve(false);
-        return new Promise<boolean>((resolve, reject) => {
-            const work: PlacedWork = {
-                id: ++this.#worksPlaced, controller: new AbortController(), tooLate, neverRan: () => { resolve(false); }, started: false, ended: undefined,
-            };
-            this.#works.push(work);
-            // The stamp names it, and stops saying an Escape leaves, from here on.
-            if (tooLate !== undefined) this.#invalidate();
-            const start = (): void => { this.#startWork(work, handling, resolve, reject, within !== undefined); };
-            const pending = this.#pending;
-            if (pending === undefined || within !== undefined) start();
-            else pending.held.push({ kind: 'turn', take: start });
-        });
-    }
-
-    // The work's turn: called with its signal, and pending while what it answers is out.
-    #startWork(
-        work: PlacedWork, handling: (signal: AbortSignal, work: PlacedWork) => void | PromiseLike<void>, resolve: (ran: boolean) => void, reject: (error: unknown) => void,
-        inside: boolean,
-    ): void {
-        if (this.#destroyed) {
-            resolve(false);
-            return;
-        }
-        work.started = true;
-        const cancellable = work.tooLate !== undefined;
-        if (cancellable) this.#workUnderWay = work;
-        const end = (error: unknown, failed: boolean): void => {
-            const { signal } = work.controller;
-            const ended = !failed ? 'landed' : signal.aborted && error === signal.reason ? 'cancelled' : 'failed';
-            this.#endWork(work, ended);
-            if (ended === 'failed') reject(error);
-            else resolve(ended === 'landed');
-        };
-        let answer: void | PromiseLike<void>;
-        const starting = this.#workStarting;
-        this.#workStarting = starting || cancellable;
-        try {
-            answer = handling(work.controller.signal, work);
-        // oxlint-disable-next-line ex-grid/no-catch -- the work's own failure is its caller's, answered through the promise
-        } catch (error) {
-            end(error, true);
-            return;
-        } finally {
-            this.#workStarting = starting;
-        }
-        if (!isThenable(answer)) {
-            end(undefined, false);
-            return;
-        }
-        // Pending from here, the keyboard's field taking no input of its own meanwhile, so no IME starts in it. What the
-        // handling itself left pending — work it placed, a commit it made — is taken first, and this work is pending
-        // after it, if it has not ended by then.
-        let out: PendingCommit<Row> | undefined;
-        const pend = (): void => {
-            if (work.ended !== undefined || this.#destroyed) return;
-            this.#pendingStamps += 1;
-            const pending: PendingCommit<Row> = {
-                stamp: this.#pendingStamps, controller: work.controller, edit: undefined, phase: 'work', trigger: undefined, held: [],
-                cancelled: () => undefined, stilled: typedField(this.#keyboardHolder()),
-            };
-            out = pending;
-            this.#pending = pending;
-            this.#markPending(pending, true);
-            this.#showSettled(false);
-            this.#invalidate();
-        };
-        const before = this.#pending;
-        if (before === undefined) pend();
-        else if (inside) {
-            // Inside a turn, it is pending as the turn ends, ahead of the inputs held while the turn was out, which wait
-            // behind both (ADR-0240 section 6), and behind the work started inside it before it.
-            const ahead = this.#heldInsideTurn.get(before) ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- none started inside this turn yet
-            before.held.splice(ahead, 0, { kind: 'turn', take: pend });
-            this.#heldInsideTurn.set(before, ahead + 1);
-        } else before.held.push({ kind: 'turn', take: pend });
-        const settled = (error: unknown, failed: boolean): void => {
-            const pending = out;
-            const unpended = pending !== undefined && this.#unpend(pending);
-            end(error, failed);
-            if (unpended) this.#afterAnswer(pending, false);
-        };
-        // oxlint-disable-next-line ex-grid/no-catch -- the work's failure is its caller's, rejected through the promise placeWork answers
-        answer.then(() => { settled(undefined, false); }, (error: unknown) => { settled(error, true); });
-    }
-
-    // The work has ended: it leaves the stamp, and the root is no longer busy.
-    #endWork(work: PlacedWork, ended: 'landed' | 'cancelled' | 'failed'): void {
-        work.ended = ended;
-        this.#works = this.#works.filter(placed => placed !== work);
-        if (this.#workUnderWay === work) this.#workUnderWay = undefined;
-        if (!this.#destroyed) this.#invalidate();
-    }
-
-    // A plain Escape whose keydown saw cancellable work placed (ADR-0240 section 12): the work under way, else the first
-    // such work not cancelled yet, is cancelled; where every one is, the Escape is answered as the first ends. Work placed
-    // inside a turn starts ahead of work placed before it and still held, so the one under way is not always the first. Either way it is answered in its
-    // own turn, after the work: too late where the work landed, nothing to cancel where it ended otherwise than by this
-    // cancel. It does nothing else, and its repeats nothing at all.
-    #cancelWork(pending: PendingCommit<Row>, repeat: boolean): void {
-        if (repeat) return;
-        this.#escapeAnswered = true;
-        this.#escapeCancelled = true;
-        this.#answered += 1;
-        const placed = this.#works.filter(work => work.tooLate !== undefined);
-        const underWay = this.#workUnderWay;
-        const target = underWay !== undefined && !underWay.controller.signal.aborted ? underWay : placed.find(work => !work.controller.signal.aborted);
-        const named = target ?? itemAt(placed, 0);
-        target?.controller.abort();
-        const tooLate = named.tooLate;
-        if (tooLate === undefined) throw new Error('Internal: work an Escape names is cancellable.');
-        pending.held.push({
-            kind: 'turn',
-            take: () => {
-                const { ended } = named;
-                if (ended === undefined) throw new Error('Internal: an Escape is answered after the work it named.');
-                if (named === target && ended === 'cancelled') return;
-                try {
-                    tooLate(ended === 'landed');
-                // oxlint-disable-next-line ex-grid/no-catch -- rethrown outside the order: the inputs held behind the Escape are still taken in it
-                } catch (error) {
-                    queueMicrotask(() => { throw error; });
-                }
-            },
-        });
-        this.#invalidate();
+        return this.#works.cancellableInOrder(handling, cancelledTooLate);
     }
 
     // ---- An open edit and the rows it stands among (ADR-0142, ADR-0331) ----------------------------------------
@@ -4460,7 +3498,8 @@ export class GridView<Row> {
         if (edit === undefined) return;
         const outlived = this.#outlivedBy(edit);
         // Under an intent's answer, what the Consumer hands over is the commit's own doing, answered when it lands.
-        const answering = this.#pending?.edit === edit && this.#pending.phase === 'intent';
+        const { pending } = this.#inputOrder;
+        const answering = pending?.edit === edit && pending.phase === 'intent';
         if (outlived !== undefined && !answering) {
             this.#endEdit(outlived);
             return;
@@ -4516,7 +3555,7 @@ export class GridView<Row> {
     // verdict answered later (ADR-0380): the gate is passed again, and the verdict not asked again.
     // `asked` says the target's rows have answered for their cells (ADR-0520): they are not asked again.
     #commitFill(edit: OpenEdit<Row>, judged?: { readonly verdict: EditVerdict; readonly controller: AbortController }, asked = false): void {
-        if (this.#pending !== undefined) return;
+        if (this.#inputOrder.answerOut) return;
         this.#source.publishGathered?.();
         this.#reconcileSelection();
         if (this.#edit !== edit) return;
@@ -4599,16 +3638,6 @@ export class GridView<Row> {
         else this.#gate.pend(answer, intent, controller, written, landed);
     }
 
-    // Whether an answer is out that a commit waits for, the inputs made meanwhile held behind it (ADR-0380 section 3).
-    get #answerOut(): boolean {
-        return this.#pending !== undefined;
-    }
-
-    // Whether what is pending is painted and said as under way: a paste or a fill the Consumer still writes.
-    get #pendingUnderWay(): boolean {
-        return this.#pending?.underWay === true;
-    }
-
     /**
      * Ends the edit (ADR-0010). What it ended in — a discard's reason, a fill's intent — reaches the Consumer
      * before the end itself, so a command the Consumer runs on hearing the end comes after the value (ADR-0050
@@ -4622,16 +3651,7 @@ export class GridView<Row> {
         if (this.#point.end() || this.#referenceDrag.dragging) this.#setDragging(false);
         this.#help.ended();
         this.#point.tell();
-        // An editor taken away under its verdict's answer, its rows or columns gone (ADR-0011): nothing is to be
-        // written, the answer is not taken, and the inputs held behind it are taken once the end has been told, the
-        // gesture with them, as a discard at once lets it keep its meaning.
-        const pending = this.#pending;
-        if (pending?.edit === edit && this.#unpend(pending)) {
-            pending.controller.abort();
-            queueMicrotask(() => {
-                if (!this.#destroyed) this.#afterAnswer(pending, true);
-            });
-        }
+        this.#inputOrder.editTakenAway(edit);
         this.#editorFocusOwed = false;
         const element = edit.element;
         const doc = this.#root.ownerDocument;
@@ -4924,7 +3944,7 @@ export class GridView<Row> {
     #fieldFocused(): void {
         const edit = this.#edit;
         // A commit pending lands in place too, the keyboard left where the user put it (ADR-0380).
-        if (edit === undefined || this.#commitEdit(false) || this.#pending?.edit === edit) return;
+        if (edit === undefined || this.#commitEdit(false) || this.#inputOrder.pending?.edit === edit) return;
         const surface = this.#editSurface(edit);
         if (surface.isConnected) surface.focus({ preventScroll: true });
     }
@@ -5008,15 +4028,6 @@ export class GridView<Row> {
     readonly #answer = (): void => {
         this.#answered += 1;
         this.#invalidate();
-    };
-
-    // The same, for a Chrome slot's contents, which may call back twice for one input: a key resolved, then the
-    // command it runs invoked. The input the root heard is counted once.
-    readonly #answerInput = (): void => {
-        const input = this.#input;
-        if (input !== undefined && input === this.#inputAnswered) return;
-        this.#inputAnswered = input;
-        this.#answer();
     };
 
     // What the built-in menu calls a command: the Consumer's words where it has some, the built-in English
@@ -5134,46 +4145,6 @@ export class GridView<Row> {
         return sequence === this.#sequence() && source === this.#source;
     }
 
-    // An input that reaches the grid as a call while an answer is out — a step a Chrome slot's contents asked for, or
-    // one of their changes, which no held event carried: taken in its place, behind the inputs held so far (ADR-0240
-    // section 3). True when it was placed there; false when nothing is out, and the caller takes it now.
-    #stepInTurn(step: () => void): boolean {
-        const pending = this.#pending;
-        if (pending === undefined) return false;
-        pending.held.push({ kind: 'turn', take: step });
-        return true;
-    }
-
-    // A Find or error step's answer is out (ADR-0240 section 3, ADR-0451): every input made meanwhile is held, in its
-    // order, and taken once the answer has landed, so a step taken straight after another starts from where the first
-    // landed, and a tick or a typed letter after a step leaves the step as it was asked, however long the answer takes
-    // (spine rule 6). It is no commit: the root carries no Pending Commit stamp, only no Settled Mark. An Escape whose
-    // keydown sees it cancels the step, which moves nothing and closes nothing (ADR-0240 section 12). A step given up
-    // otherwise, by the panel closing or the grid going, holds nothing from that moment on.
-    #pendStep(landed: PromiseLike<void>, stepping: AbortController, cancelled: () => void): void {
-        if (stepping.signal.aborted || this.#destroyed) return;
-        this.#pendingStamps += 1;
-        const out: PendingCommit<Row> = {
-            stamp: this.#pendingStamps, controller: stepping, edit: undefined, phase: 'step', trigger: undefined, held: [], cancelled,
-            stilled: typedField(this.#keyboardHolder()),
-        };
-        this.#pending = out;
-        this.#markPending(out, true);
-        this.#showSettled(false);
-        this.#invalidate();
-        const release = (): void => {
-            if (this.#unpend(out)) this.#afterAnswer(out, false);
-        };
-        // Given up where the panel closes or another answer lands: the inputs held behind it are taken once what gave
-        // it up has run, not inside it.
-        stepping.signal.addEventListener('abort', () => { queueMicrotask(release); }, { once: true });
-        // oxlint-disable-next-line ex-grid/no-catch -- a failed step holds nothing: the inputs are taken, and the failure rethrown
-        void Promise.resolve(landed).then(release, (error: unknown) => {
-            release();
-            throw error;
-        });
-    }
-
     // DOM focus leaving the grid ends a release of Tab, as the C# core's key gate does (ADR-0080). The
     // Keyboard Field left takes the root's ring with it, and the keyboard back in from outside is the
     // keyboard's, whatever pressed last. An edit left for another control stands (ED-26).
@@ -5250,7 +4221,7 @@ export class GridView<Row> {
         // it is no press a later contextmenu (a long touch, the menu key) was raised by. The secondary button's raises
         // it after its release on Windows, so that press stays noted, and so does one whose contextmenu a pending
         // commit holds for its turn.
-        if (event.button === 0 && this.#pending === undefined) this.#contextMenu.released();
+        if (event.button === 0 && !this.#inputOrder.answerOut) this.#contextMenu.released();
     };
 
     // The root's keyup: a key the IME took in the Keyboard Field has been told whole, since everything it owed
@@ -5285,17 +4256,12 @@ export class GridView<Row> {
         else this.#table.focus({ preventScroll: true });
     }
 
-    // What typing begun now is aimed at: the Selections dropped so far, and the last that no paint has shown yet.
-    #aimNow(): TypingAim {
-        return { drops: this.#drops, dropped: this.#droppedAim };
-    }
-
     // Text typed whole opens Overwrite on the Focus, aimed at what was painted as it began: a Selection dropped since, or
     // dropped before it and not yet painted then, throws the text away (ADR-0142).
     #typeAimed(text: string, aim: TypingAim | undefined): void {
         this.#answered += 1;
         this.#reconcileSelection();
-        if (aim !== undefined) this.#droppedAim = this.#drops !== aim.drops ? this.#lastDrop : aim.dropped;
+        if (aim !== undefined) this.#aims.takeUp(aim);
         this.#tryOpenEdit('overwrite', text);
         this.#invalidate();
     }
@@ -5818,15 +4784,14 @@ export class GridView<Row> {
     }
 
     #paint(): void {
-        // What is painted now is what the next key is aimed at.
-        this.#droppedAim = undefined;
+        this.#aims.painted();
         const metrics = this.#options.metrics;
         const geometry = this.#styles.geometry;
         const root = this.#root;
         // ex-loading while rows are on their way, and ex-editing while the Cell Editor stands (ADR-0029).
         this.#write(root, 'root', 'class',
             `ex-grid${this.#state.loading ? ' ex-loading' : ''}${this.#edit === undefined ? '' : ' ex-editing'}${this.#pointed.now() ? ' ex-pointed-at' : ''}`
-            + (this.#pendingUnderWay ? ' ex-pasting' : ''));
+            + (this.#inputOrder.underWay ? ' ex-pasting' : ''));
         // The Geometry Tokens, inline on the root from the same resolved metrics the arithmetic reads
         // (ADR-0027, ADR-0028), and the Device Pixel once told (ADR-0090).
         this.#write(root, 'root', 'style', `--ex-row-height: ${metrics.rowHeightPx}px; --ex-header-height: ${metrics.headerHeightPx}px; `
@@ -5878,10 +4843,10 @@ export class GridView<Row> {
         // or peel the Copied Range (ADR-0230 section 1, ADR-0037, ADR-0170).
         // Cancellable work placed is what an Escape cancels, named by the latest placed (ADR-0240 section 12); under
         // way, the root is busy and painted as a paste under way is.
-        const placedWork = this.#works.findLast(work => work.tooLate !== undefined);
+        const placedWork = this.#works.cancellable;
         this.#write(this.#stamp, 'stamp', 'data-ex-work-placed', placedWork === undefined ? undefined : String(placedWork.id));
-        this.#write(root, 'root', 'data-ex-work', this.#workUnderWay === undefined ? undefined : String(this.#workUnderWay.id));
-        this.#write(root, 'root', 'aria-busy', this.#workUnderWay === undefined && !this.#pendingUnderWay ? undefined : 'true');
+        this.#write(root, 'root', 'data-ex-work', this.#works.underWay === undefined ? undefined : String(this.#works.underWay.id));
+        this.#write(root, 'root', 'aria-busy', this.#works.underWay === undefined && !this.#inputOrder.underWay ? undefined : 'true');
         this.#write(this.#stamp, 'stamp', 'data-ex-escape-leaves',
             choice === undefined && this.#copies.outline === undefined && this.#edit === undefined && this.#popovers.kind === undefined && placedWork === undefined ? '' : undefined);
         const scrollHeightPx = this.#geometry?.scrollHeightPx ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0013: a Viewport with no room for a row scrolls nothing
@@ -6244,36 +5209,4 @@ export class GridView<Row> {
     #rowNumbered(index: number): string {
         return String(this.#rowNumberOf(index));
     }
-}
-
-/** A press let through for the drag the browser starts from it (ADR-0362): the control its default focuses, and whether
- * the focus that default made was kept from the product. */
-interface LetThroughPress {
-    /** What held the keyboard as it was pressed: the keys held before it are taken there, not on the control. */
-    readonly from: Element | null;
-    readonly control: HTMLElement | undefined;
-    kept: boolean;
-}
-
-/** Whether `event` is a press the browser may start a drag from: the primary button's, on an element of the Input Root
- * marked draggable (ADR-0362). */
-function startsDrag(event: Event, within: (element: Element) => boolean): boolean {
-    if (!isA(event, 'MouseEvent') || event.type !== 'mousedown' || event.button !== 0) return false;
-    const element = isA(event.target, 'Element') ? event.target : null;
-    const draggable = element?.closest<HTMLElement>('[draggable="true"]');
-    return draggable !== null && draggable !== undefined && within(draggable);
-}
-
-/** The control a press on `target` focuses by its default: the nearest focusable element around it. */
-function pressedControl(target: EventTarget | null): HTMLElement | undefined {
-    if (!isA(target, 'Element')) return undefined;
-    const control = target.closest<HTMLElement>('input, textarea, select, button, [tabindex]');
-    return control === null ? undefined : control;
-}
-
-/** The control a press let through for its drag gives the keyboard back to at its turn: the one the pressed label names,
- * as a Field List field's caption names its tick, before a focusable box around the press (ADR-0362). */
-function labelledControl(target: Element): HTMLElement | undefined {
-    const label = target.closest('label');
-    return isA(label?.control, 'HTMLElement') ? label.control : pressedControl(target);
 }

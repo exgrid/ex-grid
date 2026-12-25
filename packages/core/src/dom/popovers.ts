@@ -21,10 +21,10 @@ import type { OrderTaken } from './order-taken';
 
 /** What what stands over the grid asks of the grid. */
 export type PopoversHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'answerInput' | 'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'columnNames' | 'destroyed'
-    | 'findPanelGone' | 'hearVisualViewport' | 'invalidate' | 'keyField' | 'labelOf' | 'openEdit' | 'options'
-    | 'placeWork' | 'releaseVisualViewport' | 'root' | 'scroller' | 'stillUnder' | 'takeChromeFocus' | 'takeKeyboard'
-    | 'underBar' | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport'>;
+    'answer' | 'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'columnNames' | 'destroyed' | 'findPanelGone'
+    | 'hearVisualViewport' | 'inputOrder' | 'invalidate' | 'keyField' | 'labelOf' | 'openEdit' | 'options'
+    | 'releaseVisualViewport' | 'root' | 'scroller' | 'stillUnder' | 'takeChromeFocus' | 'takeKeyboard' | 'underBar'
+    | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport' | 'works'>;
 
 /** The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The Context Menu
  * is held where it was opened in the Viewport's readable box and against what: an order, columns or a source that moved
@@ -138,7 +138,7 @@ export class Popovers<Row> {
         const items: MenuPlace = slot === undefined
             ? new MenuItems(container, popover.commands, label, table, answers, lettered)
             : new SlottedMenu(container, slot.name, slot.mount, slot.extra, popover.commands, label, table,
-                { ...answers, answered: this.#grid.answerInput },
+                { ...answers, answered: this.#grid.inputOrder.answerInput },
                 (control, preventScroll, owed) => { this.#grid.takeChromeFocus(control, preventScroll, owed); });
         this.#standing = { ...popover, items };
         // A frame placed against the visual viewport follows it while it stands, and only then (ADR-0262).
@@ -187,7 +187,7 @@ export class Popovers<Row> {
         // it settles (ADR-0421), as behind a declared key's answer. A failure its promise rejects with reaches the page
         // as that rejection, unheard.
         const ran = command.invoke();
-        if (isThenable(ran)) this.#grid.placeWork(() => ran);
+        if (isThenable(ran)) this.#grid.works.place(() => ran);
         this.#grid.invalidate();
     }
 

@@ -8,7 +8,7 @@ import type { PressedRow } from './pressed-row';
 
 /** What a click held on a row's button or checkbox asks of the grid. */
 export type HeldRowCommandsHost<Row> = Pick<GridHost<Row>,
-    'answerRowCommand' | 'buttons' | 'markPresses' | 'pendingOn' | 'pressedRows' | 'retakenAs'>;
+    'answerRowCommand' | 'buttons' | 'inputOrder' | 'markPresses' | 'pressedRows'>;
 
 /** A row Action or row Mark click held behind earlier input (ADR-0240's note of 2026-10-19): the row it was made
  * on, whether that row has left the Window while it waited, and what it does at its turn. */
@@ -62,10 +62,10 @@ export class HeldRowCommands<Row> {
         const turn: HeldInput = {
             kind: 'turn',
             take: () => {
-                const committed = this.#grid.retakenAs(turn, () => this.#grid.answerRowCommand());
+                const committed = this.#grid.inputOrder.retakenAs(turn, () => this.#grid.answerRowCommand());
                 // A commit whose answer is out takes this turn again once it lands; one held by a Reject or a refusal
                 // ends the command, which keeps no meaning of its own.
-                if (!committed && this.#grid.pendingOn(turn)) return;
+                if (!committed && this.#grid.inputOrder.pendingOn(turn)) return;
                 this.#held.delete(command);
                 if (!committed) return;
                 command.act(command.pressed, command.left);

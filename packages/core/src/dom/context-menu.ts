@@ -20,9 +20,10 @@ import type { OrderTaken } from './order-taken';
 export type ContextMenuHost<Row> = Pick<GridHost<Row>,
     'answer' | 'apply' | 'cellLeftPx' | 'cellUnder' | 'clearSelected' | 'columnNames' | 'commitEdit' | 'copyCommand'
     | 'deleteRows' | 'destroyed' | 'engage' | 'extent' | 'fillHandle' | 'geometry' | 'handedVersion' | 'hasTaker'
-    | 'insertRows' | 'isEditableCell' | 'keepTab' | 'options' | 'orderNow' | 'pasteCommand' | 'placeWork' | 'popovers'
+    | 'insertRows' | 'isEditableCell' | 'keepTab' | 'options' | 'orderNow' | 'pasteCommand' | 'popovers'
     | 'reconcileSelection' | 'root' | 'rowResize' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'state'
-    | 'stillUnder' | 'tookPress' | 'totalRows' | 'touch' | 'turnPageTo' | 'typesInto' | 'viewport' | 'viewportYOf'>;
+    | 'stillUnder' | 'tookPress' | 'totalRows' | 'touch' | 'turnPageTo' | 'typesInto' | 'viewport' | 'viewportYOf'
+    | 'works'>;
 
 /** The commands a Consumer's `contextCommands` answered, checked: a command the menu cannot show or run is the
  * Consumer's defect, refused by name rather than shown as a blank or a button that does nothing. */
@@ -138,7 +139,7 @@ export class ContextMenu<Row> {
         this.#grid.popovers.close(true);
         const names = this.#grid.columnNames;
         // oxlint-disable-next-line ex-grid/no-catch -- an answer given up as an AbortError stands no menu; anything else is rethrown
-        this.#grid.placeWork(() => Promise.resolve(answer).then(extra => {
+        this.#grid.works.place(() => Promise.resolve(answer).then(extra => {
             // The Selection the commands act on went with an order, a source or columns that moved meanwhile, as an open
             // menu goes (ADR-0011, ADR-0036), or was placed elsewhere by the Consumer: no menu stands over another
             // Selection.
