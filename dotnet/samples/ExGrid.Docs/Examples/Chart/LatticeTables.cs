@@ -48,6 +48,9 @@ public static class LatticeTables
         "deals" => MoneyFlows.DealTable,
         "loans" => BranchLending.Table,
         "quotes" => QuotePipeline.Table,
+        "staff" => TradingFloor.Table,
+        "counterparties" => SwapMarket.Table,
+        "swaps" => SwapMarket.SwapTable,
         "open-interest" => OpenInterest.Table,
         "desk-risk" => DeskRisk.Table,
         "desk-exposure" => DeskTargets.Exposures,
@@ -507,6 +510,35 @@ public static class LatticeTables
           "series": [
             { "id": "quotes", "name": "Requests", "kind": "stage", "data": "quotes",
               "x": "step", "y": "requests", "split": "segment", "format": "#,##0" }
+          ]
+        }
+        """;
+
+    /// <summary>Who reports to whom, a row a person with the key of the one above in a column.</summary>
+    public const string OrganizationSpec = """
+        {
+          "version": 1,
+          "title": "Who reports to whom on the trading floor",
+          "axis": { "values": "labels" },
+          "series": [
+            { "id": "staff", "name": "Staff", "kind": "node", "data": "staff",
+              "x": "name", "detail": "role", "key": "id", "under": "manager", "split": "office" }
+          ]
+        }
+        """;
+
+    /// <summary>Who has sold swaps to whom: the names in one table, and the deals that join them in another.</summary>
+    public const string NetworkSpec = """
+        {
+          "version": 1,
+          "title": "Who has sold swaps to whom",
+          "axis": { "values": "labels" },
+          "nodes": "network",
+          "directed": true,
+          "series": [
+            { "id": "names", "name": "Counterparties", "kind": "node", "data": "counterparties",
+              "x": "name", "y": "outstanding", "split": "type", "format": "#,##0",
+              "edges": { "data": "swaps", "from": "seller", "to": "buyer" } }
           ]
         }
         """;

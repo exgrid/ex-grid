@@ -408,6 +408,64 @@ public static class ChartReadings
         return new ChartReading(axis.LabelName(own.Stage), new[] { line }.ToEquatableList(), 0) { Columns = columns.ToEquatableList() };
     }
 
+    // How many names a reading says of those an Edge joins a Node to.
+    private const int MostJoined = 3;
+
+    /// <summary>
+    /// What the tooltip says over a Node, or over an Edge of a network (ADR-0954): of a Node its name, its second line, its value and what it is joined to, those of a
+    /// hidden series among them; of an Edge the two names and what it says.
+    /// </summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="index">The Node by its place among those drawn, or the Edge of a network by its own after all of them.</param>
+    public static ChartReading OfNode(ChartDefinition definition, ChartScene scene, int index)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var placed = scene.Nodes ?? throw new ArgumentOutOfRangeException(nameof(index), index, "The scene has no Nodes.");
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, NodeLayout.CountOf(placed));
+        var graph = Nodes.GraphOf(definition.Series, definition.Nodes!);
+        if (index >= placed.Nodes.Count)
+        {
+            var edge = placed.Edges[index - placed.Nodes.Count];
+            return new ChartReading(Nodes.EdgeName(graph, placed.Nodes[edge.From].Node, placed.Nodes[edge.To].Node, placed.Directed), EquatableList<ReadingLine>.Empty, 0)
+            {
+                Columns = edge.Text is { } text ? new([new("Edge", text, false)]) : EquatableList<ReadingColumn>.Empty,
+            };
+        }
+        var own = placed.Nodes[index].Node;
+        var (s, _, node) = graph.Nodes[own];
+        var hasValues = Nodes.HasValues(definition.Series);
+        var title = node.Value is null ? (hasValues ? "no value" : null) : placed.Title == Flows.Untitled || placed.Title == s.Name ? null : placed.Title;
+        var line = new ReadingLine(s.Id, s.Name, scene.Panels[0].Series.First(p => p.Id == s.Id).Look, node.Value is { } value ? s.Write(value) : hasValues ? null : "", title,
+            placed.Nodes[index].Middle.Y) { Kind = s.Kind };
+        return new ChartReading(Nodes.Called(node), new[] { line }.ToEquatableList(), 0)
+        {
+            Columns = (placed.As == NodeShape.Tree ? ColumnsOfTree(graph, own) : ColumnsOfNetwork(graph, own, placed.Directed)).ToEquatableList(),
+        };
+    }
+
+    private static IEnumerable<ReadingColumn> ColumnsOfTree(Nodes.Graph graph, int node)
+    {
+        var tree = Nodes.TreeOf(graph);
+        var (directly, all) = (tree.Under[node].Count, Nodes.AllUnder(tree)[node]);
+        if (tree.Above[node] is { } above)
+            yield return new("Under", $"{graph.Nodes[graph.Edges[above].From].Node.Name}{(graph.Edges[above].Text is { } text ? $" ({text})" : "")}", false);
+        if (directly > 0)
+            yield return new("Directly under it", Grouped(directly), false);
+        if (all != directly)
+            yield return new("Under it in all", Grouped(all), false);
+    }
+
+    private static IEnumerable<ReadingColumn> ColumnsOfNetwork(Nodes.Graph graph, int node, bool directed)
+    {
+        IEnumerable<ReadingColumn> Named(string what, List<int> others) => others.Count == 0 ? []
+            : [new($"{what} ({Grouped(others.Count)})", $"{string.Join(", ", others.Take(MostJoined).Select(i => graph.Nodes[i].Node.Name))}{(others.Count > MostJoined ? $" and {Grouped(others.Count - MostJoined)} more" : "")}", false)];
+        return directed ? Named("Goes to", [.. graph.Edges.Where(e => e.From == node).Select(e => e.To)]).Concat(Named("Comes from", [.. graph.Edges.Where(e => e.To == node).Select(e => e.From)]))
+            : Named("Joined to", Nodes.JoinedTo(graph)[node]);
+    }
+
     // What a line or a dot of a chart of Profiles says (ADR-0949): the row, and its value on every column wherever it is read.
     private static ChartReading OfRow(ChartDefinition definition, PlacedProfiles placed, ChartSeries s, ChartMark m, SeriesLook look)
     {

@@ -153,6 +153,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(at, "at", "stage");
                     return ChartReadings.OfStage(d, scene, stage.GetInt32());
                 }
+                if (at.TryGetProperty("node", out var node))
+                {
+                    Allow(at, "at", "node");
+                    return ChartReadings.OfNode(d, scene, node.GetInt32());
+                }
                 if (at.TryGetProperty("edge", out var edge))
                 {
                     Allow(at, "at", "edge");
@@ -385,7 +390,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -423,6 +428,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             _ = definition.Flows;
         if (e.TryGetProperty("stages", out var stages))
             definition = definition with { Stages = StagesDrawn(stages) };
+        if (e.TryGetProperty("nodes", out var nodes))
+            definition = definition with { Nodes = NodesDrawn(nodes) };
         if (e.TryGetProperty("stackLabels", out var totals))
             definition = definition with { StackLabels = Labels(totals) };
         if (e.TryGetProperty("panelHeights", out var heights))
@@ -444,6 +451,27 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         Allow(e, "stages", "as", "title");
         var drawing = new StageDrawing { As = e.TryGetProperty("as", out var shape) ? Enum<StageShape>(shape) : StageShape.Funnel };
+        return e.TryGetProperty("title", out var title) ? drawing with { Title = title.GetString()! } : drawing;
+    }
+
+    private static ChartNode Node(JsonElement e)
+    {
+        if (e.ValueKind == JsonValueKind.String) return new(e.GetString()!);
+        Allow(e, "a node", "name", "detail", "value", "row");
+        return new(e.GetProperty("name").GetString()!, Text(e, "detail"), e.TryGetProperty("value", out var value) ? Value(value) : null, e.TryGetProperty("row", out var row) ? Key(row) : null);
+    }
+
+    // How Nodes are drawn, and the Edges between them, each a pair or a pair with what it says (ADR-0954).
+    private static NodeDrawing NodesDrawn(JsonElement e)
+    {
+        Allow(e, "nodes", "as", "title", "edges", "directed", "across");
+        var drawing = new NodeDrawing
+        {
+            As = e.TryGetProperty("as", out var shape) ? Enum<NodeShape>(shape) : NodeShape.Tree,
+            Edges = e.TryGetProperty("edges", out var edges) ? edges.EnumerateArray().Select(own => new NodeEdge(Key(own[0]), Key(own[1]), own.GetArrayLength() > 2 ? own[2].GetString() : null)).ToArray() : [],
+            Directed = e.TryGetProperty("directed", out var directed) && directed.GetBoolean(),
+            Across = e.TryGetProperty("across", out var across) ? across.GetBoolean() : null,
+        };
         return e.TryGetProperty("title", out var title) ? drawing with { Title = title.GetString()! } : drawing;
     }
 
@@ -780,7 +808,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
         Allow(e, "a series", "id", "name", "kind", "step", "held", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
-            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share", "mirrored", "profiles", "parts", "flows");
+            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share", "mirrored", "profiles", "parts", "flows", "nodes");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
@@ -851,6 +879,9 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         // A part by its names under its series, its value and its Row Key, which may be left out (ADR-0950).
         if (e.TryGetProperty("parts", out var parts))
             s = s with { Parts = parts.EnumerateArray().Select(p => new ChartPart(p[0].EnumerateArray().Select(n => n.GetString()!).ToArray(), Value(p[1]), p.GetArrayLength() > 2 ? Key(p[2]) : null)).ToArray() };
+        // A Node by its name alone, or with its second line, its value and its Row Key (ADR-0954).
+        if (e.TryGetProperty("nodes", out var nodes))
+            s = s with { Nodes = nodes.EnumerateArray().Select(Node).ToArray() };
         // A flow by the names it runs between, its value and its Row Key, which may be left out (ADR-0951).
         if (e.TryGetProperty("flows", out var flows))
             s = s with { Flows = flows.EnumerateArray().Select(f => new ChartFlow(f[0].GetString()!, f[1].GetString()!, Value(f[2]), f.GetArrayLength() > 3 ? Key(f[3]) : null)).ToArray() };

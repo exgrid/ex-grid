@@ -35,6 +35,9 @@ export function pointLabelsRefusal(s: ChartSeries): string | undefined {
     if (s.kind === 'flow') {
         return `'${s.name}' asks for Point Labels, but a Flow is read by pointing at it: the names it runs between and what they come to are written wherever they fit.`;
     }
+    if (s.kind === 'node') {
+        return `'${s.name}' asks for Point Labels, but a Node's name is written in its box or beside its dot wherever it fits.`;
+    }
     if (s.kind === 'stage') {
         return `'${s.name}' asks for Point Labels, but a Stage's value is written in its bar or beside it wherever it fits.`;
     }

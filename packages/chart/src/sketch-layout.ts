@@ -101,7 +101,7 @@ export interface PlacedSketches {
     readonly missing: number;
 }
 
-/** Whether a scene has plots to draw on: circles, a heat map, rows on columns, Parts, Flows and Stages have none. */
+/** Whether a scene has plots to draw on: circles, a heat map, rows on columns, Parts, Flows, Stages and Nodes have none. */
 export const takesSketches = (scene: ChartScene): boolean => scene.round === null && scene.heatMap === null && scene.profiles === null && !isOfPieces(scene);
 
 /** The space of a chart as it is laid out under `view`. */

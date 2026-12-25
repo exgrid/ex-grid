@@ -1,0 +1,32 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap" Class="mb-2">
+    <MudSwitch T="bool" Value="_group" ValueChanged="on => Show(on, _across)" Color="Color.Primary" Label="Who owns whom" />
+    <MudSwitch T="bool" Value="_across" ValueChanged="on => Show(_group, on)" Color="Color.Primary" Label="From left to right" />
+</MudStack>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="_definition" Title="@(_group ? "The companies of a banking group" : "A trading floor")" Width="900" Height="440"
+             Selected="_selected" OnSelectionChanged="s => _selected = s" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+@if (!_group)
+{
+    <p class="docs-muted">@TradingFloor.Say(_selected)</p>
+}
+
+@code {
+    private bool _group;
+    private bool _across;
+    private ChartDefinition _definition = TradingFloor.Chart(across: null);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool group, bool across)
+    {
+        if (group != _group) _selected = ChartSelection.None;
+        (_group, _across) = (group, across);
+        // Left unsaid, the chart takes the way in which every word is whole.
+        _definition = group ? TradingFloor.GroupChart(across ? true : null) : TradingFloor.Chart(across ? true : null);
+    }
+}

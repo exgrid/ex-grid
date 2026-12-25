@@ -1,9 +1,11 @@
-// The places of a chart an arrow key goes to (ADR-0930): a position with a series of a panel, a mark, a cell, a slice, a part, a Node or a flow, a Stage, or a dot
+// The places of a chart an arrow key goes to (ADR-0930): a position with a series of a panel, a mark, a cell, a slice, a part, a Node or a flow or an Edge, a Stage, or a dot
 // of the strip that names what happened. A place is known two ways: by its index in the scene, which the reading is made
 // from, and by its name in the data's terms, by which it is found again when the chart is drawn anew (ADR-0272).
 import type { ChartDefinition } from './definition';
 import type { PlacedFlows } from './flow-layout';
-import { elementAt } from './must';
+import { defined, elementAt } from './must';
+import { countOfNodes, type PlacedNodes } from './node-layout';
+import { graphOfNodes, keyOf, treeOf, type NodeGraph } from './nodes';
 import type { PlacedParts } from './part-layout';
 import { linesAt, type ChartReading } from './reading';
 import { pointedSlices } from './round';
@@ -18,9 +20,9 @@ export const stripPanel = -1;
 export interface ReadPlace {
     /** The panel, or {@link stripPanel}. */
     readonly panel: number;
-    /** The position, the mark (the edges after the marks), the cell, the slice, the part or the branch of parts, the Node or, after all of them, the flow, the Stage, or the strip's dot, as the pointer counts them. */
+    /** The position, the mark (the edges after the marks), the cell, the slice, the part or the branch of parts, the Node or, after all of them, the flow or the Edge, the Stage, or the strip's dot, as the pointer counts them. */
     readonly index: number;
-    /** The series read there, or `null` in the strip, on a Node and on a ring that has no shares. */
+    /** The series read there, or `null` in the strip, on a Node that Flows meet at, on an Edge and on a ring that has no shares. */
     readonly series: string | null;
 }
 
@@ -38,6 +40,8 @@ export interface NamedPlace {
     readonly mark: { readonly y: unknown; readonly row: unknown } | null;
     /** The names of a Part or of a branch of them, the name of a Node, or the two a flow runs between; absent on any other chart. */
     readonly path?: readonly string[];
+    /** What names a Node that Edges join, or the two an Edge does (ADR-0954); absent on any other chart. */
+    readonly keys?: readonly unknown[];
 }
 
 /** How many places the pointer counts in a panel, or in the strip, which the chart's slider counts too. */
@@ -48,6 +52,7 @@ export function placesBeside(scene: ChartScene, panel: number): number {
                 : scene.parts !== null ? scene.parts.nodes.length
                 : scene.flows !== null ? scene.flows.nodes.length + scene.flows.flows.length
                 : scene.stages !== null ? scene.stages.stages.length
+                : scene.nodes !== null ? countOfNodes(scene.nodes)
                 : scene.scatter ? scene.marks.length + scene.edgeMarks.length : scene.positions.length;
 }
 
@@ -67,6 +72,9 @@ export function firstPlace(definition: ChartDefinition, scene: ChartScene): Read
     }
     if (scene.stages !== null) {
         return onStages(scene.stages, 0);
+    }
+    if (scene.nodes !== null) {
+        return onNodes(scene.nodes, scene.nodes.as === 'network' ? 0 : topOf(graphIn(definition), scene.nodes));
     }
     if (scene.scatter) {
         const all = marksOf(scene);
@@ -102,6 +110,9 @@ export function stepFrom(definition: ChartDefinition, scene: ChartScene, from: R
     if (scene.stages !== null) {
         return stepOnStages(scene.stages, from, step);
     }
+    if (scene.nodes !== null) {
+        return scene.nodes.as === 'network' ? stepOnNetwork(scene.nodes, from, step) : stepOnTree(graphIn(definition), scene.nodes, from, step);
+    }
     return scene.scatter ? stepOnMarks(scene, from, step) : stepOnPositions(definition, scene, from, step);
 }
 
@@ -133,6 +144,11 @@ export function namePlace(definition: ChartDefinition, scene: ChartScene, { pane
     if (scene.stages !== null) {
         return { panel: name, x: elementAt(scene.stages.stages, index).stage, series, mark: null };
     }
+    if (scene.nodes !== null) {
+        const { nodes } = scene;
+        const graph = graphIn(definition);
+        return { panel: name, x: 0, series, mark: null, keys: endsOf(nodes, index).map(i => keyIn(graph, nodes, i)) };
+    }
     if (scene.scatter) {
         // An edge has no value of its own to be found again by, so it is known by the place it had.
         const m = scene.marks[index];
@@ -143,7 +159,7 @@ export function namePlace(definition: ChartDefinition, scene: ChartScene, { pane
 }
 
 /** The place `named` has in `scene`, or the nearest to it along the axis; `undefined` where its panel or its mark is gone. */
-export function placeNamed(definition: ChartDefinition, scene: ChartScene, { panel: panelName, x, series, mark, path }: NamedPlace): ReadPlace | undefined {
+export function placeNamed(definition: ChartDefinition, scene: ChartScene, { panel: panelName, x, series, mark, path, keys }: NamedPlace): ReadPlace | undefined {
     if (panelName === null) {
         const index = scene.eventStrip === null ? -1
             : nearest(scene.eventStrip.marks.map(m => Math.min(...m.events.map(e => Math.abs(elementAt(definition.eventMarks, e.event).at - x)))));
@@ -183,6 +199,12 @@ export function placeNamed(definition: ChartDefinition, scene: ChartScene, { pan
     if (scene.stages !== null) {
         return onStages(scene.stages, scene.stages.stages.findIndex(own => own.seriesId === series && own.stage === x));
     }
+    if (scene.nodes !== null) {
+        const { nodes } = scene;
+        const graph = graphIn(definition);
+        const [from, to] = (keys === undefined ? [] : keys).map(key => nodes.nodes.findIndex((_, i) => Object.is(keyIn(graph, nodes, i), key)));
+        return from === undefined || from < 0 ? undefined : onNodes(nodes, to === undefined ? from : nodes.nodes.length + nodes.edges.findIndex(e => e.from === from && e.to === to));
+    }
     if (scene.scatter) {
         const index = mark === null ? -1 : scene.marks.findIndex(m => {
             const point = elementAt(seriesNamed(definition, m.seriesId).points, m.point);
@@ -208,6 +230,7 @@ export function placeAt(definition: ChartDefinition, scene: ChartScene, panel: n
         : scene.parts !== null ? nodeAtIndex(scene, index)
         : scene.flows !== null ? onFlows(scene.flows, index)
         : scene.stages !== null ? onStages(scene.stages, index)
+        : scene.nodes !== null ? onNodes(scene.nodes, index)
         : scene.scatter ? elementAt(marksOf(scene), index).place : undefined;
     if (own !== undefined) {
         return own;
@@ -488,6 +511,90 @@ function stepOnStages(placed: PlacedStages, from: ReadPlace, step: ReadStep): Re
     }
     const beside = stages.filter(one => one.stage === own.stage);
     return to(beside[beside.indexOf(own) + (step === 'left' || step === 'up' ? -1 : 1)]);
+}
+
+// ---- On Nodes that Edges join (ADR-0954) ----
+
+const graphIn = ({ series, nodes }: ChartDefinition): NodeGraph => graphOfNodes(series, defined(nodes, 'how the Nodes are drawn'));
+
+const keyIn = (graph: NodeGraph, placed: PlacedNodes, index: number): unknown => keyOf(elementAt(graph.nodes, elementAt(placed.nodes, index).node).node);
+
+function onNodes(placed: PlacedNodes, index: number): ReadPlace | undefined {
+    const node = placed.nodes[index];
+    return node !== undefined ? { panel: 0, index, series: node.seriesId } : index >= 0 && index < countOfNodes(placed) ? { panel: 0, index, series: null } : undefined;
+}
+
+// The Node at a place, or the two ends of the Edge there.
+function endsOf({ nodes, edges }: PlacedNodes, index: number): readonly number[] {
+    const { from, to } = index < nodes.length ? { from: index, to: null } : elementAt(edges, index - nodes.length);
+    return to === null ? [from] : [from, to];
+}
+
+// Left and right from Edge to Edge, and from a Node to the first and the last that meet it; up and down from Node to Node, and from an Edge to either end.
+function stepOnNetwork(placed: PlacedNodes, from: ReadPlace, step: ReadStep): ReadPlace {
+    const { nodes, edges } = placed;
+    const to = (index: number): ReadPlace => onNodes(placed, index) ?? from;
+    const own = edges[from.index - nodes.length];
+    if (own !== undefined) {
+        const next = step === 'up' || step === 'down' ? null : along(step, from.index - nodes.length, edges.length, false);
+        return to(next === null ? step === 'up' ? own.from : own.to : nodes.length + next);
+    }
+    if (step === 'left' || step === 'right') {
+        const meets = ({ from: a, to: b }: { readonly from: number; readonly to: number }): boolean => a === from.index || b === from.index;
+        const at = step === 'right' ? edges.findIndex(meets) : edges.findLastIndex(meets);
+        return at < 0 ? from : to(nodes.length + at);
+    }
+    const next = along(step, from.index, nodes.length, true);
+    return next === null ? from : to(next);
+}
+
+// The first Node drawn from the top of a tree, or −1.
+function topOf(graph: NodeGraph, { nodes }: PlacedNodes): number {
+    const top = treeOf(graph).order.find(node => nodes.some(n => n.node === node));
+    return nodes.findIndex(n => n.node === top);
+}
+
+// Where the eye goes: towards the top to the one above, away from it to the first of those under, and to either side to the next at its level. In a list, down its column and
+// back up to the one it hangs from. One of a hidden series is passed over.
+function stepOnTree(graph: NodeGraph, placed: PlacedNodes, from: ReadPlace, step: ReadStep): ReadPlace {
+    const { above, under, levels, order } = treeOf(graph);
+    const drawn = new Map(placed.nodes.map((n, i) => [n.node, i] as const));
+    const to = (node: number | undefined): ReadPlace => {
+        const index = node === undefined ? undefined : drawn.get(node);
+        return index === undefined ? from : onNodes(placed, index) ?? from;
+    };
+    const own = elementAt(placed.nodes, from.index).node;
+    if (step === 'first' || step === 'last' || step === 'back' || step === 'on') {
+        const all = order.filter(node => drawn.has(node));
+        const next = along(step, all.indexOf(own), all.length, true);
+        return next === null ? from : to(all[next]);
+    }
+    // Across the levels and along them, whichever way the tree runs.
+    const middle = (node: number): { readonly level: number; readonly beside: number } => {
+        const { x, y } = elementAt(placed.nodes, defined(drawn.get(node), 'a Node that is drawn')).middle;
+        return placed.across ? { level: x, beside: y } : { level: y, beside: x };
+    };
+    const [back, on] = placed.across ? ['left', 'right'] : ['up', 'down'];
+    const at = middle(own);
+    const level = levels.flatMap((l, node) => (l === elementAt(levels, own) && node !== own && drawn.has(node) ? [{ node, ...middle(node) }] : []));
+    if (step === back || step === on) {
+        const by = step === back ? -1 : 1;
+        // Those of its list stand over and under it.
+        const list = level.filter(n => n.beside === at.beside && (n.level - at.level) * by > 0).toSorted((a, b) => (a.level - b.level) * by);
+        const parentOf = (node: number): number | undefined => {
+            const edge = elementAt(above, node);
+            const parent = edge === null ? undefined : elementAt(graph.edges, edge).from;
+            return parent === undefined || drawn.has(parent) ? parent : parentOf(parent);
+        };
+        const firstUnder = (nodes: readonly number[]): number | undefined => {
+            const next = nodes.find(node => drawn.has(node));
+            return next !== undefined || nodes.length === 0 ? next : firstUnder(nodes.flatMap(node => elementAt(under, node)));
+        };
+        return to(list[0]?.node ?? (step === back ? parentOf(own) : firstUnder(elementAt(under, own))));
+    }
+    const by = step === 'left' || step === 'up' ? -1 : 1;
+    const beside = level.filter(n => (n.beside - at.beside) * by > 0).toSorted((a, b) => (a.beside === b.beside ? Math.abs(a.level - at.level) - Math.abs(b.level - at.level) : (a.beside - b.beside) * by));
+    return to(beside[0]?.node);
 }
 
 // ---- What the above share ----

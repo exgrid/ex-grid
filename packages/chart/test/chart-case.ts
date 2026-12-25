@@ -10,7 +10,7 @@ import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, AxisBreak, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, EventMark, ForecastPart, HeatMap, PartDrawing, PointLabels, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler, StageDrawing,
+    AxisScale, EventMark, ForecastPart, HeatMap, NodeDrawing, PartDrawing, PointLabels, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler, StageDrawing,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
@@ -26,7 +26,7 @@ import { indicatorOf, indicatorRecipes, type IndicatorRule } from '../src/indica
 import { marketDepthOf, type DepthRow } from '../src/market-depth';
 import { priceFormKinds, priceFormOf, type PriceFormKind, type PriceFormRule } from '../src/price-forms';
 import { cumulativeOf, rankingOf } from '../src/ranking';
-import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfMark, readingOfPart, readingOfSlice, readingOfStage } from '../src/reading';
+import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfMark, readingOfNode, readingOfPart, readingOfSlice, readingOfStage } from '../src/reading';
 import { cellAt } from '../src/heat-map';
 import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
@@ -343,6 +343,10 @@ export class ChartCase {
                 if (isObject(at) && at['stage'] !== undefined) {
                     return readingOfStage(d, laid, whole(allow(at, 'at', ['stage'])['stage'], 'stage'));
                 }
+                if (isObject(at) && at['node'] !== undefined) {
+                    // The Nodes one after another, and then the Edges drawn between them (ADR-0954).
+                    return readingOfNode(d, laid, whole(allow(at, 'at', ['node'])['node'], 'node'));
+                }
                 if (isObject(at) && at['mark'] !== undefined) {
                     return readingOfMark(d, laid, whole(allow(at, 'at', ['mark'])['mark'], 'mark'));
                 }
@@ -582,7 +586,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'nodes', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
@@ -601,6 +605,7 @@ export class ChartCase {
                 return { ...optionalPart('as', optional(flows, 'as', as => oneOf(as, ['sankey', 'chord'], 'FlowShape'))), ...optionalPart('title', optional(flows, 'title', t => string(t, 'title'))) };
             })),
             ...optionalPart('stages', optional(d, 'stages', stagesDrawn)),
+            ...optionalPart('nodes', optional(d, 'nodes', nodesDrawn)),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
             ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
@@ -710,10 +715,10 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'held', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share', 'mirrored', 'profiles', 'parts', 'flows',
+            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share', 'mirrored', 'profiles', 'parts', 'flows', 'nodes',
         ]);
         const id = string(e['id'], 'a series\' id');
-        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part', 'flow', 'stage'], 'SeriesKind'));
+        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part', 'flow', 'stage', 'node'], 'SeriesKind'));
         return {
             id,
             name: string(e['name'], 'a series\' name'),
@@ -766,6 +771,17 @@ export class ChartCase {
                 // A flow by the names it runs between, its value and its Row Key, which may be left out.
                 const [from, to, value, row] = list(f, 'a flow');
                 return { from: string(from, 'a name'), to: string(to, 'a name'), value: chartValue(value), ...(row === undefined ? {} : { row: rowKey(row) }) };
+            }))),
+            ...optionalPart('nodes', optional(e, 'nodes', v => list(v, 'nodes').map(one => {
+                // A Node by its name alone, or with its second line, its value and its Row Key.
+                if (typeof one === 'string') {
+                    return { name: one };
+                }
+                const n = allow(one, 'a node', ['name', 'detail', 'value', 'row']);
+                return {
+                    name: string(n['name'], 'name'), ...optionalPart('detail', optional(n, 'detail', d => string(d, 'detail'))),
+                    ...(n['value'] === undefined ? {} : { value: chartValue(n['value']) }), ...(n['row'] === undefined ? {} : { row: rowKey(n['row']) }),
+                };
             }))),
             ...optionalPart('ends', optional(e, 'ends', v => {
                 const named = list(v, 'ends').map(end => string(end, 'an end'));
@@ -1288,6 +1304,21 @@ function stagesDrawn(given: Json): StageDrawing {
     return {
         ...optionalPart('as', optional(g, 'as', v => oneOf(v, ['funnel', 'pyramid'], 'StageShape'))),
         ...optionalPart('title', optional(g, 'title', v => string(v, 'title'))),
+    };
+}
+
+// How Nodes are drawn, and the Edges that join them, each by the keys of its ends and what it says (ADR-0954).
+function nodesDrawn(given: Json): NodeDrawing {
+    const g = allow(given, 'nodes', ['as', 'title', 'edges', 'directed', 'across']);
+    return {
+        ...optionalPart('as', optional(g, 'as', v => oneOf(v, ['tree', 'network'], 'NodeShape'))),
+        ...optionalPart('title', optional(g, 'title', v => string(v, 'title'))),
+        ...optionalPart('edges', optional(g, 'edges', v => list(v, 'edges').map(e => {
+            const [from, to, says] = list(e, 'an edge');
+            return { from: rowKey(from), to: rowKey(to), ...(says === undefined ? {} : { text: string(says, 'text') }) };
+        }))),
+        ...optionalPart('directed', optional(g, 'directed', v => boolean(v, 'directed'))),
+        ...optionalPart('across', optional(g, 'across', v => boolean(v, 'across'))),
     };
 }
 

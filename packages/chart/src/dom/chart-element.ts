@@ -62,6 +62,7 @@ import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { flowGuideMarkup, flowsChosenMarkup } from './flow-drawing';
 import { partGuideMarkup, partsChosenMarkup } from './part-drawing';
 import { rowGuideMarkup } from './profile-drawing';
+import { nodeGuideMarkup, nodesChosenMarkup } from './node-drawing';
 import { stageGuideMarkup, stagesChosenMarkup } from './stage-drawing';
 import { rowsChosenMarkup, selectionMarkup } from './selection-drawing';
 import { SketchPad } from './sketch-pad';
@@ -644,9 +645,9 @@ export class ChartElement {
         }
     }
 
-    // What stays selected when one definition gives way to another: positions by their names, and rows on columns, Parts and Flows as what they are (ADR-0949, ADR-0950, ADR-0951).
+    // What stays selected when one definition gives way to another: positions by their names, and rows on columns, Parts, Flows and Nodes as what they are (ADR-0949, ADR-0950, ADR-0951, ADR-0954).
     static #carried(before: ChartDefinition, after: ChartDefinition, selected: readonly SelectedPoint[]): readonly SelectedPoint[] {
-        if ([before, after].every(d => d.profiles === undefined && d.parts === undefined && d.flows === undefined)) {
+        if ([before, after].every(d => d.profiles === undefined && d.parts === undefined && d.flows === undefined && d.nodes === undefined)) {
             return carriedPoints(before.axis, after.axis, selected);
         }
         const kept = carriedRows(before, after, selected);
@@ -967,7 +968,7 @@ export class ChartElement {
 
         const scene = this.#scene;
         if (definitionChanged || !alike(previous.positions, scene.positions) || !alike(previous.marks, scene.marks)
-            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.profiles, scene.profiles) || !alike(previous.parts, scene.parts) || !alike(previous.flows, scene.flows) || !alike(previous.stages, scene.stages) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
+            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.profiles, scene.profiles) || !alike(previous.parts, scene.parts) || !alike(previous.flows, scene.flows) || !alike(previous.stages, scene.stages) || !alike(previous.nodes, scene.nodes) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
             this.#version += 1;
             this.#clearPointer();
             press?.();
@@ -1362,13 +1363,15 @@ export class ChartElement {
             return kept.parts;
         }
         const { devicePixelRatio } = resolveMetrics(this.#metrics);
-        const { profiles, parts: tree, flows, stages, panels: [first] } = this.#scene;
+        const { profiles, parts: tree, flows, stages, nodes, panels: [first] } = this.#scene;
         const parts = new Map(points.size === 0 ? [] : tree !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: partsChosenMarkup(tree, first.series, points),
         }] as const] : flows !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: flowsChosenMarkup(flows, first.series, points),
         }] as const] : stages !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: stagesChosenMarkup(stages, first.series, points),
+        }] as const] : nodes !== null && first !== undefined ? [[first.name, {
+            key: `selected:${first.name}`, markup: nodesChosenMarkup(nodes, first.series, points),
         }] as const] : profiles !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: rowsChosenMarkup(this.#options.definition, this.#scene, profiles, points, this.#lineHeight, devicePixelRatio),
         }] as const] : this.#scene.panels.map((p, i) => [p.name, {
@@ -2100,7 +2103,7 @@ export class ChartElement {
         // The columns of a chart of Profiles are no range to narrow, so there a plain drag draws a box as well, and narrows the rows chosen (ADR-0949).
         const drawsRows = scene.profiles !== null && event.pointerType !== 'touch';
         this.#narrowsRows = scene.profiles !== null && !event.shiftKey && !event.ctrlKey && !event.metaKey;
-        // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles, Parts, Flows or Stages.
+        // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles, Parts, Flows, Stages or Nodes.
         if (this.#selectable && scene.round === null && !isOfPieces(scene) && (this.#selecting || event.shiftKey || drawsRows) && at.panel >= 0 && at.panel < scene.panels.length) {
             this.#box = { version: this.#version, index, down: at, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel, at: null };
             return;
@@ -2291,8 +2294,8 @@ export class ChartElement {
         }
     }
 
-    // A click on a Part or a Flow, told and chosen; one on a branch or on a Node is of no one row, and chooses every part in it, or every flow that meets it
-    // (ADR-0950, ADR-0951).
+    // A click on a Part, a Flow or a Node of a tree or a network, told and chosen; one on a branch, on a Node that Flows meet at or on an Edge is of no one row, and chooses every
+    // part in it, every flow that meets it, or the two it joins (ADR-0950, ADR-0951, ADR-0954).
     #clickPiece(index: number): void {
         if (index < 0) {
             this.#choose(noPoints, this.#adds);
@@ -3350,7 +3353,7 @@ export class ChartElement {
 
     // ---- Commands (ADR-0281) ----
 
-    // Whether there is a range to show less of: the columns of a chart of Profiles are read all together (ADR-0949), and Parts and Flows stand along no axis (ADR-0950, ADR-0951).
+    // Whether there is a range to show less of: the columns of a chart of Profiles are read all together (ADR-0949), and Parts, Flows and Nodes stand along no axis (ADR-0950, ADR-0951, ADR-0954).
     get #isRanged(): boolean {
         return this.#scene.profiles === null && !isOfPieces(this.#scene);
     }
@@ -3946,7 +3949,7 @@ export class ChartElement {
 
     #guidePart(): DrawingPart {
         const i = this.#pointerIndex;
-        const { round, circles, heatMap, profiles, parts, flows, stages } = this.#scene;
+        const { round, circles, heatMap, profiles, parts, flows, stages, nodes } = this.#scene;
         if (parts !== null) {
             return { key: 'guide', markup: i === null ? '' : partGuideMarkup(parts, i) };
         }
@@ -3955,6 +3958,9 @@ export class ChartElement {
         }
         if (stages !== null) {
             return { key: 'guide', markup: i === null ? '' : stageGuideMarkup(stages, i) };
+        }
+        if (nodes !== null) {
+            return { key: 'guide', markup: i === null ? '' : nodeGuideMarkup(nodes, i) };
         }
         if (heatMap !== null) {
             return { key: 'guide', markup: i === null ? '' : cellGuideMarkup(heatMap, i) };

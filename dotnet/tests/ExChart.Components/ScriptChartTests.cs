@@ -783,6 +783,27 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json).GetProperty("stages").ValueKind);
     }
 
+    [Fact] // ADR-0954: Nodes cross as a name, a second line, a value and a Row Key, and with the Edges that join them
+    public void Nodes_reach_the_browser_half_with_the_edges_that_join_them()
+    {
+        var chart = new ChartDefinition(new ChartAxis { Values = AxisValues.Labels, Labels = [] }, [ChartSeries.Joined("s", "Staff", [new("Mori", "Head", 120.5m, 1), new("Sato", null, null, 2)])])
+        {
+            Nodes = new NodeDrawing { Title = "Limit", Edges = [new(1, 2, "60%")], Across = true },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("node", series.GetProperty("kind").GetString());
+        Assert.Equal("""[["Mori","Head",120.5,1],["Sato",null,null,2]]""", series.GetProperty("nodes").GetRawText());
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"as":"tree","title":"Limit","edges":[[1,2,"60%"]],"directed":false,"across":true}""", sent.GetProperty("nodes").GetRawText());
+        // A Node that has no Row Key is joined by its name, and which way a tree runs is the browser half's to choose.
+        var net = new ChartDefinition(new ChartAxis { Values = AxisValues.Labels, Labels = [] }, [ChartSeries.Joined("s", "Banks", [new("A"), new("B")])]) { Nodes = new NodeDrawing { As = NodeShape.Network, Directed = true, Edges = [new("A", "B")] } };
+        Assert.Equal("""{"as":"network","title":"Value","edges":[["A","B",null]],"directed":true,"across":null}""", Parsed(ChartWire.Definition(net).Json).GetProperty("nodes").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("nodes").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("nodes").ValueKind);
+    }
+
     [Fact] // ADR-0950: Parts cross as their names under the series, a value and a Row Key, in a member of their own beside a Change's parts, and with how they are drawn
     public void Parts_reach_the_browser_half_as_their_names_and_their_values()
     {

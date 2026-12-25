@@ -169,6 +169,18 @@
             says how much got to the last step, its share of the first, and the step that lets the least through.
         </p>
         <p>
+            <code>"kind": "node"</code> (ADR-0954) draws names and what joins them, which the chart places, so the model computes no position. <code>x</code> is the name, <code>detail</code> a second line such as a role,
+            <code>y</code> a value and <code>key</code> what tells two of one name apart. What joins them is said in one of three ways. <code>"under": "manager"</code> names the column with the key of the one above, blank at the
+            top, and makes an <a href="exchart/series#organization-charts">organization chart</a>, as the button of that name does. <code>"edges"</code> names a second table, such as the deals in the "A network" button's spec, and makes a
+            <a href="exchart/series#networks">network</a>. And a table that has only a row a deal needs no other: with <code>from</code> and <code>to</code> in place of <code>x</code>, <strong>a row is an Edge and the names in it are the
+            nodes</strong>. <code>text</code> is the column with what is written beside an Edge.
+        </p>
+        <p>
+            At the top of the spec <code>"nodes"</code> takes <code>"tree"</code> or <code>"network"</code> where the way they are joined does not say it, <code>"directed": true</code> ends a network's Edges in arrows, and
+            <code>"across": true</code> runs a tree from left to right. Rows that join the same two names are one Edge, and the answer says how many there were; a name that no row has, one under itself, and in a tree one under two
+            others or in a loop, are refused by their row or their names. The answer says how many levels a tree has and who has the most under them, or which names of a network have the most Edges and in how many pieces it falls apart.
+        </p>
+        <p>
             <code>"mirrored"</code> (ADR-0955) on an <code>amount</code> stands its bars <a href="exchart/series#bars-back-to-back">back to back</a> with the others': <code>true</code> for a series from a column of its own, or beside a
             <code>split</code> the values of it that run the other way, as <code>"mirrored": ["Put"]</code> in the "Puts and calls" button's spec. The model never turns a value below zero to get there, and the answer gives every value as the table
             has it. A value no row holds mirrors nothing, and the answer names those there are.
@@ -406,8 +418,8 @@
             carry it too. In C#, <code>Details = [new PointDetail(title, values)]</code>.
         </p>
         <p>
-            Edges join an Observation's nodes, each named by its key column, as the branches of a lattice or the
-            links of a network (ADR-0321). An edge has no look of its own and reads only as a line between its nodes;
+            Edges join an Observation's nodes, each named by its key column, as the branches of a lattice (ADR-0321),
+            where a node's place is read from its own columns; where no column says it, the kind <code>node</code> above places them. An edge has no look of its own and reads only as a line between its nodes;
             an edge to a key no node carries is refused, never dropped. With the pointer near an edge and no node
             in reach, the tooltip says the edge's two keys. In C#, the same are
             <code>ColourBy = new PointColour(title, values) { Centre = 0 }</code>,

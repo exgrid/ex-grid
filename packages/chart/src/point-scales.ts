@@ -79,6 +79,9 @@ export function valueRange(values: readonly (ChartValue | null)[]): readonly [lo
     return present.length === 0 ? undefined : [least(present), greatest(present)];
 }
 
+// What writes a size: a Node's is its value, and a size read from a column of its own has no code.
+const sizeCode = (s: ChartSeries): string | undefined => (s.kind === 'node' ? s.formatCode : undefined);
+
 /** The width of the column the keys take at the plot's right, or 0 when no visible series has one. */
 export function keyColumnWidth(visible: readonly ChartSeries[], m: ChartMetricsResolved): number {
     const withKeys = visible.filter(keyed);
@@ -89,7 +92,7 @@ export function keyColumnWidth(visible: readonly ChartSeries[], m: ChartMetricsR
         const [from, to] = s.colourBy === undefined ? [0, 0] : colourRun(s.colourBy);
         const size = s.sizeBy === undefined ? undefined : valueRange(s.sizeBy.values);
         const largest = size === undefined ? 0 : size[1];
-        return [writeWithin(from, to - from), writeWithin(to, to - from), writeWithin(largest, largest)];
+        return [writeWithin(from, to - from), writeWithin(to, to - from), writeWithin(largest, largest, sizeCode(s))];
     });
     const label = greatest(ends.map(m.textWidth));
     const titles = greatest(withKeys.flatMap(s => [s.colourBy?.title, s.sizeBy?.title]).flatMap(t => (t === undefined ? [] : [m.textWidth(t)])));
@@ -170,7 +173,7 @@ export function pointKeys(visible: readonly ChartSeries[], x: number, top: numbe
             if (values.length === 0) {
                 values.push(hi);
             }
-            const entries = values.map(v => Object.freeze({ value: v, label: writeWithin(v, hi), radius: Math.max(0.75, rMax * sizeShare(hi, v)) }));
+            const entries = values.map(v => Object.freeze({ value: v, label: writeWithin(v, hi, sizeCode(s)), radius: Math.max(0.75, rMax * sizeShare(hi, v)) }));
             const boxHeight = entries.reduce((sum, e) => sum + Math.max(2 * e.radius, lh) + lh / 4, 0);
             sizes.push(Object.freeze({
                 seriesId: s.id, title: z.title, entries: Object.freeze(entries), box: Object.freeze({ x, y: y + lh, width: 2 * rMax, height: boxHeight }),
@@ -209,6 +212,9 @@ export function pointScaleRefusal(s: ChartSeries): string | undefined {
     }
     if (s.kind === 'flow') {
         return `'${s.name}' takes a colour or a size from a column, and a Flow's width is its value and its colour its series'.`;
+    }
+    if (s.kind === 'node') {
+        return `'${s.name}' takes a colour or a size from a column, and a Node's size is its value and its colour its series'.`;
     }
     if (s.kind === 'stage') {
         return `'${s.name}' takes a colour or a size from a column, and a Stage's width is its value and its colour its series'.`;

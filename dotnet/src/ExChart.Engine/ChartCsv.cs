@@ -29,9 +29,9 @@ public static partial class ChartCsv
     public static string Long(ChartDefinition definition, ChartMetrics metrics, ChartView? view = null, bool sanitizeFormulas = false)
     {
         var sb = new StringBuilder(Bom);
-        if (definition.Profiles is not null || definition.Parts is not null || definition.Flows is not null)
+        if (definition.Profiles is not null || definition.Parts is not null || definition.Flows is not null || definition.Nodes is not null)
         {
-            foreach (var row in definition.Parts is { } tree ? LongParts(definition, tree, metrics, view) : definition.Flows is { } flows ? LongFlows(definition, flows, metrics, view) : LongRows(definition, metrics, view))
+            foreach (var row in definition.Parts is { } tree ? LongParts(definition, tree, metrics, view) : definition.Flows is { } flows ? LongFlows(definition, flows, metrics, view) : definition.Nodes is { } nodes ? LongNodes(definition, nodes, metrics, view) : LongRows(definition, metrics, view))
                 Row(sb, row, sanitizeFormulas);
             return sb.ToString();
         }
@@ -120,6 +120,8 @@ public static partial class ChartCsv
             return PartsTable(definition, tree, metrics, view);
         if (definition.Flows is { } flows)
             return new ChartTable(["From", "To", "Series", flows.Title], FlowRows(definition, metrics, view).Select(f => (IReadOnlyList<string>)[f.From, f.To, f.Series, f.Value]).ToList());
+        if (definition.Nodes is { } nodes)
+            return NodesTable(definition, nodes, metrics, view);
         var shown = Shown(definition, metrics, view ?? ChartView.All);
         var events = ShownEvents(definition, metrics, view ?? ChartView.All);
         // A scatter's points share positions across, so its table is a row per point, never a column
@@ -185,6 +187,55 @@ public static partial class ChartCsv
     // The same with what the value is beside it: a missing one is an empty Value.
     private static IEnumerable<IReadOnlyList<string>> LongFlows(ChartDefinition d, FlowDrawing drawing, ChartMetrics metrics, ChartView? view) =>
         FlowRows(d, metrics, view).Select(f => (IReadOnlyList<string>)[f.From, f.To, f.Series, drawing.Title, f.Value, "flow"]).Prepend(["From", "To", "Series", "Quantity", "Value", "Kind"]);
+
+    // A Node a row: its name, or its name and its Row Key where another has that name; in a tree who is above it, and what the Edge from there says; its second line, its
+    // series and its value. In a network the Edges between them follow, each from a name to another with what it says as its second line (ADR-0954).
+    private readonly record struct NodeRow(string Name, string To, string Edge, string Detail, string Series, string Value, bool IsEdge);
+
+    private static List<NodeRow> NodeRows(ChartDefinition d, NodeDrawing drawing, ChartMetrics metrics, ChartView? view)
+    {
+        var shown = ChartScene.Frame(d, metrics, view ?? ChartView.All).Visible.Select(s => s.Id).ToHashSet();
+        var graph = Nodes.GraphOf(d.Series, drawing);
+        var names = graph.Nodes.CountBy(n => n.Node.Name).ToDictionary(StringComparer.Ordinal);
+        string Called(int i) => graph.Nodes[i].Node is var node && (names[node.Name] == 1 || node.Row is null) ? node.Name : $"{node.Name} ({Convert.ToString(node.Row, CultureInfo.InvariantCulture)})";
+        bool IsShown(int i) => shown.Contains(graph.Nodes[i].Series.Id);
+        var isTree = drawing.As == NodeShape.Tree;
+        var above = isTree ? Nodes.TreeOf(graph).Above : null;
+        var rows = new List<NodeRow>();
+        for (var i = 0; i < graph.Nodes.Count; i++)
+        {
+            if (!IsShown(i))
+                continue;
+            var (s, _, node) = graph.Nodes[i];
+            var own = above?[i] is { } edge ? graph.Edges[edge] : (Nodes.EdgeAt?)null;
+            rows.Add(new(Called(i), own is { } from ? Called(from.From) : "", own?.Text ?? "", Nodes.HasDetail(node) ? node.Detail! : "", s.Name, node.Value?.ToInvariantString() ?? "", false));
+        }
+        if (!isTree)
+            rows.AddRange(graph.Edges.Where(e => IsShown(e.From) && IsShown(e.To)).Select(e => new NodeRow(Called(e.From), Called(e.To), "", e.Text ?? "", "", "", true)));
+        return rows;
+    }
+
+    private static string JoinedTitle(NodeDrawing drawing) => drawing.As == NodeShape.Tree ? "Under" : drawing.Directed ? "To" : "Joined to";
+
+    // A column nothing is in is left out.
+    private static ChartTable NodesTable(ChartDefinition d, NodeDrawing drawing, ChartMetrics metrics, ChartView? view)
+    {
+        var rows = NodeRows(d, drawing, metrics, view);
+        List<(string Header, Func<NodeRow, string> Value)> columns = [("Name", r => r.Name), (JoinedTitle(drawing), r => r.To)];
+        if (rows.Exists(r => r.Edge.Length > 0)) columns.Add(("Edge", r => r.Edge));
+        if (rows.Exists(r => r.Detail.Length > 0)) columns.Add(("Detail", r => r.Detail));
+        columns.Add(("Series", r => r.Series));
+        if (Nodes.HasValues(d.Series)) columns.Add((drawing.Title, r => r.Value));
+        return new ChartTable(columns.Select(c => c.Header).ToList(), rows.Select(r => (IReadOnlyList<string>)columns.Select(c => c.Value(r)).ToList()).ToList());
+    }
+
+    // The same with what each row is, and what its value is beside it: an empty Value beside a Quantity is a missing one.
+    private static IEnumerable<IReadOnlyList<string>> LongNodes(ChartDefinition d, NodeDrawing drawing, ChartMetrics metrics, ChartView? view)
+    {
+        var quantity = Nodes.HasValues(d.Series) ? drawing.Title : "";
+        return NodeRows(d, drawing, metrics, view).Select(r => (IReadOnlyList<string>)[r.Name, r.To, r.Edge, r.Detail, r.Series, r.IsEdge ? "" : quantity, r.Value, r.IsEdge ? "edge" : "node"])
+            .Prepend(["Name", JoinedTitle(drawing), "Edge", "Detail", "Series", "Quantity", "Value", "Kind"]);
+    }
 
     // The names of a part at every level, an empty one where it ends early (ADR-0950).
     private static IEnumerable<string> NamesAt(ChartDefinition d, ChartSeries s, ChartPart part) =>

@@ -88,6 +88,8 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
             SeriesKind.Flow => new SeriesDrawing([], []),
             // Its bars are as wide as their values, on no axis: `StageLayout` places them (ADR-0952).
             SeriesKind.Stage => new SeriesDrawing([], []),
+            // The chart chooses where each stands: `TreeLayout` and `NetworkLayout` place them (ADR-0954).
+            SeriesKind.Node => new SeriesDrawing([], []),
             _ => throw new ChartRefusedException($"'{series.Name}' declares no Series Kind."),
         };
 

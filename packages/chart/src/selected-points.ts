@@ -5,9 +5,10 @@ import type { ChartDefinition } from './definition';
 import type { PlacedFlows } from './flow-layout';
 import { endsOf } from './flows';
 import { pointAt } from './held';
-import type { ChartAxis, ChartFlow, ChartPart, ChartProfile, ChartSeries } from './model';
+import type { ChartAxis, ChartFlow, ChartNode, ChartPart, ChartProfile, ChartSeries } from './model';
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
+import type { PlacedNodes } from './node-layout';
 import type { PlacedPart } from './part-layout';
 import type { PlacedStage } from './stage-layout';
 import { writePath } from './parts';
@@ -56,6 +57,10 @@ function holds(s: ChartSeries, i: number): boolean {
     }
     if (s.flows !== undefined) {
         return elementAt(s.flows, i).value !== null;
+    }
+    // A Node is there by its name, whether it has a value or not (ADR-0954).
+    if (s.nodes !== undefined) {
+        return true;
     }
     const { y, part } = elementAt(s.points, i);
     const span = s.spans?.[i];
@@ -160,11 +165,12 @@ export function carriedPoints(before: ChartAxis, after: ChartAxis, selected: rea
     }));
 }
 
-/** What stands of `selected` when a chart of Profiles, of Parts or of Flows gives way to another (ADR-0949, ADR-0950, ADR-0951): a row, a part or a flow found by its Row Key, and one known by its place alone where the same is still there. */
+/** What stands of `selected` when a chart of Profiles, of Parts, of Flows or of Nodes gives way to another (ADR-0949, ADR-0950, ADR-0951, ADR-0954): a row, a part, a flow or a Node found by its Row Key, and one known by its place alone where the same is still there. */
 export function carriedRows(before: ChartDefinition, after: ChartDefinition, selected: readonly SelectedPoint[]): readonly SelectedPoint[] {
     const at = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartProfile | undefined => series.find(s => s.id === seriesId)?.profiles?.[position];
     const partOf = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartPart | undefined => series.find(s => s.id === seriesId)?.parts?.[position];
     const flowOf = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartFlow | undefined => series.find(s => s.id === seriesId)?.flows?.[position];
+    const nodeOf = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartNode | undefined => series.find(s => s.id === seriesId)?.nodes?.[position];
     return Object.freeze(selected.filter(p => {
         const [there, here] = [partOf(before, p), partOf(after, p)];
         if (there !== undefined && here !== undefined && writePath(there.path) === writePath(here.path)) {
@@ -172,6 +178,10 @@ export function carriedRows(before: ChartDefinition, after: ChartDefinition, sel
         }
         const [ran, runs] = [flowOf(before, p), flowOf(after, p)];
         if (ran !== undefined && runs !== undefined && ran.from === runs.from && ran.to === runs.to) {
+            return true;
+        }
+        const [stood, stands] = [nodeOf(before, p), nodeOf(after, p)];
+        if (stood !== undefined && stands !== undefined && stood.name === stands.name) {
             return true;
         }
         const [was, is] = [at(before, p), at(after, p)];
@@ -235,6 +245,17 @@ export function pointsOfFlow(definition: ChartDefinition, { panels }: ChartScene
 /** The point of a Stage, where it has a value (ADR-0952). */
 export const pointsOfStage = (definition: ChartDefinition, { seriesId, point }: PlacedStage): ChosenPoints =>
     (holds(seriesOf(definition, seriesId), point) ? chosen([[seriesId, new Set([point])]]) : noPoints);
+
+/** The point of a Node, or of an Edge the two it joins (ADR-0954). */
+export function pointsOfJoined({ nodes, edges }: PlacedNodes, index: number): ChosenPoints {
+    const own = nodes[index];
+    const { from, to } = own === undefined ? elementAt(edges, index - nodes.length) : { from: index, to: index };
+    const points = new Map<string, Set<number>>();
+    for (const { seriesId, point } of [elementAt(nodes, from), elementAt(nodes, to)]) {
+        points.set(seriesId, new Set([...(points.get(seriesId) ?? noneOf), point]));
+    }
+    return points;
+}
 
 /** The points under a cell of a heat map: one, or those of the positions its column is of (ADR-0906). */
 export function pointsOfCell(definition: ChartDefinition, scene: ChartScene, index: number): ChosenPoints {

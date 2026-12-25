@@ -41,3 +41,6 @@ to hand in.
 *Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* a Sankey diagram is laid out by the chart too, for the reason a treemap is: a name stands in the column its flows bring it to, and where in the column says nothing. The nodes and edges decided here have a place that says something, and still have it handed in.
 
 *Note of 2026-12-25, [ADR-0953](./0953-a-chord-diagram-draws-flows-both-ways-around-a-ring-of-names.md):* a chord diagram is laid out by the chart as well, since its names stand around a ring in the axis' own order, and the place on it says nothing more.
+
+*Note of 2026-12-25, [ADR-0954](./0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md):* names that edges join, as in an organization chart or a network of counterparties, are laid out by the chart where their place says nothing: they are Nodes, a Series Kind of their own. An Observation's nodes and edges are what they were, a lattice among them: their places are
+columns, and ExChart computes no layout for places that say something.

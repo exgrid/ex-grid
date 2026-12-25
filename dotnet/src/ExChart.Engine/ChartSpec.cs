@@ -192,7 +192,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "surface", "notes"];
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
@@ -203,7 +203,7 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "held", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "outline", "dots", "from", "to", "ends", "target", "columns", "levels", "mirrored"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "outline", "dots", "from", "to", "ends", "target", "columns", "levels", "mirrored", "under", "detail", "text"];
 
     // What is said of a chart of Profiles, of its axis and of its series, which stand on scales of their own and at no positions (ADR-0949).
     internal static readonly string[] ProfileRootKeys = ["version", "title", "axis", "series", "matrix", "notes"];
@@ -225,6 +225,10 @@ public static class ChartSpec
     internal static readonly string[] StageRootKeys = ["version", "title", "axis", "series", "stages", "notes"];
     internal static readonly string[] StageAxisKeys = ["values", "title", "down"];
     internal static readonly string[] StageSeriesKeys = ["id", "name", "kind", "data", "x", "y", "split", "colourAs", "key", "format"];
+
+    // What is said of a chart of Nodes that Edges join, and of its series, which stand where the chart puts them (ADR-0954).
+    internal static readonly string[] NodeRootKeys = ["version", "title", "axis", "series", "nodes", "directed", "across", "notes"];
+    internal static readonly string[] NodeSeriesKeys = ["id", "name", "kind", "data", "x", "detail", "y", "under", "edges", "from", "to", "text", "split", "key", "format"];
     internal static readonly string[] FormKeys = ["kind", "box", "reversal", "read"];
     internal static readonly string[] DepthKeys = ["of", "within", "where"];
     internal static readonly string[] IndicatorKeys = ["kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts"];
@@ -250,6 +254,7 @@ public static class ChartSpec
     internal static readonly string[] CellKeys = ["data", "column", "where"];
     internal static readonly string[] WhereKeys = ["column", "equals"];
     internal static readonly string[] EdgeKeys = ["data", "from", "to"];
+    internal static readonly string[] NodeEdgeKeys = [.. EdgeKeys, "text"];
     internal static readonly string[] ColourKeys = ["column", "scale", "centre", "title"];
     internal static readonly string[] SizeKeys = ["column", "title"];
     internal static readonly string[] IntervalKeys = ["lower", "upper", "meaning", "style"];
@@ -272,6 +277,7 @@ public static class ChartSpec
         ["part"] = SeriesKind.Part,
         ["flow"] = SeriesKind.Flow,
         ["stage"] = SeriesKind.Stage,
+        ["node"] = SeriesKind.Node,
     };
 
     internal static IEnumerable<string> KindNames => Kinds.Keys;
@@ -287,7 +293,8 @@ public static class ChartSpec
         + "measured on two quantities, never joined), profile (one thing measured on several, whose columns take the place of x and y: a line across a scale for each), "
         + "part (a quantity that adds up, with the names of what it is in, which levels take the place of x: a treemap or a sunburst, for which of many parts make up a whole), "
         + "flow (a quantity that goes from one name to another and adds up, which from and to, or levels, take the place of x: a Sankey diagram, for where a total comes from and where it goes, or a chord diagram, for flows both ways), "
-        + "stage (how much of something got as far as each step it goes through, such as requests quoted, traded and settled, a row a step: a funnel or a pyramid, for how many get through and where they are lost) "
+        + "stage (how much of something got as far as each step it goes through, such as requests quoted, traded and settled, a row a step: a funnel or a pyramid, for how many get through and where they are lost), "
+        + "node (a name that others are joined to, which the chart places: under says who is above each, or from and to the two a row joins: an org chart or a network, for who is under whom and what hangs together) "
         + "or priceRange (open, high, low and close); a level or an observation may carry an interval "
         + "read from lower and upper columns, with its meaning. A limit, a target or an average is one of the referenceLines, "
         + "never a series, and what happened on a date is one of the eventMarks. A 3D surface is a spec with a surface in place of axis and series: "
@@ -330,7 +337,7 @@ public static class ChartSpec
         }
         var parts = new List<string> { ChartSummary.Of(reading.Definition, scene, ChartView.All, reading.Title) };
         var laidOut = $"Laid out at {size.Width.ToString("R", CultureInfo.InvariantCulture)} by {size.Height.ToString("R", CultureInfo.InvariantCulture)} pixels, where ";
-        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : scene.Stages is { } stages ? ValuesSaid(stages, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
+        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : scene.Stages is { } stages ? ValuesSaid(stages, laidOut) : scene.Nodes is { } nodes ? JoinedSaid(reading.Definition, nodes, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
         // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
         if (reading.OpensInto.Count > 0)
             parts.Add($"A click on a bar opens it into {string.Join(", then ", reading.OpensInto)}.");
@@ -369,6 +376,16 @@ public static class ChartSpec
         var drawn = stages.Stages.Where(s => s.Bar is not null).ToList();
         var written = drawn.Count(s => s.Texts.Any(t => t.Says == StageSays.Value));
         return drawn.Count == 0 ? [] : [$"{laidOut}{(written == drawn.Count ? "every value is written at its bar" : $"{written} of {drawn.Count} values are written at their bars")}."];
+    }
+
+    // How many of the Nodes that Edges join have their names written (ADR-0954). Its notes say what else has no room, and which have no value.
+    private static IEnumerable<string> JoinedSaid(ChartDefinition definition, PlacedNodes placed, string laidOut)
+    {
+        var named = placed.Nodes.Count(n => n.Texts.Count > 0);
+        var (one, several) = placed.Nodes.Any(n => n.Box is not null) ? ("in its box", "in their boxes") : ("beside its dot", "beside their dots");
+        if (placed.Nodes.Count > 0)
+            yield return $"{laidOut}{(named == placed.Nodes.Count ? $"every name is written {one}" : $"{named} of {placed.Nodes.Count} names are written {several}")}.";
+        if (Nodes.HasValues(definition.Series) && definition.Series.All(s => Nodes.Of(s).All(n => n.Value is not null))) yield return "No value is missing.";
     }
 
     // How many of the names Flows run between are written beside them (ADR-0951). Its notes say which flows cannot be drawn, and why.
@@ -543,6 +560,9 @@ public static class ChartSpec
             "parts": { "enum": ["treemap", "sunburst"], "description": "How a part series is drawn: a treemap by default, which has room for hundreds of parts, or a sunburst, whose rings show the levels, for some tens." },
             "flows": { "enum": ["sankey", "chord"], "description": "How a flow series is drawn: a Sankey diagram by default, whose names stand in columns from where the flows begin to where they end, so that none may come back; or a chord diagram, whose names stand around a ring, for flows both ways between some three to twenty names, given by from and to, with the column in from as the split too for a colour each." },
             "stages": { "enum": ["funnel", "pyramid"], "description": "How stage series are drawn: a funnel by default, the first stage at the top, or a pyramid, the first at its foot." },
+            "nodes": { "enum": ["tree", "network"], "description": "How a node series is drawn: with under a tree by default, boxes under the one above them, else a network, dots placed so that what is joined stands together. Give tree beside from and to where each name has one above it at the most, such as owners and what they own." },
+            "directed": { "type": "boolean", "description": "true where a network's edges run one way, such as from who lends to who borrows: each ends in an arrow." },
+            "across": { "type": "boolean", "description": "true runs a tree across the page, from left to right, and false down it; left out, it takes the one with room for its words." },
             "surface": { "$ref": "#/$defs/surface" },
             "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
           },
@@ -616,10 +636,10 @@ public static class ChartSpec
               "properties": {
                 "id": { "type": "string", "description": "Its identity, unique in the chart." },
                 "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile", "part", "flow", "stage"] },
+                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile", "part", "flow", "stage", "node"] },
                 "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
-                "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
-                "y": { "type": "string", "description": "The column of its values; every kind but priceRange, profile and a span with from and to, and left out for an amount on an axis with bins. A part's is its size and a flow's how wide it is: name a magnitude, and for a part colour by a value of either sign." },
+                "x": { "type": "string", "description": "The column of its positions across, or of a node's names; left out only beside round, for one circle, and for a node with from and to." },
+                "y": { "type": "string", "description": "The column of its values; every kind but priceRange, profile and a span with from and to, and left out for an amount on an axis with bins and for a node without a quantity. A part's is its size and a flow's how wide it is: name a magnitude, and for a part colour by a value of either sign." },
                 "columns": {
                   "type": "array",
                   "minItems": 2,
@@ -716,8 +736,11 @@ public static class ChartSpec
                   "description": "true draws a distribution as violins: about each box of ten values or more the outline of how densely its values lie, which shows two peaks where a box shows none."
                 },
                 "dots": { "type": "boolean", "description": "true draws every value of a distribution as a dot beside those as high: for up to some hundreds of rows a position. With outline too, the outline stands on one side of the box and the dots on the other." },
-                "from": { "type": "string", "description": "A span's column of where it begins: the lower value, or the first of two that ends names. A flow's, of the name it comes from." },
-                "to": { "type": "string", "description": "A span's column of where it ends. A flow's, of the name it goes to: where that is another flow's from, the one goes on into the other." },
+                "from": { "type": "string", "description": "A span's column of where it begins: the lower value, or the first of two that ends names. A flow's, of the name it comes from. A node's, where a row is an edge, of the one name it joins, or the one above; the axis is then {\"values\": \"labels\"} and says nothing else, as for every node." },
+                "to": { "type": "string", "description": "A span's column of where it ends. A flow's, of the name it goes to: where that is another flow's from, the one goes on into the other. A node's, of the other name." },
+                "under": { "type": "string", "description": "A node's column of the one above it: its name, or its key where key is given; blank for one at the top." },
+                "detail": { "type": "string", "description": "A node's column of a second line under its name, such as a job title." },
+                "text": { "type": "string", "description": "The column of what is written beside each edge of a node, such as the share owned, where the rows say the edges in under or in from and to." },
                 "ends": {
                   "anyOf": [
                     { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 },
@@ -748,13 +771,13 @@ public static class ChartSpec
                 "held": { "enum": ["following", "preceding"], "description": "On a level that changes at once and stays as it is in between, such as a policy rate, a limit or an inventory: following where each row's value holds until the next, preceding where it holds since the one before. It is drawn as stairs. Leave it out for one that was only looked at now and then, such as a price." },
                 "colour": { "$ref": "#/$defs/colour" },
                 "size": { "$ref": "#/$defs/size" },
-                "key": { "type": "string", "description": "An observation's column of node keys, which its edges name." },
+                "key": { "type": "string", "description": "An observation's or a node's column of keys, which its edges name; a node without one is known by its name, which no other may share." },
                 "edges": { "$ref": "#/$defs/edges" },
                 "tooltip": { "type": "array", "items": { "type": "string" }, "description": "An observation's columns its tooltip says beside its values, such as a node's probability; no other column is said." },
                 "interval": { "$ref": "#/$defs/interval", "description": "A level's or an observation's vertical interval: a lower and an upper bound a row, read from columns, never computed." },
                 "xInterval": { "$ref": "#/$defs/interval", "description": "An observation's horizontal interval, its bounds in the units across." },
                 "format": { "type": "string", "description": "An Excel number format code its values and its vertical axis are written by, such as 0.0% for shares held as 0.85; without one they are plain numbers." },
-                "split": { "type": "string", "description": "A column whose values each become a series, such as desk in a table of date, desk and pnl: a line or a bar a desk, named and coloured by it, at most 50. Needed wherever rows share an x; not beside edges, colour or size. A flow's gives its bands their colours, such as by the kind of each row; without it they take those of the first of its levels." },
+                "split": { "type": "string", "description": "A column whose values each become a series, such as desk in a table of date, desk and pnl: a line or a bar a desk, named and coloured by it, at most 50. Needed wherever rows share an x; not beside edges, colour or size. A flow's gives its bands their colours, such as by the kind of each row; without it they take those of the first of its levels. A node's colours its names, such as by office." },
                 "line": { "enum": ["solid", "dashed", "dotted", "dashDotted"], "description": "The line's pattern, such as dashed for a plan; by default solid." },
                 "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },
                 "colourAs": { "type": "string", "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name." },
@@ -899,11 +922,12 @@ public static class ChartSpec
               "type": "object",
               "additionalProperties": false,
               "required": ["data", "from", "to"],
-              "description": "An observation's edges, from a table of its own: each a line between two nodes, which stand where their points do. Nothing is laid out.",
+              "description": "An observation's edges, from a table of its own: each a line between two nodes, which stand where their points do. Or a node's, which the chart places.",
               "properties": {
                 "data": { "type": "string", "description": "The Data Handle of the edges' table." },
                 "from": { "type": "string", "description": "Its column of the keys edges start at." },
-                "to": { "type": "string", "description": "Its column of the keys edges end at." }
+                "to": { "type": "string", "description": "Its column of the keys edges end at." },
+                "text": { "type": "string", "description": "Its column of what is written beside each, for a node's edges alone." }
               }
             },
             "colour": {
@@ -1070,7 +1094,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -1105,6 +1129,11 @@ public static class ChartSpec
                 return FlowChart(root, axisElement, values, seriesArray, title);
             if (root.TryGetProperty("flows", out _))
                 throw Refuse("flows", "flows says how flows between names are drawn, and no series here is of kind \"flow\".");
+            if (seriesArray.EnumerateArray().Any(SaysNode))
+                return NodeChart(root, axisElement, values, seriesArray, title);
+            foreach (var key in new[] { "nodes", "directed", "across" })
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} says how names that edges join are drawn, and no series here is of kind \"node\".");
             var stages = seriesArray.EnumerateArray().Any(SaysStage) ? StagesAsked(root, axisElement, values, seriesArray) : null;
             if (stages is null && root.TryGetProperty("stages", out _))
                 throw Refuse("stages", "stages says how the stages something goes through are drawn, and no series here is of kind \"stage\".");
@@ -1346,6 +1375,212 @@ public static class ChartSpec
                     ? Choice(root, "stages", "", new Dictionary<string, StageShape> { ["funnel"] = StageShape.Funnel, ["pyramid"] = StageShape.Pyramid }, "how the stages something goes through are drawn") : StageShape.Funnel,
             };
             return list.GetArrayLength() == 1 && String(list[0], "name", "series[0]") is { } title ? drawing with { Title = title } : drawing;
+        }
+
+        // Whether a series of a spec says it is one of names that edges join (ADR-0954).
+        private static bool SaysNode(JsonElement s) =>
+            s.ValueKind == JsonValueKind.Object && s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() == "node";
+
+        // What a row says joins two names, each as the edge names it, and what the edge says; an empty text says nothing.
+        private readonly record struct NodeTie(string From, string To, string Text);
+
+        // A chart of names that edges join (ADR-0954), which the chart places: one series, a row of which is a name, or an edge between two.
+        private ChartSpecReading NodeChart(JsonElement root, JsonElement axisElement, AxisValues values, JsonElement list, string title)
+        {
+            foreach (var (i, own) in list.EnumerateArray().Index())
+                if (!SaysNode(own))
+                    throw Refuse($"series[{i}].kind", $"series[{i}].kind is not \"node\": the chart places the names that edges join, and nothing else is drawn beside them.");
+            if (list.GetArrayLength() > 1)
+                throw Refuse("series[1]", "series[1] is a second table of names, and a chart of names that edges join reads one: the column in split tells its series apart, each in a colour of its own.");
+            if (values != AxisValues.Labels)
+                throw Refuse("axis.values", "axis.values is \"labels\" where a series is of names that edges join: they are read from its rows, and the chart places them.");
+            foreach (var key in RootKeys.Except(NodeRootKeys))
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} is not said of a chart of names that edges join, which the chart places and which stand along no axis.");
+            foreach (var key in AxisKeys)
+                if (key != "values" && axisElement.TryGetProperty(key, out _))
+                    throw Refuse($"axis.{key}", $"axis.{key} is not said of a chart of names that edges join, which stand along no axis: whether a tree runs across the page is said in across.");
+            if (_opened.Count > 0) throw NotOpened(0);
+            var (read, ties, measured) = NodesAsked(list[0], "series[0]");
+            var drawnAs = root.TryGetProperty("nodes", out _)
+                ? Choice(root, "nodes", "", new Dictionary<string, NodeShape> { ["tree"] = NodeShape.Tree, ["network"] = NodeShape.Network }, "how names that edges join are drawn")
+                : list[0].TryGetProperty("under", out _) ? NodeShape.Tree : NodeShape.Network;
+            var directed = Bool(root, "directed", "") == true;
+            var across = Bool(root, "across", "");
+            if (drawnAs == NodeShape.Tree && directed)
+                throw Refuse("directed", "directed is said of a network, whose edges may have a direction: those of a tree run from the one above to the one under it.");
+            if (drawnAs == NodeShape.Network && across is not null)
+                throw Refuse("across", "across is said of a tree, which runs down the page or across it, and a network runs neither way.");
+            var edges = EdgesOf(ties, drawnAs == NodeShape.Tree || directed, read.Series.Name);
+            var placed = Placed([read]);
+            var notes = Notes(root);
+            notes.AddRange(_remarks);
+            return new ChartSpecReading(title, Defined("series[0]", () => new ChartDefinition(new ChartAxis { Values = values, Labels = [] }, [.. placed.Select(p => p.Series)], notes)
+            {
+                Nodes = new NodeDrawing { As = drawnAs, Title = measured, Edges = edges, Directed = directed, Across = across },
+            }))
+            {
+                Remarks = _remarks,
+                Rows = RowsUnder(placed, null, values),
+            };
+        }
+
+        // Rows that join the same two names are one edge, which says what each of them does.
+        private List<NodeEdge> EdgesOf(List<NodeTie> ties, bool isOneWay, string name)
+        {
+            var all = new OrderedDictionary<(string, string), (string From, string To, List<string> Texts)>();
+            foreach (var (from, to, text) in ties)
+            {
+                var at = isOneWay || string.CompareOrdinal(from, to) < 0 ? (from, to) : (to, from);
+                if (!all.TryGetValue(at, out var own)) all[at] = own = (from, to, []);
+                if (text.Length > 0 && !own.Texts.Contains(text)) own.Texts.Add(text);
+            }
+            if (all.Count < ties.Count)
+                Remark($"{name}: {Grouped(ties.Count)} rows are {Grouped(all.Count)} {(all.Count == 1 ? "edge" : "edges")}, one for every two names that rows join.");
+            return [.. all.Values.Select(e => new NodeEdge(e.From, e.To, e.Texts.Count == 0 ? null : string.Join(", ", e.Texts)))];
+        }
+
+        // The rows of a series of names that edges join, with what joins them and what their values are: a row is a name, or an edge between two.
+        private (SeriesRead Read, List<NodeTie> Ties, string Title) NodesAsked(JsonElement s, string path)
+        {
+            Known(s, path, SeriesKeys);
+            foreach (var key in SeriesKeys.Except(NodeSeriesKeys))
+                if (s.TryGetProperty(key, out _))
+                    throw Refuse($"{path}.{key}", $"{path}.{key} is not a node's, which is a name and what joins it to others: it says x, detail, y, split, key and format, with under or edges, or, where a row is an edge, from, to and text.");
+            var id = String(s, "id", path) ?? throw Missing(path, "id", "a series' identity, unique in the chart");
+            var name = String(s, "name", path) ?? throw Missing(path, "name", "what its names are, such as Staff, said in the legend and the tooltip");
+            var handle = String(s, "data", path) ?? throw Missing(path, "data", "the Data Handle of the table its values are read from");
+            var table = tables(handle) ?? throw Refuse($"{path}.data", $"{path}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
+            var ways = new[] { "under", "edges", "from", "to" }.Where(key => s.TryGetProperty(key, out _)).ToList();
+            if (ways.Contains("from")) ways.Remove("to");
+            if (ways.Count == 0)
+                throw Refuse($"{path}.under", $"{path}.under is missing: a node says what joins it to others, the column that names the one above it in under, a table of edges in edges, or, where a row is an edge, its two names in from and to.");
+            if (ways.Count > 1)
+                throw Refuse($"{path}.{ways[1]}", $"{path}.{ways[1]} is not said beside {ways[0]}: the names are joined by the one above each, in under, by a table of edges, in edges, or by the rows themselves, in from and to.");
+            SeriesRead Read(IEnumerable<ChartNode> own, int count, SeriesOrigin origin, string? code) =>
+                new(ChartSeries.Joined(id, name, own) with { FormatCode = code }, origin.Split is null ? null : SplitValues(table, origin.Split, $"{path}.split", handle, _ => true), null, null, null, null,
+                    [.. Enumerable.Range(0, count).Select(n => (double)n)], null, null, null, null, false, null, handle, origin);
+            if (ways[0] is "from" or "to")
+            {
+                var (names, tied) = RowsAsEdges(s, path, name, handle, table);
+                var stood = new PiecesAddedUp(table.Columns, null, [.. names.Keys]);
+                return (Read(names.Keys.Select(own => new ChartNode(own)), names.Count, new(stood, null, null, null, null, null, (table, [.. names.Values])), null), tied, name);
+            }
+            var x = Column(s, "x", path, handle, table, required: true)!;
+            var detail = Column(s, "detail", path, handle, table, required: false);
+            var y = Column(s, "y", path, handle, table, required: false);
+            var split = Column(s, "split", path, handle, table, required: false);
+            var rowKey = Column(s, "key", path, handle, table, required: false);
+            var formatCode = String(s, "format", path);
+            if (formatCode is not null && y is null)
+                throw Refuse($"{path}.format", $"{path}.format says how the values in y are written, and the series names no y.");
+            var values = y is null ? null : Values(table, y, $"{path}.y", handle);
+            var places = new OrderedDictionary<string, int>(StringComparer.Ordinal);
+            var nodes = new List<ChartNode>();
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                var own = RowName(table.Value(x, r), $"{path}.x", handle, r, "names that edges join");
+                if (string.IsNullOrWhiteSpace(own))
+                    throw Refuse($"{path}.x", $"{path}.x: row {r + 1} of \"{handle}\" has no name, and nothing else says what it is.");
+                var row = rowKey is null ? null : Key(table.Value(rowKey, r), $"{path}.key", handle, r);
+                var called = row ?? own;
+                if (!places.TryAdd(called, r))
+                    throw rowKey is null
+                        ? Refuse($"{path}.x", $"{path}.x: rows {places[called] + 1} and {r + 1} of \"{handle}\" are both called \"{own}\", so an edge could not say which it joins: name the column that tells them apart in key.")
+                        : Refuse($"{path}.key", $"{path}.key: rows {places[called] + 1} and {r + 1} of \"{handle}\" both have \"{called}\", so an edge could not say which it joins.");
+                var second = detail is null ? null : ColumnText(table.Value(detail, r));
+                nodes.Add(new(own, string.IsNullOrWhiteSpace(second) ? null : second, values?[r], row));
+            }
+            var ties = ways[0] == "under" ? TiesAbove(s, path, handle, table, [.. places.Keys], EndAt) : TiesOfTable(s, path, EndAt);
+            return (Read(nodes, nodes.Count, new(table, null, split, rowKey, null, null, null), formatCode), ties, y ?? name);
+
+            // What names a node in a cell: its key, or its name where the nodes have none; nothing in a blank one.
+            string EndAt(IChartData of, string column, string at, string own, int r)
+            {
+                var value = of.Value(column, r);
+                if (string.IsNullOrWhiteSpace(Text(value))) return "";
+                var end = rowKey is null ? RowName(value, at, own, r, "names that edges join") : Key(value, at, own, r);
+                return places.ContainsKey(end) ? end : throw Refuse(at, $"{at}: row {r + 1} of \"{own}\" says \"{end}\", and no row of \"{handle}\" has that in \"{rowKey ?? x}\".");
+            }
+        }
+
+        // Where a row is a name and says who is above it; none where that is blank.
+        private static List<NodeTie> TiesAbove(JsonElement s, string path, string handle, IChartData table, List<string> keys, Func<IChartData, string, string, string, int, string> endAt)
+        {
+            var under = Column(s, "under", path, handle, table, required: true)!;
+            var text = Column(s, "text", path, handle, table, required: false);
+            var ties = new List<NodeTie>();
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                var from = endAt(table, under, $"{path}.under", handle, r);
+                if (from == keys[r])
+                    throw Refuse($"{path}.under", $"{path}.under: row {r + 1} of \"{handle}\" is under itself; one at the top has none above it, and its cell is blank.");
+                if (from.Length > 0) ties.Add(new(from, keys[r], text is null ? "" : ColumnText(table.Value(text, r))));
+            }
+            return ties;
+        }
+
+        // The edges of a table of their own.
+        private List<NodeTie> TiesOfTable(JsonElement s, string path, Func<IChartData, string, string, string, int, string> endAt)
+        {
+            var at = $"{path}.edges";
+            var own = s.GetProperty("edges");
+            if (own.ValueKind != JsonValueKind.Object)
+                throw Refuse(at, $"{at} is a JSON object, such as {{\"data\": \"deals\", \"from\": \"seller\", \"to\": \"buyer\"}}.");
+            if (s.TryGetProperty("text", out _))
+                throw Refuse($"{path}.text", $"{path}.text is what the edges of its own rows say; what those in edges say is a column of their table, named in edges.text.");
+            Known(own, at, NodeEdgeKeys);
+            var handle = String(own, "data", at) ?? throw Missing(at, "data", "the Data Handle of the edges' table");
+            var table = tables(handle) ?? throw Refuse($"{at}.data", $"{at}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
+            var from = Column(own, "from", at, handle, table, required: true)!;
+            var to = Column(own, "to", at, handle, table, required: true)!;
+            var text = Column(own, "text", at, handle, table, required: false);
+            var ties = new List<NodeTie>();
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                var (a, b) = (endAt(table, from, $"{at}.from", handle, r), endAt(table, to, $"{at}.to", handle, r));
+                if (a.Length == 0 || b.Length == 0)
+                {
+                    var key = a.Length == 0 ? "from" : "to";
+                    throw Refuse($"{at}.{key}", $"{at}.{key}: row {r + 1} of \"{handle}\" is blank, and an edge joins two names.");
+                }
+                if (a == b)
+                    throw Refuse($"{at}.to", $"{at}.to: row {r + 1} of \"{handle}\" joins \"{a}\" to itself.");
+                ties.Add(new(a, b, text is null ? "" : ColumnText(table.Value(text, r))));
+            }
+            return ties;
+        }
+
+        // Where a row is an edge: the names in the rows, each with those it is in, and what joins them. A row with one name alone says that there is one, and joins nothing.
+        private (OrderedDictionary<string, List<int>> Names, List<NodeTie> Ties) RowsAsEdges(JsonElement s, string path, string name, string handle, IChartData table)
+        {
+            foreach (var key in new[] { "x", "detail", "y", "split", "key", "format" })
+                if (s.TryGetProperty(key, out _))
+                    throw Refuse($"{path}.{key}", $"{path}.{key} is not said beside from and to: a row is then an edge, and the names in it are the nodes{(key == "y" ? "; a quantity that runs from one name to another is a series of kind \"flow\"" : "")}.");
+            var from = Column(s, "from", path, handle, table, required: true)!;
+            var to = Column(s, "to", path, handle, table, required: true)!;
+            var text = Column(s, "text", path, handle, table, required: false);
+            var names = new OrderedDictionary<string, List<int>>(StringComparer.Ordinal);
+            var ties = new List<NodeTie>();
+            var alone = 0;
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                var (a, b) = (NameAt(from, "from", r), NameAt(to, "to", r));
+                if (a.Length == 0 && b.Length == 0)
+                    throw Refuse($"{path}.from", $"{path}.from: row {r + 1} of \"{handle}\" names nobody, neither here nor in \"{to}\".");
+                if (a == b)
+                    throw Refuse($"{path}.to", $"{path}.to: row {r + 1} of \"{handle}\" joins \"{a}\" to itself.");
+                foreach (var own in new[] { a, b }.Where(end => end.Length > 0))
+                    if (names.TryGetValue(own, out var rows)) rows.Add(r);
+                    else names[own] = [r];
+                if (a.Length == 0 || b.Length == 0) alone++;
+                else ties.Add(new(a, b, text is null ? "" : ColumnText(table.Value(text, r))));
+            }
+            if (alone > 0)
+                Remark($"{name}: {Grouped(alone)} {(alone == 1 ? "row has one name alone and joins" : "rows have one name alone and join")} nothing.");
+            return (names, ties);
+
+            string NameAt(string column, string key, int r) => RowName(table.Value(column, r), $"{path}.{key}", handle, r, "names that edges join").Trim();
         }
 
         // A chart of flows between names (ADR-0951): one series, a row of which is a flow, or runs through a name in each of its levels, which are then the columns.
@@ -1663,8 +1898,8 @@ public static class ChartSpec
                     sought[seriesId] = stood = new([], [], []);
                     for (var r = 0; r < table.RowCount; r++)
                     {
-                        // A Profile, a Part and a Flow stand at their place among their series' own (ADR-0949, ADR-0950, ADR-0951).
-                        if ((of.Series.Kind is not (SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow) ? PlaceOf(of, r, bins, values) : IsOfSplit(of, r) ? stood.All.Count : null) is not { } at) continue;
+                        // A Profile, a Part, a Flow and a Node stand at their place among their series' own (ADR-0949, ADR-0950, ADR-0951, ADR-0954).
+                        if ((of.Series.Kind is not (SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow or SeriesKind.Node) ? PlaceOf(of, r, bins, values) : IsOfSplit(of, r) ? stood.All.Count : null) is not { } at) continue;
                         stood.All.Add(r);
                         AddTo(stood.At, at, r);
                         if (key is not null) AddTo(stood.Keyed, Key(table.Value(key, r), "", of.Own.Handle, r), r);
@@ -2231,7 +2466,8 @@ public static class ChartSpec
             var own = s.Kind == SeriesKind.PriceRange ? s with { Bars = Pick(s.Bars) } : s.Spans is { } spans ? s with { Spans = Pick(spans) }
                 : s.Profiles is { } profiles ? s with { Profiles = Pick(profiles) }
                 : s.Parts is { } parts ? s with { Parts = Pick(parts), ColourBy = s.ColourBy is { } by ? by with { Values = Pick(by.Values) } : null }
-                : s.Flows is { } flows ? s with { Flows = Pick(flows) } : s with { Points = Pick(s.Points) };
+                : s.Flows is { } flows ? s with { Flows = Pick(flows) }
+                : s.Nodes is { } nodes ? s with { Nodes = Pick(nodes) } : s with { Points = Pick(s.Points) };
             return own with
             {
                 Interval = Bounds(s.Interval),
@@ -3298,6 +3534,9 @@ public static class ChartSpec
                 foreach (var end in new[] { "from", "to", "ends" })
                     if (s.TryGetProperty(end, out _))
                         throw Refuse($"{path}.{end}", $"{path}.{end} belongs to a span, which lies between two values{(end == "ends" ? "" : ", and to a flow, which runs between two names")}; a series of kind \"{kindText}\" does {(end == "ends" ? "not" : "neither")}.");
+            foreach (var joined in new[] { "under", "detail", "text" })
+                if (s.TryGetProperty(joined, out _))
+                    throw Refuse($"{path}.{joined}", $"{path}.{joined} belongs to a node, a name that edges join to others; a series of kind \"{kindText}\" is of none.");
             if (s.TryGetProperty("levels", out _))
                 throw Refuse($"{path}.levels", $"{path}.levels belongs to a part, which stands in a tree of names, and to a flow, which runs through columns of them; a series of kind \"{kindText}\" does neither.");
             if (s.TryGetProperty("columns", out _))
@@ -3371,7 +3610,7 @@ public static class ChartSpec
             {
                 var at = $"{path}.edges";
                 if (kind != SeriesKind.Observation)
-                    throw Refuse(at, $"{at} belongs to an observation, whose points are the nodes.");
+                    throw Refuse(at, $"{at} belongs to an observation, whose points are the nodes, or to a series of kind \"node\", which the chart places.");
                 if (key is null)
                     throw Refuse($"{path}.key", $"{path}.key is missing: an edge names its nodes by key, so the nodes say which column holds theirs.");
                 if (edgesElement.ValueKind != JsonValueKind.Object) throw Refuse(at, $"{at} is a JSON object.");

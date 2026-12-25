@@ -113,3 +113,5 @@ one another.
 *Note of 2026-12-25, [ADR-0955](./0955-bars-may-stand-back-to-back-each-side-read-by-its-length.md):* an `amount` may say `"mirrored": true`, or beside `split` name in a list the values of it whose bars run the other way from zero. The table's values are never turned below zero for it.
 
 *Note of 2026-12-25, [ADR-0953](./0953-a-chord-diagram-draws-flows-both-ways-around-a-ring-of-names.md):* `"flows"` takes a second form, `"chord"`, for a table with a row a flow whose flows may run both ways, or from a name to itself. It takes no `levels`.
+
+*Note of 2026-12-25, [ADR-0954](./0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md):* a series of the kind `node` has a row a name, in `x`, with its second line in `detail`, and says what joins the names by `under`, the column with the key of the one above, or by `edges`, a table of its own; with `from` and `to` in its place a row is what joins two names, and the names are those in it. `"nodes": "tree"` or `"network"` at the top of the spec says the form.

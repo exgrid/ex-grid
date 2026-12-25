@@ -179,6 +179,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'A quarter\'s requests for a quote and how many got as far as each step, a lane for each kind of client, as a funnel or a pyramid, down the page or across it.',
     },
     {
+        route: 'chart-nodes', title: 'Names and what joins them', group: 'ExChart',
+        description: 'Who reports to whom on a trading floor and who owns how much of whom, as trees of boxes, and who deals with whom in a market, as a network the chart places, with those chosen by a click on a name or on what joins two said under the chart.',
+    },
+    {
         route: 'chart-parts', title: 'Parts of a whole within one another', group: 'ExChart',
         description: 'A book\'s exposure by desk, product and holding, as rectangles within rectangles or as rings, in the desks\' colours or the day\'s P&L, with the holdings chosen by a click on one of them or on what they are in said under the chart.',
     },

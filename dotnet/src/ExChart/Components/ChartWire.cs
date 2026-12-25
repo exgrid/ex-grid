@@ -206,6 +206,30 @@ internal static class ChartWire
         }
         else
             w.WriteNull("stages");
+        if (definition.Nodes is { } nodes)
+        {
+            w.WriteStartObject("nodes");
+            w.WriteString("as", Camel(nodes.As));
+            w.WriteString("title", nodes.Title);
+            w.WriteStartArray("edges");
+            foreach (var (from, to, text) in nodes.Edges)
+            {
+                w.WriteStartArray();
+                RowKeys.WriteWire(w, from);
+                RowKeys.WriteWire(w, to);
+                w.WriteStringValue(text);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+            w.WriteBoolean("directed", nodes.Directed);
+            if (nodes.Across is { } across)
+                w.WriteBoolean("across", across);
+            else
+                w.WriteNull("across");
+            w.WriteEndObject();
+        }
+        else
+            w.WriteNull("nodes");
         w.WriteStartArray("firstKeys");
         foreach (var keys in definition.FirstKeys)
             WriteKeys(w, keys);
@@ -557,9 +581,9 @@ internal static class ChartWire
         WriteSampler(w, s);
 
         // A Price Range's points are its closes, a Distribution's its medians and a Span series' where each ends, which the browser makes from its rows, its boxes or its
-        // Spans, as C# does; and a Profile's, a Part's or a Flow's say where it stands among its series' own.
+        // Spans, as C# does; and a Profile's, a Part's, a Flow's or a Node's say where it stands among its series' own.
         var bars = s.Kind == SeriesKind.PriceRange;
-        var made = bars || s.Distribution is not null || s.Spans is not null || s.Profiles is not null || s.Parts is not null || s.Flows is not null;
+        var made = bars || s.Distribution is not null || s.Spans is not null || s.Profiles is not null || s.Parts is not null || s.Flows is not null || s.Nodes is not null;
         WritePoints(w, made ? [] : s.Points);
 
         if (s.ColourBy is { } colour)
@@ -622,6 +646,7 @@ internal static class ChartWire
         WriteRows(w, s.Profiles);
         WriteTree(w, s.Parts);
         WriteFlows(w, s.Flows);
+        WriteNodes(w, s.Nodes);
         if (s.MergeTo is { } mergeTo)
             w.WriteString("mergeTo", Camel(mergeTo));
         else
@@ -905,6 +930,30 @@ internal static class ChartWire
             w.WriteStartArray();
             w.WriteStringValue(from);
             w.WriteStringValue(to);
+            WriteValue(w, value);
+            if (row is null)
+                w.WriteNullValue();
+            else
+                RowKeys.WriteWire(w, row);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
+    }
+
+    // The Nodes of a series of them (ADR-0954), each as its name, what it says beside that, its value and its Row Key.
+    private static void WriteNodes(Utf8JsonWriter w, IReadOnlyList<ChartNode>? nodes)
+    {
+        if (nodes is null)
+        {
+            w.WriteNull("nodes");
+            return;
+        }
+        w.WriteStartArray("nodes");
+        foreach (var (name, detail, value, row) in nodes)
+        {
+            w.WriteStartArray();
+            w.WriteStringValue(name);
+            w.WriteStringValue(detail);
             WriteValue(w, value);
             if (row is null)
                 w.WriteNullValue();
