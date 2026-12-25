@@ -143,6 +143,24 @@
         {"check": {"pasteText": {"fields": [["1", "2"]], "at": "XFD1"}}, "expect": {"refusal": {"reason": "blockWouldLeaveSheet"}}},
         {"do": {"pasteText": {"fields": [["1", "2"]], "at": "XFD1"}}, "expect": {"throws": {"refusal": "refused", "reason": "blockWouldLeaveSheet"}}}
       ]
+    },
+    {
+      "name": "ADR-0050 item 10 (2026-12-26): a cell pasted over the whole Sheet is refused by name before a cell is written, and nothing changes",
+      "steps": [
+        {"enter": {"A1": "1", "B2": "=A1*2"}},
+        {"copy": {"range": "A1", "as": "block"}},
+        {"remember": "before"},
+        {"check": {"paste": {"copy": "block", "at": "A1:XFD1048576"}}, "expect": {"refusal": {"reason": "tooManyCells"}}},
+        {"do": {"paste": {"copy": "block", "at": "A1:XFD1048576"}}, "expect": {"throws": {"refusal": "refused", "reason": "tooManyCells"}, "picture": "before"}}
+      ]
+    },
+    {
+      "name": "ADR-0050 item 10 (2026-12-26): what one paste writes is counted over all its ranges, so a whole column and one cell more are too many",
+      "steps": [
+        {"enter": {"A1": "1"}},
+        {"copy": {"range": "A1", "as": "block"}},
+        {"check": {"paste": {"copy": "block", "at": ["B1:B1048576", "D1"]}}, "expect": {"refusal": {"reason": "tooManyCells"}}}
+      ]
     }
   ]
 }

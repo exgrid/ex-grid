@@ -10,7 +10,7 @@
 
 import type { CellIconDrawing, CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRefusalReason, PlacementRefusalReason } from '@ex-grid/core';
 import {
-    SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
+    NumberFormat, SheetSize, Value, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
     type Culture, type DataBarAxis, type DataBarDirection, type DataBarEnd, type FormulaSyntaxError, type HorizontalAlignment, type IconSetName, type SheetRefusal, type UnreadMark,
     type UnreadReason, type ValidationAlertStyle, type ValidationNumberKind, type VerticalAlignment,
 } from '@ex-grid/sheet-engine';
@@ -181,7 +181,7 @@ export type SheetWordId =
     | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn' | 'rowsTooTall'
     | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | 'fillFromHidden'
     | `merge.${SheetMergeChoice}` | 'mergeWarning.title' | 'mergeWarning.said' | 'mergeWarning.merge' | 'mergeWarning.cancel'
-    | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'tableKeepsRows' | 'sortMovesUnread' | 'sortProtected' | 'sortWarning.title'
+    | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'tableKeepsRows' | 'tooManyCells' | 'sortMovesUnread' | 'sortProtected' | 'sortWarning.title'
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
     | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected'
@@ -539,6 +539,12 @@ export class SheetWords {
     /** Rows not deleted because a Sheet Table would lose its header row or its last row of data (ADR-0833). */
     get tableKeepsRows(): string {
         return this.word('tableKeepsRows');
+    }
+
+    /** A paste, a fill or a Ctrl+Enter refused because it would write more than `most` cells, written as `culture` groups
+     * a number's digits (ADR-0050 item 10). */
+    tooManyCells(most: number, culture: Culture): string {
+        return this.#say('tooManyCells', NumberFormat.parse('#,##0').format(Value.fromNumber(most), culture).text);
     }
 
     /** A sort refused because it would move the Unread Cell `cell` (ADR-0835). */

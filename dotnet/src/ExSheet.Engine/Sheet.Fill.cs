@@ -90,7 +90,10 @@ public sealed partial class Sheet
         var allNumbers = !single && !wholeAxis && Enumerable.Range(0, source.RowCount).All(r => Enumerable.Range(0, source.ColumnCount)
             .All(c => new CellAddress(source.First.Row + r, source.First.Column + c) is var cell
                 && (MergedCells.IsCovered(cell) || StateOf(cell).Recorded.Entry?.Constant is { Kind: ValueKind.Number })));
-        foreach (var line in LinesToFill(source, target, vertical, wholeAxis))
+        var lines = LinesToFill(source, target, vertical, wholeAxis);
+        // Each line writes every cell along it. Judged before one is planned (ADR-0050 item 10).
+        if ((long)lines.Count * count > CellsWritten.Most) return new FillPlan(CellsWritten.Refusal($"Filling {target}"), states, null, MergedCells);
+        foreach (var line in lines)
         {
             CellAddress SourceAt(int i) => vertical
                 ? new CellAddress(source.First.Row + i, source.First.Column + line)

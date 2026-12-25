@@ -4,6 +4,7 @@
 // each one here, as the Script Core spells it.
 import { CellAddress } from '../src/cell-address';
 import { CellRange } from '../src/cell-range';
+import { areTooManyCells } from '../src/cells-written';
 import { Culture } from '../src/culture';
 import { serialFromDate } from '../src/date-serial';
 import { DeclaredFunction } from '../src/declared-function';
@@ -22,6 +23,8 @@ type Callable = (...args: unknown[]) => unknown;
 const subjects: Readonly<Record<string, object>> = {
     CellAddress,
     CellRange,
+    // C#'s CellsWritten is a static class, as DateSerial is.
+    CellsWritten: { areTooMany: areTooManyCells },
     // C#'s DateSerial is a static class: its member is the module's function here, under the C# name.
     DateSerial: { fromDate: serialFromDate },
     DeclaredFunction,

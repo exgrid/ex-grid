@@ -121,6 +121,12 @@
                 read as if typed under the Sheet's culture.
             </li>
             <li>
+                One edit writes at most 1,048,576 cells, as many as one whole column holds. A paste, a fill or a
+                <kbd>Ctrl</kbd>+<kbd>Enter</kbd> that would write more, over <kbd>Ctrl</kbd>+<kbd>A</kbd> say, is refused before
+                anything is written, and the notice says so. Whole columns are written one at a time. Delete and a
+                format have no such limit: they cost what the Sheet holds, not what is selected.
+            </li>
+            <li>
                 A Sheet taller than the window scrolls the page with the Focus: an arrow, Enter or Tab, Ctrl+arrow,
                 and an edit opening bring the cell into the window at the nearest edge, as
                 <a href="exgrid/selection#the-page-follows-the-focus">ExGrid's moves do</a>. Where the browser scrolls

@@ -197,6 +197,12 @@ export class GridWrites {
             this.#sheet.refusals.refuseIntent(intent, this.#sheet.words.pasteRefused('shapeMismatch', this.#sheet.workbook.size.lastCell));
             return;
         }
+        // More cells than one edit writes, Ctrl+A's among them: refused before a field is read for one (ADR-0050 item 10).
+        const tooMany = SheetEdit.pastesTooMany(written.flat());
+        if (tooMany !== undefined) {
+            this.#sheet.refusals.refuseIntent(intent, this.#sheet.refusals.words(tooMany));
+            return;
+        }
         // Each edit is one engine edit, so one step on the undo stack, whose undo selects the ranges pasted over
         // (ADR-0048, ADR-0331 §3).
         const own = this.#ownCopy;

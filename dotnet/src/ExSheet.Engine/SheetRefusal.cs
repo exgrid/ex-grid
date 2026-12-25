@@ -113,6 +113,9 @@ public enum SheetRefusalReason
 
     /// <summary>A merge, or a paste or a fill that would merge, over a Sheet Table's cells (ADR-0877).</summary>
     MergeOverTable,
+
+    /// <summary>A paste over ranges, a fill, or a text entered into ranges, that would write more cells than one whole column holds, 1,048,576 (ADR-0050).</summary>
+    TooManyCells,
 }
 
 /// <summary>An operation a Sheet refused, and why. Nothing was changed.</summary>

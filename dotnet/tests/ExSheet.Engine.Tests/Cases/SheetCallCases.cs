@@ -22,6 +22,7 @@ public class SheetCallCaseTests
     {
         ["CellAddress"] = typeof(CellAddress),
         ["CellRange"] = typeof(CellRange),
+        ["CellsWritten"] = typeof(CellsWritten),
         ["DateSerial"] = typeof(DateSerial),
         ["DeclaredFunction"] = typeof(DeclaredFunction),
         ["Entry"] = typeof(Entry),

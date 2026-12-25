@@ -331,8 +331,36 @@ invariant number (Excel's `x:num` attribute, or ExGrid's own unformatted HTML) o
 ExSheet reads an invariant number as a number, and reads shown text as typed under the Sheet's
 culture. Otherwise `1234.5` from Excel would be misread under `de-DE`.
 
-**A paste over whole columns is not capped.** It is executed and measured (SH-19). Principle 5
-puts caps only on what cannot be executed.
+**One edit writes at most as many cells as one whole column holds, 1,048,576** *(2026-12-26, decided with the
+user)*. A paste, a fill or a Ctrl+Enter that would write more is refused before a cell is written: nothing changes, the
+Selection stands, and the notice says how many cells one edit writes (SH-260).
+
+- **This replaces "a paste over whole columns is not capped".** The reason given was that such a paste is executed and
+  measured (SH-19), and that principle 5 caps only what cannot be executed. SH-19 measures recalculation, never a
+  paste, and what cannot be executed was among them: a write costs an Entry for each cell, and Ctrl+A is 17,179,869,184
+  cells. One cell copied, Ctrl+A, Ctrl+V crashed the tab after 51 seconds, with everything in it. A text entered into
+  Ctrl+A threw `Set maximum size exceeded` after 10, and the user was told nothing.
+- **The number is the largest that went through in every case tried.** Seconds until the page answered again, one cell
+  of the Sheet copied (headless Chromium on Linux, the React DemoHost, 2026-12-26; some runs shared the machine: a
+  trend, never a gate). The smaller heap was set by a flag, for a machine with less memory:
+
+  | Whole columns pasted over | 1 | 2 | 3 | 4 | 5 | 10 | the Sheet |
+  |---|---|---|---|---|---|---|---|
+  | a value, 4 GB of heap | 10 | 23 | 35 | 51 | 70 | crash | crash |
+  | a value, 2 GB | 11 | 25 | 56 | | | | |
+  | a Formula, 4 GB | 44 | 93 | | crash | | | |
+  | a Formula, 2 GB | 52 | crash | | | | | |
+
+  So two and more columns of values, which went through, are refused too. One number for every edit can be said in one
+  sentence and does not depend on the machine, and the columns can be written one at a time.
+- **What is counted is the cells written**, a cell of two ranges once, and of a fill only the lines it writes: Ctrl+D
+  over the whole Sheet goes through where one column holds something, since the others stay empty.
+- **It holds for an edit given ranges**, which is as easily asked for over a Sheet as over two cells. Delete, a Cell
+  Format and a sort cost what the Sheet holds, not what is selected, and are not capped; nor is an edit given its cells
+  one by one (`SheetEdit.setEntries`), whose caller has listed them already.
+- **It is no promise about the Sheet as a whole.** A column of pasted values keeps about 0.4 GB with its undo step, so
+  columns written one after another still fill the browser's memory: the fifth in a row crashed the tab with 2 GB of
+  heap, and eight went through with 4.
 
 ## Added while building, fourth round *(2026-09-27, decided with the user)*
 

@@ -5,7 +5,7 @@
 import type {
     CellPosition, EditDiscardReason, GridFillIntent, GridOverwriteNotice, GridPasteIntent, GridRefusal, PasteRefusalReason,
 } from '@ex-grid/core';
-import { FormulaSyntaxError, SheetRefusedError, SheetRefusal, type Sheet, type SheetRefusalReason } from '@ex-grid/sheet-engine';
+import { FormulaSyntaxError, SheetEdit, SheetRefusedError, SheetRefusal, type Sheet, type SheetRefusalReason } from '@ex-grid/sheet-engine';
 import { unreachable } from '../must';
 import type { SheetHost } from './sheet-host';
 
@@ -30,6 +30,7 @@ export class SheetRefusals {
         if (refusal.reason === 'sortRangeEmpty') return this.#sheet.words.sortNothing;
         if (refusal.reason === 'sortCutsArray') return this.#sheet.words.sortCutsArray;
         if (refusal.reason === 'tableKeepsRows') return this.#sheet.words.tableKeepsRows;
+        if (refusal.reason === 'tooManyCells') return this.#sheet.words.tooManyCells(SheetEdit.mostCells, sheet.culture);
         if (refusal.reason === 'sortMovesUnread' && refusal.cell !== undefined) return this.#sheet.words.sortMovesUnread(refusal.cell);
         return this.#sheet.words.refused(refusal);
     }

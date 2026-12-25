@@ -155,12 +155,14 @@ export function distinctNumbers(numbers: Iterable<number>): number[] {
  * - `mergeOverTable`: a merge, or a paste or a fill that would merge, over a Sheet Table's cells (ADR-0877).
  * - `mergedCellCovered`: an Entry written into a covered cell of a Merged Cell (ADR-0877).
  * - `cutsMergedCell`: a merge, a paste or a fill over a part of a Merged Cell, or a sort over one (ADR-0877).
+ * - `tooManyCells`: a paste over ranges, a fill, or a text entered into ranges, that would write more cells than one whole column holds, 1,048,576 (ADR-0050).
  */
 export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported'
     | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged'
     | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'sortMovesUnread' | 'nameCannotBeDefined' | 'nameNotDefined'
     | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows'
-    | 'mergeWouldDiscard' | 'mergeCutsArray' | 'mergeOverTable' | 'mergedCellCovered' | 'cutsMergedCell';
+    | 'mergeWouldDiscard' | 'mergeCutsArray' | 'mergeOverTable' | 'mergedCellCovered' | 'cutsMergedCell'
+    | 'tooManyCells';
 
 /** An operation a Sheet refused, and why, with the refusal in words naming what caused it. Nothing was changed. */
 export class SheetRefusal {

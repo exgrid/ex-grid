@@ -10,6 +10,7 @@ import { CellAddress, columnCount, rowCount } from './cell-address';
 import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, horizontalAlignments, TextPlacement, type CellDisplay, type HorizontalAlignment, type NormalFont, type RangeEdgeLines } from './cell-format';
 import { AxisFormat, CellFormatChange, CellState, defaultCellFormat, own, PlaceInRange, samePart } from './cell-format-change';
 import { CellRange } from './cell-range';
+import { mostCellsWritten, tooManyCellsRefusal } from './cells-written';
 import { ConditionalLook, readsBeyondItsRow, type ConditionalFormat } from './conditional-format';
 import { ConditionalJudge, type ShownDrawing } from './conditional-judge';
 import { itemMatches, valuesMatch, type DataValidation } from './data-validation';
@@ -4442,8 +4443,13 @@ export class Sheet {
                 allNumbers = this.#merged.isCovered(at) || this.#stateAt(at).recorded.entry?.constant?.kind === 'number';
             }
         }
-        for (const line of this.#linesToFill(source, fillTarget, vertical, wholeAxis)) {
-            if (!vertical && leftOut.has(source.first.row + line)) continue;
+        const lines = this.#linesToFill(source, fillTarget, vertical, wholeAxis).filter(line => vertical || !leftOut.has(source.first.row + line));
+        // Each line writes every cell along it but those in a row left out. Judged before one is planned (ADR-0050 item 10).
+        const along = vertical ? leftOut.shownRowsOf(fillTarget).reduce((sum, rows) => sum + rows.rowCount, 0) : count;
+        if (lines.length * along > mostCellsWritten) {
+            return { refusal: tooManyCellsRefusal(`Filling ${fillTarget.toString()}`), states, levels: undefined, merged: this.#merged };
+        }
+        for (const line of lines) {
             const sourceAt = (i: number): CellAddress => vertical
                 ? new CellAddress(source.first.row + i, source.first.column + line)
                 : new CellAddress(source.first.row + line, source.first.column + i);
