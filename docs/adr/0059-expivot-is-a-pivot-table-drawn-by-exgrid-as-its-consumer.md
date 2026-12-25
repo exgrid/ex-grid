@@ -260,7 +260,7 @@ measurements, and the Japanese words with Q6.
 | Collapsing one column Item | | ✓ | the ± would sit in a header cell, which ExGrid draws |
 | Excel's Group… command: ranges of numbers, and dates grouped from the report | | ✓ | the date parts serve the common case |
 | Label filters, value filters, Top 10 | | ✓ | |
-| The other Show Values As (% of parent, difference from, running total, rank) | | ✓ | |
+| The other Show Values As (% of parent, difference from, running total, rank) *(built 2026-12-24, [ADR-0780](./0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md))* | | ✓ | |
 | Calculated fields and calculated items | | ✓ | a formula language, which ExSheet owns |
 | A Field List placed outside the component | | ✓ | |
 | A dropdown on the report's headers ("Row Labels ▾") | | ✓ | ExGrid's header menus first (above) |

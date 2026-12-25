@@ -32,7 +32,7 @@ public class ComputationSessionTests
             Columns = [new("Quarter")], Form = form, RepeatItemLabels = repeat, ValuesAxis = axis,
             Values = [.. new[] { "Amount", "Measure" }.SelectMany(field => Enum.GetValues<PivotAggregation>()
                 .SelectMany(aggregation => Enum.GetValues<PivotShowValuesAs>().Select(mode =>
-                    new PivotValueField(field, aggregation) { ShowValuesAs = mode, NumberFormat = "G17" })))],
+                    Shown(new PivotValueField(field, aggregation) { NumberFormat = "G17" }, mode, "Desk"))))],
         };
         var first = (await session.ComputeAsync(layout, Pivot.EnUs, cancellationToken: TestContext.Current.CancellationToken)).Report!;
         var original = Read(first);
@@ -174,7 +174,7 @@ public class ComputationSessionTests
         var layout = Layout() with { Columns = columns ? [new("Identity")] : [], Values = [
             ..new[] { PivotAggregation.Sum, PivotAggregation.Average, PivotAggregation.Count }
                 .SelectMany(aggregation => Enum.GetValues<PivotShowValuesAs>().Select(mode =>
-                    new PivotValueField("Amount", aggregation) { ShowValuesAs = mode, NumberFormat = "G29" }))] };
+                    Shown(new PivotValueField("Amount", aggregation) { NumberFormat = "G29" }, mode, "Desk")))] };
         var ct = TestContext.Current.CancellationToken;
         await session.ComputeAsync(layout, cancellationToken: ct);
         decimal[] changes = [12.5m, -12.5m, 0.000001m, decimal.MaxValue, -decimal.MaxValue, 0.0000000000000000000000000001m, 7m];
@@ -196,6 +196,14 @@ public class ComputationSessionTests
                 }
         }
     }
+
+    // The Value Field shown as `mode`, with the Base Field and the Base Item it takes (ADR-0780).
+    private static PivotValueField Shown(PivotValueField value, PivotShowValuesAs mode, string baseField) => value with
+    {
+        ShowValuesAs = mode,
+        BaseField = mode.TakesBaseField() ? baseField : null,
+        BaseItem = mode.TakesBaseItem() ? PivotBaseItem.Previous : null,
+    };
 
     private sealed record Trade(long Id, string Desk, decimal Amount);
     private static PivotFields<Trade> Fields() => PivotFields.Of<Trade>().Key("Id", r => r.Id).Text("Desk", r => r.Desk).Number("Amount", r => r.Amount);

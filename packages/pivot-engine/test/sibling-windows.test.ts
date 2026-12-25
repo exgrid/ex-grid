@@ -50,6 +50,16 @@ function lineOf(report: PivotReport, i: number): string {
     return `${row.role} ${row.labels.map(label => label.text).join('/')} ${report.valueColumns.map((_, c) => report.valueAt(row, c)?.text).join(' ')}`;
 }
 
+// Whether each row field is asked for in an order, which lets a set of it be answered as a window.
+function ordered(changes: Partial<PivotLayoutInput>): readonly boolean[] | undefined {
+    return levelQueryForLayout(layoutOf(changes), 4000, { limit: 300 }).levels?.rows.map(rule => rule.order !== undefined);
+}
+
+// The sum, and its rank in `baseField` beside it.
+function rankedIn(baseField: string): Partial<PivotLayoutInput> {
+    return { values: [{ field: 'Amount', aggregation: 'sum' }, { field: 'Amount', aggregation: 'sum', showValuesAs: 'rankLargestToSmallest', baseField }] };
+}
+
 describe('ADR-0370: a report laid out from Sibling Windows', () => {
     const forms: readonly (readonly [string, Partial<PivotLayoutInput>])[] = [
         ['compact', {}],
@@ -82,6 +92,17 @@ describe('ADR-0370: a report laid out from Sibling Windows', () => {
             expect(read).toBeGreaterThan(3 * 300 * perSibling);
         });
     }
+
+    it('ADR-0780: a field whose Items a Value Field compares, and one below it, are asked for whole, never as windows', () => {
+        expect([ordered({}), ordered(rankedIn('Book')), ordered(rankedIn('Region'))]).toEqual([[false, true], [false, false], [false, false]]);
+        const toggled = { field: 'Region', toggledItems: [textItemKey('East')] };
+        const asked = (value: NonNullable<PivotLayoutInput['values']>[number]): number | undefined =>
+            levelQueryForLayout(createPivotLayout({ rows: [toggled, 'Book'], values: [value] }), 4000).levels?.rows[0]?.toggledItems.length;
+        expect([
+            asked({ field: 'Amount', showValuesAs: 'differenceFrom', baseField: 'Region', baseItem: 'previous' }),
+            asked({ field: 'Amount', showValuesAs: 'percentOfParentTotal', baseField: 'Region' }),
+        ]).toEqual([0, 1]);
+    });
 
     it('ADR-0370: a Pending Row is read by none of the report\'s readings, each refusal naming its parent', async () => {
         const source = new RecordPivotSource(books, fields);

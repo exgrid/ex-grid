@@ -13,9 +13,9 @@ import { createChangeBatch, createSnapshot, decimalFromText, type Snapshot } fro
 import { describe, expect, it } from 'vitest';
 import {
     blankItemKey, booleanItemKey, createPivotLayout, datePartField, dateItemKey, LocalPivotReportSource, numberItemKey, pivotAggregations,
-    pivotField, pivotSort, SnapshotPivotSource, textItemKey, writePivotLayoutJson, type PivotDisplayRow, type PivotField,
+    pivotField, pivotShowValuesAsList, pivotSort, pivotTakesBaseField, pivotTakesBaseItem, SnapshotPivotSource, textItemKey, writePivotLayoutJson, type PivotDisplayRow, type PivotField,
     type PivotFieldPlacementInput, type PivotItemKey, type PivotLayout, type PivotReportAnswer, type PivotReportRequest, type PivotReportSettings,
-    type PivotReportUpdate, type PivotShowValuesAs, type PivotSlicing, type PivotValueFieldInput,
+    type PivotReportUpdate, type PivotSlicing, type PivotValueFieldInput,
 } from '../src/index';
 
 /** A reproducible stream of numbers in [0, 1). */
@@ -59,7 +59,6 @@ interface Row {
 
 // 'east' and 'East' are one Item, labelled by the first spelling among the records present (ADR-0060).
 const regions = ['East', 'West', 'North', 'south', 'east'];
-const showValuesAs: readonly PivotShowValuesAs[] = ['noCalculation', 'percentOfGrandTotal', 'percentOfColumnTotal', 'percentOfRowTotal'];
 // Each Value Field's number format, or none for the format the Aggregation gives.
 const formats = ['none', '0.00', 'G17', '0%', '#,##0'];
 const axisFields = ['Region', 'Desk', 'Day', 'Month', 'Flag', 'Qty'];
@@ -136,10 +135,16 @@ function drawLayout(next: () => number, ordinal: number): PivotLayout {
     const values = Array.from({ length: valueCount }, (_, v): PivotValueFieldInput => {
         // Every Aggregation and every Show Values As, cycled across the layouts drawn.
         const format = pick(next, formats);
+        const showValuesAs = entry(pivotShowValuesAsList, (ordinal * 4 + v) % pivotShowValuesAsList.length);
+        // Mostly a Base Field the layout places, and a Base Item it may not have (ADR-0780).
+        const base = pick(next, [...rows, ...columns, ...rows, ...columns, 'Qty']);
+        const beside = between(next, 0, 3);
         return {
             field: pick(next, valueFields),
             aggregation: entry(pivotAggregations, (ordinal * 3 + v) % pivotAggregations.length),
-            showValuesAs: entry(showValuesAs, (ordinal + v) % showValuesAs.length),
+            showValuesAs,
+            ...(pivotTakesBaseField(showValuesAs) ? { baseField: base } : {}),
+            ...(pivotTakesBaseItem(showValuesAs) ? { baseItem: beside === 0 ? 'previous' : beside === 1 ? 'next' : itemOf(base, next) } : {}),
             ...(format === 'none' ? {} : { numberFormat: format }),
         };
     });

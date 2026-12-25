@@ -14,7 +14,7 @@ import {
     type PivotReportItemsResult,
 } from '@ex-grid/pivot-engine';
 import { lowered } from './field-list';
-import { itemListCap, type FieldItems, type ItemsProblem } from './items';
+import { itemListCap, itemsProblemText, type FieldItems, type ItemsProblem } from './items';
 import { ViewListeners, type PivotChromeSlot, type PivotItemFilterSlotContext, type PivotItemFilterView } from './chrome';
 import { popupFrame, type PivotMenuPlace } from './menu';
 import { defined, elementAt } from './must';
@@ -57,12 +57,6 @@ interface DrawnItem {
     readonly row: HTMLLabelElement;
     readonly box: HTMLInputElement;
     readonly text: HTMLSpanElement;
-}
-
-/** The sentence for a source's refusal or failure to list Items, as the Razor component's ProblemText says it. */
-export function itemsProblemText(problem: ItemsProblem, words: PivotScreenWords): string {
-    if ('error' in problem) return words.failed(problem.error);
-    return words.reportRefused(problem.refusal);
 }
 
 /** Filter…' draft: the ticks and the search, and the source's answer to a search past the Items held. It is drawn

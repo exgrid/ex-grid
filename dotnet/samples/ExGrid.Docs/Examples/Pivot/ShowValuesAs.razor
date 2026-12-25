@@ -12,6 +12,10 @@
                 <option value="@PivotShowValuesAs.PercentOfColumnTotal">% of Column Total</option>
                 <option value="@PivotShowValuesAs.PercentOfRowTotal">% of Row Total</option>
                 <option value="@PivotShowValuesAs.NoCalculation">No Calculation</option>
+                @if (!Shares.Contains(_layout.Values[1].ShowValuesAs))
+                {
+                    <option value="@_layout.Values[1].ShowValuesAs">As chosen in Value Field Settings…</option>
+                }
             </select>
         </label>
     }
@@ -41,6 +45,13 @@
             },
         ],
     };
+
+    // What the list offers. A calculation the user chose in Value Field Settings… beyond these is offered as it stands.
+    private static readonly PivotShowValuesAs[] Shares =
+    [
+        PivotShowValuesAs.PercentOfGrandTotal, PivotShowValuesAs.PercentOfColumnTotal, PivotShowValuesAs.PercentOfRowTotal,
+        PivotShowValuesAs.NoCalculation,
+    ];
 
     // The layout is immutable: the Value Field changed is a new one, in a new layout. A choice that arrives as the
     // user removes the field goes with the select it was made in.

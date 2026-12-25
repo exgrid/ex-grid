@@ -181,8 +181,10 @@ public enum PivotTopBasis
     Sum,
 }
 
-/// <summary>How a Value Field's values are shown, after aggregation (ADR-0060). The first
-/// version holds the three percentages of a total.</summary>
+/// <summary>How a Value Field's values are shown, after aggregation: Excel's fifteen, in the order it
+/// lists them (ADR-0060, ADR-0780). One calculated in a Base Field takes
+/// <see cref="PivotValueField.BaseField"/>, and one calculated against a Base Item
+/// <see cref="PivotValueField.BaseItem"/> too.</summary>
 public enum PivotShowValuesAs
 {
     /// <summary>The aggregated value itself.</summary>
@@ -196,6 +198,65 @@ public enum PivotShowValuesAs
 
     /// <summary>The value divided by its row's total.</summary>
     PercentOfRowTotal,
+
+    /// <summary>The value divided by the Base Item's.</summary>
+    PercentOf,
+
+    /// <summary>The value divided by its parent row Item's.</summary>
+    PercentOfParentRowTotal,
+
+    /// <summary>The value divided by its parent column Item's.</summary>
+    PercentOfParentColumnTotal,
+
+    /// <summary>The value divided by that of the Base Field's Item it stands under.</summary>
+    PercentOfParentTotal,
+
+    /// <summary>The value less the Base Item's.</summary>
+    DifferenceFrom,
+
+    /// <summary>The value less the Base Item's, divided by the Base Item's.</summary>
+    PercentDifferenceFrom,
+
+    /// <summary>The sum of the values along the Base Field's Items, as far as this one.</summary>
+    RunningTotalIn,
+
+    /// <summary>The running total divided by the last one.</summary>
+    PercentRunningTotalIn,
+
+    /// <summary>The value's place among the Base Field's Items', the smallest first.</summary>
+    RankSmallestToLargest,
+
+    /// <summary>The value's place among the Base Field's Items', the largest first.</summary>
+    RankLargestToSmallest,
+
+    /// <summary>The value times the grand total, divided by its row's total times its column's.</summary>
+    Index,
+}
+
+/// <summary>What a Show Values As takes, and what it shows (ADR-0780).</summary>
+public static class PivotShowValuesAsExtensions
+{
+    /// <summary>Whether it is calculated in a Base Field, which its Value Field then names
+    /// (<see cref="PivotValueField.BaseField"/>).</summary>
+    /// <param name="showAs">The Show Values As.</param>
+    public static bool TakesBaseField(this PivotShowValuesAs showAs) => showAs is PivotShowValuesAs.PercentOf
+        or PivotShowValuesAs.PercentOfParentTotal or PivotShowValuesAs.DifferenceFrom or PivotShowValuesAs.PercentDifferenceFrom
+        or PivotShowValuesAs.RunningTotalIn or PivotShowValuesAs.PercentRunningTotalIn or PivotShowValuesAs.RankSmallestToLargest
+        or PivotShowValuesAs.RankLargestToSmallest;
+
+    /// <summary>Whether it is calculated against a Base Item, which its Value Field then names
+    /// (<see cref="PivotValueField.BaseItem"/>).</summary>
+    /// <param name="showAs">The Show Values As.</param>
+    public static bool TakesBaseItem(this PivotShowValuesAs showAs) => showAs is PivotShowValuesAs.PercentOf
+        or PivotShowValuesAs.DifferenceFrom or PivotShowValuesAs.PercentDifferenceFrom;
+
+    /// <summary>Whether it shows a percentage, in <c>0.00%</c> where its Value Field has no number
+    /// format of its own.</summary>
+    /// <param name="showAs">The Show Values As.</param>
+    public static bool IsPercentage(this PivotShowValuesAs showAs) => showAs is PivotShowValuesAs.PercentOfGrandTotal
+        or PivotShowValuesAs.PercentOfColumnTotal or PivotShowValuesAs.PercentOfRowTotal or PivotShowValuesAs.PercentOf
+        or PivotShowValuesAs.PercentOfParentRowTotal or PivotShowValuesAs.PercentOfParentColumnTotal
+        or PivotShowValuesAs.PercentOfParentTotal or PivotShowValuesAs.PercentDifferenceFrom or PivotShowValuesAs.PercentRunningTotalIn;
 }
 
 /// <summary>How a Pivot Report sets out its row labels — Excel's "Report Layout" (ADR-0060).</summary>

@@ -617,6 +617,11 @@ public static partial class BoardSpec
                     + "a grid grouped by the same columns shows it with \"ratioOfSums\".");
             }
         }
+        foreach (var value in layout.Values)
+        {
+            if (value.ShowValuesAs.TakesBaseField() && value.BaseField is { } baseField && !declared.TryGetColumn(baseField, out _))
+                throw new BoardRefusedException($"{path}.layout", $"The pivot is calculated in the Base Field '{baseField}', which input '{data}' does not declare.");
+        }
         return new BoardPivotView(id, title, data, layout);
     }
 

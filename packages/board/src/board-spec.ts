@@ -6,7 +6,7 @@ import {
     BoardInput, BoardRefusedError, JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText,
     readJsonText, shapeColumn, type DataShape, type JsonObject, type JsonValue,
 } from '@ex-grid/data';
-import { pivotFoldedText, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
+import { pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
 import { readChartView } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
@@ -519,6 +519,11 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
         if (aggregation === 'sum' && computed?.isRatio === true) {
             throw new BoardRefusedError(`${path}.layout`, `The pivot sums '${field}', which divides by ${quoted(computed.dividesBy)}, and a sum of ratios is no figure; `
                 + 'a grid grouped by the same columns shows it with "ratioOfSums".');
+        }
+    }
+    for (const { showValuesAs, baseField } of layout.values) {
+        if (pivotTakesBaseField(showValuesAs) && baseField !== undefined && shapeColumn(input, baseField) === undefined) {
+            throw new BoardRefusedError(`${path}.layout`, `The pivot is calculated in the Base Field '${baseField}', which input '${data}' does not declare.`);
         }
     }
     return Object.freeze({ kind: 'pivot', id, title, input: data, layout, data: Object.freeze([data]) });

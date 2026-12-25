@@ -225,6 +225,11 @@ A divisor is the aggregate over the records its total covers, whether or not tha
 - A divisor that is zero, blank or an error gives `#DIV/0!`.
 - The number format defaults to `0.00%`.
 
+*(2026-12-24: the rest of Excel's list, and the Base Field and Base Item some of it is calculated in and against, are
+[ADR-0780](./0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md)'s. With them two more error
+values come in: `#N/A`, where there is no Base Field or Base Item to calculate with, and `#NULL!`, a missing value's
+share of its Base Item.)*
+
 ## A value in General *(2026-10-12, the seventeenth Windows run)*
 
 A Value Field with no number format of its own, and no Show Values As, shows its values in **Excel's General as a

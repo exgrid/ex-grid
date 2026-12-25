@@ -1629,6 +1629,18 @@ Field may be several Value Fields
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: data field (Excel's older name), measure, metric
 
+**Base Field**:
+The Pivot Field a Value Field's Show Values As is calculated in: the running total *in Month*, the difference
+between *Regions*. Only a calculation that compares or adds up a field's Items has one
+([ADR-0780](./docs/adr/0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md)).
+_Avoid_: along, by, axis field, dimension
+
+**Base Item**:
+What a value is compared with, among the Items of the Base Field: the one before it (*previous*), the one after it
+(*next*), or one named Item
+([ADR-0780](./docs/adr/0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md)).
+_Avoid_: reference value, baseline, comparison Item
+
 **Aggregation**:
 How a Value Field summarises the records at a cell — Sum, Count, Average, Max, Min, Product, Count
 Numbers, StdDev, StdDevp, Var, Varp; Excel's "Summarize Values By". A total is aggregated from its

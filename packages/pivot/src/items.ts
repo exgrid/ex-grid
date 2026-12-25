@@ -7,6 +7,7 @@
 import type {
     LocalPivotReportSource, PivotItemInfo, PivotReportItemsResult, PivotReportRefusal, PivotReportSettings, PivotSort,
 } from '@ex-grid/pivot-engine';
+import type { PivotScreenWords } from './words';
 
 /** The most Items Filter… lists (ADR-0061). */
 export const itemListCap = 10_000;
@@ -24,6 +25,12 @@ export interface FieldItems {
 
 /** Why a field's Items cannot be listed: the source's refusal, or an error it threw. */
 export type ItemsProblem = { readonly refusal: PivotReportRefusal } | { readonly error: unknown };
+
+/** The sentence for a source's refusal or failure to list Items, as the Razor component's ProblemText says it. */
+export function itemsProblemText(problem: ItemsProblem, words: PivotScreenWords): string {
+    if ('error' in problem) return words.failed(problem.error);
+    return words.reportRefused(problem.refusal);
+}
 
 /** What a listing is asked under: the report on screen, and the field's order in it. */
 export interface ItemsUnder {

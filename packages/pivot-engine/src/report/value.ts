@@ -17,7 +17,8 @@ export interface PivotValue {
     readonly number: number;
     /** The exact decimal, where the Aggregation was computed in one. */
     readonly exact?: SnapshotDecimal;
-    /** The error value's text, `#DIV/0!` or `#NUM!`, when the cell is one. */
+    /** The error value's text, when the cell is one: `#DIV/0!` or `#NUM!`, or, under a Show Values As, `#N/A` or
+     * `#NULL!` (ADR-0780). */
     readonly error?: string;
 }
 

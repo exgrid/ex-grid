@@ -655,8 +655,11 @@ public sealed class BoardDiff
     // A Chart Spec's axis, null where it has none.
     private static JsonNode? AxisOf(string spec) => JsonNode.Parse(spec) is JsonObject root ? root["axis"] : null;
 
+    // The fields a layout reads: those it places, and the Base Fields its values are calculated in (ADR-0780),
+    // which it need not place.
     internal static IEnumerable<string> Placed(PivotLayout layout) => layout.Filters.Select(f => f.Field)
-        .Concat(layout.Rows.Select(f => f.Field)).Concat(layout.Columns.Select(f => f.Field)).Concat(layout.Values.Select(v => v.Field));
+        .Concat(layout.Rows.Select(f => f.Field)).Concat(layout.Columns.Select(f => f.Field)).Concat(layout.Values.Select(v => v.Field))
+        .Concat(layout.Values.Where(v => v.ShowValuesAs.TakesBaseField()).Select(v => v.BaseField).OfType<string>());
 
     private static T? Of<T>(BoardReading board, string id, string kind, List<string> dropped) where T : BoardView
     {

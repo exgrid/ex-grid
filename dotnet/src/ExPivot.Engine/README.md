@@ -16,7 +16,8 @@ Excel's PivotTable lays them out.
   exact: Integer and Decimal columns are summed as integers, never through a `double`.
 - **The three report forms** — Compact, Outline, Tabular — with subtotals at the top or the
   bottom, grand totals, collapsed Items, several Value Fields (**Σ Values**) in rows or columns,
-  and Show Values As (% of Grand Total, % of Column Total, % of Row Total).
+  and Show Values As: Excel's whole list, from % of Grand Total to differences, running totals and
+  ranks along a Base Field.
 - **Live data**: a Change Batch moves the Snapshot on, and the answer held for the current question
   is brought up to date from what the batch removed and added.
 

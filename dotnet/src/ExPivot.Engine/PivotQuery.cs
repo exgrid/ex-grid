@@ -386,13 +386,17 @@ public sealed class PivotLevels : IEquatable<PivotLevels>
         Window = window;
     }
 
-    /// <summary>The groups a layout shows: each row and column field's collapse state.</summary>
+    /// <summary>The groups a layout's report reads: each row and column field's collapse state, except
+    /// that a Base Field whose Items a Value Field compares, some of them expanded, has them all
+    /// expanded, since a cell under one is read against the cells under the others (ADR-0780).</summary>
     public static PivotLevels Of(PivotLayout layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        return new PivotLevels(
-            layout.Rows.Select(PivotLevelRule.Of).ToArray(),
-            layout.Columns.Select(PivotLevelRule.Of).ToArray());
+        var compared = layout.Values.Where(value => value.ShowValuesAs != PivotShowValuesAs.PercentOfParentTotal)
+            .Select(value => value.TakenBaseField).ToHashSet();
+        PivotLevelRule Rule(PivotFieldPlacement placement) => placement.ToggledItems.Count > 0 && compared.Contains(placement.Field)
+            ? PivotLevelRule.Expanded : PivotLevelRule.Of(placement);
+        return new PivotLevels(layout.Rows.Select(Rule).ToArray(), layout.Columns.Select(Rule).ToArray());
     }
 
     /// <summary>The row fields' rules, outermost first.</summary>

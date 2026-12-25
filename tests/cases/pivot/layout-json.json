@@ -216,6 +216,21 @@
       "name": "ADR-0641: a basis this reader does not know is refused by name",
       "read": "{\"version\":2,\"rows\":[{\"field\":\"Region\",\"valueFilter\":{\"value\":0,\"comparison\":\"top\",\"operand\":1,\"basis\":\"often\"}}]}",
       "expect": {"refusal": "format", "saying": "'often' is not a Top 10 basis this reader knows."}
+    },
+    {
+      "name": "ADR-0780: a Base Field and a Base Item are written and read back, an Item named previous told apart from the previous Item",
+      "read": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"differenceFrom\",\"baseField\":\"Year\",\"baseItem\":\"previous\"},{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"percentOf\",\"baseField\":\"Region\",\"baseItem\":{\"kind\":\"text\",\"value\":\"previous\"}},{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"percentDifferenceFrom\",\"baseField\":\"Region\",\"baseItem\":{\"kind\":\"blank\"},\"numberFormat\":\"0.0%\"},{\"field\":\"Amount\",\"aggregation\":\"count\",\"caption\":\"Rank\",\"showValuesAs\":\"rankLargestToSmallest\",\"baseField\":\"Region\"}]}",
+      "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"differenceFrom\",\"baseField\":\"Year\",\"baseItem\":\"previous\"},{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"percentOf\",\"baseField\":\"Region\",\"baseItem\":{\"kind\":\"text\",\"value\":\"previous\"}},{\"field\":\"Amount\",\"aggregation\":\"sum\",\"showValuesAs\":\"percentDifferenceFrom\",\"baseField\":\"Region\",\"baseItem\":{\"kind\":\"blank\"},\"numberFormat\":\"0.0%\"},{\"field\":\"Amount\",\"aggregation\":\"count\",\"caption\":\"Rank\",\"showValuesAs\":\"rankLargestToSmallest\",\"baseField\":\"Region\"}]}"
+    },
+    {
+      "name": "ADR-0780: a Base Item that is neither previous, next nor an Item is refused",
+      "read": "{\"version\":1,\"values\":[{\"field\":\"Amount\",\"showValuesAs\":\"differenceFrom\",\"baseField\":\"Region\",\"baseItem\":\"first\"}]}",
+      "expect": {"refusal": "format", "saying": "A 'baseItem' is previous, next or an Item."}
+    },
+    {
+      "name": "ADR-0780: a Show Values As this reader does not know is refused by name",
+      "read": "{\"version\":1,\"values\":[{\"field\":\"Amount\",\"showValuesAs\":\"moving\"}]}",
+      "expect": {"refusal": "format", "saying": "'moving' is not a showValuesAs this reader knows."}
     }
   ]
 }

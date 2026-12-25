@@ -4,40 +4,6 @@ using System.Text;
 namespace ExPivot.Engine;
 
 /// <summary>
-/// Reads a Value Field's value where a row node and a column node cross, as aggregated and as
-/// shown (ADR-0060). Shared by the report's cells and by an order by value, so the order and
-/// the cells cannot disagree.
-/// </summary>
-internal sealed class CellReader(PivotCube cube, ValueFieldPlan[] values)
-{
-    public ValueFieldPlan[] Values => values;
-
-    public AggregateValue Read(AxisNode row, AxisNode column, int vf)
-    {
-        var plan = values[vf];
-        return cube.Read(row, column, plan.Source, plan.Aggregation);
-    }
-
-    public AggregateValue Shown(AxisNode row, AxisNode column, int vf)
-    {
-        var value = Read(row, column, vf);
-        var plan = values[vf];
-        if (plan.ShowValuesAs == PivotShowValuesAs.NoCalculation || value.IsEmpty || value.IsError)
-            return value;
-        var divisor = plan.ShowValuesAs switch
-        {
-            PivotShowValuesAs.PercentOfGrandTotal => Read(cube.RowRoot, cube.ColumnRoot, vf),
-            PivotShowValuesAs.PercentOfColumnTotal => Read(cube.RowRoot, column, vf),
-            _ => Read(row, cube.ColumnRoot, vf),
-        };
-        if (divisor.IsEmpty || divisor.IsError || divisor.Number == 0)
-            return AggregateValue.DivideByZero;
-        var shown = value.Number / divisor.Number;
-        return double.IsFinite(shown) ? AggregateValue.Of(shown) : AggregateValue.NumberError;
-    }
-}
-
-/// <summary>
 /// Lays a cube out under a layout (ADR-0060): the value columns and their Header Group spans
 /// from the column tree, the rows from the row tree in the layout's form, each in its Items'
 /// order, with subtotals, grand totals, collapsed Items and Σ Values where the layout puts them.
@@ -97,9 +63,10 @@ internal sealed class ReportBuilder
         var captions = ValueCaptions.Resolve(layout.Values, cube.Meta.ToDictionary(p => p.Key, p => p.Value.Info), options);
         _values = layout.Values
             .Select((value, i) => new ValueFieldPlan(
-                Array.IndexOf(cube.Sources, value.Field), value.Aggregation, captions[i], value.ShowValuesAs, value.NumberFormat))
+                Array.IndexOf(cube.Sources, value.Field), value.Aggregation, captions[i], value.ShowValuesAs, value.NumberFormat,
+                value.TakenBaseField is { } field ? BasePlace.Of(layout, field) : null, value.TakenBaseItem))
             .ToArray();
-        _reader = new CellReader(cube, _values);
+        _reader = new CellReader(cube, _values, OrderedAtOnce);
         _valuesOnRows = _values.Length >= 2 && layout.ValuesAxis == PivotAxis.Rows;
         _valuesOnColumns = _values.Length >= 2 && layout.ValuesAxis == PivotAxis.Columns;
         _labelColumnCount = LabelColumnCount();
@@ -786,7 +753,7 @@ internal sealed class ReportBuilder
                 i =>
                 {
                     var child = children[i];
-                    var value = rows ? _reader.Shown(child, other, vf) : _reader.Shown(other, child, vf);
+                    var value = rows ? _reader.OrderValue(child, other, vf) : _reader.OrderValue(other, child, vf);
                     keys[i] = value.IsEmpty || value.IsError ? null : value.Number;
                 },
                 (i, j) =>
@@ -803,6 +770,16 @@ internal sealed class ReportBuilder
         }
         var order = new ItemOrder(meta, _labels, _culture, descending);
         return new ChildOrder(children, i => order.Prepare(children[i].Item!), (i, j) => order.Compare(children[i].Item, children[j].Item));
+    }
+
+    // A node's children in their order, made at once: what a Show Values As runs along (ADR-0780).
+    private IReadOnlyList<AxisNode> OrderedAtOnce(AxisNode node, bool rows)
+    {
+        var order = Order(node, rows);
+        var budget = int.MaxValue;
+        while (!order.Step(ref budget))
+            budget = int.MaxValue;
+        return order.Result!;
     }
 
     /// <summary>

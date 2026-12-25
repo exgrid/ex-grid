@@ -154,4 +154,28 @@ cell.
     reverse; a field moved to Filters drops it; removing the Value Field it reads removes it, and
     removing an earlier Value Field moves it with the one it reads.
 
+## Added by ADR-0780 (the rest of Show Values As)
+
+39. **% of Parent Row Total and % of Parent Column Total** divide by the value one level up on that axis, a grand
+    total being 100.00%. **% of Parent Total** divides by the value at the Base Field's Item, and shows nothing at a
+    total above it.
+40. **Difference From** shows the value less the Base Item's, a missing value counting as zero beside one that is
+    there. It shows nothing at the Base Item itself, at the first Item for (previous) and at the last for (next), and
+    where both are missing.
+41. **% Difference From** is empty in the same places as Difference From. **% Of** is 100.00% there. Where the value is
+    missing and its Base Item's is not, both show `#NULL!`; where the Base Item's is missing, both show nothing; where
+    the Base Item's is zero, both show `#DIV/0!`.
+42. **A Base Item that is not in the report under the same parent**, or that is hidden, gives `#N/A` in every cell
+    compared with it.
+43. **Running Total In** starts again under every parent, follows the order the report shows, repeats the total so far
+    where a value is missing, and is empty before the first value and at every total above the Base Field's Items.
+44. **A running total of averages** adds the averages the cells show, and one of counts the counts.
+45. **% Running Total In** is the running total over the last one of the same parent, so the last Item is 100.00%.
+46. **Rank** gives values alike the same rank and the next value the next number (1, 2, 2, 3), leaves a missing value
+    empty, and ranks under each parent apart.
+47. **Index** is ((value in cell) × (grand total of grand totals)) / ((grand row total) × (grand column total)), in
+    General.
+48. **A Base Field that is in neither Rows nor Columns** gives `#N/A` in every cell, totals included. **A sort by a
+    Value Field** shown as any of these orders by the value under the calculation.
+
 ## Comments

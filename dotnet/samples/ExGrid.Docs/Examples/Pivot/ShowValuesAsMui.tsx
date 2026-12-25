@@ -23,6 +23,11 @@ const calculations: readonly (readonly [PivotShowValuesAs, string])[] = [
     ['noCalculation', 'No Calculation'],
 ];
 
+// What the list offers: a calculation the user chose in Value Field Settings… beyond these is offered as it stands.
+function offered(shown: PivotShowValuesAs): readonly (readonly [PivotShowValuesAs, string])[] {
+    return calculations.some(([value]) => value === shown) ? calculations : [...calculations, [shown, 'As chosen in Value Field Settings…']];
+}
+
 // The layout is immutable: the second Value Field changed is a new one, in a new layout.
 function showingAs(layout: PivotLayout, showValuesAs: PivotShowValuesAs): PivotLayout {
     return { ...layout, values: layout.values.map((value, i) => (i === 1 ? { ...value, showValuesAs } : value)) };
@@ -40,7 +45,7 @@ export default function ShowValuesAsMui(): ReactElement {
             {second === undefined ? <Typography variant="body2" sx={{ mb: 1.5 }}>Put a second value in Values to choose how it is shown.</Typography> : (
                 <TextField select size="small" label="Show the second Revenue as" sx={{ minWidth: 240, mb: 1.5 }} value={second.showValuesAs}
                     onChange={event => { setLayout(showingAs(layout, event.target.value as PivotShowValuesAs)); }}>
-                    {calculations.map(([value, title]) => <MenuItem key={value} value={value}>{title}</MenuItem>)}
+                    {offered(second.showValuesAs).map(([value, title]) => <MenuItem key={value} value={value}>{title}</MenuItem>)}
                 </TextField>
             )}
             <MuiPivot source={source} layout={layout} onLayoutChanged={({ layout: next }) => { setLayout(next); }} viewportHeight={340} />

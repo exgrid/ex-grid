@@ -21,7 +21,7 @@ import {
 } from '@ex-grid/core';
 import {
     FetchingPivotSource, LocalPivotReportSource, chooseLayout, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
-    layoutChoiceChanges, pivotLayoutChoices, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
+    layoutChoiceChanges, pivotLayoutChoices, pivotTakesBaseField, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
     itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotFieldPlacement, type PivotItemInfo, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice,
     type PivotReportCopyCell, type PivotReportRefusal, type PivotReportSettings, type PivotSourceChanged, type PivotReportState, type PivotSlicing, type PivotSource, type PivotToggle,
     pivotReportDetailsQuery, PivotItemPage, itemsOfPage, PivotChangeTimes, type PivotFieldItem,
@@ -36,8 +36,8 @@ import { entryMenuCommands, entryOfField, type EntryMenuCommand, type EntryPanel
 import { FieldListView, fieldOf, sameEntry, type FieldListEdit, type FieldListHandlers, type FieldListMove } from './field-list';
 import { entryKey, SlottedFieldList } from './field-list-slot';
 import { hearTouchGrips } from './touch-field-drag';
-import { itemFilterPanel, itemsProblemText } from './item-filter';
-import { ItemListings, pendingFirst, searchItems, type FieldItems, type ItemsUnder } from './items';
+import { itemFilterPanel } from './item-filter';
+import { ItemListings, itemsProblemText, pendingFirst, searchItems, type FieldItems, type ItemsUnder } from './items';
 import { PivotMenuFrame, SlottedMenuFrame, type PivotMenu, type PivotMenuCommand } from './menu';
 import { clearStyle, element, writeStyle } from './dom';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
@@ -2254,6 +2254,8 @@ export class PivotView {
                 }, handlers, this.#chrome?.fieldSettings);
                 break;
             case 'value-field-settings':
+                // Opened again on a Base Field whose Items could not be listed, it asks for them again.
+                for (const { name } of fields) this.#items.retry(name);
                 popup = valueFieldSettingsPanel(document, {
                     layout: against,
                     index: entry.index,
@@ -2263,7 +2265,7 @@ export class PivotView {
                     features: this.#options.source.features,
                     locale: this.#locale,
                     words,
-                }, handlers, this.#chrome?.valueFieldSettings);
+                }, { ...handlers, items: field => this.#itemsOf(field) }, this.#chrome?.valueFieldSettings);
                 break;
             default:
                 unreachable(panel);
@@ -2733,9 +2735,10 @@ function holdsMove(layout: PivotLayout, move: FieldListMove): boolean {
     return move.area === 'values' ? layout.values.some(value => value.field === move.field) : placementOf(layout, move.field)?.area === move.area;
 }
 
-// Whether every field `layout` places is one of `declared`.
+// Whether every field `layout` places, and every Base Field its values are calculated in, is one of `declared`.
 function placesOnly(layout: PivotLayout, declared: ReadonlyMap<string, unknown>): boolean {
-    return [...layout.filters, ...layout.rows, ...layout.columns, ...layout.values].every(placed => declared.has(placed.field));
+    return [...layout.filters, ...layout.rows, ...layout.columns, ...layout.values].every(placed => declared.has(placed.field))
+        && layout.values.every(({ showValuesAs, baseField }) => baseField === undefined || !pivotTakesBaseField(showValuesAs) || declared.has(baseField));
 }
 
 // .NET's Math.Round, which sends a tie to the even number (CONVENTIONS.md).

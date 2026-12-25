@@ -13,7 +13,7 @@ import {
     type DataShape, type JsonObject, type JsonValue, type SnapshotKind,
 } from '@ex-grid/data';
 import {
-    PivotFormatError, PivotVersionError, readPivotLayoutJson, writePivotLayoutJson, type PivotLayout,
+    pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, writePivotLayoutJson, type PivotLayout,
 } from '@ex-grid/pivot-engine';
 import { SheetDocumentError, WorkbookDocument } from '@ex-grid/sheet-engine';
 import { valueJson } from './board-output';
@@ -757,9 +757,11 @@ function axisOf(board: BoardReading, view: BoardView): string | undefined {
     return axis === undefined ? '' : writeJsonText(axis);
 }
 
-/** The fields a layout places: its filters, rows, columns and values, in that order. */
+/** The fields a layout reads: its filters, rows, columns and values, in that order, and the Base Fields its values are
+ * calculated in (ADR-0780), which it need not place. */
 export function placed(layout: PivotLayout): readonly string[] {
-    return [...layout.filters, ...layout.rows, ...layout.columns, ...layout.values].map(field => field.field);
+    const bases = layout.values.flatMap(({ showValuesAs, baseField }) => (baseField === undefined || !pivotTakesBaseField(showValuesAs) ? [] : [baseField]));
+    return [...[...layout.filters, ...layout.rows, ...layout.columns, ...layout.values].map(field => field.field), ...bases];
 }
 
 /** The kinds `shape` declares `columns` as, leaving out a column it does not declare. */

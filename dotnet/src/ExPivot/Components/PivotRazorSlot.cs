@@ -250,8 +250,17 @@ internal static class PivotRazorSlot
             ScriptJson.Text(words, "showValuesAs"),
             ScriptJson.Text(words, "numberFormat"),
             ScriptJson.Text(words, "ok"),
-            ScriptJson.Text(words, "cancel"));
+            ScriptJson.Text(words, "cancel"))
+        {
+            BaseField = BaseChoiceOf(json.GetProperty("baseField")),
+            BaseItem = BaseChoiceOf(json.GetProperty("baseItem")),
+        };
     }
+
+    // What the calculation is made in or against: null where it takes none (ADR-0780).
+    private static PivotBaseChoiceView? BaseChoiceOf(JsonElement json) => json.ValueKind == JsonValueKind.Null
+        ? null
+        : new PivotBaseChoiceView(ScriptJson.Text(json, "label"), ScriptJson.Text(json, "chosen"), ChoicesOf(json.GetProperty("choices")), TextOrNull(json, "note"));
 
     private static IReadOnlyList<PivotChoiceView> ChoicesOf(JsonElement choices) =>
         [.. choices.EnumerateArray().Select(choice => new PivotChoiceView(

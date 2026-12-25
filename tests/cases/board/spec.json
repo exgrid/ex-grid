@@ -218,6 +218,22 @@
       }
     },
     {
+      "name": "ADR-0780: a Board refused at 'views[0].pivot.layout': The pivot is calculated in the Base Field 'week', which input 'trades' does not declare.",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"month\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\", \"showValuesAs\": \"runningTotalIn\", \"baseField\": \"week\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot is calculated in the Base Field 'week', which input 'trades' does not declare."
+      }
+    },
+    {
+      "name": "ADR-0780: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: The Value Field of 'pnl' is shown as RunningTotalIn, which is calculated in a Base Field, and names none (ADR-0780).",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"month\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\", \"showValuesAs\": \"runningTotalIn\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot's layout cannot be read: The Value Field of 'pnl' is shown as RunningTotalIn, which is calculated in a Base Field, and names none (ADR-0780)."
+      }
+    },
+    {
       "name": "ADR-0340/0341/0342: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: A Pivot Layout names its version.",
       "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
       "refused": {

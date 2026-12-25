@@ -4,7 +4,7 @@
 // engine's PivotQuery, PivotQueryField and PivotQueryValue, with their checks and messages.
 
 import { pivotItemKey, publicKeyId, type PivotItemKey } from '../items/item-key';
-import type { PivotLayout, PivotFieldPlacement } from '../layout/pivot-layout';
+import { takenBaseField, type PivotFieldPlacement, type PivotLayout } from '../layout/pivot-layout';
 import { pivotAggregations, type PivotAggregation } from '../layout/pivot-enums';
 import { partExtremes, partProduct, partSum, partVariance, partsOf } from '../aggregates/parts';
 import { elementAt } from '../must';
@@ -188,13 +188,25 @@ export function isLevelExpanded(rule: PivotLevelRule, item: PivotItemKey): boole
     return rule.collapsed === rule.toggledItems.some(toggled => publicKeyId(toggled) === id);
 }
 
-function ruleOfPlacement(placement: PivotFieldPlacement): PivotLevelRule {
-    return pivotLevelRule({ collapsed: placement.collapsed, toggledItems: placement.toggledItems });
+// The fields whose Items a Value Field compares or adds up one with another (ADR-0780), by name.
+function comparedFields(layout: PivotLayout): ReadonlySet<string> {
+    const compared = new Set<string>();
+    for (const value of layout.values) {
+        const baseField = takenBaseField(value);
+        if (baseField !== undefined && value.showValuesAs !== 'percentOfParentTotal') compared.add(baseField);
+    }
+    return compared;
 }
 
-/** The groups a layout shows: each row and column field's collapse state. */
+/** The groups a layout's report reads: each row and column field's collapse state, except that a Base Field whose
+ * Items a Value Field compares, some of them expanded, has them all expanded, since a cell under one is read
+ * against the cells under the others (ADR-0780). */
 export function levelsOfLayout(layout: PivotLayout): PivotLevels {
-    return Object.freeze({ rows: Object.freeze(layout.rows.map(ruleOfPlacement)), columns: Object.freeze(layout.columns.map(ruleOfPlacement)) });
+    const compared = comparedFields(layout);
+    const rule = (placement: PivotFieldPlacement): PivotLevelRule => placement.toggledItems.length > 0 && compared.has(placement.field)
+        ? pivotLevelRule({})
+        : pivotLevelRule({ collapsed: placement.collapsed, toggledItems: placement.toggledItems });
+    return Object.freeze({ rows: Object.freeze(layout.rows.map(rule)), columns: Object.freeze(layout.columns.map(rule)) });
 }
 
 function sameOrder(a: PivotLevelOrder | undefined, b: PivotLevelOrder | undefined): boolean {
@@ -446,12 +458,17 @@ export function queryForLayout(layout: PivotLayout, maxLeaves: number = defaultM
  * ExPivot asks a source that answers Level Aggregates. With a `window`, each row field whose Items show no groups
  * below them — the innermost, or one collapsed with none toggled — and that the layout sorts by a value shown as it
  * is computed carries that order, so a set of it too large to answer whole is answered as a Sibling Window; a value
- * shown as a percentage, a sort by label, or a field with groups shown below it carries none. */
+ * shown as a calculation, a sort by label, a field with groups shown below it, or one whose Items a Value Field
+ * compares or that stands below one (ADR-0780), carries none. */
 export function levelQueryForLayout(layout: PivotLayout, maxLeaves: number = defaultMaxLeaves, window?: PivotLevelWindowInput): PivotQuery {
     const query = queryForLayout(layout, maxLeaves);
     if (window === undefined) return Object.freeze({ ...query, levels: levelsOfLayout(layout) });
+    const levels = levelsOfLayout(layout);
+    const compared = comparedFields(layout);
+    const whole = layout.rows.findIndex(placement => compared.has(placement.field));
     const orderOf = (placement: PivotFieldPlacement, level: number): PivotLevelOrder | undefined => {
         const byValue = placement.sort.byValue;
+        if (whole >= 0 && level >= whole) return undefined;
         const showsNoGroups = level === layout.rows.length - 1 || (placement.collapsed && placement.toggledItems.length === 0);
         if (byValue === undefined || !showsNoGroups) return undefined;
         const shown = layout.values[byValue];
@@ -464,9 +481,10 @@ export function levelQueryForLayout(layout: PivotLayout, maxLeaves: number = def
         levels: {
             rows: layout.rows.map((placement, level) => {
                 const order = orderOf(placement, level);
-                return { collapsed: placement.collapsed, toggledItems: placement.toggledItems, ...(order === undefined ? {} : { order }) };
+                const { collapsed, toggledItems } = elementAt(levels.rows, level);
+                return { collapsed, toggledItems, ...(order === undefined ? {} : { order }) };
             }),
-            columns: layout.columns.map(placement => ({ collapsed: placement.collapsed, toggledItems: placement.toggledItems })),
+            columns: levels.columns,
             window,
         },
     });
