@@ -5,7 +5,7 @@
 
 import {
     createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartOptions,
-    type ChartPointClick, type ChartRange, type LegendPlacement, type SelectedPoint, type SeriesVisibility, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
+    type ChartPointClick, type ChartRange, type LegendPlacement, type SelectedPoint, type SeriesVisibility, type Sketch, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
     type ChartSync, type ChartZoom, type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
 import type { GridDensity } from '@ex-grid/core';
@@ -25,7 +25,7 @@ export interface DotNetHandle {
 }
 
 /** The events .NET listens to: each one the component has a handler for, and no other. */
-export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'openedChanged' | 'followedSeriesChanged';
+export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'sketchesChanged' | 'openedChanged' | 'followedSeriesChanged';
 
 /** A chart's parameters, as the Script Core's options are spelt. .NET sends what the Consumer set and the Razor
  * component's defaults, so a chart drawn by either is drawn alike. */
@@ -51,6 +51,9 @@ export interface WireChartOptions {
     readonly selected: WireSelection | null;
     /** The last selection .NET had heard of when it wrote these, by the number it was raised with; 0 for none. */
     readonly selectionHeard: number;
+    /** What the user has drawn (ADR-0942), and the last list .NET had heard of when it wrote these, by the number it was raised with; 0 for none. */
+    readonly sketches: readonly Sketch[];
+    readonly sketchesHeard: number;
     /** The names gone into, outermost first (ADR-0937); empty for none. */
     readonly opened: readonly string[];
     /** The name of the Chart Sync it was handed (ADR-0932), which no other has; `null` for none. */
@@ -131,7 +134,8 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
     const send = heard(crossing);
     const ranges = new Ranges(send, () => generation);
     const selections = new Selections(send, () => generation);
-    const handlers = chartHandlers(send, () => generation, ranges, selections);
+    const drawings = new Drawings(send);
+    const handlers = chartHandlers(send, () => generation, ranges, selections, drawings);
     const slots = chartRazorSlots(crossing);
     const syncHeld = new SyncHeld();
     const place = new Place<ChartHandle, ChartOptions>(root, (options: ChartOptions) => createChart(root, options));
@@ -170,8 +174,13 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
         const chrome = next.options.razorSlots === null ? undefined : chartRazorChrome(slots, next.options.razorSlots);
         const [range, selected] = [ranges.taken(next.options), selections.taken(next.options)];
         const sync = syncHeld.take(next.options.sync);
+        const [undone, sketches] = [drawings.undone(next.options), drawings.taken(next.options)];
+        const draw = (list: readonly Sketch[]): boolean => place.draw(() => chartOptions(next.options, ready, handlers, chrome, range, selected, list, sync), size);
         selections.hold();
-        if (place.draw(() => chartOptions(next.options, ready, handlers, chrome, range, selected, sync), size)) {
+        if (undone !== undefined) {
+            draw(undone);
+        }
+        if (draw(sketches)) {
             definition = ready;
             generation = drawn;
         } else {
@@ -559,7 +568,42 @@ class Selections {
     }
 }
 
-type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onOpenedChanged' | 'onFollowedSeriesChanged'>>;
+/** The Sketches the chart raised and .NET hands back (ADR-0942), numbered as the selections are: a list .NET wrote before it heard the last would take away what was drawn since. */
+class Drawings {
+    readonly #send: Send;
+    #raised = 0;
+    #handed: readonly Sketch[] = [];
+    #unanswered: readonly Sketch[] | undefined;
+
+    constructor(send: Send) {
+        this.#send = send;
+    }
+
+    /** What the Consumer has, as .NET wrote it once it had heard every list raised; before that, what it last had. */
+    taken({ sketches, sketchesHeard }: WireChartOptions): readonly Sketch[] {
+        if (sketchesHeard === this.#raised) {
+            this.#handed = sketches;
+            this.#unanswered = undefined;
+        }
+        return this.#handed;
+    }
+
+    /**
+     * The list last raised, where the Consumer heard it and hands the one it had before: it has undone the change, or would not have it. The chart keeps what the
+     * user did when it is handed what it had, because a page that has not answered yet hands that too; handed this first, it takes the other as an answer.
+     */
+    undone({ sketches, sketchesHeard }: WireChartOptions): readonly Sketch[] | undefined {
+        return sketchesHeard === this.#raised && this.#unanswered !== undefined && JSON.stringify(sketches) === JSON.stringify(this.#handed) ? this.#unanswered : undefined;
+    }
+
+    raise(sketches: readonly Sketch[]): void {
+        this.#raised += 1;
+        this.#unanswered = sketches;
+        this.#send('sketchesChanged', { raised: this.#raised, sketches });
+    }
+}
+
+type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onSketchesChanged' | 'onOpenedChanged' | 'onFollowedSeriesChanged'>>;
 
 function generationOf(wire: { readonly generation?: number }): number {
     if (wire.generation === undefined) throw new Error('Internal: .NET sent a definition without its generation.');
@@ -567,7 +611,7 @@ function generationOf(wire: { readonly generation?: number }): number {
 }
 
 // One function per event, made once, so the chart sees the same handler on every update.
-function chartHandlers(send: Send, generation: () => number, ranges: Ranges, selections: Selections): ChartHandlers {
+function chartHandlers(send: Send, generation: () => number, ranges: Ranges, selections: Selections, drawings: Drawings): ChartHandlers {
     return Object.freeze({
         onSeriesVisibilityChanged: (change: SeriesVisibility) => { send('seriesVisibilityChanged', change); },
         onRangeChanged: (range: ChartRange | null) => { ranges.raise(range); },
@@ -577,6 +621,7 @@ function chartHandlers(send: Send, generation: () => number, ranges: Ranges, sel
             send('pointClick', { generation: generation(), seriesId: click.seriesId, position: click.position, row: click.row === undefined ? null : click.row });
         },
         onSelectionChanged: (selected: readonly SelectedPoint[]) => { selections.raise(selected); },
+        onSketchesChanged: (sketches: readonly Sketch[]) => { drawings.raise(sketches); },
         // Names, whole: they mean the same on data the Consumer has replaced since, so none is refused (ADR-0937).
         onOpenedChanged: (opened: readonly string[]) => { send('openedChanged', opened); },
         // A series' identity, or null: about what is under the pointer now, and refused by nothing (ADR-0931).
@@ -586,7 +631,7 @@ function chartHandlers(send: Send, generation: () => number, ranges: Ranges, sel
 
 function chartOptions(
     wire: WireChartOptions, definition: ChartDefinition, handlers: ChartHandlers, chrome: ChartChrome | undefined, range: ChartRange | null,
-    selected: readonly SelectedPoint[], sync: ChartSync | undefined,
+    selected: readonly SelectedPoint[], sketches: readonly Sketch[], sync: ChartSync | undefined,
 ): ChartOptions {
     const hears = new Set(wire.hears);
     return {
@@ -612,6 +657,7 @@ function chartOptions(
         ...(hears.has('rangeChanged') ? { onRangeChanged: handlers.onRangeChanged } : {}),
         ...(hears.has('scaleChanged') ? { onScaleChanged: handlers.onScaleChanged } : {}),
         selected,
+        sketches,
         opened: wire.opened,
         ...(sync === undefined ? {} : { sync }),
         followsSeries: wire.followsSeries,
@@ -619,6 +665,7 @@ function chartOptions(
         marksUpdates: wire.marksUpdates,
         ...(hears.has('pointClick') ? { onPointClick: handlers.onPointClick } : {}),
         ...(hears.has('selectionChanged') ? { onSelectionChanged: handlers.onSelectionChanged } : {}),
+        ...(hears.has('sketchesChanged') ? { onSketchesChanged: handlers.onSketchesChanged } : {}),
         ...(hears.has('openedChanged') ? { onOpenedChanged: handlers.onOpenedChanged } : {}),
         ...(hears.has('followedSeriesChanged') ? { onFollowedSeriesChanged: handlers.onFollowedSeriesChanged } : {}),
     };

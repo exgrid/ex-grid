@@ -295,6 +295,47 @@
         <DocsExample Builtin="typeof(SelectingPoints)" Mud="typeof(SelectingPointsMud)" Files="@(["Examples/Chart/CreditNames.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Drawing on the chart">
+        <p>
+            Give a chart <code>OnSketchesChanged</code> and the user can draw on it: <strong>Draw</strong> in the toolbar opens
+            a line, an arrow, a horizontal and a vertical line, an area, a measure, a retracement and a note. Drag from one
+            end to the other, or click each. What is drawn stands in the data's own terms, a date and a price rather than a
+            place on the screen, so it stays where it was put when the chart is zoomed, resized or given another day.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table mb-3">
+            <thead><tr><th style="width: 34%">Keys</th><th>What they do</th></tr></thead>
+            <tbody>
+                @foreach (var row in Keyboard.ExplainedAt("exchart/tooltip#drawing-on-the-chart"))
+                {
+                    <tr><td><KeyText Text="@row.Keys" /></td><td><KeyText Text="@row.What" /></td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <p>
+            <strong>Near a value, an end takes it</strong>: the open, the high, the low or the close of a candle, exactly as
+            it is in the data. Elsewhere the value is rounded to what a pixel can tell apart, so a line put at about 105 is at
+            105. With <kbd>Alt</kbd> held nothing draws it.
+        </p>
+        <p>
+            <strong>Changing one.</strong> A click, or a tap, on what is drawn shows its ends to drag, and the square between
+            them moves all of it. A right click has its text, a mark as positive or negative, and Delete.
+        </p>
+        <p>
+            <strong>A measure</strong> says the change between its two points, in percent as well, and how far apart they are.
+            <strong>A retracement</strong> draws 0%, 23.6%, 38.2%, 50%, 61.8%, 78.6% and 100% of a move back from its end. The
+            chart takes no view of whether prices turn there.
+        </p>
+        <p>
+            <strong>The page holds the list.</strong> The event says all of it, once a gesture, and the chart is handed it back
+            as <code>Sketches</code>. <code>ToJson</code> writes it to keep or to share, in the same JSON a React page has, and
+            <code>ChartSketches.FromJson</code> reads it. Undo is handing the last list back, as here. Given
+            <code>Sketches</code> alone, a chart shows them and nobody changes them. On an axis of names a note goes with its
+            name, wherever a new ranking puts it, and what stands at a name that is gone is counted under the chart. A saved
+            picture has what was drawn.
+        </p>
+        <DocsExample Builtin="typeof(DrawingOnAChart)" Mud="typeof(DrawingOnAChartMud)" Files="@(["Examples/Chart/IndexDrawing.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Bars that open">
         <p>
             A bar for Americas raises the question which desks, and a desk's bar which traders. Say on the axis which of its

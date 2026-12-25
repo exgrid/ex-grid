@@ -46,6 +46,8 @@ indices or pixels. So:
   leaves. The one a page hands in is shown while the user follows none, so a page may hand back what it hears or not.
 - *(2026-12-25, [ADR-0938](./0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md))* **A gesture held while an *update* arrives goes on**: what came since is the same data with more in it, and says so. Any other
   definition lets go of it, as above.
+- *(2026-12-25, [ADR-0942](./0942-the-user-draws-on-a-chart-in-the-datas-terms-and-the-page-holds-what-was-drawn.md))* **What the user draws is the page's too**: the whole list is raised
+  once a gesture, and undoing one is handing the last list back.
 
 ## Considered
 

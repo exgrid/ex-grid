@@ -36,6 +36,8 @@ import {
 } from '../selected-points';
 import { buildScene, isInArea, legendKeyOf, legendMembers, positionAt, standingIn, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { seriesUnder } from '../series-under';
+import { sketchSpace, type ScenePlace, type SketchSpace } from '../sketch-layout';
+import { checkSketches, type Sketch } from '../sketches';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { labelName, writeValue } from '../values';
@@ -55,6 +57,7 @@ import { pixelOn, placeLayer, svgNodes, svgNs } from './layers';
 import { readEnd, writeEnd } from './range-text';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { selectionMarkup } from './selection-drawing';
+import { SketchPad } from './sketch-pad';
 import { updateMarkup } from './update-drawing';
 import { n } from './svg-markup';
 import { drawTable, setText, tableBlock, type TableContent } from './table-block';
@@ -173,6 +176,13 @@ export interface ChartOptions {
      * definition changes again, and the tooltip says what a changed value was.
      */
     readonly marksUpdates?: boolean;
+    /** What the user has drawn on it (ADR-0942), taken back from `onSketchesChanged`; nothing unless given. One that has no place on the chart is counted in the Notes. */
+    readonly sketches?: readonly Sketch[];
+    /**
+     * Hears what the user draws, moves, writes and takes away (ADR-0942), and is what makes a chart drawn on: the whole new list, once a gesture, when it is
+     * over. The list is plain JSON, and keeping it, sharing it and undoing a change are the page's.
+     */
+    readonly onSketchesChanged?: (sketches: readonly Sketch[]) => void;
     /** The name a saved file takes, without its extension; the title's when absent, else `chart` (ADR-0282). */
     readonly fileName?: string;
     /** Whether a saved CSV puts a single quote before a field a spreadsheet would read as a formula, as
@@ -457,6 +467,9 @@ export class ChartElement {
     #alongDrag: AlongDrag | null = null;
     // The strip under the plots, and a drag on it (ADR-0934).
     #navigator: ChartNavigator | null = null;
+    // What the user draws on it (ADR-0942), and what that is placed on, kept while the scene is.
+    readonly #pad: SketchPad;
+    #sketchSpace: { readonly built: Built; readonly space: SketchSpace } | null = null;
     #frameDrag: FrameDrag | null = null;
     // Where on the screen the pointer last moved to. A browser reports a move under a pointer at rest when the page changes beneath it.
     #movedTo = '';
@@ -539,6 +552,11 @@ export class ChartElement {
         this.#reader.setAttribute('role', 'slider');
         this.#stage.append(this.#svg, this.#reader);
         root.append(this.#stage);
+        this.#pad = new SketchPad({
+            stage: this.#stage, lineHeight: () => this.#lineHeight, space: () => this.#spaceOfSketches, word: (id, ...args) => this.#word(id, ...args),
+            paint: () => { this.#paint(); }, redraw: () => { this.#redrawSketches(); }, raise: sketches => { this.#options.onSketchesChanged?.(sketches); },
+            focusPlots: () => { this.#reader.focus({ preventScroll: true }); }, activeElement: () => this.#activeElement(), keyboardDropped: () => this.#keyboardDropped(),
+        });
 
         const unlisten: (() => void)[] = [];
         const listen = <K extends keyof HTMLElementEventMap>(type: K, handle: (event: HTMLElementEventMap[K]) => void): void => {
@@ -560,12 +578,14 @@ export class ChartElement {
         listen('dblclick', e => { this.#onDoubleClick(e); });
         listen('keydown', e => { this.#onKey(e); });
         listen('focusin', e => {
+            this.#pad.onFocusIn(e.target);
             if (e.target === this.#reader) {
                 this.#onReaderFocus();
             }
             this.#onEntryFocus(e.target);
         });
         listen('focusout', e => {
+            this.#pad.onFocusOut(e.target, e.relatedTarget);
             if (e.target === this.#reader && this.#heldBy === 'keys') {
                 this.#letGo();
             }
@@ -675,6 +695,7 @@ export class ChartElement {
             stop();
         }
         this.#hearEscape(false);
+        this.#pad.destroy();
         this.#setHeldBy('pointer');
         // The Chrome's contents go before the elements they stand in.
         this.#toolbarSlot?.hide();
@@ -707,9 +728,9 @@ export class ChartElement {
             return true;
         }
         const svg = svgFile({
-            scene, notes: [...(this.#opened.length === 0 ? [] : [this.#word(chartWordIds.trailSaved, this.#opened.join(trailBetween))]), ...scene.notes],
+            scene, notes: [...(this.#opened.length === 0 ? [] : [this.#word(chartWordIds.trailSaved, this.#opened.join(trailBetween))]), ...this.#notesNow],
             width: this.#width, height: this.#height, fontSize: this.#fontSize, lineHeight: this.#lineHeight,
-            summary: this.#summary, theme: screenTheme(this.#root), textWidth: resolveMetrics(metrics).textWidth,
+            summary: this.#summaryNow, theme: screenTheme(this.#root), textWidth: resolveMetrics(metrics).textWidth, over: this.#pad.fileMarkup(),
         });
         if (format === 'svg') {
             save(name, mediaType(format), svg.text);
@@ -724,12 +745,12 @@ export class ChartElement {
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
         const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom, range,
-            followsSeries, followedSeries, onFollowedSeriesChanged, marksUpdates }: {
+            followsSeries, followedSeries, onFollowedSeriesChanged, marksUpdates, sketches, onSketchesChanged }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
             readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
             readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown; readonly sync?: unknown;
             readonly zoom?: unknown; readonly range?: unknown; readonly followsSeries?: unknown; readonly followedSeries?: unknown; readonly onFollowedSeriesChanged?: unknown;
-            readonly marksUpdates?: unknown;
+            readonly marksUpdates?: unknown; readonly sketches?: unknown; readonly onSketchesChanged?: unknown;
         } = options;
         checkedChartChrome(chrome);
         if (!(definition instanceof ChartDefinition)) {
@@ -742,7 +763,7 @@ export class ChartElement {
         }
         for (const [name, value] of [['onSeriesVisibilityChanged', onSeriesVisibilityChanged], ['onRangeChanged', onRangeChanged],
             ['onScaleChanged', onScaleChanged], ['onPointClick', onPointClick], ['onSelectionChanged', onSelectionChanged], ['onOpenedChanged', onOpenedChanged],
-            ['onFollowedSeriesChanged', onFollowedSeriesChanged], ['label', label]] as const) {
+            ['onFollowedSeriesChanged', onFollowedSeriesChanged], ['onSketchesChanged', onSketchesChanged], ['label', label]] as const) {
             if (value !== undefined && typeof value !== 'function') {
                 throw new TypeError(`An ExChart's ${name} is a function.`);
             }
@@ -762,6 +783,9 @@ export class ChartElement {
         if (followedSeries !== undefined && followedSeries !== null && typeof followedSeries !== 'string') {
             throw new TypeError('An ExChart\'s followedSeries is a series\' identity, or null for none (ADR-0931).');
         }
+        if (sketches !== undefined) {
+            checkSketches(sketches);
+        }
         const { period }: { readonly period?: unknown } = typeof range === 'object' && range !== null ? range : {};
         if (period !== undefined && !(typeof period === 'string' && isPeriod(period))) {
             throw new RangeError(`An ExChart's range says a period as ${periodsAreWritten} (ADR-0939). (period: ${typeof period === 'string' ? `'${period}'` : `a ${typeof period}`})`);
@@ -779,7 +803,8 @@ export class ChartElement {
     // that did not leaves it. Compared by what they hold, so a set or a range made again on every render is
     // the same option. True where a selection was taken.
     #take(options: ChartOptions): boolean {
-        const { selected = [] } = options;
+        const { selected = [], sketches = [], onSketchesChanged } = options;
+        this.#pad.take(sketches, onSketchesChanged !== undefined);
         const hidden = setOf(options.hiddenSeries);
         const range = options.range === undefined ? null : options.range;
         const taken = this.#taken;
@@ -855,6 +880,25 @@ export class ChartElement {
 
     get #summary(): string {
         return this.#built.summary;
+    }
+
+    // The summary with how much the user has drawn on it (ADR-0942), and the Notes with how much of that is not shown.
+    get #summaryNow(): string {
+        const count = this.#pad.list.length;
+        return count === 0 ? this.#summary : `${this.#summary} ${count === 1 ? this.#word(chartWordIds.oneDrawing) : this.#word(chartWordIds.drawings, String(count))}`;
+    }
+
+    get #notesNow(): readonly string[] {
+        const { missing } = this.#pad;
+        const { notes } = this.#scene;
+        return missing === 0 ? notes : [...notes, missing === 1 ? this.#word(chartWordIds.oneDrawingMissing) : this.#word(chartWordIds.drawingsMissing, String(missing))];
+    }
+
+    get #spaceOfSketches(): SketchSpace {
+        const own = this.#sketchSpace !== null && this.#sketchSpace.built === this.#built ? this.#sketchSpace
+            : { built: this.#built, space: sketchSpace(this.#options.definition, this.#scene, this.#metrics, this.#view) };
+        this.#sketchSpace = own;
+        return own.space;
     }
 
     get #density(): GridDensity {
@@ -1605,12 +1649,36 @@ export class ChartElement {
         this.#hold(place, 'keys');
         this.#paintPointer();
         this.#paintReader();
+        const at = this.#pad.isDrawing ? this.#placeRead(place) : undefined;
+        if (at !== undefined) {
+            this.#pad.onReading(at);
+        }
+    }
+
+    // Where a place the keyboard reads is on the scene, in its terms (ADR-0942); nowhere in the strip.
+    #placeRead(place: ReadPlace): ScenePlace | undefined {
+        const scene = this.#scene;
+        if (scene.panels[place.panel] === undefined) {
+            return undefined;
+        }
+        const mark = scene.scatter ? scene.marks[place.index] : undefined;
+        if (mark !== undefined) {
+            return scene.down ? { x: mark.y, y: mark.x } : { x: mark.x, y: mark.y };
+        }
+        const position = scene.positions[place.index];
+        return position === undefined ? undefined : { x: position[1], y: this.#heightOf(place) };
     }
 
     #onReaderKey(event: KeyboardEvent): void {
         const step = readerSteps.get(event.key);
         const chosen = event.key === 'Enter' || event.key === ' ';
-        if (event.key === 'Escape' && event !== this.#escaped && this.#chosen.size > 0 && this.#selectable) {
+        const read = chosen && this.#pad.isDrawing && !event.repeat ? this.#standing : undefined;
+        const at = read === undefined ? undefined : this.#placeRead(read);
+        if (read !== undefined && at !== undefined && this.#pad.onEnter(read.panel, at)) {
+            event.preventDefault();
+            return;
+        }
+        if (event.key === 'Escape' && event !== this.#escaped && !this.#pad.answered(event) && this.#chosen.size > 0 && this.#selectable) {
             this.#select(noPoints);
             return;
         }
@@ -1886,7 +1954,11 @@ export class ChartElement {
             return;
         }
         const point = this.#locate(event);
+        if (this.#pad.onMove(event, point)) {
+            return;
+        }
         const pressed = this.#pressed;
+        this.#stage.classList.toggle('ex-chart-on-sketch', !pressed && this.#pad.isOn(point));
         if (point === null) {
             if (!pressed) {
                 this.#leave();
@@ -1932,6 +2004,10 @@ export class ChartElement {
             return;
         }
         const at = this.#locate(event);
+        if (this.#pad.onDown(event, at)) {
+            this.#dropReading();
+            return;
+        }
         if (event.pointerType === 'touch' && at !== null && this.#onFinger(event, at)) {
             return;
         }
@@ -1982,6 +2058,10 @@ export class ChartElement {
 
     // The later clicks of a double click whose first went in are taken against bars nobody has seen, or against those gone from: they do nothing (ADR-0937).
     #onMouseDown(event: MouseEvent): void {
+        // A press on a Sketch has put the keyboard on it, and a layer that takes none would have it from there (ADR-0942).
+        if (this.#pad.keepsKeyboard(event.target, this.#locate(event))) {
+            event.preventDefault();
+        }
         if (event.detail <= 1) {
             this.#clickOpened = false;
         } else if (this.#clickOpened) {
@@ -1994,6 +2074,11 @@ export class ChartElement {
             return;
         }
         const point = this.#locate(event);
+        if (this.#pad.onUp(event, point)) {
+            [this.#press, this.#pressAt, this.#box] = [null, null, null];
+            this.#dropReading();
+            return;
+        }
         // A finger or a pen rests nowhere once it is lifted, and has not moved over what it taps: the tap reads there and stays (ADR-0930).
         const lifted = event.pointerType === 'touch' || event.pointerType === 'pen';
         const box = this.#box;
@@ -2059,7 +2144,7 @@ export class ChartElement {
     // The browser took the gesture (a system gesture, a scroll): the press is dropped, never released, so
     // nothing is narrowed or clicked by a pointer that did not let go here.
     #onCancel(event: PointerEvent): void {
-        if (this.#onAlongGone(event) || this.#onFrameGone(event) || this.#onFingerGone(event) || !this.#pressed) {
+        if (this.#onAlongGone(event) || this.#onFrameGone(event) || this.#onFingerGone(event) || this.#pad.onCancel(event) || !this.#pressed) {
             return;
         }
         this.#box = null;
@@ -3048,6 +3133,9 @@ export class ChartElement {
     }
 
     #onDoubleClick(event: MouseEvent): void {
+        if (this.#pad.onDoubleClick(this.#locate(event))) {
+            return;
+        }
         const part = this.#navigator === null ? null : this.#navigator.partAt(event);
         if (part === 'frame' || part === 'beside' || (!this.#clickOpened && event.target instanceof Element && event.target.closest('.ex-chart-hit') !== null)) {
             this.#resetRange();
@@ -3061,6 +3149,9 @@ export class ChartElement {
         }
         if (target === this.#reader) {
             this.#onReaderKey(event);
+            return;
+        }
+        if (this.#pad.onKey(event)) {
             return;
         }
         const end = this.#navigator === null ? null : this.#navigator.partAt(event);
@@ -3109,8 +3200,10 @@ export class ChartElement {
             this.#closeMenu();
             return;
         }
-        if (target.closest('.ex-chart-stage') !== null) {
+        // The field a Sketch's text is written in has the browser's own menu.
+        if (target.closest('.ex-chart-stage') !== null && target.closest('.ex-chart-sketch-field') === null) {
             event.preventDefault();
+            this.#pad.onContextMenu(this.#locate(event), event instanceof PointerEvent && event.pointerType === 'touch');
             this.#menuOpener = this.#activeElement();
             this.#menu = { x: event.clientX, y: event.clientY };
             this.#paint();
@@ -3164,6 +3257,7 @@ export class ChartElement {
             { id: chartWordIds.filters, label: this.#word(chartWordIds.filters), enabled: true, expanded: this.#filtersOpen, run: () => { this.#toggleFilters(); } },
             { id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } },
             ...this.#selectionCommands(chartWordIds.select),
+            ...this.#pad.commands(),
             { id: chartWordIds.table, label: this.#word(chartWordIds.table), enabled: true, expanded: this.#tableOpen, run: () => { this.#toggleTable(); } },
             {
                 id: chartWordIds.downloadCsv, label: this.#word(chartWordIds.downloadCsv), enabled: !this.#thinnedAtSource,
@@ -3184,6 +3278,7 @@ export class ChartElement {
 
     #menuCommands(): readonly Command[] {
         return [
+            ...this.#pad.menu(),
             { id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } },
             ...this.#selectionCommands(this.#selecting ? chartWordIds.stopSelecting : chartWordIds.select),
             { id: chartWordIds.table, label: this.#word(this.#tableOpen ? chartWordIds.hideTable : chartWordIds.table), enabled: true, run: () => { this.#toggleTable(); } },
@@ -3246,6 +3341,9 @@ export class ChartElement {
         // The buttons stand while the commands are the same ones: a chart that becomes selectable has two more.
         const ids = this.#toolbarCommands().map(c => c.id).join(' ');
         if (toolbar.getAttribute('data-ex-commands') !== ids) {
+            // Draw puts its kinds beside itself (ADR-0942), and keeps the keyboard that pressed it.
+            const active = this.#activeElement();
+            const held = active !== null && toolbar.contains(active) ? this.#toolbarCommands().find(c => active.classList.contains(toolbarClass(c.id))) : undefined;
             toolbar.replaceChildren();
             toolbar.setAttribute('data-ex-commands', ids);
             // The periods first and the downloads last, each as one group.
@@ -3260,6 +3358,9 @@ export class ChartElement {
             if (periods.hasChildNodes()) {
                 toolbar.prepend(periods);
             }
+            if (held !== undefined && this.#keyboardDropped()) {
+                toolbar.querySelector<HTMLElement>(`.${toolbarClass(held.id)}`)?.focus({ preventScroll: true });
+            }
         }
         toolbar.querySelector('.ex-chart-downloads')?.setAttribute('aria-label', this.#word(chartWordIds.downloads));
         toolbar.querySelector('.ex-chart-periods')?.setAttribute('aria-label', this.#word(chartWordIds.periods));
@@ -3267,10 +3368,8 @@ export class ChartElement {
             const button = found(toolbar.querySelector<HTMLButtonElement>(`.${toolbarClass(command.id)}`), `the ${command.id} button`);
             setText(button, command.label);
             button.disabled = !command.enabled;
-            if (command.id === chartWordIds.filters) {
-                button.setAttribute('aria-expanded', this.#filtersOpen ? 'true' : 'false');
-            } else if (command.id === chartWordIds.table) {
-                button.setAttribute('aria-expanded', this.#tableOpen ? 'true' : 'false');
+            if (command.expanded !== undefined) {
+                button.setAttribute('aria-expanded', command.expanded ? 'true' : 'false');
             } else if (command.pressed !== undefined) {
                 button.setAttribute('aria-pressed', command.pressed ? 'true' : 'false');
             }
@@ -3478,7 +3577,7 @@ export class ChartElement {
         const svg = this.#svg;
         svg.setAttribute('width', n(width));
         svg.setAttribute('height', n(height));
-        setText(this.#title, this.#summary);
+        setText(this.#title, this.#summaryNow);
 
         // The parts, each rewritten only when its markup changed, then the band and the guide over them.
         const lh = this.#lineHeight;
@@ -3502,7 +3601,7 @@ export class ChartElement {
             }
             return [...own, part];
         });
-        const parts = [...over, this.#bandPart(), this.#guidePart()].map(part => {
+        const parts = [...over, this.#sketchesPart(), this.#bandPart(), this.#guidePart()].map(part => {
             const old = kept.get(part.key);
             kept.delete(part.key);
             if (old !== undefined && old.markup === part.markup) {
@@ -3559,7 +3658,8 @@ export class ChartElement {
         }
         this.#paintAlong();
         // A finger draws the box whichever way it goes, so the page does not scroll from a plot while Select points is on.
-        this.#hits.forEach(hit => { hit.classList.toggle('ex-chart-hit-selecting', this.#selecting && !round && !hit.classList.contains('ex-chart-hit-events')); });
+        this.#hits.forEach(hit => { hit.classList.toggle('ex-chart-hit-selecting', (this.#selecting || this.#pad.isDrawing) && !round && !hit.classList.contains('ex-chart-hit-events')); });
+        this.#pad.layElements();
         this.#paintReader();
         this.#paintTooltip();
     }
@@ -3596,26 +3696,47 @@ export class ChartElement {
         }
     }
 
+    // One part drawn again where it stands, if it would not be drawn the same.
+    #swapPart(fresh: DrawingPart): void {
+        const i = this.#parts.findIndex(p => p.key === fresh.key);
+        const old = elementAt(this.#parts, i);
+        if (old.markup === fresh.markup) {
+            return;
+        }
+        const nodes = svgNodes(fresh.markup);
+        const before = this.#parts.slice(0, i).flatMap(p => p.nodes).at(-1);
+        old.nodes.forEach(node => { node.remove(); });
+        if (before === undefined) {
+            this.#title.after(...nodes);
+        } else {
+            before.after(...nodes);
+        }
+        this.#parts = this.#parts.with(i, { ...fresh, nodes });
+    }
+
+    // The user's Sketches (ADR-0942), over everything the chart draws itself and under the pointer's own marks.
+    #sketchesPart(): DrawingPart {
+        return { key: 'sketches', markup: this.#pad.markup() };
+    }
+
+    // What the user's hand changes of them, and nothing else.
+    #redrawSketches(): void {
+        this.#swapPart(this.#sketchesPart());
+        this.#pad.layElements();
+        this.#paintTooltip();
+    }
+
+    // A press that is a Sketch's reads nothing out.
+    #dropReading(): void {
+        this.#clearPointer();
+        this.#paintPointer();
+    }
+
     // What the pointer changes: the band, the guide and the tooltip, and nothing else (ADR-0252).
     #paintPointer(): void {
         this.#current = this.#currentNow();
-        const parts = [...this.#parts];
-        for (const [i, fresh] of [[parts.length - 2, this.#bandPart()], [parts.length - 1, this.#guidePart()]] as const) {
-            const old = elementAt(parts, i);
-            if (old.markup === fresh.markup) {
-                continue;
-            }
-            const nodes = svgNodes(fresh.markup);
-            const before = parts.slice(0, i).flatMap(p => p.nodes).at(-1);
-            old.nodes.forEach(node => { node.remove(); });
-            if (before === undefined) {
-                this.#title.after(...nodes);
-            } else {
-                before.after(...nodes);
-            }
-            parts[i] = { ...fresh, nodes };
-        }
-        this.#parts = parts;
+        this.#swapPart(this.#bandPart());
+        this.#swapPart(this.#guidePart());
         this.#paintFollowed();
         this.#paintTooltip();
         this.#shareReading();
@@ -3626,7 +3747,8 @@ export class ChartElement {
         if (dismissed !== null && (dismissed.index !== this.#pointerIndex || dismissed.panel !== this.#pointerPanel)) {
             this.#tooltipDismissedAt = null;
         }
-        const reading = this.#tooltipDismissedAt === null ? this.#reading : null;
+        // What the pointer is over is not read out while it draws or moves a Sketch (ADR-0942).
+        const reading = this.#tooltipDismissedAt === null && !this.#pad.isBusy ? this.#reading : null;
         const box = this.#box;
         // The pointer is a hand where its click goes in.
         const opens = this.#heldBy === 'pointer' && this.#hint !== null;
@@ -3930,7 +4052,7 @@ export class ChartElement {
     }
 
     #paintNotes(): void {
-        const notes = this.#scene.notes;
+        const notes = this.#notesNow;
         if (alike(notes, this.#notesShown)) {
             return;
         }
@@ -4061,6 +4183,9 @@ function toolbarGroup(kind: string): HTMLSpanElement {
 function toolbarClass(id: string): string {
     if (id.startsWith(periodCommand)) {
         return `ex-chart-period-${id.slice(periodCommand.length)}`;
+    }
+    if (id === chartWordIds.draw || id.startsWith(`${chartWordIds.draw}.`)) {
+        return `ex-chart-${id.slice('exchart.'.length).replaceAll('.', '-')}`;
     }
     switch (id) {
         case chartWordIds.filters: return 'ex-chart-filters-toggle';

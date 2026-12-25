@@ -293,6 +293,62 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(ChartSelection.None, selections[^1]);
     }
 
+    // One of every member, and one of each kind with the fewest.
+    private static readonly ChartSketches Drawn = new(new Sketch[]
+    {
+        new("1", SketchKind.Line, new() { At = 739_852.5, Value = 98 }) { To = new() { At = 739_855, Value = 1e-9 }, Text = "Trend “介入”", Tone = ReferenceTone.Negative, Panel = "Rates", Axis = AxisSide.Right },
+        new("2", SketchKind.Level, new() { Value = 100 }),
+        new("3", SketchKind.Upright, new() { At = 2, Name = "FX" }),
+        new("4", SketchKind.Note, new() { At = 2, Name = "FX", Value = -1.5 }) { Text = "Ask Sato" },
+    }.ToEquatableList());
+
+    [Fact] // ADR-0942, CH-83: what is drawn is the same JSON a React page keeps, there and back
+    public void ADR0942_the_list_is_the_json_the_script_core_writes()
+    {
+        var json = Drawn.ToJson();
+        Assert.Equal(Drawn, ChartSketches.FromJson(json));
+        Assert.Equal("""{"id":"2","kind":"level","from":{"value":100}}""", Parsed(json)[1].GetRawText());
+        Assert.Equal("""{"id":"3","kind":"upright","from":{"at":2,"name":"FX"}}""", Parsed(json)[2].GetRawText());
+        Assert.Equal(["id", "kind", "panel", "axis", "from", "to", "text", "tone"], Parsed(json)[0].EnumerateObject().Select(m => m.Name));
+        Assert.Equal(ChartSketches.None, ChartSketches.FromJson("[]"));
+        Assert.Throws<ArgumentException>(() => new ChartSketches(new[] { new Sketch("1", SketchKind.Level, new() { Value = double.NaN }) }.ToEquatableList()).ToJson());
+    }
+
+    [Theory] // ADR-0942, spine rule 1: a list kept by something else is refused by the place of what is wrong with it, and nothing of it is dropped or guessed
+    [InlineData("{}", "array")]
+    [InlineData("""[{"id":"1","kind":"level","from":{"value":1}},{"kind":"level","from":{"value":1}}]""", "[1] has no id")]
+    [InlineData("""[{"id":"1","kind":"Level","from":{"value":1}}]""", "[0].kind is 'Level', which is none of line, arrow, level")]
+    [InlineData("""[{"id":"1","kind":"level"}]""", "[0] has no from")]
+    [InlineData("""[{"id":"1","kind":"level","from":{"value":"1"}}]""", "[0].from.value is no number")]
+    [InlineData("""[{"id":"1","kind":"level","from":{"value":1},"width":2}]""", "[0] has a member 'width'")]
+    [InlineData("""[{"id":"1","kind":"level","from":{"value":1},"tone":null}]""", "[0].tone is no text")]
+    public void ADR0942_what_is_no_list_of_sketches_is_refused_by_name(string json, string why)
+        => Assert.Contains(why, Assert.Throws<JsonException>(() => ChartSketches.FromJson(json)).Message, StringComparison.Ordinal);
+
+    [Fact] // ADR-0942, CH-83, spine rule 6: what the user drew is raised whole and goes back under its number, and one drawn on a definition since replaced is raised all the same
+    public async Task ADR0942_the_sketches_are_raised_and_handed_back()
+    {
+        var heard = new List<ChartSketches>();
+        IRenderedComponent<ExChart>? cut = null;
+        cut = Render<ExChart>(p => p.Add(c => c.Definition, Bonds(P(0, 1), P(5, 2))).Add(c => c.Sketches, Drawn)
+            .Add(c => c.OnSketchesChanged, (ChartSketches s) =>
+            {
+                heard.Add(s);
+                cut!.Render(again => again.Add(c => c.Sketches, s));
+            }));
+        var options = Attached(_module, "attachChart").GetProperty("options");
+        Assert.Equal((Drawn.ToJson(), 0, "sketchesChanged"),
+            (options.GetProperty("sketches").GetRawText(), options.GetProperty("sketchesHeard").GetInt32(), options.GetProperty("hears")[0].GetString()));
+
+        cut.Render(p => p.Add(c => c.Definition, Bonds(P(0, 3))));
+        var left = new ChartSketches(Drawn.Items.Skip(1).ToEquatableList());
+        await Bridge("attachChart").Value.Heard("sketchesChanged", Parsed($$"""{"raised":1,"sketches":{{left.ToJson()}}}"""));
+        Assert.Equal([left], heard);
+        var sent = _chart.Invocations["update"].Select(i => Parsed(i.Arguments[0]).GetProperty("options")).ToArray();
+        Assert.All(sent[..^1], o => Assert.Equal(0, o.GetProperty("sketchesHeard").GetInt32()));
+        Assert.Equal((left.ToJson(), 1), (sent[^1].GetProperty("sketches").GetRawText(), sent[^1].GetProperty("sketchesHeard").GetInt32()));
+    }
+
     [Fact] // ADR-0935, spine rule 6: a selection made on data the page replaced before it learned of it is not raised with the old rows' keys; the browser is asked for it again
     public async Task ADR0935_a_selection_made_on_replaced_data_is_asked_for_again()
     {

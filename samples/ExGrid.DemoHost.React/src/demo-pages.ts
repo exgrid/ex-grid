@@ -183,6 +183,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'A price by the minute, today\'s candle, the P&L of eight desks and a scatter of trades, each handed only what came since: it is marked until the next tick, and a drag held while ten come a second goes on (ADR-0938).',
     },
     {
+        route: 'chart-sketches', title: 'Drawing on a chart', group: 'ExChart',
+        description: 'A price the user draws lines, levels, measures and notes on, whose list the page keeps and undoes, a note that goes with its desk as the ranking changes, and the same drawing shown to somebody who cannot change it (ADR-0942).',
+    },
+    {
         route: 'chart-bridge', title: 'Charting a selection', group: 'ExChart',
         description: 'A curve history charted from the grid\'s context menu: series in columns along the dates or in rows across the tenors, Add to chart, a refusal by name, a chart that keeps its rows through a recalculation and a deleted row, and a click that moves the grid\'s Focus (ADR-0258).',
     },

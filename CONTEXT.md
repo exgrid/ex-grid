@@ -310,6 +310,13 @@ keys: the others are pale while it is followed
 ([ADR-0931](./docs/adr/0931-the-series-the-user-points-at-stands-out-from-the-others.md)).
 _Avoid_: highlighted series, active series, Selected Point (what is chosen, and stays)
 
+**Sketch**:
+What the user has drawn on a chart: a line, an arrow, a level, an area, a measure, a note. It stands at positions and
+values of the data, never at pixels, and on an axis of names at a name; the Consumer holds the list and hands it back
+([ADR-0942](./docs/adr/0942-the-user-draws-on-a-chart-in-the-datas-terms-and-the-page-holds-what-was-drawn.md)). A line the page declares
+is a Reference Line.
+_Avoid_: annotation, drawing object, overlay (the grid's word), shape
+
 **Crosshair**:
 The lines through the place the pointer or the keys read in a chart, with what that place is worth written in a box on
 each axis: a height to the pixel, a value or a position read as it is

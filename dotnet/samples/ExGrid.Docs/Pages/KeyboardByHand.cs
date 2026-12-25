@@ -21,6 +21,7 @@ internal static class KeyboardByHand
     private const string Zooming = "exchart/tooltip#zooming-and-moving";
     private const string Navigating = "exchart/tooltip#navigator";
     private const string Selecting = "exchart/tooltip#selecting-points";
+    private const string Drawing = "exchart/tooltip#drawing-on-the-chart";
     private const string Opening = "exchart/tooltip#bars-that-open";
 
     /// <summary>ExGrid's keys, which ExSheet's and ExPivot's grids answer too.</summary>
@@ -221,6 +222,12 @@ internal static class KeyboardByHand
         new("Selecting points", "[Ctrl] + [Enter]", "Select the point the keys are on as well, or no longer; [Enter] alone selects it and no other.", Selecting, ["ADR-0935"]),
         new("Selecting points", "[Shift] + drag", "Select every point in a box; with [Ctrl] too, those as well.", Selecting, ["ADR-0935"]),
         new("Selecting points", "[Escape]", "Let every selected point go, once no tooltip stands.", Selecting, ["ADR-0935"]),
+        new("Drawing on a chart", "[Enter]", "While a kind is chosen, put an end at the point the keys read; on what is drawn, write its text.", Drawing, ["ADR-0942"]),
+        new("Drawing on a chart", "[Tab]", "Go to the next thing drawn, and then to each of its ends.", Drawing, ["ADR-0942"]),
+        new("Drawing on a chart", "[←] [→] [↑] [↓]", "Move what is drawn, or the end the keyboard is on, by one step; with [Shift], by five.", Drawing, ["ADR-0942"]),
+        new("Drawing on a chart", "[Alt] + click or drag", "Put an end where the pointer is, and not on the value beside it.", Drawing, ["ADR-0942"]),
+        new("Drawing on a chart", "[Delete] / [Backspace]", "Take it away.", Drawing, ["ADR-0942"]),
+        new("Drawing on a chart", "[Escape]", "Let go of the end that was put, then of the kind; in the text, leave it as it was.", Drawing, ["ADR-0942"]),
         new("Bars that open", "[Enter] / [Space]", "Go into the position the keys are on, where it opens.", Opening, ["ADR-0937"]),
         new("Bars that open", "[Backspace]", "Go back one level, to the bar that was gone into.", Opening, ["ADR-0937"]),
         new("The legend and the menu", "[Enter] / [Space] on a legend entry", "Hide its series, or show it again.", "exchart/panels#the-legend", ["ADR-0271"]),

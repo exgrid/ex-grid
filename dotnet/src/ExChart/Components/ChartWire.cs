@@ -1075,7 +1075,6 @@ internal static class ChartWire
     /// <summary>The Script Core's own writing of a number, as C#'s <c>R</c> writes it.</summary>
     private static string Own(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
-    /// <summary>A number, or the name of one JSON cannot hold.</summary>
     /// <summary>The points selected, by series, as the bridge reads them (ADR-0935): each series' positions, and its points' Row Keys where one has any.</summary>
     /// <exception cref="ArgumentException">A point stands at no position.</exception>
     internal static void Selection(Utf8JsonWriter w, string name, ChartSelection selection)
@@ -1140,6 +1139,7 @@ internal static class ChartWire
         }
     }
 
+    /// <summary>A number, or the name of one JSON cannot hold.</summary>
     internal static void WriteNumber(Utf8JsonWriter w, double value)
     {
         if (double.IsFinite(value))

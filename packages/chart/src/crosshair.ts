@@ -32,38 +32,48 @@ export interface AxisReading {
 
 /** What a Crosshair writes on the axes: the value at its level on each of its panel's, and the position. Names are written under their bars already. */
 export function crosshairReadings(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, place: CrosshairPlace): readonly AxisReading[] {
-    const { width, height, lineHeight, textWidth } = resolveMetrics(metrics);
     const panel = elementAt(scene.panels, place.panel);
-    // A box where the axis would write the text as a tick's label, a quarter of a line wider at either end, and all of it on the chart.
-    const boxed = (text: string, at: number, labelAt: LabelAt, ticks: readonly Tick[]): AxisReading => {
-        const label = (written: string, stands: number): Box => {
-            const wide = textWidth(written);
-            const [x, y] = labelAt(stands, wide, lineHeight);
-            return { x, y, width: wide, height: lineHeight };
-        };
-        const { x, y, width: wide } = label(text, at);
-        const across = wide + lineHeight / 2;
-        const box = { x: Math.max(0, Math.min(width - across, x - lineHeight / 4)), y: Math.max(0, Math.min(height - lineHeight, y)), width: across, height: lineHeight };
-        // A pixel past each label, for a letter wider than the metrics have it.
-        const covered = ticks.flatMap(([, stands, written]) => (written === null ? [] : [grown(label(written, stands), 1)])).filter(tick => overlap(tick, box));
-        return { text, box, covered };
-    };
     const readings: AxisReading[] = [];
     const { y } = place;
     if (y !== null) {
         for (const axis of [panel.left, panel.right]) {
             if (axis !== null) {
-                readings.push(boxed(writeLevel(axis, y, panel, place.read === axis.side), y, besideLevel(axis, panel.plot), axis.ticks));
+                readings.push(levelReading(axis, panel.plot, metrics, writeLevel(axis, y, panel, place.read === axis.side), y));
             }
         }
     }
     const written = positionWritten(definition, scene, place);
     if (written !== null) {
-        const { plot } = elementAt(scene.panels, scene.down ? 0 : scene.panels.length - 1);
-        const beside: LabelAt = (at, wide, line) => [plot.x - line / 2 - wide, at - line / 2];
-        readings.push(boxed(written, place.x, scene.down ? beside : underFoot(plot), scene.xTicks));
+        readings.push(positionReading(scene, metrics, written, place.x));
     }
     return readings;
+}
+
+/** `text` in a box over an axis of values, where the axis writes a tick at the height `y`. */
+export const levelReading = (axis: VerticalAxis, plot: Box, metrics: ChartMetrics, text: string, y: number): AxisReading =>
+    boxed(text, y, besideLevel(axis, plot), axis.ticks, metrics);
+
+/** `text` in a box over the axis of the positions, where it writes a tick at `x`. */
+export function positionReading(scene: ChartScene, metrics: ChartMetrics, text: string, x: number): AxisReading {
+    const { plot } = elementAt(scene.panels, scene.down ? 0 : scene.panels.length - 1);
+    const beside: LabelAt = (at, wide, line) => [plot.x - line / 2 - wide, at - line / 2];
+    return boxed(text, x, scene.down ? beside : underFoot(plot), scene.xTicks, metrics);
+}
+
+// A box where the axis would write the text as a tick's label, a quarter of a line wider at either end, and all of it on the chart.
+function boxed(text: string, at: number, labelAt: LabelAt, ticks: readonly Tick[], metrics: ChartMetrics): AxisReading {
+    const { width, height, lineHeight, textWidth } = resolveMetrics(metrics);
+    const label = (written: string, stands: number): Box => {
+        const wide = textWidth(written);
+        const [x, y] = labelAt(stands, wide, lineHeight);
+        return { x, y, width: wide, height: lineHeight };
+    };
+    const { x, y, width: wide } = label(text, at);
+    const across = wide + lineHeight / 2;
+    const box = { x: Math.max(0, Math.min(width - across, x - lineHeight / 4)), y: Math.max(0, Math.min(height - lineHeight, y)), width: across, height: lineHeight };
+    // A pixel past each label, for a letter wider than the metrics have it.
+    const covered = ticks.flatMap(([, stands, written]) => (written === null ? [] : [grown(label(written, stands), 1)])).filter(tick => overlap(tick, box));
+    return { text, box, covered };
 }
 
 type Tick = readonly [value: number, at: number, label: string | null];
@@ -109,7 +119,7 @@ function positionWritten({ axis }: ChartDefinition, scene: ChartScene, { x, posi
 }
 
 /** The smallest step of 1, 2 or 5 times a power of ten that is no less than `least`. */
-function roundStep(least: number): number {
+export function roundStep(least: number): number {
     const power = 10 ** Math.floor(Math.log10(least));
     const step = [1, 2, 5, 10].map(f => f * power).find(s => s >= least * (1 - 1e-9));
     if (step === undefined) {
@@ -118,5 +128,5 @@ function roundStep(least: number): number {
     return step;
 }
 
-// The multiple of `step` nearest to `value`, to twelve digits, past which the product of two binary fractions has some of its own. Adding zero makes minus zero zero.
-const multipleOf = (step: number, value: number): number => Number((Math.round(value / step) * step).toPrecision(12)) + 0;
+/** The multiple of `step` nearest to `value`, to twelve digits, past which the product of two binary fractions has some of its own. Adding zero makes minus zero zero. */
+export const multipleOf = (step: number, value: number): number => Number((Math.round(value / step) * step).toPrecision(12)) + 0;
