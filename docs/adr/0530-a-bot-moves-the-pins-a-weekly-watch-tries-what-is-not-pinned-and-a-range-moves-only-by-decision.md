@@ -96,8 +96,9 @@ until the table in the check moves with it, which is where the decision shows.
 
 ### 3. The Upstream Watch tries what is not pinned, once a week
 
-`.github/workflows/upstream.yml`, Monday 05:47 UTC and on demand. Each trial installs other versions over
-the repository as it stands and runs the checks CI runs. What it installed is read back from the files,
+`.github/workflows/upstream.yml`, Sunday 19:47 UTC and on demand *(Monday 05:47 UTC until
+[ADR-0920](./0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md) section 5's note)*. Each trial
+installs other versions over the repository as it stands and runs the checks CI runs. What it installed is read back from the files,
 never assumed, as WR-10's runs read back the MudBlazor they loaded.
 
 **The npm trials** (`tools/scripts/upstream.mjs`). A family is the packages that declare one upstream as

@@ -6,6 +6,8 @@
 # (dotnet/tests/ExGrid.PackageSmoke/check.sh, tools/npm-package/check.mjs).
 #
 # - A version is proposed a week after it was published, never on its first day.
+# - The bot looks on Monday at 16:30 UTC, in the hours in which the fewest runs of CI begin (ADR-0920 section 5): each
+#   pull request it opens starts a whole run, all of them at once.
 # - Minor and patch updates of one ecosystem arrive as one pull request a week. A major arrives alone.
 # - A family of packages that must be one version arrives in one pull request: React with React DOM and
 #   their types, Mantine's packages, MUI with Emotion. Apart, each half is red.
@@ -28,7 +30,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: tuesday
+      day: monday
+      time: '16:30'
     cooldown:
       default-days: 7
     # An exact pin that a new version does not satisfy is moved; a range it satisfies is left as written.
@@ -87,7 +90,8 @@ updates:
       - dependency-name: '@vitejs/plugin-react'
     schedule:
       interval: weekly
-      day: tuesday
+      day: monday
+      time: '16:30'
     cooldown:
       default-days: 7
     open-pull-requests-limit: 2
@@ -103,7 +107,8 @@ updates:
       - dotnet/src/**
     schedule:
       interval: weekly
-      day: tuesday
+      day: monday
+      time: '16:30'
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
@@ -134,7 +139,8 @@ updates:
       - /.github/actions/dotnet
     schedule:
       interval: weekly
-      day: tuesday
+      day: monday
+      time: '16:30'
     cooldown:
       default-days: 7
     groups:

@@ -122,6 +122,15 @@ decision's own pull request. The verdict names it, and re-running the failed job
 The hunt runs in lanes too, in 31 jobs where it had 85, and never more than six at once. It finds the same: every
 test ten times over, and once widened.
 
+*(2026-12-25)* **What the clock starts, it starts when the fewest are waiting.** The hunt was asked for at 04:23 UTC, the
+weekly run on Monday at 03:17 and the Upstream Watch on Monday at 05:47, and Dependabot opened its pull requests of the
+week on Tuesday at 08:25, a whole run each and all at once: all in hours in which pull requests are pushed. Over the three
+weeks to that day the quietest seven hours in a row were 15:00 to 22:00 UTC: 53 of the 1,099 runs that the clock did not
+start began in them, and 53 of 401 without the last and busiest day. All four now ask in those hours: the hunt at 15:23
+every day, the weekly run on Sunday at 17:17, the Upstream Watch on Sunday at 19:47, and Dependabot on Monday at 16:30.
+What they judge is the same. GitHub has started the hunt six to eight hours after its time since 2026-12-20, so it asks
+at the beginning of those hours.
+
 ### 6. Two branches do not write the same line
 
 **A reservation of numbers is a file of its own** in `docs/agents/numbering/`, as a Change Note is
