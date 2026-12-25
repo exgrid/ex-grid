@@ -98,6 +98,11 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
 
     public int Count => arguments.Count;
 
+    /// <summary>The arguments computed before the function asks for them, or kept for the call's other elements (ADR-0836); <see langword="null"/> where none are.</summary>
+    public Func<int, Operand>? Computed { get; init; }
+
+    private Operand Evaluated(int index) => Computed is { } computed ? computed(index) : Evaluator.Operand(arguments[index]);
+
     /// <summary>
     /// Argument <paramref name="index"/>, evaluated. One that holds a kept blank
     /// (<see cref="Formulas.Operand.KeptBlank"/>) refuses the Formula (<see cref="Evaluator.Refuse"/>):
@@ -118,7 +123,7 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// </summary>
     public Operand Operand(int index)
     {
-        var operand = Admitted(index, Evaluator.Operand(arguments[index]));
+        var operand = Admitted(index, Evaluated(index));
         return operand.KeptBlank ? Evaluator.Refuse() : operand;
     }
 
@@ -134,7 +139,7 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// <c>VLOOKUP</c>, <c>HLOOKUP</c> and <c>XLOOKUP</c> answer where they never read it, answers by
     /// agreement that no run read; each refuses the Formula where its readings part.
     /// </summary>
-    public Operand KeepingBlanks(int index) => Admitted(index, Evaluator.Operand(arguments[index]));
+    public Operand KeepingBlanks(int index) => Admitted(index, Evaluated(index));
 
     /// <summary>
     /// What a 3D Reference given as argument <paramref name="index"/> is to the function called, as Excel
@@ -173,7 +178,7 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// </summary>
     public Operand OneValue(int index)
     {
-        var operand = Admitted(index, Evaluator.Operand(arguments[index]));
+        var operand = Admitted(index, Evaluated(index));
         return operand is { KeptBlank: true, Kind: OperandKind.Array } ? Evaluator.Refuse() : operand;
     }
 
@@ -188,7 +193,7 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// it is read, so a kept blank is counted in the extent, as Excel's <c>ROWS</c> counted
     /// <c>UNIQUE</c>'s (UNIQUE-011, 012), never refused.
     /// </summary>
-    public Operand Measured(int index) => Admitted(index, Evaluator.Operand(arguments[index]));
+    public Operand Measured(int index) => Admitted(index, Evaluated(index));
 
     /// <summary>Argument <paramref name="index"/> as a function to call with <paramref name="count"/> arguments (<see cref="Evaluator.TryFunction"/>), or the failure (ADR-0845).</summary>
     public bool TryLambda(int index, int count, out Lambda lambda, out Operand failure) => Evaluator.TryFunction(arguments[index], count, out lambda, out failure);

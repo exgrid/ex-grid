@@ -4,19 +4,19 @@
   "culture": "en-US",
   "cases": [
     {
-      "name": "ADR-0047 (2026-10-12): each kind of refusal is the Formula's, which nothing in it can catch: a range where one Value is wanted (ADR-0125): LEN(A1:A2)",
+      "name": "ADR-0047 (2026-10-12): each kind of refusal is the Formula's, which nothing in it can catch: an array no function is applied to each Value of (ADR-0836): TEXTJOIN(A1:A2,TRUE,\"a\")",
       "steps": [
         {"setSeed": 20261012},
         {"enterAll": {"A1": "a", "A2": "b", "D1": "1", "D3": "2", "G1": "30", "G2": "10", "G3": "20", "G4": "50", "G5": "40", "H1": "1", "H2": "2", "H3": "3", "H4": "4", "H5": "5", "J1": "100", "J2": "200", "K1": "45000", "K2": "45100"}},
-        {"enter": {"B2": "=LEN(A1:A2)", "B3": "=IFERROR(LEN(A1:A2),0)", "B4": "=ISERROR(LEN(A1:A2))", "B5": "=ERROR.TYPE(LEN(A1:A2))", "B6": "=COUNTA(LEN(A1:A2),1)"}, "expect": {"values": {"B2": {"error": "#VALUE!", "refused": true}, "B3": {"error": "#VALUE!", "refused": true}, "B4": {"error": "#VALUE!", "refused": true}, "B5": {"error": "#VALUE!", "refused": true}, "B6": {"error": "#VALUE!", "refused": true}}}}
+        {"enter": {"B2": "=TEXTJOIN(A1:A2,TRUE,\"a\")", "B3": "=IFERROR(TEXTJOIN(A1:A2,TRUE,\"a\"),0)", "B4": "=ISERROR(TEXTJOIN(A1:A2,TRUE,\"a\"))", "B5": "=ERROR.TYPE(TEXTJOIN(A1:A2,TRUE,\"a\"))", "B6": "=COUNTA(TEXTJOIN(A1:A2,TRUE,\"a\"),1)"}, "expect": {"values": {"B2": {"error": "#VALUE!", "refused": true}, "B3": {"error": "#VALUE!", "refused": true}, "B4": {"error": "#VALUE!", "refused": true}, "B5": {"error": "#VALUE!", "refused": true}, "B6": {"error": "#VALUE!", "refused": true}}}}
       ]
     },
     {
-      "name": "ADR-0047 (2026-10-12): a refused cell refuses every Formula that reads it, whatever it does with it: a range where one Value is wanted (ADR-0125): LEN(A1:A2)",
+      "name": "ADR-0047 (2026-10-12): a refused cell refuses every Formula that reads it, whatever it does with it: an array no function is applied to each Value of (ADR-0836): TEXTJOIN(A1:A2,TRUE,\"a\")",
       "steps": [
         {"setSeed": 20261012},
         {"enterAll": {"A1": "a", "A2": "b", "D1": "1", "D3": "2", "G1": "30", "G2": "10", "G3": "20", "G4": "50", "G5": "40", "H1": "1", "H2": "2", "H3": "3", "H4": "4", "H5": "5", "J1": "100", "J2": "200", "K1": "45000", "K2": "45100"}},
-        {"enter": {"B1": "=LEN(A1:A2)", "C1": "=IFERROR(B1,0)", "C2": "=ISERROR(B1)"}, "expect": {"values": {"B1": {"error": "#VALUE!", "refused": true}, "C1": {"error": "#VALUE!", "refused": true}, "C2": {"error": "#VALUE!", "refused": true}}}}
+        {"enter": {"B1": "=TEXTJOIN(A1:A2,TRUE,\"a\")", "C1": "=IFERROR(B1,0)", "C2": "=ISERROR(B1)"}, "expect": {"values": {"B1": {"error": "#VALUE!", "refused": true}, "C1": {"error": "#VALUE!", "refused": true}, "C2": {"error": "#VALUE!", "refused": true}}}}
       ]
     },
     {
@@ -576,12 +576,6 @@
       "name": "ADR-0047, ADR-0125 (2026-10-13): where the shape could depend on a Value the refusal hides, nothing spills, and the cells below read as blank (a Known limitation): =INDIRECT(\"B1:B3\")*2",
       "steps": [
         {"enter": {"B1": "1", "B2": "=MROUND(6.05,0.1)", "B3": "3", "G1": "1", "G2": "2", "G3": "3", "H1": "4", "H2": "5", "H3": "6", "E1": "=INDIRECT(\"B1:B3\")*2"}, "expect": {"values": {"E1": {"error": "#VALUE!", "refused": true}, "E2": null}, "spilledFrom": {"E2": null}}}
-      ]
-    },
-    {
-      "name": "ADR-0047, ADR-0125 (2026-10-13): where the shape could depend on a Value the refusal hides, nothing spills, and the cells below read as blank (a Known limitation): =LEN(B1:B3)",
-      "steps": [
-        {"enter": {"B1": "1", "B2": "=MROUND(6.05,0.1)", "B3": "3", "G1": "1", "G2": "2", "G3": "3", "H1": "4", "H2": "5", "H3": "6", "E1": "=LEN(B1:B3)"}, "expect": {"values": {"E1": {"error": "#VALUE!", "refused": true}, "E2": null}, "spilledFrom": {"E2": null}}}
       ]
     },
     {

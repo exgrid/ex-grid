@@ -848,9 +848,9 @@ internal static partial class FunctionLibrary
     /// <summary>
     /// Whether an argument where one Value is wanted holds several: a range of several cells, a Linked
     /// Table's column of several, an array, or a 3D Reference that reached a function reading it across its
-    /// span (<c>TEXTJOIN</c>'s delimiter, which Excel cycles through, as through a range's). Excel 365 applies the function to each Value and spills
-    /// the results; the engine does not yet (ADR-0125, "Not yet: functions lifted over arrays"), so the
-    /// function refuses the Formula (<see cref="Unlifted"/>).
+    /// span (<c>TEXTJOIN</c>'s delimiter, which Excel cycles through, as through a range's). The evaluator applies a
+    /// function to each Value before it is asked (ADR-0836), so one that still arrives here is one it does not apply it over
+    /// (<see cref="Lifting.LiftedAs"/>), and the function refuses the Formula (<see cref="Unlifted"/>).
     /// </summary>
     private static bool IsArray(Operand operand) =>
         (operand.Kind == OperandKind.Area && !operand.Area.IsSingleCell)
@@ -926,9 +926,8 @@ internal static partial class FunctionLibrary
         {
             if (!call.Has(1)) return Operand.Blank;
             var fallback = call.Operand(1);
-            // A 3D Reference is handed on, as Excel's fallback was (ADR-0331 §7).
-            if (fallback.Kind is OperandKind.ThreeD or OperandKind.Union) return fallback;
-            if (IsArray(fallback)) return Unlifted(call);
+            // A 3D Reference is handed on, as Excel's fallback was (ADR-0331 §7), and an array or a range as IF's values are (ADR-0836).
+            if (IsArray(fallback)) return fallback;
             return call.Evaluator.ScalarOf(fallback) is { } caught ? Operand.Of(caught) : Operand.Blank;
         }
         return value is { } v ? Operand.Of(v) : Operand.Blank;

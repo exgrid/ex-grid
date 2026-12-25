@@ -676,6 +676,7 @@ export class DocumentChanges {
 
 // @public
 export class Entry {
+    asArrayFormula(nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry | undefined;
     asEnteredOver(rows: number, columns: number, nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry | undefined;
     readonly constant: Value | undefined;
     equals(other: Entry | undefined): boolean;

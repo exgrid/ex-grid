@@ -1673,6 +1673,11 @@ before the range asks for it; a Formula without `@` spills
 ([ADR-0834](./docs/adr/0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md)).
 _Avoid_: single-value mode, legacy evaluation
 
+**Lifting**:
+Applying a function to each Value of an array given where it wants one Value; its answers are an array
+([ADR-0836](./docs/adr/0836-a-function-given-an-array-where-it-wants-one-value-is-applied-to-each.md)).
+_Avoid_: vectorizing, broadcasting (which names only how arrays of two sizes are paired), mapping
+
 **Anchor**:
 The cell whose Formula **Spill**s. `A1#` names its Spill Range.
 _Avoid_: origin, parent cell

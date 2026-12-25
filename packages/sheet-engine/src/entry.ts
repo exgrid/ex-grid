@@ -158,6 +158,18 @@ export class Entry {
     }
 
     /**
+     * The Formula that shows the same Value entered with Ctrl+Shift+Enter in one cell, where this one is an array's first Value,
+     * `=@(…)` (ADR-0836): the text between the parentheses, where `asEnteredOver` gives this one back; `undefined` for any other.
+     * @param nameOf - What a Defined Name stands for, given the Sheet written before it; `undefined` where there is none.
+     */
+    asArrayFormula(nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry | undefined {
+        if (this.formula === undefined || this.parsed?.kind !== 'single' || this.parsed.operand.kind !== 'parentheses') return undefined;
+        const { formula } = this;
+        const inner = Entry.fromFormula(`=${formula.slice(formula.indexOf('(') + 1, formula.lastIndexOf(')'))}`);
+        return inner.asEnteredOver(1, 1, nameOf)?.formula === formula ? inner : undefined;
+    }
+
+    /**
      * The Formula's text as an `.xlsx` file spells it, but for the prefixes of newer functions: the row it stands in spelled out in
      * each structured reference (ADR-0833), and `@` written as a call of `SINGLE` (ADR-0834); `undefined` for a constant.
      */

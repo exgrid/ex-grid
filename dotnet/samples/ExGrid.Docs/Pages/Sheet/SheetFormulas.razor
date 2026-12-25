@@ -54,6 +54,7 @@
             <code>SORTBY</code>, <code>SEQUENCE</code> and <code>TRANSPOSE</code>, an <code>INDEX</code> with a row or
             a column of 0, and an <code>XLOOKUP</code> whose return array is several columns wide. A function that
             reduces an array takes one and returns one Value: <code>=SUMPRODUCT((A2:A4="North")*F2:F4)</code>.
+            One that wants one Value is <a href="exsheet/formulas#functions-over-arrays">applied to each</a>.
             <code>INDEX</code> over several rows and columns with <code>column_num</code> left out is
             <code>#REF!</code>, as in Excel, over a Spill Range such as <code>A1#</code> too; write
             <code>=INDEX(G1:H5,2,0)</code> for the row.
@@ -100,6 +101,32 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Functions over arrays">
+        <p>
+            A function that wants one Value, given a range or an array there, is applied to each and spills the answers:
+            <code>=ROUND(B2:E2, -3)</code> gives four. Around it, a function that reduces makes one figure of them:
+            <code>=SUM(SUMIF(A2:A7, {"East","West"}, C2:C7))</code> is the total of two regions, and
+            <code>=MAX(IF(B2:B7="Tea", C2:C7))</code> the largest of one product. No Ctrl+Shift+Enter is needed.
+        </p>
+        <ul>
+            <li>
+                <b>Several arrays are paired as an operator pairs them.</b> One Value, one row or one column is repeated
+                along the other, and past an array's end the answer is <code>#N/A</code>.
+            </li>
+            <li>
+                <b>An empty cell that <code>IF</code> hands on counts as 0</b>, as in Excel. Where a smallest or an average
+                should pass over it, ask for it: <code>=MIN(IF(C2:C7&lt;&gt;"", C2:C7))</code>.
+            </li>
+            <li>
+                <b>An Error Value stays in its place.</b> <code>IFERROR</code> over a range answers for each cell, and the
+                others stand.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(FunctionsOverArrays)" Mud="typeof(FunctionsOverArraysMud)" Files="@(["Examples/Sheet/RegionUnits.cs"])">
+            Column E is one Formula, in E2. Change a region, a product or a number of units, and every figure follows.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Supported functions">
         <p>
             Each function gives Excel's result. A name outside this set is <code>#NAME?</code>, never an
@@ -131,10 +158,12 @@
                 one, where Excel shows 0. <code>IFERROR</code> does not catch it.
             </li>
             <li>
-                <b>A function given a range where it takes one Value.</b> Excel 365 applies such a function to each
-                Value and spills the results, so <code>=ROUND(B2:E2, -3)</code> gives four. ExSheet does not yet: the
-                Formula is <code>#VALUE!</code>, and nothing around the call turns that into an answer, so
-                <code>=IFERROR(ROUND(B2:E2, -3), 0)</code> is <code>#VALUE!</code> too.
+                <b>An array a function is not applied to each Value of.</b> An <code>XLOOKUP</code> with several keys and
+                several columns to return, <code>SEQUENCE</code>, <code>OFFSET</code> or <code>INDIRECT</code> given an
+                array, several delimiters of <code>TEXTJOIN</code>, and <code>RANDBETWEEN</code> given an array.
+                <code>EOMONTH</code>, <code>EDATE</code>, <code>NETWORKDAYS</code>, <code>WORKDAY</code>,
+                <code>YEARFRAC</code> and <code>MROUND</code> refuse a range, as Excel's do, and take
+                <code>=EOMONTH(+A2:A4, 0)</code>.
             </li>
             <li>
                 <b>An array too large to hold.</b> An array of more than 2<sup>24</sup> Values, sixteen whole columns,
@@ -186,7 +215,7 @@
                 <code>=AVERAGE(FILTER(A2:A9, B2:B9="North"))</code> over a blank averages the numbers alone, and
                 <code>COUNT</code> does not count it. <code>COUNTA</code> counts it even taken out on its own,
                 <code>IF</code> hands it on as it is, and <code>SORT</code> sorts it last as a blank key. A function
-                whose readings of it part, such as <code>LEN</code> or <code>MATCH</code> over the array, makes the
+                whose readings of it part, such as <code>MATCH</code> searching the array, makes the
                 Formula <code>#VALUE!</code>, which <code>IFERROR</code> does not catch.
             </li>
             <li>
@@ -421,8 +450,8 @@
                 <b>A refused Formula that would spill.</b> Where its text settles the shape of its array, as
                 <code>=B1:B3*2</code> over a refused B2 does, every cell the array covers is refused with it, so a
                 Formula that reads one is refused too; where something stands in the way, it is <code>#SPILL!</code>. Where the shape could depend on a Value, as with <code>FILTER</code>,
-                <code>UNIQUE</code>, <code>SORT</code>, <code>SEQUENCE</code>, <code>LET</code> or
-                <code>=LEN(A1:A3)</code>, nothing spills, and the cells its array would cover read as blank: a known
+                <code>UNIQUE</code>, <code>SORT</code>, <code>SEQUENCE</code> or
+                <code>LET</code>, nothing spills, and the cells its array would cover read as blank: a known
                 limitation of 0.1.0.
             </li>
         </ul>

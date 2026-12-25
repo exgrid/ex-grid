@@ -9,21 +9,6 @@ namespace ExSheet.Engine.Formulas;
 /// <param name="names">What a Defined Name a Formula reads stands for, parsed, given the Sheet written before it; <see langword="null"/> where that is not known.</param>
 internal sealed class ImplicitIntersection(Func<string, string?, Node?> names)
 {
-    /// <summary>What an argument is taken as.</summary>
-    private enum Taken
-    {
-        One,
-
-        /// <summary>A range whose cells the function reads, though an operator inside it still takes one Value.</summary>
-        Range,
-
-        /// <summary>An array, inside which nothing takes one Value.</summary>
-        Array,
-
-        /// <summary>What the call itself stands for.</summary>
-        Same,
-    }
-
     /// <summary>What a Formula computed as an array answers: one Value, an array, or a range or what may be one.</summary>
     private enum Answer
     {
@@ -34,75 +19,6 @@ internal sealed class ImplicitIntersection(Func<string, string?, Node?> names)
 
     /// <summary>Where <c>@</c> goes in the text: before <paramref name="Start"/>, and around it all in parentheses where it binds looser than <c>@</c>.</summary>
     private readonly record struct Insertion(int Start, int End, bool Wrapped);
-
-    /// <summary>
-    /// How a function takes an argument. Those that take arrays, those Microsoft's page gives a range or an array for some
-    /// arguments, and the Analysis ToolPak's, which intersect nothing, are named; the others are told by how each reads a 3D
-    /// Reference, and take one Value where nothing tells.
-    /// </summary>
-    private static Taken TakenAs(FunctionDefinition function, int index, int count) => function.Name switch
-    {
-        "SUMPRODUCT" or "TRANSPOSE" or "FILTER" or "SORT" or "SORTBY" or "UNIQUE" or "MMULT" or "MDETERM" or
-            "MINVERSE" or "CORREL" or "COVAR" or "COVARIANCE.P" or "COVARIANCE.S" or "PEARSON" or "RSQ" or "SLOPE" or
-            "INTERCEPT" or "STEYX" or "SUMX2MY2" or "SUMX2PY2" or "SUMXMY2" or "CHITEST" or "CHISQ.TEST" or "FTEST" or
-            "F.TEST" or "MODE" or "MODE.SNGL" or "MODE.MULT" or "CHOOSECOLS" or "CHOOSEROWS" or "HSTACK" or "VSTACK" or
-            "PERCENTOF" or "GROUPBY" or "PIVOTBY" or "BYROW" or "BYCOL" or "MAKEARRAY" or "MAP" or "REDUCE" or "SCAN" or
-            "LAMBDA" or "ISOMITTED"
-            => Taken.Array,
-        "INDEX" or "TAKE" or "DROP" or "EXPAND" or "TOCOL" or "TOROW" or "WRAPCOLS" or "WRAPROWS" or "ARRAYTOTEXT"
-            => index == 0 ? Taken.Array : Taken.One,
-        "PROB" or "TTEST" or "T.TEST"
-            => index < 2 ? Taken.Array : Taken.One,
-        // LOOKUP(2,1/(A1:A9=B1),C1:C9) computes its array however it was entered.
-        "LOOKUP" or "FORECAST" or "FORECAST.LINEAR" or "TEXTSPLIT"
-            => index == 0 ? Taken.One : Taken.Array,
-        "XLOOKUP"
-            => index is 1 or 2 ? Taken.Array : Taken.One,
-        "XMATCH" or "TEXTBEFORE" or "TEXTAFTER"
-            => index == 1 ? Taken.Array : Taken.One,
-        "AGGREGATE"
-            => index >= 2 ? Taken.Array : Taken.One,
-        "AVEDEV" or "DEVSQ" or "GEOMEAN" or "HARMEAN" or "KURT" or "SKEW" or "SKEW.P" or "SUMSQ" or "FREQUENCY" or
-            "DSUM" or "DAVERAGE" or "DCOUNT" or "DCOUNTA" or "DGET" or "DMAX" or "DMIN" or "DPRODUCT" or "DSTDEV" or
-            "DSTDEVP" or "DVAR" or "DVARP" or "ISREF" or "ISFORMULA" or "FORMULATEXT" or "N" or "T"
-            => Taken.Range,
-        // The Analysis ToolPak's.
-        "MROUND" or "YEARFRAC" or "EOMONTH" or "EDATE" or "NETWORKDAYS" or "WORKDAY" or "XNPV" or "RANDBETWEEN" or
-            "ACCRINT" or "ACCRINTM" or "AMORDEGRC" or "AMORLINC" or "BIN2DEC" or "BIN2HEX" or "BIN2OCT" or "COUPDAYBS" or
-            "COUPDAYS" or "COUPDAYSNC" or "COUPNCD" or "COUPNUM" or "COUPPCD" or "CUMIPMT" or "CUMPRINC" or "DEC2BIN" or
-            "DEC2HEX" or "DEC2OCT" or "DELTA" or "DISC" or "DOLLARDE" or "DOLLARFR" or "DURATION" or "EFFECT" or "ERF" or
-            "ERFC" or "FACTDOUBLE" or "FVSCHEDULE" or "GCD" or "GESTEP" or "HEX2BIN" or "HEX2DEC" or "HEX2OCT" or
-            "INTRATE" or "ISEVEN" or "ISODD" or "LCM" or "MDURATION" or "MULTINOMIAL" or "NOMINAL" or "OCT2BIN" or
-            "OCT2DEC" or "OCT2HEX" or "ODDFPRICE" or "ODDFYIELD" or "ODDLPRICE" or "ODDLYIELD" or "PRICE" or "PRICEDISC" or
-            "PRICEMAT" or "QUOTIENT" or "RECEIVED" or "SERIESSUM" or "SQRTPI" or "TBILLEQ" or "TBILLPRICE" or
-            "TBILLYIELD" or "WEEKNUM" or "XIRR" or "YIELD" or "YIELDDISC" or "YIELDMAT"
-            => Taken.Range,
-        "PERCENTILE" or "PERCENTILE.INC" or "PERCENTILE.EXC" or "QUARTILE" or "QUARTILE.INC" or "QUARTILE.EXC" or
-            "PERCENTRANK" or "PERCENTRANK.INC" or "PERCENTRANK.EXC" or "TRIMMEAN" or "ZTEST" or "Z.TEST" or "IRR" or
-            "MIRR" or "TRIMRANGE"
-            => index == 0 ? Taken.Range : Taken.One,
-        // Excel answers a 3D Reference given as a lookup's index as it does one given as the table, but an index is one Value.
-        "VLOOKUP" or "HLOOKUP" or "RANK.AVG"
-            => index == 1 ? Taken.Range : Taken.One,
-        "LINEST" or "LOGEST"
-            => index < 2 ? Taken.Range : Taken.One,
-        "TREND" or "GROWTH"
-            => index < 3 ? Taken.Range : Taken.One,
-        "NETWORKDAYS.INTL" or "WORKDAY.INTL"
-            => index == 3 ? Taken.Range : Taken.One,
-        "NPV"
-            => index == 0 ? Taken.One : Taken.Range,
-        "IFS"
-            => index % 2 == 1 ? Taken.Same : Taken.One,
-        "SWITCH"
-            => index == 0 ? Taken.One : Taken.Same,
-        _ => function.ThreeD?.Invoke(index, count) switch
-        {
-            ThreeDArgument.Range or ThreeDArgument.TextRange or ThreeDArgument.OneSheet => Taken.Range,
-            ThreeDArgument.HandOn => Taken.Same,
-            _ => Taken.One,
-        },
-    };
 
     /// <summary><paramref name="formula"/> with <c>@</c> where it takes one Value of several; the same text where it takes none.</summary>
     public string Write(string formula, Node node, IReadOnlyDictionary<Node, (int Start, int End)> spans)
@@ -170,7 +86,7 @@ internal sealed class ImplicitIntersection(Func<string, string?, Node?> names)
                 if (IsSeveral(call)) Single(false);
                 for (var i = 0; i < call.Arguments.Count; i++)
                 {
-                    var argument = TakenAs(function, i, call.Arguments.Count);
+                    var argument = Lifting.TakenAs(function, i, call.Arguments.Count);
                     Insert(call.Arguments[i], argument == Taken.Same ? taken : argument, spans, found);
                 }
                 break;
@@ -275,7 +191,7 @@ internal sealed class ImplicitIntersection(Func<string, string?, Node?> names)
         ParenthesesNode or UnaryNode or PercentNode or BinaryNode => node.Children.Any(Lifts),
         LetNode let => Lifts(let.Calculation),
         NameNode { Binding: { } binding } => Lifts(binding.Value),
-        FunctionNode { Function: { } function } call => call.Arguments.Where((_, i) => TakenAs(function, i, call.Arguments.Count) is Taken.One or Taken.Same).Any(Lifts),
+        FunctionNode { Function: { } function } call => call.Arguments.Where((_, i) => Lifting.TakenAs(function, i, call.Arguments.Count) is Taken.One or Taken.Same).Any(Lifts),
         _ => false,
     };
 
@@ -300,18 +216,33 @@ internal sealed class ImplicitIntersection(Func<string, string?, Node?> names)
             case FunctionNode { Function: null } call:
                 return IsApplications(call) ? Answer.Array : Answer.One;
             case FunctionNode { Function: { } function } call:
-                if (IsSeveral(call)) return function.ReturnsReference ? Answer.Reference : Answer.Array;
-                var handedOn = Answer.One;
+                var (isApplied, handedOn) = (false, Answer.One);
                 for (var i = 0; i < call.Arguments.Count; i++)
                 {
-                    var taken = TakenAs(function, i, call.Arguments.Count);
-                    if (taken is not (Taken.One or Taken.Same) || Answers(call.Arguments[i]) is not (not Answer.One and var answer)) continue;
-                    if (taken == Taken.One) return Answer.Array;
-                    if (handedOn != Answer.Reference) handedOn = answer;
+                    var answer = Answers(call.Arguments[i]);
+                    if (answer == Answer.One) continue;
+                    var lifted = Lifting.LiftedAs(function, i, call.Arguments.Count);
+                    if (lifted == Lifted.Each || (lifted == Lifted.EachOfArray && answer == Answer.Array)) isApplied = true;
+                    if (lifted == Lifted.HandedOn && handedOn != Answer.Reference) handedOn = answer;
                 }
-                return handedOn;
+                if (function.Name == "INDEX" && PicksCell(call)) return isApplied ? Answer.Array : Answer.One;
+                if (IsSeveral(call)) return function.ReturnsReference ? Answer.Reference : Answer.Array;
+                return isApplied ? Answer.Array : handedOn;
             default:
                 return Answer.One;
         }
+    }
+
+    /// <summary>
+    /// Whether an <c>INDEX</c> picks one cell unless an index it computes comes out 0, for a whole row or column (ADR-0836). Entered
+    /// as an array formula its cell then shows the first of them, and so does the Formula's own cell where it spills: what differs is
+    /// seen beside it, never read as another answer.
+    /// </summary>
+    private bool PicksCell(FunctionNode call)
+    {
+        if (call.Arguments.Count is not (2 or 3)) return false;
+        if (call.Arguments.Skip(1).Any(i => i is MissingNode or NumberNode { Number: 0 })) return false;
+        var (rows, columns) = ExtentOf(call.Arguments[0]);
+        return call.Arguments.Count == 3 || rows == 1 || columns == 1;
     }
 }

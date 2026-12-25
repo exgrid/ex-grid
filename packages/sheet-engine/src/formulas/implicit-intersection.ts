@@ -5,75 +5,13 @@
 import { isUndeclaredExcelFunction } from './excel-function-names';
 import type { FunctionDefinition } from './function-definition';
 import { knownShape } from './known-shape';
+import { liftedAs, takenAs, type Taken } from './lifting';
 import { sharedArea, type FunctionNode, type NameNode, type Node } from './nodes';
 import type { Span } from './parser';
 import type { Area } from './reference';
 
 /** What a Defined Name a Formula reads stands for, parsed; `undefined` where that is not known. */
 export type NameReading = (name: string, sheetName: string | undefined) => Node | undefined;
-
-/**
- * What an argument is taken as: `one` Value; a `range`, whose cells the function reads, though an operator inside it still
- * takes one Value; an `array`, inside which nothing takes one; or what the call itself stands for (`same`).
- */
-type Taken = 'one' | 'range' | 'array' | 'same';
-
-/**
- * The functions whose arguments are not told by how each reads a 3D Reference: those that take arrays, those Microsoft's page
- * gives a range or an array for some arguments, and the Analysis ToolPak's, which intersect nothing. Any other argument is one Value.
- */
-const takenBy: ReadonlyMap<string, (index: number) => Taken> = new Map([
-    ...taking(() => 'array', [
-        'SUMPRODUCT', 'TRANSPOSE', 'FILTER', 'SORT', 'SORTBY', 'UNIQUE', 'MMULT', 'MDETERM', 'MINVERSE', 'CORREL', 'COVAR',
-        'COVARIANCE.P', 'COVARIANCE.S', 'PEARSON', 'RSQ', 'SLOPE', 'INTERCEPT', 'STEYX', 'SUMX2MY2', 'SUMX2PY2', 'SUMXMY2',
-        'CHITEST', 'CHISQ.TEST', 'FTEST', 'F.TEST', 'MODE', 'MODE.SNGL', 'MODE.MULT', 'CHOOSECOLS', 'CHOOSEROWS', 'HSTACK',
-        'VSTACK', 'PERCENTOF', 'GROUPBY', 'PIVOTBY', 'BYROW', 'BYCOL', 'MAKEARRAY', 'MAP', 'REDUCE', 'SCAN', 'LAMBDA',
-        'ISOMITTED',
-    ]),
-    ...taking(index => index === 0 ? 'array' : 'one', [
-        'INDEX', 'TAKE', 'DROP', 'EXPAND', 'TOCOL', 'TOROW', 'WRAPCOLS', 'WRAPROWS', 'ARRAYTOTEXT',
-    ]),
-    ...taking(index => index < 2 ? 'array' : 'one', ['PROB', 'TTEST', 'T.TEST']),
-    // LOOKUP(2,1/(A1:A9=B1),C1:C9) computes its array however it was entered.
-    ...taking(index => index === 0 ? 'one' : 'array', [
-        'LOOKUP', 'FORECAST', 'FORECAST.LINEAR', 'TEXTSPLIT',
-    ]),
-    ...taking(index => index === 1 || index === 2 ? 'array' : 'one', ['XLOOKUP']),
-    ...taking(index => index === 1 ? 'array' : 'one', ['XMATCH', 'TEXTBEFORE', 'TEXTAFTER']),
-    ...taking(index => index >= 2 ? 'array' : 'one', ['AGGREGATE']),
-    ...taking(() => 'range', [
-        'AVEDEV', 'DEVSQ', 'GEOMEAN', 'HARMEAN', 'KURT', 'SKEW', 'SKEW.P', 'SUMSQ', 'FREQUENCY', 'DSUM', 'DAVERAGE',
-        'DCOUNT', 'DCOUNTA', 'DGET', 'DMAX', 'DMIN', 'DPRODUCT', 'DSTDEV', 'DSTDEVP', 'DVAR', 'DVARP', 'ISREF', 'ISFORMULA',
-        'FORMULATEXT', 'N', 'T',
-    ]),
-    // The Analysis ToolPak's.
-    ...taking(() => 'range', [
-        'MROUND', 'YEARFRAC', 'EOMONTH', 'EDATE', 'NETWORKDAYS', 'WORKDAY', 'XNPV', 'RANDBETWEEN', 'ACCRINT', 'ACCRINTM',
-        'AMORDEGRC', 'AMORLINC', 'BIN2DEC', 'BIN2HEX', 'BIN2OCT', 'COUPDAYBS', 'COUPDAYS', 'COUPDAYSNC', 'COUPNCD',
-        'COUPNUM', 'COUPPCD', 'CUMIPMT', 'CUMPRINC', 'DEC2BIN', 'DEC2HEX', 'DEC2OCT', 'DELTA', 'DISC', 'DOLLARDE',
-        'DOLLARFR', 'DURATION', 'EFFECT', 'ERF', 'ERFC', 'FACTDOUBLE', 'FVSCHEDULE', 'GCD', 'GESTEP', 'HEX2BIN', 'HEX2DEC',
-        'HEX2OCT', 'INTRATE', 'ISEVEN', 'ISODD', 'LCM', 'MDURATION', 'MULTINOMIAL', 'NOMINAL', 'OCT2BIN', 'OCT2DEC',
-        'OCT2HEX', 'ODDFPRICE', 'ODDFYIELD', 'ODDLPRICE', 'ODDLYIELD', 'PRICE', 'PRICEDISC', 'PRICEMAT', 'QUOTIENT',
-        'RECEIVED', 'SERIESSUM', 'SQRTPI', 'TBILLEQ', 'TBILLPRICE', 'TBILLYIELD', 'WEEKNUM', 'XIRR', 'YIELD', 'YIELDDISC',
-        'YIELDMAT',
-    ]),
-    ...taking(index => index === 0 ? 'range' : 'one', [
-        'PERCENTILE', 'PERCENTILE.INC', 'PERCENTILE.EXC', 'QUARTILE', 'QUARTILE.INC', 'QUARTILE.EXC', 'PERCENTRANK',
-        'PERCENTRANK.INC', 'PERCENTRANK.EXC', 'TRIMMEAN', 'ZTEST', 'Z.TEST', 'IRR', 'MIRR', 'TRIMRANGE',
-    ]),
-    // Excel answers a 3D Reference given as a lookup's index as it does one given as the table, but an index is one Value.
-    ...taking(index => index === 1 ? 'range' : 'one', ['VLOOKUP', 'HLOOKUP', 'RANK.AVG']),
-    ...taking(index => index < 2 ? 'range' : 'one', ['LINEST', 'LOGEST']),
-    ...taking(index => index < 3 ? 'range' : 'one', ['TREND', 'GROWTH']),
-    ...taking(index => index === 3 ? 'range' : 'one', ['NETWORKDAYS.INTL', 'WORKDAY.INTL']),
-    ...taking(index => index === 0 ? 'one' : 'range', ['NPV']),
-    ...taking(index => index % 2 === 1 ? 'same' : 'one', ['IFS']),
-    ...taking(index => index === 0 ? 'one' : 'same', ['SWITCH']),
-]);
-
-function taking(as: (index: number) => Taken, names: readonly string[]): [string, (index: number) => Taken][] {
-    return names.map(name => [name, as]);
-}
 
 /** The functions that can answer an array or a range from any arguments. */
 const answersSeveral: ReadonlySet<string> = new Set([
@@ -82,25 +20,6 @@ const answersSeveral: ReadonlySet<string> = new Set([
     'EXPAND', 'HSTACK', 'VSTACK', 'TOCOL', 'TOROW', 'WRAPCOLS', 'WRAPROWS', 'TEXTSPLIT', 'TRIMRANGE', 'GROUPBY', 'PIVOTBY',
     'BYROW', 'BYCOL', 'MAKEARRAY', 'MAP', 'REDUCE', 'SCAN',
 ]);
-
-function takenAs(definition: FunctionDefinition, index: number, count: number): Taken {
-    const known = takenBy.get(definition.name);
-    if (known !== undefined) return known(index);
-    switch (definition.threeD?.(index, count)) {
-        case 'range':
-        case 'textRange':
-        case 'oneSheet':
-            return 'range';
-        case 'handOn':
-            return 'same';
-        case 'value':
-        case 'valueError':
-        case 'unasked':
-        case undefined:
-            return 'one';
-        default: throw new Error(`Internal: ${definition.name} reads argument ${String(index)} in no known way.`);
-    }
-}
 
 /** The functions that never answer 0, so that `INDEX` given one of them picks one row or column. */
 const neverZero: ReadonlySet<string> = new Set(['MATCH', 'XMATCH', 'ROW', 'COLUMN', 'ROWS', 'COLUMNS']);
@@ -363,6 +282,19 @@ export class ImplicitIntersection {
         });
     }
 
+    /**
+     * Whether an `INDEX` picks one cell unless an index it computes comes out 0, for a whole row or column (ADR-0836). Entered as
+     * an array formula its cell then shows the first of them, and so does the Formula's own cell where it spills: what differs is
+     * seen beside it, never read as another answer.
+     */
+    #picksCell(call: FunctionNode): boolean {
+        const [first, ...indexes] = call.arguments;
+        if (first === undefined || indexes.length === 0 || indexes.length > 2) return false;
+        if (indexes.some(i => i.kind === 'missing' || (i.kind === 'number' && i.number === 0))) return false;
+        const { rows, columns } = this.#extentOf(first);
+        return indexes.length === 2 || rows === 1 || columns === 1;
+    }
+
     /** What a Formula computed as an array answers: one Value, an array, or a range or what may be one. */
     #answers(node: Node): 'one' | 'array' | 'reference' {
         switch (node.kind) {
@@ -396,11 +328,13 @@ export class ImplicitIntersection {
             case 'function': {
                 const definition = node.function;
                 if (definition === undefined) return isApplications(node) ? 'array' : 'one';
-                if (this.#callIsSeveral(node)) return definition.returnsReference ? 'reference' : 'array';
                 const count = node.arguments.length;
-                const given = node.arguments.map((a, i) => ({ as: takenAs(definition, i, count), answer: this.#answers(a) }));
-                if (given.some(g => g.as === 'one' && g.answer !== 'one')) return 'array';
-                const handedOn = given.filter(g => g.as === 'same').map(g => g.answer);
+                const given = node.arguments.map((a, i) => ({ as: liftedAs(definition, i, count), answer: this.#answers(a) }));
+                const isApplied = given.some(g => (g.as === 'each' && g.answer !== 'one') || (g.as === 'eachOfArray' && g.answer === 'array'));
+                if (definition.name === 'INDEX' && this.#picksCell(node)) return isApplied ? 'array' : 'one';
+                if (this.#callIsSeveral(node)) return definition.returnsReference ? 'reference' : 'array';
+                if (isApplied) return 'array';
+                const handedOn = given.filter(g => g.as === 'handedOn').map(g => g.answer);
                 return handedOn.find(a => a === 'reference') ?? handedOn.find(a => a === 'array') ?? 'one'; // oxlint-disable-line ex-grid/no-stand-in-default -- every branch it can take answers one Value
             }
             default: throw new Error(`Internal: ${String(node)} is no kind of node.`);

@@ -185,12 +185,11 @@ export function ifError(call: FunctionCall): Operand {
     return Operand.ofScalar(value);
 }
 
-/** IFERROR's and IFNA's fallback: blank when left out, a 3D Reference handed on, as Excel's fallback was (ADR-0331 §7). */
+/** IFERROR's and IFNA's fallback: blank when left out, a 3D Reference handed on, as Excel's fallback was (ADR-0331 §7), and an array or a range as IF's values are (ADR-0836). */
 export function fallbackOf(call: FunctionCall): Operand {
     if (!call.has(1)) return Operand.blank;
     const fallback = call.operand(1);
-    if (fallback.kind === 'threeD' || fallback.kind === 'union') return fallback;
-    if (isArray(fallback)) return unlifted(call);
+    if (isArray(fallback)) return fallback;
     return Operand.ofScalar(call.evaluator.scalarOf(fallback));
 }
 

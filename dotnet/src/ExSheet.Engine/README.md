@@ -375,8 +375,9 @@ Entry of their own. `Sheet.SpilledFrom(address)` names the Anchor of a spilled c
 another spill in the way, or the Sheet's edge, makes the Anchor `#SPILL!`, and the spill is laid
 out again when the obstacle is cleared; of two spills that would overlap, the Anchor first in
 address order spills. `A1#` reads the spill of the Formula in A1, and is `#REF!` where A1 does not
-spill. Operators work element by element over ranges, and a function that reduces (`SUM`,
-`SUMPRODUCT`) takes an array whole. A blank in a spilled array shows 0. Among `SORT`'s and
+spill. Operators work element by element over ranges, a function that wants one Value is applied to
+each Value of an array given there (`=ROUND(A1:A3,0)`, `=SUM(SUMIF(A:A,{"East","West"},C:C))`, ADR-0836),
+and a function that reduces (`SUM`, `SUMPRODUCT`) takes an array whole. A blank in a spilled array shows 0. Among `SORT`'s and
 `SORTBY`'s keys a blank sorts after numbers, text and booleans, in either order, blanks keeping
 their order: Excel's `SORT` was seen to sort it so after numbers and text in either order and after
 a boolean ascending, keeping two blank keys in their order in a descending sort, and its `SORTBY`
@@ -425,11 +426,11 @@ reads one is refused and shows `#VALUE!`, and a name Excel does not have is Exce
 refused Anchor whose array's shape its text settles spills refusals over that shape; where the shape
 could depend on a Value, nothing spills (ADR-0125, 2026-10-13). The refusals:
 
-- **Functions are not lifted over arrays yet** (ADR-0125). An array where a function wants one
-  Value — `ROUND(A1:A3,0)`, `IF(A1:A3>1,…)` — makes the Formula `#VALUE!`, where Excel 365 applies
-  the function to each Value and spills. The refusal is the Formula's: `IFERROR`, `ISERROR`,
-  `COUNTA` and the rest do not turn it into an answer, given the range or around a call that was
-  given it, so `=IFERROR(LEN(A1:A3),0)` is `#VALUE!`. The `@` operator is refused on entry.
+- **An array that a function is not applied to each Value of** (ADR-0836): one whose elements would each be
+  several Values (`XLOOKUP` with several keys and several columns to return, `SEQUENCE`, `OFFSET` and `INDIRECT`
+  given an array), `TEXTJOIN`'s delimiters, `XLOOKUP`'s and `XMATCH`'s modes, `RANDBETWEEN`, and a range given to
+  `EOMONTH`, `EDATE`, `NETWORKDAYS`, `WORKDAY`, `YEARFRAC` or `MROUND`, which Excel refuses too: write
+  `=EOMONTH(+A1:A3,0)`. The refusal is the Formula's: `IFERROR`, `ISERROR` and `COUNTA` do not turn it into an answer.
 - **An array larger than the engine holds**, more than 2^24 Values, is `#NUM!` (ADR-0125).
 - **`XLOOKUP`'s and `XMATCH`'s binary search** (`search_mode` 2 and −2) answers only over a lookup array sorted
   as the mode says — one kind of value, no blanks, text of ASCII letters, digits and spaces; it is
@@ -457,7 +458,7 @@ could depend on a Value, nothing spills (ADR-0125, 2026-10-13). The refusals:
   that run 18a's answers leave give different answers, and at a cell of its values or dates that is not
   a number (`#VALUE!`); `SORT` and `SORTBY` with two different Error Value keys whose readings
   part, or in a descending sort (`#VALUE!`); a blank `UNIQUE`, `SORT`, `SORTBY`, `FILTER` or `TRANSPOSE` keeps, read
-  by a function whose readings of it part, such as `MATCH`'s lookup array or `LEN` (`#VALUE!`). Each of
+  by a function whose readings of it part, such as `MATCH`'s lookup array (`#VALUE!`). Each of
   these refusals is the Formula's, and every Formula's that reads its cell: no Formula catches it.
 - **Answered as Windows run 18a read Excel** (2026-10-14). `EDATE` from serial 0 counts day 0 by
   `DATE`'s arithmetic at every edge: `EDATE(0,0)` is 0, `EDATE(0,2)` the day that never existed, 60,

@@ -87,9 +87,8 @@ internal static partial class FunctionLibrary
         {
             if (!call.Has(1)) return Operand.Blank;
             var fallback = call.Operand(1);
-            // A 3D Reference is handed on, as Excel's fallback was (ADR-0331 §7).
-            if (fallback.Kind is OperandKind.ThreeD or OperandKind.Union) return fallback;
-            if (IsArray(fallback)) return Unlifted(call);
+            // A 3D Reference is handed on, as Excel's fallback was (ADR-0331 §7), and an array or a range as IF's values are (ADR-0836).
+            if (IsArray(fallback)) return fallback;
             return call.Evaluator.ScalarOf(fallback) is { } caught ? Operand.Of(caught) : Operand.Blank;
         }
         return value is { } v ? Operand.Of(v) : Operand.Blank;

@@ -61,7 +61,8 @@
                 as spilling takes one Value of a range, the cell on its own row or column, and opens with the
                 <a href="exsheet/formulas#array-constants-and-reference-operators"><code>@@</code></a> Excel 365 shows:
                 <code>=A1:A3*2</code> as <code>=@@A1:A3*2</code>. An array formula entered with Ctrl+Shift+Enter opens where a
-                Formula that spills fills the same cells with the same Values.
+                Formula that spills fills the same cells with the same Values, such as
+                <code>{=MAX(IF(B2:B9="Tea",C2:C9))}</code>.
             </li>
             <li>
                 <b>Refused by name, and nothing opens</b>: anything that would change a Value or the number a cell

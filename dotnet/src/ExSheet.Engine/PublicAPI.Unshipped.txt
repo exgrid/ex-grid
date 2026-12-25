@@ -1103,3 +1103,4 @@ static ExSheet.Engine.TableReference.operator ==(ExSheet.Engine.TableReference? 
 ExSheet.Engine.Entry.AsEnteredOver(int rows, int columns, System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry?
 ExSheet.Engine.Entry.WithImplicitIntersection(System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry!
 ExSheet.Engine.Entry.WithoutImplicitIntersection(System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry?
+ExSheet.Engine.Entry.AsArrayFormula(System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry?

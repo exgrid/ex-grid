@@ -166,7 +166,8 @@ The run ExGrid's own by-hand rows need anyway (VZ-14, VZ-16, FN-12e, ED-30, SM-7
   *(2026-10-13, decided with the user: also a refused Anchor whose array's shape could depend on a Value —
   a refused `FILTER`, `UNIQUE`, `SORT`, `SORTBY`, `SEQUENCE` or `LET`, a call that can give a Reference, or
   a function given an array where it wants one Value, `=LEN(A1:A3)`: nothing spills, and the cells its
-  array would cover read as blank (ADR-0125's note of that date). And `PMT`'s last digits are 1 to 11
+  array would cover read as blank (ADR-0125's note of that date; `=LEN(A1:A3)` and its like are settled since
+  2026-12-24, ADR-0836). And `PMT`'s last digits are 1 to 11
   units in the last place at 23 of the 30 observed payments, at two of them in General's 15th digit.)*
   *(2026-10-12, decided with the user: also ExGrid's VZ-18 on the remote-isolation PC. The
   repaint after a reveal is in, and its layer-3 test gates; the check on that PC is not run for `0.1.0`,
