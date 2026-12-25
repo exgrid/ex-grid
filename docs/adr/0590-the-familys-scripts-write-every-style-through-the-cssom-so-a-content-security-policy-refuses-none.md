@@ -118,7 +118,7 @@ declared through a custom property, `--ex-spacer-height`, whose value the CSSOM 
 
 ## Consequences
 
-- `packages/core/src/dom/own-styles.ts` holds `writeStyle` and `OwnStyleSheet`; `grid-view.ts` and `formula-bar.ts`
+- `packages/core/src/dom/own-styles.ts` holds `writeStyle` and `OwnStyleSheet`; the grid's parts and `formula-bar.ts`
   write through them; the pivot's `writeStyle` and the sheet's `setStyle` write through the CSSOM.
 - Layer 3's `content-security-policy.spec.mjs` serves the hosts' pages with the policy and checks CSP-1 and CSP-2
   (the Definition of Done, section 36). The unit tests read a style through `styleOf` and the rules through the

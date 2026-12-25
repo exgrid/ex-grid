@@ -378,6 +378,25 @@ repository's root, `packages/` holds only what npm publishes, and every C# proje
 Docs Site included, moves to `dotnet/` with `ExGrid.slnx` and `global.json`; layer 3 moves to
 `tests/browser/`.)*
 
+*(2026-12-26, the grid and its parts: `GridView`, the class that drew the grid and answered every input, had come
+to 19,389 lines. What it did stands in parts now, each a class in a file of its own in `packages/core/src/dom/`
+that holds the state it alone writes: the scroll, the painters, the keys, the presses, the open edit, the
+clipboard, the Input Order. `GridView` keeps the options and the source it takes, the order of the rows, the
+pass, and the methods its handle calls.*
+
+- *A part is made with the grid and sees it as `GridHost` (`grid-host.ts`), of which it names the members it takes
+  (`Pick<GridHost<Row>, …>`), so what a part depends on is read in one place. What another part knows is asked of
+  that part by its name there: `grid.scroll.topPx`, `grid.kept.selection`.*
+- *A part never writes a field of the grid's or of another part's. What it brings about elsewhere is a call the
+  other answers.*
+- *The grid a part is handed is `GridView` itself, with nothing between. The split first put an object of getters
+  there, made for each grid, and a scroll by one row took a third longer in script, because a pass reads the grid
+  hundreds of times. Without it the times are those of the code before: 0.39 ms a row in both (Chromium 159, 100,000
+  rows of 25 columns, the medians of eight rounds).*
+
+*Nothing a Consumer sees changed: 1,859 scenes driven through the code before and after gave the same markup, calls
+and refusals.)*
+
 ### 14. Blazor's surface is designed afresh, from the Script Core's
 
 No Consumer depends on the current surface yet (the user, 2026-10-24), so Blazor's ExGrid does not
