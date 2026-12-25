@@ -54,6 +54,7 @@ import { ChartNavigator } from './chart-navigator';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { ChartSync, groupOf, indexRead, isReadAlong, rangeHere, type SharedRange, type SharedReading, type SyncedChart, type SyncGroup } from './chart-sync';
 import { pixelOn, placeLayer, svgNodes, svgNs } from './layers';
+import { dropSelection, refuseSelection } from './page-text';
 import { readEnd, writeEnd } from './range-text';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { selectionMarkup } from './selection-drawing';
@@ -572,7 +573,11 @@ export class ChartElement {
         };
         listen('pointermove', e => { this.#onMove(e); });
         listen('pointerdown', e => { this.#onDown(e); });
-        listen('mousedown', e => { this.#onMouseDown(e); });
+        listen('mousedown', e => {
+            dropSelection(e);
+            this.#onMouseDown(e);
+        });
+        listen('selectstart', refuseSelection);
         listen('pointerup', e => { this.#onUp(e); });
         listen('pointercancel', e => { this.#onCancel(e); });
         listen('pointerleave', () => { this.#onLeave(); });

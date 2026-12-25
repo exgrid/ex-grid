@@ -65,6 +65,11 @@ the Enter that ends an IME composition was taken for the user's own (ADR-0080), 
 the grid took the page back to its top (ADR-0204), a coloured shade was laid over the lines and Fills of a frozen
 column (ADR-0206), and a digit typed at Format Cells went into the cell behind it (ADR-0080).
 
+What the first whole run in CI found, before 0.7.0: a drag begun on a chart and carried off it selected the page's text.
+WebKit begins a selection on an element that takes none, `user-select: none`, and with Shift held it extends the page's
+own from where it stands. The chart refuses the first and lets go of the second (`packages/chart/src/dom/page-text.ts`).
+A grid refuses the press itself, and had neither.
+
 ## What this unblocks
 
 Three things were held open pending the browser decision.

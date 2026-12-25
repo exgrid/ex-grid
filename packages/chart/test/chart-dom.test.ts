@@ -2133,6 +2133,28 @@ describe('a chart whose points the user selects', () => {
         expect(clicks).toEqual([1, 2, 3, 1, 4, 4]);
     });
 
+    it('ADR-0017: a drag begun on the plot selects none of the page\'s text, where WebKit begins a selection from it, and text that can be selected is', () => {
+        const { root } = selectable({ definition: one() });
+        const plot = q(root, '.ex-chart-hit', HTMLElement);
+        // What the package's stylesheet says, which these tests load none of.
+        vi.spyOn(window, 'getComputedStyle').mockImplementation(of => {
+            const style = document.createElement('div').style;
+            vi.spyOn(style, 'getPropertyValue').mockImplementation(name => (name === '-webkit-user-select' && of === plot ? 'none' : 'auto'));
+            return style;
+        });
+        const words = document.createElement('p');
+        words.textContent = 'The page\'s own text';
+        document.body.append(words);
+        getSelection()?.selectAllChildren(words);
+        plot.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        expect(String(getSelection())).toBe('The page\'s own text');
+        // With Shift held the browser would extend it to the press.
+        plot.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, shiftKey: true }));
+        expect(String(getSelection())).toBe('');
+        expect([plot, root].map(from => from.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true })))).toEqual([false, true]);
+        vi.restoreAllMocks();
+    });
+
     it('ADR-0935: a drag with Shift held draws a box and selects what stands in it, and one with none narrows as it did', () => {
         const ranges: (ChartRange | null)[] = [];
         const { root, raised } = selectable({ definition: one(), onRangeChanged: r => { ranges.push(r); } });
