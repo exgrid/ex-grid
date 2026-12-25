@@ -1844,6 +1844,12 @@ interface RowPaint<Row> {
     readonly repeated: ReadonlyMap<number, RepeatedCell>;
 }
 
+/** The row at the top edge of the view, and how far into it the edge is. */
+interface TopShown {
+    readonly row: number;
+    readonly intoPx: number;
+}
+
 /** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
  * the frame it waits for. */
 interface Repaint {
@@ -3087,6 +3093,14 @@ export class GridView<Row> {
     #viewScrollUnclamped = false;
     // The row a new page size brings to the top of the view, once the geometry over it is made (ADR-0015).
     #topRowOwed: number | undefined;
+    // The Layout Ceiling as the view meets it (ADR-0053, "The rows in view stay in view"): whether one was heard that
+    // no pass has painted, the top of the view kept over it, whether this pass moved the offset to keep it, where the
+    // browser put the offset the grid wrote before the first ceiling, and the offset the last scroll left.
+    #ceilingUnpainted = false;
+    #topKeptOverCeiling: TopShown | undefined;
+    #movedOverCeiling = false;
+    #landedUntoldPx: number | undefined;
+    #scrolledFrom: { readonly topPx: number; readonly geometry: ViewportGeometry } | undefined;
     #layerInputs: Readonly<Record<string, unknown>> | undefined;
     // The Reference Outline options (ADR-0057), and the colouring, columns and key colours they make.
     #referenceOptions: ReferenceOutlineOptions = {
@@ -3480,10 +3494,7 @@ export class GridView<Row> {
                 this.#nameParentWithoutHeight(report.contentHeightPx);
                 this.#invalidate();
             }));
-            this.#stops.push(reports.observeCeiling(tallest, ceilingPx => {
-                this.#ceilingPx = ceilingPx;
-                this.#invalidate();
-            }));
+            this.#stops.push(reports.observeCeiling(tallest, ceilingPx => { this.#hearCeiling(ceilingPx); }, () => { this.#invalidate(); }));
             this.#stops.push(reports.observeDevicePixel(root, ratio => {
                 this.#devicePixelRatio = ratio;
                 this.#invalidate();
@@ -4803,8 +4814,12 @@ export class GridView<Row> {
         if (this.#repaint !== undefined) return;
         // The offsets the browser holds, read on the scroll it reports, and at a press before it is reported
         // (#onRootPress): the one read this grid makes.
-        const top = this.#scroller.scrollTop;
+        const held = this.#scroller.scrollTop;
         const left = this.#scroller.scrollLeft;
+        // Where the browser put an offset the grid wrote before it told the Layout Ceiling is not a scroll: the grid
+        // still means the offset it wrote. Any other offset is somebody's, and stands (ADR-0053).
+        if (held !== this.#landedUntoldPx) this.#landedUntoldPx = undefined;
+        const top = this.#landedUntoldPx === undefined ? held : this.#scrollTopPx;
         if (top === this.#scrollTopPx && left === this.#scrollLeftPx) return;
         // The user scrolled away from a move whose cell is not painted yet: the page no longer follows it
         // (ADR-0204).
@@ -4816,6 +4831,7 @@ export class GridView<Row> {
         if (top !== this.#scrollTopPx) this.#dropHover();
         const painted = this.#visible;
         const previousLeftPx = this.#scrollLeftPx;
+        this.#scrolledFrom = this.#geometry === undefined ? undefined : { topPx: this.#scrollTopPx, geometry: this.#geometry };
         this.#scrollTopPx = top;
         this.#scrollLeftPx = left;
         const landed = this.#geometry?.sliceAt(top);
@@ -4876,8 +4892,12 @@ export class GridView<Row> {
             // step is written so too (ADR-0008).
             this.#scroller.scrollTop = this.#scrollTopPx;
             this.#scroller.scrollLeft = this.#scrollLeftPx;
+            this.#scrolledFrom = undefined;
+            if (this.#ceilingPx === undefined) this.#landedUntoldPx = this.#scroller.scrollTop;
         }
-        if (revealed) this.#repaintAfterReveal(this.#scrollTopPx, this.#scrollLeftPx);
+        if (this.#movedOverCeiling) this.#repaint?.cancel();
+        if (revealed || this.#movedOverCeiling) this.#repaintAfterReveal(this.#scrollTopPx, this.#scrollLeftPx);
+        this.#movedOverCeiling = false;
         this.#focusEditor();
         this.#gateReferenceTexts();
         this.#raiseRangeIfUncovered();
@@ -4903,6 +4923,7 @@ export class GridView<Row> {
             && (this.#followArmed === undefined || this.#visible === undefined)
             && this.#cancelFollow === undefined
             && this.#clipboardWrites === 0 && this.#viewportReport !== undefined && this.#ceilingPx !== undefined
+            && !this.#ceilingUnpainted
             && !(this.#popover?.kind === 'column' && this.#popover.panel?.fetching === true)
             && this.#findStepping === undefined && this.#errorStepping === undefined && !this.#errorCount.asking && this.#replacing === 0 && this.#pending === undefined
             && this.#settledMessage?.awaited !== true && this.#settledHolds === 0);
@@ -5032,7 +5053,10 @@ export class GridView<Row> {
             panelHeights: this.#rowPanelHeightsNow(),
         };
         const geometry = size === undefined ? new ViewportGeometry(rows) : new PageGeometry(firstRow, rows);
-        const top = this.#topRowOwed === undefined ? this.#topKeptUnderHeights(firstRow) : { row: this.#topRowOwed, intoPx: 0 };
+        const kept = this.#topKeptOverCeiling;
+        this.#topKeptOverCeiling = undefined;
+        this.#ceilingUnpainted = false;
+        const top = this.#topRowOwed === undefined ? kept ?? this.#topKeptUnderHeights(firstRow) : { row: this.#topRowOwed, intoPx: 0 };
         this.#geometry = geometry;
         this.#geometryHeights = rows.rowHeights;
         this.#geometryPanels = rows.panelHeights;
@@ -5042,6 +5066,7 @@ export class GridView<Row> {
             if (offset !== this.#scrollTopPx || top.intoPx === 0) {
                 this.#scrollTopPx = offset;
                 this.#scrollOwed = true;
+                this.#movedOverCeiling = top === kept;
             }
         }
         // Offsets from a view of other rows may lie past these rows' end. They are kept inside here, as the browser
@@ -5061,15 +5086,52 @@ export class GridView<Row> {
     // The row at the top edge and how far into it the edge is, where the source has named other heights, or opened or closed
     // a Row Panel, since the last pass (ADR-0870, ADR-0876): rows that grow or shrink above the Viewport move nothing in it, as another row height does not
     // (ADR-0028). None at the top of the result, where nothing is above.
-    #topKeptUnderHeights(firstRow: number): { readonly row: number; readonly intoPx: number } | undefined {
-        const was = this.#geometry;
-        if (was === undefined || this.#scrollTopPx <= 0) return undefined;
+    #topKeptUnderHeights(firstRow: number): TopShown | undefined {
         if (sameHeights(this.#geometryHeights, this.#rowHeightsNow()) && sameHeights(this.#geometryPanels, this.#rowPanelHeightsNow())) return undefined;
         // Another page is another set of rows, shown from where the turn put it (ADR-0015).
-        if (was instanceof PageGeometry && was.firstRow !== firstRow) return undefined;
-        const offset = was.contentOffsetAt(Math.min(this.#scrollTopPx, was.maxScrollTopPx));
+        if (this.#geometry instanceof PageGeometry && this.#geometry.firstRow !== firstRow) return undefined;
+        return this.#topShown(this.#geometry, this.#scrollTopPx);
+    }
+
+    #topShown(was: ViewportGeometry | undefined, scrollTopPx: number): TopShown | undefined {
+        if (was === undefined || scrollTopPx <= 0) return undefined;
+        const offset = was.contentOffsetAt(Math.min(scrollTopPx, was.maxScrollTopPx));
         const row = was.rowAt(offset);
         return row === undefined ? undefined : { row, intoPx: offset - was.offsetPxOf(row) };
+    }
+
+    // The browser lays a box out no taller than `ceilingPx` from here on (ADR-0053). The rows in view stay in view: the
+    // next pass works the offset out again from the row at the top edge.
+    #hearCeiling(ceilingPx: number): void {
+        const first = this.#ceilingPx === undefined;
+        const placed = this.#landedUntoldPx !== undefined;
+        this.#ceilingPx = ceilingPx;
+        this.#landedUntoldPx = undefined;
+        this.#ceilingUnpainted = true;
+        this.#showSettled(false);
+        if (this.#topKeptOverCeiling !== undefined) return;
+        if (first) {
+            // The first one told is the initial measurement: an offset somebody else scrolled to is read through the
+            // geometry it gives. One the grid wrote itself was worked out without it, and is worked out again.
+            if (placed) this.#topKeptOverCeiling = this.#topShown(this.#geometry, this.#scrollTopPx);
+            return;
+        }
+        // An offset past the furthest the new ceiling lets the browser hold was cut there by the browser as it laid the
+        // rows out, which is no scroll of anybody's. Its scroll event is still to come, or, where something on the page
+        // read a layout first, has been heard as a scroll to that end. The grid's own offsets never reach it: a
+        // compressed spacer stops a margin short of the ceiling.
+        const furthest = ceilingPx + this.#bandHeightPx - this.#visibleHeightPx;
+        const from = this.#scrolledFrom;
+        const short = ViewportGeometry.layoutCeilingMarginPx / 2;
+        if (from !== undefined && from.topPx > furthest
+            && Math.abs(this.#scrollTopPx - (ceilingPx - this.#visibleHeightPx)) <= this.#bandHeightPx + short) {
+            this.#topKeptOverCeiling = this.#topShown(from.geometry, from.topPx);
+            return;
+        }
+        // Otherwise the view gives way to a scroll the grid has not heard yet. Within two pixels it is the same offset:
+        // this far down the browser keeps it in single precision, in pixels of the zoom that changed.
+        if (this.#scrollTopPx <= furthest && Math.abs(this.#scroller.scrollTop - this.#scrollTopPx) > 2) return;
+        this.#topKeptOverCeiling = this.#topShown(this.#geometry, this.#scrollTopPx);
     }
 
     #groupSpansNow(): GroupSpanIndex | undefined {

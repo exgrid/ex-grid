@@ -32,7 +32,8 @@ describe('the Layout Ceiling report (ADR-0053)', () => {
         vi.useFakeTimers();
         const lays = drivenObserver();
         const told: number[] = [];
-        const stop = browserReports.observeCeiling(document.createElement('div'), ceilingPx => { told.push(ceilingPx); });
+        let heard = 0;
+        const stop = browserReports.observeCeiling(document.createElement('div'), ceilingPx => { heard = ceilingPx; }, () => { told.push(heard); });
 
         lays(33_554_400);
         vi.runAllTimers();

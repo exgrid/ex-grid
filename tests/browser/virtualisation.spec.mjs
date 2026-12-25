@@ -1,4 +1,4 @@
-import { test, expect, alterPage, circuitQuiet, revealRepainted, dataRowCount } from './fixtures.mjs';
+import { test, expect, alterPage, circuitQuiet, revealRepainted, dataRowCount, scrollRowToTop } from './fixtures.mjs';
 
 // The structural invariants that produce the timing (Definition of Done §1), at the
 // Definition of Done's own scenario (§12): /wide, 1,000,000 rows × 100 columns, 28px
@@ -301,6 +301,34 @@ test('a scroll to the end made as the grid becomes ready is not undone by the La
     expect(first, 'the scroll was undone').toBeGreaterThan(ROWS / 2);
     // Compressed or not, on either host: the end is the end.
     await expectRowPainted(page, ROWS - 1);
+});
+
+// ADR-0053: the browser lays a box out no taller than its ceiling over the zoom, so a zoom moves the ceiling under a
+// grid of 10⁶ rows. At 150% it cut the offset short, and the grid painted rows 100,000 further on; coming back it
+// painted others again. The page's zoom stands in for the browser's own, which no script can set: both scale the
+// lengths laid out, which is what the ceiling is told in.
+test('a zoom keeps the rows in view of 10⁶ rows, and so does coming back from it (ADR-0053, VZ-15) @behaviour', async ({ page }) => {
+    const grid = await openWide(page);
+    const scrolledTo = 900_000;
+    await scrollRowToTop(grid, scrolledTo);
+    const firstRow = async () => Number(await grid.locator('.ex-viewport').getAttribute('data-ex-first-row'));
+
+    await alterPage(page, () => () => { document.documentElement.style.zoom = ''; });
+    for (const zoom of [1.5, 1, 2, 1]) {
+        await page.evaluate((z) => { document.documentElement.style.zoom = z; }, zoom);
+        // The length the grid writes once it is told the ceiling this zoom lays the probe out at: the rows' and the
+        // header's own where that fits, and the ceiling less the margin where it does not. So no reading is taken of
+        // the zoom before, whatever the display's scale (chrome-150 runs this too).
+        await expect.poll(() => grid.evaluate((root, content) => {
+            const spacer = root.querySelector(':scope > .ex-scroller > .ex-spacer');
+            const ceiling = root.querySelector(':scope > .ex-ceiling-probe > div').offsetHeight;
+            const told = content <= ceiling ? content : ceiling - 256;
+            return Math.abs(Number.parseFloat(spacer.style.getPropertyValue('--ex-spacer-height')) - told) <= 1;
+        }, (ROWS + 1) * 28), `the ceiling at a zoom of ${zoom} was never told`).toBe(true);
+        await revealRepainted(page);
+        expect(await firstRow(), `the first row in view at a zoom of ${zoom}`).toBe(scrolledTo);
+        await expectRowPainted(page, scrolledTo);
+    }
 });
 
 test('scrolling changes which rows exist, not how many elements do (ADR-0004 P1, across a scroll) @behaviour', async ({ page }) => {

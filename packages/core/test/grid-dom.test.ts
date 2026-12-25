@@ -181,8 +181,8 @@ describe('createGrid', () => {
             override observeViewport(scroller: HTMLElement, tell: Parameters<Told['observeViewport']>[1]): () => void {
                 return counted('viewport', super.observeViewport(scroller, tell));
             }
-            override observeCeiling(probe: HTMLElement, tell: (px: number) => void): () => void {
-                return counted('ceiling', super.observeCeiling(probe, tell));
+            override observeCeiling(probe: HTMLElement, hear: (px: number) => void, tell: () => void): () => void {
+                return counted('ceiling', super.observeCeiling(probe, hear, tell));
             }
             override observeDevicePixel(element: HTMLElement, tell: (ratio: number) => void): () => void {
                 return counted('device pixel', super.observeDevicePixel(element, tell));
