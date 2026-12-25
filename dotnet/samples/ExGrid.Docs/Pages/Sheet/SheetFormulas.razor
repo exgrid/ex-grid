@@ -167,9 +167,8 @@
                 leaves out</a>, and filtering computes them again. A cell
                 whose Formula calls either anywhere — inside a larger expression, under <code>IF</code>, or in the
                 Anchor of the Spill Range it belongs to — is nested, as Excel counts one: <code>SUBTOTAL</code> and
-                <code>AGGREGATE</code>'s options 0 to 3 pass over it, and options 4 to 7 count its value. An
-                <code>AGGREGATE</code> function number for a function the Sheet does not have, such as 13,
-                <code>MODE.SNGL</code>, is <code>#VALUE!</code>. Given text or a boolean in place of its array,
+                <code>AGGREGATE</code>'s options 0 to 3 pass over it, and options 4 to 7 count its value.
+                <code>AGGREGATE</code> takes all nineteen of Excel's function numbers. Given text or a boolean in place of its array,
                 <code>AGGREGATE</code>'s <code>LARGE</code> and <code>SMALL</code> find no number, as Excel's do:
                 <code>=AGGREGATE(14,6,"5",1)</code> is <code>#NUM!</code>.
             </li>

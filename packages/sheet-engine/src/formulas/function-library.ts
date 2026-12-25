@@ -15,6 +15,7 @@ import * as financial from './functions/financial';
 import * as logic from './functions/logic';
 import * as lookup from './functions/lookup';
 import * as math from './functions/math';
+import * as statistics from './functions/statistics';
 import * as subtotal from './functions/subtotal';
 import * as text from './functions/text';
 import * as trigonometry from './functions/trigonometry';
@@ -71,6 +72,9 @@ const oneSheetAfterFirst = (index: number): ThreeDArgument => index >= 1 ? 'oneS
 const oneSheetAfterSecond = (index: number): ThreeDArgument => index >= 2 ? 'oneSheet' : 'value';
 
 const valueErrorEverywhere = (): ThreeDArgument => 'valueError';
+
+/** Excel has not been asked what a 3D Reference is to it: the Formula is refused (ADR-0840 §4). */
+const unasked = (): ThreeDArgument => 'unasked';
 
 /** ROUNDUP: away from zero. */
 function roundUp(call: FunctionCall): Operand {
@@ -275,8 +279,13 @@ function declare(): FunctionDefinition[] {
                     { value: '10', text: '10 - VAR.S' },
                     { value: '11', text: '11 - VAR.P' },
                     { value: '12', text: '12 - MEDIAN' },
+                    { value: '13', text: '13 - MODE.SNGL' },
                     { value: '14', text: '14 - LARGE' },
                     { value: '15', text: '15 - SMALL' },
+                    { value: '16', text: '16 - PERCENTILE.INC' },
+                    { value: '17', text: '17 - QUARTILE.INC' },
+                    { value: '18', text: '18 - PERCENTILE.EXC' },
+                    { value: '19', text: '19 - QUARTILE.EXC' },
                 ],
                 1: [
                     { value: '0', text: '0 - Ignore nested SUBTOTAL and AGGREGATE functions' },
@@ -364,6 +373,58 @@ function declare(): FunctionDefinition[] {
                 ],
             },
         }),
+        // ADR-0840: the statistics that were left, and the legacy names of those already here.
+        new FunctionDefinition('AVERAGEA', 1, open, 'value1, [value2], ...', 'Returns the average of its arguments, text counting as 0 and TRUE as 1.', statistics.averageA, { threeD: across }),
+        new FunctionDefinition('MAXA', 1, open, 'value1, [value2], ...', 'Returns the largest value in a list of arguments, text counting as 0 and TRUE as 1.', statistics.maxA, { threeD: across }),
+        new FunctionDefinition('MINA', 1, open, 'value1, [value2], ...', 'Returns the smallest value in a list of arguments, text counting as 0 and TRUE as 1.', statistics.minA, { threeD: across }),
+        new FunctionDefinition('STDEVA', 1, open, 'value1, [value2], ...', 'Estimates standard deviation based on a sample, text counting as 0 and TRUE as 1.', statistics.stdevA, { threeD: across }),
+        new FunctionDefinition('STDEVPA', 1, open, 'value1, [value2], ...', 'Calculates standard deviation based on the entire population, text counting as 0 and TRUE as 1.', statistics.stdevPA, { threeD: across }),
+        new FunctionDefinition('VARA', 1, open, 'value1, [value2], ...', 'Estimates variance based on a sample, text counting as 0 and TRUE as 1.', statistics.varA, { threeD: across }),
+        new FunctionDefinition('VARPA', 1, open, 'value1, [value2], ...', 'Calculates variance based on the entire population, text counting as 0 and TRUE as 1.', statistics.varPA, { threeD: across }),
+        new FunctionDefinition('STDEV', 1, open, 'number1, [number2], ...', 'Estimates standard deviation based on a sample. The same as STDEV.S.', math.stdevS, { threeD: across }),
+        new FunctionDefinition('STDEVP', 1, open, 'number1, [number2], ...', 'Calculates standard deviation based on the entire population. The same as STDEV.P.', math.stdevP, { threeD: across }),
+        new FunctionDefinition('VAR', 1, open, 'number1, [number2], ...', 'Estimates variance based on a sample. The same as VAR.S.', math.varS, { threeD: across }),
+        new FunctionDefinition('VARP', 1, open, 'number1, [number2], ...', 'Calculates variance based on the entire population. The same as VAR.P.', math.varP, { threeD: across }),
+        new FunctionDefinition('RANK', 2, 3, 'number, ref, [order]', 'Returns the rank of a number in a list of numbers. The same as RANK.EQ.', math.rankEq, { threeD: acrossSecond, referenceOnly: { first: 1, last: 1 } }),
+        new FunctionDefinition('RANK.AVG', 2, 3, 'number, ref, [order]', 'Returns the rank of a number in a list of numbers, equal numbers sharing the mean of their ranks.', statistics.rankAvg, { threeD: unasked, referenceOnly: { first: 1, last: 1 } }),
+        new FunctionDefinition('SUMSQ', 1, open, 'number1, [number2], ...', 'Returns the sum of the squares of the arguments.', statistics.sumSq, { threeD: unasked }),
+        new FunctionDefinition('SUMX2MY2', 2, 2, 'array_x, array_y', 'Returns the sum of the difference of squares of corresponding values in two arrays.', statistics.sumX2MY2, { threeD: unasked }),
+        new FunctionDefinition('SUMX2PY2', 2, 2, 'array_x, array_y', 'Returns the sum of the sum of squares of corresponding values in two arrays.', statistics.sumX2PY2, { threeD: unasked }),
+        new FunctionDefinition('SUMXMY2', 2, 2, 'array_x, array_y', 'Returns the sum of squares of differences of corresponding values in two arrays.', statistics.sumXMY2, { threeD: unasked }),
+        new FunctionDefinition('PERCENTILE.INC', 2, 2, 'array, k', 'Returns the k-th percentile of values in a range, where k is from 0 to 1, inclusive.', statistics.percentileInc, { threeD: unasked }),
+        new FunctionDefinition('PERCENTILE.EXC', 2, 2, 'array, k', 'Returns the k-th percentile of values in a range, where k is from 0 to 1, exclusive.', statistics.percentileExc, { threeD: unasked }),
+        new FunctionDefinition('PERCENTILE', 2, 2, 'array, k', 'Returns the k-th percentile of values in a range. The same as PERCENTILE.INC.', statistics.percentileInc, { threeD: unasked }),
+        new FunctionDefinition('QUARTILE.INC', 2, 2, 'array, quart', 'Returns the quartile of a data set, based on percentile values from 0 to 1, inclusive.', statistics.quartileInc, { threeD: unasked }),
+        new FunctionDefinition('QUARTILE.EXC', 2, 2, 'array, quart', 'Returns the quartile of a data set, based on percentile values from 0 to 1, exclusive.', statistics.quartileExc, { threeD: unasked }),
+        new FunctionDefinition('QUARTILE', 2, 2, 'array, quart', 'Returns the quartile of a data set. The same as QUARTILE.INC.', statistics.quartileInc, { threeD: unasked }),
+        new FunctionDefinition('PERCENTRANK.INC', 2, 3, 'array, x, [significance]', 'Returns the rank of a value in a data set as a percentage (0 to 1, inclusive) of the data set.', statistics.percentRankInc, { threeD: unasked }),
+        new FunctionDefinition('PERCENTRANK.EXC', 2, 3, 'array, x, [significance]', 'Returns the rank of a value in a data set as a percentage (0 to 1, exclusive) of the data set.', statistics.percentRankExc, { threeD: unasked }),
+        new FunctionDefinition('PERCENTRANK', 2, 3, 'array, x, [significance]', 'Returns the percentage rank of a value in a data set. The same as PERCENTRANK.INC.', statistics.percentRankInc, { threeD: unasked }),
+        new FunctionDefinition('MODE.SNGL', 1, open, 'number1, [number2], ...', 'Returns the most frequently occurring value in a data set.', statistics.modeSngl, { threeD: unasked }),
+        new FunctionDefinition('MODE.MULT', 1, open, 'number1, [number2], ...', 'Returns a vertical array of the most frequently occurring values in a data set.', statistics.modeMult, { threeD: unasked }),
+        new FunctionDefinition('MODE', 1, open, 'number1, [number2], ...', 'Returns the most common value in a data set. The same as MODE.SNGL.', statistics.modeSngl, { threeD: unasked }),
+        new FunctionDefinition('GEOMEAN', 1, open, 'number1, [number2], ...', 'Returns the geometric mean.', statistics.geoMean, { threeD: unasked }),
+        new FunctionDefinition('HARMEAN', 1, open, 'number1, [number2], ...', 'Returns the harmonic mean.', statistics.harMean, { threeD: unasked }),
+        new FunctionDefinition('TRIMMEAN', 2, 2, 'array, percent', 'Returns the mean of the interior of a data set.', statistics.trimMean, { threeD: unasked }),
+        new FunctionDefinition('AVEDEV', 1, open, 'number1, [number2], ...', 'Returns the average of the absolute deviations of data points from their mean.', statistics.aveDev, { threeD: unasked }),
+        new FunctionDefinition('DEVSQ', 1, open, 'number1, [number2], ...', 'Returns the sum of squares of deviations.', statistics.devSq, { threeD: unasked }),
+        new FunctionDefinition('SKEW', 1, open, 'number1, [number2], ...', 'Returns the skewness of a distribution.', statistics.skew, { threeD: unasked }),
+        new FunctionDefinition('SKEW.P', 1, open, 'number1, [number2], ...', 'Returns the skewness of a distribution based on a population.', statistics.skewP, { threeD: unasked }),
+        new FunctionDefinition('KURT', 1, open, 'number1, [number2], ...', 'Returns the kurtosis of a data set.', statistics.kurt, { threeD: unasked }),
+        new FunctionDefinition('CORREL', 2, 2, 'array1, array2', 'Returns the correlation coefficient between two data sets.', statistics.correl, { threeD: unasked }),
+        new FunctionDefinition('PEARSON', 2, 2, 'array1, array2', 'Returns the Pearson product moment correlation coefficient.', statistics.correl, { threeD: unasked }),
+        new FunctionDefinition('RSQ', 2, 2, 'known_y\'s, known_x\'s', 'Returns the square of the Pearson product moment correlation coefficient.', statistics.rSq, { threeD: unasked }),
+        new FunctionDefinition('COVARIANCE.P', 2, 2, 'array1, array2', 'Returns covariance, the average of the products of paired deviations.', statistics.covarianceP, { threeD: unasked }),
+        new FunctionDefinition('COVARIANCE.S', 2, 2, 'array1, array2', 'Returns the sample covariance, the average of the products of paired deviations.', statistics.covarianceS, { threeD: unasked }),
+        new FunctionDefinition('COVAR', 2, 2, 'array1, array2', 'Returns covariance. The same as COVARIANCE.P.', statistics.covarianceP, { threeD: unasked }),
+        new FunctionDefinition('SLOPE', 2, 2, 'known_y\'s, known_x\'s', 'Returns the slope of the linear regression line.', statistics.slope, { threeD: unasked }),
+        new FunctionDefinition('INTERCEPT', 2, 2, 'known_y\'s, known_x\'s', 'Returns the intercept of the linear regression line.', statistics.intercept, { threeD: unasked }),
+        new FunctionDefinition('STEYX', 2, 2, 'known_y\'s, known_x\'s', 'Returns the standard error of the predicted y-value for each x in the regression.', statistics.steYX, { threeD: unasked }),
+        new FunctionDefinition('FORECAST.LINEAR', 3, 3, 'x, known_y\'s, known_x\'s', 'Returns a future value along a linear trend.', statistics.forecastLinear, { threeD: unasked }),
+        new FunctionDefinition('FORECAST', 3, 3, 'x, known_y\'s, known_x\'s', 'Returns a future value along a linear trend. The same as FORECAST.LINEAR.', statistics.forecastLinear, { threeD: unasked }),
+        new FunctionDefinition('FREQUENCY', 2, 2, 'data_array, bins_array', 'Returns a frequency distribution as a vertical array.', statistics.frequency, { threeD: unasked }),
+        new FunctionDefinition('STANDARDIZE', 3, 3, 'x, mean, standard_dev', 'Returns a normalized value.', statistics.standardize, { threeD: unasked }),
+        new FunctionDefinition('PROB', 3, 4, 'x_range, prob_range, lower_limit, [upper_limit]', 'Returns the probability that values in a range are between two limits.', statistics.prob, { threeD: unasked }),
     ];
 }
 

@@ -44,19 +44,16 @@ internal static partial class FunctionLibrary
     }
 
     /// <summary>
-    /// AGGREGATE: function numbers 1 to 12 over references (the reference form) and 14 and 15 —
-    /// LARGE and SMALL — over an array and its k (the array form), with options 0 to 7. Options 0 to 3
+    /// AGGREGATE: function numbers 1 to 13 over references (the reference form) and 14 to 19 —
+    /// LARGE, SMALL, PERCENTILE.INC, QUARTILE.INC, PERCENTILE.EXC and QUARTILE.EXC — over an array and its k (the array form), with options 0 to 7. Options 0 to 3
     /// pass over a nested cell (<see cref="IsNested"/>), and options 4 to 7 count its Value, as Excel
     /// does (AGGREGATE-025, 042 to 051); options 2, 3, 6 and 7 pass over Error Values; options 1, 3,
     /// 5 and 7 pass over the rows the referenced Sheet hides (ADR-0731).
     /// A function number or option that is not whole is truncated toward zero, as SUBTOTAL's is. The
     /// array form takes a Value given directly as an array of that one Value: a number is its one
     /// number (AGGREGATE-039), and text or a boolean leaves no number, so <c>#NUM!</c> (AGGREGATE-061).
-    /// Its k is read as LARGE's and SMALL's (<see cref="KthOf"/>).
-    /// Refused (<see cref="Evaluator.Refuse"/>: <c>#VALUE!</c>, the Formula's): the function numbers of
-    /// functions the engine does not support (13, MODE.SNGL; 16 to 19, PERCENTILE and QUARTILE), where Excel
-    /// answers (AGGREGATE-027 to 031). <c>#VALUE!</c>, as Excel's: a number or option outside Excel's, LARGE
-    /// or SMALL without its k (as Microsoft documents) or with an argument after it, and an argument
+    /// Its k is read as the function's own is. <c>#VALUE!</c>, as Excel's: a number or option outside
+    /// Excel's, the array form without its k (as Microsoft documents) or with an argument after it, and an argument
     /// of the reference form that is no reference when it is computed.
     /// </summary>
     private static Operand Aggregate(FunctionCall call)
@@ -65,13 +62,11 @@ internal static partial class FunctionLibrary
         var option = 0;
         if (call.Has(1) && !TryTruncated(call, 1, out option, out failure)) return failure;
         if (function is < 1 or > 19 || option is < 0 or > 7) return Operand.Of(ErrorValue.Value);
-        // MODE.SNGL, PERCENTILE.INC, QUARTILE.INC, PERCENTILE.EXC and QUARTILE.EXC are not declared: refused.
-        if (function is 13 or > 15) return call.Evaluator.Refuse();
         var skipNested = option <= 3;
         var passOverErrors = option is 2 or 3 or 6 or 7;
         var skipHidden = option % 2 == 1;
         var values = new List<Value>();
-        if (function <= 12)
+        if (function <= 13)
         {
             for (var i = 2; i < call.Count; i++)
             {
@@ -182,9 +177,16 @@ internal static partial class FunctionLibrary
             10 => SpreadOf(numbers, sample: true, root: false),
             11 => SpreadOf(numbers, sample: false, root: false),
             12 => MedianOf(numbers),
+            13 => ModeOf(numbers),
             14 => KthOf(numbers, k!.Value, largest: true),
             15 => KthOf(numbers, k!.Value, largest: false),
+            16 => PercentileIncOf(Sorted(numbers), k!.Value),
+            17 => QuartileIncOf(Sorted(numbers), k!.Value),
+            18 => PercentileExcOf(Sorted(numbers), k!.Value),
+            19 => QuartileExcOf(Sorted(numbers), k!.Value),
             _ => throw new ArgumentOutOfRangeException(nameof(function), function, "No such function number."),
         };
     }
+
+    private static List<double> Sorted(List<double> numbers) => [.. numbers.Order()];
 }

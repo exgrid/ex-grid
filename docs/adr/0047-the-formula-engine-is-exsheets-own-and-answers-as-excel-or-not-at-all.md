@@ -1066,3 +1066,10 @@ the other way. e^x and ln x are held by `CorrectlyRoundedTests` and by every Exc
 difference between the two engines, a last bit included, fails it. It compares the C# engine on Linux's
 .NET with the TypeScript engine on Node's V8 only; the Windows runtime and the other browsers' engines are
 held by the absence of any call into their libraries, which the table checks only at its own arguments.
+
+## The rest of Excel's functions, from Microsoft's documentation *(2026-12-24, asked for by the user)*
+
+[ADR-0840](./0840-functions-are-admitted-from-microsofts-documentation-and-refused-where-it-leaves-a-case-open.md)
+says how a function no Windows run has asked Excel about is admitted, and lists each group: the statistics first,
+which also give `AGGREGATE` its function numbers 13 and 16 to 19. The rule of this ADR stands for each of them: Excel's
+answer, or a refusal.

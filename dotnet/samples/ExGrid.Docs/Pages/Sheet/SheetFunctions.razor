@@ -1,4 +1,5 @@
 @page "/exsheet/functions"
+@using ExGrid.Docs.Examples.Sheet
 @using global::ExSheet.Engine
 
 @* ExSheet's functions (ADR-0110, ADR-0047), a reference page: every function the engine supports, from its
@@ -47,6 +48,15 @@
     {
         <p class="docs-notes-none">No supported function's name or description holds “@_filter”.</p>
     }
+
+    <DocsSection Title="Functions at work">
+        @* The Examples of the functions, by kind. *@
+        <DocsExample Title="Statistics" Builtin="typeof(SalesStatistics)" Mud="typeof(SalesStatisticsMud)" Files="@(["Examples/Sheet/WeeklySales.cs"])">
+            Type another figure in column C and every statistic follows it. <code>FREQUENCY</code> in I2 spills one count more
+            than there are bins: the last counts the weeks above them all. <code>FORECAST.LINEAR</code> reads the line of least
+            squares that <code>SLOPE</code> gives the steepness of.
+        </DocsExample>
+    </DocsSection>
 
     @if (FunctionCatalogue.Pending.Count > 0)
     {

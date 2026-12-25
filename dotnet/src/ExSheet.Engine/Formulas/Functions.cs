@@ -74,6 +74,9 @@ internal static partial class FunctionLibrary
 
     private static ThreeDArgument ValueErrorEverywhere(int index, int count) => ThreeDArgument.ValueError;
 
+    /// <summary>Excel has not been asked what a 3D Reference is to it: the Formula is refused (ADR-0840 §4).</summary>
+    private static ThreeDArgument Unasked(int index, int count) => ThreeDArgument.Unasked;
+
     private static partial IEnumerable<FunctionDefinition> Declare() =>
     [
         new("SUM", 1, Open, "number1, [number2], ...", "Adds its arguments.", Sum) { ThreeD = Across },
@@ -221,7 +224,7 @@ internal static partial class FunctionLibrary
         new("AGGREGATE", 3, Open, "function_num, options, ref1, [ref2], ...", "Returns an aggregate in a list or database.", Aggregate)
         {
             ThreeD = OneSheetAfterSecond,
-            // The functions the engine supports, of Excel's nineteen (13 and 16 to 19 are #VALUE!), and
+            // Excel's nineteen functions and
             // the eight options, with Excel's texts as the seventeenth Windows run read them (Part B's b4;
             // ADR-0047, 2026-10-10). Its third and fourth arguments take a Value (the array form's array
             // and k); from the fifth on, a Reference only: Excel refuses AGGREGATE(14,6,A1:A11,1,2) on entry.
@@ -233,7 +236,8 @@ internal static partial class FunctionLibrary
                     new("1", "1 - AVERAGE"), new("2", "2 - COUNT"), new("3", "3 - COUNTA"), new("4", "4 - MAX"),
                     new("5", "5 - MIN"), new("6", "6 - PRODUCT"), new("7", "7 - STDEV.S"), new("8", "8 - STDEV.P"),
                     new("9", "9 - SUM"), new("10", "10 - VAR.S"), new("11", "11 - VAR.P"), new("12", "12 - MEDIAN"),
-                    new("14", "14 - LARGE"), new("15", "15 - SMALL"),
+                    new("13", "13 - MODE.SNGL"), new("14", "14 - LARGE"), new("15", "15 - SMALL"), new("16", "16 - PERCENTILE.INC"),
+                    new("17", "17 - QUARTILE.INC"), new("18", "18 - PERCENTILE.EXC"), new("19", "19 - QUARTILE.EXC"),
                 ],
                 [1] =
                 [
@@ -327,6 +331,58 @@ internal static partial class FunctionLibrary
                 ],
             },
         },
+        // ADR-0840: the statistics that were left, and the legacy names of those already here.
+        new("AVERAGEA", 1, Open, "value1, [value2], ...", "Returns the average of its arguments, text counting as 0 and TRUE as 1.", AverageA) { ThreeD = Across },
+        new("MAXA", 1, Open, "value1, [value2], ...", "Returns the largest value in a list of arguments, text counting as 0 and TRUE as 1.", MaxA) { ThreeD = Across },
+        new("MINA", 1, Open, "value1, [value2], ...", "Returns the smallest value in a list of arguments, text counting as 0 and TRUE as 1.", MinA) { ThreeD = Across },
+        new("STDEVA", 1, Open, "value1, [value2], ...", "Estimates standard deviation based on a sample, text counting as 0 and TRUE as 1.", StdevA) { ThreeD = Across },
+        new("STDEVPA", 1, Open, "value1, [value2], ...", "Calculates standard deviation based on the entire population, text counting as 0 and TRUE as 1.", StdevPA) { ThreeD = Across },
+        new("VARA", 1, Open, "value1, [value2], ...", "Estimates variance based on a sample, text counting as 0 and TRUE as 1.", VarA) { ThreeD = Across },
+        new("VARPA", 1, Open, "value1, [value2], ...", "Calculates variance based on the entire population, text counting as 0 and TRUE as 1.", VarPA) { ThreeD = Across },
+        new("STDEV", 1, Open, "number1, [number2], ...", "Estimates standard deviation based on a sample. The same as STDEV.S.", StdevS) { ThreeD = Across },
+        new("STDEVP", 1, Open, "number1, [number2], ...", "Calculates standard deviation based on the entire population. The same as STDEV.P.", StdevP) { ThreeD = Across },
+        new("VAR", 1, Open, "number1, [number2], ...", "Estimates variance based on a sample. The same as VAR.S.", VarS) { ThreeD = Across },
+        new("VARP", 1, Open, "number1, [number2], ...", "Calculates variance based on the entire population. The same as VAR.P.", VarP) { ThreeD = Across },
+        new("RANK", 2, 3, "number, ref, [order]", "Returns the rank of a number in a list of numbers. The same as RANK.EQ.", RankEq) { ReferenceOnly = (1, 1), ThreeD = AcrossSecond },
+        new("RANK.AVG", 2, 3, "number, ref, [order]", "Returns the rank of a number in a list of numbers, equal numbers sharing the mean of their ranks.", RankAvg) { ReferenceOnly = (1, 1), ThreeD = Unasked },
+        new("SUMSQ", 1, Open, "number1, [number2], ...", "Returns the sum of the squares of the arguments.", SumSq) { ThreeD = Unasked },
+        new("SUMX2MY2", 2, 2, "array_x, array_y", "Returns the sum of the difference of squares of corresponding values in two arrays.", SumX2MY2) { ThreeD = Unasked },
+        new("SUMX2PY2", 2, 2, "array_x, array_y", "Returns the sum of the sum of squares of corresponding values in two arrays.", SumX2PY2) { ThreeD = Unasked },
+        new("SUMXMY2", 2, 2, "array_x, array_y", "Returns the sum of squares of differences of corresponding values in two arrays.", SumXMY2) { ThreeD = Unasked },
+        new("PERCENTILE.INC", 2, 2, "array, k", "Returns the k-th percentile of values in a range, where k is from 0 to 1, inclusive.", PercentileInc) { ThreeD = Unasked },
+        new("PERCENTILE.EXC", 2, 2, "array, k", "Returns the k-th percentile of values in a range, where k is from 0 to 1, exclusive.", PercentileExc) { ThreeD = Unasked },
+        new("PERCENTILE", 2, 2, "array, k", "Returns the k-th percentile of values in a range. The same as PERCENTILE.INC.", PercentileInc) { ThreeD = Unasked },
+        new("QUARTILE.INC", 2, 2, "array, quart", "Returns the quartile of a data set, based on percentile values from 0 to 1, inclusive.", QuartileInc) { ThreeD = Unasked },
+        new("QUARTILE.EXC", 2, 2, "array, quart", "Returns the quartile of a data set, based on percentile values from 0 to 1, exclusive.", QuartileExc) { ThreeD = Unasked },
+        new("QUARTILE", 2, 2, "array, quart", "Returns the quartile of a data set. The same as QUARTILE.INC.", QuartileInc) { ThreeD = Unasked },
+        new("PERCENTRANK.INC", 2, 3, "array, x, [significance]", "Returns the rank of a value in a data set as a percentage (0 to 1, inclusive) of the data set.", PercentRankInc) { ThreeD = Unasked },
+        new("PERCENTRANK.EXC", 2, 3, "array, x, [significance]", "Returns the rank of a value in a data set as a percentage (0 to 1, exclusive) of the data set.", PercentRankExc) { ThreeD = Unasked },
+        new("PERCENTRANK", 2, 3, "array, x, [significance]", "Returns the percentage rank of a value in a data set. The same as PERCENTRANK.INC.", PercentRankInc) { ThreeD = Unasked },
+        new("MODE.SNGL", 1, Open, "number1, [number2], ...", "Returns the most frequently occurring value in a data set.", ModeSngl) { ThreeD = Unasked },
+        new("MODE.MULT", 1, Open, "number1, [number2], ...", "Returns a vertical array of the most frequently occurring values in a data set.", ModeMult) { ThreeD = Unasked },
+        new("MODE", 1, Open, "number1, [number2], ...", "Returns the most common value in a data set. The same as MODE.SNGL.", ModeSngl) { ThreeD = Unasked },
+        new("GEOMEAN", 1, Open, "number1, [number2], ...", "Returns the geometric mean.", GeoMean) { ThreeD = Unasked },
+        new("HARMEAN", 1, Open, "number1, [number2], ...", "Returns the harmonic mean.", HarMean) { ThreeD = Unasked },
+        new("TRIMMEAN", 2, 2, "array, percent", "Returns the mean of the interior of a data set.", TrimMean) { ThreeD = Unasked },
+        new("AVEDEV", 1, Open, "number1, [number2], ...", "Returns the average of the absolute deviations of data points from their mean.", AveDev) { ThreeD = Unasked },
+        new("DEVSQ", 1, Open, "number1, [number2], ...", "Returns the sum of squares of deviations.", DevSq) { ThreeD = Unasked },
+        new("SKEW", 1, Open, "number1, [number2], ...", "Returns the skewness of a distribution.", Skew) { ThreeD = Unasked },
+        new("SKEW.P", 1, Open, "number1, [number2], ...", "Returns the skewness of a distribution based on a population.", SkewP) { ThreeD = Unasked },
+        new("KURT", 1, Open, "number1, [number2], ...", "Returns the kurtosis of a data set.", Kurt) { ThreeD = Unasked },
+        new("CORREL", 2, 2, "array1, array2", "Returns the correlation coefficient between two data sets.", Correl) { ThreeD = Unasked },
+        new("PEARSON", 2, 2, "array1, array2", "Returns the Pearson product moment correlation coefficient.", Correl) { ThreeD = Unasked },
+        new("RSQ", 2, 2, "known_y's, known_x's", "Returns the square of the Pearson product moment correlation coefficient.", RSq) { ThreeD = Unasked },
+        new("COVARIANCE.P", 2, 2, "array1, array2", "Returns covariance, the average of the products of paired deviations.", CovarianceP) { ThreeD = Unasked },
+        new("COVARIANCE.S", 2, 2, "array1, array2", "Returns the sample covariance, the average of the products of paired deviations.", CovarianceS) { ThreeD = Unasked },
+        new("COVAR", 2, 2, "array1, array2", "Returns covariance. The same as COVARIANCE.P.", CovarianceP) { ThreeD = Unasked },
+        new("SLOPE", 2, 2, "known_y's, known_x's", "Returns the slope of the linear regression line.", Slope) { ThreeD = Unasked },
+        new("INTERCEPT", 2, 2, "known_y's, known_x's", "Returns the intercept of the linear regression line.", Intercept) { ThreeD = Unasked },
+        new("STEYX", 2, 2, "known_y's, known_x's", "Returns the standard error of the predicted y-value for each x in the regression.", SteYX) { ThreeD = Unasked },
+        new("FORECAST.LINEAR", 3, 3, "x, known_y's, known_x's", "Returns a future value along a linear trend.", ForecastLinear) { ThreeD = Unasked },
+        new("FORECAST", 3, 3, "x, known_y's, known_x's", "Returns a future value along a linear trend. The same as FORECAST.LINEAR.", ForecastLinear) { ThreeD = Unasked },
+        new("FREQUENCY", 2, 2, "data_array, bins_array", "Returns a frequency distribution as a vertical array.", Frequency) { ThreeD = Unasked },
+        new("STANDARDIZE", 3, 3, "x, mean, standard_dev", "Returns a normalized value.", Standardize) { ThreeD = Unasked },
+        new("PROB", 3, 4, "x_range, prob_range, lower_limit, [upper_limit]", "Returns the probability that values in a range are between two limits.", Prob) { ThreeD = Unasked },
     ];
 
     // ---- Aggregates: SUM, AVERAGE, MIN, MAX ----------------------------------------------

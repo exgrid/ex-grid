@@ -11,6 +11,7 @@ import { Operand } from '../operand';
 import { averageOf, maxOf, minOf, sumOf } from './core';
 import { kthOf, medianOf, productOf, spreadOf } from './math';
 import { numberArgument } from './shared';
+import { modeOf, percentileExcOf, percentileIncOf, quartileExcOf, quartileIncOf } from './statistics';
 
 /**
  * Whether a cell holding `formula` is a nested SUBTOTAL or AGGREGATE: its Formula calls either anywhere in its
@@ -47,16 +48,14 @@ export function subtotal(call: FunctionCall): Operand {
 }
 
 /**
- * AGGREGATE: function numbers 1 to 12 over references (the reference form) and 14 and 15 — LARGE and SMALL —
- * over an array and its k (the array form), with options 0 to 7. Options 0 to 3 pass over a nested cell
+ * AGGREGATE: function numbers 1 to 13 over references (the reference form) and 14 to 19 — LARGE, SMALL,
+ * PERCENTILE.INC, QUARTILE.INC, PERCENTILE.EXC and QUARTILE.EXC — over an array and its k (the array form), with options 0 to 7. Options 0 to 3 pass over a nested cell
  * (`isNested`), and options 4 to 7 count its Value, as Excel does (AGGREGATE-025, 042 to 051); options 2, 3, 6
  * and 7 pass over Error Values; options 1, 3, 5 and 7 pass over the rows the referenced Sheet hides (ADR-0731). A function number or option that is not whole is truncated toward zero, as
  * SUBTOTAL's is. The array form takes a Value given directly as an array of that one Value: a number is its one
  * number (AGGREGATE-039), and text or a boolean leaves no number, so `#NUM!` (AGGREGATE-061). Its k is read as
- * LARGE's and SMALL's (`kthOf`). Refused (`Evaluator.refuse`): the function numbers of functions the engine does
- * not support (13, MODE.SNGL; 16 to 19, PERCENTILE and QUARTILE), where Excel answers (AGGREGATE-027 to 031).
- * `#VALUE!`, as Excel's: a number or option outside Excel's, LARGE or SMALL without its k or with an argument
- * after it, and an argument of the reference form that is no reference when it is computed.
+ * the function's own is. `#VALUE!`, as Excel's: a number or option outside Excel's, the array form without its k
+ * or with an argument after it, and an argument of the reference form that is no reference when it is computed.
  */
 export function aggregate(call: FunctionCall): Operand {
     const fn = truncatedArgument(call, 0);
@@ -68,13 +67,11 @@ export function aggregate(call: FunctionCall): Operand {
         option = given;
     }
     if (fn < 1 || fn > 19 || option < 0 || option > 7) return Operand.ofError('#VALUE!');
-    // MODE.SNGL, PERCENTILE.INC, QUARTILE.INC, PERCENTILE.EXC and QUARTILE.EXC are not declared: refused.
-    if (fn === 13 || fn > 15) return call.evaluator.refuse();
     const skipNested = option <= 3;
     const passOverErrors = option === 2 || option === 3 || option === 6 || option === 7;
     const skipHidden = option % 2 === 1;
     const values: Value[] = [];
-    if (fn <= 12) {
+    if (fn <= 13) {
         for (let i = 2; i < call.count; i++) {
             const failure = collect(call.operand(i), false, skipNested, passOverErrors, skipHidden, values, skipHidden);
             if (failure !== undefined) return failure;
@@ -182,13 +179,22 @@ function reduce(fn: number, values: readonly Value[], k: number | undefined): Op
         case 10: return spreadOf(numbers, true, false);
         case 11: return spreadOf(numbers, false, false);
         case 12: return medianOf(numbers);
+        case 13: return modeOf(numbers);
         case 14: return kthOf(numbers, kOf(k), true);
         case 15: return kthOf(numbers, kOf(k), false);
+        case 16: return percentileIncOf(sorted(numbers), kOf(k));
+        case 17: return quartileIncOf(sorted(numbers), kOf(k));
+        case 18: return percentileExcOf(sorted(numbers), kOf(k));
+        case 19: return quartileExcOf(sorted(numbers), kOf(k));
         default: throw new Error(`Internal: ${String(fn)} is no function number.`);
     }
 }
 
+function sorted(numbers: readonly number[]): number[] {
+    return numbers.toSorted((a, b) => a - b);
+}
+
 function kOf(k: number | undefined): number {
-    if (k === undefined) throw new Error('Internal: LARGE and SMALL are reduced with their k.');
+    if (k === undefined) throw new Error('Internal: the array form is reduced with its k.');
     return k;
 }
