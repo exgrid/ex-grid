@@ -39,6 +39,7 @@ figures, with the filter in the band. A Slicer of a kind the reader does not kno
 - **On a field that carries a Label Filter or a Value Filter, every press shows that Item only** and takes the filter's
   place. Which Items such a filter hides is known only once the report has landed; adding to them would make a press mean
   one thing before that moment and another after. The buttons show what the filter hides.
+  *(ADR-0882, 2026-12-24: a Date Filter gives way too, and none does where the layout lets a field carry several.)*
 - **An Item that first appears later is shown**, because the layout holds what is hidden (ADR-0060). A Slicer pressed to one
   region shows a region that arrives tomorrow as well. *Filter…* has always done so.
 

@@ -211,6 +211,7 @@ export function pivotSlotContract(name: string, chrome: ExPivotChrome, host: Piv
                 'Do Not Show Subtotals', 'Show all Subtotals at Bottom of Group', 'Show all Subtotals at Top of Group',
                 'Off for Rows and Columns', 'On for Rows and Columns', 'On for Rows Only', 'On for Columns Only',
                 'Show in Compact Form', 'Show in Outline Form', 'Show in Tabular Form', 'Repeat All Item Labels', 'Do Not Repeat Item Labels',
+                'Allow One Filter per Field', 'Allow Multiple Filters per Field',
             ]);
             const compact = commandOf(menu, 'Show in Compact Form');
             expect([compact.getAttribute('role'), compact.getAttribute('aria-checked'), isDisabled(compact)]).toEqual(['menuitemradio', 'true', true]);

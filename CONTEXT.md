@@ -1622,6 +1622,12 @@ appears later is shown
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: filtered item, excluded value, and Filter (that is ExGrid's model of conditions)
 
+**Date Filter**:
+A filter that shows a field's Items by their calendar day: against a day or two, in a period told from today such as last
+month, or in one quarter or month of any year
+([ADR-0882](./docs/adr/0882-a-field-of-dates-is-filtered-by-its-days-and-a-field-may-carry-several-filters.md)).
+_Avoid_: period filter, date range, relative date
+
 **Slicer**:
 A placed field's Hidden Items drawn as buttons above the report, one for each Item, pressed while the report
 shows it. It is another way to set the one filter the field has, never a second filter

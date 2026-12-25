@@ -3,11 +3,11 @@
 // taken against the layout the menu was drawn from, as a gesture in the Field List does (spine rule 6), and where
 // the entry it was opened on stands in that layout, which the keyboard goes back to.
 //
-// Filter…, Label Filters…, Value Filters…, Top 10…, Group…, Field Settings… and Value Field Settings… open a panel in the
-// menu's place; Clear Filter takes a row or column field's Hidden Items, Label Filter or Value Filter away (ADR-0641).
+// Filter…, Label Filters…, Date Filters…, Value Filters…, Top 10…, Group…, Field Settings… and Value Field Settings… open a panel in the
+// menu's place; Clear Filter takes everything that filters a field away (ADR-0641, ADR-0882).
 
 import {
-    entriesIn, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setSlicer, setSort, setValueFilter,
+    clearFilters, entriesIn, filtersCarried, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setSlicer, setSort,
     valuesPseudoField, type PivotArea, type PivotEntry, type PivotField, type PivotLayout,
 } from '@ex-grid/pivot-engine';
 import { fieldOf, lastFieldPlace, sameEntry, type FieldListEdit } from './field-list';
@@ -34,7 +34,7 @@ export interface EntryMenuEdit extends FieldListEdit {
 }
 
 /** A panel a field's menu opens. */
-export type EntryPanel = 'filter-items' | 'label-filters' | 'value-filters' | 'top-10' | 'group' | 'field-settings' | 'value-field-settings';
+export type EntryPanel = 'filter-items' | 'label-filters' | 'date-filters' | 'value-filters' | 'top-10' | 'group' | 'field-settings' | 'value-field-settings';
 
 /** One command of a field's menu: what it is, and the change it makes when pressed, or the panel it opens. */
 export interface EntryMenuCommand extends Omit<PivotMenuCommand, 'invoke'> {
@@ -126,7 +126,17 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
         const shown = elementAt(placementsIn(layout, entry.area), entry.index).slicer !== undefined;
         add(shown ? 'remove-slicer' : 'add-slicer', true, () => edit(setSlicer(layout, name, shown ? undefined : 'buttons'), entry));
     };
+    const clears = (): void => {
+        const carries = filtersCarried(elementAt(placementsIn(layout, entry.area), entry.index)) > 0;
+        add('clear-filter', carries, () => edit(clearFilters(layout, name), entry));
+    };
+    // Excel's Date Filters, for a field of dates that is in no groups (ADR-0882).
+    const dates = field.type === 'date' && field.datePart === undefined && layout.groups?.some(group => group.name === name) !== true;
     if (entry.area === 'filters') {
+        if (dates) {
+            clears();
+            opens('date-filters', true);
+        }
         opens('filter-items', true);
         slicer();
     }
@@ -136,15 +146,11 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
     const bySort = (direction: 'ascending' | 'descending'): boolean => placement.sort.direction === direction && placement.sort.byValue === undefined;
     add('sort-ascending', !bySort('ascending'), () => edit(setSort(layout, name, { direction: 'ascending' }), entry));
     add('sort-descending', !bySort('descending'), () => edit(setSort(layout, name, { direction: 'descending' }), entry));
-    // Excel's order under a row field's dropdown: Clear Filter, Label Filters, Value Filters (Top 10 among them), then the
-    // Items (ADR-0641). A field carries one filter at most, so Clear Filter takes whichever it carries.
-    const filtered = placement.hiddenItems.length > 0 || placement.labelFilter !== undefined || placement.valueFilter !== undefined;
-    add('clear-filter', filtered, () => {
-        if (placement.labelFilter !== undefined) return edit(setLabelFilter(layout, name, undefined), entry);
-        if (placement.valueFilter !== undefined) return edit(setValueFilter(layout, name, undefined), entry);
-        return edit(setHiddenItems(layout, name, [], []).layout, entry);
-    });
+    // Excel's order under a row field's dropdown: Clear Filter, Label Filters, Date Filters, Value Filters (Top 10 among
+    // them), then the Items (ADR-0641).
+    clears();
     opens('label-filters', true);
+    if (dates) opens('date-filters', true);
     // A Value Filter reads a Value Field: with none in the layout there is nothing to compare.
     opens('value-filters', layout.values.length > 0);
     opens('top-10', layout.values.length > 0);

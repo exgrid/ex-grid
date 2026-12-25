@@ -213,7 +213,7 @@ const valueFieldSettingsKind: RazorSlotKind<PivotValueFieldSettingsSlotContext, 
     }),
 };
 
-/** Label Filters…' kind (ADR-0641): the draft as data; the comparison chosen and the operands typed in the browser. */
+/** Label Filters…' and Date Filters…' kind (ADR-0641, ADR-0882): the draft as data; the comparison chosen and the operands typed in the browser. */
 const labelFilterKind: RazorSlotKind<PivotLabelFilterSlotContext, PivotLabelFilterView, PanelOpens> = {
     takesKeyboard: true,
     data: (panel, before) => {
@@ -222,8 +222,9 @@ const labelFilterKind: RazorSlotKind<PivotLabelFilterSlotContext, PivotLabelFilt
         return {
             json: JSON.stringify({
                 title: view.title, show: view.show, comparisons: view.comparisons, comparison: view.comparison, value: opens['value'], value2: opens['value2'],
-                between: view.between, and: view.and, hints: view.hints,
-                words: wordsOf(panel, { label: 'label-filters', ok: 'ok', cancel: 'cancel' }),
+                operandType: view.operandType, operand: view.operand, between: view.between, and: view.and, hints: view.hints,
+                refusal: view.refusal === undefined ? null : view.refusal,
+                words: wordsOf(panel, { label: view.operandType === 'date' ? 'date-filters' : 'label-filters', ok: 'ok', cancel: 'cancel' }),
             }),
             drawn: view,
             memo: opens,

@@ -22,7 +22,7 @@ public static class PivotReportJson
     public static T Read<T>(string json) => JsonSerializer.Deserialize(json, TypeInfo<T>())
         ?? throw new JsonException("A report protocol value cannot be null.");
     internal static bool SameSettings(PivotReportSettings a, PivotReportSettings b)
-        => a.CultureName == b.CultureName && a.ChangeHighlightDuration == b.ChangeHighlightDuration && Same(a.Words, b.Words) && Same(a.OrderKeyPolicies, b.OrderKeyPolicies)
+        => a.CultureName == b.CultureName && a.Today == b.Today && a.ChangeHighlightDuration == b.ChangeHighlightDuration && Same(a.Words, b.Words) && Same(a.OrderKeyPolicies, b.OrderKeyPolicies)
         && (a.LabelMetrics is null ? b.LabelMetrics is null : b.LabelMetrics is not null && a.LabelMetrics.SameAs(b.LabelMetrics));
     private static bool Same(IReadOnlyDictionary<string, string> a, IReadOnlyDictionary<string, string> b)
         => a.Count == b.Count && a.All(p => b.TryGetValue(p.Key, out var value) && value == p.Value);

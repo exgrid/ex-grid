@@ -35,7 +35,7 @@ function answerOf(file: JsonObject, entry: JsonObject): JsonObject {
         data = dataSet(file, entry);
         layout = layoutOf(must(entry, 'layout'));
         const cubeOf = entry['cubeOf'];
-        if (cubeOf === undefined && [...layout.rows, ...layout.columns, ...layout.filters].some(p => p.labelFilter !== undefined || p.valueFilter !== undefined)) {
+        if (cubeOf === undefined && [...layout.rows, ...layout.columns, ...layout.filters].some(p => p.labelFilter !== undefined || p.dateFilter !== undefined || p.valueFilter !== undefined)) {
             // A Label or Value Filter is judged as the report is computed (ADR-0641): the cube is the effective layout's.
             report = computePivot(data.records, data.fields, layout, options);
             cube = report.cube;

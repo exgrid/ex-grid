@@ -327,7 +327,7 @@ internal sealed class PivotCube
             var mine = placements[i];
             var theirs = ordered ? held[i] : held.FirstOrDefault(f => f.Field == mine.Field);
             // A filter not yet judged holds no cube: the engine asks with what it hides (ADR-0641).
-            if (mine.LabelFilter is not null || mine.ValueFilter is not null)
+            if (mine.IsJudged)
                 return false;
             if (theirs is null || theirs.Field != mine.Field || !PivotQueryField.SameKeys(mine.HiddenItems, theirs.HiddenItems)
                 || !PivotQueryField.SamePaths(mine.HiddenPaths, theirs.HiddenPaths))

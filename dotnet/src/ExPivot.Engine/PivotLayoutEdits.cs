@@ -252,6 +252,7 @@ public static class PivotLayoutEdits
         }
         var removed = RemovePlacement(layout, entry.Area, entry.Index);
         // A field in Filters carries no Label or Value Filter (ADR-0641): one moving there leaves it behind.
+        // Its Date Filter goes with it (ADR-0882).
         var moved = area == PivotArea.Filters && (placement.LabelFilter is not null || placement.ValueFilter is not null)
             ? placement with { LabelFilter = null, ValueFilter = null }
             : placement;
@@ -293,13 +294,63 @@ public static class PivotLayoutEdits
         var hiddenSet = set.ToHashSet();
         if (items.Count > 0 && items.All(hiddenSet.Contains))
             return new PivotEditResult(layout, PivotRefusal.HidesEveryItem);
-        return new PivotEditResult(Update(layout, field, p => p with { HiddenItems = set, LabelFilter = null, ValueFilter = null }));
+        return new PivotEditResult(Update(layout, field, p => BesideOthers(layout, p) with { HiddenItems = set }));
+    }
+
+    private static PivotFieldPlacement WithoutFilters(PivotFieldPlacement placement)
+        => placement with { HiddenItems = [], LabelFilter = null, DateFilter = null, ValueFilter = null };
+
+    // The placement a filter is set on: with nothing else that filters it, since a field carries one
+    // filter at a time (ADR-0641), or with all it carries where the layout lets it carry several
+    // (ADR-0882).
+    private static PivotFieldPlacement BesideOthers(PivotLayout layout, PivotFieldPlacement placement)
+        => layout.MultipleFilters ? placement : WithoutFilters(placement);
+
+    /// <summary>Everything that filters a field taken away, as Clear Filter does: its Hidden Items and
+    /// each filter it carries.</summary>
+    public static PivotLayout ClearFilters(PivotLayout layout, string field)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(field);
+        return Update(layout, field, p => p.FiltersCarried == 0 ? p : WithoutFilters(p));
+    }
+
+    /// <summary>Whether a field of the layout carries more than one filter, which only a layout that
+    /// allows it does (ADR-0882).</summary>
+    public static bool CarriesSeveralFilters(PivotLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        return layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.FiltersCarried > 1);
+    }
+
+    /// <summary>Whether a field may carry several filters at once: Excel's "Allow multiple filters per
+    /// field" (ADR-0882). Refused turned off while a field carries several, which would drop some of
+    /// them and change the figures unasked.</summary>
+    public static PivotLayout SetMultipleFilters(PivotLayout layout, bool allowed)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        if (layout.MultipleFilters == allowed)
+            return layout;
+        if (!allowed && CarriesSeveralFilters(layout))
+            throw new ArgumentException("A field of the layout carries several filters; clear all but one before a field may carry one alone (ADR-0882).", nameof(allowed));
+        return layout with { MultipleFilters = allowed };
+    }
+
+    /// <summary>The Date Filter of a field of dates, as Date Filters… applies it, or null for none
+    /// (ADR-0882). It clears the field's other filters, unless the layout lets a field carry several. A
+    /// field in any Area but Values carries one.</summary>
+    public static PivotLayout SetDateFilter(PivotLayout layout, string field, PivotDateFilter? filter)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(field);
+        return Update(layout, field, p => p.DateFilter == filter ? p
+            : filter is null ? p with { DateFilter = null } : BesideOthers(layout, p) with { DateFilter = filter });
     }
 
     /// <summary>
-    /// A field's Label Filter, as Label Filters… applies it, or null as Clear Filter removes it
-    /// (ADR-0641). A field carries one filter at a time, so setting one clears the field's Hidden
-    /// Items. Refused for a field in Filters, which carries none.
+    /// A field's Label Filter, as Label Filters… applies it, or null for none (ADR-0641). It clears the
+    /// field's other filters and its Hidden Items, unless the layout lets a field carry several
+    /// (ADR-0882). Refused for a field in Filters, which carries none.
     /// </summary>
     public static PivotLayout SetLabelFilter(PivotLayout layout, string field, PivotLabelFilter? filter)
     {
@@ -311,14 +362,14 @@ public static class PivotLayoutEdits
         {
             if (filter is null)
                 return p.LabelFilter is null ? p : p with { LabelFilter = null };
-            return p.LabelFilter == filter ? p : p with { HiddenItems = [], LabelFilter = filter, ValueFilter = null };
+            return p.LabelFilter == filter ? p : BesideOthers(layout, p) with { LabelFilter = filter };
         });
     }
 
     /// <summary>
-    /// A field's Value Filter, as Value Filters… or Top 10… applies it, or null as Clear Filter
-    /// removes it (ADR-0641). Setting one clears the field's Hidden Items and Label Filter. Refused
-    /// for a field in Filters, and for a Value Field the layout does not have.
+    /// A field's Value Filter, as Value Filters… or Top 10… applies it, or null for none (ADR-0641). It
+    /// clears the field's other filters and its Hidden Items, unless the layout lets a field carry
+    /// several (ADR-0882). Refused for a field in Filters, and for a Value Field the layout does not have.
     /// </summary>
     public static PivotLayout SetValueFilter(PivotLayout layout, string field, PivotValueFilter? filter)
     {
@@ -332,7 +383,7 @@ public static class PivotLayoutEdits
                 return p.ValueFilter is null ? p : p with { ValueFilter = null };
             if (filter.Value >= layout.Values.Count)
                 throw new ArgumentOutOfRangeException(nameof(filter), filter.Value, $"The layout has {layout.Values.Count} Value Fields, and the Value Filter names {filter.Value}.");
-            return p.ValueFilter == filter ? p : p with { HiddenItems = [], LabelFilter = null, ValueFilter = filter };
+            return p.ValueFilter == filter ? p : BesideOthers(layout, p) with { ValueFilter = filter };
         });
     }
 
@@ -595,7 +646,7 @@ public static class PivotLayoutEdits
             else if (!PivotFieldGroups.Same(name, before, after))
             {
                 if (result.PlacementOf(name) is not null)
-                    result = Update(result, name, p => p with { HiddenItems = [], ToggledItems = [], LabelFilter = null, ValueFilter = null });
+                    result = Update(result, name, p => WithoutFilters(p) with { ToggledItems = [] });
                 result = WithoutBaseField(result, name, value => value.BaseItem is { Item: not null });
             }
         }

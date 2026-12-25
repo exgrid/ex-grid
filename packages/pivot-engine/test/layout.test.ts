@@ -7,7 +7,7 @@
 // answers.
 import { describe, expect, it } from 'vitest';
 import {
-    chooseLayout, computePivot, createPivotLayout, pivotRecordField, setLabelFilter, setSlicer, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
+    chooseLayout, clearFilters, computePivot, createPivotLayout, pivotRecordField, setDateFilter, setLabelFilter, setMultipleFilters, setSlicer, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
     refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setSort, setSubtotals, setValueField, tickField, groupingOf, pivotDateUnits, pivotFieldsUnder, setGrouping, type PivotGrouping,
     untickField, valuesPseudoField, writePivotLayoutJson, type PivotArea, type PivotEditResult, type PivotEntry, type PivotFieldInfo,
     type PivotLayout, type PivotLayoutChoice, type PivotOptions, type PivotValueFieldInput,
@@ -107,6 +107,17 @@ function apply(layout: PivotLayout, step: JsonObject, infos: ReadonlyMap<string,
         const filter = written === undefined || written === null ? undefined : layoutOf({ rows: [{ field: 'f', labelFilter: written }] }).rows[0]?.labelFilter;
         return { made: setLabelFilter(layout, text(labelled), filter) };
     }
+    const dated = step['setDateFilter'];
+    if (dated !== undefined) {
+        // The filter as a layout's JSON writes one, or null to clear it (ADR-0882).
+        const written = step['filter'];
+        const filter = written === undefined || written === null ? undefined : layoutOf({ rows: [{ field: 'f', dateFilter: written }] }).rows[0]?.dateFilter;
+        return { made: setDateFilter(layout, text(dated), filter) };
+    }
+    const cleared = step['clearFilters'];
+    if (cleared !== undefined) return { made: clearFilters(layout, text(cleared)) };
+    const several = step['setMultipleFilters'];
+    if (several !== undefined) return { made: setMultipleFilters(layout, booleanOf(several)) };
     const sliced = step['setSlicer'];
     if (sliced !== undefined) {
         const slicer = step['slicer'];

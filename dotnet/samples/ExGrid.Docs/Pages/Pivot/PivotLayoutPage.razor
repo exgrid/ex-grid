@@ -266,7 +266,8 @@
                 drawn in the band above the report as well. An Item that first appears in later data is shown.
             </li>
             <li>
-                <strong>A Label Filter or a Value Filter</strong> shows in the buttons too, and a press takes its place.
+                <strong>A Label, Date or Value Filter</strong> shows in the buttons too, and a press takes its place,
+                unless the layout lets a field carry several filters.
             </li>
             <li>
                 <strong>Up to 1,000 Items.</strong> A field of more says so in its box, and <em>Filter…</em>, which has
@@ -302,7 +303,8 @@
             </li>
             <li>
                 <strong>One filter a field.</strong> Setting a Label Filter clears the field's unticked Items, and
-                unticking Items clears its Label Filter, as in Excel's default. A field moved to Filters drops it.
+                unticking Items clears its Label Filter, as in Excel's default, unless the layout allows several (see
+                Date filters below). A field moved to Filters drops it.
             </li>
             <li>
                 <strong>The engine judges it, the source only leaves out.</strong> ExPivot asks the Pivot Source for
@@ -348,7 +350,7 @@
             </li>
             <li>
                 <strong>One filter a field.</strong> A Value Filter, a Label Filter and unticked Items replace one
-                another; a field moved to Filters drops it. When a Value Field is removed, a filter that read it goes
+                another, unless the layout allows several; a field moved to Filters drops it. When a Value Field is removed, a filter that read it goes
                 with it, and one that read a later Value Field follows it to its new place.
             </li>
             <li>
@@ -375,6 +377,51 @@
             The two products with the most revenue in each category. Open Product's menu in the Field List and choose
             <em>Top 10…</em> to keep another count or the bottom ones, <em>Value Filters…</em> to compare revenue
             with an amount, or <em>Clear Filter</em> to show every product.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Date filters and several filters on a field">
+        <p>
+            A field of dates takes a <strong>Date Filter</strong>, Excel's <em>Date Filters</em>: before, after or
+            between days, one quarter or month of any year, or a period told from today, such as <em>Last Month</em>,
+            <em>This Week</em> or <em>Year to Date</em>. <em>Date Filters…</em> is in the menu of a date field in
+            Filters, Columns or Rows, and a report saved with <em>Last Month</em> shows another month a month later.
+        </p>
+        <ul>
+            <li>
+                <strong>Whole days.</strong> A value late on 28 February is in February, and equal to 28 February. A
+                week starts on Sunday, as Excel's does. <code>(blank)</code> passes only a negation.
+            </li>
+            <li>
+                <strong>In Filters too.</strong> Excel's report filter only lists Items; here it takes a Date Filter, and
+                the band above the report says it: <em>Last Month</em>. The field keeps it as it moves between Areas.
+            </li>
+            <li>
+                <strong>Today is the reader's.</strong> The day is read in the browser, also when a server computes the
+                report, and a report left open is asked again at midnight. Set <code>Today</code>
+                (<code>today</code>) to tell every period from a day of your own, for a month-end report say.
+            </li>
+            <li>
+                <strong>Dates only.</strong> A field in groups, or a part of a date such as its year, takes no Date
+                Filter: filter the date itself.
+            </li>
+        </ul>
+        <p>
+            <strong>Several filters on one field</strong> are off to start with, as in Excel. <em>Allow Multiple Filters
+            per Field</em> in the Layout menu lets a field carry unticked Items, a Label Filter, a Date Filter and a Value
+            Filter together. The Value Filter comes last and ranks what the others leave, so Top 10 beside
+            <em>Last Month</em> is ten days of last month. While a field carries several it cannot be turned off, because
+            one of them would have to go. <em>Clear Filter</em> takes them all away.
+        </p>
+        <p>
+            In code, a placement carries <code>DateFilter</code> (<code>dateFilter</code> in TypeScript, its days written
+            <code>yyyy-MM-dd</code>), set by <code>PivotLayoutEdits.SetDateFilter</code> (<code>setDateFilter</code>), and
+            a layout carries <code>MultipleFilters</code> (<code>multipleFilters</code>). A layout with either is layout
+            JSON version 5, which a version of ExPivot from before refuses rather than showing it unfiltered.
+        </p>
+        <DocsExample Builtin="typeof(DateFilters)" Mud="typeof(DateFiltersMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            The five best days of last month, told from 15 September 2026. Open Date's menu in the Field List and choose
+            <em>Date Filters…</em> to look at another period.
         </DocsExample>
     </DocsSection>
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -16,9 +17,13 @@ public static class PivotLayoutJson
     public const int Version = 1;
 
     /// <summary>The newest version this reader reads, and the one this writer writes for a layout
-    /// that groups a field (ADR-0783): a reader of an earlier version refuses it, where it would
-    /// otherwise show every number or date by itself.</summary>
-    public const int NewestVersion = 4;
+    /// with a Date Filter, or one that lets a field carry several filters (ADR-0882): a reader of an
+    /// earlier version refuses it, where it would otherwise show the report unfiltered.</summary>
+    public const int NewestVersion = 5;
+
+    // A layout that groups a field (ADR-0783): a reader of an earlier version would show every number
+    // or date by itself.
+    private const int GroupsVersion = 4;
 
     // A slicer has no version of its own (ADR-0881): a reader that knows none shows the same figures,
     // under the same filter.
@@ -31,7 +36,8 @@ public static class PivotLayoutJson
     private const int FiltersVersion = 2;
 
     private static int VersionOf(PivotLayout layout)
-        => layout.Groups.Count > 0 ? NewestVersion
+        => layout.MultipleFilters || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.DateFilter is not null) ? NewestVersion
+            : layout.Groups.Count > 0 ? GroupsVersion
             : layout.ValuesPosition is not null ? ValuesPositionVersion
             : layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.LabelFilter is not null || p.ValueFilter is not null) ? FiltersVersion
             : Version;
@@ -53,6 +59,8 @@ public static class PivotLayoutJson
             json.WriteBoolean("grandTotalRow", layout.GrandTotalRow);
             json.WriteBoolean("grandTotalColumn", layout.GrandTotalColumn);
             json.WriteBoolean("repeatItemLabels", layout.RepeatItemLabels);
+            if (layout.MultipleFilters)
+                json.WriteBoolean("multipleFilters", true);
             PivotFieldGroupJson.WriteGroups(json, layout.Groups);
             WritePlacements(json, "filters", layout.Filters);
             WritePlacements(json, "rows", layout.Rows);
@@ -110,6 +118,12 @@ public static class PivotLayoutJson
         if (number == Version && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("valueFilter", out _))))
             throw new FormatException("A Pivot Layout of version 1 has no 'valueFilter'.");
 
+        if (number < NewestVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("dateFilter", out _))))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'dateFilter'.");
+        if (number < NewestVersion && root.TryGetProperty("multipleFilters", out _))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'multipleFilters'.");
+        var several = Boolean(root, "multipleFilters", false);
+
         int? valuesPosition = null;
         if (root.TryGetProperty("valuesPosition", out var position))
         {
@@ -121,7 +135,7 @@ public static class PivotLayoutJson
         }
 
         var groups = Array(root, "groups").Select(PivotFieldGroupJson.Read).ToArray();
-        if (groups.Length > 0 && number < NewestVersion)
+        if (groups.Length > 0 && number < GroupsVersion)
             throw new FormatException($"A Pivot Layout of version {number} has no 'groups'.");
         try
         {
@@ -147,9 +161,10 @@ public static class PivotLayoutJson
             GrandTotalRow = Boolean(root, "grandTotalRow", true),
             GrandTotalColumn = Boolean(root, "grandTotalColumn", true),
             RepeatItemLabels = Boolean(root, "repeatItemLabels", false),
-            Filters = ReadPlacements(root, "filters"),
-            Rows = ReadPlacements(root, "rows"),
-            Columns = ReadPlacements(root, "columns"),
+            MultipleFilters = several,
+            Filters = ReadPlacements(root, "filters", several),
+            Rows = ReadPlacements(root, "rows", several),
+            Columns = ReadPlacements(root, "columns", several),
             Values = Array(root, "values").Select(ReadValue).ToArray(),
         };
         return layout;
@@ -197,6 +212,16 @@ public static class PivotLayoutJson
                     json.WriteString("basis", Name(basis));
                 json.WriteEndObject();
             }
+            if (placement.DateFilter is { } date)
+            {
+                json.WriteStartObject("dateFilter");
+                json.WriteString("comparison", Name(date.Comparison));
+                if (date.Value is { } day)
+                    json.WriteString("value", DayText(day));
+                if (date.Value2 is { } last)
+                    json.WriteString("value2", DayText(last));
+                json.WriteEndObject();
+            }
             if (placement.Slicer is not null)
                 json.WriteString("slicer", "buttons");
             json.WriteEndObject();
@@ -223,7 +248,7 @@ public static class PivotLayoutJson
         json.WriteEndObject();
     }
 
-    private static PivotFieldPlacement[] ReadPlacements(JsonElement root, string name)
+    private static PivotFieldPlacement[] ReadPlacements(JsonElement root, string name, bool several)
         => Array(root, name).Select(element =>
         {
             var placement = new PivotFieldPlacement(String(element, "field"))
@@ -258,20 +283,61 @@ public static class PivotLayoutJson
                 var value2 = OptionalString(label, "value2");
                 if (two != (value2 is not null))
                     throw new FormatException($"A 'labelFilter' that is {Name(comparison)} has {(two ? "two operands" : "one operand")}.");
-                if (placement.HiddenItems.Count > 0)
+                if (!several && placement.HiddenItems.Count > 0)
                     throw new FormatException("A field has 'hiddenItems' or a 'labelFilter', not both.");
                 placement = placement with { LabelFilter = new PivotLabelFilter(comparison, value, value2) };
             }
             if (ReadValueFilter(element) is { } valueFilter)
             {
-                if (placement.LabelFilter is not null || placement.HiddenItems.Count > 0)
+                if (!several && (placement.LabelFilter is not null || placement.HiddenItems.Count > 0))
                     throw new FormatException("A field with a 'valueFilter' has no 'hiddenItems' and no 'labelFilter'.");
                 placement = placement with { ValueFilter = valueFilter };
+            }
+            if (ReadDateFilter(element) is { } dateFilter)
+            {
+                if (!several && placement.FiltersCarried > 0)
+                    throw new FormatException("A field with a 'dateFilter' has no other filter, unless the layout says 'multipleFilters'.");
+                placement = placement with { DateFilter = dateFilter };
             }
             if (OptionalString(element, "slicer") is { } slicer)
                 placement = placement with { Slicer = slicer == "buttons" ? PivotSlicer.Buttons : throw new FormatException($"'{slicer}' is not a slicer this reader knows.") };
             return placement;
         }).ToArray();
+
+    private static PivotDateFilter? ReadDateFilter(JsonElement element)
+    {
+        if (!element.TryGetProperty("dateFilter", out var json))
+            return null;
+        if (json.ValueKind != JsonValueKind.Object)
+            throw new FormatException("'dateFilter' is an object.");
+        var comparison = System.Array.IndexOf(DateComparisons, String(json, "comparison")) is >= 0 and var at
+            ? (PivotDateComparison)at
+            : throw Unknown("comparison", String(json, "comparison"));
+        var (value, value2) = (OptionalString(json, "value"), OptionalString(json, "value2"));
+        try
+        {
+            PivotDateFilter.CheckOperands(comparison, value is not null, value2 is not null);
+            return new PivotDateFilter(comparison, value is null ? null : Day(value), value2 is null ? null : Day(value2));
+        }
+        catch (ArgumentException error)
+        {
+            throw new FormatException($"A 'dateFilter' that cannot be: {Sentence(error)}", error);
+        }
+    }
+
+    private static string DayText(DateOnly day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
+
+    private static DateOnly Day(string text)
+        => DateReading.TryExact(text, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day) ? DateOnly.FromDateTime(day)
+            : throw new ArgumentException($"'{text}' is not a day, which is written yyyy-MM-dd (ADR-0882).");
+
+    private const string DayFormat = "yyyy-MM-dd";
+
+    private static readonly string[] DateComparisons = [.. Enum.GetNames<PivotDateComparison>().Select(name => JsonNamingPolicy.CamelCase.ConvertName(name))];
+
+    internal static string Name(PivotDateComparison comparison)
+        => Enum.IsDefined(comparison) ? DateComparisons[(int)comparison]
+            : throw new ArgumentOutOfRangeException(nameof(comparison), comparison, "Unknown Date Filter comparison.");
 
     private static PivotValueFilter? ReadValueFilter(JsonElement element)
     {

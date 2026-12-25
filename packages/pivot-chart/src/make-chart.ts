@@ -6,7 +6,7 @@ import { ChartDefinition, type AppearanceKeys, type ChartAxisOptions, type Chart
 import { FormatCode } from '@ex-grid/core';
 import type { HeldNumberConventions } from '@ex-grid/data';
 import {
-    excelFormatCode, formatPivotFigure, pivotFieldsUnder, pivotItemKeyId, pivotItemValue, pivotReportNumbers, pivotWord, pivotWordIds, type PivotAggregation, type PivotDateGroup, type PivotDisplayRow,
+    excelFormatCode, filtersCarried, formatPivotFigure, pivotFieldsUnder, pivotItemKeyId, pivotItemValue, pivotReportNumbers, pivotWord, pivotWordIds, type PivotAggregation, type PivotDateGroup, type PivotDisplayRow,
     type PivotField, type PivotFieldItem, type PivotItemKey, type PivotReportMetadata, type PivotShowValuesAs, type PivotValueField,
 } from '@ex-grid/pivot-engine';
 import type { PivotChart, PivotChartAcross, PivotChartCell, PivotChartKind, PivotChartOptions, PivotChartValueField, PivotChartValueOptions } from './chart-contract';
@@ -192,7 +192,7 @@ function drawnValues(metadata: PivotReportMetadata, options: PivotChartOptions, 
 
 // The report filters that hide something: beside the table its own band says so, and a chart may stand anywhere.
 function filterNotes(metadata: PivotReportMetadata, fields: readonly PivotField[]): readonly string[] {
-    const hiding = metadata.layout.filters.filter(({ hiddenItems }) => hiddenItems.length > 0);
+    const hiding = metadata.layout.filters.filter(filter => filtersCarried(filter) > 0);
     return hiding.length === 0 ? [] : [`Filtered by ${hiding.map(({ field }) => captionOf(field, fields)).join(', ')}.`];
 }
 

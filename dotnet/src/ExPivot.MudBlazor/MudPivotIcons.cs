@@ -28,6 +28,7 @@ internal static class MudPivotIcons
             PivotCommandIds.SortDescending or PivotCommandIds.SortLargestToSmallest => Icons.Material.Filled.ArrowDownward,
             PivotCommandIds.FilterItems => Icons.Material.Filled.FilterAlt,
             PivotCommandIds.LabelFilters => Icons.Material.Filled.Label,
+            PivotCommandIds.DateFilters => Icons.Material.Filled.CalendarMonth,
             PivotCommandIds.ClearFilter => Icons.Material.Filled.FilterAltOff,
             PivotCommandIds.AddSlicer => Icons.Material.Filled.SmartButton,
             PivotCommandIds.RemoveSlicer => Icons.Material.Filled.DisabledByDefault,

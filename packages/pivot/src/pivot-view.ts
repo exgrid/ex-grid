@@ -21,7 +21,7 @@ import {
     assembleCopy, builtInCommandLabel, defaultChangeHighlightMs, defaultSummaryFigures, reloadNoticeLabelIds, summaryFigureOrder, systemClock,
 } from '@ex-grid/core';
 import {
-    FetchingPivotSource, LocalPivotReportSource, chooseLayout, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
+    FetchingPivotSource, LocalPivotReportSource, carriesSeveralFilters, chooseLayout, clearFilters, filtersCarried, formatPivotDay, localToday, pivotDay, layoutReadsToday, setMultipleFilters, type PivotDateFilter, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
     layoutChoiceChanges, pivotFieldsUnder, pivotLayoutChoices, pivotTakesBaseField, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
     itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotField, type PivotFieldGroup, type PivotFieldPlacement, type PivotItemInfo, type PivotItemKey, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice,
     type PivotReportCopyCell, type PivotReportRefusal, type PivotReportSettings, type PivotSourceChanged, type PivotReportState, type PivotSlicing, type PivotSource, type PivotToggle,
@@ -185,6 +185,9 @@ export interface PivotViewOptions {
      * given (ADR-0068). The source's changes are marked when newer data is shown, and a Refresh marks what changed
      * too; a move of the user's marks nothing. Zero marks nothing, and a negative or endless one is refused. */
     readonly changeHighlightDuration?: number;
+    /** The day a Date Filter's periods are told from, `yyyy-MM-dd` (ADR-0882): last month is the month before this day's.
+     * The day on the browser's clock unless given, which a report left open follows past midnight. */
+    readonly today?: string;
     /** How the report's work shares the thread: a slice of 30 ms between macrotasks unless given (PV-40). Read
      * once, when the pivot is made. */
     readonly slicing?: PivotSlicing;
@@ -362,6 +365,11 @@ function closed(open: OpenSurface): void {
     else open.popup.close();
 }
 
+// Whether a filter of the placement's is judged by the engine: any but Hidden Items.
+function carriesJudgedFilter(placement: PivotFieldPlacement): boolean {
+    return filtersCarried(placement) > (placement.hiddenItems.length > 0 ? 1 : 0);
+}
+
 // The Layout menu's groups, each headed where it starts, in Excel's order (ADR-0061).
 const layoutHeadings: ReadonlyMap<PivotLayoutChoice, string> = new Map([
     ['doNotShowSubtotals', 'subtotals'],
@@ -482,6 +490,11 @@ function checkedOptions(options: PivotViewOptions): PivotViewOptions {
     const highlight = given['changeHighlightDuration'];
     if (highlight !== undefined && (typeof highlight !== 'number' || !Number.isFinite(highlight) || highlight < 0)) {
         throw new RangeError(`changeHighlightDuration is a finite number of zero or more milliseconds, not ${typeof highlight === 'number' ? String(highlight) : typeof highlight} (ADR-0068).`);
+    }
+    const today = given['today'];
+    if (today !== undefined) {
+        if (typeof today !== 'string') throw new TypeError('today is a day, written yyyy-MM-dd (ADR-0882).');
+        pivotDay(today);
     }
     const slicing = given['slicing'];
     if (slicing !== undefined && (typeof slicing !== 'object' || slicing === null)) throw new TypeError('slicing is an object.');
@@ -653,6 +666,8 @@ export class PivotView {
     #asOfSaid: { readonly key: string; readonly text: string } | undefined;
     #lastDataShown: number | undefined;
     #redrawTimer: ReturnType<typeof setTimeout> | undefined;
+    // Wakes the pivot when the day the report's Date Filters were told from is over (ADR-0882).
+    #todayTimer: ReturnType<typeof setTimeout> | undefined;
     #stopHearing: (() => void) | undefined;
     // Stops hearing the faces of the pivot's font, while it has one (ADR-0630 section 4).
     #fontWatch: (() => void) | undefined;
@@ -729,12 +744,12 @@ export class PivotView {
                 const page = this.#itemsOf(field).listed;
                 if (page === undefined) return;
                 const items = page.items.map(item => item.key);
-                // A Label or Value Filter gives way to the Item pressed, whatever it hides just now: which Items those are
+                // A Label, Date or Value Filter gives way to the Item pressed where a field carries one filter, whatever it hides just now: which Items those are
                 // is known only once the report has landed, and a press means the same before (spine rule 6).
                 this.#slicerEdit(field, (now, placement) =>
-                    slicerPressed(now, field, items, placement.hiddenItems, key, placement.labelFilter === undefined && placement.valueFilter === undefined ? how : 'only', from));
+                    slicerPressed(now, field, items, placement.hiddenItems, key, now.multipleFilters === true || !carriesJudgedFilter(placement) ? how : 'only', from));
             },
-            clear: field => { this.#slicerEdit(field, now => setHiddenItems(now, field, [], []).layout); },
+            clear: field => { this.#slicerEdit(field, now => clearFilters(now, field)); },
         });
         const end = div('ex-pivot-toolbar-end');
         // Refresh asks the Pivot Source again, offered only by a source that can be asked again (ADR-0066).
@@ -952,7 +967,8 @@ export class PivotView {
         // equal values come again in new objects.
         const metricsGiven = !sameCellMetrics(options.cellMetrics, before.cellMetrics) || !sameDefaults(options.presentationDefaults, before.presentationDefaults)
             || !sameFont(options.font, before.font) || options.onFontProblem !== before.onFontProblem;
-        const settingsMoved = options.locale !== before.locale || options.label !== before.label || textMoved;
+        const settingsMoved = options.locale !== before.locale || options.label !== before.label || textMoved
+            || (options.today !== before.today && layoutReadsToday(this.#layoutAhead));
         if (options.label !== before.label) {
             this.#words = new PivotScreenWords(options.label);
             this.#commandLabel = this.#commandLabelOf(options.label);
@@ -1046,6 +1062,7 @@ export class PivotView {
         this.#fontWatch?.();
         this.#fontWatch = undefined;
         this.#disarmRedraw();
+        this.#disarmToday();
         this.#takeDown();
         this.#toolbarSlot.hide();
         this.#bandSlot.hide();
@@ -1178,7 +1195,7 @@ export class PivotView {
         return options.locale ?? 'invariant'; // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0370 section 10: a Script Core given no locale reads as .NET's InvariantCulture does
     }
 
-    #declared(source: PivotSource): ReadonlyMap<string, unknown> {
+    #declared(source: PivotSource): ReadonlyMap<string, PivotField> {
         return new Map(source.fields.map(field => [field.name, field]));
     }
 
@@ -1276,6 +1293,7 @@ export class PivotView {
         const carries = this.#changed || superseded?.carries === true;
         this.#changed = false;
         this.#disarmRedraw();
+        this.#disarmToday();
         if (showsNothing(layout) && layout.filters.length === 0) {
             // Nothing to compute: the report is the empty box that says how to start. A layout with fields in Filters
             // alone is asked for still, as the Razor component asks every layout: Filter… lists their Items under its
@@ -1287,10 +1305,11 @@ export class PivotView {
         }
         const question: Question = {
             layout, generation, controller: new AbortController(), raise, markChanges, refreshData, moves: Object.freeze(moves), carries, cause: asked,
-            reportSource: this.#reportSource, source: this.#options.source, settings: this.#settings, locale: this.#locale, maxLeaves: this.#maxLeaves,
+            reportSource: this.#reportSource, source: this.#options.source, settings: this.#settingsFor(layout), locale: this.#locale, maxLeaves: this.#maxLeaves,
             maxRows: this.#maxRows, maxColumns: this.#maxColumns, toggled: focusOn,
         };
         this.#asked = question;
+        this.#followToday(question);
         this.#holdWhileLoading();
         void this.#run(question);
     }
@@ -1484,6 +1503,34 @@ export class PivotView {
             this.#redrawTimer = undefined;
             this.#scheduleRedraw();
         }, due - now);
+    }
+
+    // The settings a layout is asked under: with the day its Date Filters are told from, where one of them is a period. The
+    // pivot says the day, not the report source: the reader's day, whatever clock a server or a Worker has.
+    #settingsFor(layout: PivotLayout): PivotReportSettings {
+        if (!layoutReadsToday(layout)) return this.#settings;
+        const { today } = this.#options;
+        return Object.freeze({ ...this.#settings, today: today === undefined ? localToday() : today });
+    }
+
+    // Asks a report whose filter reads the clock again once its day is over, at midnight where the browser is. A Consumer
+    // that says the day says when it is over.
+    #followToday(question: Question): void {
+        if (question.settings.today === undefined || this.#options.today !== undefined) return;
+        const now = new Date();
+        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        this.#todayTimer = setTimeout(() => {
+            this.#todayTimer = undefined;
+            // A timer may run a moment early, and the wait begins again.
+            if (localToday() === question.settings.today) this.#followToday(question);
+            else this.#ask(this.#layoutAhead, 'consumer', []);
+        }, midnight.getTime() - now.getTime());
+    }
+
+    #disarmToday(): void {
+        if (this.#todayTimer === undefined) return;
+        clearTimeout(this.#todayTimer);
+        this.#todayTimer = undefined;
     }
 
     #disarmRedraw(): void {
@@ -2311,7 +2358,7 @@ export class PivotView {
     #layoutCommands(open: OpenSurface): readonly PivotMenuCommand[] {
         const report = this.#layoutAhead;
         const words = this.#words;
-        return pivotLayoutChoices.map(choice => {
+        const choices = pivotLayoutChoices.map(choice => {
             const id = layoutChoiceId(choice);
             const heading = layoutHeadings.get(choice);
             return this.#command(open, {
@@ -2325,6 +2372,20 @@ export class PivotView {
                 return undefined;
             });
         });
+        // Excel's "Allow multiple filters per field" (ADR-0882). A field that carries several filters holds it on: one of
+        // them would have to go, and the menu does not choose which.
+        const several = report.multipleFilters === true;
+        const allow = (id: string, allowed: boolean, heading?: string): PivotMenuCommand => this.#command(open, {
+            id,
+            label: words.word(id),
+            enabled: several !== allowed && (allowed || !carriesSeveralFilters(report)),
+            checked: several === allowed,
+            ...(heading === undefined ? {} : { heading: words.word(heading) }),
+        }, () => {
+            this.#reportEdit(now => !allowed && carriesSeveralFilters(now) ? undefined : setMultipleFilters(now, allowed));
+            return undefined;
+        });
+        return [...choices, allow('one-filter-per-field', false, 'filters-per-field'), allow('multiple-filters-per-field', true)];
     }
 
     #entryCaption(entry: PivotEntry, valueCaptions: readonly string[] | undefined): string {
@@ -2383,11 +2444,13 @@ export class PivotView {
                 break;
             }
             case 'label-filters':
+            case 'date-filters':
                 popup = labelFilterPanel(document, {
                     layout: against,
                     placement: elementAt(placementsIn(against, entry.area), entry.index),
                     caption: this.#entryCaption(entry, captions),
                     words,
+                    dates: panel === 'date-filters',
                 }, handlers, this.#chrome?.labelFilter);
                 break;
             case 'value-filters':
@@ -2576,7 +2639,7 @@ export class PivotView {
                     field: placement.field,
                     caption,
                     summary: this.#bandSummary(placement),
-                    filtered: placement.hiddenItems.length > 0,
+                    filtered: filtersCarried(placement) > 0,
                     open: open?.kind === 'band' && open.field === placement.field,
                     buttonLabel: words.fill('filter-of', caption),
                 });
@@ -2619,20 +2682,20 @@ export class PivotView {
             caption: this.#captionOf(layout, placement.field),
             items: this.#itemsOf(placement.field),
             hidden: this.#hiddenOf(layout, placement),
-            filtered: placement.hiddenItems.length > 0 || placement.labelFilter !== undefined || placement.valueFilter !== undefined,
+            filtered: filtersCarried(placement) > 0,
         })), this.#words);
         if (placed.length === 0) strip.remove();
         else if (strip.parentNode === null) this.#sheet.before(strip);
         if (held && !strip.contains(this.#root.ownerDocument.activeElement)) this.#parts.focus('field-list');
     }
 
-    // The Items a field of the report leaves out: its Hidden Items, or those the engine judged its Label or Value Filter to
-    // hide in the report on screen, while that report carries the same filter.
+    // The Items a field of the report leaves out: its Hidden Items, and those the engine judged its other filters to hide in
+    // the report on screen, while that report carries the same filters.
     #hiddenOf(layout: PivotLayout, placement: PivotFieldPlacement): readonly PivotItemKey[] {
-        if (placement.labelFilter === undefined && placement.valueFilter === undefined) return placement.hiddenItems;
+        if (!carriesJudgedFilter(placement)) return placement.hiddenItems;
         const { answer, layout: shown } = this.#shown;
-        if (answer === undefined || shown !== layout) return [];
-        return answer.metadata.filteredItems.find(judged => judged.field === placement.field)?.hiddenItems ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- a filter that hides no whole Item names none
+        if (answer === undefined || shown !== layout) return placement.hiddenItems;
+        return answer.metadata.filteredItems.find(judged => judged.field === placement.field)?.hiddenItems ?? placement.hiddenItems;
     }
 
     // A press on a slicer, made to the layout the report is on; one on a field that has left it since means nothing.
@@ -2706,6 +2769,9 @@ export class PivotView {
     // from the Items in view, the earlier version's (ADR-0066 refined).
     #bandSummary(placement: PivotFieldPlacement): string {
         const words = this.#words;
+        // A Date Filter is said in its own words, and only where nothing else filters the field: Hidden Items beside it
+        // leave Items no sentence of the filter's names (ADR-0882).
+        if (placement.dateFilter !== undefined) return filtersCarried(placement) > 1 ? words.word('multiple-items') : this.#dateFilterSaid(placement.field, placement.dateFilter);
         if (placement.hiddenItems.length === 0) return words.word('all');
         const items = this.#itemsOf(placement.field);
         if (items.problem !== undefined) return itemsProblemText(items.problem, words);
@@ -2725,6 +2791,18 @@ export class PivotView {
         }
         // None shown (data that no longer holds the one Item shown) is said as the Razor component says it.
         return shown === undefined ? words.word('multiple-items') : shown.label;
+    }
+
+    // A Date Filter in words: "Last Month", "before 1/20/2026", "between 1/1/2026 and 1/31/2026".
+    #dateFilterSaid(name: string, filter: PivotDateFilter): string {
+        const words = this.#words;
+        const comparison = words.word(`date-filter-${filter.comparison}`);
+        if (filter.value === undefined) return comparison;
+        // The days are written as the field's own Items are.
+        const format = this.#options.source.fields.find(field => field.name === name)?.format;
+        const day = (text: string): string => formatPivotDay(text, this.#locale, format);
+        const days = filter.value2 === undefined ? day(filter.value) : `${day(filter.value)} ${words.word('label-filter-and')} ${day(filter.value2)}`;
+        return words.fill('date-filter-said', comparison, days);
     }
 
     // What a field's Items are listed under: the report on screen, and the field's order in it. None while no report

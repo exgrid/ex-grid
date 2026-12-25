@@ -242,11 +242,11 @@
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: A Pivot Layout of version 5 cannot be read; this reader reads versions 1 to 4.",
-      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 5, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].pivot.layout': The pivot's layout cannot be read: A Pivot Layout of version 6 cannot be read; this reader reads versions 1 to 5.",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 6, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}], \"layout\": [{\"views\": [\"byDesk\"]}]}",
       "refused": {
         "path": "views[0].pivot.layout",
-        "message": "The pivot's layout cannot be read: A Pivot Layout of version 5 cannot be read; this reader reads versions 1 to 4."
+        "message": "The pivot's layout cannot be read: A Pivot Layout of version 6 cannot be read; this reader reads versions 1 to 5."
       }
     },
     {
@@ -1652,7 +1652,7 @@
       "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":2,\"rows\":[],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}],\"filters\":[{\"field\":\"desk\",\"labelFilter\":{\"comparison\":\"equals\",\"value\":\"FX\"}}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
       "refused": {
         "path": "views[0].pivot.layout.filters[0].labelFilter",
-        "message": "Field 'desk' stands in filters, which narrow by hiddenItems; a row or a column field carries a label or a value filter."
+        "message": "Field 'desk' stands in filters, which narrow by hiddenItems or a dateFilter; a row or a column field carries a label or a value filter."
       }
     },
     {
@@ -1660,7 +1660,7 @@
       "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":2,\"rows\":[],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}],\"filters\":[{\"field\":\"desk\",\"valueFilter\":{\"value\":0,\"comparison\":\"greaterThan\",\"operand\":1}}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
       "refused": {
         "path": "views[0].pivot.layout.filters[0].valueFilter",
-        "message": "Field 'desk' stands in filters, which narrow by hiddenItems; a row or a column field carries a label or a value filter."
+        "message": "Field 'desk' stands in filters, which narrow by hiddenItems or a dateFilter; a row or a column field carries a label or a value filter."
       }
     }
   ]

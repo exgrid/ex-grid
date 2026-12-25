@@ -141,6 +141,131 @@ public enum PivotLabelComparison
     NotBetween,
 }
 
+/// <summary>How a Date Filter reads an Item's day (ADR-0882): against a day or two, in a period told
+/// from today, or in one quarter or month of any year. Excel's Date Filters.</summary>
+public enum PivotDateComparison
+{
+    /// <summary>The day is the operand.</summary>
+    Equals = 0,
+
+    /// <summary>The day is not the operand.</summary>
+    DoesNotEqual,
+
+    /// <summary>The day is before the operand.</summary>
+    Before,
+
+    /// <summary>The day is the operand or before it.</summary>
+    BeforeOrEqual,
+
+    /// <summary>The day is after the operand.</summary>
+    After,
+
+    /// <summary>The day is the operand or after it.</summary>
+    AfterOrEqual,
+
+    /// <summary>The day is from the first operand to the second, both included.</summary>
+    Between,
+
+    /// <summary>The day is outside the two operands.</summary>
+    NotBetween,
+
+    /// <summary>The day after today.</summary>
+    Tomorrow,
+
+    /// <summary>Today.</summary>
+    Today,
+
+    /// <summary>The day before today.</summary>
+    Yesterday,
+
+    /// <summary>The week after today's, Sunday to Saturday.</summary>
+    NextWeek,
+
+    /// <summary>Today's week, Sunday to Saturday.</summary>
+    ThisWeek,
+
+    /// <summary>The week before today's, Sunday to Saturday.</summary>
+    LastWeek,
+
+    /// <summary>The month after today's.</summary>
+    NextMonth,
+
+    /// <summary>Today's month.</summary>
+    ThisMonth,
+
+    /// <summary>The month before today's.</summary>
+    LastMonth,
+
+    /// <summary>The quarter after today's.</summary>
+    NextQuarter,
+
+    /// <summary>Today's quarter.</summary>
+    ThisQuarter,
+
+    /// <summary>The quarter before today's.</summary>
+    LastQuarter,
+
+    /// <summary>The year after today's.</summary>
+    NextYear,
+
+    /// <summary>Today's year.</summary>
+    ThisYear,
+
+    /// <summary>The year before today's.</summary>
+    LastYear,
+
+    /// <summary>From 1 January of today's year to today.</summary>
+    YearToDate,
+
+    /// <summary>January to March of any year.</summary>
+    Quarter1,
+
+    /// <summary>April to June of any year.</summary>
+    Quarter2,
+
+    /// <summary>July to September of any year.</summary>
+    Quarter3,
+
+    /// <summary>October to December of any year.</summary>
+    Quarter4,
+
+    /// <summary>January of any year.</summary>
+    January,
+
+    /// <summary>February of any year.</summary>
+    February,
+
+    /// <summary>March of any year.</summary>
+    March,
+
+    /// <summary>April of any year.</summary>
+    April,
+
+    /// <summary>May of any year.</summary>
+    May,
+
+    /// <summary>June of any year.</summary>
+    June,
+
+    /// <summary>July of any year.</summary>
+    July,
+
+    /// <summary>August of any year.</summary>
+    August,
+
+    /// <summary>September of any year.</summary>
+    September,
+
+    /// <summary>October of any year.</summary>
+    October,
+
+    /// <summary>November of any year.</summary>
+    November,
+
+    /// <summary>December of any year.</summary>
+    December,
+}
+
 /// <summary>How a Value Filter compares a Value Field's figure at an Item with its operands, or
 /// which end Top 10 keeps (ADR-0641).</summary>
 public enum PivotValueComparison

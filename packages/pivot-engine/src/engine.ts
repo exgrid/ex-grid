@@ -12,9 +12,9 @@ import { defaultMaxLeaves, placedFields, queryForLayout, type PivotQuery } from 
 import { fieldMeta, fieldMetas, numberFormatProblem, type FieldMeta, type PivotField, type PivotRecordField } from './fields/pivot-field';
 import { fromPublicKey, keyIdOf, toPublicKey, type PivotItemKey } from './items/item-key';
 import { pivotAggregations, pivotShowValuesAsList, type PivotArea } from './layout/pivot-enums';
-import { baseProblem, createPivotFieldPlacement, placementOf, placementsIn, takenBaseField, type PivotLayout } from './layout/pivot-layout';
+import { baseProblem, createPivotFieldPlacement, placementOf, placementsIn, filtersCarried, takenBaseField, type PivotLayout } from './layout/pivot-layout';
 import { defined, elementAt } from './must';
-import { effectiveLayout, failingItems, labelFilteredPlacements } from './report/effective-layout';
+import { effectiveLayout, failingItems, itemFilteredPlacements, todayOf } from './report/effective-layout';
 import { failingPaths, hasValueFilters, valueFilterQuestion, valueFilterSteps, withJudged } from './report/value-filter';
 import { ItemLabels, ItemOrder, resolveOptions, type PivotOptions } from './report/labels';
 import { buildReport, buildReportSteps, type PivotReport, type PivotReportRow } from './report/report';
@@ -37,9 +37,17 @@ const directions: readonly string[] = ['ascending', 'descending'];
 const axes: readonly string[] = ['columns', 'rows'];
 const forms: readonly string[] = ['compact', 'outline', 'tabular'];
 
+// Whether a declared field's Items are dates, not a part of one and not groups. The declaration is a field, or the meta
+// that holds one.
+function holdsDates(declared: PivotField | { readonly field: PivotField } | undefined, grouped: boolean): boolean {
+    if (declared === undefined || grouped) return false;
+    const field = 'field' in declared ? declared.field : declared;
+    return field.type === 'date' && field.datePart === undefined;
+}
+
 /** Refuses by name a layout that names an undeclared field, stands a field in two of Filters, Rows and
  * Columns, orders by a Value Field it does not have, or carries a setting the engine does not know. */
-export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string, unknown>): void {
+export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string, PivotField | { readonly field: PivotField }>): void {
     const groups = pivotFieldGroups(layout.groups ?? []); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups groups nothing
     for (const group of groups) {
         if (!declared.has(group.field)) {
@@ -71,17 +79,17 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
                 if (area === 'filters') {
                     throw new Error(`'${placement.field}' stands in Filters with a Label Filter; only a row or column field carries one (ADR-0641).`);
                 }
-                if (placement.hiddenItems.length > 0) {
-                    throw new Error(`'${placement.field}' carries Hidden Items and a Label Filter; a field carries one filter at a time (ADR-0641).`);
-                }
+            }
+            if (layout.multipleFilters !== true && filtersCarried(placement) > 1) {
+                throw new Error(`'${placement.field}' carries several filters, and the layout lets a field carry one at a time: say multipleFilters, or keep one (ADR-0641, ADR-0882).`);
+            }
+            if (placement.dateFilter !== undefined && !holdsDates(declared.get(placement.field), groupNamed(groups, placement.field) !== undefined)) {
+                throw new Error(`'${placement.field}' carries a Date Filter, and its Items are not dates: a field of dates carries one, and not in groups (ADR-0882).`);
             }
             const valueFilter = placement.valueFilter;
             if (valueFilter !== undefined) {
                 if (area === 'filters') {
                     throw new Error(`'${placement.field}' stands in Filters with a Value Filter; only a row or column field carries one (ADR-0641).`);
-                }
-                if (placement.hiddenItems.length > 0 || placement.labelFilter !== undefined) {
-                    throw new Error(`'${placement.field}' carries a Value Filter and another filter; a field carries one filter at a time (ADR-0641).`);
                 }
                 if (valueFilter.value >= layout.values.length) {
                     throw new Error(`'${placement.field}' is filtered by Value Field ${valueFilter.value}, and the layout has ${layout.values.length} (ADR-0641).`);
@@ -217,18 +225,19 @@ export function computeSnapshotPivot(snapshot: Snapshot, layout: PivotLayout, op
 }
 
 function computePresent(source: PresentSource, layout: PivotLayout, options: PivotOptions | undefined): PivotReport {
-    const filtered = labelFilteredPlacements(layout);
+    const filtered = itemFilteredPlacements(layout);
     if (filtered.length === 0 && !hasValueFilters(layout)) return pivotReport(aggregatePresent(source, layout), layout, options);
     const meta = fieldMetas(source.fields);
     validateLayout(layout, meta);
     // A layout with Label Filters is computed as its effective layout (ADR-0641): the Items that fail each filter,
     // judged over all the records under the report's locale, are its Hidden Items.
     const resolved = resolveOptions(options);
+    const today = todayOf(resolved);
     const hidden = new Map(filtered.map(placement => {
         const { keys, wholeNumbers } = groupItemsOf(source, placement.field, layout.groups);
         const ofField = metasUnder(meta, layout.groups, new Set(wholeNumbers ? [placement.field] : [])).get(placement.field);
         if (ofField === undefined) throw new Error(`The layout filters '${placement.field}', which is not declared.`);
-        return [placement.field, failingItems(placement, keys.map(toPublicKey), ofField, resolved)] as const;
+        return [placement.field, failingItems(placement, keys.map(toPublicKey), ofField, resolved, today)] as const;
     }));
     // Then each Value Filter, outermost first, from a cube of its own over what the filters before it left.
     let effective = effectiveLayout(layout, hidden);

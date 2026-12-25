@@ -322,6 +322,9 @@ export interface PivotLabelFilterView {
     readonly comparison: number;
     readonly comparisons: readonly string[];
     readonly hints: readonly string[];
+    readonly operand: boolean;
+    readonly operandType: 'text' | 'date';
+    readonly refusal?: string;
     readonly show: string;
     readonly title: string;
     readonly value: string;
@@ -564,6 +567,7 @@ export interface PivotViewOptions {
     readonly slicing?: PivotSlicing;
     readonly source: PivotSource;
     readonly summaryFigures?: readonly SummaryFigure[];
+    readonly today?: string;
     readonly viewportHeight?: ViewportSize;
     readonly viewportWidth?: ViewportSize;
 }

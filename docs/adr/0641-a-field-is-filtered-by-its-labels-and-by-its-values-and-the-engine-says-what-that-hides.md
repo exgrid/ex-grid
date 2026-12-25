@@ -30,7 +30,9 @@ takes neither, as in Excel, where a report filter is a list of Items and nothing
 
 **A field carries one of the three at a time**, as Excel's default has it ("Allow multiple filters per
 field" is off): setting a Label Filter clears the field's Hidden Items and its Value Filter, and so on
-round. Excel's option that lets them stand together is **Later**. The layout's JSON writes each as a
+round. Excel's option that lets them stand together is **Later**. *(2026-12-24: built as
+[ADR-0882](./0882-a-field-of-dates-is-filtered-by-its-days-and-a-field-may-carry-several-filters.md) decides, off unless the
+layout says `multipleFilters`.)* The layout's JSON writes each as a
 property of the placement, absent when the field has none, so a layout saved before this ADR reads as it
 did. **A layout that carries a filter is written as version 2**, and one that carries none still as
 version 1: a reader from before this ADR then refuses a filtered layout by its version, rather than
@@ -119,8 +121,8 @@ Items.
 
 ## 5. What stays Later
 
-- Excel's Date Filters (this week, last quarter, and the rest), which need a clock.
-- "Allow multiple filters per field".
+- ~~Excel's Date Filters (this week, last quarter, and the rest), which need a clock.~~ Decided by ADR-0882, 2026-12-24.
+- ~~"Allow multiple filters per field".~~ Decided by ADR-0882, 2026-12-24.
 - The dropdown on the report's headers.
 
 ## Consequences

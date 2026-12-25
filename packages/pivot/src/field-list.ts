@@ -10,7 +10,7 @@
 
 import { machineLocale } from '@ex-grid/data';
 import {
-    entriesIn, formatPivotCount, isValuesPseudoField, moveEntry, pivotLeafBound, placeField, placementOf, placementsIn, placesField, removeEntry,
+    entriesIn, filtersCarried, formatPivotCount, isValuesPseudoField, moveEntry, pivotLeafBound, placeField, placementOf, placementsIn, placesField, removeEntry,
     tickField, untickField, type PivotArea, type PivotEntry, type PivotField, type PivotFieldPlacement, type PivotItemCounts, type PivotLayout,
 } from '@ex-grid/pivot-engine';
 import { element } from './dom';
@@ -20,7 +20,7 @@ import type { PivotScreenWords } from './words';
 
 /** Whether a placed field shows the filter mark: it hides Items, unticked or by a Label or Value Filter (ADR-0641). */
 export function isFilteredPlacement(placement: PivotFieldPlacement): boolean {
-    return placement.hiddenItems.length > 0 || placement.labelFilter !== undefined || placement.valueFilter !== undefined;
+    return filtersCarried(placement) > 0;
 }
 
 /** The Areas in the order Excel's pane lays them out, two by two. */

@@ -10,7 +10,9 @@ import { cultureOf } from '../culture/culture-data';
 import { PivotFormatError, PivotOrderKeyError } from '../errors';
 import type { FieldMeta, PivotOrderKeyValue } from '../fields/pivot-field';
 import { keyIdOf, pivotErrorText } from '../items/item-key';
+import { ticksOfGroupDate } from '../layout/field-group';
 import { itemKindOrder } from '../layout/pivot-enums';
+import { pivotDay } from '../layout/pivot-layout';
 import { compareOrdinal } from '../text/casing';
 import { compareInCulture } from '../text/collation';
 import { formatDate } from '../text/date-text';
@@ -27,12 +29,17 @@ export interface PivotOptions {
     readonly locale?: string;
     /** The report's words by id, for those the Consumer translates; English for the rest. */
     readonly label?: PivotLabel;
+    /** The day a Date Filter's periods are told from, `yyyy-MM-dd` (ADR-0882): last month is the month before this day's.
+     * The day on the machine's clock when left out. */
+    readonly today?: string;
 }
 
 /** Options resolved: the culture, and the word of an id. */
 export interface ResolvedOptions {
     readonly culture: Culture;
     readonly label: PivotLabel | undefined;
+    /** The day the periods of a Date Filter are told from; `undefined` for the machine's, read as they are judged. */
+    readonly today: string | undefined;
     word(id: string): string;
 }
 
@@ -63,7 +70,7 @@ export function pivotReportNumbers(settings: { readonly locale?: string }): Held
 export function resolveOptions(options: PivotOptions = {}): ResolvedOptions {
     const culture = givenCulture(options.locale);
     const label = options.label;
-    return Object.freeze({ culture, label, word: (id: string) => resolveWord(id, label) });
+    return Object.freeze({ culture, label, today: options.today === undefined ? undefined : pivotDay(options.today), word: (id: string) => resolveWord(id, label) });
 }
 
 const ticksPerDay = 864_000_000_000n;
@@ -269,4 +276,12 @@ export class ItemOrder {
             default: return unreachable(x.key.kind);
         }
     }
+}
+
+/** A day, `yyyy-MM-dd`, as a date Item of it is labelled in `locale`, under its field's `format` or none: what ExPivot
+ * writes a Date Filter's operand with (ADR-0882). */
+export function formatPivotDay(day: string, locale: string, format?: string): string {
+    const ticks = ticksOfGroupDate(pivotDay(day));
+    if (ticks === undefined) throw new TypeError(`Internal: '${day}' is a day with no ticks.`);
+    return applyDate(ticks, format === undefined ? 'd' : format, cultureOf(locale));
 }

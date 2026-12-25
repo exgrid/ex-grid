@@ -23,8 +23,9 @@ import { writePivotLayoutJson } from '../layout/layout-json';
 import type { PivotItemKey } from '../items/item-key';
 import type { PivotFieldPlacement, PivotLayout } from '../layout/pivot-layout';
 import { elementAt } from '../must';
-import { effectiveLayout, failingItems, labelFilteredPlacements, labelQuestion } from '../report/effective-layout';
+import { effectiveLayout, failingItems, itemFilteredPlacements, labelQuestion, todayOf } from '../report/effective-layout';
 import type { ResolvedOptions } from '../report/labels';
+import { readsToday } from '../report/date-filter';
 import { failingPaths, hasValueFilters, valueFilterQuestion, valueFilterSteps, withJudged } from '../report/value-filter';
 import { ReportBuilder, type PivotReport, type PivotReportRow, type PivotRowKey } from '../report/report';
 import { AggregationPass, chunkRows } from '../source/aggregation-pass';
@@ -189,7 +190,7 @@ export class PivotComputationSession {
     // from answers of their own, and hidden. The report is of the Source Version they were judged under, or they
     // are judged again: an Item the data brought in between is never shown unjudged.
     async #compute(request: PivotComputationRequest, inPlace: (changing: boolean) => void): Promise<PivotComputationResult> {
-        const filtered = labelFilteredPlacements(request.layout);
+        const filtered = itemFilteredPlacements(request.layout);
         if (filtered.length === 0 && !hasValueFilters(request.layout)) {
             this.#judged = undefined;
             return this.#computeLaidOut(request, request.layout, inPlace);
@@ -217,8 +218,10 @@ export class PivotComputationSession {
     async #judge(request: PivotComputationRequest, filtered: readonly PivotFieldPlacement[]): Promise<Judged> {
         const link = this.#link;
         const valued = hasValueFilters(request.layout);
+        // One day for the whole judging: midnight between two fields' answers changes neither.
+        const today = todayOf(request.options);
         const key = JSON.stringify([
-            request.optionsKey, request.maxLeaves, filtered.map(p => [p.field, p.labelFilter]), valued ? writePivotLayoutJson(request.layout) : '',
+            request.optionsKey, request.maxLeaves, filtered.map(p => [p.field, p.labelFilter, p.dateFilter]), filtered.some(p => readsToday(p.dateFilter)) ? today : '', valued ? writePivotLayoutJson(request.layout) : '',
         ]);
         const held = this.#judged;
         if (held !== undefined && held.refusal === undefined && held.key === key && !request.refreshData && held.notices === this.#notices
@@ -240,7 +243,7 @@ export class PivotComputationSession {
             const axis = elementAt(answer.rows, 0);
             const meta = metasUnder(metas, request.layout.groups, new Set(axis.wholeNumbers ? [axis.field] : [])).get(placement.field);
             if (meta === undefined) throw new Error(`The layout filters '${placement.field}', which the source does not declare.`);
-            hidden.set(placement.field, failingItems(placement, axis.items, meta, request.options));
+            hidden.set(placement.field, failingItems(placement, axis.items, meta, request.options, today));
         }
         let working: PivotLayout | undefined;
         if (valued) {

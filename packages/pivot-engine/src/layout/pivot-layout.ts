@@ -6,7 +6,7 @@
 
 import { itemKeysEqual, pivotItemKey, type PivotItemKey } from '../items/item-key';
 import {
-    pivotSlicers, pivotTakesBaseField, pivotTakesBaseItem, showValuesAsTitle, type PivotAggregation, type PivotArea, type PivotAxis, type PivotLabelComparison,
+    pivotDateComparisons, pivotDateOperands, pivotSlicers, pivotTakesBaseField, pivotTakesBaseItem, showValuesAsTitle, type PivotAggregation, type PivotArea, type PivotAxis, type PivotDateComparison, type PivotLabelComparison,
     type PivotReportForm, type PivotShowValuesAs, type PivotSlicer, type PivotSortDirection, type PivotTopBasis, type PivotValueComparison,
 } from './pivot-enums';
 import { pivotFieldGroups, type PivotFieldGroup, type PivotFieldGroupInput } from './field-group';
@@ -28,6 +28,17 @@ export interface PivotLabelFilter {
     /** The operand; the lower bound of a between. */
     readonly value: string;
     /** The upper bound of `between` and `notBetween`, which alone have one. */
+    readonly value2?: string;
+}
+
+/** A Date Filter (ADR-0882): the Items of a field of dates whose day does not pass are hidden as Hidden Items are. A day
+ * is written `yyyy-MM-dd`. */
+export interface PivotDateFilter {
+    /** How the day is read: against `value`, or in a period, which names no day. */
+    readonly comparison: PivotDateComparison;
+    /** The day compared with; the first of a between. */
+    readonly value?: string;
+    /** The last day of `between` and `notBetween`, which alone have one. */
     readonly value2?: string;
 }
 
@@ -61,11 +72,14 @@ export interface PivotFieldPlacement {
     readonly collapsed: boolean;
     /** The Items whose collapse state is the opposite of `collapsed`. */
     readonly toggledItems: readonly PivotItemKey[];
-    /** The field's Label Filter, or absent for none. A field carries it or Hidden Items, never both, and a
-     * field in Filters carries none: a layout that says otherwise is refused when it is computed (ADR-0641). */
+    /** The field's Label Filter, or absent for none. A field carries one of its filters and its Hidden Items, or several
+     * where the layout says `multipleFilters`, and a field in Filters carries no Label Filter: a layout that says
+     * otherwise is refused when it is computed (ADR-0641, ADR-0882). */
     readonly labelFilter?: PivotLabelFilter;
-    /** The field's Value Filter, or absent for none; as a Label Filter, the one filter the field carries (ADR-0641). */
+    /** The field's Value Filter, or absent for none; carried as a Label Filter is (ADR-0641). */
     readonly valueFilter?: PivotValueFilter;
+    /** The Date Filter of a field of dates, in Filters, Rows or Columns, or absent for none (ADR-0882). */
+    readonly dateFilter?: PivotDateFilter;
     /** The field's slicer above the report, or absent for none (ADR-0881): it changes how the field's filter is shown and
      * set, and no figure. It goes where the field goes, and leaves the report with it. */
     readonly slicer?: PivotSlicer;
@@ -125,6 +139,9 @@ export interface PivotLayout {
     /** The Field Groups (ADR-0783): each a field in ranges of numbers or in a unit of dates, placed by its name, which is
      * the field's own or another. A field in Values is always the source's own. Absent for none. */
     readonly groups?: readonly PivotFieldGroup[];
+    /** Whether a field may carry several filters at once, each on what the others leave: Excel's "Allow multiple filters per
+     * field" (ADR-0882). Absent for one filter a field, as Excel starts. */
+    readonly multipleFilters?: boolean;
 }
 
 /** A placement's settings, each its default when left out: by label ascending, nothing hidden, subtotals
@@ -146,6 +163,8 @@ export interface PivotFieldPlacementInput {
     readonly labelFilter?: PivotLabelFilter;
     /** The field's Value Filter. */
     readonly valueFilter?: PivotValueFilter;
+    /** The field's Date Filter. */
+    readonly dateFilter?: PivotDateFilter;
     /** The field's slicer; none when left out. */
     readonly slicer?: PivotSlicer;
 }
@@ -197,6 +216,8 @@ export interface PivotLayoutInput {
     readonly repeatItemLabels?: boolean;
     /** The Field Groups; none when left out (ADR-0783). */
     readonly groups?: readonly PivotFieldGroupInput[];
+    /** Whether a field may carry several filters at once; one when left out (ADR-0882). */
+    readonly multipleFilters?: boolean;
 }
 
 const ascending: PivotSort = Object.freeze({ direction: 'ascending' });
@@ -267,7 +288,7 @@ function keys(list: readonly PivotItemKey[] | undefined): readonly PivotItemKey[
 
 /** A placement of the field, its settings checked and frozen. */
 export function createPivotFieldPlacement(input: string | PivotFieldPlacementInput): PivotFieldPlacement {
-    const { field, sort, hiddenItems, subtotals = true, collapsed = false, toggledItems, labelFilter, valueFilter, slicer }: PivotFieldPlacementInput =
+    const { field, sort, hiddenItems, subtotals = true, collapsed = false, toggledItems, labelFilter, valueFilter, dateFilter, slicer }: PivotFieldPlacementInput =
         typeof input === 'string' ? { field: input } : input;
     const placement: { -readonly [K in keyof PivotFieldPlacement]: PivotFieldPlacement[K] } = {
         field: fieldName(field),
@@ -279,6 +300,7 @@ export function createPivotFieldPlacement(input: string | PivotFieldPlacementInp
     };
     if (labelFilter !== undefined) placement.labelFilter = pivotLabelFilter(labelFilter.comparison, labelFilter.value, labelFilter.value2);
     if (valueFilter !== undefined) placement.valueFilter = pivotValueFilter(valueFilter);
+    if (dateFilter !== undefined) placement.dateFilter = pivotDateFilter(dateFilter.comparison, dateFilter.value, dateFilter.value2);
     if (slicer !== undefined) {
         if (!pivotSlicers.includes(slicer)) throw new TypeError(`'${slicer as string}' is not a slicer: ${pivotSlicers.join(', ')} (ADR-0881).`);
         placement.slicer = slicer;
@@ -294,6 +316,46 @@ export function pivotLabelFilter(comparison: PivotLabelComparison, value: string
     if (two && typeof value2 !== 'string') throw new TypeError(`A Label Filter that is ${comparison} has two operands.`);
     if (!two && value2 !== undefined) throw new TypeError(`A Label Filter that is ${comparison} has one operand.`);
     return Object.freeze(value2 === undefined ? { comparison, value } : { comparison, value, value2 });
+}
+
+// A day of the calendar, written `yyyy-MM-dd`: one that is not, 30 February among them, reads back as another.
+function isDay(text: unknown): text is string {
+    if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(text)) return false;
+    const read = new Date(`${text}T00:00:00Z`);
+    return !Number.isNaN(read.getTime()) && read.toISOString().startsWith(text) && !text.startsWith('0000');
+}
+
+/** A day, checked: what a Date Filter compares with, and what a report's `today` is (ADR-0882). */
+export function pivotDay(text: string): string {
+    if (!isDay(text)) throw new TypeError(`'${String(text)}' is not a day, which is written yyyy-MM-dd (ADR-0882).`);
+    return text;
+}
+
+/** A Date Filter, checked and frozen: `between` and `notBetween` have two days, the other comparisons with a day one, and
+ * a period none. */
+export function pivotDateFilter(comparison: PivotDateComparison, value?: string, value2?: string): PivotDateFilter {
+    if (!pivotDateComparisons.includes(comparison)) throw new TypeError(`'${comparison as string}' is not a Date Filter's comparison (ADR-0882).`);
+    const operands = pivotDateOperands(comparison);
+    if ((operands > 0) !== (value !== undefined) || (operands === 2) !== (value2 !== undefined)) {
+        throw new TypeError(`A Date Filter that is ${comparison} names ${operands === 0 ? 'no day' : operands === 1 ? 'one day' : 'two days'}.`);
+    }
+    return Object.freeze({
+        comparison,
+        ...(value === undefined ? {} : { value: pivotDay(value) }),
+        ...(value2 === undefined ? {} : { value2: pivotDay(value2) }),
+    });
+}
+
+/** Whether two Date Filters are one; two absent ones are. */
+export function dateFiltersEqual(a: PivotDateFilter | undefined, b: PivotDateFilter | undefined): boolean {
+    if (a === undefined || b === undefined) return a === b;
+    return a.comparison === b.comparison && a.value === b.value && a.value2 === b.value2;
+}
+
+/** How many of its Hidden Items, Label Filter, Date Filter and Value Filter a placement carries. */
+export function filtersCarried(placement: PivotFieldPlacement): number {
+    return [placement.hiddenItems.length > 0, placement.labelFilter !== undefined, placement.dateFilter !== undefined, placement.valueFilter !== undefined]
+        .filter(Boolean).length;
 }
 
 /** Whether two Label Filters are one; two absent ones are. */
@@ -347,7 +409,7 @@ export function createPivotValueField(input: string | PivotValueFieldInput): Piv
  * {@link createPivotFieldPlacement} and {@link createPivotValueField}. */
 export function createPivotLayout({
     filters = [], rows = [], columns = [], values = [], valuesAxis = 'columns', valuesPosition, form = 'compact', subtotalsAtTop = true,
-    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false, groups = [],
+    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false, groups = [], multipleFilters = false,
 }: PivotLayoutInput = {}): PivotLayout {
     return Object.freeze({
         filters: Object.freeze(filters.map(createPivotFieldPlacement)),
@@ -362,6 +424,7 @@ export function createPivotLayout({
         grandTotalColumn,
         repeatItemLabels,
         ...(groups.length === 0 ? {} : { groups: pivotFieldGroups(groups) }),
+        ...(multipleFilters ? { multipleFilters } : {}),
     });
 }
 

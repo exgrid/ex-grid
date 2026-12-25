@@ -236,4 +236,13 @@ cell.
 68. **The words**: `Multi-Select`, `Clear Filter`; in the Japanese edition `複数選択`, `フィルターのクリア`, and
     `スライサーとして追加` in the pane's menu.
 
+## Added by ADR-0882 (Date Filters, several filters on a field)
+
+69. **Date Filters** on a field of dates with times: `Equals` a day keeps an Item later that day with *Whole Days* ticked.
+    `Between` includes both days. `(blank)` passes `Does Not Equal` and `Not Between` alone.
+70. **This Week** runs from Sunday to Saturday, in the Japanese edition too. `Year to Date` includes today.
+71. **Allow multiple filters per field** ticked: a Date Filter of last month and Top 10 on one field keep ten days of last
+    month. What unticking the box does while a field carries two filters.
+72. **The words** of the Date Filters menu in the Japanese edition: `今四半期`, `次の四半期`, `今年の初めから今日まで`.
+
 ## Comments

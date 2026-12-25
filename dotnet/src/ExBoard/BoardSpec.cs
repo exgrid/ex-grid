@@ -659,10 +659,13 @@ public static partial class BoardSpec
                 if (area == "filters" && (placement.LabelFilter is not null || placement.ValueFilter is not null))
                 {
                     throw new BoardRefusedException($"{at}.{(placement.LabelFilter is null ? "valueFilter" : "labelFilter")}",
-                        $"Field '{field}' stands in filters, which narrow by hiddenItems; a row or a column field carries a label or a value filter.");
+                        $"Field '{field}' stands in filters, which narrow by hiddenItems or a dateFilter; a row or a column field carries a label or a value filter.");
                 }
                 if (placement.ValueFilter is { } filter && filter.Value >= layout.Values.Count)
                     throw new BoardRefusedException($"{at}.valueFilter.value", $"Field '{field}' is filtered by value {filter.Value}, counted from 0, and the pivot has {held}.");
+                var dates = input.TryGetColumn(field, out var column) && column.Kind == SnapshotKind.Date && layout.Groups.All(group => group.Name != field);
+                if (placement.DateFilter is not null && !dates)
+                    throw new BoardRefusedException($"{at}.dateFilter", $"Field '{field}' carries a dateFilter, which only a column of dates carries, and not in groups.");
             }
         }
         var columns = input.Columns.Select(column => column.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);

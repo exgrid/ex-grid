@@ -29,7 +29,7 @@ internal sealed class PivotChartMaking(PivotReportMetadata metadata, IReadOnlyLi
     public PivotChart Make()
     {
         // The report filters that hide something: beside the table its own band says so, and a chart may stand anywhere.
-        string[] hiding = [.. metadata.Layout.Filters.Where(filter => filter.HiddenItems.Count > 0).Select(filter => CaptionOf(filter.Field))];
+        string[] hiding = [.. metadata.Layout.Filters.Where(filter => filter.HiddenItems.Count > 0 || filter.DateFilter is not null).Select(filter => CaptionOf(filter.Field))];
         if (hiding.Length > 0)
             _notes.Add($"Filtered by {string.Join(", ", hiding)}.");
         var labels = RowLabels();

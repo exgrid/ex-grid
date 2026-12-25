@@ -1,6 +1,9 @@
 #nullable enable
 const ExPivot.PivotCommandIds.AddSlicer = "add-slicer" -> string!
+const ExPivot.PivotCommandIds.DateFilters = "date-filters" -> string!
 const ExPivot.PivotCommandIds.Group = "group" -> string!
+const ExPivot.PivotCommandIds.MultipleFiltersPerField = "multiple-filters-per-field" -> string!
+const ExPivot.PivotCommandIds.OneFilterPerField = "one-filter-per-field" -> string!
 const ExPivot.PivotCommandIds.RemoveSlicer = "remove-slicer" -> string!
 const ExPivot.PivotCommandIds.Ungroup = "ungroup" -> string!
 ExPivot.Chrome.IPivotChrome.Group(ExPivot.Chrome.PivotGroupView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
@@ -67,6 +70,12 @@ ExPivot.Chrome.PivotGroupView.Units.get -> System.Collections.Generic.IReadOnlyL
 ExPivot.Chrome.PivotGroupView.Units.init -> void
 ExPivot.Chrome.PivotGroupView.Width.get -> string!
 ExPivot.Chrome.PivotGroupView.Width.init -> void
+ExPivot.Chrome.PivotLabelFilterView.Dates.get -> bool
+ExPivot.Chrome.PivotLabelFilterView.Dates.init -> void
+ExPivot.Chrome.PivotLabelFilterView.Operand.get -> bool
+ExPivot.Chrome.PivotLabelFilterView.Operand.init -> void
+ExPivot.Chrome.PivotLabelFilterView.Refusal.get -> string?
+ExPivot.Chrome.PivotLabelFilterView.Refusal.init -> void
 ExPivot.Chrome.PivotScriptSlots.Group = 4096 -> ExPivot.Chrome.PivotScriptSlots
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.get -> ExPivot.Chrome.PivotBaseChoiceView?
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.init -> void
@@ -74,6 +83,8 @@ ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.get -> ExPivot.Chrome.PivotB
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.init -> void
 ExPivot.Components.ExPivot.FieldListPlace.get -> ExPivot.Components.PivotFieldListPlace?
 ExPivot.Components.ExPivot.FieldListPlace.set -> void
+ExPivot.Components.ExPivot.Today.get -> System.DateOnly?
+ExPivot.Components.ExPivot.Today.set -> void
 ExPivot.Components.ExPivotFieldList
 ExPivot.Components.ExPivotFieldList.Dispose() -> void
 ExPivot.Components.ExPivotFieldList.ExPivotFieldList() -> void

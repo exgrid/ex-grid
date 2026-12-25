@@ -17,6 +17,45 @@ public sealed record PivotSort(PivotSortDirection Direction = PivotSortDirection
 }
 
 /// <summary>
+/// A Date Filter (ADR-0882): the Items of a field of dates whose day does not pass are hidden as
+/// Hidden Items are.
+/// </summary>
+public sealed record PivotDateFilter
+{
+    /// <summary>A filter by <paramref name="comparison"/>: with two days for
+    /// <see cref="PivotDateComparison.Between"/> and <see cref="PivotDateComparison.NotBetween"/>, one
+    /// for the comparisons before them, and none for a period.</summary>
+    public PivotDateFilter(PivotDateComparison comparison, DateOnly? value = null, DateOnly? value2 = null)
+    {
+        if (!Enum.IsDefined(comparison))
+            throw new ArgumentOutOfRangeException(nameof(comparison), comparison, "Unknown Date Filter comparison.");
+        CheckOperands(comparison, value is not null, value2 is not null);
+        Comparison = comparison;
+        Value = value;
+        Value2 = value2;
+    }
+
+    /// <summary>How the day is read.</summary>
+    public PivotDateComparison Comparison { get; }
+
+    /// <summary>The day compared with, the first of a between; null for a period.</summary>
+    public DateOnly? Value { get; }
+
+    /// <summary>The last day of a between; null for any other comparison.</summary>
+    public DateOnly? Value2 { get; }
+
+    internal static int Operands(PivotDateComparison comparison)
+        => comparison is PivotDateComparison.Between or PivotDateComparison.NotBetween ? 2 : comparison < PivotDateComparison.Between ? 1 : 0;
+
+    internal static void CheckOperands(PivotDateComparison comparison, bool value, bool value2)
+    {
+        var operands = Operands(comparison);
+        if (operands > 0 != value || operands == 2 != value2)
+            throw new ArgumentException($"A Date Filter that is {PivotLayoutJson.Name(comparison)} names {operands switch { 0 => "no day", 1 => "one day", _ => "two days" }}.");
+    }
+}
+
+/// <summary>
 /// A Label Filter (ADR-0641): the Items of a row or column field whose label, as the report shows
 /// it, does not pass the comparison are hidden as Hidden Items are.
 /// </summary>
@@ -159,14 +198,26 @@ public sealed record PivotFieldPlacement
         init => _toggledItems = value ?? throw new ArgumentNullException(nameof(ToggledItems));
     }
 
-    /// <summary>The field's Label Filter, or null for none. A field carries it or
-    /// <see cref="HiddenItems"/>, never both, and a field in Filters carries none: a layout that says
-    /// otherwise is refused when it is computed (ADR-0641).</summary>
+    /// <summary>The field's Label Filter, or null for none. A field carries one of its filters and its
+    /// <see cref="HiddenItems"/>, or several where the layout says
+    /// <see cref="PivotLayout.MultipleFilters"/>, and a field in Filters carries no Label Filter: a
+    /// layout that says otherwise is refused when it is computed (ADR-0641, ADR-0882).</summary>
     public PivotLabelFilter? LabelFilter { get; init; }
 
-    /// <summary>The field's Value Filter, or null for none; as a <see cref="LabelFilter"/>, the one
-    /// filter the field carries (ADR-0641).</summary>
+    /// <summary>The field's Value Filter, or null for none; carried as a <see cref="LabelFilter"/> is
+    /// (ADR-0641).</summary>
     public PivotValueFilter? ValueFilter { get; init; }
+
+    /// <summary>The Date Filter of a field of dates, in Filters, Rows or Columns, or null for none
+    /// (ADR-0882).</summary>
+    public PivotDateFilter? DateFilter { get; init; }
+
+    // How many of its Hidden Items, Label Filter, Date Filter and Value Filter the field carries.
+    internal int FiltersCarried
+        => (HiddenItems.Count > 0 ? 1 : 0) + (LabelFilter is null ? 0 : 1) + (DateFilter is null ? 0 : 1) + (ValueFilter is null ? 0 : 1);
+
+    // Whether a filter the engine judges, not Hidden Items, is among them.
+    internal bool IsJudged => LabelFilter is not null || DateFilter is not null || ValueFilter is not null;
 
     /// <summary>The field's slicer above the report, or null for none (ADR-0881): it changes how the
     /// field's filter is shown and set, and no figure. It goes where the field goes, and leaves the
@@ -382,6 +433,11 @@ public sealed record PivotLayout
     /// <summary>Whether every row of the Outline and Tabular forms repeats its outer Items'
     /// labels.</summary>
     public bool RepeatItemLabels { get; init; }
+
+    /// <summary>Whether a field may carry several filters at once, each on what the others leave:
+    /// Excel's "Allow multiple filters per field" (ADR-0882). False, as Excel starts, for one filter a
+    /// field.</summary>
+    public bool MultipleFilters { get; init; }
 
     /// <summary>Whether the layout places no field at all — the report then asks for fields.</summary>
     public bool IsEmpty => Filters.Count == 0 && Rows.Count == 0 && Columns.Count == 0 && Values.Count == 0;
