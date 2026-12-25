@@ -215,11 +215,15 @@ await test('ADR-0920: a stack of which one conflicts with what is in front of it
     }
 });
 
-await test('ADR-0920: whether a pull request merges is asked of git as the queue asks it: what it changes over the one under it', () => {
+/**
+ * A repository of its own, gone when `use` is done.
+ * @param {(folder: string, git: (...args: string[]) => string, commit: (name: string, from: string, files: Record<string, string>) => string) => void} use
+ */
+function inRepository(use) {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'judged-by-'));
     /** @param {string[]} args */
     const git = (...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=x', '-c', 'user.email=x@localhost', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' }).trim();
-    /** @param {string} name @param {string} from @param {Record<string, string>} files */
+    /** A branch named `name` on `from`, with one commit. @param {string} name @param {string} from @param {Record<string, string>} files */
     const commit = (name, from, files) => {
         git('checkout', '--quiet', ...(from === '' ? ['--orphan', name] : ['-b', name, from]));
         for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, file), text);
@@ -229,6 +233,14 @@ await test('ADR-0920: whether a pull request merges is asked of git as the queue
     };
     try {
         git('init', '--quiet');
+        use(folder, git, commit);
+    } finally {
+        fs.rmSync(folder, { recursive: true });
+    }
+}
+
+await test('ADR-0920: whether a pull request merges is asked of git as the queue asks it: what it changes over the one under it', () => {
+    inRepository((folder, _, commit) => {
         const start = commit('start', '', { 'a.md': 'one\ntwo\n', 'b.md': 'one\n' });
         const under = commit('under', start, { 'a.md': 'first\ntwo\n' });
         const above = commit('above', under, { 'a.md': 'the first\ntwo\n' });
@@ -239,9 +251,7 @@ await test('ADR-0920: whether a pull request merges is asked of git as the queue
         assert.deepEqual(conflictsOf(across, under, above, folder), ['a.md']);
         // One that git does not have is not one that conflicts, nor one that merges.
         assert.throws(() => conflictsOf(across, under, 'f'.repeat(40), folder), /^Error: git cannot merge f{40} on /);
-    } finally {
-        fs.rmSync(folder, { recursive: true });
-    }
+    });
 });
 
 await test('ADR-0920: where one of a stack is taken out, those under it reach main only if one of them was judged for all', async () => {
@@ -351,6 +361,29 @@ await test('ADR-0920: the required check is left out, and so passed, only where 
     // A run that is called off says cancelled, which is not passed.
     assert.equal(runs('cancelled', '', '', true), false);
     assert.equal(runs('success', 'true', '', true), false);
+});
+
+await test('ADR-0920: what the top of a stack changes is counted from main, also where GitHub keeps the stack and calls main its base', () => {
+    const workflow = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+    const counted = /^ +(case "\$\{BASE\}" in .+ esac)$/m.exec(workflow)?.[1];
+    assert.ok(counted !== undefined);
+    inRepository((folder, git, commit) => {
+        const start = commit('start', '', { 'a.md': 'one\n' });
+        const lower = commit('lower', start, { 'b.md': 'one\n' });
+        const top = commit('top', lower, { 'c.md': 'one\n' });
+        // main has moved on since GitHub merged the lower one into it, and the top one into that.
+        git('update-ref', 'refs/remotes/origin/main', commit('later', start, { 'd.md': 'one\n' }));
+        git('checkout', '--quiet', start);
+        git('merge', '--quiet', '--no-ff', '--message', 'the lower one', lower);
+        const under = git('rev-parse', 'HEAD');
+        git('merge', '--quiet', '--no-ff', '--message', 'the top one', top);
+        /** @param {string} base */
+        const from = (base) => execFileSync('bash', ['-ec', `${counted}; git rev-parse "$from"`], { cwd: folder, env: { ...process.env, BASE: base }, encoding: 'utf8' }).trim();
+        assert.equal(from('main'), start);
+        assert.equal(from('lower'), start);
+        // A pull request into a release branch is judged by itself, against that branch.
+        assert.equal(from('release/0.7'), under);
+    });
 });
 
 await test('ADR-0920: a group is named for its pull request and the commit it stands on, and nothing else is read as one', () => {

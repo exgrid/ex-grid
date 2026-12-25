@@ -130,10 +130,10 @@ jobs:
             echo "layer3=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # A pull request's HEAD is its merge commit, whose first parent is the base's tip. The top of a stack is
-          # judged for every pull request under it, so what it changes is counted from main.
-          from=HEAD^1
-          case "${BASE}" in main | release/*) ;; *) from=$(git merge-base origin/main HEAD) ;; esac
+          # What a pull request changes is counted from main, because the top of a stack is judged for every one under it.
+          # Neither its base nor its merge commit says that it stands on others: where GitHub keeps the stack, the base
+          # reads `main` for each of them, and the merge commit's first parent holds those under it.
+          case "${BASE}" in release/*) from=HEAD^1 ;; *) from=$(git merge-base origin/main HEAD) ;; esac
           echo "from=$(git rev-parse "${from}")" >> "$GITHUB_OUTPUT"
           changed=$(git diff --name-only --no-renames "${from}" HEAD)
           # Whether any of these jobs of this workflow reads differently than it did, its comments aside. A change to

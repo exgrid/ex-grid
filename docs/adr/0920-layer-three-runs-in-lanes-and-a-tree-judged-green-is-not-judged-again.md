@@ -169,6 +169,13 @@ all of it**, because its tree holds every pull request under it. What the top ch
 MudBlazor floor, the desktop rows and the repeats of changed specs see what the lower ones changed. Which pull request is
 the top is said by `tools/scripts/judged-by.mjs`, in the first job of each run.
 
+*(Mended after 0.7.0: in a stack that GitHub keeps, each pull request says that `main` is its base, and its merge commit
+stands on those under it. Read as one that stands alone, the top saw its own files only. So when ExPivot's seventeen (#691
+to #799) went into `main` on 2026-12-25, four of their spec files had not been repeated, and the fourteen files they change
+in the Wrapper had not been run at the MudBlazor floor: the next stack's run did that, and a Hunt of `main` the repeats. No
+other test was left out, because everything else is run on the whole tree. It is counted from `main` now, whatever the
+base says.)*
+
 - **On its own branch**, a pull request is judged by the highest of its stack whose branch holds its commit. One pushed
   without those above it is held by none of them, and judges itself.
 - **In the queue**, GitHub starts a run for every pull request of a stack, has five of them unfinished at a time, and
