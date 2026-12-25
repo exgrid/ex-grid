@@ -112,6 +112,7 @@ export interface ChartAxis {
     readonly named: readonly NamedPosition[];
     readonly opens: readonly number[];
     readonly packed: boolean;
+    readonly periods: readonly ChartPeriodChoice[];
     readonly saysInFull: boolean;
     readonly scale?: AxisScale;
     readonly title: string;
@@ -130,6 +131,7 @@ export interface ChartAxisOptions {
     readonly named?: readonly NamedPosition[];
     readonly opens?: readonly number[];
     readonly packed?: boolean;
+    readonly periods?: readonly ChartPeriodChoice[];
     readonly scale?: AxisScale;
     readonly title?: string;
     readonly values: AxisValues;
@@ -312,6 +314,15 @@ export interface ChartOptions {
 export type ChartOrientation = 'seriesInColumns' | 'seriesInRows';
 
 // @public
+export type ChartPeriod = `${number} ${ChartPeriodUnit}` | `${number} ${ChartPeriodUnit}s` | 'year to date';
+
+// @public
+export type ChartPeriodChoice = ChartPeriod | 'all';
+
+// @public
+export type ChartPeriodUnit = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
+
+// @public
 export interface ChartPoint {
     readonly name?: string;
     readonly part?: WalkPart;
@@ -337,6 +348,7 @@ export interface ChartPointRows {
 // @public
 export interface ChartRange {
     readonly from?: number;
+    readonly period?: ChartPeriod;
     readonly to?: number;
     readonly yFrom?: number;
     readonly yTo?: number;
@@ -511,9 +523,11 @@ export class ChartSpecReading {
     get definition(): ChartDefinition;
     get opened(): readonly string[];
     get opensInto(): readonly string[];
+    periodsInWords(isCut?: boolean): readonly string[];
     get remarks(): readonly string[];
     rowsAt(point: SelectedPoint): ChartPointRows;
     get rowsOpened(): readonly ChartPointRows[];
+    get shows(): ChartPeriod | undefined;
     get surface(): SurfaceDefinition | undefined;
     get title(): string;
     withLooksOf(whole: ChartSpecReading): ChartSpecReading;
@@ -528,6 +542,7 @@ export type ChartSpecReadingOptions = {
     readonly opened?: readonly string[];
     readonly opensInto?: readonly string[];
     readonly rowsOpened?: readonly ChartPointRows[];
+    readonly shows?: ChartPeriod;
 } | {
     readonly title: string;
     readonly surface: SurfaceDefinition;
@@ -634,6 +649,18 @@ export const chartWordIds: Readonly<{
     openByClick: "exchart.tooltip.open.click";
     openByTap: "exchart.tooltip.open.tap";
     openByKey: "exchart.tooltip.open.key";
+    periods: "exchart.periods";
+    periodMinutes: "exchart.periods.minute";
+    periodHours: "exchart.periods.hour";
+    periodDays: "exchart.periods.day";
+    periodWeeks: "exchart.periods.week";
+    periodMonths: "exchart.periods.month";
+    periodQuarters: "exchart.periods.quarter";
+    periodYears: "exchart.periods.year";
+    periodYearToDate: "exchart.periods.year-to-date";
+    periodAll: "exchart.periods.all";
+    periodDates: "exchart.periods.dates";
+    periodTooLong: "exchart.periods.too-long";
     increase: "exchart.legend.increase";
     decrease: "exchart.legend.decrease";
     total: "exchart.legend.total";
@@ -1049,6 +1076,9 @@ export interface IntervalBound {
 export type IntervalStyle = 'whiskers' | 'band';
 
 // @public
+export const isPeriod: (text: string) => text is ChartPeriod;
+
+// @public
 export const japaneseChartWords: ChartLabel;
 
 // @public
@@ -1153,6 +1183,9 @@ export interface PanelScene {
     readonly volumeOf: string | null;
     readonly zeroY: number | null;
 }
+
+// @public
+export function periodStart(period: ChartPeriod, last: number, clock: AxisClock): number;
 
 // @public
 export interface PixelSummary {
@@ -1401,6 +1434,7 @@ export interface ReadChartSpecOptions {
 export function readChartSpecThrough(text: string, sources: (handle: string) => ChartSource | undefined, pixels: number, options?: {
     readonly from?: number | null;
     readonly to?: number | null;
+    readonly period?: ChartPeriod;
     readonly signal?: AbortSignal;
 }): Promise<ChartSourceReading>;
 

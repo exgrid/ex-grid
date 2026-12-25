@@ -719,7 +719,17 @@ public class ScriptChartTests : BunitContext
         {
             var answer = new TaskCompletionSource<ChartSourceAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
             Asks.Add((query, answer));
+            Interlocked.Exchange(ref _asked, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
             return new ValueTask<ChartSourceAnswer>(answer.Task);
+        }
+
+        private TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Waits until it has been asked <paramref name="count"/> times: an ask that follows an answer renders nothing.</summary>
+        public async Task Asked(int count)
+        {
+            for (var next = Volatile.Read(ref _asked).Task; Asks.Count < count; next = Volatile.Read(ref _asked).Task)
+                await next.WaitAsync(Xunit.TestContext.Current.CancellationToken);
         }
 
         public void Answer(int ask, long version = 1) => Asks[ask].Answer.SetResult(ChartSource.Thin(data, Asks[ask].Query, version));
@@ -798,6 +808,70 @@ public class ScriptChartTests : BunitContext
         cut.Render(ps => ps.Add(c => c.Spec, TicksSpec.Replace("\"p\"", "\"q\"", StringComparison.Ordinal)));
         await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":3,"raised":3,"range":{"from":3300,"to":3700}}"""));
         Assert.Single(_chart.Invocations["dropRange"]);
+    }
+
+    // The days of 2026, one value each, and a spec that opens at its last three months.
+    private static ChartData Year() => ChartData.Of(
+        ("day", Enumerable.Range(0, 365).Select(i => (object?)new DateOnly(2026, 1, 1).AddDays(i)).ToArray()),
+        ("nav", Enumerable.Range(0, 365).Select(i => (object?)(double)i).ToArray()));
+
+    private const string YearSpec = """
+        { "version": 1, "axis": { "values": "dates", "periods": ["1 month", "3 months", "all"], "shows": "3 months" },
+          "series": [ { "id": "p", "name": "NAV", "kind": "level", "data": "days", "x": "day", "y": "nav" } ] }
+        """;
+
+    private static double At(int month, int day) => new DateOnly(2026, month, day).DayNumber;
+
+    private JsonElement OptionsSent() => Parsed(_chart.Invocations["update"][^1].Arguments[0]).GetProperty("options");
+
+    [Fact] // ADR-0939: a spec opens at the period its axis shows, read whole and then from where the period begins, and stands there until the user or the Consumer says a range
+    public async Task ADR0939_a_spec_opens_at_the_period_its_axis_shows()
+    {
+        var source = new Gated(Year());
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Spec, YearSpec).Add(c => c.Sources, h => h == "days" ? source : null).Add(c => c.Width, 600));
+        source.Answer(0);
+        await source.Asked(2);
+        // Nothing is drawn of the whole on the way.
+        Assert.Empty(DefinitionsSent());
+        Assert.Equal((null, At(10, 1)), (source.Asks[0].Query.From, source.Asks[1].Query.From));
+        source.Answer(1);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 1);
+        Assert.Equal("""{"period":"3 months"}""", OptionsSent().GetProperty("range").GetRawText());
+
+        // A period the chart counted is asked for from there, once; and the range it opened at still crosses as it did, so the browser keeps the user's.
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed($$"""{"range":{"from":{{At(12, 1)}},"period":"1 month"},"generation":2,"raised":1}"""));
+        Assert.Equal((3, At(12, 1)), (source.Asks.Count, source.Asks[2].Query.From));
+        source.Answer(2);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 2);
+        Assert.Equal("""{"period":"3 months"}""", OptionsSent().GetProperty("range").GetRawText());
+
+        // Returned to the whole it is not opened again, and a wider chart asks for the whole at its new pixels.
+        await Bridge("attachChart").Value.Heard("rangeChanged", Parsed("""{"generation":3,"raised":2,"range":null}"""));
+        source.Answer(3);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 3);
+        cut.Render(ps => ps.Add(c => c.Width, 900));
+        Assert.Equal((5, null, null), (source.Asks.Count, source.Asks[3].Query.From, source.Asks[4].Query.From));
+    }
+
+    [Fact] // ADR-0939: a range the Consumer hands stands over the period the spec opens at, and a period it hands is counted by the source's own data
+    public async Task ADR0939_a_range_handed_stands_over_the_period_a_spec_opens_at()
+    {
+        var source = new Gated(Year());
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Spec, YearSpec).Add(c => c.Sources, h => h == "days" ? source : null).Add(c => c.Width, 600)
+            .Add(c => c.Range, ChartRange.Last(ChartPeriod.Months(1))));
+        source.Answer(0);
+        await source.Asked(2);
+        Assert.Equal((null, At(12, 1)), (source.Asks[0].Query.From, source.Asks[1].Query.From));
+        source.Answer(1);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 1);
+        Assert.Equal("""{"period":"1 month"}""", OptionsSent().GetProperty("range").GetRawText());
+
+        // Handed null after a range, the chart is of the whole.
+        cut.Render(ps => ps.Add(c => c.Range, (ChartRange?)null));
+        Assert.Equal((3, null), (source.Asks.Count, source.Asks[2].Query.From));
+        source.Answer(2);
+        await cut.WaitForStateAsync(() => DefinitionsSent().Count == 2);
+        Assert.Equal(JsonValueKind.Null, OptionsSent().GetProperty("range").ValueKind);
     }
 
     [Fact] // ADR-0322, spine rule 1: an answer from data older than the chart drew is said in its place, and the drawing is hidden under it

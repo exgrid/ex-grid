@@ -106,8 +106,8 @@ public sealed class BoardSourceTests : BunitContext
 
     private static readonly Dictionary<string, Snapshot> NoData = [];
 
-    private static Task<BoundBoard> Bind(BoardReading board, Server server, bool reports = true, bool thins = true, bool under = true) =>
-        BoundBoard.BindAsync(board, NoData, new Dictionary<string, BoardSource> { ["trades"] = server.Source(reports, thins, under) }, cancellationToken: Xunit.TestContext.Current.CancellationToken);
+    private static Task<BoundBoard> Bind(BoardReading board, Server server, bool reports = true, bool thins = true, bool under = true, BoardDiff? diff = null) =>
+        BoundBoard.BindAsync(board, NoData, new Dictionary<string, BoardSource> { ["trades"] = server.Source(reports, thins, under) }, diff: diff, cancellationToken: Xunit.TestContext.Current.CancellationToken);
 
     private static GridSelection Rows(int top, int bottom) =>
         GridSelection.Empty.Place(new SelectionRange(top, 0, bottom - top + 1, 1), new CellPosition(top, 0), new GridExtent(1_000_000, 2));
@@ -442,6 +442,57 @@ public sealed class BoardSourceTests : BunitContext
         // The same range again asks nothing.
         chart.ChangeRange(new ChartRange(from, null));
         Assert.Equal(2, server.Charted.Count);
+    }
+
+    // The same chart, opening at its last two days (ADR-0939).
+    private static readonly string Opening = Chart.Replace("\"values\": \"dates\"", "\"values\": \"dates\", \"periods\": [\"1 day\", \"2 days\", \"all\"], \"shows\": \"2 days\"", StringComparison.Ordinal);
+
+    private static double? Day(int day) => new DateOnly(2026, 10, day).DayNumber;
+
+    private static IEnumerable<double> Values(BoundChartView chart) => chart.Reading.Definition.Series.Single().Points.Select(p => p.Y!.Value.ToDouble());
+
+    [Fact] // ADR-0939: a chart opens at the period its axis shows, asked for whole and then from where the period begins, and that is no change of the user's
+    public async Task ADR0939_a_chart_opens_at_the_period_its_axis_shows()
+    {
+        var server = new Server();
+        var board = await Bind(Board(Opening), server);
+        var chart = (BoundChartView)board["curve"];
+        Assert.Equal([null, Day(21)], server.Charted.Select(q => q.Chart.From));
+        Assert.Equal([300.0, 400.0], Values(chart));
+        Assert.Equal(ChartRange.Last(ChartPeriod.Days(2)), chart.Range);
+        Assert.True(board.Diff.IsEmpty);
+
+        // Returned to the whole, which the Diff keeps.
+        var answered = 0;
+        chart.Answered += () => answered++;
+        chart.ChangeRange(null);
+        await WaitFor(() => answered == 1);
+        Assert.Equal([100.0, 200.0, 300.0, 400.0], Values(chart));
+        Assert.Equal("""{"version":1,"views":{"curve":{"chart":{"hidden":[],"range":{}}}}}""", board.Diff.ToJson());
+        var again = (BoundChartView)(await Bind(Board(Opening), server, diff: board.Diff))["curve"];
+        Assert.Null(again.Range);
+        Assert.Equal(4, Values(again).Count());
+    }
+
+    [Fact] // ADR-0939: a period the chart counted is asked for once, and counted again under another narrowing
+    public async Task ADR0939_a_period_is_counted_again_under_another_narrowing()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{Blotter}, {Chart}", """{"from": "blotter", "to": ["curve"], "on": ["desk"]}"""), server);
+        var chart = (BoundChartView)board["curve"];
+        var answered = 0;
+        chart.Answered += () => answered++;
+        chart.ChangeRange(new ChartRange(Day(21), null) { Period = ChartPeriod.Days(2) });
+        await WaitFor(() => answered == 1);
+        Assert.Equal([null, Day(21)], server.Charted.Select(q => q.Chart.From));
+        Assert.Equal([300.0, 400.0], Values(chart));
+        Assert.Equal("""{"version":1,"views":{"curve":{"chart":{"hidden":[],"range":{"period":"2 days"}}}}}""", board.Diff.ToJson());
+
+        // The Rates desk's own data end on the 21st, and its last two days with them.
+        Assert.True(board.Select("blotter", Rows(0, 0)));
+        await WaitFor(() => answered == 2);
+        Assert.Equal([null, Day(20)], server.Charted.Skip(2).Select(q => q.Chart.From));
+        Assert.Equal([300.0], Values(chart));
     }
 
     [Fact] // ADR-0344 / spine rule 6: an answer to an ask a later one replaced is never drawn, whichever comes first

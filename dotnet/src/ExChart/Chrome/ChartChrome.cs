@@ -1,3 +1,4 @@
+using ExChart.Engine;
 using Microsoft.AspNetCore.Components;
 
 namespace ExChart.Chrome;
@@ -33,6 +34,16 @@ public static class ChartCommandIds
 
     /// <summary>Returns the range narrowed by a drag or by Chart Filters to the whole axis (ADR-0273).</summary>
     public const string ResetRange = "exchart.reset-range";
+
+    /// <summary>What the id of a button that shows a stretch at the end of the data begins with (ADR-0939): <see cref="Period"/> gives each.</summary>
+    public const string PeriodPrefix = "exchart.period.";
+
+    /// <summary>The id of the button that shows <paramref name="period"/> (<see cref="ChartAxis.Periods"/>), which stands first in the toolbar: <c>exchart.period.3-months</c>.</summary>
+    public static string Period(ChartPeriod period)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        return PeriodPrefix + period.ToString().Replace(' ', '-');
+    }
 
     /// <summary>Turns the mode in which a press chooses points and a drag draws a box, a finger's too, on and off (ADR-0935).</summary>
     public const string Select = "exchart.select";

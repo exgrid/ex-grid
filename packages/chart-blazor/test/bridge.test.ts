@@ -31,7 +31,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
 
 function definition(s: WireSeries = series()): WireDefinition {
     return {
-        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], binWidth: null, formatCode: null, formatScript: null },
+        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], periods: [], binWidth: null, formatCode: null, formatScript: null },
         series: [s],
         referenceLines: [],
         eventMarks: [],
@@ -605,6 +605,26 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         await chart.update(JSON.stringify(selecting({ title: 'Bonds', selectionHeard: 1 })));
         expect(pale()).toBe(false);
         expect(dotnet.heard).toHaveLength(1);
+        chart.dispose();
+    });
+
+    it('ADR-0939: the periods a definition offers and the one a range says cross, and a press says the period and where it begins', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        // The days of 100 in a row, the last 2026-12-24.
+        const days = Array.from({ length: 100 }, (_, i) => 739_973 - 99 + i);
+        const wire = definition(series({ kind: 'level', x: days, y: days, names: null, rows: null }));
+        const dated = { ...wire, axis: { ...wire.axis, values: 'dates' as const, periods: ['1 month', 'all'] } };
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...ranging({ range: { period: '1 month' } }), definition: dated, generation: 1 }));
+        const pressed = (): (string | null)[] => [...element.querySelectorAll('.ex-chart-periods button')].map(button => button.getAttribute('aria-pressed'));
+        expect(pressed()).toEqual(['true', 'false']);
+        press(element, '.ex-chart-period-all');
+        press(element, '.ex-chart-period-1-month');
+        expect(dotnet.heard).toEqual([
+            { kind: 'rangeChanged', payload: { generation: 1, raised: 1, range: null } },
+            { kind: 'rangeChanged', payload: { generation: 1, raised: 2, range: { period: '1 month', from: 739_973 - 29 } } },
+        ]);
+        expect(pressed()).toEqual(['true', 'false']);
         chart.dispose();
     });
 

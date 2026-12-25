@@ -567,7 +567,10 @@ function sayKept(bound: BoundBoard, view: BoundView): string | undefined {
             if (change === undefined) return undefined;
             const parts: string[] = [];
             if (change.hiddenSeries.length > 0) parts.push(`hiding series ${and(change.hiddenSeries)}`);
-            if (change.range !== undefined) parts.push('narrowed to a range');
+            if (change.range !== undefined) {
+                // An empty range is the whole of a chart that opens at a period (ADR-0939).
+                parts.push(change.range.period !== undefined ? `at the period "${change.range.period}"` : Object.keys(change.range).length === 0 ? 'returned to the whole' : 'narrowed to a range');
+            }
             if (change.scale !== undefined) parts.push(`on a ${change.scale} axis`);
             if (change.opened.length > 0) parts.push(`opened to ${change.opened.join(' › ')}`);
             return parts.length === 0 ? undefined : `${id} ${and(parts)}`;
@@ -649,7 +652,7 @@ function sayView(view: BoundView): string {
             // What reading its spec found to say is the AI's to act on: a value its forecast names that no row holds (ADR-0812).
             const titled = [reading.title, reading.opened.join(' › ')].filter(text => text !== '').join(': ');
             const opens = reading.opensInto.length === 0 ? [] : [`A click on a bar opens it into ${reading.opensInto.join(', then ')}.`];
-            return [`${named} is a chart.`, chartSummary(reading.definition, scene, titled), ...reading.remarks, ...opens].join(' ');
+            return [`${named} is a chart.`, chartSummary(reading.definition, scene, titled), ...reading.remarks, ...opens, ...reading.periodsInWords(view.thinned)].join(' ');
         }
         case 'pivotChart': {
             const { pivot, kind, stack, down, across } = view.view.chart;
@@ -1018,7 +1021,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         },
         "sync": {
           "type": "array",
-          "description": "Charts, by their views' ids, read together, a list for each that belong together: what the reader points at in one is shown in the others at the same date, number or name, and a range narrowed in one narrows the others. Say it wherever two charts lie along the same axis, such as a P&L and a volatility by day. Their axes hold the same values, and none is drawn round.",
+          "description": "Charts, by their views' ids, read together, a list for each that belong together: what the reader points at in one is shown in the others at the same date, number or name, and a range narrowed in one narrows the others. Say it wherever two charts lie along the same axis, such as a P&L and a volatility by day. Their axes hold the same values and say the same shows, and none is drawn round.",
           "items": {
             "type": "array",
             "minItems": 2,
@@ -1247,7 +1250,14 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
           "minItems": 1,
           "items": { "type": "string" },
           "description": "Columns a click on a bar goes into, in turn, such as [\"desk\", \"trader\"] with x \"region\": the chart opens on x, a click on a region's bar shows its desks, and names above the plot lead back. Each bar is the sum of the rows under it, so hand in the rows and add nothing up yourself. For amounts alone: a rate or a VaR does not add up. Not beside groups, a target, referenceLines or eventMarks."
-        }
+        },
+        "periods": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "Buttons over a chart of dates that show its last stretch, counted back from the end of the data: a number and minute, hour, day, week, month, quarter or year, or \"year to date\", or \"all\", such as [\"1 month\", \"3 months\", \"year to date\", \"all\"]. Hand in all the rows, and cut none yourself."
+        },
+        "shows": { "type": "string", "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it." }
       }
     },
     "series": {

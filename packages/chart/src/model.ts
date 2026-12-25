@@ -300,6 +300,18 @@ export interface PixelSummary {
     readonly count: number;
 }
 
+/** What a {@link ChartPeriod} is counted in: lengths of time to a week, and months of the calendar from there on. */
+export type ChartPeriodUnit = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
+
+/**
+ * A stretch counted back from the end of the data (ADR-0939): `3 months`, `5 days`, `1 year`, in the plural for any number but 1, or `year to date`, from
+ * 1 January of the last position's year.
+ */
+export type ChartPeriod = `${number} ${ChartPeriodUnit}` | `${number} ${ChartPeriodUnit}s` | 'year to date';
+
+/** What a button over the chart shows (`periods` of a {@link ChartAxisOptions}): a {@link ChartPeriod}, or `all` there is. */
+export type ChartPeriodChoice = ChartPeriod | 'all';
+
 /** The horizontal axis as a Consumer declares it (ADR-0251). */
 export interface ChartAxisOptions {
     /** What the positions are. */
@@ -337,6 +349,11 @@ export interface ChartAxisOptions {
      * the position's name in `onOpenedChanged`, and the page draws what is in it. Refused beside a heat map and circles, whose points name no one position.
      */
     readonly opens?: readonly number[];
+    /**
+     * The buttons over a chart of dates that show a stretch at the end of its data (ADR-0939), in the order they stand: `1 month`, `year to date`, `all`; none
+     * by default. Refused on an axis of anything but dates, and where one is listed twice.
+     */
+    readonly periods?: readonly ChartPeriodChoice[];
     /** Writes a position, as the column the positions came from writes it (ADR-0250). */
     readonly format?: (position: number) => string;
     /**
@@ -371,6 +388,8 @@ export interface ChartAxis {
     readonly binWidth?: number;
     /** The positions that open into what is under them (ADR-0937). */
     readonly opens: readonly number[];
+    /** The buttons that show a stretch at the end of the data (ADR-0939). */
+    readonly periods: readonly ChartPeriodChoice[];
     /** The Consumer's writer of a position, if any. */
     readonly format?: (position: number) => string;
     /** The format code that writes its positions, if any (ADR-0420). */

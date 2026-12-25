@@ -11,6 +11,14 @@ public static class IndexCloses
     public static readonly ChartDefinition Definition = new(ChartAxis.Dates("Day"),
         [ChartSeries.Of("close", "Close", SeriesKind.Level, Closes()) with { FromZero = false, FormatCode = "#,##0.0" }]);
 
+    /// <summary>The closes up to a day, with a button for each period a reader asks for (ADR-0939).</summary>
+    public static ChartDefinition Through(DateOnly last) => new(
+        ChartAxis.Dates("Day") with
+        {
+            Periods = [ChartPeriod.Months(1), ChartPeriod.Months(3), ChartPeriod.YearToDate, ChartPeriod.Years(1), ChartPeriod.Years(5), ChartPeriod.All],
+        },
+        [ChartSeries.Of("close", "Close", SeriesKind.Level, Closes().Where(c => c.X <= last.DayNumber)) with { FromZero = false, FormatCode = "#,##0.0" }]);
+
     /// <summary>A position of the axis as a date.</summary>
     public static string Day(double position) => DateOnly.FromDayNumber((int)position).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 

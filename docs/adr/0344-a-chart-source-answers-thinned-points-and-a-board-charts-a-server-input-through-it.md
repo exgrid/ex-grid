@@ -59,6 +59,8 @@ was built.
   chart keeps what it shows until the answer comes, an answer to an ask a later one has replaced is
   dropped, and one older than the version the chart shows is never drawn (ADR-0322). A source that
   fails says why in the chart's place.
+  *(2026-12-24, [ADR-0939](0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md).)* A range may be a period counted back
+  from the end of the data, which only an answer about the whole tells: it is asked for whole first, then from where the period begins.
 - **`BoardSource.Thin` is how a host's source answers a chart**, handed a `BoardChartQuery`: the view,
   the Chart Source query and the narrowing. A Board with a chart over a server input whose
   source has no `Thin` is refused at binding, by path.

@@ -22,6 +22,8 @@ axis' own values (dates, numbers, categories).
   every chart of the same Chart Sync**, and each raises its own.
 - *(2026-12-24, [ADR-0933](./0933-a-chart-is-zoomed-about-the-pointer-and-moved-along-its-axis.md))* **The range is stretched and moved too**: by the wheel
   with Ctrl held, two fingers, the keys, and a drag along the names under the plots, once it is narrowed.
+- *(2026-12-24, [ADR-0939](./0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md))* **Over dates
+  a button narrows it to a period**, such as the last three months, where the definition lists any. A drag from there makes it two ends again.
 
 ## Considered
 

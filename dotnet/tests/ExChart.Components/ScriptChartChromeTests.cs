@@ -57,10 +57,15 @@ public class ScriptChartChromeTests : BunitContext
         + """{"id":"exchart.select","label":"Select points","enabled":true,"expanded":null,"pressed":true,"title":null},"""
         + """{"id":"exchart.download.csv","label":"CSV","enabled":false,"expanded":null,"pressed":null,"title":"Thinned by its source"}]""";
 
-    private const string Words =
-        """{"from":"Von","to":"Bis","apply":"Anwenden","axis":"Achse","proportional":"Proportional","categories":"Kategorien","downloads":"Download","filters":"Filter"}""";
+    // The periods over a chart of dates, which its menu does not list (ADR-0939).
+    private const string Periods =
+        """{"id":"exchart.period.3-months","label":"3M","enabled":true,"expanded":null,"pressed":true,"title":"2026-09-25 to 2026-12-24"},"""
+        + """{"id":"exchart.period.all","label":"All","enabled":true,"expanded":null,"pressed":false,"title":null},""";
 
-    private static string Toolbar(string filters) => $$"""{"name":"Bonds","commands":{{Commands}},"filters":{{filters}},"words":{{Words}}}""";
+    private const string Words =
+        """{"from":"Von","to":"Bis","apply":"Anwenden","axis":"Achse","proportional":"Proportional","categories":"Kategorien","downloads":"Download","filters":"Filter","periods":"Zeitraum"}""";
+
+    private static string Toolbar(string filters) => $$"""{"name":"Bonds","commands":[{{Periods}}{{Commands[1..]}},"filters":{{filters}},"words":{{Words}}}""";
 
     [Fact] // ADR-0410 section 1: the script is told which slots the Chrome fills, and none where no Chrome fills one
     public void ADR0410_the_slots_the_Chrome_fills_cross_with_the_options()
@@ -98,6 +103,12 @@ public class ScriptChartChromeTests : BunitContext
         // ADR-0935: Select points says whether its mode is on, and no other command does.
         Assert.Equal("true", contents.QuerySelector($"button[{ChartScriptSlotAttributes.Command}='exchart.select']")?.GetAttribute("aria-pressed"));
         Assert.Null(filters?.GetAttribute("aria-pressed"));
+        // ADR-0939: the periods are a group before the rest, each saying whether it is on.
+        var periods = contents.QuerySelector(".mud-ex-chart-periods");
+        Assert.Same(periods, contents.QuerySelector("[role=toolbar]")?.FirstElementChild);
+        Assert.Equal("Zeitraum", periods?.GetAttribute("aria-label"));
+        Assert.Equal([("exchart.period.3-months", "true"), ("exchart.period.all", "false")],
+            periods!.QuerySelectorAll("button").Select(b => (b.GetAttribute(ChartScriptSlotAttributes.Command), b.GetAttribute("aria-pressed"))));
         // The downloads are a group in the toolbar, not a menu whose list would open outside the chart.
         var csv = contents.QuerySelector($".mud-ex-chart-downloads button[{ChartScriptSlotAttributes.Command}='exchart.download.csv']");
         Assert.Equal("Thinned by its source", csv?.GetAttribute("title"));

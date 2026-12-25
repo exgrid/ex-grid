@@ -38,6 +38,8 @@ indices or pixels. So:
   names gone into, and going in or back raises the whole range and an empty selection before it.
 - *(2026-12-24, [ADR-0933](./0933-a-chart-is-zoomed-about-the-pointer-and-moved-along-its-axis.md))* **A gesture that moves the range many times raises it
   once, when it is over.** Until then the chart is ahead of its page, and the range last raised, handed back, does not undo it.
+- *(2026-12-24, [ADR-0939](./0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md))* **The range
+  may be a period**, `3 months`, which the chart counts back from the end of the data it is handed: tomorrow's run moves it on, where two dates would stay.
 
 ## Considered
 

@@ -14,7 +14,7 @@ import {
     BoardRefusedError, shapeColumn, type BoardInput, type ComputedSnapshot, type DataShape, type DataShapeColumn, type EnteredColumn, type Snapshot, type SnapshotKind,
 } from '@ex-grid/data';
 import { localToday, SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
-import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, kindsOf, placed, type BoardSheetChange } from './board-diff';
+import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, kindsOf, periodAlone, placed, rangeSaid, rangeShown, type BoardSheetChange } from './board-diff';
 import { BoardOutput, valueJson } from './board-output';
 import { filters, valuesUnder, type BoardCellsQuery, type BoardSource, type PivotCellItems } from './board-source';
 import {
@@ -1060,8 +1060,9 @@ export class BoundBoard {
             }
         }
         const range = chart.range;
-        // An end the range leaves out is the data's own (ADR-0273).
+        // An end the range leaves out is the data's own (ADR-0273), and a period without where it begins is counted from what the sources hold (ADR-0939).
         return readChartSpecThrough(chart.view.spec, name => sources.get(name), boardChartPixels, {
+            ...(range?.period === undefined || range.from !== undefined ? {} : { period: range.period }),
             ...(range?.from === undefined ? {} : { from: range.from }),
             ...(range?.to === undefined ? {} : { to: range.to }),
             ...(signal === undefined ? {} : { signal }),
@@ -1828,7 +1829,7 @@ export class BoundChartView {
     refusal: string | undefined;
     /** The keys of the series the user hid, in order: a new array each time it changes (ADR-0272). */
     hiddenSeries: readonly string[] = Object.freeze([]);
-    /** The range the user narrowed the chart to, or undefined for the whole (ADR-0273). */
+    /** The range the chart stands at, or undefined for the whole (ADR-0273): the period its axis `shows` (ADR-0939) until the user narrows it or returns it to the whole. */
     range: ChartRange | undefined;
     /** The axis the user switched to, or undefined for the declared one (ADR-0251). */
     scale: AxisScale | undefined;
@@ -1850,6 +1851,7 @@ export class BoundChartView {
         this.#reading = reading;
         this.#whole = reading;
         this.thinned = reading === undefined;
+        this.range = rangeShown(undefined, view.shows);
     }
 
     /** @internal The chart of every row, as they stood when the Board was bound. */
@@ -1868,7 +1870,7 @@ export class BoundChartView {
 
     /** What the user changed, or undefined where nothing is. */
     get change(): BoardChartChange | undefined {
-        const change = new BoardChartChange(this.hiddenSeries, this.range, this.scale, this.opened);
+        const change = new BoardChartChange(this.hiddenSeries, rangeSaid(this.range, this.view.shows), this.scale, this.opened);
         return change.isNone ? undefined : change;
     }
 
@@ -1880,9 +1882,11 @@ export class BoundChartView {
     /** The range narrowed, or returned to the whole with undefined (ADR-0273). A chart over a server input asks its
      * sources again for the range, drawn at full detail when the answer comes (ADR-0344). */
     changeRange(range: ChartRange | undefined): void {
-        const moved = range?.from !== this.range?.from || range?.to !== this.range?.to;
+        const moved = range?.period !== this.range?.period || (range?.period === undefined && (range?.from !== this.range?.from || range?.to !== this.range?.to));
         this.range = range === undefined ? undefined : Object.freeze({ ...range });
         if (moved && this.#ask !== undefined) void this.#ask();
+        // Where a period begins was so of what the chart held as it was raised: another ask, under another narrowing, counts it again (ADR-0939).
+        if (range?.period !== undefined) this.range = periodAlone(range);
     }
 
     /** The axis switched under Chart Filters (ADR-0251). */
@@ -1923,7 +1927,7 @@ export class BoundChartView {
     /** @internal A part of a Diff already fitted to this view. */
     layOver(change: BoardChartChange): void {
         this.hiddenSeries = change.hiddenSeries;
-        this.range = change.range;
+        this.range = rangeShown(change.range, this.view.shows);
         this.scale = change.scale;
         this.opened = change.opened;
     }

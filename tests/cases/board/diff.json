@@ -9,6 +9,8 @@
     "deskGone": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"byDesk\"]}, {\"views\": [\"curve\"]}]}",
     "drilled": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"byRegion\", \"chart\": {\"version\": 1, \"title\": \"P&L\", \"axis\": {\"values\": \"labels\", \"title\": \"Region\", \"drill\": [\"desk\", \"trader\"]}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"region\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"byRegion\"]}]}",
     "drilledLess": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"region\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"byRegion\", \"chart\": {\"version\": 1, \"title\": \"P&L\", \"axis\": {\"values\": \"labels\", \"title\": \"Region\", \"drill\": [\"desk\"]}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"region\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"byRegion\"]}]}",
+    "opensAt3Months": "{\"version\": 1, \"inputs\": {\"nav\": {\"columns\": [{\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"value\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"nav\", \"chart\": {\"version\": 1, \"title\": \"NAV\", \"axis\": {\"values\": \"dates\", \"periods\": [\"1 month\", \"3 months\", \"all\"], \"shows\": \"3 months\"}, \"series\": [{\"id\": \"n\", \"name\": \"NAV\", \"kind\": \"level\", \"data\": \"nav\", \"x\": \"day\", \"y\": \"value\"}]}}], \"layout\": [{\"views\": [\"nav\"]}]}",
+    "opensWhole": "{\"version\": 1, \"inputs\": {\"nav\": {\"columns\": [{\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"value\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"nav\", \"chart\": {\"version\": 1, \"title\": \"NAV\", \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"n\", \"name\": \"NAV\", \"kind\": \"level\", \"data\": \"nav\", \"x\": \"day\", \"y\": \"value\"}]}}], \"layout\": [{\"views\": [\"nav\"]}]}",
     "grouped": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"width\": 90, \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
     "groupedPinned": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\", \"pinned\": true}, {\"column\": \"id\", \"pinned\": true}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"id\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
     "levels": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"id\", \"type\": \"text\"}, {\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"id\", \"pinned\": true}, {\"column\": \"desk\"}, {\"column\": \"day\"}, {\"column\": \"pnl\", \"format\": \"#,##0\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"day\"], \"openLevels\": 1}}], \"layout\": [{\"views\": [\"blotter\"]}]}"
@@ -423,6 +425,97 @@
       "refused": {
         "path": "views.byRegion.chart.opened",
         "message": "A chart's 'opened' is a list of the names gone into, outermost first."
+      }
+    },
+    {
+      "name": "ADR-0939: the period the user chose is written as it is, and is the last month tomorrow too",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"1 month\"}}}}}",
+      "fitTo": "opensAt3Months",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"1 month\"}}}}}"
+    },
+    {
+      "name": "ADR-0939: a value axis narrowed beside a period is written after it",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\",\"yFrom\":100,\"yTo\":105}}}}}",
+      "fitTo": "opensAt3Months",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\",\"yFrom\":100,\"yTo\":105}}}}}"
+    },
+    {
+      "name": "ADR-0939: the period the Board opens the chart at is no change",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\"}}}}}",
+      "fitTo": "opensAt3Months",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0939: the whole, of a chart that opens at a period, is an empty range",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{}}}}}",
+      "fitTo": "opensAt3Months",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{}}}}}"
+    },
+    {
+      "name": "ADR-0939: the whole, of a chart that opens at the whole, is no change",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{}}}}}",
+      "fitTo": "opensWhole",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0939: a period over a Board whose chart opens at the whole is kept",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\"}}}}}",
+      "fitTo": "opensWhole",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\"}}}}}"
+    },
+    {
+      "name": "ADR-0939: a period over a chart whose axis places names since is dropped by name",
+      "read": "{\"version\":1,\"views\":{\"byRegion\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\"}}}}}",
+      "fitTo": "drilled",
+      "dropped": [
+        "views.byRegion.chart.range: the chart's axis places no dates, and the user's range, 3 months, is counted back over them."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0939: a period written another way is refused",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3M\"}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.period",
+        "message": "A range's period is a text such as '3 months' or 'year to date'."
+      }
+    },
+    {
+      "name": "ADR-0939: everything there is, is an empty range and no period",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"all\"}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.period",
+        "message": "A range's period is a text such as '3 months' or 'year to date'."
+      }
+    },
+    {
+      "name": "ADR-0939: a period is a text",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":3}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.period",
+        "message": "A range's period is a text such as '3 months' or 'year to date'."
+      }
+    },
+    {
+      "name": "ADR-0939: where a period begins is no part of what is kept",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\",\"from\":740000}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.from",
+        "message": "A range that says a period says no 'from' and no 'to': it is counted back from the end of the data."
+      }
+    },
+    {
+      "name": "ADR-0939: where a period ends is no part of what is kept",
+      "read": "{\"version\":1,\"views\":{\"nav\":{\"chart\":{\"hidden\":[],\"range\":{\"period\":\"3 months\",\"to\":740000}}}}}",
+      "refused": {
+        "path": "views.nav.chart.range.to",
+        "message": "A range that says a period says no 'from' and no 'to': it is counted back from the end of the data."
       }
     },
     {

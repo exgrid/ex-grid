@@ -4,7 +4,7 @@
 // not read fails the case, so a misspelt key never passes on a value nobody chose.
 import { expect } from 'vitest';
 import { appearanceOf } from '../src/appearance';
-import { dayNumber, positionOfTicks } from '../src/day-numbers';
+import { dayNumber, momentText, positionOfTicks } from '../src/day-numbers';
 import { ChartDefinition, chartAxis, chartSeries, meanLine, medianLine } from '../src/definition';
 import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../src/invariant-text';
 import type { ChartMetrics, ChartView } from '../src/metrics';
@@ -20,6 +20,7 @@ import { fitLeastSquares, fitPolynomial, fitTheilSen, type FitSpace, type Fitted
 import {
     Interpolant1D, Interpolant2D, interpolateBilinear, interpolateLinear, interpolateNaturalCubicSpline, interpolateTriangles,
 } from '../src/interpolation';
+import { isPeriod, periodStart } from '../src/periods';
 import { candlePeriods, candlesOf } from '../src/price-ranges';
 import { cumulativeOf, rankingOf } from '../src/ranking';
 import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from '../src/reading';
@@ -38,7 +39,7 @@ import { Temporal } from 'temporal-polyfill';
 import { chartDataOf, type ChartData } from '../src/chart-data';
 import { ChartSpecRefusedError, readChartSpec, readChartSpecThrough, type ChartSpecReading } from '../src/spec';
 import { thinChartData, type ChartSource, type ChartSourceAnswer, type ChartSourceQuery } from '../src/chart-source';
-import type { AxisValues } from '../src/model';
+import type { AxisValues, ChartPeriod, ChartPeriodChoice } from '../src/model';
 import { answerChartSpec } from '../src/spec-answer';
 
 /** A value as JSON holds it. */
@@ -63,7 +64,7 @@ export interface ChartFile {
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
     'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
-    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution',
+    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution', 'periodStart',
 ] as const;
 
 // What a scene is laid out with, which the tooltip and the summary read their scene by.
@@ -155,6 +156,16 @@ function number(value: Json | undefined): number {
 }
 
 /** A position: a number, or a date as its day number. */
+function aPeriod(value: Json | undefined): ChartPeriod {
+    const period = string(value, 'a period');
+    if (!isPeriod(period)) {
+        throw new Error(`'${period}' is no Chart Period.`);
+    }
+    return period;
+}
+
+const periodChoice = (value: Json | undefined): ChartPeriodChoice => (value === 'all' ? value : aPeriod(value));
+
 function position(value: Json | undefined): number {
     if (!isObject(value)) {
         return number(value);
@@ -396,6 +407,12 @@ export class ChartCase {
                 const values = (of: string): (ChartValue | null)[] => list(a[of], of).map(chartValue);
                 const made = binsOf(values('values'), { ...optionalPart('width', optional(a, 'width', number)), ...optionalPart('count', optional(a, 'count', number)) });
                 return { bins: made, counts: made.count(values(a['counted'] === undefined ? 'values' : 'counted')) };
+            }
+            case 'periodStart': {
+                // Where a period of data that end at `last` begins (ADR-0939), written as the axis writes it.
+                const a = allow(args, 'periodStart', ['period', 'last', 'clock']);
+                const { clock = 'day' } = optionalPart('clock', optional(a, 'clock', v => oneOf(v, ['day', 'minute', 'second', 'millisecond'] as const, 'clock')));
+                return momentText(periodStart(aPeriod(a['period']), position(a['last']), clock), clock);
             }
             case 'distribution':
                 return distribution(args);
@@ -1070,7 +1087,7 @@ function run(given: Json | undefined, what: string): number[] {
 }
 
 function axis(given: Json | undefined): ChartAxisOptions {
-    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'opens', 'formatCode']);
+    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'opens', 'periods', 'formatCode']);
     return {
         values: oneOf(e['values'], ['dates', 'numbers', 'labels'], 'AxisValues'),
         ...optionalPart('title', optional(e, 'title', v => string(v, 'title'))),
@@ -1086,6 +1103,7 @@ function axis(given: Json | undefined): ChartAxisOptions {
         ...optionalPart('down', optional(e, 'down', v => boolean(v, 'down'))),
         ...optionalPart('binWidth', optional(e, 'binWidth', number)),
         ...optionalPart('opens', optional(e, 'opens', v => list(v, 'opens').map(number))),
+        ...optionalPart('periods', optional(e, 'periods', v => list(v, 'periods').map(periodChoice))),
         ...optionalPart('formatCode', optional(e, 'formatCode', v => string(v, 'formatCode'))),
     };
 }
@@ -1856,7 +1874,7 @@ function specAnswer(file: ChartFile, given: JsonObject, name: string): Json | un
     const asked = entry['points'];
     return {
         title: reading.title, definition, surface: plain(reading.surface), remarks: plain(reading.remarks), answer: { accepted: told.accepted, text: told.text },
-        opened: plain(reading.opened), opensInto: plain(reading.opensInto),
+        opened: plain(reading.opened), opensInto: plain(reading.opensInto), shows: plain(reading.shows),
         rows: asked === undefined ? null : list(asked, 'points').map(p => rowsAt(reading, p)),
     };
 }
@@ -1996,7 +2014,7 @@ function placed(value: unknown): number {
 async function throughAnswer(file: ChartFile, given: JsonObject, name: string): Promise<Json | undefined> {
     const entry = allow(given, 'the sources case', throughCaseKeys);
     const source = JSON.stringify(entry['spec']);
-    const through = allow(entry['sources'], 'sources', ['pixels', 'from', 'to', 'versions']);
+    const through = allow(entry['sources'], 'sources', ['pixels', 'from', 'to', 'period', 'versions']);
     const tables = specTables(file, entry);
     const versions = allow(through['versions'], 'versions', [...tables.keys()]);
     const asked: Json[] = [];
@@ -2021,6 +2039,7 @@ async function throughAnswer(file: ChartFile, given: JsonObject, name: string): 
     const options = {
         ...(through['from'] === undefined ? {} : { from: number(through['from']) }),
         ...(through['to'] === undefined ? {} : { to: number(through['to']) }),
+        ...(through['period'] === undefined ? {} : { period: aPeriod(through['period']) }),
     };
     const read = () => readChartSpecThrough(source, handle => sources.get(handle), whole(through['pixels'], 'pixels'), options);
     const refused = entry['refused'];

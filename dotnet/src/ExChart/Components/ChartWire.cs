@@ -232,6 +232,9 @@ internal static class ChartWire
         w.WriteStartArray("opens");
         foreach (var position in axis.Opens) w.WriteNumberValue(position);
         w.WriteEndArray();
+        w.WriteStartArray("periods");
+        foreach (var period in axis.Periods) w.WriteStringValue(period.ToString());
+        w.WriteEndArray();
         if (axis.BinWidth is { } bin)
             w.WriteNumber("binWidth", bin);
         else

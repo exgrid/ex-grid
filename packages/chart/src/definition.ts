@@ -14,6 +14,7 @@ import type {
 import { elementAt, unreachable } from './must';
 import { pointLabelsRefusal, stackLabelsRefusal } from './point-labels';
 import { pointScaleRefusal } from './point-scales';
+import { isPeriodChoice, periodsAreWritten } from './periods';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
 import { heatRefusal } from './heat-map';
@@ -29,7 +30,7 @@ const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observat
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
-    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false, opens = [] } = options;
+    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false, opens = [], periods = [] } = options;
     const effectiveScale = options.scale === undefined ? (values === 'labels' ? 'categories' : 'proportional') : options.scale;
     return Object.freeze({
         values, title,
@@ -39,6 +40,7 @@ export function chartAxis(options: ChartAxisOptions): ChartAxis {
         named: Object.freeze(named.map(n => Object.freeze([n[0], n[1]] as const))),
         daysPerYear, packed, down,
         opens: Object.freeze([...opens]),
+        periods: Object.freeze([...periods]),
         ...(options.binWidth === undefined ? {} : { binWidth: options.binWidth }),
         ...(options.format === undefined ? {} : { format: options.format }),
         ...(options.formatCode === undefined ? {} : { formatCode: options.formatCode }),
@@ -522,6 +524,23 @@ function checkOpens(axis: ChartAxis): void {
     }
 }
 
+// Refuses buttons for a stretch of time where there is none to count, and one no button could be told by (ADR-0939).
+function checkPeriods({ values, periods }: ChartAxis): void {
+    // Read as texts: what a page wrote in JavaScript, or a server sent, may be anything.
+    const written: readonly string[] = periods;
+    const wrong = written.find(period => !isPeriodChoice(period));
+    if (wrong !== undefined) {
+        throw new ChartRefusedError(`The axis offers the period '${wrong}', which is none: one is written ${periodsAreWritten}, or 'all'.`);
+    }
+    if (periods.length > 0 && values !== 'dates') {
+        throw new ChartRefusedError(`The axis places ${values}, and a period is counted back over dates: only a dates axis offers any.`);
+    }
+    const twice = periods.find((period, i) => periods.indexOf(period) !== i);
+    if (twice !== undefined) {
+        throw new ChartRefusedError(`The axis offers the period '${twice}' twice.`);
+    }
+}
+
 const counted = (count: number, what: string): string => `${String(count)} ${what}${count === 1 ? '' : 's'}`;
 
 /** Refuses a series' code it cannot write with, naming the series (ADR-0420), as C#'s `ChartCodes.CheckSeries`. */
@@ -576,6 +595,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
     checkAxisCode(axis, clockOfSeries(series));
     checkGroups(axis);
     checkOpens(axis);
+    checkPeriods(axis);
     const binned = binRefusal(axis, series);
     if (binned !== undefined) {
         throw new ChartRefusedError(binned);

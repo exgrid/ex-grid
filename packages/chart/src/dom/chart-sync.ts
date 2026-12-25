@@ -2,7 +2,7 @@
 // charts are never joined by a name they both chose (ADR-0018). What crosses is said in the terms of the axis it was made on, never in pixels, and each
 // chart finds it on its own: a reading at its own nearest position, a range over the same positions. Nothing of it leaves the browser.
 import { atMoment } from '../day-numbers';
-import type { AxisValues, ChartAxis } from '../model';
+import type { AxisValues, ChartAxis, ChartPeriod } from '../model';
 import type { ChartScene } from '../scene';
 import { labelName } from '../values';
 import { lastOfDay } from './range-text';
@@ -18,6 +18,8 @@ export interface SharedRange {
     readonly axis: ChartAxis;
     readonly from?: number;
     readonly to?: number;
+    /** The period it is, which each counts from the latest end among them (ADR-0939), in place of the ends. */
+    readonly period?: ChartPeriod;
 }
 
 /** A chart as its Chart Sync reaches it. */
@@ -28,6 +30,10 @@ export interface SyncedChart {
     readonly narrowWith: (range: SharedRange | null, told: boolean) => void;
     /** The range shown is told to its page now, where it has not been. */
     readonly settle: () => void;
+    /** Where its data end, on an axis of dates; `null` on any other, and where it holds none. */
+    readonly lastDate: () => number | null;
+    /** The data of one of them may end elsewhere now: a period is counted again (ADR-0939). */
+    readonly recount: () => void;
 }
 
 /** What a Chart Sync holds: its charts, and what is read on them, one reading for those whose axes hold the same values. */
@@ -43,8 +49,27 @@ export class SyncGroup {
         return held === undefined ? null : held.reading;
     }
 
+    /** Takes a chart in, with which the data of the group may end later. */
     join(chart: SyncedChart): void {
         this.#charts.add(chart);
+        this.recount(chart);
+    }
+
+    /** The latest day or moment any of its charts holds, from which a period is counted on each (ADR-0939). */
+    get lastDate(): number | null {
+        return [...this.#charts].reduce<number | null>((latest, chart) => {
+            const last = chart.lastDate();
+            return last === null || (latest !== null && last <= latest) ? latest : last;
+        }, null);
+    }
+
+    /** The data of `chart` changed, or it came or went: the others count their periods again. */
+    recount(chart: SyncedChart): void {
+        for (const other of this.#charts) {
+            if (other !== chart) {
+                other.recount();
+            }
+        }
     }
 
     /** Takes a chart out; what it was reading is let go of, and where it was being zoomed the others stand where it left them, and say so. */
@@ -52,6 +77,7 @@ export class SyncGroup {
         this.read(chart, null);
         this.#charts.delete(chart);
         this.end(chart);
+        this.recount(chart);
     }
 
     /** `chart` reads there, and the others show it; or it reads nothing, which matters only where the reading was its own. */

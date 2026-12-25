@@ -199,6 +199,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         }
         // The range a spec is read over: the parameter when it changed, else what the user last narrowed it to, as the
         // Script Core takes it back (ADR-0272).
+        if (Range is not null)
+            (_isOpening, _opening) = (false, null);
         if (!_rangeTaken || _rangeParameter != Range)
             _range = Range;
         (_rangeParameter, _rangeTaken) = (Range, true);
@@ -207,8 +209,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         var ask = false;
         if (Spec is not null && (!string.Equals(_askedSpec, Spec, StringComparison.Ordinal) || !Equals(_askedSources, Sources)))
         {
-            // Another spec or other sources: what was read from the last is not drawn under the new.
+            // Another spec or other sources: what was read from the last is not drawn under the new, which opens at a period of its own.
             (_read, _readFrom) = (null, null);
+            if (_isOpening)
+                _range = null;
             _versions = new Dictionary<string, long>();
             SetRefusal(null);
             ask = true;
@@ -274,6 +278,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private ChartRange? _range;
     private ChartRange? _rangeParameter;
     private bool _rangeTaken;
+    // The period the spec opens at (ADR-0939), handed to the script as the range until the Consumer hands one, and whether it is still the spec's to say: neither
+    // the Consumer nor the user has said a range.
+    private ChartRange? _opening;
+    private bool _isOpening = true;
 
     // Drawn until the first answer: no series, so nothing is drawn as if it were the data.
     private static readonly ChartDefinition Unread = new(ChartAxis.Numbers(), []);
@@ -301,6 +309,9 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         var asked = ++_asked;
         var (spec, sources, range, pixels) = (Spec!, Sources!, _range, SourcePixels);
         (_askedSpec, _askedSources, _askedRange, _askedPixels) = (spec, sources, range, pixels);
+        // Where a period began is so as it was raised: the data asked for next may end elsewhere (ADR-0939).
+        if (range?.Period is not null)
+            _range = range with { From = null };
         // The points of another range, drawn at this one, are not what this range holds: the drawing, its options with
         // it, stays as it crossed until the answer (ADR-0344).
         if (_read is not null && !_asking)
@@ -312,7 +323,15 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         try
         {
             // Resumed where the ask was made: the reading is the renderer's.
-            read = await ChartSpec.ReadAsync(spec, sources, pixels, range?.From, range?.To);
+            read = range is { Period: { } period, From: null }
+                ? await ChartSpec.ReadAsync(spec, sources, pixels, period, CancellationToken.None)
+                : await ChartSpec.ReadAsync(spec, sources, pixels, range?.From, range?.To);
+            if (asked == _asked && !_disposed && _isOpening && range is null)
+            {
+                _opening = _range = _askedRange = read.Reading.Shows is { } shows ? ChartRange.Last(shows) : null;
+                if (OpensFrom(read.Reading) is { } from)
+                    read = await ChartSpec.ReadAsync(spec, sources, pixels, from);
+            }
         }
         catch (ChartSpecRefusedException e)
         {
@@ -358,6 +377,15 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         if (_mount is { } mount)
             await mount.SendAsync(State());
         StateHasChanged();
+    }
+
+    // Where the period a spec opens at begins, in what was read of the whole; null for one that opens at all there is, or at a period that leaves nothing out.
+    private static double? OpensFrom(ChartSpecReading reading)
+    {
+        if (reading.Surface is not null || reading.Shows is not { } shows)
+            return null;
+        var positions = reading.Definition.Series.SelectMany(s => s.Points).Select(p => p.X).ToList();
+        return positions.Count > 0 && shows.StartOf(positions.Max(), reading.Definition.Axis.Clock) is var start && start > positions.Min() ? start : null;
     }
 
     private void SetRefusal(string? refusal)
@@ -455,7 +483,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         WriteSet(json, "independentScales", IndependentScales);
         json.WriteNumber("colourSlots", ColourSlots);
         WriteSet(json, "hiddenSeries", HiddenSeries);
-        if (Range is { } range)
+        if ((Range ?? _opening) is { } range)
         {
             // An end left open is absent, as the Script Core reads it.
             json.WriteStartObject("range");
@@ -463,6 +491,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             WriteEnd(json, "to", range.To);
             WriteEnd(json, "yFrom", range.YFrom);
             WriteEnd(json, "yTo", range.YTo);
+            if (range.Period is { } period)
+                json.WriteString("period", period.ToString());
             json.WriteEndObject();
         }
         else
@@ -540,9 +570,13 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
                 var ends = payload.GetProperty("range");
                 ChartRange? range = ends.ValueKind == JsonValueKind.Null
                     ? null
-                    : new ChartRange(End(ends, "from"), End(ends, "to"), End(ends, "yFrom"), End(ends, "yTo"));
+                    : new ChartRange(End(ends, "from"), End(ends, "to"), End(ends, "yFrom"), End(ends, "yTo"))
+                    {
+                        Period = ends.TryGetProperty("period", out var period) ? ChartPeriod.Parse(Text(period)) : null,
+                    };
                 return async () =>
                 {
+                    _isOpening = false;
                     var handed = Range;
                     try
                     {

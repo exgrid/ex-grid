@@ -234,6 +234,21 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="The period a chart opens at">
+        <p>
+            Asked for "the last three months, and let me go further back", a model writes both in the axis:
+            <code>"axis": {"values": "dates", "periods": ["1 month", "3 months", "1 year", "all"], "shows": "3 months"}</code>
+            (ADR-0939). <code>periods</code> are the <a href="exchart/tooltip#periods">buttons</a>, and <code>shows</code> is where the chart opens.
+            A text such as <code>3M</code>, a minute to some and a month to others, is refused by its path, saying how one is written.
+        </p>
+        <p>
+            <strong>The answer is of all the data</strong>, and then says the period with its two dates, the buttons, and which of them
+            the data are too short for, so a model that offered five years over two of them can say so. <code>ExChart</code> given the
+            <code>Spec</code> opens there, and so does a <a href="exboard#charts-read-together">Board</a>. A host that reads the spec itself finds it as
+            the reading's <code>Shows</code> and hands it on as the range, with <code>ChartRange.Last</code>.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="A limit from the data, or from the conversation">
         <p>
             A limit, a target or a quarter is one of the spec's <code>referenceLines</code> (ADR-0814), each with its
@@ -360,6 +375,7 @@
             <code>Sources</code> in place of a <code>Definition</code>. It asks for the device pixels of its width when
             it is first drawn, and again each time the range changes, by a drag, by a
             <a href="exchart/tooltip#zooming-and-moving">zoom</a> once it is over, under Chart Filters or through <code>Range</code>, so a narrowed range is drawn at full detail rather than stretched from the whole.
+            A <a href="exchart/tooltip#periods">period</a> that no one has yet said the beginning of is asked for in two steps: the whole, which says where the data end, and then the period.
             Until the newest ask is answered it keeps what it shows and is Busy; an answer to an ask a later one
             replaced is dropped, and one read from an older version of the data than the chart shows is said in its
             place, never drawn. It saves no CSV and shows no table, since it holds only the points drawn. Below, two
@@ -381,7 +397,7 @@
             <code>tests/cases/chart/</code>.
         </p>
         <p>
-            <code>readChartSpecThrough(text, sources, pixels, {from, to, signal})</code> reads a spec through Chart
+            <code>readChartSpecThrough(text, sources, pixels, {from, to, period, signal})</code> reads a spec through Chart
             Sources, as <code>ChartSpec.ReadAsync</code> does: each series asks its Data Handle's
             <code>ChartSource</code> for its column at that many pixels, all at once, and the reading carries what each
             thinned pixel held, with the version each Data Handle answered. It refuses what a thinned point cannot stand

@@ -77,6 +77,7 @@ export function answerChartSpec(
     if (opensInto.length > 0) {
         parts.push(`A click on a bar opens it into ${opensInto.join(', then ')}.`);
     }
+    parts.push(...reading.periodsInWords());
     // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
     parts.push(...except(scene.notes, definition.notes.filter(n => !reading.remarks.includes(n))));
     return { accepted: true, text: parts.join(' '), reading };

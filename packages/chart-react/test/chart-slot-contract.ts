@@ -32,6 +32,12 @@ const categories = new ChartDefinition({
     series: [{ id: 'vol', name: 'Vol', kind: 'level', points: [10, 11, 12, 13].map((y, x) => ({ x, y })) }],
 });
 
+// Two days a year apart, and the periods offered over them.
+const dated = new ChartDefinition({
+    axis: { values: 'dates', periods: ['3 months', '5 years', 'all'] },
+    series: [{ id: 'nav', name: 'NAV', kind: 'level', points: [{ x: 739_635, y: 1 }, { x: 740_000, y: 2 }] }],
+});
+
 interface Mounted {
     readonly root: HTMLElement;
     readonly ranges: (ChartRange | null)[];
@@ -121,6 +127,21 @@ async function openMenu(root: HTMLElement): Promise<HTMLElement> {
 export function chartSlotContract(name: string, chrome: ExChartChrome, host: ChartContractHost = {}): void {
     describe(`${name} keeps the chart slots' contract (ADR-0390 section 7)`, () => {
         afterEach(() => { cleanup(); });
+
+        it('ADR-0939: the periods over a chart of dates are one named group before the others, each on or not, and one that leaves nothing out is off', async () => {
+            const { root, ranges } = mounted(chrome, host, dated);
+            await settled();
+            const group = (): HTMLElement => {
+                const named = toolbarOf(root).querySelector<HTMLElement>('[role=group][aria-label="Period"]');
+                if (named === null) throw new Error('The Chrome drew no group of periods.');
+                return named;
+            };
+            expect([...toolbarOf(root).querySelectorAll('button')].slice(0, 3)).toEqual([...group().querySelectorAll('button')]);
+            expect(['3M', '5Y', 'All'].map(label => [enabled(button(group(), label)), button(group(), label).getAttribute('aria-pressed')])).toEqual([[true, 'false'], [false, 'false'], [true, 'true']]);
+            await press(button(group(), '3M'));
+            expect(ranges).toEqual([{ period: '3 months', from: 740_000 }]);
+            expect(['3M', 'All'].map(label => button(group(), label).getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+        });
 
         it('ADR-0281: the toolbar draws the chart\'s commands in its order, each enabled as the chart says, and runs them through the chart', async () => {
             const { root, ranges } = mounted(chrome, host);

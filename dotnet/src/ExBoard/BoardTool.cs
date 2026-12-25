@@ -517,8 +517,9 @@ public static partial class BoardSpec
                 var parts = new List<string>();
                 if (change.HiddenSeries.Count > 0)
                     parts.Add($"hiding series {And(change.HiddenSeries.Order(StringComparer.Ordinal))}");
-                if (change.Range is not null)
-                    parts.Add("narrowed to a range");
+                // An empty range is the whole of a chart that opens at a period (ADR-0939).
+                if (change.Range is { } range)
+                    parts.Add(range.Period is { } period ? $"at the period \"{period}\"" : BoardChartChange.IsWhole(range) ? "returned to the whole" : "narrowed to a range");
                 if (change.Scale is { } scale)
                     parts.Add($"on a {scale switch { AxisScale.Proportional => "proportional", AxisScale.Categories => "categories", AxisScale.Logarithmic => "logarithmic", _ => throw new System.Diagnostics.UnreachableException($"Scale {scale} has no name.") }} axis");
                 if (change.Opened.Count > 0)
@@ -611,7 +612,7 @@ public static partial class BoardSpec
                 // What reading its spec found to say is the AI's to act on: a value its forecast names that no row holds (ADR-0812).
                 var titled = string.Join(": ", new[] { chart.Reading.Title, string.Join(" › ", chart.Reading.Opened) }.Where(text => text.Length > 0));
                 string[] opens = chart.Reading.OpensInto.Count == 0 ? [] : [$"A click on a bar opens it into {string.Join(", then ", chart.Reading.OpensInto)}."];
-                return string.Join(" ", [$"{named} is a chart.", ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, titled), .. chart.Reading.Remarks, .. opens]);
+                return string.Join(" ", [$"{named} is a chart.", ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, titled), .. chart.Reading.Remarks, .. opens, .. chart.Reading.PeriodsInWords(chart.Thinned)]);
             case BoundPivotChartView { View: BoardPivotChartView { Chart: var ofPivot } }:
                 return $"{named} is the chart of pivot {ofPivot.Pivot}, in {(ofPivot.Lines ? "lines" : ofPivot.Stack ? "stacked bars" : "bars")}{(ofPivot.Down ? ", laid across" : "")}"
                     + $"{(ofPivot.ByValue ? ", placed by value" : "")}, and follows it.";
@@ -1065,7 +1066,7 @@ public static partial class BoardSpec
                 },
                 "sync": {
                   "type": "array",
-                  "description": "Charts, by their views' ids, read together, a list for each that belong together: what the reader points at in one is shown in the others at the same date, number or name, and a range narrowed in one narrows the others. Say it wherever two charts lie along the same axis, such as a P&L and a volatility by day. Their axes hold the same values, and none is drawn round.",
+                  "description": "Charts, by their views' ids, read together, a list for each that belong together: what the reader points at in one is shown in the others at the same date, number or name, and a range narrowed in one narrows the others. Say it wherever two charts lie along the same axis, such as a P&L and a volatility by day. Their axes hold the same values and say the same shows, and none is drawn round.",
                   "items": {
                     "type": "array",
                     "minItems": 2,
@@ -1294,6 +1295,16 @@ public static partial class BoardSpec
                   "minItems": 1,
                   "items": { "type": "string" },
                   "description": "Columns a click on a bar goes into, in turn, such as [\"desk\", \"trader\"] with x \"region\": the chart opens on x, a click on a region's bar shows its desks, and names above the plot lead back. Each bar is the sum of the rows under it, so hand in the rows and add nothing up yourself. For amounts alone: a rate or a VaR does not add up. Not beside groups, a target, referenceLines or eventMarks."
+                },
+                "periods": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": "string" },
+                  "description": "Buttons over a chart of dates that show its last stretch, counted back from the end of the data: a number and minute, hour, day, week, month, quarter or year, or \"year to date\", or \"all\", such as [\"1 month\", \"3 months\", \"year to date\", \"all\"]. Hand in all the rows, and cut none yourself."
+                },
+                "shows": {
+                  "type": "string",
+                  "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it."
                 }
               }
             },

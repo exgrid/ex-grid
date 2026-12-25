@@ -990,7 +990,12 @@ public sealed class BoundBoard
     {
         var inputs = Board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal);
         var view = (BoardChartView)chart.View;
-        return ChartSpec.ReadAsync(view.Spec, name =>
+        // A period without where it begins is counted from what the sources hold (ADR-0939).
+        return chart.Range is { Period: { } period, From: null }
+            ? ChartSpec.ReadAsync(view.Spec, SourceOf, ChartPixels, period, cancellationToken)
+            : ChartSpec.ReadAsync(view.Spec, SourceOf, ChartPixels, chart.Range?.From, chart.Range?.To, cancellationToken);
+
+        IChartSource? SourceOf(string name)
         {
             if (!inputs.TryGetValue(name, out var input))
                 return null;
@@ -999,7 +1004,7 @@ public sealed class BoundBoard
             var snapshot = _read[name];
             return ChartSource.Over(new DeclaredChartData(new SnapshotChartData(snapshot), input,
                 conditions.Count == 0 ? null : Narrowing.Positions(snapshot, conditions)), snapshot.Version);
-        }, ChartPixels, chart.Range?.From, chart.Range?.To, cancellationToken);
+        }
     }
 
     // Asks a chart over a server input again, under the narrowing and the range it has now. Only the
@@ -1510,7 +1515,12 @@ public sealed class BoundChartView : BoundView
     {
         Reading = reading;
         Whole = reading;
+        _shows = view.Shows;
+        Range = BoardChartChange.Shown(null, _shows);
     }
+
+    // The period the Board opens it at (ADR-0939); null for the whole.
+    private readonly ChartPeriod? _shows;
 
     // The chart of every row, read as the Board was bound, whose looks a narrowed one takes (ADR-0936). Not asked of a chart read
     // through its sources.
@@ -1523,7 +1533,7 @@ public sealed class BoundChartView : BoundView
     /// tells the chart (ADR-0272).</summary>
     public IReadOnlySet<string> HiddenSeries { get; private set; } = new SortedSet<string>(StringComparer.Ordinal);
 
-    /// <summary>The range the user narrowed the chart to, or null for the whole.</summary>
+    /// <summary>The range the chart stands at, or null for the whole: the period its axis <c>shows</c> (ADR-0939) until the user narrows it or returns it to the whole.</summary>
     public ChartRange? Range { get; private set; }
 
     /// <summary>The axis the user switched to, or null for the declared one.</summary>
@@ -1570,7 +1580,7 @@ public sealed class BoundChartView : BoundView
     }
 
     /// <summary>What the user changed, or null where nothing is.</summary>
-    public BoardChartChange? Change => new BoardChartChange(HiddenSeries, Range, Scale, Opened) is { IsNone: false } change ? change : null;
+    public BoardChartChange? Change => new BoardChartChange(HiddenSeries, BoardChartChange.Said(Range, _shows), Scale, Opened) is { IsNone: false } change ? change : null;
 
     /// <summary>A series hidden or shown from the legend (ADR-0271).</summary>
     public void ChangeVisibility(SeriesVisibility change)
@@ -1585,10 +1595,13 @@ public sealed class BoundChartView : BoundView
     /// input asks its sources again for the range, drawn at full detail (ADR-0344).</summary>
     public void ChangeRange(ChartRange? range)
     {
-        var moved = range?.From != Range?.From || range?.To != Range?.To;
+        var moved = range?.Period != Range?.Period || (range?.Period is null && (range?.From != Range?.From || range?.To != Range?.To));
         Range = range;
         if (moved && Ask is { } ask)
             _ = ask();
+        // Where a period begins was so of what the chart held as it was raised: another ask, under another narrowing, counts it again (ADR-0939).
+        if (range is not null)
+            Range = BoardChartChange.Alone(range);
     }
 
     /// <summary>
@@ -1616,7 +1629,7 @@ public sealed class BoundChartView : BoundView
     internal void LayOver(BoardChartChange change)
     {
         HiddenSeries = new SortedSet<string>(change.HiddenSeries, StringComparer.Ordinal);
-        Range = change.Range;
+        Range = BoardChartChange.Shown(change.Range, _shows);
         Scale = change.Scale;
         Opened = change.Opened;
     }

@@ -35,7 +35,7 @@ public sealed class BoardDiff
     private static readonly string[] PivotKeys = ["layout", "kinds"];
     private static readonly string[] ChartKeys = ["hidden", "range", "scale", "opened"];
     private static readonly string[] SheetKeys = ["written", "workbook", "moved"];
-    private static readonly string[] RangeKeys = ["from", "to", "yFrom", "yTo"];
+    private static readonly string[] RangeKeys = ["period", "from", "to", "yFrom", "yTo"];
 
     /// <summary>A Diff of nothing: the Board as it is written.</summary>
     public static BoardDiff Empty { get; } = new(null, null, null);
@@ -391,7 +391,13 @@ public sealed class BoardDiff
             if (!fits)
                 dropped.Add($"views.{id}.chart.opened: the chart opens into {columns} {(columns == 1 ? "column" : "columns")}, and the user had gone into {string.Join(" › ", change.Opened)}.");
             // The range is of the positions that stood there (ADR-0937), so it goes with them.
-            var laid = fits ? change : new BoardChartChange(change.HiddenSeries, null, change.Scale);
+            var range = fits ? change.Range : null;
+            if (range?.Period is { } period && view.Axis != AxisValues.Dates)
+            {
+                dropped.Add($"views.{id}.chart.range: the chart's axis places no dates, and the user's range, {period}, is counted back over them.");
+                range = null;
+            }
+            var laid = new BoardChartChange(change.HiddenSeries, range is null ? null : BoardChartChange.Said(range, view.Shows), change.Scale, fits ? change.Opened : []);
             if (!laid.IsNone)
                 charts[id] = laid;
         }
@@ -1011,6 +1017,14 @@ public sealed class BoardDiff
                 _ => throw new BoardRefusedException($"{path}.range.{key}", "An end of a range is a number in the axis' values."),
             };
             range = new ChartRange(End("from"), End("to"), End("yFrom"), End("yTo"));
+            if (value["period"] is { } said)
+            {
+                if (!(said is JsonValue text && text.TryGetValue<string>(out var written) && ChartPeriod.TryParse(written, out var period) && period != ChartPeriod.All))
+                    throw new BoardRefusedException($"{path}.range.period", "A range's period is a text such as '3 months' or 'year to date'.");
+                if ((range.From is not null ? "from" : range.To is not null ? "to" : null) is { } end)
+                    throw new BoardRefusedException($"{path}.range.{end}", "A range that says a period says no 'from' and no 'to': it is counted back from the end of the data.");
+                range = range with { Period = period };
+            }
         }
         AxisScale? scale = null;
         if (chart["scale"] is { } scaleNode)
@@ -1035,6 +1049,8 @@ public sealed class BoardDiff
                 if (end is { } number)
                     value[key] = number;
             }
+            if (range.Period is { } period)
+                value["period"] = period.ToString();
             End("from", range.From);
             End("to", range.To);
             End("yFrom", range.YFrom);
@@ -1233,15 +1249,33 @@ public sealed class BoardChartChange
         ArgumentNullException.ThrowIfNull(hiddenSeries);
         ArgumentNullException.ThrowIfNull(opened);
         HiddenSeries = new SortedSet<string>(hiddenSeries, StringComparer.Ordinal);
-        Range = range;
+        Range = range is null ? null : Alone(range);
         Scale = scale;
         Opened = Array.AsReadOnly([.. opened]);
     }
 
+    // A range that says a period, without where that began in the data it was raised over (ADR-0939); any other as it is.
+    internal static ChartRange Alone(ChartRange range) => range.Period is null ? range : range with { From = null, To = null };
+
+    internal static bool IsWhole(ChartRange? range) => range is null || range == new ChartRange(null, null);
+
+    // What a chart's part says of the range shown, where the chart opens at `shows`: nothing where it stands there, and an empty one for the whole of a chart that
+    // opens at a period (ADR-0939).
+    internal static ChartRange? Said(ChartRange? range, ChartPeriod? shows) =>
+        IsWhole(range) ? shows is null ? null : new ChartRange(null, null)
+            : shows is not null && range == ChartRange.Last(shows) ? null : range;
+
+    // The range a chart that opens at `shows` is drawn at under a part that says `said`; null for the whole.
+    internal static ChartRange? Shown(ChartRange? said, ChartPeriod? shows) =>
+        said is null ? shows is null ? null : ChartRange.Last(shows) : IsWhole(said) ? null : said;
+
     /// <summary>The keys of the series hidden, in order.</summary>
     public IReadOnlySet<string> HiddenSeries { get; }
 
-    /// <summary>The range shown, or null for the whole.</summary>
+    /// <summary>
+    /// The range the user made of the chart's, or null while it stands where the Board opens it: at the whole, or at the period its axis <c>shows</c> (ADR-0939).
+    /// One with no ends is the whole, of a chart that opens at a period. One that says a period says no ends beside it: they are counted from the data it is laid over.
+    /// </summary>
     public ChartRange? Range { get; }
 
     /// <summary>The axis the user switched to, or null for the declared one.</summary>

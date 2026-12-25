@@ -16,6 +16,9 @@ const other = '{"id": "other", "grid": {"data": "trades", "columns": [{"column":
 const pivot = '{"id": "byDesk", "pivot": {"data": "trades", "layout": {"version": 1, "rows": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum"}]}}}';
 const chart = '{"id": "curve", "chart": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "day", "y": "pnl"}]}}';
 
+// The same, opening at its last two days (ADR-0939).
+const opening = chart.replace('"values": "dates"', '"values": "dates", "periods": ["1 day", "2 days", "all"], "shows": "2 days"');
+
 function board(views: string, links = '', outputs = ''): BoardReading {
     const ids = [...views.matchAll(/"id": ("[A-Za-z]+"), "(?:grid|pivot|chart)"/g)].map(m => m[1]);
     return readBoard(`{"version": 1, ${inputs}, "views": [${views}], "layout": [{"views": [${ids.join(', ')}]}], "links": [${links}]`
@@ -591,6 +594,44 @@ describe('a chart over a source held on a server (ADR-0344)', () => {
         expect(points(bound)).toHaveLength(3);
         chartOf(bound).changeRange({ from });
         expect(server.charted).toHaveLength(2);
+    });
+
+    it('opens a chart at the period its axis shows, asked for whole and then from where the period begins (ADR-0939)', async () => {
+        const server = new Server();
+        const bound = await bind(board(opening), server);
+        expect(server.charted.map(query => query.chart.from)).toEqual([null, dayNumber('2026-10-21')]);
+        expect(points(bound)).toEqual([300, 400]);
+        expect([chartOf(bound).range, bound.diff.isEmpty]).toEqual([{ period: '2 days' }, true]);
+    });
+
+    it('asks for the whole where the user returns to it, and keeps that in the Diff (ADR-0939)', async () => {
+        const server = new Server();
+        const bound = await bind(board(opening), server);
+        const answered = told(bound);
+        chartOf(bound).changeRange(undefined);
+        await answered;
+        expect(points(bound)).toEqual([100, 200, 300, 400]);
+        expect(bound.diff.toJson()).toBe('{"version":1,"views":{"curve":{"chart":{"hidden":[],"range":{}}}}}');
+        const again = await bindBoardThrough(board(opening), {}, { trades: server.source() }, { diff: bound.diff });
+        expect([chartOf(again).range, points(again)]).toEqual([undefined, [100, 200, 300, 400]]);
+    });
+
+    it('asks once for a period the chart counted, and counts it again under another narrowing (ADR-0939)', async () => {
+        const server = new Server();
+        const bound = await bind(board(`${blotter}, ${chart}`, '{"from": "blotter", "to": ["curve"], "on": ["desk"]}'), server);
+        await desks(bound, 'blotter');
+        const answered = told(bound);
+        chartOf(bound).changeRange({ period: '2 days', from: dayNumber('2026-10-21') });
+        await answered;
+        expect(server.charted.map(query => query.chart.from)).toEqual([null, dayNumber('2026-10-21')]);
+        expect(points(bound)).toEqual([300, 400]);
+        expect(bound.diff.toJson()).toBe('{"version":1,"views":{"curve":{"chart":{"hidden":[],"range":{"period":"2 days"}}}}}');
+
+        // The Rates desk's own data end on the 21st, and its last two days with them.
+        bound.select('blotter', rows(0, 0));
+        await told(bound);
+        expect(server.charted.slice(2).map(query => query.chart.from)).toEqual([null, dayNumber('2026-10-20')]);
+        expect(points(bound)).toEqual([300]);
     });
 
     it('never draws an answer to an ask a later one replaced, whichever comes first (spine rule 6)', async () => {

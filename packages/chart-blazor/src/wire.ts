@@ -14,7 +14,7 @@
 
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
-    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
+    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
     HeatMap, IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
@@ -47,6 +47,8 @@ export interface WireAxis {
     readonly down: boolean;
     /** The positions that open into what is under them (ADR-0937); empty for none. */
     readonly opens: readonly number[];
+    /** The buttons that show a stretch at the end of the data (ADR-0939); empty for none. */
+    readonly periods: readonly ChartPeriodChoice[];
     /** How wide the bins are that it is divided into; null for none (ADR-0903). */
     readonly binWidth: number | null;
     /** The Excel format code its positions are written by, which the Script Core reads as C# does (ADR-0420). */
@@ -469,6 +471,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
             packed: wire.axis.packed,
             down: wire.axis.down,
             opens: wire.axis.opens,
+            periods: wire.axis.periods,
             ...(wire.axis.binWidth === null ? {} : { binWidth: wire.axis.binWidth }),
             ...(wire.axis.formatCode === null ? {} : { formatCode: wire.axis.formatCode }),
             ...(wire.axis.formatScript === null ? {} : { format: writerBy(calls, wire.axis.formatScript, 'the position') }),

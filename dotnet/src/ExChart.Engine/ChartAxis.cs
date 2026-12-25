@@ -67,6 +67,13 @@ public sealed record ChartAxis
     public IReadOnlyList<int> Opens { get; init; } = [];
 
     /// <summary>
+    /// The buttons over a chart of dates that show a stretch at the end of its data (ADR-0939), in the order they stand:
+    /// <c>[ChartPeriod.Months(1), ChartPeriod.YearToDate, ChartPeriod.All]</c>; none by default. Refused on an axis of anything but dates, and where one is
+    /// listed twice.
+    /// </summary>
+    public IReadOnlyList<ChartPeriod> Periods { get; init; } = [];
+
+    /// <summary>
     /// Writes a position, as the column the positions came from writes it (ADR-0250). Null writes a
     /// date as <c>yyyy-MM-dd</c>, a label as itself, a named position by its name and a number
     /// invariantly.
@@ -226,6 +233,15 @@ public sealed record ChartAxis
         foreach (var at in Opens)
             if (at < 0 || at >= Labels.Count)
                 throw new ChartRefusedException($"The axis has {Labels.Count} label{(Labels.Count == 1 ? "" : "s")} and says position {at} opens: each is a label's place among them, from 0.");
+    }
+
+    // Refuses buttons for a stretch of time where there is none to count, and one no button could be told by (ADR-0939).
+    internal void CheckPeriods()
+    {
+        if (Periods.Count > 0 && Values != AxisValues.Dates)
+            throw new ChartRefusedException($"The axis places {(Values == AxisValues.Labels ? "labels" : "numbers")}, and a period is counted back over dates: only a dates axis offers any.");
+        if (Periods.GroupBy(p => p).FirstOrDefault(p => p.Count() > 1) is { Key: var twice })
+            throw new ChartRefusedException($"The axis offers the period '{twice}' twice.");
     }
 
     /// <summary>The scale, defaults applied.</summary>

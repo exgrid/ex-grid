@@ -13,6 +13,9 @@ import { MuiSizeContext, refuseThemeWithoutVariables } from '@ex-grid/mui';
 
 const downloads: ReadonlySet<string> = new Set([chartWordIds.downloadCsv, chartWordIds.downloadSvg, chartWordIds.downloadPng]);
 
+// The periods a chart of dates offers (ADR-0939), one group before the others.
+const isPeriod = ({ id }: ChartCommand): boolean => id.startsWith('exchart.period.');
+
 /** One of the toolbar's commands: MUI's text button, outlined while what it opens is open, or its mode is on. */
 function commandButton(command: ChartCommand, size: 'small' | 'medium'): ReactElement {
     return createElement(Button, {
@@ -63,15 +66,22 @@ function scaleOf(value: string): AxisScale {
     throw new RangeError(`'${value}' is not a scale the axis switch offers (ADR-0251).`);
 }
 
-/** The toolbar: the chart's commands in its order, the downloads as one button group, then Chart Filters while it is
+/** The toolbar: the periods as one button group, the chart's commands in its order, the downloads as one button group, then Chart Filters while it is
  * open. */
 function MuiChartToolbar({ context }: { readonly context: ChartToolbarSlotContext }): ReactElement {
     refuseThemeWithoutVariables(useTheme(), 'muiChartChrome');
     const { size } = useContext(MuiSizeContext);
     const { filters } = context;
+    const periods = context.commands.filter(isPeriod);
     return createElement('div', { className: 'mui-ex-chart-chrome' },
         createElement('div', { className: 'mui-ex-chart-toolbar', role: 'toolbar', 'aria-label': context.name },
-            ...context.commands.filter(command => !downloads.has(command.id)).map(command => commandButton(command, size)),
+            // The one that is on is filled in its colour, as MUI's ButtonGroup has no other look for one of its buttons.
+            periods.length === 0 ? null : createElement(ButtonGroup, { size, variant: 'outlined', 'aria-label': context.label(chartWordIds.periods), className: 'mui-ex-chart-periods' },
+                ...periods.map(command => createElement(Button, {
+                    key: command.id, type: 'button', disabled: !command.enabled, onClick: command.invoke, variant: command.pressed === true ? 'contained' : 'outlined', disableElevation: true,
+                    'aria-pressed': command.pressed === true, ...(command.title === undefined ? {} : { title: command.title }),
+                }, command.label))),
+            ...context.commands.filter(command => !downloads.has(command.id) && !isPeriod(command)).map(command => commandButton(command, size)),
             // MUI's ButtonGroup is a group already, named here as the downloads.
             createElement(ButtonGroup, { size, variant: 'outlined', 'aria-label': context.label(chartWordIds.downloads), className: 'mui-ex-chart-downloads' },
                 ...context.commands.filter(command => downloads.has(command.id)).map(command => createElement(Button, {

@@ -163,6 +163,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Two years of prices, forty desks and a scatter, zoomed about the pointer by Ctrl with the wheel, by two fingers and by the plus and minus keys, and moved along by the names under them, on a page that a plain wheel still scrolls (ADR-0933).',
     },
     {
+        route: 'chart-periods', title: 'Periods over a chart', group: 'ExChart',
+        description: 'A fund\'s value over three years with buttons for its last month, three months, the year to date and so on, counted from the last day and moved on as a day is added, on a page of its own and on a Board that opens at the last month (ADR-0939).',
+    },
+    {
         route: 'chart-bridge', title: 'Charting a selection', group: 'ExChart',
         description: 'A curve history charted from the grid\'s context menu: series in columns along the dates or in rows across the tenors, Add to chart, a refusal by name, a chart that keeps its rows through a recalculation and a deleted row, and a click that moves the grid\'s Focus (ADR-0258).',
     },

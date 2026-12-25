@@ -6,7 +6,7 @@ import {
     BoardInput, BoardRefusedError, JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText,
     readJsonText, shapeColumn, type DataShape, type JsonObject, type JsonValue,
 } from '@ex-grid/data';
-import type { AxisValues } from '@ex-grid/chart';
+import type { AxisValues, ChartPeriod } from '@ex-grid/chart';
 import { isPivotTimeline, pivotExpressionReads, pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
 import { readChartView, type BoardChartSeries } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
@@ -68,6 +68,8 @@ export interface BoardChartView {
     readonly series: readonly BoardChartSeries[];
     /** What the positions of its axis are: what charts read together share (ADR-0932). Undefined for one drawn as circles, which is read along no axis. */
     readonly axis: AxisValues | undefined;
+    /** The Chart Period it opens at, its axis' `shows` (ADR-0939); undefined for the whole. */
+    readonly shows: ChartPeriod | undefined;
 }
 
 /** The chart of one of the Board's pivots (ADR-0895): made from that pivot's report, and following it. */
@@ -363,6 +365,8 @@ function readOutputs(root: JsonObject, views: readonly BoardView[], inputs: read
     return Object.freeze(outputs);
 }
 
+const opensAt = (shows: ChartPeriod | undefined): string => (shows === undefined ? 'the whole' : `"${shows}"`);
+
 // The charts read together (ADR-0932), each held to the first of its list.
 function readSync(root: JsonObject, views: readonly BoardView[]): readonly (readonly string[])[] {
     const list = jsonMember(root, 'sync');
@@ -374,7 +378,7 @@ function readSync(root: JsonObject, views: readonly BoardView[]): readonly (read
         const few = 'Charts are read together two or more at a time: a list names at least two views.';
         const ids = namesIn(together, path, few);
         if (ids.length < 2) throw new BoardRefusedError(path, few);
-        let first: { readonly id: string; readonly axis: AxisValues } | undefined;
+        let first: { readonly id: string; readonly axis: AxisValues; readonly shows: ChartPeriod | undefined } | undefined;
         ids.forEach((id, i) => {
             const at = `${path}[${i}]`;
             const view = views.find(v => v.id === id);
@@ -384,9 +388,12 @@ function readSync(root: JsonObject, views: readonly BoardView[]): readonly (read
             if (view.axis === undefined) throw new BoardRefusedError(at, `The list names view '${id}', drawn as circles, which are read along no axis.`);
             if (placed.has(id)) throw new BoardRefusedError(at, `View '${id}' stands in another list already; a chart is read with those of one list.`);
             placed.add(id);
-            first ??= { id, axis: view.axis };
+            first ??= { id, axis: view.axis, shows: view.shows };
             if (view.axis !== first.axis) {
                 throw new BoardRefusedError(at, `View '${id}' is along ${view.axis} and view '${first.id}' along ${first.axis}; charts read together have axes that hold the same.`);
+            }
+            if (view.shows !== first.shows) {
+                throw new BoardRefusedError(at, `View '${id}' opens at ${opensAt(view.shows)} and view '${first.id}' at ${opensAt(first.shows)}; charts read together show one range, so each says the same 'axis.shows'.`);
             }
         });
         return ids;
@@ -545,8 +552,8 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
         case 'chart': {
             // Its input is its pivot's, which may stand after it: filled in once every view is read.
             if (namesPivot(spec)) return Object.freeze({ kind: 'pivotChart', id, title, chart: readPivotChartSpec(spec, at), data: Object.freeze([]) });
-            const { data, series, axis } = readChartView(spec, at, shape);
-            return Object.freeze({ kind, id, title, spec: jsonRawText(spec), data, series, axis });
+            const { data, series, axis, shows } = readChartView(spec, at, shape);
+            return Object.freeze({ kind, id, title, spec: jsonRawText(spec), data, series, axis, shows });
         }
         case 'figure': {
             const figure = readFigureSpec(spec, at, shape);

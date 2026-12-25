@@ -3,7 +3,7 @@
 // declarations alone so that a column an input does not declare is refused with the rest of the Board.
 
 import { BoardRefusedError, isJsonArray, isJsonObject, jsonMember, jsonRawText, type DataShape, type JsonObject, type JsonValue } from '@ex-grid/data';
-import { ChartSpecRefusedError, readChartSpec, type AxisValues, type ChartData } from '@ex-grid/chart';
+import { ChartSpecRefusedError, readChartSpec, type AxisValues, type ChartData, type ChartPeriod } from '@ex-grid/chart';
 
 /** Said where a Board's chart is a Chart Spec of a 3D surface. */
 export const surfaceRefusal =
@@ -22,6 +22,7 @@ export interface ChartViewReads {
     readonly data: readonly string[];
     readonly series: readonly BoardChartSeries[];
     readonly axis: AxisValues | undefined;
+    readonly shows: ChartPeriod | undefined;
 }
 
 /** Reads a chart view's spec standing at `path`. */
@@ -57,11 +58,12 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
             if (isJsonObject(event) && jsonMember(event, 'data') !== undefined) checkData(event, `${path}.eventMarks[${i}]`, shape, data);
         });
     }
+    let shows: ChartPeriod | undefined;
     try {
-        readChartSpec(jsonRawText(spec), name => {
+        ({ shows } = readChartSpec(jsonRawText(spec), name => {
             const declared = shape(name);
             return declared === undefined ? undefined : declarationOf(declared);
-        });
+        }));
     } catch (error) {
         if (!(error instanceof ChartSpecRefusedError)) throw error;
         throw new BoardRefusedError(error.path === '' ? path : `${path}.${error.path}`, error.message, { cause: error });
@@ -76,6 +78,7 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
     const values = isJsonObject(axis) && jsonMember(spec, 'round') === undefined ? jsonMember(axis, 'values') : undefined;
     return Object.freeze({
         data: Object.freeze(data), series: Object.freeze(read), axis: values === 'dates' || values === 'numbers' || values === 'labels' ? values : undefined,
+        shows,
     });
 }
 

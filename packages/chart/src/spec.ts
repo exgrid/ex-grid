@@ -12,18 +12,19 @@ import { linePatterns, markerShapes } from './appearance';
 import { ExactTotal, exactSum } from './bars';
 import { binsOf, mostBins, type BinRule, type Bins } from './bins';
 import type { ChartData } from './chart-data';
-import type { ChartSource, ChartSourceAnswer } from './chart-source';
+import type { ChartSource, ChartSourceAnswer, ChartSourceQuery } from './chart-source';
 import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfTicks, readMoment } from './day-numbers';
 import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, meanLine, medianLine } from './definition';
 import { distributionOf, listed, type DistributionRule } from './distributions';
 import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
+    AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
     SeriesTarget, SpanEnds, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
 import { elementAt, itemAt } from './must';
+import { isPeriod, isPeriodChoice, periodIn, periodsAreWritten } from './periods';
 import { candlePeriods } from './price-ranges';
 import { figure, rankOrder, rankingNote, reachedAlong, reachedNote } from './ranking';
 import type { SelectedPoint } from './selected-points';
@@ -64,6 +65,8 @@ export type ChartSpecReadingOptions =
         readonly opensInto?: readonly string[];
         /** Every row under what was opened (ADR-0937); none by default. */
         readonly rowsOpened?: readonly ChartPointRows[];
+        /** The Chart Period it opens at (ADR-0939); the whole by default. */
+        readonly shows?: ChartPeriod;
     }
     | {
         /** The surface's title, or empty when the spec gives none. */
@@ -82,6 +85,7 @@ export class ChartSpecReading {
     readonly #opened: readonly string[];
     readonly #opensInto: readonly string[];
     readonly #rowsOpened: readonly ChartPointRows[];
+    readonly #shows: ChartPeriod | undefined;
 
     /** A spec of series, or of a 3D surface, read. */
     constructor(options: ChartSpecReadingOptions) {
@@ -94,6 +98,7 @@ export class ChartSpecReading {
             this.#opened = Object.freeze([]);
             this.#opensInto = Object.freeze([]);
             this.#rowsOpened = Object.freeze([]);
+            this.#shows = undefined;
         } else {
             this.#definition = options.definition;
             this.#surface = undefined;
@@ -102,6 +107,7 @@ export class ChartSpecReading {
             this.#opened = Object.freeze(options.opened === undefined ? [] : [...options.opened]);
             this.#opensInto = Object.freeze(options.opensInto === undefined ? [] : [...options.opensInto]);
             this.#rowsOpened = Object.freeze(options.rowsOpened === undefined ? [] : [...options.rowsOpened]);
+            this.#shows = options.shows;
         }
     }
 
@@ -157,6 +163,40 @@ export class ChartSpecReading {
     }
 
     /**
+     * The Chart Period the chart opens at, the axis' `shows` (ADR-0939); `undefined` for the whole. It is what a reader is shown first and not what the
+     * data are, so the definition does not say it: a page hands it on as the range the chart starts with, `{ period: reading.shows }`.
+     */
+    get shows(): ChartPeriod | undefined {
+        return this.#shows;
+    }
+
+    /**
+     * The period the chart opens at and the buttons over it (ADR-0939), said to whoever wrote the spec: the days the period comes to, and which buttons the
+     * data are too short for. None where the axis says neither. `isCut` where it was read over a part of the data, which cannot say either.
+     */
+    periodsInWords(isCut = false): readonly string[] {
+        if (this.#definition === undefined) {
+            return [];
+        }
+        const definition = this.#definition;
+        const { periods, clock } = definition.axis;
+        const [shows, said] = [this.#shows, new Array<string>()];
+        if (shows !== undefined) {
+            const stretch = isCut ? undefined : periodIn(shows, definition);
+            said.push(isCut ? `It opens at "${shows}".` : stretch === undefined ? `It opens at "${shows}", which leaves nothing out.`
+                : `It opens at "${shows}", ${momentText(stretch.from, clock)} to ${momentText(stretch.to, clock)}; what is said here is of the whole.`);
+        }
+        if (periods.length > 0) {
+            said.push(`It has buttons for ${periods.map(period => `"${period}"`).join(', ')}.`);
+            const idle = isCut ? [] : periods.filter(period => period !== 'all' && periodIn(period, definition) === undefined);
+            if (idle.length > 0) {
+                said.push(`The data are too short for ${idle.map(period => `"${period}"`).join(', ')}, which cannot be pressed.`);
+            }
+        }
+        return said;
+    }
+
+    /**
      * The rows `point`, one the user selected in this chart, was read from (ADR-0936), and the table they are in: the row at
      * its position, those its bin counts, its box is worked out from or its axis' `drill` adds up, or every row of the walk its last bar adds up.
      * None for a 0 the spec reads where there is no row, and where the chart has no such point. A series the chart does
@@ -189,6 +229,7 @@ export class ChartSpecReading {
             opened: this.#opened,
             opensInto: this.#opensInto,
             rowsOpened: this.#rowsOpened,
+            ...(this.#shows === undefined ? {} : { shows: this.#shows }),
             ...(this.#rowsAt === undefined ? {} : { rowsAt: this.#rowsAt }),
         });
     }
@@ -214,7 +255,7 @@ const surfaceKeys = [
     'xFormat', 'yFormat', 'zFormat',
 ];
 const triangleKeys = ['data', 'a', 'b', 'c'];
-const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill'];
+const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill', 'periods', 'shows'];
 const binKeys = ['width', 'count'];
 const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
@@ -305,16 +346,19 @@ export interface ChartSourceReading {
  * column, from `from` to `to` at `pixels` columns, all at once, and is read from the points the source kept, carrying
  * what each thinned pixel held. What a thinned point cannot stand for — a surface, a labels axis, a series that is not
  * a line from `x` and `y` — is refused by path before any source is asked, and so is a reading whose answers for one
- * Data Handle name different versions of its data: one chart is never drawn from two moments (spine rule 6). The
- * counterpart of C#'s `ChartSpec.ReadAsync`.
+ * Data Handle name different versions of its data: one chart is never drawn from two moments (spine rule 6).
+ * `period` in place of the two ends reads the last stretch of the data (ADR-0939): the whole is asked for first, which says
+ * where the data end, and then again from where the period begins, unless it leaves nothing out. The counterpart of C#'s `ChartSpec.ReadAsync`.
  */
 export async function readChartSpecThrough(text: string, sources: (handle: string) => ChartSource | undefined, pixels: number,
-    options: { readonly from?: number | null; readonly to?: number | null; readonly signal?: AbortSignal } = {}): Promise<ChartSourceReading> {
+    options: { readonly from?: number | null; readonly to?: number | null; readonly period?: ChartPeriod; readonly signal?: AbortSignal } = {}): Promise<ChartSourceReading> {
     if (!Number.isInteger(pixels) || pixels < 1) throw new RangeError(`A chart is read through its sources at one pixel or more, not ${String(pixels)}.`);
-    const { from = null, to = null, signal = new AbortController().signal } = options;
+    const { from = null, to = null, period, signal = new AbortController().signal } = options;
     for (const end of [from, to]) {
         if (end !== null && !Number.isFinite(end)) throw new RangeError(`A chart is read through its sources over a range of finite positions, not ${String(end)}.`);
+        if (end !== null && period !== undefined) throw new RangeError(`A chart is read through its sources over a period or between two ends, not both. (period: '${period}')`);
     }
+    if (period !== undefined && !isPeriod(period)) throw new RangeError(`A period is written ${periodsAreWritten} (ADR-0939). (period: '${String(period)}')`);
     let root: JsonValue;
     try {
         root = readJsonText(text);
@@ -333,6 +377,15 @@ export async function readChartSpecThrough(text: string, sources: (handle: strin
         }
         return source;
     });
+    const read = (first: number | null, last: number | null): Promise<ChartSourceReading> =>
+        readBetween(root, series.map((asked, i) => ({ ...asked, source: elementAt(found, i), query: { ...asked, values, from: first, to: last, pixels } })), signal);
+    const whole = await read(from, to);
+    const stretch = period === undefined || whole.reading.surface !== undefined ? undefined : periodIn(period, whole.reading.definition);
+    return stretch === undefined ? whole : read(stretch.from, null);
+}
+
+// The spec read from what its sources answer to one question a series.
+async function readBetween(root: JsonValue, series: readonly { readonly data: string; readonly source: ChartSource; readonly query: ChartSourceQuery }[], signal: AbortSignal): Promise<ChartSourceReading> {
     // The questions are called off together: when the caller stops waiting, and when one fails, since the reading
     // then fails whole and no other answer is drawn.
     const asking = new AbortController();
@@ -340,11 +393,7 @@ export async function readChartSpecThrough(text: string, sources: (handle: strin
     signal.addEventListener('abort', stop, { once: true });
     let answers: ChartSourceAnswer[];
     try {
-        answers = await Promise.all(found.map(async (source, i) => {
-            const asked = series[i];
-            if (asked === undefined) throw new Error(`Internal: series ${String(i)} is not asked.`);
-            return source.thin({ ...asked, values, from, to, pixels }, asking.signal);
-        }));
+        answers = await Promise.all(series.map(async ({ source, query }) => source.thin(query, asking.signal)));
     } catch (error) {
         asking.abort(error);
         throw error;
@@ -613,6 +662,7 @@ class Reader {
         const heatElement = jsonMember(root, 'heatMap');
         const heatMap = heatElement === undefined ? undefined : heatMapOf(heatElement, root, axisElement, scale, seriesArray);
         this.#groupColumns = groupColumnsOf(axisElement, values);
+        const { periods, shows } = periodsOfAxis(axisElement, values);
         const rule = binsOfAxis(axisElement, values, scale, seriesArray);
         const order = orderOfAxis(axisElement, values, seriesArray);
         this.#drill = drillOf(root, axisElement, values, seriesArray, this.#opened);
@@ -640,6 +690,7 @@ class Reader {
             ...(bins === undefined ? {} : { binWidth: bins.width }),
             ...(opensInto.length === 0 ? {} : { opens: this.#labels.labels.map((_, i) => i) }),
             ...(formatCode === undefined ? {} : { formatCode }),
+            periods,
         };
         // A format code is refused at its own path (ADR-0810).
         defined('axis.format', () => { checkAxisCode(axis, clockOfSeries(placed.map(p => ({ points: [], ...p.series })))); });
@@ -684,6 +735,7 @@ class Reader {
             opened: this.#opened,
             opensInto,
             rowsOpened: [...this.#rowsOpened.values()],
+            ...(shows === undefined ? {} : { shows }),
         });
     }
 
@@ -2415,6 +2467,42 @@ function groupColumnsOf(axis: JsonObject, values: AxisValues): readonly string[]
     }
     return columns;
 }
+
+// The buttons over a chart of dates, and the period it opens at (ADR-0939): undefined where it opens at the whole, which `all` says too.
+function periodsOfAxis(axis: JsonObject, values: AxisValues): { readonly periods: readonly ChartPeriodChoice[]; readonly shows: ChartPeriod | undefined } {
+    const [list, opening] = [jsonMember(axis, 'periods'), jsonMember(axis, 'shows')];
+    for (const [key, said] of [['periods', list], ['shows', opening]] as const) {
+        if (said !== undefined && values !== 'dates') {
+            throw refuse(`axis.${key}`, `axis.${key}: the axis places ${values}, and a period is counted back over dates: only a dates axis takes one.`);
+        }
+    }
+    const periods: ChartPeriodChoice[] = [];
+    if (list !== undefined) {
+        if (!isJsonArray(list) || list.length === 0) {
+            throw refuse('axis.periods', 'axis.periods is a list of the periods the chart has buttons for, such as ["1 month", "3 months", "year to date", "all"].');
+        }
+        for (const [i, period] of list.entries()) {
+            const at = `axis.periods[${String(i)}]`;
+            if (typeof period !== 'string' || !isPeriodChoice(period)) {
+                throw noPeriod(at, period);
+            }
+            if (periods.includes(period)) {
+                throw refuse(at, `${at} "${period}" is listed twice: each button shows a period of its own.`);
+            }
+            periods.push(period);
+        }
+    }
+    if (opening === undefined || opening === 'all') {
+        return { periods, shows: undefined };
+    }
+    if (typeof opening !== 'string' || !isPeriod(opening)) {
+        throw noPeriod('axis.shows', opening);
+    }
+    return { periods, shows: opening };
+}
+
+const noPeriod = (at: string, said: JsonValue): ChartSpecRefusedError =>
+    refuse(at, `${at} ${typeof said === 'string' ? `"${said}"` : jsonRawText(said)} is no period. One is written ${periodsAreWritten}; "all" is everything.`);
 
 // What is said of single rows, or of the first level's positions, and not beside bars that add rows up and open (ADR-0937).
 const drillRefuses: readonly (readonly [key: string, why: string])[] = [
