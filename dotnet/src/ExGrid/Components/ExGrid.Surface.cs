@@ -61,6 +61,13 @@ public sealed partial class ExGrid<TRow>
     /// cheap read of the row. Its identity is the change signal, as <see cref="RowKind"/>'s is.</summary>
     [Parameter] public Func<TRow, string?>? RowToggleLabel { get; set; }
 
+    /// <summary>What the Row Panel open under a row shows (ADR-0876): room between a row and the next one, as tall as the source
+    /// says (<see cref="InMemoryGridSource{TRow}.RowPanelHeightOf"/>), for whatever belongs to the row, another grid, say. It is no
+    /// row: the count, the Selection, a copy, a paste and Find know nothing of it. F6 puts the keyboard in the panel of the Focus's
+    /// row, and Shift+F6 brings it back. A component it draws keeps its state while its panel stands, through a new version of its
+    /// row, and is drawn again with the page. A source that opens a panel in a grid given none is refused by name.</summary>
+    [Parameter] public RenderFragment<TRow>? RowPanel { get; set; }
+
     /// <summary>A cell's Font, Fill and Borders (ADR-0050 item 15), asked of each cell of each row as it crosses to the
     /// browser, as <see cref="CellState"/> is. Its identity is the change signal.</summary>
     [Parameter] public CellAppearanceOf<TRow>? CellAppearance { get; set; }
@@ -333,6 +340,8 @@ public sealed partial class ExGrid<TRow>
             json.WriteString("rowToggleColumn", RowToggleColumn);
         if (RowDepth is not null)
             json.WriteBoolean("rowDepths", true);
+        if (RowPanel is not null)
+            json.WriteBoolean("rowPanels", true);
         if (CellAppearance is not null)
             json.WriteBoolean("appearances", true);
         if (CellChangedAt is not null)

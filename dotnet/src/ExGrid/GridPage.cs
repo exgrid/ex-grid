@@ -71,6 +71,21 @@ public sealed record GridPage<TRow>
 
     private readonly RowHeights? _rowHeights;
 
+    /// <summary>
+    /// The rows a Row Panel is open under, each with its panel's height, by position in the <em>whole</em> filtered result
+    /// (ADR-0876). A page that leaves them null stands by the ones held while the order and the total stand, as it does by
+    /// <see cref="RowHeights"/>; one with every panel closed names <see cref="global::ExGrid.RowHeights.None"/>. One named for a row past
+    /// the total is refused.
+    /// </summary>
+    public RowHeights? RowPanelHeights
+    {
+        get => _rowPanelHeights;
+        init => _rowPanelHeights = value is null || value.End <= TotalCount ? value : throw new ArgumentOutOfRangeException(nameof(value), value.End,
+            $"A page names a Row Panel under row {value.End - 1}, past a TotalCount of {TotalCount} (ADR-0876).");
+    }
+
+    private readonly RowHeights? _rowPanelHeights;
+
     /// <summary>The empty answer: a query that matched nothing.</summary>
     public static GridPage<TRow> Empty { get; } = new([], 0, 0);
 }

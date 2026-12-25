@@ -79,6 +79,8 @@ export interface WireOptions extends Partial<Pick<GridOptions<BlazorRow>, Passed
     readonly rowToggleColumn?: string;
     /** Whether the Consumer answers how deep each row stands, which comes with the row (ADR-0860). */
     readonly rowDepths?: true;
+    /** Whether the Consumer fills the Row Panels its source opens, each a Razor slot .NET draws (ADR-0876). */
+    readonly rowPanels?: true;
     /** Whether the Consumer answers cells' Font, Fill and Borders, which come with each row (ADR-0050 item 15). */
     readonly appearances?: true;
     /** Whether the Consumer answers when cells changed, which comes with each row (ADR-0068). */
@@ -1152,6 +1154,7 @@ function gridOptions(
             rowToggleColumn: wire.rowToggleColumn, rowOpen: paint.rowOpen, rowToggleLabel: paint.rowToggleLabel, onRowToggled: heard.onRowToggled,
         }),
         ...(wire.rowDepths === true ? { rowDepth: paint.rowDepth } : {}),
+        ...(wire.rowPanels === true ? { rowPanel: slots.rowPanel } : {}),
         ...(wire.appearances === true ? { cellAppearance: paint.cellAppearance } : {}),
         ...(wire.changeTimes === true ? { cellChangedAt: paint.cellChangedAt } : {}),
         ...(wire.marks === true ? { marks: asked.marks } : {}),

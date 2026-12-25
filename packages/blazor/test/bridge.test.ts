@@ -385,6 +385,16 @@ describe('rows let go', () => {
         expect(dotnet.calls.filter(call => call.method === 'HoldRow').map(call => call.args)).toEqual([[1, 2], [1, null]]);
     });
 
+    it('ADR-0876: the Row Panels .NET has open come as its row heights do, beside them and under a version of their own', () => {
+        const source = sourceOf(new FakeDotNet());
+        source.take(state(1, [rates], { totalCount: 50, heights: 1, rowHeights: [2, 2, 60], panels: 2, panelHeights: [4, 1, 120] }));
+        expect(source.snapshot().rowPanelHeights?.runs()).toEqual([{ row: 4, count: 1, heightPx: 120 }]);
+        expect(source.snapshot().rowHeights?.runs()).toEqual([{ row: 2, count: 2, heightPx: 60 }]);
+        source.take(state(2, [credit], { totalCount: 50, heights: 1 }));
+        expect(source.snapshot().rowPanelHeights).toBeUndefined();
+        expect(() => { source.take(state(3, [credit], { totalCount: 50, panels: 5 })); }).toThrow('row heights 5');
+    });
+
     it('ADR-0870: the heights .NET sends once stand under every state that names their version, and one that names others without them is refused', () => {
         const source = sourceOf(new FakeDotNet());
         source.take(state(1, [rates], { totalCount: 50, heights: 1, rowHeights: [2, 2, 60, 10, 1, 33.5] }));

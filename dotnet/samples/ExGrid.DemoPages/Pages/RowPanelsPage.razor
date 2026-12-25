@@ -1,0 +1,71 @@
+@page "/row-panels"
+
+<DemoNav />
+
+<h1>Row Panels</h1>
+
+<p>
+    Ten thousand orders, each with room under its row for what belongs to it: a form under an even one, the fills in a grid of
+    their own under an odd one, nothing under every tenth (ADR-0876). Press a toggle, or Space on its cell. F6 goes into the panel
+    of the row you are on, and Shift+F6 comes back.
+</p>
+
+<p class="demo-status">
+    <button id="open-all" type="button" @onclick="_source.RowPanels.OpenAll">Open all</button>
+    <button id="close-all" type="button" @onclick="_source.RowPanels.CloseAll">Close all</button>
+    <span id="confirmed" role="status">Confirmed: @_heard</span>
+</p>
+
+<ExGrid TRow="Order"
+        Source="_source"
+        Columns="Columns"
+        AriaLabel="Orders"
+        RowHeadings="GridScripts.HeadingNumber"
+        PinnedColumnCount="1"
+        RowToggleColumn="Order"
+        RowOpen="_source.RowPanels.IsOpen"
+        OnRowToggled="toggle => _source.RowPanels.SetOpen(toggle.Row, toggle.Open)"
+        OnEdit="edit => _source.ReplaceRow(edit.Row, edit.Row with { Book = edit.Value })"
+        RowHeight="28"
+        ViewportHeight="420"
+        ViewportWidth="620">
+    <RowPanel Context="order">
+        @if (order.Id % 2 == 0)
+        {
+            <OrderForm Order="order" OnConfirm="said => _heard = said" />
+        }
+        else
+        {
+            <OrderFills Order="order" />
+        }
+    </RowPanel>
+</ExGrid>
+
+@code {
+    /// <summary>An order. Every tenth has no panel; of the others, an even one's holds a form and an odd one's a grid of its fills.</summary>
+    public sealed record Order(int Id, string Book);
+
+    private static readonly string[] Books = ["Credit", "FX", "Rates"];
+
+    // Held once, never rebuilt per render (ADR-0003).
+    private static readonly GridColumn<Order>[] Columns =
+    [
+        new("Order", ColumnType.Text, o => $"Order {o.Id}", width: Fixed(130)),
+        new("Book", ColumnType.Text, o => o.Book, width: Fixed(130), editable: true),
+        .. Enumerable.Range(1, 6).Select(leg => new GridColumn<Order>($"Leg {leg}", ColumnType.Number, o => o.Id * leg, width: Fixed(120))),
+    ];
+
+    private readonly InMemoryGridSource<Order> _source = Orders();
+    private string _heard = "nothing";
+
+    // The same orders and heights as row-panels.tsx.
+    private static InMemoryGridSource<Order> Orders()
+    {
+        var source = GridSource.From<Order>([.. Enumerable.Range(0, 10_000).Select(at => new Order(at + 1, $"{Books[at % 3]} {(at % 7) + 1}"))], o => o.Id);
+        source.RowPanelHeightOf = o => o.Id % 10 == 0 ? null : o.Id % 2 == 0 ? 96 : 160;
+        source.RowPanels.SetOpenKeys([2, 3]);
+        return source;
+    }
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

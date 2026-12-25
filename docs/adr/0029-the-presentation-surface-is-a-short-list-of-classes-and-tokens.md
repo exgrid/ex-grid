@@ -115,6 +115,7 @@ kept with their names and defaults; the vocabulary this ADR fixes is:
 | Ground | `--ex-background`, `--ex-color`, `--ex-font-family`, `--ex-font-weight` |
 | Header | `--ex-header-background` *(exists)*, `--ex-header-color`, `--ex-header-font-weight`, `--ex-header-rule-color` |
 | Rules | `--ex-row-rule-color`, `--ex-column-rule-color`, `--ex-rule-width` — painted as gradients/inset shadows, **never borders** ([ADR-0028](./0028-geometry-is-resolved-once-density-is-only-a-preset.md)) |
+| Row Panels | `--ex-row-panel-background`, `--ex-row-panel-rule-color`, `--ex-row-panel-padding` ([ADR-0876](./0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md)) |
 | Hover | `--ex-row-hover-background` *(unimplementable as stated — see the correction below)* |
 | Pinned | `--ex-pinned-background` *(exists)* |
 | Selection | `--ex-selection-fill` *(exists)*, `--ex-focus-row-fill` *(the Focus band, [ADR-0008](./0008-selection-is-painted-by-an-overlay.md))*, `--ex-focus-column-fill` *(the Focus column band, added by [ADR-0008](./0008-selection-is-painted-by-an-overlay.md) on 2026-11-03; it defaults to `--ex-focus-row-fill`)*, `--ex-selection-outline` *(the border Excel draws around the range's perimeter, reserved here and taken up by [ADR-0008](./0008-selection-is-painted-by-an-overlay.md) on 2026-09-29; it defaults to `--ex-focus-outline`)*, `--ex-focus-outline` *(exists)*, `--ex-focus-among-ranges-outline` *(the thin border of the Focus among several ranges, added by [ADR-0008](./0008-selection-is-painted-by-an-overlay.md) on 2026-10-12; (2026-10-12, decided with the user: it defaults to `--ex-focus-outline`))*, `--ex-heading-mark-background` *(the ordinary marked Heading shade, ADR-0008 D1)*, `--ex-heading-mark-whole-background` *(the whole-axis shade, ADR-0008 D1)*, `--ex-heading-mark` *(the Heading Mark's line, letters and selected corner, added by [ADR-0008](./0008-selection-is-painted-by-an-overlay.md) on 2026-10-13; (2026-10-13, decided with the user: it defaults to `--ex-focus-outline`))*, `--ex-grid-focus-outline` *(exists)* |
@@ -413,6 +414,9 @@ is added to the stable table, so what a Consumer may style does not grow:
   ([ADR-0872](./0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md), entered here on 2026-12-24);
 - an editor of lines' `ex-editor-lines`, whose lines stand by the same two
   ([ADR-0879](./0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md), entered here on 2026-12-24);
+- a Row Panel's `ex-row-panel`, `ex-row-panel-slot` and `ex-row-panel-empty`, with the `--ex-row-panel-held-width`, `--ex-row-panel-held-end-width` and `--ex-row-panel-view-width` the first covers its edges by
+  ([ADR-0876](./0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md), entered here on 2026-12-24); what a Consumer
+  styles of it is its three tokens, in the table above;
 - the Keyboard Field's `ex-key-field`, `ex-key-field-layer`, `ex-key-field-held`,
   `ex-key-field-composing`;
 - the popovers' parts: every class that begins `ex-popover-` and is not named above (`-body`,

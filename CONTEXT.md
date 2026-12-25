@@ -1431,6 +1431,14 @@ above it. Immutable: the same object says that none changed
 ([ADR-0870](./docs/adr/0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)).
 _Avoid_: height map, size cache, offsets (the sums the grid makes of them)
 
+**Row Panel**:
+Room between a row's cells and the next row, open or closed, that the Consumer fills with what belongs to
+that row: a form, a chart, a grid of its own. The Grid Source says which are open and how tall each is. It is
+**not a row**: it has no position, and the count, the Selection, a copy, a paste, Find, a Sort and a Filter know
+nothing of it
+([ADR-0876](./docs/adr/0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md)).
+_Avoid_: detail row (a **Detail** is an ordinary row), master and detail, expanded row, nested row
+
 **Wrapped Column**:
 A Column whose text stands on as many lines as it takes in the column's width, broken by the grid and
 never by the browser, instead of on one line cut with an ellipsis. Only text wraps: a number or a date is

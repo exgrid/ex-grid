@@ -501,3 +501,35 @@ describe('a Template cell filled with Razor', () => {
         expect((sent(dotnet, 2) as { readonly drawing: number }).drawing).not.toBe(drawn.drawing);
     });
 });
+
+describe('a Row Panel filled with Razor (ADR-0876)', () => {
+    it('ADR-0876: .NET is handed the row by its id, a next version is drawn in the contents standing, and the contents say when they stand', async () => {
+        const { dotnet, slots, slot } = made();
+        const content = slots.rowPanel(slot, { row: row(7) });
+        if (typeof content === 'function' || content.rendered === undefined) throw new Error('a panel of .NET\'s takes its row\'s next version in place');
+        expect(dotnet.calls[0]?.args.slice(0, 3)).toEqual([1, 1, 'rowPanel']);
+        expect(sent(dotnet, 0)).toMatchObject({ row: 7 });
+        const settled: string[] = [];
+        void content.rendered()?.then(() => { settled.push('first'); });
+        await Promise.resolve();
+        expect(settled).toEqual([]);
+        const contents = rendered('<button>Alpha</button>');
+        contents.setAttribute('data-ex-version', '1');
+        slots.rendered(1, 1, contents);
+        await Promise.resolve();
+        expect(settled).toEqual(['first']);
+        expect(content.rendered()).toBeUndefined();
+        expect(contents.parentElement).toBe(slot);
+
+        content.update({ row: row(9) });
+        await Promise.resolve();
+        expect(dotnet.methods()).toEqual(['MountSlot', 'UpdateSlot']);
+        expect(sent(dotnet, 1)).toMatchObject({ row: 9 });
+        expect(contents.parentElement).toBe(slot);
+        // Taken away before .NET drew it, nothing waits on it.
+        void content.rendered()?.then(() => { settled.push('second'); });
+        content.unmount();
+        for (let turn = 0; turn < 3; turn++) await Promise.resolve();
+        expect(settled).toEqual(['first', 'second']);
+    });
+});

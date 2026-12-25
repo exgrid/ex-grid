@@ -31,7 +31,7 @@ namespace ExGrid;
 /// test, they are replaced on the thread that applies them. The grid's own calls (a sort, a filter,
 /// <see cref="ReplaceRow"/>, <see cref="PublishGathered"/>) arrive on that context.</para>
 /// </summary>
-public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IGroupSpansSource<TRow>, IRestoringSource<TRow>, IRowFitSource<TRow>, IBindsToOneCircuit
+public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IGroupSpansSource<TRow>, IRestoringSource<TRow>, IRowFitSource<TRow>, IRowPanelsSource, IBindsToOneCircuit
 {
     CircuitBinding IBindsToOneCircuit.Binding { get; } = new();
 
@@ -92,6 +92,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         _rows = rows.ToArray();
         Show(_rows, Arranged(_rows, [], []));
         Marks = new Rows.InMemoryRowMarks<TRow>(this, _rows);
+        RowPanels = PanelsOf();
     }
 
     internal InMemoryGridSource(
@@ -115,6 +116,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         _gatherer = new ChangeGatherer(clock, OnGatherDue);
         _changeTimes = new CellChangeTimes<TRow>(rowKey, clock);
         Marks = new Rows.InMemoryRowMarks<TRow>(this);
+        RowPanels = PanelsOf();
     }
 
     /// <summary>The groups of this source's rows, and which are open (ADR-0710); null for a source made without a
@@ -424,6 +426,39 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         _heightsOf = null;
         if (!ReferenceEquals(before, RowHeights))
             StateChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// How tall the Row Panel under a row is once it is open, in CSS pixels, and null for a row with none to open (ADR-0876);
+    /// null, as it is unless set, where no row has one. Said and never measured: contents taller than it scroll in it. Asked of
+    /// this source's rows alone, never of a group, a subtotal or a trailing row, and again for every panel open by
+    /// <see cref="Rows.RowPanels{TRow}.HeightsChanged"/>. The grid's <c>RowPanel</c> fills the panels, and <see cref="RowPanels"/> says
+    /// which are open. Refused on a source without a Row Key.
+    /// </summary>
+    public Func<TRow, double?>? RowPanelHeightOf
+    {
+        get => RowPanels.HeightOf;
+        set
+        {
+            if (!ReferenceEquals(RowPanels.HeightOf, value))
+                RowPanels.Take(value);
+        }
+    }
+
+    /// <summary>Which Row Panels of this source are open (ADR-0876); none while <see cref="RowPanelHeightOf"/> is not
+    /// set.</summary>
+    public Rows.RowPanels<TRow> RowPanels { get; }
+
+    /// <summary>The rows of the result whose panel is open, each with its panel's height (ADR-0876); null while there are none.
+    /// The same instance while none has changed.</summary>
+    public RowHeights? RowPanelHeights => RowPanels.Over(Window);
+
+    private Rows.RowPanels<TRow> PanelsOf() => new(_key, Holds, BaseRows, () => Window, () => StateChanged?.Invoke());
+
+    private bool Holds(object key)
+    {
+        lock (_gate)
+            return _keyed is not null && _keyed.Holds(key);
     }
 
     /// <summary>Always 0: everything is in hand, so the Window is the whole result and

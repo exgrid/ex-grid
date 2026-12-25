@@ -648,3 +648,7 @@ own coordinate space: the press's offset in it, less the scroll offset and the h
 in the readable box, which is what the rows' box's offsets give after the arithmetic. Outside the readable
 box it is no press on a cell. These are the browser's facts about the event, as the offsets of a press on
 the rows' box are, and no layout is read.
+
+*(2026-12-24, [ADR-0876](./0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md).)* **F6 on a row whose Row Panel is open puts the
+keyboard in the panel, and Shift+F6 brings it back**, as they go from pane to pane in Excel. On any other row, and in a grid whose page gives no panel, F6 is the
+browser's as before. Tab stays the Selection's, and Escape the way out of the grid.

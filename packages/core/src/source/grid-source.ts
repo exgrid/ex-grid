@@ -6,10 +6,11 @@
 import type { QueryColumn } from '../query/columns';
 import type { GridFilter } from '../query/filter';
 import type { SortSpec } from '../query/sort';
-import { InMemoryGridSource, type GroupedGridSource, type InMemorySourceOptions, type TrackedGridSource, type TreeGridSource } from './in-memory-source';
+import { InMemoryGridSource, type GroupedGridSource, type InMemorySourceOptions, type TrackedGridSource, type TreeGridSource, type RowPanelsGridSource } from './in-memory-source';
 import type { RebaseRow } from './unsaved-changes';
 import type { GridRowGrouping } from './row-groups';
 import type { GridRowTree } from './row-tree';
+import type { GridRowPanels } from './row-panels';
 import { FetchingGridSource, type FetchingSourceOptions, type GridPage, type GridQuery } from './fetching-source';
 import type { GridFindRequest, GridFindResult } from '../finding/find';
 import type { GridFindAllPage, GridFindAllRequest } from '../finding/find-all';
@@ -61,6 +62,9 @@ export interface GridSourceState<Row> {
      * filtered now, the rows outside the Window among them (ADR-0870): the grid places every row by them and measures
      * none. The same object while no height has changed. Left out by a source whose rows are all of one height. */
     readonly rowHeights?: RowHeights;
+    /** The rows a Row Panel is open under, each with its panel's height, by position in the result as `rowHeights` names
+     * them (ADR-0876). The same object while none has changed. Left out while none is open. */
+    readonly rowPanelHeights?: RowHeights;
 }
 
 /** The group rows that stand over a source's rows (ADR-0711). */
@@ -153,10 +157,14 @@ export interface GridSource<Row> {
     holdKey?(key: RowKey | undefined): void;
 }
 
-// A source made with a grouping has its groups for certain, so a page reads them without asking (ADR-0710).
+// A source made with a grouping has its groups for certain, so a page reads them without asking (ADR-0710), and one made with
+// Row Panels has those (ADR-0876).
 function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } } & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row> & TrackedGridSource<Row>;
 function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } } & { readonly rowKey: RowKeyOf<Row>; readonly tree: GridRowTree<Row> }): TrackedGridSource<Row> & TreeGridSource<Row>;
 function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } }): TrackedGridSource<Row>;
+function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row>; readonly rowPanels: GridRowPanels<Row> }): GroupedGridSource<Row> & RowPanelsGridSource<Row>;
+function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly rowKey: RowKeyOf<Row>; readonly tree: GridRowTree<Row>; readonly rowPanels: GridRowPanels<Row> }): TreeGridSource<Row> & RowPanelsGridSource<Row>;
+function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly rowPanels: GridRowPanels<Row> }): RowPanelsGridSource<Row>;
 function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row>;
 function from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly rowKey: RowKeyOf<Row>; readonly tree: GridRowTree<Row> }): TreeGridSource<Row>;
 function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): InMemoryGridSource<Row>;
@@ -166,6 +174,12 @@ function from<Row>(rows: readonly Row[], options?: InMemorySourceOptions<Row>): 
 
 /** Makes Grid Sources. */
 export const GridSource: Readonly<{
+    /** A source over rows held in memory that groups them and opens panels under them (ADR-0710, ADR-0876). */
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly grouping: GridRowGrouping<Row>; readonly rowPanels: GridRowPanels<Row> }): GroupedGridSource<Row> & RowPanelsGridSource<Row>;
+    /** A source over rows held in memory that opens a tree of them, and panels under them (ADR-0860, ADR-0876). */
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly rowKey: RowKeyOf<Row>; readonly tree: GridRowTree<Row>; readonly rowPanels: GridRowPanels<Row> }): TreeGridSource<Row> & RowPanelsGridSource<Row>;
+    /** A source over rows held in memory that opens panels under them (ADR-0876): its `rowPanels` say which are open. */
+    from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly rowPanels: GridRowPanels<Row> }): RowPanelsGridSource<Row>;
     /** A source over rows held in memory that groups them (ADR-0710): its `groups` say which are open. Name the row
      * type, `from<Trade>(…)`, where a group row holds a literal: TypeScript widens it to a `string` otherwise. */
     from<Row>(rows: readonly Row[], options: InMemorySourceOptions<Row> & { readonly trackUnsaved: true | { readonly rebase: RebaseRow<Row> } } & { readonly grouping: GridRowGrouping<Row> }): GroupedGridSource<Row> & TrackedGridSource<Row>;

@@ -263,3 +263,7 @@ uses it for its own slots.
   finds the root first.
 - A layer-3 spec that judges a Razor-filled slot is a Blazor spec (ADR-0370 section 11), on both Blazor
   hosts.
+
+*(2026-12-24, [ADR-0876](./0876-a-row-panel-is-room-under-its-row-that-the-consumer-fills-and-the-source-opens.md).)* **The grid's own `RowPanel` is a slot of this
+kind too**, without a Chrome: .NET renders the page's fragment for the row it holds, and the adapter puts it in the Row Panel the core opened. It
+says when the contents asked for stand there, which is what F6 waits for before it hands them the keyboard.

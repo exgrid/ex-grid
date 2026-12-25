@@ -266,6 +266,18 @@ export function errorStepOf(press: KeyPress): 'next' | 'previous' | undefined {
 }
 
 /**
+ * The Row Panel keys (ADR-0876 section 6): F6 goes into the panel under the Focus's row and Shift+F6 comes back, as Excel's
+ * go from pane to pane. Outside the table: they are the core's only on a grid given `rowPanel`.
+ */
+export const rowPanelKeys: readonly string[] = Object.freeze(['F6', 'Shift+F6']);
+
+/** What a press asks of a Row Panel, or `undefined`. */
+export function rowPanelKeyOf(press: KeyPress): 'enter' | 'leave' | undefined {
+    const canonical = canonicalKey(press);
+    return canonical === 'F6' ? 'enter' : canonical === 'Shift+F6' ? 'leave' : undefined;
+}
+
+/**
  * The Header Group keys (ADR-0400 section 4, decided with the user 2026-10-27): Alt+Shift+↓ expands and Alt+Shift+↑
  * collapses, Google Sheets' keys, since Excel's own route is ribbon key tips a browser takes for its menu. Outside the
  * table: they are the core's only on a grid given `onHeaderGroupToggled`, and a grid without it leaves them to the page

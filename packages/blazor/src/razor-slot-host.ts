@@ -244,6 +244,14 @@ export class RazorSlotHost {
         standing.release = undefined;
     }
 
+    /** Settles once the contents last asked for in `slot` stand there, or the slot goes first; `undefined` where they
+     * stand already. */
+    standing(slot: HTMLElement): Promise<void> | undefined {
+        const standing = this.#bySlot.get(slot);
+        if (standing === undefined || standing.wired >= standing.version) return undefined;
+        return new Promise(resolve => { standing.later.push({ version: standing.version, go: () => { resolve(); } }); });
+    }
+
     /** The product is going: every slot's contents go back to their holders, and nothing is asked of .NET again. */
     dispose(): void {
         if (this.#disposed) return;

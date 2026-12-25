@@ -38,5 +38,5 @@ export function rowMark(run: RowRange, painted: RowRange, placement: RowPlacemen
     const top = Math.max(run.start, painted.start - 1);
     const bottom = Math.min(run.start + run.count - 1, painted.start + painted.count);
     if (bottom < top) return undefined;
-    return `left: 0; top: ${placement.spanPx(painted.start, top)}px; width: ${leadWidthPx}px; height: ${placement.spanPx(top, bottom + 1)}px`;
+    return `left: 0; top: ${placement.spanPx(painted.start, top)}px; width: ${leadWidthPx}px; height: ${placement.throughPx(top, bottom)}px`;
 }

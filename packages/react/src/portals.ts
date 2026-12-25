@@ -67,14 +67,20 @@ export class GridPortals {
     mount(slot: HTMLElement, show: () => ReactNode, takesKeyboard = false): () => void {
         const id = slotIdOf(slot);
         this.set(id, slot, show);
-        if (takesKeyboard && this.#owed && this.#order !== undefined) {
-            // Made here and not in the work's turn: a turn that comes after the render would wait for one that is not
+        if (takesKeyboard && this.#order !== undefined) {
+            // Asked here and not in the work's turn: a turn that comes after the render would wait for one that is not
             // coming.
-            const rendered = this.#rendered ?? new Promise<void>(resolve => { this.#letGo = resolve; });
-            this.#rendered = rendered;
-            this.#order(() => rendered);
+            const rendered = this.rendered();
+            if (rendered !== undefined) this.#order(() => rendered);
         }
         return () => { this.delete(id); };
+    }
+
+    /** Settles once the contents set so far are rendered; `undefined` where no render is owed. */
+    rendered(): Promise<void> | undefined {
+        if (!this.#owed) return undefined;
+        this.#rendered ??= new Promise<void>(resolve => { this.#letGo = resolve; });
+        return this.#rendered;
     }
 
     /** A grid is made, after one this component held went, as StrictMode makes it again: it renders again. `order`

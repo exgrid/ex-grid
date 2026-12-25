@@ -74,6 +74,24 @@ describe('GridSource.fetch', () => {
         expect(failures[0]).toBeInstanceOf(RangeError);
     });
 
+    it('ADR-0876: the Row Panels a page names stand as its heights do, each until its own are named again', async () => {
+        const { source, calls, failures } = server();
+        const rowHeights = RowHeights.of([{ row: 7, heightPx: 60 }]);
+        const rowPanelHeights = RowHeights.of([{ row: 2, heightPx: 120 }]);
+        elementAt(calls, 0).resolve({ rows: ['Row 0'], start: 0, totalCount: 10, orderToken: 'a', rowHeights, rowPanelHeights });
+        await settle();
+        void source.needRange({ start: 5, count: 1 });
+        elementAt(calls, 1).resolve({ rows: ['Row 5'], start: 5, totalCount: 10, orderToken: 'a', rowPanelHeights: RowHeights.none });
+        await settle();
+        expect(source.snapshot().rowHeights).toBe(rowHeights);
+        expect(source.snapshot().rowPanelHeights).toBe(RowHeights.none);
+        void source.needRange({ start: 8, count: 1 });
+        elementAt(calls, 2).resolve({ rows: ['Row 8'], start: 8, totalCount: 10, orderToken: 'a', rowPanelHeights: RowHeights.of([{ row: 10, heightPx: 120 }]) });
+        await settle();
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toBeInstanceOf(RangeError);
+    });
+
     it('ADR-0001: a page that is not a page is refused by name', async () => {
         const { calls, failures } = server();
         // A server written in JavaScript can answer anything.

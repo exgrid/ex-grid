@@ -730,6 +730,8 @@ const INTERNAL_CLASSES = [
     'ex-placed', 'ex-reference-text-lines',
     // A text that runs over the empty cells beside it (ADR-0874, entered in ADR-0029).
     'ex-overhang', 'ex-overhang-edited', 'ex-overhung', 'ex-overhung-on',
+    // A Row Panel (ADR-0876, entered in ADR-0029).
+    'ex-row-panel', 'ex-row-panel-slot', 'ex-row-panel-empty',
 ];
 
 /** The same section's prefixes: every popover part not named above, and every part of Find. */

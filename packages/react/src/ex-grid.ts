@@ -3,10 +3,11 @@
 // instance root, and decides nothing. The rows are never React's: a component per row would repeat,
 // through `memo`, the fight with re-rendering that ADR-0003 measured.
 
-import { createElement, Fragment, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type Ref } from 'react';
+import { createElement, Fragment, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
 import { createGrid, type GridHandle, type GridOptions } from '@ex-grid/core';
 import { chromeMounts, type ChromeMountsMade, type ExGridChrome } from './chrome';
 import { holdPortals, useGridPortals } from './portals';
+import { RowPanelPortals } from './row-panel';
 
 /**
  * An ExGrid's props: the Script Core's options, whole. `locale` is the browser's language where not given,
@@ -14,11 +15,20 @@ import { holdPortals, useGridPortals } from './portals';
  * never the browser's: a grid with a Date column whose filter is offered is given one on every browser
  * alike, or refused on every browser alike (ADR-0350 section 16).
  */
-export type ExGridProps<Row> = Omit<GridOptions<Row>, 'chrome'> & {
+export type ExGridProps<Row> = Omit<GridOptions<Row>, 'chrome' | 'rowPanel'> & {
     /** A ref to what the Consumer may ask of the grid it rendered. */
     readonly ref?: Ref<ExGridApi<Row>>;
     /** The Chrome slots a Wrapper renders, each a render function of its context (ADR-0390). */
     readonly chrome?: ExGridChrome<Row>;
+    /**
+     * What the Row Panel open under a row shows (ADR-0876): room between a row and the next one, as tall as the source says
+     * (`GridSource.from`'s `rowPanels`), for whatever belongs to the row, another grid, say. It is no row: the count, the
+     * Selection, a copy, a paste and Find know nothing of it. F6 puts the keyboard in the panel of the Focus's row, and
+     * Shift+F6 brings it back. A source that opens one in a grid given no `rowPanel` is refused. A component it renders keeps its
+     * state while its panel stands, through a new version of its row; it only makes elements, so a hook belongs in the component
+     * it renders. One written inline is rendered again with the page.
+     */
+    readonly rowPanel?: (row: Row) => ReactNode;
 };
 
 /**
@@ -39,7 +49,7 @@ function withLocale<Row>(props: GridOptions<Row>, browserLocale: string): GridOp
  * render hands the core the props again, and what did not change costs nothing (ADR-0003).
  */
 export function ExGrid<Row>(props: ExGridProps<Row>): ReactElement {
-    const { ref, chrome, ...options } = props;
+    const { ref, chrome, rowPanel, ...options } = props;
     const element = useRef<HTMLDivElement>(null);
     const grid = useRef<GridHandle<Row> | undefined>(undefined);
     const browserLocale = useRef<string | undefined>(undefined);
@@ -50,13 +60,17 @@ export function ExGrid<Row>(props: ExGridProps<Row>): ReactElement {
     // function handed again keeps its mount function.
     const [made] = useState<ChromeMountsMade>(() => new Map());
     const mounts = useMemo(() => chromeMounts(chrome, portals, made), [chrome, portals, made]);
+    const [rowPanels] = useState(() => new RowPanelPortals<Row>(portals));
     // Drawn before the browser paints, so a mounted grid is never seen empty.
     useLayoutEffect(() => {
         const root = element.current;
         if (root === null) throw new Error('Internal: React mounted no element for the grid to draw into.');
         holdPortals(root, portals);
         browserLocale.current ??= navigator.language;
-        const taken = withLocale(mounts === undefined ? options : { ...options, chrome: mounts }, browserLocale.current);
+        const panel = rowPanels.taking(rowPanel);
+        const taken = withLocale({
+            ...options, ...(mounts === undefined ? {} : { chrome: mounts }), ...(panel === undefined ? {} : { rowPanel: panel }),
+        }, browserLocale.current);
         if (grid.current === undefined) {
             // A part mounted as the grid is made has no input behind it to hold: there is no grid to have taken one.
             portals.begin(handling => { void grid.current?.inOrder(handling); });

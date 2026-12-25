@@ -62,6 +62,11 @@ export interface WireState {
     /** Those heights, in the first state under their version: three numbers a run, the rows between it and the run before,
      * how many rows it holds, and their height. */
     readonly rowHeights?: readonly number[];
+    /** The Row Panels .NET's source has open (`IRowPanelsSource`, ADR-0876), by their version as `heights` are; absent for
+     * none. */
+    readonly panels?: number;
+    /** Their heights, in the first state under their version, written as `rowHeights` are. */
+    readonly panelHeights?: readonly number[];
 }
 
 /** Row Marks' counts, as .NET's `RowMarkCounts` holds them. */
@@ -151,7 +156,8 @@ export class DotNetSource implements GridSource<BlazorRow> {
     /** A Selection Summary, answered by .NET's source where it summarises: none is asked where this is absent. */
     readonly summarize?: (request: GridSummaryRequest, signal: AbortSignal) => Promise<GridSummaryResult>;
     #markCounts: RowMarkCounts | undefined;
-    #heights: { readonly version: number; readonly value: RowHeights } | undefined;
+    #heights: SentHeights | undefined;
+    #panels: SentHeights | undefined;
     /** Tells .NET the Pinned Rows the grid holds, where .NET's source hands them (ADR-0600): the core refuses Pinned
      * Rows where this is absent. */
     readonly setPinnedRows?: (leading: number, trailing: number) => void;
@@ -242,6 +248,7 @@ export class DotNetSource implements GridSource<BlazorRow> {
                 }),
             }),
             ...this.#heightsOf(state),
+            ...this.#panelsOf(state),
             windowStart: state.windowStart,
             totalCount: state.totalCount === null ? undefined : state.totalCount,
             loading: state.loading,
@@ -257,9 +264,15 @@ export class DotNetSource implements GridSource<BlazorRow> {
     // The heights a state was read under: the ones it carries, or the ones held under the version it names.
     #heightsOf({ heights, rowHeights }: WireState): { readonly rowHeights?: RowHeights } {
         if (heights === undefined) return {};
-        if (rowHeights !== undefined) this.#heights = { version: heights, value: RowHeights.of(runsOf(rowHeights)) };
-        if (this.#heights?.version !== heights) throw new Error(`Internal: .NET named the row heights ${heights}, and the grid holds ${String(this.#heights?.version)}.`);
+        this.#heights = sentHeights(this.#heights, heights, rowHeights);
         return { rowHeights: this.#heights.value };
+    }
+
+    // The Row Panels open as it was read, the same way (ADR-0876).
+    #panelsOf({ panels, panelHeights }: WireState): { readonly rowPanelHeights?: RowHeights } {
+        if (panels === undefined) return {};
+        this.#panels = sentHeights(this.#panels, panels, panelHeights);
+        return { rowPanelHeights: this.#panels.value };
     }
 
     // The state as .NET sent it, with the Sorts and Filters asked for since laid over its own, and told to everyone who
@@ -442,6 +455,19 @@ function* runsOf(numbers: readonly number[]): Generator<RowHeightRun> {
         yield { row: end + gap, count, heightPx };
         end += gap + count;
     }
+}
+
+/** Heights .NET sent once, by the version it names them by after. */
+interface SentHeights {
+    readonly version: number;
+    readonly value: RowHeights;
+}
+
+// The heights a state names by `version`: the ones it carries, or the ones held under it.
+function sentHeights(held: SentHeights | undefined, version: number, numbers: readonly number[] | undefined): SentHeights {
+    if (numbers !== undefined) return { version, value: RowHeights.of(runsOf(numbers)) };
+    if (held?.version !== version) throw new Error(`Internal: .NET named the row heights ${version}, and the grid holds ${String(held?.version)}.`);
+    return held;
 }
 
 function keyOf(row: BlazorRow): string | number | bigint {
