@@ -384,6 +384,14 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, series[1].GetProperty("pointLabels").ValueKind);
     }
 
+    [Fact] // ADR-0817: the browser half is told what each Stack writes past its end, and that a chart writes nothing there
+    public void What_a_chart_asks_of_its_Stacks_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "Cash", SeriesKind.Amount, [P(0, 1), P(1, 2)]) with { Stack = "P&L" }]);
+        Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(chart).Json).GetProperty("stackLabels").ValueKind);
+        Assert.Equal("""{"at":["all"],"text":["value"]}""", Parsed(ChartWire.Definition(chart with { StackLabels = new([LabelAt.All]) }).Json).GetProperty("stackLabels").GetRawText());
+    }
+
     [Fact] // ADR-0815: an Event Mark crosses member for member, each it does not give as null
     public void Event_marks_cross_member_for_member()
     {

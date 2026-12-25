@@ -2262,6 +2262,7 @@ grilling. ExChart has no timed target: render counts gate, timings are recorded.
 | **CH-37** | MUST | An Event Mark's name lies over no data, no other name and no other dot; one with no room, and one outside the range, are counted in the Notes, and the table and the files hold every one of the range (ADR-0815) | Layer 1, the same cases; layer 2 the tooltip | as stated |
 | **CH-38** | MUST | A Dates axis whose points have times is ticked by a clock's steps, none finer than the points are told apart by, with each day said once under them; the tooltip, the summary, the table and the files say a position so that no two of the chart's read alike, whatever the axis' code (ADR-0816) | Layer 1, `tests/cases/chart/times.json` on both engines; layer 2 the typed range | as stated |
 | **CH-39** | MUST | A tick of packed sessions names the session that stands at it, and a step in which nothing traded has none (ADR-0816, ADR-0301) | Layer 1, the same cases | as stated |
+| **CH-40** | MUST | A bar's label stands past its own end over no longer bar, or inside it with room to spare; a Stack's total is the sum of the parts shown, past its end, and a Stack that lacks a value has none (ADR-0817) | Layer 1, `tests/cases/chart/bar-labels.json` on both engines; layer 2 the tag and the Stack's group | as stated |
 
 *Not verified, by decision (ADR-0283, 2026-10-19): what NVDA or another screen reader actually speaks,
 and the chart on a real Windows display. CH-9 to CH-11 stand in for them in a browser.*

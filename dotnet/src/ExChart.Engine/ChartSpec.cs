@@ -90,7 +90,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "eventMarks", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "eventMarks", "stackLabels", "surface", "notes"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
@@ -285,6 +285,7 @@ public static class ChartSpec
             "series": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/series" } },
             "referenceLines": { "type": "array", "items": { "$ref": "#/$defs/referenceLine" }, "description": "What the values are read against: a limit, a target, an average, a quarter. Never a series of equal points." },
             "eventMarks": { "type": "array", "items": { "$ref": "#/$defs/eventMark" }, "description": "What happened along the axis, named above the chart: a rate cut, a limit raised, two trades booked twice." },
+            "stackLabels": { "$ref": "#/$defs/pointLabels", "description": "What each stack comes to, written past its end; its series is the stack's name." },
             "surface": { "$ref": "#/$defs/surface" },
             "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
           },
@@ -411,7 +412,7 @@ public static class ChartSpec
               "type": "object",
               "additionalProperties": false,
               "required": ["at"],
-              "description": "Values written on the chart beside a series' points, to be read without a pointer: the last and the highest of a line, or all of a dozen points. One that would lie over another is left out, and the chart says so.",
+              "description": "Values written on the chart at a series' points or bars, to be read without a pointer: the last and the highest of a line, or all of a dozen points or bars. One that would lie over another is left out, and the chart says so.",
               "properties": {
                 "at": {
                   "type": "array",
@@ -600,7 +601,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "eventMarks" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "eventMarks", "stackLabels" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -656,7 +657,13 @@ public static class ChartSpec
             IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement) ? ReferenceLinesOf(linesElement, values, read, series) : [];
             IReadOnlyList<EventMark> events = root.TryGetProperty("eventMarks", out var eventsElement) ? EventMarksOf(eventsElement, values, read, axis, series) : [];
             notes.AddRange(_remarks);
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events })) { Remarks = _remarks };
+            var totals = root.TryGetProperty("stackLabels", out var totalsElement) ? Labels(totalsElement, "stackLabels", SeriesKind.Amount, "the total of a stack") : null;
+            if (totals is not null)
+            {
+                var chart = Defined("", () => new ChartDefinition(axis, series));
+                Defined("stackLabels", () => chart with { StackLabels = totals });
+            }
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, StackLabels = totals })) { Remarks = _remarks };
         }
 
         private void Remark(string remark)

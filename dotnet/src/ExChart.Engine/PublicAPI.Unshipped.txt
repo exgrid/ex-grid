@@ -30,6 +30,8 @@ ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
 ExChart.Engine.ChartAxis.Groups.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
 ExChart.Engine.ChartAxis.Groups.init -> void
+ExChart.Engine.ChartDefinition.StackLabels.get -> ExChart.Engine.PointLabels?
+ExChart.Engine.ChartDefinition.StackLabels.init -> void
 ExChart.Engine.ChartPoint.Part.get -> ExChart.Engine.WalkPart
 ExChart.Engine.ChartPoint.Part.init -> void
 ExChart.Engine.ChartReading.Totals.get -> ExChart.Engine.EquatableList<ExChart.Engine.ReadingTotal!>!
@@ -118,6 +120,13 @@ ExChart.Engine.PlacedJoin.To.get -> double
 ExChart.Engine.PlacedJoin.To.init -> void
 ExChart.Engine.PlacedJoin.Y.get -> double
 ExChart.Engine.PlacedJoin.Y.init -> void
+ExChart.Engine.PlacedLabel.Deconstruct(out string? SeriesId, out int Point, out string! Text, out double X, out double Y, out ExChart.Engine.LabelAnchor Anchor, out ExChart.Engine.LabelLeader? Leader) -> void
+ExChart.Engine.PlacedLabel.PlacedLabel(string? SeriesId, int Point, string! Text, double X, double Y, ExChart.Engine.LabelAnchor Anchor, ExChart.Engine.LabelLeader? Leader) -> void
+ExChart.Engine.PlacedLabel.SeriesId.get -> string?
+ExChart.Engine.PlacedLabel.Stack.get -> string?
+ExChart.Engine.PlacedLabel.Stack.init -> void
+ExChart.Engine.PlacedLabel.Tag.get -> ExChart.Engine.Box?
+ExChart.Engine.PlacedLabel.Tag.init -> void
 ExChart.Engine.PlacedTotal
 ExChart.Engine.PlacedTotal.Deconstruct(out string! Stack, out double Position, out double X, out double HalfWidth, out double Y) -> void
 ExChart.Engine.PlacedTotal.Equals(ExChart.Engine.PlacedTotal other) -> bool
@@ -329,14 +338,11 @@ ExChart.Engine.PlacedLabel
 ExChart.Engine.PlacedLabel.<Clone>$() -> ExChart.Engine.PlacedLabel!
 ExChart.Engine.PlacedLabel.Anchor.get -> ExChart.Engine.LabelAnchor
 ExChart.Engine.PlacedLabel.Anchor.init -> void
-ExChart.Engine.PlacedLabel.Deconstruct(out string! SeriesId, out int Point, out string! Text, out double X, out double Y, out ExChart.Engine.LabelAnchor Anchor, out ExChart.Engine.LabelLeader? Leader) -> void
 ExChart.Engine.PlacedLabel.Equals(ExChart.Engine.PlacedLabel? other) -> bool
 ExChart.Engine.PlacedLabel.Leader.get -> ExChart.Engine.LabelLeader?
 ExChart.Engine.PlacedLabel.Leader.init -> void
-ExChart.Engine.PlacedLabel.PlacedLabel(string! SeriesId, int Point, string! Text, double X, double Y, ExChart.Engine.LabelAnchor Anchor, ExChart.Engine.LabelLeader? Leader) -> void
 ExChart.Engine.PlacedLabel.Point.get -> int
 ExChart.Engine.PlacedLabel.Point.init -> void
-ExChart.Engine.PlacedLabel.SeriesId.get -> string!
 ExChart.Engine.PlacedLabel.SeriesId.init -> void
 ExChart.Engine.PlacedLabel.Text.get -> string!
 ExChart.Engine.PlacedLabel.Text.init -> void

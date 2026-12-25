@@ -299,6 +299,100 @@
         "path": "series[0].pointLabels.at[0]",
         "message": "series[0].pointLabels.at[0] \"all\" would write one of the four prices each candle holds: a priceRange takes first, last, highest or lowest."
       }
+    },
+    {
+      "name": "ADR-0817: an amount's bars take the labels any series does, and so do a change's",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "s",
+            "name": "Spread",
+            "kind": "amount",
+            "data": "bonds",
+            "x": "name",
+            "y": "spread",
+            "pointLabels": {"at": ["first", "last", "all"]}
+          },
+          {
+            "id": "t",
+            "name": "Spread",
+            "kind": "change",
+            "data": "bonds",
+            "x": "name",
+            "y": "spread",
+            "pointLabels": {"at": ["highest"]},
+            "panel": "Walk"
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series", "map": "pointLabels.at", "is": [["first", "last", "all"], ["highest"]]}]
+    },
+    {
+      "name": "ADR-0817: a series on an axis that runs down takes them",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "down": true},
+        "series": [{"id": "s", "name": "Spread", "kind": "level", "data": "bonds", "x": "name", "y": "spread", "pointLabels": {"at": ["last"]}}]
+      },
+      "expect": [{"at": "definition.series.0.pointLabels.at", "is": ["last"]}]
+    },
+    {
+      "name": "ADR-0817: a chart's Stacks write their totals, by their value unless the spec says more",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "desks", "x": "day", "y": "pnl", "split": "desk", "stack": "Desks"}],
+        "stackLabels": {"at": ["all"]}
+      },
+      "expect": [
+        {"at": "definition.stackLabels", "is": {"at": ["all"], "text": ["value"]}},
+        {"at": "definition.series", "map": "stack", "is": ["Desks", "Desks"]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a total takes the words a series' label does",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "desks", "x": "day", "y": "pnl", "split": "desk", "stack": "Desks"}],
+        "stackLabels": {"at": ["highest", "last"], "text": ["series", "name", "value"]}
+      },
+      "expect": [{"at": "definition.stackLabels.text", "is": ["series", "name", "value"]}]
+    },
+    {
+      "name": "ADR-0817: totals asked of a chart with no Stack are refused where they were asked",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "s", "name": "Spread", "kind": "amount", "data": "bonds", "x": "name", "y": "spread"}],
+        "stackLabels": {"at": ["all"]}
+      },
+      "refused": {
+        "path": "stackLabels",
+        "message": "stackLabels: The chart asks its Stacks for their totals, and none of its series is in a Stack: name one on the Amounts that add up."
+      }
+    },
+    {
+      "name": "ADR-0817: the labels of totals are an object",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "desks", "x": "day", "y": "pnl", "split": "desk", "stack": "Desks"}],
+        "stackLabels": true
+      },
+      "refused": {"path": "stackLabels", "message": "stackLabels is a JSON object: the points that carry a label, and what each says."}
+    },
+    {
+      "name": "ADR-0817: a position no total can be named by is refused with those it can",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "desks", "x": "day", "y": "pnl", "split": "desk", "stack": "Desks"}],
+        "stackLabels": {"at": ["top"]}
+      },
+      "refused": {"path": "stackLabels.at[0]", "message": "stackLabels.at[0] is not known: it is one of first, last, highest, lowest, all."}
     }
   ]
 }

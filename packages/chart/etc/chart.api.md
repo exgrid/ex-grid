@@ -157,6 +157,7 @@ export class ChartDefinition {
     get notes(): readonly string[];
     get referenceLines(): readonly ReferenceLine[];
     get series(): readonly ChartSeries[];
+    get stackLabels(): Required<PointLabels> | undefined;
 }
 
 // @public
@@ -166,6 +167,7 @@ export interface ChartDefinitionOptions {
     readonly notes?: readonly string[];
     readonly referenceLines?: readonly ReferenceLine[];
     readonly series: readonly ChartSeriesOptions[];
+    readonly stackLabels?: PointLabels;
 }
 
 // @public
@@ -1028,7 +1030,9 @@ export interface PlacedLabel {
     readonly anchor: 'start' | 'middle' | 'end';
     readonly leader: LabelLeader | null;
     readonly point: number;
-    readonly seriesId: string;
+    readonly seriesId: string | null;
+    readonly stack: string | null;
+    readonly tag: Box | null;
     readonly text: string;
     readonly x: number;
     readonly y: number;

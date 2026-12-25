@@ -77,6 +77,7 @@ internal static class ChartWire
             w.WriteEndArray();
             WriteReferenceLines(w, definition.ReferenceLines);
             WriteEventMarks(w, definition.EventMarks);
+            WriteLabels(w, "stackLabels", definition.StackLabels);
             WriteStrings(w, "notes", definition.Notes);
             w.WriteEndObject();
         });
@@ -224,6 +225,25 @@ internal static class ChartWire
         w.WriteEndObject();
     }
 
+    private static void WriteLabels(Utf8JsonWriter w, string name, PointLabels? labels)
+    {
+        if (labels is null)
+        {
+            w.WriteNull(name);
+            return;
+        }
+        w.WriteStartObject(name);
+        w.WriteStartArray("at");
+        foreach (var at in labels.At)
+            w.WriteStringValue(Camel(at));
+        w.WriteEndArray();
+        w.WriteStartArray("text");
+        foreach (var text in labels.Text)
+            w.WriteStringValue(Camel(text));
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
+
     private static void WriteEventMarks(Utf8JsonWriter w, IReadOnlyList<EventMark> marks)
     {
         w.WriteStartArray("eventMarks");
@@ -318,23 +338,7 @@ internal static class ChartWire
             w.WriteEndObject();
         }
         w.WriteEndArray();
-        if (s.PointLabels is { } labels)
-        {
-            w.WriteStartObject("pointLabels");
-            w.WriteStartArray("at");
-            foreach (var at in labels.At)
-                w.WriteStringValue(Camel(at));
-            w.WriteEndArray();
-            w.WriteStartArray("text");
-            foreach (var text in labels.Text)
-                w.WriteStringValue(Camel(text));
-            w.WriteEndArray();
-            w.WriteEndObject();
-        }
-        else
-        {
-            w.WriteNull("pointLabels");
-        }
+        WriteLabels(w, "pointLabels", s.PointLabels);
         WriteSampler(w, s);
 
         // A Price Range's points are its closes, which the browser makes from its rows, as C# does.

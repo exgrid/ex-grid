@@ -121,9 +121,11 @@ line's four points, and a bar's row must be whole.
 
 ## Later
 
-A value's label on its bar, shares (100%), a bar coloured by its sign, a click on a bar going to its row, error bars on
+Shares (100%), a bar coloured by its sign, a click on a bar going to its row, error bars on
 bars, and an Amount through a Chart Source. The waterfall is
 [ADR-0751](0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md); ExPivot's pivot chart is
 [ADR-0752](0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md).
 
-*Bars lying down were in this list and are [ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md).*
+*Bars lying down were in this list and are [ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md). A value's
+label on its bar was too, and is [ADR-0817](0817-a-bar-carries-its-value-past-its-end-or-inside-it-and-a-stack-says-what-it-comes-to.md),
+with what a Stack comes to written past its end.*

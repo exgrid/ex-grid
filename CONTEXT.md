@@ -179,6 +179,8 @@ A text a series writes on the chart beside a point it names, its first, last, hi
 all of them: the value as the tooltip writes it, after the series' name or the point's own where asked.
 None lies over another or over another point's mark, and the Notes count those left out
 ([ADR-0813](./docs/adr/0813-a-series-writes-its-values-beside-the-points-it-names-and-says-what-it-could-not.md)).
+A bar's stands past its end, or inside it on a tag; a Stack writes its total past its own
+([ADR-0817](./docs/adr/0817-a-bar-carries-its-value-past-its-end-or-inside-it-and-a-stack-says-what-it-comes-to.md)).
 _Avoid_: data label, annotation, callout; label alone, where an axis' or a Chart Spec's `label` column could be meant
 
 **Reference Line**:

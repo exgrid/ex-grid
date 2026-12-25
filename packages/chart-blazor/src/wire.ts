@@ -151,6 +151,7 @@ export interface WireDefinition {
     readonly series: readonly WireSeries[];
     readonly referenceLines: readonly WireReferenceLine[];
     readonly eventMarks: readonly WireEventMark[];
+    readonly stackLabels: Required<PointLabels> | null;
     readonly notes: readonly string[];
 }
 
@@ -446,6 +447,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         series: wire.series.map(s => series(s, calls)),
         referenceLines: wire.referenceLines.map(referenceLine),
         eventMarks: wire.eventMarks.map(eventMark),
+        ...(wire.stackLabels === null ? {} : { stackLabels: wire.stackLabels }),
         notes: wire.notes,
     });
 }

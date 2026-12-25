@@ -884,33 +884,6 @@
       },
       "throws": "chartRefused",
       "saying": "'Fit' asks for Point Labels, but it is a function, which has no points of its own to label."
-    },
-    {
-      "name": "ADR-0813, ADR-0750: an amount's bars carry none yet",
-      "definition": {
-        "axis": {"values": "labels", "labels": ["Jan", "Feb"]},
-        "series": [{"id": "a", "name": "Fees", "kind": "amount", "points": [[0, 1], [1, 2]], "pointLabels": {"at": ["all"]}}]
-      },
-      "throws": "chartRefused",
-      "saying": "'Fees' asks for Point Labels, and is drawn as bars, which carry none yet: the tooltip and the table say each value."
-    },
-    {
-      "name": "ADR-0813, ADR-0751: a change's bars carry none yet",
-      "definition": {
-        "axis": {"values": "labels", "labels": ["Jan", "Feb"]},
-        "series": [{"id": "a", "name": "NPV", "kind": "change", "points": [[0, 1], [1, 2]], "pointLabels": {"at": ["last"]}}]
-      },
-      "throws": "chartRefused",
-      "saying": "'NPV' asks for Point Labels, and is drawn as bars, which carry none yet: the tooltip and the table say each value."
-    },
-    {
-      "name": "ADR-0813, ADR-0753: none is placed on a down axis yet",
-      "definition": {
-        "axis": {"values": "labels", "labels": ["Jan", "Feb"], "down": true},
-        "series": [{"id": "a", "name": "Limit", "kind": "level", "points": [[0, 1], [1, 2]], "pointLabels": {"at": ["highest"]}}]
-      },
-      "throws": "chartRefused",
-      "saying": "'Limit' asks for Point Labels, and the axis runs down, where none are placed yet: the tooltip and the table say each value."
     }
   ]
 }

@@ -486,13 +486,14 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         return new ChartDefinition({
             axis: axis(d['axis']),
             series,
             ...optionalPart('referenceLines', optional(d, 'referenceLines', v => list(v, 'referenceLines').map(l => referenceLineOf(l, series)))),
             ...optionalPart('eventMarks', optional(d, 'eventMarks', v => list(v, 'eventMarks').map(eventMarkOf))),
+            ...optionalPart('stackLabels', optional(d, 'stackLabels', pointLabelsOf)),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
         });
     }

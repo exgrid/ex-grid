@@ -10,7 +10,7 @@ import type {
     AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, EventMark, PointLabels, ReferenceLine, SeriesInterval,
 } from './model';
 import { elementAt, unreachable } from './must';
-import { pointLabelsRefusal } from './point-labels';
+import { pointLabelsRefusal, stackLabelsRefusal } from './point-labels';
 import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
@@ -261,6 +261,8 @@ export interface ChartDefinitionOptions {
     readonly referenceLines?: readonly ReferenceLine[];
     /** What happened along the axis, named in a strip above the plots (ADR-0815); none by default. */
     readonly eventMarks?: readonly EventMark[];
+    /** What each Stack comes to, written past its end (ADR-0817); its `series` is the Stack's name. None by default. */
+    readonly stackLabels?: PointLabels;
 }
 
 /**
@@ -274,6 +276,7 @@ export class ChartDefinition {
     readonly #notes: readonly string[];
     readonly #referenceLines: readonly ReferenceLine[];
     readonly #eventMarks: readonly EventMark[];
+    readonly #stackLabels: Required<PointLabels> | undefined;
 
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
@@ -287,6 +290,11 @@ export class ChartDefinition {
         checkStacks(this.#series);
         this.#referenceLines = Object.freeze(referenceLines.map(l => checkedReferenceLine(l, this.#series)));
         this.#eventMarks = Object.freeze(eventMarks.map(m => checkedEventMark(m, this.#axis, this.#series)));
+        const stackProblem = options.stackLabels === undefined ? undefined : stackLabelsRefusal(options.stackLabels, this.#series);
+        if (stackProblem !== undefined) {
+            throw new ChartRefusedError(stackProblem);
+        }
+        this.#stackLabels = options.stackLabels === undefined ? undefined : labelled(options.stackLabels);
     }
 
     /** The horizontal axis. */
@@ -312,6 +320,11 @@ export class ChartDefinition {
     /** What happened along the axis, in the order given (ADR-0815). */
     get eventMarks(): readonly EventMark[] {
         return this.#eventMarks;
+    }
+
+    /** The labels of its Stacks' totals, if it asks for them (ADR-0817). */
+    get stackLabels(): Required<PointLabels> | undefined {
+        return this.#stackLabels;
     }
 }
 
@@ -570,7 +583,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
                 throw new ChartRefusedError(`'${s.name}' has an empty segment, '${g.method}'.`);
             }
         }
-        const labelProblem = pointLabelsRefusal(s, axis);
+        const labelProblem = pointLabelsRefusal(s);
         if (labelProblem !== undefined) {
             throw new ChartRefusedError(labelProblem);
         }

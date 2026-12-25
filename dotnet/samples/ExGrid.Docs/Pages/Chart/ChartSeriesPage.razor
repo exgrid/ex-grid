@@ -174,10 +174,33 @@
             price range labels its highest high, its lowest low, and its first and last close. What cannot be named is
             refused: an observation has no first or last point, a candle has four prices and so takes no <code>All</code>, and
             a sampled curve has no points of its own. In TypeScript a series takes
-            <code>pointLabels: { at: ['last', 'highest'], text: ['series', 'value'] }</code>. Bars, and a chart whose
-            positions run down, take no labels yet.
+            <code>pointLabels: { at: ['last', 'highest'], text: ['series', 'value'] }</code>.
         </p>
         <DocsExample Builtin="typeof(PointLabelsOnChart)" Mud="typeof(PointLabelsOnChartMud)" Files="@(["Examples/Chart/LabelledLines.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Values and totals on the bars">
+        <p>
+            Bars take the same <code>PointLabels</code> (ADR-0817). A bar's value stands past its end: above a positive bar and
+            below a negative one, or to the right and to the left where the bars lie. One wider than its bar never stands over
+            a longer bar beside it, where it would be read as that one's: it moves inside its own bar, on a small tag, where the bar
+            holds the whole of it, and is left out and counted in the Notes where it does not. In a
+            <a href="exchart/series#amounts-as-bars">stack</a> a part's value stands in the middle of the part, since its end is
+            the next one's beginning; a part too thin for its value goes without, and the Notes count it.
+        </p>
+        <p>
+            What a stack comes to is asked of the chart, not of a series: <code>StackLabels = new PointLabels([LabelAt.All])</code>
+            on the <code>ChartDefinition</code>, <code>stackLabels: { at: ['all'] }</code> in TypeScript. The total is the exact sum of
+            the parts shown, so hiding one in the legend changes it. It stands past the stack's end, on the side of zero the total is
+            on; in a stack that holds both signs that end is not the total, and the line across the stack marks where it is. A
+            stack that lacks a value has no total and says none. With <code>Text</code> the stack's name is written too, which
+            tells two stacks at one position apart.
+        </p>
+        <p>
+            Each step of a <a href="exchart/series#waterfall">waterfall</a> writes what it adds, not where the series stands.
+            Its highest and lowest are its largest rise and its deepest fall, never a total; its first and last are its first and last bars.
+        </p>
+        <DocsExample Builtin="typeof(ValuesOnBars)" Mud="typeof(ValuesOnBarsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Limits, targets and averages">

@@ -255,6 +255,25 @@ describe('createChart', () => {
         expect(drawn).toEqual([false, false, false, true, true]);
     });
 
+    it('ADR-0817: a value inside its bar is written on a tag of its own, and what a Stack comes to in a group of the Stack\'s', () => {
+        const all = { at: ['all'] } as const;
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'numbers' },
+            series: [
+                { id: 'a', name: 'Cash', kind: 'amount', points: points([30, 40]), stack: 'P&L', pointLabels: all },
+                { id: 'b', name: 'Hedge', kind: 'amount', points: points([50, 20]), stack: 'P&L' },
+            ],
+            stackLabels: { at: ['all'], text: ['series', 'value'] },
+        }) });
+        const groups = [...root.querySelectorAll('g.ex-chart-labels')];
+        expect(groups.map(g => [g.getAttribute('data-stack'), g.getAttribute('data-series')])).toEqual([['P&L', null], [null, 'a']]);
+        expect(groups.map(g => [...g.children].map(c => c.getAttribute('class')))).toEqual([
+            ['ex-chart-label', 'ex-chart-label'],
+            ['ex-chart-label-tag', 'ex-chart-label', 'ex-chart-label-tag', 'ex-chart-label'],
+        ]);
+        expect(groups.map(g => [...g.querySelectorAll('text')].map(t => t.textContent))).toEqual([['P&L: 80', 'P&L: 60'], ['30', '40']]);
+    });
+
     it('ADR-0814, ADR-0750: a Reference Line is drawn over the bars, which would hide it, and a band under them', () => {
         const { root } = mount({ definition: new ChartDefinition({
             axis: { values: 'numbers' },

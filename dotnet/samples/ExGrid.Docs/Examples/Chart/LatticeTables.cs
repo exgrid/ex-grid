@@ -33,6 +33,7 @@ public static class LatticeTables
         "targets" => Targets,
         "news" => News,
         "fills" => Fills,
+        "notional" => Notional,
         _ => null,
     };
 
@@ -62,6 +63,12 @@ public static class LatticeTables
 
     /// <summary>A seventh table: a morning's fills on 11 June 2026, a row a fill, each with its time and the profit once it was in.</summary>
     public static readonly IChartData Fills = MakeFills();
+
+    /// <summary>An eighth table: what is outstanding, a row a currency and product, in USD billions.</summary>
+    public static readonly IChartData Notional = global::ExChart.Engine.ChartData.Of(
+        ("currency", new object?[] { "USD", "USD", "USD", "EUR", "EUR", "EUR", "GBP", "GBP", "GBP", "JPY", "JPY", "JPY" }),
+        ("product", new object?[] { "Swaps", "Options", "Futures", "Swaps", "Options", "Futures", "Swaps", "Options", "Futures", "Swaps", "Options", "Futures" }),
+        ("amount", new object?[] { 820m, 410m, 260m, 640m, 280m, 190m, 310m, 110m, 95m, 280m, 80m, 40m }));
 
     private static IChartData MakeFills()
     {
@@ -180,6 +187,20 @@ public static class LatticeTables
               "split": "desk", "format": "$#,##0,\"K\"",
               "pointLabels": { "at": ["last"], "text": ["series", "value"] } }
           ]
+        }
+        """;
+
+    /// <summary>A stack a currency from one long table: each product's part says its value where it has room, and each stack what it comes to.</summary>
+    public const string StackSpec = """
+        {
+          "version": 1,
+          "title": "Notional by currency, USD bn",
+          "axis": { "values": "labels", "title": "Currency", "down": true },
+          "series": [
+            { "id": "notional", "name": "Notional", "kind": "amount", "data": "notional", "x": "currency", "y": "amount",
+              "split": "product", "stack": "Notional", "format": "#,##0", "pointLabels": { "at": ["all"] } }
+          ],
+          "stackLabels": { "at": ["all"] }
         }
         """;
 

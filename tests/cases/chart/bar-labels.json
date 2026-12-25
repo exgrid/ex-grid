@@ -1,0 +1,1761 @@
+{
+  "about": "The values a chart writes at its bars and past its Stacks (ADR-0817): where each stands, on an axis across and on one that runs down, what is left out, and what is refused.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0817: an amount's values stand past the ends of its bars, over a positive one and under a negative one, and a zero's over zero",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [{"id": "a", "name": "Fees", "kind": "amount", "points": [[0, 120], [1, -45], [2, 0], [3, 80]], "pointLabels": {"at": ["all"]}}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["120", "-45", "0", "80"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["a", "a", "a", "a"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [154.15, 279.25, 404.35, 529.45]},
+        {"at": "panels.0.labels", "map": "y", "near": 0.001, "is": [47.0, 225.5, 162.6, 86.2]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null, null]},
+        {"at": "notes", "is": []},
+        {
+          "at": "panels.0.labels.0",
+          "near": 0.001,
+          "is": {
+            "seriesId": "a",
+            "stack": null,
+            "point": 0,
+            "text": "120",
+            "x": 154.15,
+            "y": 47.0,
+            "anchor": "middle",
+            "leader": null,
+            "tag": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0817: its first and its last are by position, whatever order its points were handed in",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [[2, 30], [0, 10], [3, 40], [1, 20]],
+            "pointLabels": {"at": ["first", "last"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["40", "10"]}, {"at": "panels.0.labels", "map": "point", "is": [2, 1]}]
+    },
+    {
+      "name": "ADR-0817: the highest of amounts below zero is the least of them, and stands under its bar",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [[0, -30], [1, -10], [2, -20], [3, -40]],
+            "pointLabels": {"at": ["highest", "lowest"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["-10", "-40"]},
+        {"at": "panels.0.labels", "map": "y", "is": [83.4, 230.4]},
+        {"at": "panels.0.zeroY", "is": 26}
+      ]
+    },
+    {
+      "name": "ADR-0817: a position with no amount has no bar and no label",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [{"id": "a", "name": "Fees", "kind": "amount", "points": [[0, 120], [1, null], [2, null], [3, 80]], "pointLabels": {"at": ["all"]}}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["120", "80"]}, {"at": "notes", "is": []}]
+    },
+    {
+      "name": "ADR-0817: a label says the series, the position and the value, as it does beside a point",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [[0, 120], [1, 45], [2, 60], [3, 80]],
+            "pointLabels": {"at": ["highest"], "text": ["value", "name", "series"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["Fees, Q1: 120"]}, {"at": "notes", "is": []}]
+    },
+    {
+      "name": "ADR-0817: the longest bar's label is given its room by the axis, above and below",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [{"id": "a", "name": "Fees", "kind": "amount", "points": [[0, 100], [1, -100], [2, 50], [3, 20]], "pointLabels": {"at": ["all"]}}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.left.min", "is": -150},
+        {"at": "panels.0.left.max", "is": 150},
+        {"at": "panels.0.labels", "map": "text", "is": ["100", "-100", "50", "20"]}
+      ]
+    },
+    {
+      "name": "ADR-0817: bars side by side each carry their own, where a label is no wider than its bar",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Fees", "kind": "amount", "points": [[0, 12], [1, 45], [2, 60], [3, 80]], "pointLabels": {"at": ["all"]}},
+          {"id": "b", "name": "Costs", "kind": "amount", "points": [[0, 20], [1, 30], [2, 70], [3, 75]], "pointLabels": {"at": ["all"]}}
+        ]
+      },
+      "scene": {"metrics": {"width": 800, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["12", "45", "60", "80", "20", "30", "70", "75"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["a", "a", "a", "a", "b", "b", "b", "b"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [151.15, 326.25, 501.35, 676.45, 207.15, 382.25, 557.35, 732.45]},
+        {"at": "panels.0.labels", "map": "y", "is": [233.2, 152.35, 115.6, 66.6, 213.6, 189.1, 91.1, 78.85]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null, null, null, null, null, null]},
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0817: a label that would stand over a longer bar beside its own is left out and counted, and one over a shorter bar is not",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [[0, 1200], [1, 4500], [2, 6000], [3, 8000]],
+            "pointLabels": {"at": ["all"]},
+            "formatCode": "$#,##0"
+          },
+          {
+            "id": "b",
+            "name": "Costs",
+            "kind": "amount",
+            "points": [[0, 2000], [1, 3000], [2, 7000], [3, 7500]],
+            "pointLabels": {"at": ["all"]},
+            "formatCode": "$#,##0"
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 400, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["$4,500", "$8,000", "$2,000", "$7,000"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["a", "a", "b", "b"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [191.7333, 341.9333, 141.6667, 291.8667]},
+        {"at": "panels.0.labels", "map": "y", "is": [152.35, 66.6, 213.6, 91.1]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null, null]},
+        {"at": "notes", "is": ["Labels left out, which would lie over another label or a mark: Fees 2 of 4, Costs 2 of 4."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: where less than half of all would fit, none is drawn and the Notes say so; the highest still is",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [
+              [0, 5],
+              [1, 12],
+              [2, 8],
+              [3, 15],
+              [4, 11],
+              [5, 7],
+              [6, 14],
+              [7, 10],
+              [8, 6],
+              [9, 13],
+              [10, 9],
+              [11, 5],
+              [12, 12],
+              [13, 8],
+              [14, 15],
+              [15, 11],
+              [16, 7],
+              [17, 14],
+              [18, 10],
+              [19, 6],
+              [20, 13],
+              [21, 9],
+              [22, 5],
+              [23, 12],
+              [24, 8],
+              [25, 15],
+              [26, 11],
+              [27, 7],
+              [28, 14],
+              [29, 10],
+              [30, 6],
+              [31, 13],
+              [32, 9],
+              [33, 5],
+              [34, 12],
+              [35, 8],
+              [36, 15],
+              [37, 11],
+              [38, 7],
+              [39, 14]
+            ],
+            "pointLabels": {"at": ["all", "highest"]},
+            "formatCode": "$#,##0.00"
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["$15.00"]},
+        {"at": "notes", "is": ["Labels at all points do not fit and are not drawn: Fees. Narrow the range or widen the chart."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: where a mark stands past a bar's end, the value stands inside the bar, at its end, on a tag",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "a", "name": "Fees", "kind": "amount", "points": [[0, 120], [1, 45], [2, 60], [3, 80]], "pointLabels": {"at": ["all"]}},
+          {
+            "id": "l",
+            "name": "Limit",
+            "kind": "level",
+            "points": [[0, 125], [1, 110], [2, 110], [3, 110]],
+            "keys": {"colour": "l", "marker": "limit"}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["120", "45", "60", "80"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["a", "a", "a", "a"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [154.15, 279.25, 404.35, 529.45]},
+        {"at": "panels.0.labels", "map": "y", "near": 0.001, "is": [83.4, 189.1, 164.6, 131.9333]},
+        {
+          "at": "panels.0.labels",
+          "map": "tag",
+          "near": 0.001,
+          "is": [{"x": 139.2167, "y": 77.8, "width": 29.8667, "height": 11.2}, null, null, null]
+        },
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0817: where the axis ends at a bar's end, its value stands inside it",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [{"id": "a", "name": "Fees", "kind": "amount", "points": [[0, 120], [1, 45], [2, 60], [3, 80]], "pointLabels": {"at": ["all"]}}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"yFrom": 0, "yTo": 80}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["45", "60", "80"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["a", "a", "a"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [279.25, 404.35, 529.45]},
+        {"at": "panels.0.labels", "map": "y", "is": [124.7875, 78.85, 34.4]},
+        {
+          "at": "panels.0.labels",
+          "map": "tag",
+          "near": 0.001,
+          "is": [null, null, {"x": 518.7167, "y": 28.8, "width": 21.4667, "height": 11.2}]
+        },
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0817: each part of a Stack carries its value in its middle, and one too thin to hold it is left out and counted",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[0, 600], [1, 200], [2, 300], [3, 90]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "points": [[0, 200], [1, 300], [2, 30], [3, 60]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "amount",
+            "points": [[0, 100], [1, 150], [2, 250], [3, 50]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 400}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["600", "200", "300", "90", "200", "300", "60", "100", "150", "250", "50"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["r", "r", "r", "r", "f", "f", "f", "c", "c", "c", "c"]},
+        {
+          "at": "panels.0.labels",
+          "map": "x",
+          "near": 0.001,
+          "is": [154.15, 279.25, 404.35, 529.45, 154.15, 279.25, 529.45, 154.15, 279.25, 404.35, 529.45]
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "y",
+          "near": 0.001,
+          "is": [267.5, 336.5, 319.25, 355.475, 129.5, 250.25, 329.6, 77.75, 172.625, 214.025, 310.625]
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "tag",
+          "near": 0.001,
+          "is": [
+            {"x": 139.2167, "y": 261.9, "width": 29.8667, "height": 11.2},
+            {"x": 264.3167, "y": 330.9, "width": 29.8667, "height": 11.2},
+            {"x": 389.4167, "y": 313.65, "width": 29.8667, "height": 11.2},
+            {"x": 518.7167, "y": 349.875, "width": 21.4667, "height": 11.2},
+            {"x": 139.2167, "y": 123.9, "width": 29.8667, "height": 11.2},
+            {"x": 264.3167, "y": 244.65, "width": 29.8667, "height": 11.2},
+            {"x": 518.7167, "y": 324, "width": 21.4667, "height": 11.2},
+            {"x": 139.2167, "y": 72.15, "width": 29.8667, "height": 11.2},
+            {"x": 264.3167, "y": 167.025, "width": 29.8667, "height": 11.2},
+            {"x": 389.4167, "y": 208.425, "width": 29.8667, "height": 11.2},
+            {"x": 518.7167, "y": 305.025, "width": 21.4667, "height": 11.2}
+          ]
+        },
+        {"at": "notes", "is": ["Labels left out, which would lie over another label or a mark: FX 1 of 4."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a Stack writes what it comes to past its end, and before its parts have their place",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[0, 600], [1, 200], [2, 300], [3, 90]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "points": [[0, 200], [1, 300], [2, 30], [3, 60]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "amount",
+            "points": [[0, 100], [1, 150], [2, 250], [3, 50]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 400}},
+      "expect": [
+        {
+          "at": "panels.0.labels",
+          "map": "text",
+          "is": ["900", "650", "580", "200", "600", "200", "300", "90", "200", "300", "60", "100", "150", "250", "50"]
+        },
+        {"at": "panels.0.labels", "map": "seriesId", "is": [null, null, null, null, "r", "r", "r", "r", "f", "f", "f", "c", "c", "c", "c"]},
+        {
+          "at": "panels.0.labels",
+          "map": "stack",
+          "is": ["Desks", "Desks", "Desks", "Desks", null, null, null, null, null, null, null, null, null, null, null]
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "x",
+          "near": 0.001,
+          "is": [154.15, 279.25, 404.35, 529.45, 154.15, 279.25, 404.35, 529.45, 154.15, 279.25, 529.45, 154.15, 279.25, 404.35, 529.45]
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "y",
+          "near": 0.001,
+          "is": [52.1, 138.35, 162.5, 293.6, 267.5, 336.5, 319.25, 355.475, 129.5, 250.25, 329.6, 77.75, 172.625, 214.025, 310.625]
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "tag",
+          "near": 0.001,
+          "is": [
+            null,
+            null,
+            null,
+            null,
+            {"x": 139.2167, "y": 261.9, "width": 29.8667, "height": 11.2},
+            {"x": 264.3167, "y": 330.9, "width": 29.8667, "height": 11.2},
+            {"x": 389.4167, "y": 313.65, "width": 29.8667, "height": 11.2},
+            {"x": 518.7167, "y": 349.875, "width": 21.4667, "height": 11.2},
+            {"x": 139.2167, "y": 123.9, "width": 29.8667, "height": 11.2},
+            {"x": 264.3167, "y": 244.65, "width": 29.8667, "height": 11.2},
+            {"x": 518.7167, "y": 324, "width": 21.4667, "height": 11.2},
+            {"x": 139.2167, "y": 72.15, "width": 29.8667, "height": 11.2},
+            {"x": 264.3167, "y": 167.025, "width": 29.8667, "height": 11.2},
+            {"x": 389.4167, "y": 208.425, "width": 29.8667, "height": 11.2},
+            {"x": 518.7167, "y": 305.025, "width": 21.4667, "height": 11.2}
+          ]
+        },
+        {"at": "notes", "is": ["Labels left out, which would lie over another label or a mark: FX 1 of 4."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a Stack's highest is its largest total, its last the last position's, and its label says the Stack and the position",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 600], [1, 200], [2, 300], [3, 90]], "stack": "Desks"},
+          {"id": "f", "name": "FX", "kind": "amount", "points": [[0, 200], [1, 300], [2, 30], [3, 60]], "stack": "Desks"},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, 100], [1, 150], [2, 250], [3, 50]], "stack": "Desks"}
+        ],
+        "stackLabels": {"at": ["highest", "last"], "text": ["series", "name", "value"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 400}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["Desks, Q4: 200", "Desks, Q1: 900"]},
+        {"at": "panels.0.labels", "map": "stack", "is": ["Desks", "Desks"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [529.45, 154.15]},
+        {"at": "panels.0.labels", "map": "y", "is": [293.6, 52.1]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null]},
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0817: a total stands on its own side of zero, past the parts of that sign, where parts of both signs stand in a Stack",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 100], [1, 50], [2, 20], [3, 10]], "stack": "Desks"},
+          {"id": "f", "name": "FX", "kind": "amount", "points": [[0, -30], [1, -80], [2, 10], [3, -10]], "stack": "Desks"}
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["70", "-30", "30", "0"]},
+        {"at": "panels.0.labels", "map": "stack", "is": ["Desks", "Desks", "Desks", "Desks"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [154.15, 279.25, 404.35, 529.45]},
+        {"at": "panels.0.labels", "map": "y", "near": 0.001, "is": [66.6, 259.8, 135.2, 154.8]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null, null]},
+        {"at": "notes", "is": ["Desks: the line across a stack marks its total, where values of both signs stand in it."]},
+        {"at": "panels.0.totals", "map": "y", "near": 0.001, "is": [104.4, 202.4, 173]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a Stack that lacks a value has no total, and no label",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 100], [1, 50], [2, 20], [3, 10]], "stack": "Desks"},
+          {"id": "f", "name": "FX", "kind": "amount", "points": [[0, 30], [1, null], [2, 10], [3, 5]], "stack": "Desks"}
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["130", "30", "15"]},
+        {"at": "notes", "is": ["Desks: 1 stack lacks a value, so it has no total."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a total is of the parts that are shown, so hiding one changes it",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 600], [1, 200], [2, 300], [3, 90]], "stack": "Desks"},
+          {"id": "f", "name": "FX", "kind": "amount", "points": [[0, 200], [1, 300], [2, 30], [3, 60]], "stack": "Desks"},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, 100], [1, 150], [2, 250], [3, 50]], "stack": "Desks"}
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 400}, "view": {"hidden": ["f"]}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["700", "350", "550", "140"]}, {"at": "notes", "is": []}]
+    },
+    {
+      "name": "ADR-0817: the one part of a Stack that is shown carries its value past its end, as a bar that stands alone does",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[0, 600], [1, 200], [2, 300], [3, 90]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "points": [[0, 200], [1, 300], [2, 30], [3, 60]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "amount",
+            "points": [[0, 100], [1, 150], [2, 250], [3, 50]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 400}, "view": {"hidden": ["f", "c"]}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["600", "200", "300", "90"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["r", "r", "r", "r"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [154.15, 279.25, 404.35, 529.45]},
+        {"at": "panels.0.labels", "map": "y", "is": [103.85, 276.35, 233.225, 323.7875]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null, null]},
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0817: a Stack's total never stands inside it, where it would be read as its last part's",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 100], [1, 50], [2, 20], [3, 10]], "stack": "Desks"},
+          {"id": "f", "name": "FX", "kind": "amount", "points": [[0, 30], [1, 40], [2, 10], [3, 5]], "stack": "Desks"}
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"yFrom": 0, "yTo": 90}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["30", "15"]},
+        {"at": "notes", "is": ["Labels left out, which would lie over another label or a mark: Desks 1 of 3."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: Stacks side by side each write their own total",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 600], [1, 200], [2, 300], [3, 90]], "stack": "2025"},
+          {"id": "f", "name": "FX", "kind": "amount", "points": [[0, 200], [1, 300], [2, 30], [3, 60]], "stack": "2025"},
+          {"id": "s", "name": "Rates 26", "kind": "amount", "points": [[0, 500], [1, 250], [2, 330], [3, 120]], "stack": "2026"},
+          {"id": "g", "name": "FX 26", "kind": "amount", "points": [[0, 100], [1, 200], [2, 60], [3, 80]], "stack": "2026"}
+        ],
+        "stackLabels": {"at": ["all"], "text": ["series", "value"]}
+      },
+      "scene": {"metrics": {"width": 900, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["2025: 800", "2025: 500", "2026: 390", "2026: 200"]},
+        {"at": "panels.0.labels", "map": "stack", "is": ["2025", "2025", "2026", "2026"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [163.65, 363.75, 619.85, 819.95]},
+        {"at": "panels.0.labels", "map": "y", "near": 0.001, "is": [66.6, 140.1, 167.05, 213.6]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null, null]},
+        {"at": "notes", "is": ["Labels left out, which would lie over another label or a mark: 2025 2 of 4, 2026 2 of 4."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a Change's steps carry their changes, a rise's over its end and a fall's under, and its totals their own",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Opening", "Delta", "Theta", "Vega", "Closing"]},
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "change",
+            "points": [{"x": 0, "y": 1000, "part": "total"}, [1, 240], [2, -120], [3, 35], {"x": 4, "y": 1155, "part": "total"}],
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["1000", "240", "-120", "35", "1155"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["n", "n", "n", "n", "n"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [141.64, 241.72, 341.8, 441.88, 541.96]},
+        {"at": "panels.0.labels", "map": "y", "near": 0.001, "is": [99.2667, 60.0667, 96.4667, 73.95, 73.95]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null, null, null]},
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0817: a Change's highest and lowest are among its changes, and its first and last are the walk's ends",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Opening", "Delta", "Theta", "Vega", "Closing"]},
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "change",
+            "points": [{"x": 0, "y": 1000, "part": "total"}, [1, 240], [2, -120], [3, 35], {"x": 4, "y": 1155, "part": "total"}],
+            "pointLabels": {"at": ["highest", "lowest", "first", "last"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["1155", "240", "-120", "1000"]},
+        {"at": "notes", "is": []},
+        {"at": "panels.0.labels", "map": "point", "is": [4, 1, 2, 0]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a sum carries what the walk came to",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Delta", "Theta", "Vega", "Closing"]},
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "change",
+            "points": [[0, 240], [1, -120], [2, 35], {"x": 3, "y": null, "part": "sum"}],
+            "pointLabels": {"at": ["last"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["155"]}, {"at": "notes", "is": []}]
+    },
+    {
+      "name": "ADR-0817: a change with no bar carries none: after one with no value, until the next total",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Opening", "Delta", "Theta", "Vega", "Closing"]},
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "change",
+            "points": [{"x": 0, "y": 1000, "part": "total"}, [1, null], [2, -120], {"x": 3, "y": 900, "part": "total"}, [4, 20]],
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["1000", "900", "20"]},
+        {"at": "notes", "is": ["NPV: no value at Delta, so where it stands is not known until Vega."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a walk of totals alone has no highest change",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["A", "B"]},
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "change",
+            "points": [{"x": 0, "y": 10, "part": "total"}, {"x": 1, "y": 30, "part": "total"}],
+            "pointLabels": {"at": ["highest"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": []}, {"at": "notes", "is": []}]
+    },
+    {
+      "name": "ADR-0817: where the bars lie, a value stands to the right of a positive one and to the left of a negative one",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"], "down": true},
+        "series": [{"id": "a", "name": "Fees", "kind": "amount", "points": [[0, 120], [1, -45], [2, 0], [3, 80]], "pointLabels": {"at": ["all"]}}]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["120", "-45", "0", "80"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["a", "a", "a", "a"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [505.552, 144.488, 258.96, 421.288]},
+        {"at": "panels.0.labels", "map": "y", "is": [56.625, 117.875, 179.125, 240.375]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null, null]},
+        {"at": "notes", "is": []},
+        {"at": "panels.0.left.min", "is": -100},
+        {"at": "panels.0.left.max", "is": 150}
+      ]
+    },
+    {
+      "name": "ADR-0817: where the bars lie, a Stack's parts carry theirs in the middle and its total stands to the right",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"], "down": true},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[0, 600], [1, 200], [2, 300], [3, 90]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "points": [[0, 200], [1, 300], [2, 30], [3, 60]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "amount",
+            "points": [[0, 100], [1, 150], [2, 250], [3, 50]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          }
+        ],
+        "stackLabels": {"at": ["all"]}
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {
+          "at": "panels.0.labels",
+          "map": "text",
+          "is": ["900", "650", "580", "200", "600", "200", "300", "90", "200", "300", "60", "100", "150", "250", "50"]
+        },
+        {"at": "panels.0.labels", "map": "seriesId", "is": [null, null, null, null, "r", "r", "r", "r", "f", "f", "f", "c", "c", "c", "c"]},
+        {
+          "at": "panels.0.labels",
+          "map": "stack",
+          "is": ["Desks", "Desks", "Desks", "Desks", null, null, null, null, null, null, null, null, null, null, null]
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "x",
+          "near": 0.001,
+          "is": [515.56, 390.46, 355.432, 165.28, 199.92, 99.84, 124.86, 72.318, 400.08, 224.94, 109.848, 475.14, 337.53, 277.482, 137.37]
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "y",
+          "is": [
+            56.625,
+            117.875,
+            179.125,
+            240.375,
+            56.625,
+            117.875,
+            179.125,
+            240.375,
+            56.625,
+            117.875,
+            240.375,
+            56.625,
+            117.875,
+            179.125,
+            240.375
+          ]
+        },
+        {
+          "at": "panels.0.labels",
+          "map": "tag",
+          "near": 0.001,
+          "is": [
+            null,
+            null,
+            null,
+            null,
+            {"x": 184.9867, "y": 51.025, "width": 29.8667, "height": 11.2},
+            {"x": 84.9067, "y": 112.275, "width": 29.8667, "height": 11.2},
+            {"x": 109.9267, "y": 173.525, "width": 29.8667, "height": 11.2},
+            {"x": 61.5847, "y": 234.775, "width": 21.4667, "height": 11.2},
+            {"x": 385.1467, "y": 51.025, "width": 29.8667, "height": 11.2},
+            {"x": 210.0067, "y": 112.275, "width": 29.8667, "height": 11.2},
+            {"x": 99.1147, "y": 234.775, "width": 21.4667, "height": 11.2},
+            {"x": 460.2067, "y": 51.025, "width": 29.8667, "height": 11.2},
+            {"x": 322.5967, "y": 112.275, "width": 29.8667, "height": 11.2},
+            {"x": 262.5487, "y": 173.525, "width": 29.8667, "height": 11.2},
+            {"x": 126.6367, "y": 234.775, "width": 21.4667, "height": 11.2}
+          ]
+        },
+        {"at": "notes", "is": ["Labels left out, which would lie over another label or a mark: FX 1 of 4."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a Change's labels lie with its bars",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Opening", "Delta", "Theta", "Vega", "Closing"], "down": true},
+        "series": [
+          {
+            "id": "n",
+            "name": "NPV",
+            "kind": "change",
+            "points": [{"x": 0, "y": 1000, "part": "total"}, [1, 240], [2, -120], [3, 35], {"x": 4, "y": 1155, "part": "total"}],
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["1000", "240", "-120", "35", "1155"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["n", "n", "n", "n", "n"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [411.0, 483.024, 409.912, 451.828, 460.228]},
+        {"at": "panels.0.labels", "map": "y", "is": [50.5, 99.5, 148.5, 197.5, 246.5]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null, null, null]},
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0817: a part whose value would stand on the line that marks its Stack's total goes without it",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[0, 100], [1, 100], [2, 60]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {"id": "f", "name": "FX", "kind": "amount", "points": [[0, -55], [1, -10], [2, null]], "stack": "Desks"}
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["100", "60"]},
+        {
+          "at": "notes",
+          "is": [
+            "Desks: 1 stack lacks a value, so it has no total.",
+            "Desks: the line across a stack marks its total, where values of both signs stand in it.",
+            "Labels left out, which would lie over another label or a mark: Rates 1 of 3."
+          ]
+        },
+        {"at": "panels.0.totals", "map": "y", "is": [93.375, 38.25]}
+      ]
+    },
+    {
+      "name": "ADR-0817: the parts of a Stack that hold their value say it, however few they are",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "amount",
+            "points": [[0, 100], [1, 90], [2, 80], [3, 70]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          },
+          {
+            "id": "f",
+            "name": "FX",
+            "kind": "amount",
+            "points": [[0, 60], [1, 4], [2, 5], [3, 3]],
+            "stack": "Desks",
+            "pointLabels": {"at": ["all"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["100", "90", "80", "70", "60"]},
+        {"at": "notes", "is": ["Labels left out, which would lie over another label or a mark: FX 3 of 4."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: a Level's labels turn with the axis: its highest to the right of its point, its lowest to the left, and its last beside its point",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"], "down": true},
+        "series": [
+          {
+            "id": "l",
+            "name": "Limit",
+            "kind": "level",
+            "points": [[0, 50], [1, 80], [2, 20], [3, 60]],
+            "pointLabels": {"at": ["highest", "lowest", "last"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["60", "80", "20"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["l", "l", "l"]},
+        {"at": "panels.0.labels", "map": "x", "near": 0.001, "is": [356.34, 456.42, 143.58]},
+        {"at": "panels.0.labels", "map": "y", "is": [240.375, 117.875, 179.125]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null, null, null]},
+        {"at": "notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0817: bars that share a pixel carry the highest over their column, and leave out one that is lower than its column",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [
+              [0, 10],
+              [1, 11],
+              [2, 14],
+              [3, 19],
+              [4, 26],
+              [5, 35],
+              [6, 46],
+              [7, 59],
+              [8, 74],
+              [9, 91],
+              [10, 13],
+              [11, 34],
+              [12, 57],
+              [13, 82],
+              [14, 12],
+              [15, 41],
+              [16, 72],
+              [17, 105],
+              [18, 43],
+              [19, 80],
+              [20, 22],
+              [21, 63],
+              [22, 106],
+              [23, 54],
+              [24, 101],
+              [25, 53],
+              [26, 104],
+              [27, 60],
+              [28, 18],
+              [29, 75],
+              [30, 37],
+              [31, 98],
+              [32, 64],
+              [33, 32],
+              [34, 99],
+              [35, 71],
+              [36, 45],
+              [37, 21],
+              [38, 96],
+              [39, 76],
+              [40, 58],
+              [41, 42],
+              [42, 28],
+              [43, 16],
+              [44, 103],
+              [45, 95],
+              [46, 89],
+              [47, 85],
+              [48, 83],
+              [49, 83],
+              [50, 85],
+              [51, 89],
+              [52, 95],
+              [53, 103],
+              [54, 16],
+              [55, 28],
+              [56, 42],
+              [57, 58],
+              [58, 76],
+              [59, 96],
+              [60, 21],
+              [61, 45],
+              [62, 71],
+              [63, 99],
+              [64, 32],
+              [65, 64],
+              [66, 98],
+              [67, 37],
+              [68, 75],
+              [69, 18],
+              [70, 60],
+              [71, 104],
+              [72, 53],
+              [73, 101],
+              [74, 54],
+              [75, 106],
+              [76, 63],
+              [77, 22],
+              [78, 80],
+              [79, 43],
+              [80, 105],
+              [81, 72],
+              [82, 41],
+              [83, 12],
+              [84, 82],
+              [85, 57],
+              [86, 34],
+              [87, 13],
+              [88, 91],
+              [89, 74],
+              [90, 59],
+              [91, 46],
+              [92, 35],
+              [93, 26],
+              [94, 19],
+              [95, 14],
+              [96, 11],
+              [97, 10],
+              [98, 11],
+              [99, 14],
+              [100, 19],
+              [101, 26],
+              [102, 35],
+              [103, 46],
+              [104, 59],
+              [105, 74],
+              [106, 91],
+              [107, 13],
+              [108, 34],
+              [109, 57],
+              [110, 82],
+              [111, 12],
+              [112, 41],
+              [113, 72],
+              [114, 105],
+              [115, 43],
+              [116, 80],
+              [117, 22],
+              [118, 63],
+              [119, 106],
+              [120, 54],
+              [121, 101],
+              [122, 53],
+              [123, 104],
+              [124, 60],
+              [125, 18],
+              [126, 75],
+              [127, 37],
+              [128, 98],
+              [129, 64],
+              [130, 32],
+              [131, 99],
+              [132, 71],
+              [133, 45],
+              [134, 21],
+              [135, 96],
+              [136, 76],
+              [137, 58],
+              [138, 42],
+              [139, 28],
+              [140, 16],
+              [141, 103],
+              [142, 95],
+              [143, 89],
+              [144, 85],
+              [145, 83],
+              [146, 83],
+              [147, 85],
+              [148, 89],
+              [149, 95],
+              [150, 103],
+              [151, 400],
+              [152, 28],
+              [153, 42],
+              [154, 58],
+              [155, 76],
+              [156, 96],
+              [157, 21],
+              [158, 45],
+              [159, 71],
+              [160, 99],
+              [161, 32],
+              [162, 64],
+              [163, 98],
+              [164, 37],
+              [165, 75],
+              [166, 18],
+              [167, 60],
+              [168, 104],
+              [169, 53],
+              [170, 101],
+              [171, 54],
+              [172, 106],
+              [173, 63],
+              [174, 22],
+              [175, 80],
+              [176, 43],
+              [177, 105],
+              [178, 72],
+              [179, 41],
+              [180, 12],
+              [181, 82],
+              [182, 57],
+              [183, 34],
+              [184, 13],
+              [185, 91],
+              [186, 74],
+              [187, 59],
+              [188, 46],
+              [189, 35],
+              [190, 26],
+              [191, 19],
+              [192, 14],
+              [193, 11],
+              [194, 10],
+              [195, 11],
+              [196, 14],
+              [197, 19],
+              [198, 26],
+              [199, 35],
+              [200, 46],
+              [201, 59],
+              [202, 74],
+              [203, 91],
+              [204, 13],
+              [205, 34],
+              [206, 57],
+              [207, 82],
+              [208, 12],
+              [209, 41],
+              [210, 72],
+              [211, 105],
+              [212, 43],
+              [213, 80],
+              [214, 22],
+              [215, 63],
+              [216, 106],
+              [217, 54],
+              [218, 101],
+              [219, 53],
+              [220, 104],
+              [221, 60],
+              [222, 18],
+              [223, 75],
+              [224, 37],
+              [225, 98],
+              [226, 64],
+              [227, 32],
+              [228, 99],
+              [229, 71],
+              [230, 45],
+              [231, 21],
+              [232, 96],
+              [233, 76],
+              [234, 58],
+              [235, 42],
+              [236, 28],
+              [237, 16],
+              [238, 103],
+              [239, 95],
+              [240, 89],
+              [241, 85],
+              [242, 83],
+              [243, 83],
+              [244, 85],
+              [245, 89],
+              [246, 95],
+              [247, 103],
+              [248, 16],
+              [249, 28],
+              [250, 42],
+              [251, 58],
+              [252, 76],
+              [253, 96],
+              [254, 21],
+              [255, 45],
+              [256, 71],
+              [257, 99],
+              [258, 32],
+              [259, 64],
+              [260, 98],
+              [261, 37],
+              [262, 75],
+              [263, 18],
+              [264, 60],
+              [265, 104],
+              [266, 53],
+              [267, 101],
+              [268, 54],
+              [269, 106],
+              [270, 63],
+              [271, 22],
+              [272, 80],
+              [273, 43],
+              [274, 105],
+              [275, 72],
+              [276, 41],
+              [277, 12],
+              [278, 82],
+              [279, 57],
+              [280, 34],
+              [281, 13],
+              [282, 91],
+              [283, 74],
+              [284, 59],
+              [285, 46],
+              [286, 35],
+              [287, 26],
+              [288, 19],
+              [289, 14],
+              [290, 11],
+              [291, 10],
+              [292, 11],
+              [293, 14],
+              [294, 19],
+              [295, 26],
+              [296, 35],
+              [297, 46],
+              [298, 59],
+              [299, 74]
+            ],
+            "pointLabels": {"at": ["highest", "first"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 200, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": ["400"]},
+        {"at": "panels.0.labels", "map": "seriesId", "is": ["a"]},
+        {"at": "panels.0.labels", "map": "x", "is": [142.1]},
+        {"at": "panels.0.labels", "map": "y", "is": [66.6]},
+        {"at": "panels.0.labels", "map": "tag", "is": [null]},
+        {"at": "notes", "is": ["Labels left out, which would lie over another label or a mark: Fees 1 of 2."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: bars that do not fit carry nothing",
+      "definition": {
+        "axis": {"values": "numbers"},
+        "series": [
+          {
+            "id": "a",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [
+              [0, 10],
+              [1, 11],
+              [2, 14],
+              [3, 19],
+              [4, 26],
+              [5, 35],
+              [6, 46],
+              [7, 59],
+              [8, 74],
+              [9, 91],
+              [10, 13],
+              [11, 34],
+              [12, 57],
+              [13, 82],
+              [14, 12],
+              [15, 41],
+              [16, 72],
+              [17, 105],
+              [18, 43],
+              [19, 80],
+              [20, 22],
+              [21, 63],
+              [22, 106],
+              [23, 54],
+              [24, 101],
+              [25, 53],
+              [26, 104],
+              [27, 60],
+              [28, 18],
+              [29, 75],
+              [30, 37],
+              [31, 98],
+              [32, 64],
+              [33, 32],
+              [34, 99],
+              [35, 71],
+              [36, 45],
+              [37, 21],
+              [38, 96],
+              [39, 76],
+              [40, 58],
+              [41, 42],
+              [42, 28],
+              [43, 16],
+              [44, 103],
+              [45, 95],
+              [46, 89],
+              [47, 85],
+              [48, 83],
+              [49, 83],
+              [50, 85],
+              [51, 89],
+              [52, 95],
+              [53, 103],
+              [54, 16],
+              [55, 28],
+              [56, 42],
+              [57, 58],
+              [58, 76],
+              [59, 96],
+              [60, 21],
+              [61, 45],
+              [62, 71],
+              [63, 99],
+              [64, 32],
+              [65, 64],
+              [66, 98],
+              [67, 37],
+              [68, 75],
+              [69, 18],
+              [70, 60],
+              [71, 104],
+              [72, 53],
+              [73, 101],
+              [74, 54],
+              [75, 106],
+              [76, 63],
+              [77, 22],
+              [78, 80],
+              [79, 43],
+              [80, 105],
+              [81, 72],
+              [82, 41],
+              [83, 12],
+              [84, 82],
+              [85, 57],
+              [86, 34],
+              [87, 13],
+              [88, 91],
+              [89, 74],
+              [90, 59],
+              [91, 46],
+              [92, 35],
+              [93, 26],
+              [94, 19],
+              [95, 14],
+              [96, 11],
+              [97, 10],
+              [98, 11],
+              [99, 14],
+              [100, 19],
+              [101, 26],
+              [102, 35],
+              [103, 46],
+              [104, 59],
+              [105, 74],
+              [106, 91],
+              [107, 13],
+              [108, 34],
+              [109, 57],
+              [110, 82],
+              [111, 12],
+              [112, 41],
+              [113, 72],
+              [114, 105],
+              [115, 43],
+              [116, 80],
+              [117, 22],
+              [118, 63],
+              [119, 106],
+              [120, 54],
+              [121, 101],
+              [122, 53],
+              [123, 104],
+              [124, 60],
+              [125, 18],
+              [126, 75],
+              [127, 37],
+              [128, 98],
+              [129, 64],
+              [130, 32],
+              [131, 99],
+              [132, 71],
+              [133, 45],
+              [134, 21],
+              [135, 96],
+              [136, 76],
+              [137, 58],
+              [138, 42],
+              [139, 28],
+              [140, 16],
+              [141, 103],
+              [142, 95],
+              [143, 89],
+              [144, 85],
+              [145, 83],
+              [146, 83],
+              [147, 85],
+              [148, 89],
+              [149, 95]
+            ],
+            "stack": "Desks",
+            "pointLabels": {"at": ["highest"]}
+          },
+          {
+            "id": "b",
+            "name": "Costs",
+            "kind": "amount",
+            "points": [
+              [0, 10],
+              [1, 11],
+              [2, 12],
+              [3, 13],
+              [4, 14],
+              [5, 15],
+              [6, 16],
+              [7, 10],
+              [8, 11],
+              [9, 12],
+              [10, 13],
+              [11, 14],
+              [12, 15],
+              [13, 16],
+              [14, 10],
+              [15, 11],
+              [16, 12],
+              [17, 13],
+              [18, 14],
+              [19, 15],
+              [20, 16],
+              [21, 10],
+              [22, 11],
+              [23, 12],
+              [24, 13],
+              [25, 14],
+              [26, 15],
+              [27, 16],
+              [28, 10],
+              [29, 11],
+              [30, 12],
+              [31, 13],
+              [32, 14],
+              [33, 15],
+              [34, 16],
+              [35, 10],
+              [36, 11],
+              [37, 12],
+              [38, 13],
+              [39, 14],
+              [40, 15],
+              [41, 16],
+              [42, 10],
+              [43, 11],
+              [44, 12],
+              [45, 13],
+              [46, 14],
+              [47, 15],
+              [48, 16],
+              [49, 10],
+              [50, 11],
+              [51, 12],
+              [52, 13],
+              [53, 14],
+              [54, 15],
+              [55, 16],
+              [56, 10],
+              [57, 11],
+              [58, 12],
+              [59, 13],
+              [60, 14],
+              [61, 15],
+              [62, 16],
+              [63, 10],
+              [64, 11],
+              [65, 12],
+              [66, 13],
+              [67, 14],
+              [68, 15],
+              [69, 16],
+              [70, 10],
+              [71, 11],
+              [72, 12],
+              [73, 13],
+              [74, 14],
+              [75, 15],
+              [76, 16],
+              [77, 10],
+              [78, 11],
+              [79, 12],
+              [80, 13],
+              [81, 14],
+              [82, 15],
+              [83, 16],
+              [84, 10],
+              [85, 11],
+              [86, 12],
+              [87, 13],
+              [88, 14],
+              [89, 15],
+              [90, 16],
+              [91, 10],
+              [92, 11],
+              [93, 12],
+              [94, 13],
+              [95, 14],
+              [96, 15],
+              [97, 16],
+              [98, 10],
+              [99, 11],
+              [100, 12],
+              [101, 13],
+              [102, 14],
+              [103, 15],
+              [104, 16],
+              [105, 10],
+              [106, 11],
+              [107, 12],
+              [108, 13],
+              [109, 14],
+              [110, 15],
+              [111, 16],
+              [112, 10],
+              [113, 11],
+              [114, 12],
+              [115, 13],
+              [116, 14],
+              [117, 15],
+              [118, 16],
+              [119, 10],
+              [120, 11],
+              [121, 12],
+              [122, 13],
+              [123, 14],
+              [124, 15],
+              [125, 16],
+              [126, 10],
+              [127, 11],
+              [128, 12],
+              [129, 13],
+              [130, 14],
+              [131, 15],
+              [132, 16],
+              [133, 10],
+              [134, 11],
+              [135, 12],
+              [136, 13],
+              [137, 14],
+              [138, 15],
+              [139, 16],
+              [140, 10],
+              [141, 11],
+              [142, 12],
+              [143, 13],
+              [144, 14],
+              [145, 15],
+              [146, 16],
+              [147, 10],
+              [148, 11],
+              [149, 12]
+            ],
+            "stack": "Desks"
+          },
+          {
+            "id": "c",
+            "name": "Other",
+            "kind": "amount",
+            "points": [
+              [0, 5],
+              [1, 5],
+              [2, 5],
+              [3, 5],
+              [4, 5],
+              [5, 5],
+              [6, 5],
+              [7, 5],
+              [8, 5],
+              [9, 5],
+              [10, 5],
+              [11, 5],
+              [12, 5],
+              [13, 5],
+              [14, 5],
+              [15, 5],
+              [16, 5],
+              [17, 5],
+              [18, 5],
+              [19, 5],
+              [20, 5],
+              [21, 5],
+              [22, 5],
+              [23, 5],
+              [24, 5],
+              [25, 5],
+              [26, 5],
+              [27, 5],
+              [28, 5],
+              [29, 5],
+              [30, 5],
+              [31, 5],
+              [32, 5],
+              [33, 5],
+              [34, 5],
+              [35, 5],
+              [36, 5],
+              [37, 5],
+              [38, 5],
+              [39, 5],
+              [40, 5],
+              [41, 5],
+              [42, 5],
+              [43, 5],
+              [44, 5],
+              [45, 5],
+              [46, 5],
+              [47, 5],
+              [48, 5],
+              [49, 5],
+              [50, 5],
+              [51, 5],
+              [52, 5],
+              [53, 5],
+              [54, 5],
+              [55, 5],
+              [56, 5],
+              [57, 5],
+              [58, 5],
+              [59, 5],
+              [60, 5],
+              [61, 5],
+              [62, 5],
+              [63, 5],
+              [64, 5],
+              [65, 5],
+              [66, 5],
+              [67, 5],
+              [68, 5],
+              [69, 5],
+              [70, 5],
+              [71, 5],
+              [72, 5],
+              [73, 5],
+              [74, 5],
+              [75, 5],
+              [76, 5],
+              [77, 5],
+              [78, 5],
+              [79, 5],
+              [80, 5],
+              [81, 5],
+              [82, 5],
+              [83, 5],
+              [84, 5],
+              [85, 5],
+              [86, 5],
+              [87, 5],
+              [88, 5],
+              [89, 5],
+              [90, 5],
+              [91, 5],
+              [92, 5],
+              [93, 5],
+              [94, 5],
+              [95, 5],
+              [96, 5],
+              [97, 5],
+              [98, 5],
+              [99, 5],
+              [100, 5],
+              [101, 5],
+              [102, 5],
+              [103, 5],
+              [104, 5],
+              [105, 5],
+              [106, 5],
+              [107, 5],
+              [108, 5],
+              [109, 5],
+              [110, 5],
+              [111, 5],
+              [112, 5],
+              [113, 5],
+              [114, 5],
+              [115, 5],
+              [116, 5],
+              [117, 5],
+              [118, 5],
+              [119, 5],
+              [120, 5],
+              [121, 5],
+              [122, 5],
+              [123, 5],
+              [124, 5],
+              [125, 5],
+              [126, 5],
+              [127, 5],
+              [128, 5],
+              [129, 5],
+              [130, 5],
+              [131, 5],
+              [132, 5],
+              [133, 5],
+              [134, 5],
+              [135, 5],
+              [136, 5],
+              [137, 5],
+              [138, 5],
+              [139, 5],
+              [140, 5],
+              [141, 5],
+              [142, 5],
+              [143, 5],
+              [144, 5],
+              [145, 5],
+              [146, 5],
+              [147, 5],
+              [148, 5],
+              [149, 5]
+            ]
+          }
+        ],
+        "stackLabels": {"at": ["highest"]}
+      },
+      "scene": {"metrics": {"width": 200, "height": 300}},
+      "expect": [
+        {"at": "panels.0.labels", "map": "text", "is": []},
+        {"at": "notes", "is": ["The bars at 150 positions do not fit; narrow the range or widen the chart."]}
+      ]
+    },
+    {
+      "name": "ADR-0817: narrowing the chart moves its labels to the bars drawn",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [
+          {
+            "id": "a",
+            "name": "Fees",
+            "kind": "amount",
+            "points": [[0, 120], [1, 45], [2, 60], [3, 80]],
+            "pointLabels": {"at": ["highest", "last"]}
+          }
+        ]
+      },
+      "scene": {"metrics": {"width": 600, "height": 300}, "view": {"from": 1, "to": 2}},
+      "expect": [{"at": "panels.0.labels", "map": "text", "is": ["60"]}, {"at": "notes", "is": []}]
+    },
+    {
+      "name": "ADR-0817: a chart with no Stack is refused the labels of their totals",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2", "Q3", "Q4"]},
+        "series": [{"id": "a", "name": "Fees", "kind": "amount", "points": [[0, 1], [1, 2], [2, 3], [3, 4]]}],
+        "stackLabels": {"at": ["all"]}
+      },
+      "throws": "chartRefused",
+      "saying": "The chart asks its Stacks for their totals, and none of its series is in a Stack: name one on the Amounts that add up."
+    },
+    {
+      "name": "ADR-0817: the labels of Stacks say at which positions",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2]], "stack": "Desks"}],
+        "stackLabels": {"at": []}
+      },
+      "throws": "chartRefused",
+      "saying": "The chart asks its Stacks for their totals and says at which positions: name them (\"all\", \"last\", \"highest\")."
+    },
+    {
+      "name": "ADR-0817: the labels of Stacks say something",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Q1", "Q2"]},
+        "series": [{"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 1], [1, 2]], "stack": "Desks"}],
+        "stackLabels": {"at": ["all"], "text": []}
+      },
+      "throws": "chartRefused",
+      "saying": "The chart asks its Stacks for labels that say nothing: name what they say (\"value\", \"series\", \"name\")."
+    }
+  ]
+}

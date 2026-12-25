@@ -63,6 +63,19 @@ public sealed record ChartDefinition
         }
     } = [];
 
+    /// <summary>What each Stack comes to, written past its end (ADR-0817); its <see cref="LabelText.Series"/> is the Stack's name. None by default.</summary>
+    /// <exception cref="ChartRefusedException">No series is in a Stack, or the labels name no position or say nothing.</exception>
+    public PointLabels? StackLabels
+    {
+        get;
+        init
+        {
+            if (value is not null && PointLabelling.StackRefusal(value, Series) is { } refusal)
+                throw new ChartRefusedException(refusal);
+            field = value;
+        }
+    }
+
     /// <summary>
     /// Every function of the Consumer's own script the definition names (ADR-0420 section 3), the axis' first and then
     /// each series' format and sampler; empty for a definition a chart drawn in .NET can draw.
@@ -180,7 +193,7 @@ public sealed record ChartDefinition
             foreach (var g in s.Segments)
                 if (!(g.From < g.To))
                     throw new ChartRefusedException($"'{s.Name}' has an empty segment, '{g.Method}'.");
-            if (PointLabelling.Refusal(s, Axis) is { } labelRefusal)
+            if (PointLabelling.Refusal(s) is { } labelRefusal)
                 throw new ChartRefusedException(labelRefusal);
             if (Forecasts.Refusal(s, Axis.Write) is { } forecastRefusal)
                 throw new ChartRefusedException(forecastRefusal);
