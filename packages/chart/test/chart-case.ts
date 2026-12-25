@@ -10,7 +10,7 @@ import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, AxisBreak, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, EventMark, ForecastPart, HeatMap, PointLabels, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
+    AxisScale, EventMark, ForecastPart, HeatMap, PartDrawing, PointLabels, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
@@ -26,7 +26,7 @@ import { indicatorOf, indicatorRecipes, type IndicatorRule } from '../src/indica
 import { marketDepthOf, type DepthRow } from '../src/market-depth';
 import { priceFormKinds, priceFormOf, type PriceFormKind, type PriceFormRule } from '../src/price-forms';
 import { cumulativeOf, rankingOf } from '../src/ranking';
-import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from '../src/reading';
+import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfPart, readingOfSlice } from '../src/reading';
 import { cellAt } from '../src/heat-map';
 import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
@@ -333,6 +333,9 @@ export class ChartCase {
                 const d = this.#definition(op['definition']);
                 const laid = laidOut(d, a);
                 const at = a['at'];
+                if (isObject(at) && at['part'] !== undefined) {
+                    return readingOfPart(d, laid, whole(allow(at, 'at', ['part'])['part'], 'part'));
+                }
                 if (isObject(at) && at['mark'] !== undefined) {
                     return readingOfMark(d, laid, whole(allow(at, 'at', ['mark'])['mark'], 'mark'));
                 }
@@ -572,7 +575,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
@@ -585,6 +588,7 @@ export class ChartCase {
             ...optionalPart('round', optional(d, 'round', v => oneOf(v, ['pie', 'donut'], 'RoundShape'))),
             ...optionalPart('heatMap', optional(d, 'heatMap', heatMapOf)),
             ...optionalPart('profiles', optional(d, 'profiles', profilesDrawn)),
+            ...optionalPart('parts', optional(d, 'parts', partsDrawn)),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
             ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
@@ -694,10 +698,10 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'held', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share', 'profiles',
+            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share', 'profiles', 'parts',
         ]);
         const id = string(e['id'], 'a series\' id');
-        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile'], 'SeriesKind'));
+        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part'], 'SeriesKind'));
         return {
             id,
             name: string(e['name'], 'a series\' name'),
@@ -739,6 +743,11 @@ export class ChartCase {
                 // A row by its name, its values and its Row Key, a name or a key left out being `null`.
                 const [name, values, row] = list(p, 'a row');
                 return { values: list(values, 'values').map(chartValue), ...(name === null ? {} : { name: string(name, 'a name') }), ...(row === undefined ? {} : { row: rowKey(row) }) };
+            }))),
+            ...optionalPart('parts', optional(e, 'parts', v => list(v, 'parts').map(p => {
+                // A part by its names under its series, its value and its Row Key, which may be left out.
+                const [path, value, row] = list(p, 'a part');
+                return { path: list(path, 'a path').map(n => string(n, 'a name')), value: chartValue(value), ...(row === undefined ? {} : { row: rowKey(row) }) };
             }))),
             ...optionalPart('ends', optional(e, 'ends', v => {
                 const named = list(v, 'ends').map(end => string(end, 'an end'));
@@ -1244,6 +1253,15 @@ function eventMarkOf(given: Json): EventMark {
 function heatMapOf(given: Json): HeatMap {
     const g = allow(given, 'a heat map', ['centre', 'title']);
     return { ...optionalPart('centre', optional(g, 'centre', number)), ...optionalPart('title', optional(g, 'title', v => string(v, 'a title'))) };
+}
+
+// How the parts of a whole are drawn (ADR-0950).
+function partsDrawn(given: Json): PartDrawing {
+    const g = allow(given, 'parts', ['as', 'title']);
+    return {
+        ...optionalPart('as', optional(g, 'as', v => oneOf(v, ['treemap', 'sunburst'], 'PartShape'))),
+        ...optionalPart('title', optional(g, 'title', v => string(v, 'title'))),
+    };
 }
 
 // How rows on several columns are drawn (ADR-0949).

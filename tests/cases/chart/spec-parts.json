@@ -1,0 +1,1743 @@
+{
+  "about": "A Chart Spec of the parts of a whole (ADR-0950): the columns that hold what a part is in, rows added up into one part, a value written and a colour, the rows a selected one adds up, and what is refused, each in the data's words.",
+  "kind": "chart",
+  "tables": {
+    "positions": {
+      "id": [
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "p5",
+        "p6"
+      ],
+      "desk": [
+        "Rates",
+        "Rates",
+        "Credit",
+        "Rates",
+        "Credit",
+        null
+      ],
+      "product": [
+        "Swaps",
+        "Bonds",
+        "CDS",
+        "Swaps",
+        "CDS",
+        "Cash"
+      ],
+      "trade": [
+        "USD 10Y",
+        "Bund",
+        "iTraxx",
+        "EUR 5Y",
+        "CDX",
+        "EUR"
+      ],
+      "exposure": [
+        400,
+        300,
+        250,
+        200,
+        50,
+        25
+      ],
+      "pnl": [
+        5,
+        null,
+        -10,
+        3,
+        2,
+        1
+      ],
+      "since": [
+        {
+          "date": "2026-06-01"
+        },
+        {
+          "date": "2026-06-02"
+        },
+        {
+          "date": "2026-06-03"
+        },
+        {
+          "date": "2026-06-04"
+        },
+        {
+          "date": "2026-06-05"
+        },
+        {
+          "date": "2026-06-08"
+        }
+      ],
+      "rank": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0950: a part names the columns that hold what it is in, the first of which has a colour for each of its names",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "desk",
+            "product",
+            "trade"
+          ]
+        },
+        {
+          "at": "definition.parts.as",
+          "is": "treemap"
+        },
+        {
+          "at": "definition.parts.title",
+          "is": "Exposure"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "e/Rates",
+            "e/Credit",
+            "e/(blank)"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "Rates",
+            "Credit",
+            "(blank)"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "part",
+            "part",
+            "part"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "path": [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                "value": 400
+              },
+              {
+                "path": [
+                  "Bonds",
+                  "Bund"
+                ],
+                "value": 300
+              },
+              {
+                "path": [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                "value": 200
+              }
+            ],
+            [
+              {
+                "path": [
+                  "CDS",
+                  "iTraxx"
+                ],
+                "value": 250
+              },
+              {
+                "path": [
+                  "CDS",
+                  "CDX"
+                ],
+                "value": 50
+              }
+            ],
+            [
+              {
+                "path": [
+                  "Cash",
+                  "EUR"
+                ],
+                "value": 25
+              }
+            ]
+          ],
+          "map": "parts"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a level has a title, and a missing name is one of its own",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              {
+                "column": "desk",
+                "title": "Desk"
+              },
+              {
+                "column": "trade"
+              }
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Desk",
+            "trade"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "Rates",
+            "Credit",
+            "(blank)"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series.2.parts",
+          "is": [
+            {
+              "path": [
+                "EUR"
+              ],
+              "value": 25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a date and a number are names as the data write them",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "since",
+              "rank"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "2026-06-01",
+            "2026-06-02",
+            "2026-06-03",
+            "2026-06-04",
+            "2026-06-05",
+            "2026-06-08"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series.0.parts",
+          "is": [
+            {
+              "path": [
+                "1"
+              ],
+              "value": 400
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: sunburst draws the same parts as rings",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ],
+        "parts": "sunburst"
+      },
+      "expect": [
+        {
+          "at": "definition.parts.as",
+          "is": "sunburst"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: rows of one part are added up, and the reader is told",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "path": [
+                  "Swaps"
+                ],
+                "value": 600
+              },
+              {
+                "path": [
+                  "Bonds"
+                ],
+                "value": 300
+              }
+            ],
+            [
+              {
+                "path": [
+                  "CDS"
+                ],
+                "value": 300
+              }
+            ],
+            [
+              {
+                "path": [
+                  "Cash"
+                ],
+                "value": 25
+              }
+            ]
+          ],
+          "map": "parts"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Exposure: 6 rows are added up into 4 parts."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: one level is a part a name",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "product"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "Swaps",
+            "Bonds",
+            "CDS",
+            "Cash"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "path": [],
+                "value": 600
+              }
+            ],
+            [
+              {
+                "path": [],
+                "value": 300
+              }
+            ],
+            [
+              {
+                "path": [],
+                "value": 300
+              }
+            ],
+            [
+              {
+                "path": [],
+                "value": 25
+              }
+            ]
+          ],
+          "map": "parts"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Exposure: 6 rows are added up into 4 parts."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part of a row without a value has none, and the reader is told",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product"
+            ],
+            "y": "pnl"
+          }
+        ]
+      },
+      "tables": {
+        "positions": {
+          "desk": [
+            "A",
+            "A",
+            "A"
+          ],
+          "product": [
+            "x",
+            "x",
+            "y"
+          ],
+          "pnl": [
+            1,
+            null,
+            2
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "path": [
+                  "x"
+                ],
+                "value": null
+              },
+              {
+                "path": [
+                  "y"
+                ],
+                "value": 2
+              }
+            ]
+          ],
+          "map": "parts"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Exposure: 3 rows are added up into 2 parts.",
+            "Exposure: 1 of 2 parts has no value, a row under it having none in \"pnl\"."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a key names each part's row, and a part of several rows has none",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product"
+            ],
+            "y": "exposure",
+            "key": "id"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "path": [
+                  "Swaps"
+                ],
+                "value": 600
+              },
+              {
+                "path": [
+                  "Bonds"
+                ],
+                "value": 300,
+                "row": "p2"
+              }
+            ],
+            [
+              {
+                "path": [
+                  "CDS"
+                ],
+                "value": 300
+              }
+            ],
+            [
+              {
+                "path": [
+                  "Cash"
+                ],
+                "value": 25,
+                "row": "p6"
+              }
+            ]
+          ],
+          "map": "parts"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a format writes the values, and a colour is one more column's, on one scale",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure",
+            "format": "#,##0",
+            "colour": {
+              "column": "pnl",
+              "title": "P&L",
+              "scale": "diverging",
+              "centre": 0
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.formatCode",
+          "is": "#,##0"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            {
+              "title": "P&L",
+              "values": [
+                5,
+                null,
+                3
+              ],
+              "centre": 0
+            },
+            {
+              "title": "P&L",
+              "values": [
+                -10,
+                2
+              ],
+              "centre": 0
+            },
+            {
+              "title": "P&L",
+              "values": [
+                1
+              ],
+              "centre": 0
+            }
+          ],
+          "map": "colourBy"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a colour that adds up is added up with its rows",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product"
+            ],
+            "y": "exposure",
+            "colour": {
+              "column": "pnl",
+              "scale": "diverging",
+              "centre": 0,
+              "adds": true
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            {
+              "title": "pnl",
+              "values": [
+                8,
+                null
+              ],
+              "centre": 0
+            },
+            {
+              "title": "pnl",
+              "values": [
+                -8
+              ],
+              "centre": 0
+            },
+            {
+              "title": "pnl",
+              "values": [
+                1
+              ],
+              "centre": 0
+            }
+          ],
+          "map": "colourBy"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: the rows of a selected part are all it adds up, by its place or by its key",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product"
+            ],
+            "y": "exposure",
+            "key": "id"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "e/Rates",
+          "position": 0
+        },
+        {
+          "seriesId": "e/Rates",
+          "position": 1,
+          "row": "p2"
+        },
+        {
+          "seriesId": "e/Credit",
+          "position": 0
+        },
+        {
+          "seriesId": "e/(blank)",
+          "position": 0
+        },
+        {
+          "seriesId": "e/Rates",
+          "position": 7
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "positions",
+            "rows": [
+              0,
+              3
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "positions",
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "positions",
+            "rows": [
+              2,
+              4
+            ]
+          }
+        },
+        {
+          "at": "rows.3",
+          "is": {
+            "data": "positions",
+            "rows": [
+              5
+            ]
+          }
+        },
+        {
+          "at": "rows.4",
+          "is": {
+            "data": "positions",
+            "rows": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a table with no rows is a chart of no parts",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "tables": {
+        "positions": {
+          "desk": [],
+          "product": [],
+          "exposure": []
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "Exposure"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            []
+          ],
+          "map": "parts"
+        },
+        {
+          "at": "answer.text",
+          "is": "Treemap. Exposure by desk, product: 0 parts. There are no parts."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: the AI is told the form, the levels, each first name's share and the largest part",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ],
+        "title": "The book"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "The book. Treemap. Exposure by desk, product, trade: 6 parts, 1225 in all. Rates: 3 parts, 900, 73.5%. Credit: 2 parts, 300, 24.5%. (blank): 1 part, 25, 2%. The largest part is Rates › Swaps › USD 10Y, 400, 32.7%. Laid out at 800 by 400 pixels, where every part drawn has its name written in it. No value is missing. 2 branches have no room for their names: point at one to read it."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: and what is not drawn",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "pnl"
+          }
+        ],
+        "title": "The book"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "The book. Treemap. Exposure by desk, product, trade: 6 parts. Nothing is drawn: values of both signs stand in the whole, and no area or angle says one. Size by a magnitude, and colour by the value. 1 part has no value."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a note stands under the chart",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ],
+        "notes": [
+          "As of June 8."
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.notes",
+          "is": [
+            "As of June 8."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part names its levels",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels",
+        "message": "series[0].levels lists the columns that hold what a part is in, outermost first and its own name last, such as [\"desk\", \"product\", \"trade\"]."
+      }
+    },
+    {
+      "name": "ADR-0950: one or more",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels",
+        "message": "series[0].levels lists the columns that hold what a part is in, outermost first and its own name last, such as [\"desk\", \"product\", \"trade\"]."
+      }
+    },
+    {
+      "name": "ADR-0950: each a column of its table",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "book"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels[1]",
+        "message": "series[0].levels[1]: \"positions\" has no column \"book\"; its columns are id, desk, product, trade, exposure, pnl, since, rank."
+      }
+    },
+    {
+      "name": "ADR-0950: said as an object too",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              {
+                "column": "book"
+              }
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels[0].column",
+        "message": "series[0].levels[0].column: \"positions\" has no column \"book\"; its columns are id, desk, product, trade, exposure, pnl, since, rank."
+      }
+    },
+    {
+      "name": "ADR-0950: as a name or an object",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              3
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels[1]",
+        "message": "series[0].levels[1] is a column's name, or an object with its column and title."
+      }
+    },
+    {
+      "name": "ADR-0950: a level says its column and its title",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              {
+                "column": "desk",
+                "format": "0"
+              }
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels[0].format",
+        "message": "series[0].levels[0].format is not part of a Chart Spec: series[0].levels[0] takes column, title."
+      }
+    },
+    {
+      "name": "ADR-0950: a title is no blank",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              {
+                "column": "desk",
+                "title": " "
+              }
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels[0].title",
+        "message": "series[0].levels[0].title is empty: it is what the level is called."
+      }
+    },
+    {
+      "name": "ADR-0950: no two levels of one title",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              {
+                "column": "product",
+                "title": "desk"
+              }
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels[1]",
+        "message": "series[0].levels[1] is called \"desk\", as series[0].levels[0] is, and nothing else tells the levels apart: give it a title of its own."
+      }
+    },
+    {
+      "name": "ADR-0950: a part has a value",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ]
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0950: which is a number",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "product"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y: row 1 of \"positions\" holds \"Swaps\", which is not a number."
+      }
+    },
+    {
+      "name": "ADR-0950: a part stands at no position",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure",
+            "x": "desk"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x is not a part's: the names of what it is in are the columns in levels, the first of which has a colour for each."
+      }
+    },
+    {
+      "name": "ADR-0950: its split is its first level",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure",
+            "split": "desk"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].split",
+        "message": "series[0].split is not a part's: the names of what it is in are the columns in levels, the first of which has a colour for each."
+      }
+    },
+    {
+      "name": "ADR-0950: what is another kind's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure",
+            "line": "dashed"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].line",
+        "message": "series[0].line is not a part's, which is a value and its place among the names: it says levels, y, colour, key and format."
+      }
+    },
+    {
+      "name": "ADR-0950: nor a size, which is its value",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure",
+            "size": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].size",
+        "message": "series[0].size is not a part's, which is a value and its place among the names: it says levels, y, colour, key and format."
+      }
+    },
+    {
+      "name": "ADR-0950: a colour of several rows says that it adds up",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product"
+            ],
+            "y": "exposure",
+            "colour": {
+              "column": "pnl",
+              "scale": "diverging",
+              "centre": 0
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].colour",
+        "message": "series[0].colour: 2 rows are added up into \"Rates › Swaps\", which has one colour: say \"adds\": true where \"pnl\" adds up too, as a P&L does, or name a level more."
+      }
+    },
+    {
+      "name": "ADR-0950: adds is true or false",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure",
+            "colour": {
+              "column": "pnl",
+              "scale": "diverging",
+              "centre": 0,
+              "adds": "yes"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].colour.adds",
+        "message": "series[0].colour.adds is true or false."
+      }
+    },
+    {
+      "name": "ADR-0950: and a part's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "observation",
+            "data": "positions",
+            "x": "rank",
+            "y": "exposure",
+            "colour": {
+              "column": "pnl",
+              "scale": "diverging",
+              "centre": 0,
+              "adds": true
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].colour.adds",
+        "message": "series[0].colour.adds is not part of a Chart Spec: series[0].colour takes column, scale, centre, title."
+      }
+    },
+    {
+      "name": "ADR-0950: a part of a missing form",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ],
+        "parts": "pie"
+      },
+      "refused": {
+        "path": "parts",
+        "message": "parts \"pie\" is not known: it is one of treemap, sunburst."
+      }
+    },
+    {
+      "name": "ADR-0950: which is a part's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "positions",
+            "x": "rank",
+            "y": "exposure"
+          }
+        ],
+        "parts": "treemap"
+      },
+      "refused": {
+        "path": "parts",
+        "message": "parts says how the parts of a whole are drawn, and no series here is of kind \"part\"."
+      }
+    },
+    {
+      "name": "ADR-0950: levels are a part's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "positions",
+            "x": "rank",
+            "y": "exposure",
+            "levels": [
+              "desk"
+            ]
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels",
+        "message": "series[0].levels belongs to a part, which stands in a tree of names; a series of kind \"level\" does not."
+      }
+    },
+    {
+      "name": "ADR-0950: its axis is one of names",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.values",
+        "message": "axis.values is \"labels\" where a series is of parts: the names they are under are series[0].levels."
+      }
+    },
+    {
+      "name": "ADR-0950: which stands along none",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down is not said of a chart of parts, which stand along no axis: the names they are under are series[0].levels."
+      }
+    },
+    {
+      "name": "ADR-0950: a line at a value has no axis to stand on",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 100
+          }
+        ]
+      },
+      "refused": {
+        "path": "referenceLines",
+        "message": "referenceLines is not said of a chart of parts, which are read by their area or their angle and stand along no axis."
+      }
+    },
+    {
+      "name": "ADR-0950: nor circles",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ],
+        "round": "pie"
+      },
+      "refused": {
+        "path": "round",
+        "message": "round is not said of a chart of parts, which are read by their area or their angle and stand along no axis."
+      }
+    },
+    {
+      "name": "ADR-0950: another kind beside a part",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          },
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "positions",
+            "x": "rank",
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1].kind",
+        "message": "series[1].kind is not \"part\": the parts of one whole fill the chart, and nothing else is drawn beside them."
+      }
+    },
+    {
+      "name": "ADR-0950: nor a part beside another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "level",
+            "data": "positions",
+            "x": "desk",
+            "y": "exposure"
+          },
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind is not \"part\": the parts of one whole fill the chart, and nothing else is drawn beside them."
+      }
+    },
+    {
+      "name": "ADR-0950: a second whole",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          },
+          {
+            "id": "f",
+            "name": "Exposure",
+            "kind": "part",
+            "data": "positions",
+            "levels": [
+              "desk",
+              "product",
+              "trade"
+            ],
+            "y": "exposure"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1]",
+        "message": "series[1] is a second whole, and a chart of parts draws one: the names of its first level are its series, each in a colour of its own."
+      }
+    }
+  ]
+}

@@ -22,6 +22,7 @@ internal static class KeyboardByHand
     private const string Navigating = "exchart/tooltip#navigator";
     private const string Selecting = "exchart/tooltip#selecting-points";
     private const string ManyColumns = "exchart/scatter#rows-read-on-many-columns";
+    private const string Tree = "exchart/series#treemaps-and-sunbursts";
     private const string Drawing = "exchart/tooltip#drawing-on-the-chart";
     private const string Opening = "exchart/tooltip#bars-that-open";
 
@@ -229,6 +230,9 @@ internal static class KeyboardByHand
         new("Selecting points", "[Escape]", "Let every selected point go, once no tooltip stands.", Selecting, ["ADR-0935"]),
         new("Rows on many columns", "[←] / [→]", "Go to the row before or after, in the order of the first scale, and read its value on every column.", ManyColumns, ["ADR-0949"]),
         new("Rows on many columns", "Drag, then [Shift] + drag", "A drag chooses the rows in it, and one after it leaves those of them that are in it too; [Shift] chooses anew.", ManyColumns, ["ADR-0949"]),
+        new("Treemaps and sunbursts", "[←] / [→]", "Go to the part before or after, as they are drawn, and read its value and its shares.", Tree, ["ADR-0950"]),
+        new("Treemaps and sunbursts", "[↑] / [↓]", "Go to the first part of the branch before or after.", Tree, ["ADR-0950"]),
+        new("Treemaps and sunbursts", "Click the name of a branch", "Select every part in it; with [Ctrl], those as well.", Tree, ["ADR-0950"]),
         new("Drawing on a chart", "[Enter]", "While a kind is chosen, put an end at the point the keys read; on what is drawn, write its text.", Drawing, ["ADR-0942"]),
         new("Drawing on a chart", "[Tab]", "Go to the next thing drawn, and then to each of its ends.", Drawing, ["ADR-0942"]),
         new("Drawing on a chart", "[←] [→] [↑] [↓]", "Move what is drawn, or the end the keyboard is on, by one step; with [Shift], by five.", Drawing, ["ADR-0942"]),

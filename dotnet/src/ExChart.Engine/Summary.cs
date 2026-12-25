@@ -21,9 +21,9 @@ public static class ChartSummary
         var axis = definition.Axis;
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(title)) parts.Add(title.Trim().TrimEnd('.') + ".");
-        if (scene.Profiles is { } placed)
+        if (scene.Profiles is not null || scene.Parts is not null)
         {
-            parts.AddRange(Rows(definition, scene, placed));
+            parts.AddRange(scene.Profiles is { } placed ? Rows(definition, scene, placed) : Tree(definition, scene));
             if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
             return string.Join(" ", parts);
         }
@@ -59,6 +59,11 @@ public static class ChartSummary
         if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
         return string.Join(" ", parts);
     }
+
+    // A chart of Parts (ADR-0950): its form, and what its branches and its largest part come to.
+    private static IEnumerable<string> Tree(ChartDefinition definition, ChartScene scene) =>
+        Parts.Said(definition.Axis, definition.Parts!, definition.Series, scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet())
+            .Prepend(definition.Parts!.As == PartShape.Sunburst ? "Sunburst." : "Treemap.");
 
     // What a chart of Profiles shows (ADR-0949): its form, what each column holds of the rows drawn, and how many rows each series has.
     private static IEnumerable<string> Rows(ChartDefinition definition, ChartScene scene, PlacedProfiles placed)
@@ -306,7 +311,7 @@ public static class ChartSummary
     /// The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
     /// a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
     /// least and the greatest, each with its position and written as the series writes it, and what it comes to against its
-    /// target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles and a
+    /// target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles, Parts and a
     /// volume panel, what <see cref="Of"/> says of it, and after a panel's series what its Stacks add up to, in its words.
     /// </summary>
     /// <param name="definition">The chart.</param>
@@ -317,6 +322,7 @@ public static class ChartSummary
         ArgumentNullException.ThrowIfNull(scene);
         if (scene.HeatMap is { } heat) return [.. Heat(definition, scene, heat)];
         if (scene.Profiles is { } placed) return [.. Rows(definition, scene, placed)];
+        if (scene.Parts is not null) return [.. Tree(definition, scene)];
         var axis = definition.Axis;
         var byId = definition.Series.ToDictionary(s => s.Id);
         return [.. scene.Panels.SelectMany(panel =>

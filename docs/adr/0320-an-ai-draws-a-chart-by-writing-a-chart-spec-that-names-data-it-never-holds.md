@@ -103,3 +103,5 @@ says what was left out ([ADR-0945](0945-a-vertical-axis-may-leave-a-stretch-out-
 
 *Note of 2026-12-25, [ADR-0949](./0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md):* a series of the kind `profile` names `columns`, two or more of its table's, in place of `x` and `y`, and `"matrix": true` at the top of the spec draws every two of them against
 one another.
+
+*Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* a series of the kind `part` names `levels`, one column or more, in place of `x`, and `"parts": "sunburst"` at the top of the spec draws rings where a treemap is drawn without it. Its `colour` may say `"adds": true`, where rows are added up into one part.

@@ -10,9 +10,10 @@ import { writeEvent } from './event-marks';
 import { forecastAt, standForecastAt } from './forecast';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics, ChartView } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, DistributionBox, EventMark, PriceBar, ProfileColumn, SeriesInterval } from './model';
+import type { ChartAxis, ChartPart, ChartPoint, ChartSeries, ChartValue, DistributionBox, EventMark, PriceBar, ProfileColumn, SeriesInterval } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy } from './numbers';
+import { partsOf } from './parts';
 import { profileName } from './point-labels';
 import { hasOpen } from './price-ranges';
 import { profilesOf } from './profiles';
@@ -54,6 +55,9 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
     const named = definition.series.some(s => s.kind === 'observation');
     if (definition.profiles !== undefined) {
         return bom + longRows(definition, metrics, view).map(row).join('');
+    }
+    if (definition.parts !== undefined) {
+        return bom + longParts(definition, metrics, view).map(row).join('');
     }
     let csv = bom + row(named ? ['Series', 'Point', axisTitle(axis), 'Value', 'Kind', 'Method'] : ['Series', axisTitle(axis), 'Value', 'Kind', 'Method']);
     for (const [s, points] of shown(definition, metrics, view)) {
@@ -118,6 +122,9 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     const axis = definition.axis;
     if (definition.profiles !== undefined) {
         return rowsTable(definition, metrics, view);
+    }
+    if (definition.parts !== undefined) {
+        return partsTable(definition, metrics, view);
     }
     const all = shown(definition, metrics, view);
     const events = shownEvents(definition, metrics, view);
@@ -198,6 +205,34 @@ function longRows(definition: ChartDefinition, metrics: ChartMetrics, view: Char
     return [['Series', 'Row', axisTitle(definition.axis), 'Value', 'Kind'], ...rows.flatMap(([series = '', name = '', ...held]) =>
         held.flatMap((value, i) => (i >= length && value === '' ? [] : [[series, name, elementAt(header, i + 2), value, i < length ? 'profile' : 'colour']])))];
 }
+
+// The names of a part at every level, an empty one where it ends early (ADR-0950).
+const namesAt = ({ axis }: ChartDefinition, s: ChartSeries, { path }: ChartPart): readonly string[] => {
+    const names = [s.name, ...path];
+    return axis.labels.map((_, i) => (i < names.length ? elementAt(names, i) : ''));
+};
+
+const levelsOf = ({ axis }: ChartDefinition): readonly string[] => axis.labels.map((_, i) => labelName(axis, i));
+
+// A part a row, with its names, its value and what colours it (ADR-0950).
+function partsTable(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): ChartTable {
+    const visible = visibleParts(definition, metrics, view);
+    const colours = coloursOf(visible);
+    return frozenTable([...levelsOf(definition), defined(definition.parts, 'how the Parts are drawn').title, ...colours], visible.flatMap(s => partsOf(s).map((p, i) =>
+        [...namesAt(definition, s, p), text(p.value), ...colours.map(title => text(colourOf(s, title, i)))])));
+}
+
+// The same a value a row: a missing one is an empty Value.
+function longParts(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): string[][] {
+    const { title } = defined(definition.parts, 'how the Parts are drawn');
+    return [[...levelsOf(definition), 'Quantity', 'Value', 'Kind'], ...visibleParts(definition, metrics, view).flatMap(s => partsOf(s).flatMap((p, i) => {
+        const names = namesAt(definition, s, p);
+        const colour = s.colourBy === undefined ? null : elementAt(s.colourBy.values, i);
+        return [[...names, title, text(p.value), 'part'], ...(s.colourBy === undefined || colour === null ? [] : [[...names, s.colourBy.title, text(colour), 'colour']])];
+    }))];
+}
+
+const visibleParts = ({ axis, series }: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly ChartSeries[] => frameOf(new ChartDefinition({ axis, series }), metrics, view).visible;
 
 /** The horizontal axis' title in the files and the summary: its own, or what its positions are. */
 export function axisTitle(axis: ChartAxis): string {

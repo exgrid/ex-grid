@@ -60,6 +60,9 @@ public enum SeriesKind
     /// (<see cref="ChartSeries.Profiles"/>, ADR-0949).
     /// </summary>
     Profile,
+
+    /// <summary>A quantity that adds up, and its place in a tree of names: a rectangle or an arc as large as its value (<see cref="ChartSeries.Parts"/>, ADR-0950).</summary>
+    Part,
 }
 
 /// <summary>What a point of a Change is in its walk (ADR-0751).</summary>

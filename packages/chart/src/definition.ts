@@ -11,7 +11,7 @@ import { forecastRefusal } from './forecast';
 import { heldRefusal } from './held';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, HeatMap, PointLabels, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
+    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, HeatMap, PartDrawing, PointLabels, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { boxesRefusal } from './price-boxes';
@@ -21,6 +21,7 @@ import { isPeriodChoice, periodsAreWritten } from './periods';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
 import { heatRefusal } from './heat-map';
+import { partDrawing, partRefusal, writePath } from './parts';
 import { profileDrawing, profileRefusal } from './profiles';
 import { roundRefusal } from './round';
 import { partsWritten, writesDate } from './ticks';
@@ -31,7 +32,7 @@ import { ownUpdate, updatedSeries } from './updates';
 import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writeObject, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
 
-const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile']);
+const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part']);
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
@@ -154,8 +155,10 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
     const distribution = options.distribution === undefined ? undefined : checkedDistribution(options.distribution, where);
     const spans = options.spans === undefined ? undefined : checkedSpans(options.spans, where);
     const profiles = options.profiles === undefined ? undefined : checkedProfiles(options.profiles, where);
-    // A Distribution's are its boxes' medians (ADR-0907), a Span series' where each ends (ADR-0908), and a Profile series' one a row, at no height (ADR-0949).
-    const points: readonly ChartPoint[] = profiles !== undefined ? profiles.map(({ name, row }, x) => Object.freeze({ x, y: null, ...(name === undefined ? {} : { name }), ...(row === undefined ? {} : { row }) }))
+    const parts = options.parts === undefined ? undefined : checkedParts(options.parts, where);
+    // A Distribution's are its boxes' medians (ADR-0907), a Span series' where each ends (ADR-0908), a Profile series' one a row, at no height (ADR-0949), and a Part's one a part, with its value (ADR-0950).
+    const points: readonly ChartPoint[] = parts !== undefined ? parts.map(({ path, value, row }, x) => Object.freeze({ x, y: value, name: writePath([options.name, ...path]), ...(row === undefined ? {} : { row }) }))
+        : profiles !== undefined ? profiles.map(({ name, row }, x) => Object.freeze({ x, y: null, ...(name === undefined ? {} : { name }), ...(row === undefined ? {} : { row }) }))
         : distribution !== undefined ? distribution.boxes.map(b => Object.freeze({ x: b.x, y: isWhole(b) ? b.median : null }))
         : spans !== undefined ? spans.map(b => Object.freeze({ x: b.x, y: options.ends === undefined && b.from === null ? null : b.to }))
         : options.bars === undefined || options.bars.length === 0
@@ -165,7 +168,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
     const effectiveKeys: AppearanceKeys = Object.freeze(keys === undefined ? { colour: options.id } : { ...keys });
     const kind = options.kind;
     const reachesZero = kind === 'amountPerPeriod' || kind === 'amount'
-        || (kind === 'observation' || kind === 'priceRange' || kind === 'distribution' || kind === 'span' || kind === 'profile' ? options.fromZero === true : options.fromZero !== false);
+        || (kind === 'observation' || kind === 'priceRange' || kind === 'distribution' || kind === 'span' || kind === 'profile' || kind === 'part' ? options.fromZero === true : options.fromZero !== false);
     const scaled = (values: readonly (ChartValue | null)[], title: string): readonly (ChartValue | null)[] =>
         Object.freeze(values.map(v => checkedValue(v, () => `${where}'s ${title}`)));
     // The Consumer's function answers at the boundary as a point does: a value it cannot be is refused where
@@ -206,6 +209,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         ...(spans === undefined ? {} : { spans }),
         ...(options.ends === undefined ? {} : { ends: Object.freeze({ ...options.ends }) }),
         ...(profiles === undefined ? {} : { profiles }),
+        ...(parts === undefined ? {} : { parts }),
         ...(options.target === undefined ? {} : { target: checkedTarget(options.target, where) }),
         ...(options.interval === undefined ? {} : { interval: checkedInterval(options.interval, where) }),
         ...(options.xInterval === undefined ? {} : { xInterval: checkedInterval(options.xInterval, where) }),
@@ -292,6 +296,10 @@ function checkedProfiles(profiles: readonly ChartProfile[], where: string): read
     })));
 }
 
+function checkedParts(parts: readonly ChartPart[], where: string): readonly ChartPart[] {
+    return Object.freeze(parts.map((p, i) => Object.freeze({ ...p, path: Object.freeze([...p.path]), value: checkedValue(p.value, () => `${where}'s value in part ${String(i + 1)}`) })));
+}
+
 function checkedTarget({ name, values }: SeriesTarget, where: string): SeriesTarget {
     return Object.freeze({ name, values: Object.freeze(values.map(({ x, value }) => Object.freeze({ x, value: checkedValue(value, () => `${where}'s ${name} at ${roundTrip(x)}`) }))) });
 }
@@ -355,6 +363,8 @@ export interface ChartDefinitionOptions {
     readonly heatMap?: HeatMap;
     /** How its Profiles are drawn, and what is said of their columns (ADR-0949); as lines by default. */
     readonly profiles?: ProfileDrawing;
+    /** How its Parts are drawn, and what their values are (ADR-0950); as a treemap by default. */
+    readonly parts?: PartDrawing;
     /**
      * Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this
      * chart draws a part of, so that what is left of it looks as it did there. None by default.
@@ -384,6 +394,7 @@ export class ChartDefinition {
     readonly #round: RoundShape | undefined;
     readonly #heatMap: HeatMap | undefined;
     readonly #profiles: Required<ProfileDrawing> | undefined;
+    readonly #parts: Required<PartDrawing> | undefined;
     readonly #firstKeys: readonly AppearanceKeys[];
     readonly #whole: ChartDefinition | undefined;
     // What an update says it was made from, which keeps none of what this chart holds (ADR-0938), and how this one came of others, if it did.
@@ -403,6 +414,11 @@ export class ChartDefinition {
             throw new ChartRefusedError(profileProblem);
         }
         this.#profiles = profileDrawing(this.#axis, this.#series, options.profiles);
+        const partProblem = partRefusal(options.parts, this.#axis, this.#series, { referenceLines, eventMarks, axisBreaks, round: options.round, heatMap: options.heatMap, profiles: options.profiles });
+        if (partProblem !== undefined) {
+            throw new ChartRefusedError(partProblem);
+        }
+        this.#parts = partDrawing(this.#series, options.parts);
         validatePacked(this.#axis, this.#series);
         const inBoxes = boxesRefusal(this.#axis, this.#series);
         if (inBoxes !== undefined) {
@@ -498,6 +514,11 @@ export class ChartDefinition {
         return this.#profiles;
     }
 
+    /** How its Parts are drawn, and what their values are (ADR-0950); `undefined` for a chart that has none. */
+    get parts(): Required<PartDrawing> | undefined {
+        return this.#parts;
+    }
+
     /** The Appearance Keys that take their looks before those of its own series (ADR-0936). */
     get firstKeys(): readonly AppearanceKeys[] {
         return this.#firstKeys;
@@ -557,6 +578,7 @@ export class ChartDefinition {
             ...(this.#round === undefined ? {} : { round: this.#round }),
             ...(this.#heatMap === undefined ? {} : { heatMap: this.#heatMap }),
             ...(this.#profiles === undefined ? {} : { profiles: this.#profiles }),
+            ...(this.#parts === undefined ? {} : { parts: this.#parts }),
             ...(this.#whole === undefined ? {} : { whole: this.#whole }),
         };
     }
@@ -797,6 +819,8 @@ function notLying(s: ChartSeries): string | undefined {
             return 'is an Observation, which is turned by swapping its two columns';
         case 'profile':
             return 'is a Profile, whose scales stand side by side';
+        case 'part':
+            return 'is a Part, which stands along no axis';
         default:
             return unreachable(s.kind);
     }

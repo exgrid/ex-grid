@@ -13,11 +13,13 @@ import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
 import { isInkTurned, type HeatKey, type PlacedHeatMap } from '../heat-map';
 import type { PlacedProfiles } from '../profiles';
-import { onCircle, type PlacedCircle, type PlacedSlice } from '../round';
+import type { PlacedCircle, PlacedSlice } from '../round';
 import { beyondRadius, dotRadius, endRadius, yOf, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedBrick, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { elementAt } from '../must';
+import { arcOutline } from './arcs';
+import { partLabelsMarkup, partsMarkup } from './part-drawing';
 import { linesMarkup, scaleLabelsMarkup, scalesMarkup } from './profile-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
@@ -470,9 +472,9 @@ function swatchMarkup({ kind, look, stacked, paired }: { readonly kind: SeriesKi
         return path('ex-chart-area', rect(x, mid - half, x + width, mid + half))
             + element('line', [['class', 'ex-chart-path'], ['x1', n(x)], ['x2', n(x + width)], ['y1', n(mid - half)], ['y2', n(mid - half)]]);
     }
-    if (kind === 'amount') {
+    if (kind === 'amount' || kind === 'part') {
         const half = lineHeight * 0.3;
-        return path('ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
+        return path(kind === 'part' ? 'ex-chart-part ex-chart-part-tone-3' : 'ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
     }
     if (kind === 'span') {
         // It lies: two circles and the line between them, or a bar with a line at each end.
@@ -635,11 +637,11 @@ const keyTitle = (title: string, x: number, y: number, anchor: 'start' | 'end'):
     element('text', [['class', 'ex-chart-key-title'], ['x', n(x)], ['y', n(y)], ...(anchor === 'start' ? [] : [['text-anchor', anchor] as const])], escapeText(title));
 
 /** The key of colours read from a column, beside the plot (ADR-0320): a colour bar of the bands with its ticks, `inked` as lines are that thin (ADR-0949). */
-export function colourKeyMarkup(key: ColourKey, lineHeight: number, inked = false): string {
+export function colourKeyMarkup(key: ColourKey, lineHeight: number, scale: 'heat' | 'ramp' = 'heat', inked = false): string {
     const lh = lineHeight;
     const box = key.box;
     return element('g', [['class', 'ex-chart-key ex-chart-colour-key'], ['data-series', key.seriesId]],
-        keyTitle(key.title, box.x, box.y - lh / 2, 'start') + colourBarMarkup(key, key.diverging ? 'diverge' : 'heat', lh)
+        keyTitle(key.title, box.x, box.y - lh / 2, 'start') + colourBarMarkup(key, key.diverging ? 'diverge' : scale, lh)
         + (inked ? element('rect', [['class', 'ex-chart-key-ink'], ['x', n(box.x)], ['y', n(box.y)], ['width', n(box.width)], ['height', n(box.height)]]) : ''));
 }
 
@@ -732,7 +734,7 @@ function cellSwatchMarkup({ band, diverging }: ReadingCell, kind: SeriesKind, li
     const sequential = kind === 'profile' || kind === 'observation' ? 'heat' : 'ramp';
     const [x0, y0, x1, y1] = [lineHeight / 4, lineHeight * 0.2, lineHeight * 1.25, lineHeight * 0.8];
     const box = rect(x0, y0, x1, y1);
-    return (band === null ? path('ex-chart-cell-missing', `M${n(x0)},${n(y1)}L${n(x1)},${n(y0)}`) : path(`ex-chart-cell ex-chart-${diverging ? 'diverge' : sequential}-${String(band)}`, box) + (kind === 'profile' ? path('ex-chart-key-ink', box) : ''))
+    return (band === null ? kind === 'part' ? '' : path('ex-chart-cell-missing', `M${n(x0)},${n(y1)}L${n(x1)},${n(y0)}`) : path(`ex-chart-cell ex-chart-${diverging ? 'diverge' : sequential}-${String(band)}`, box) + (kind === 'profile' ? path('ex-chart-key-ink', box) : ''))
         + path('ex-chart-key-frame', box);
 }
 
@@ -766,20 +768,8 @@ export function sizeKeyMarkup(key: SizeKey, lineHeight: number): string {
     return element('g', [['class', 'ex-chart-key ex-chart-size-key'], ['data-series', key.seriesId]], out);
 }
 
-/** A slice's outline, clockwise from its start: around the hole of a donut, or from the centre; a whole circle is two halves, an arc's ends being apart. */
-export function sliceOutline(circle: PlacedCircle, { from, to }: Pick<PlacedSlice, 'from' | 'to'>): string {
-    const { x, y, radius, hole } = circle;
-    const at = (r: number, turn: number): string => onCircle({ x, y }, r, turn).map(n).join(',');
-    const arc = (r: number, start: number, end: number): string => {
-        const half = (start + end) / 2;
-        const clockwise = end > start ? 1 : 0;
-        return [half, end].map(turn => `A${n(r)},${n(r)} 0 0 ${String(clockwise)} ${at(r, turn)}`).join('');
-    };
-    if (to - from >= 1) {
-        return `M${at(radius, 0)}${arc(radius, 0, 1)}Z${hole === 0 ? '' : `M${at(hole, 0)}${arc(hole, 1, 0)}Z`}`;
-    }
-    return `M${at(radius, from)}${arc(radius, from, to)}${hole === 0 ? `L${n(x)},${n(y)}` : `L${at(hole, to)}${arc(hole, to, from)}`}Z`;
-}
+/** A slice's outline: around the hole of a donut, or from the centre. */
+export const sliceOutline = (circle: PlacedCircle, { from, to }: Pick<PlacedSlice, 'from' | 'to'>): string => arcOutline(circle, { from, to, inner: circle.hole, outer: circle.radius });
 
 /** The circles of a chart drawn round (ADR-0902): the ring each stands in, which shows where a slice is hidden or there are no shares, and its name. */
 function ringsMarkup(circles: readonly PlacedCircle[]): string {
@@ -812,9 +802,17 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) },
         ]);
     }
-    const { heatMap, profiles } = scene;
+    const { heatMap, profiles, parts: tree } = scene;
     if (profiles !== null) {
         return rowParts(scene, profiles, lineHeight);
+    }
+    if (tree !== null) {
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: partsMarkup(tree, piece, tree.nodes.filter(node => node.seriesId === piece.id)) })),
+            { key: `labels:${name}`, markup: partLabelsMarkup(tree, series) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+            ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, 'ramp') })),
+        ]);
     }
     if (heatMap !== null) {
         return scene.panels.flatMap(panel => [
@@ -896,7 +894,7 @@ function rowParts(scene: ChartScene, profiles: PlacedProfiles, lineHeight: numbe
         })),
         ...(isOfLines ? [{ key: `labels:${name}`, markup: scaleLabelsMarkup(profiles, lineHeight) }] : []),
         { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
-        ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, isOfLines) })),
+        ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, 'heat', isOfLines) })),
     ];
 }
 

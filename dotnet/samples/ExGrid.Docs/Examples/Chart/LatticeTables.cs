@@ -44,6 +44,7 @@ public static class LatticeTables
         "desk-days" => DeskSpread.Table,
         "desk-half-year" => DeskShapes.Table,
         "option-book" => OptionBook.Table,
+        "holdings" => BookTree.Table,
         "desk-risk" => DeskRisk.Table,
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
@@ -444,6 +445,22 @@ public static class LatticeTables
           "series": [
             { "id": "pnl", "name": "Daily P&L", "kind": "distribution", "data": "desk-half-year", "x": "desk", "y": "pnl",
               "outline": true, "dots": true, "format": "#,##0" }
+          ]
+        }
+        """;
+
+    /// <summary>A book by asset class and market, its holdings added up in each: as large as its value, coloured by what it made on the day.</summary>
+    public const string TreemapSpec = """
+        {
+          "version": 1,
+          "title": "What the book is made of, USD millions",
+          "axis": { "values": "labels" },
+          "parts": "treemap",
+          "series": [
+            { "id": "value", "name": "Value", "kind": "part", "data": "holdings",
+              "levels": [{ "column": "asset_class", "title": "Asset class" }, { "column": "market", "title": "Market" }],
+              "y": "value", "format": "#,##0.0",
+              "colour": { "column": "pnl", "scale": "diverging", "centre": 0, "title": "P&L", "adds": true } }
           ]
         }
         """;

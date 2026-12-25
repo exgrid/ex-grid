@@ -83,3 +83,5 @@ what was found; no file of it is moved into `src/`. It has no tests, renders its
 
 *Note of 2026-12-25, [ADR-0949](./0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md):* rows read on several columns, as lines across their scales or as a matrix of scatters, joined the first version's kinds. No correlation is worked out: that is a figure by a method, which a
 Consumer computes and may draw as a Heat Map.
+
+*Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* parts of a whole in a tree of names, as a treemap or as a sunburst, joined the first version's kinds. The chart adds a branch's parts up, exactly, as it does a Stack's; it takes no mean of their colours, which is a figure by a method.

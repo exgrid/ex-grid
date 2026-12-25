@@ -1,0 +1,6303 @@
+{
+  "about": "The parts of a whole in a tree of names (ADR-0950): rectangles whose areas are their values whatever stands around them, or arcs in a ring for each level; what is written in them, what the tooltip, the summary and the files say, and what such a chart refuses.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0950: a treemap lays the largest first, each row as near to squares as it goes",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "six"
+                ],
+                6
+              ],
+              [
+                [
+                  "six too"
+                ],
+                6
+              ],
+              [
+                [
+                  "four"
+                ],
+                4
+              ],
+              [
+                [
+                  "three"
+                ],
+                3
+              ],
+              [
+                [
+                  "two"
+                ],
+                2
+              ],
+              [
+                [
+                  "two too"
+                ],
+                2
+              ],
+              [
+                [
+                  "one"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 616,
+          "height": 440
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.as",
+          "is": "treemap"
+        },
+        {
+          "at": "parts.levels",
+          "is": [
+            "Desk",
+            "Product"
+          ]
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "A"
+            ],
+            [
+              "A",
+              "six"
+            ],
+            [
+              "A",
+              "six too"
+            ],
+            [
+              "A",
+              "four"
+            ],
+            [
+              "A",
+              "three"
+            ],
+            [
+              "A",
+              "two"
+            ],
+            [
+              "A",
+              "two too"
+            ],
+            [
+              "A",
+              "one"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 600,
+              "height": 406
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 298,
+              "height": 193
+            },
+            {
+              "x": 10,
+              "y": 237,
+              "width": 298,
+              "height": 193
+            },
+            {
+              "x": 308,
+              "y": 44,
+              "width": 170,
+              "height": 225
+            },
+            {
+              "x": 478,
+              "y": 44,
+              "width": 128,
+              "height": 225
+            },
+            {
+              "x": 308,
+              "y": 269,
+              "width": 119,
+              "height": 161
+            },
+            {
+              "x": 427,
+              "y": 269,
+              "width": 119,
+              "height": 161
+            },
+            {
+              "x": 546,
+              "y": 269,
+              "width": 60,
+              "height": 161
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.whole.total",
+          "is": 24
+        },
+        {
+          "at": "parts.whole.count",
+          "is": 7
+        },
+        {
+          "at": "panels.0.left",
+          "is": null
+        },
+        {
+          "at": "xTicks",
+          "is": []
+        },
+        {
+          "at": "marks",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: two parts of one value have one area, whichever branches they are in",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                100
+              ],
+              [
+                [
+                  "y"
+                ],
+                100
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "z"
+                ],
+                100
+              ],
+              [
+                [
+                  "u"
+                ],
+                20
+              ],
+              [
+                [
+                  "v"
+                ],
+                20
+              ],
+              [
+                [
+                  "w"
+                ],
+                20
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "A"
+            ],
+            [
+              "A",
+              "x"
+            ],
+            [
+              "A",
+              "y"
+            ],
+            [
+              "B"
+            ],
+            [
+              "B",
+              "z"
+            ],
+            [
+              "B",
+              "u"
+            ],
+            [
+              "B",
+              "v"
+            ],
+            [
+              "B",
+              "w"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 324,
+              "height": 366
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 320,
+              "height": 173
+            },
+            {
+              "x": 10,
+              "y": 217,
+              "width": 320,
+              "height": 173
+            },
+            {
+              "x": 332,
+              "y": 26,
+              "width": 260,
+              "height": 366
+            },
+            {
+              "x": 334,
+              "y": 44,
+              "width": 256,
+              "height": 216
+            },
+            {
+              "x": 334,
+              "y": 260,
+              "width": 85,
+              "height": 130
+            },
+            {
+              "x": 419,
+              "y": 260,
+              "width": 86,
+              "height": 130
+            },
+            {
+              "x": 505,
+              "y": 260,
+              "width": 85,
+              "height": 130
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 324,
+              "height": 18
+            },
+            null,
+            null,
+            {
+              "x": 332,
+              "y": 26,
+              "width": 260,
+              "height": 18
+            },
+            null,
+            null,
+            null,
+            null
+          ],
+          "map": "strip",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            200,
+            100,
+            100,
+            160,
+            100,
+            20,
+            20,
+            20
+          ],
+          "map": "size"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a branch has a strip with its name and what it comes to, and one under it a strip of its own",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "Rates"
+            ],
+            [
+              "Rates",
+              "Swaps"
+            ],
+            [
+              "Rates",
+              "Swaps",
+              "USD 10Y"
+            ],
+            [
+              "Rates",
+              "Swaps",
+              "EUR 5Y"
+            ],
+            [
+              "Rates",
+              "Bonds"
+            ],
+            [
+              "Credit"
+            ],
+            [
+              "Credit",
+              "CDS"
+            ],
+            [
+              "Credit",
+              "CDS",
+              "iTraxx"
+            ],
+            [
+              "Credit",
+              "CDS",
+              "CDX"
+            ],
+            [
+              "Credit",
+              "Loans"
+            ],
+            [
+              "Credit",
+              "Loans",
+              "Term"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 391,
+              "height": 366
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 264,
+              "height": 346
+            },
+            {
+              "x": 12,
+              "y": 61,
+              "width": 260,
+              "height": 218
+            },
+            {
+              "x": 12,
+              "y": 279,
+              "width": 260,
+              "height": 109
+            },
+            {
+              "x": 274,
+              "y": 44,
+              "width": 123,
+              "height": 346
+            },
+            {
+              "x": 399,
+              "y": 26,
+              "width": 193,
+              "height": 366
+            },
+            {
+              "x": 401,
+              "y": 44,
+              "width": 189,
+              "height": 250
+            },
+            {
+              "x": 403,
+              "y": 61,
+              "width": 185,
+              "height": 192
+            },
+            {
+              "x": 403,
+              "y": 253,
+              "width": 185,
+              "height": 39
+            },
+            {
+              "x": 401,
+              "y": 294,
+              "width": 189,
+              "height": 96
+            },
+            {
+              "x": 403,
+              "y": 311,
+              "width": 185,
+              "height": 77
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 391,
+              "height": 18
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 264,
+              "height": 17
+            },
+            null,
+            null,
+            null,
+            {
+              "x": 399,
+              "y": 26,
+              "width": 193,
+              "height": 18
+            },
+            {
+              "x": 401,
+              "y": 44,
+              "width": 189,
+              "height": 17
+            },
+            null,
+            null,
+            {
+              "x": 401,
+              "y": 294,
+              "width": 189,
+              "height": 17
+            },
+            null
+          ],
+          "map": "strip",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            900,
+            600,
+            400,
+            200,
+            300,
+            400,
+            300,
+            250,
+            50,
+            100,
+            100
+          ],
+          "map": "total"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            null,
+            null,
+            0,
+            1,
+            2,
+            null,
+            null,
+            0,
+            1,
+            null,
+            2
+          ],
+          "map": "point"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0,
+              1,
+              2
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              2
+            ]
+          ],
+          "map": "points"
+        },
+        {
+          "at": "parts.nodes.0.texts",
+          "is": [
+            {
+              "text": "Rates",
+              "x": 11.5,
+              "y": 35,
+              "anchor": "start",
+              "angle": 0,
+              "isName": true
+            },
+            {
+              "text": "900",
+              "x": 395.5,
+              "y": 35,
+              "anchor": "end",
+              "angle": 0,
+              "isName": false
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes.2.texts",
+          "is": [
+            {
+              "text": "USD 10Y",
+              "x": 15.5,
+              "y": 69.75,
+              "anchor": "start",
+              "angle": 0,
+              "isName": true
+            },
+            {
+              "text": "400",
+              "x": 15.5,
+              "y": 83.75,
+              "anchor": "start",
+              "angle": 0,
+              "isName": false
+            }
+          ]
+        },
+        {
+          "at": "panels.0.legend",
+          "is": [
+            "Rates",
+            "Credit"
+          ],
+          "map": "name"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a branch that is small has no strip",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1000
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "z"
+                ],
+                20
+              ],
+              [
+                [
+                  "u"
+                ],
+                10
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "A"
+            ],
+            [
+              "A",
+              "x"
+            ],
+            [
+              "B"
+            ],
+            [
+              "B",
+              "z"
+            ],
+            [
+              "B",
+              "u"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 568,
+              "height": 366
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 564,
+              "height": 346
+            },
+            {
+              "x": 576,
+              "y": 26,
+              "width": 16,
+              "height": 366
+            },
+            {
+              "x": 576,
+              "y": 26,
+              "width": 16,
+              "height": 244
+            },
+            {
+              "x": 576,
+              "y": 270,
+              "width": 16,
+              "height": 122
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 568,
+              "height": 18
+            },
+            null,
+            null,
+            null,
+            null
+          ],
+          "map": "strip",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 branch has no room for its name: point at it to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: parts of one size stand in the order they were handed in",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                5
+              ],
+              [
+                [
+                  "y"
+                ],
+                5
+              ],
+              [
+                [
+                  "z"
+                ],
+                5
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "A"
+            ],
+            [
+              "A",
+              "x"
+            ],
+            [
+              "A",
+              "y"
+            ],
+            [
+              "A",
+              "z"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 584,
+              "height": 366
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 193,
+              "height": 346
+            },
+            {
+              "x": 203,
+              "y": 44,
+              "width": 194,
+              "height": 346
+            },
+            {
+              "x": 397,
+              "y": 44,
+              "width": 193,
+              "height": 346
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a series may be a part itself",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [],
+                5
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "part",
+            "parts": [
+              [
+                [],
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "A"
+            ],
+            [
+              "B"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 365,
+              "height": 366
+            },
+            {
+              "x": 373,
+              "y": 26,
+              "width": 219,
+              "height": 366
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            0,
+            0
+          ],
+          "map": "point"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              {
+                "text": "A",
+                "x": 11.5,
+                "y": 34.75,
+                "anchor": "start",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "5",
+                "x": 11.5,
+                "y": 48.75,
+                "anchor": "start",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "B",
+                "x": 376.5,
+                "y": 34.75,
+                "anchor": "start",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "3",
+                "x": 376.5,
+                "y": 48.75,
+                "anchor": "start",
+                "angle": 0,
+                "isName": false
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part's name is written where all its words fit, in as many lines as they take, and its value under it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Government bonds of the United States"
+                ],
+                50
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                30
+              ],
+              [
+                [
+                  "Uninterruptible"
+                ],
+                3
+              ],
+              [
+                [
+                  "Loan"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 300,
+          "height": 260
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 284,
+              "height": 226
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 167,
+              "height": 206
+            },
+            {
+              "x": 177,
+              "y": 44,
+              "width": 113,
+              "height": 182
+            },
+            {
+              "x": 177,
+              "y": 226,
+              "width": 85,
+              "height": 24
+            },
+            {
+              "x": 262,
+              "y": 226,
+              "width": 28,
+              "height": 24
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              {
+                "text": "A",
+                "x": 11.5,
+                "y": 35,
+                "anchor": "start",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "84",
+                "x": 288.5,
+                "y": 35,
+                "anchor": "end",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Government bonds of",
+                "x": 13.5,
+                "y": 52.75,
+                "anchor": "start",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "the United States",
+                "x": 13.5,
+                "y": 66.75,
+                "anchor": "start",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "50",
+                "x": 13.5,
+                "y": 80.75,
+                "anchor": "start",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Bonds",
+                "x": 180.5,
+                "y": 52.75,
+                "anchor": "start",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "30",
+                "x": 180.5,
+                "y": 66.75,
+                "anchor": "start",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [],
+            []
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "2 parts have no room for their names: point at one to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a value is written as its series writes it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1234567.891
+              ]
+            ],
+            "formatCode": "#,##0"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes.1.texts",
+          "is": [
+            "x",
+            "1,234,568"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "parts.nodes.0.texts",
+          "is": [
+            "A",
+            "1,234,568"
+          ],
+          "map": "text"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: the parts of a hidden series leave their place, and the others keep theirs and their share",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "r"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "Credit"
+            ],
+            [
+              "Credit",
+              "CDS"
+            ],
+            [
+              "Credit",
+              "CDS",
+              "iTraxx"
+            ],
+            [
+              "Credit",
+              "CDS",
+              "CDX"
+            ],
+            [
+              "Credit",
+              "Loans"
+            ],
+            [
+              "Credit",
+              "Loans",
+              "Term"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 399,
+              "y": 26,
+              "width": 193,
+              "height": 366
+            },
+            {
+              "x": 401,
+              "y": 44,
+              "width": 189,
+              "height": 250
+            },
+            {
+              "x": 403,
+              "y": 61,
+              "width": 185,
+              "height": 192
+            },
+            {
+              "x": 403,
+              "y": 253,
+              "width": 185,
+              "height": 39
+            },
+            {
+              "x": 401,
+              "y": 294,
+              "width": 189,
+              "height": 96
+            },
+            {
+              "x": 403,
+              "y": 311,
+              "width": 185,
+              "height": 77
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.whole.total",
+          "is": 1300
+        },
+        {
+          "at": "panels.0.legend",
+          "is": [
+            true,
+            false
+          ],
+          "map": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part without a value is not drawn, and nothing it is in has a total",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                100
+              ],
+              [
+                [
+                  "y"
+                ],
+                null
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "z"
+                ],
+                60
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "A"
+            ],
+            [
+              "A",
+              "x"
+            ],
+            [
+              "B"
+            ],
+            [
+              "B",
+              "z"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 364,
+              "height": 366
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 360,
+              "height": 346
+            },
+            {
+              "x": 372,
+              "y": 26,
+              "width": 220,
+              "height": 366
+            },
+            {
+              "x": 374,
+              "y": 44,
+              "width": 216,
+              "height": 346
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            null,
+            100,
+            60,
+            60
+          ],
+          "map": "total"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "map": "lacking"
+        },
+        {
+          "at": "parts.whole.total",
+          "is": null
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 part has no value and is not drawn: nothing it is in has a total or a share."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part of zero has no area",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                100
+              ],
+              [
+                [
+                  "y"
+                ],
+                0
+              ],
+              [
+                [
+                  "w"
+                ],
+                0.0
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "A"
+            ],
+            [
+              "A",
+              "x"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 584,
+              "height": 366
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 580,
+              "height": 346
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.whole.total",
+          "is": 100
+        },
+        {
+          "at": "notes",
+          "is": [
+            "2 parts are zero and have nothing to draw."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: costs, all below zero, are drawn by their size and written as they are",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                -100
+              ],
+              [
+                [
+                  "y"
+                ],
+                -50
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "A"
+            ],
+            [
+              "A",
+              "x"
+            ],
+            [
+              "A",
+              "y"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "x": 8,
+              "y": 26,
+              "width": 584,
+              "height": 366
+            },
+            {
+              "x": 10,
+              "y": 44,
+              "width": 387,
+              "height": 346
+            },
+            {
+              "x": 397,
+              "y": 44,
+              "width": 193,
+              "height": 346
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            -150,
+            -100,
+            -50
+          ],
+          "map": "total"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            150,
+            100,
+            50
+          ],
+          "map": "size"
+        },
+        {
+          "at": "parts.nodes.1.texts",
+          "is": [
+            "x",
+            "-100"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: values of both signs make no whole, and nothing is drawn",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                80
+              ],
+              [
+                [
+                  "y"
+                ],
+                -20
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": []
+        },
+        {
+          "at": "parts.whole.undrawn",
+          "is": "mixed"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Nothing is drawn: values of both signs stand in the whole, and no area or angle says one. Size by a magnitude, and colour by the value."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part of a hidden series makes no whole either",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                80
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "y"
+                ],
+                -20
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "b"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Nothing is drawn: values of both signs stand in the whole, and no area or angle says one. Size by a magnitude, and colour by the value."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: where every part is zero nothing is drawn",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                0
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Every part that has a value is zero: there is nothing to draw."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: and a part without a value among them is said",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                0
+              ],
+              [
+                [
+                  "y"
+                ],
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Every part that has a value is zero: there is nothing to draw.",
+            "1 part has no value."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: as it is among values of both signs",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                80
+              ],
+              [
+                [
+                  "y"
+                ],
+                -20
+              ],
+              [
+                [
+                  "z"
+                ],
+                null
+              ],
+              [
+                [
+                  "w"
+                ],
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Nothing is drawn: values of both signs stand in the whole, and no area or angle says one. Size by a magnitude, and colour by the value.",
+            "2 parts have no value."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: where no part has a value nothing is drawn",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                null
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "No part has a value."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a chart of no parts says so",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": []
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "There are no parts."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part too small for a pixel is said",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1000000
+              ],
+              [
+                [
+                  "y"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "A"
+            ],
+            [
+              "A",
+              "x"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 part is too small to see."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a sunburst has a ring a level, its parts from the top clockwise in the order they were handed in",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst",
+          "title": "Exposure"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 480
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.as",
+          "is": "sunburst"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              "Rates"
+            ],
+            [
+              "Rates",
+              "Swaps"
+            ],
+            [
+              "Rates",
+              "Swaps",
+              "USD 10Y"
+            ],
+            [
+              "Rates",
+              "Swaps",
+              "EUR 5Y"
+            ],
+            [
+              "Rates",
+              "Bonds"
+            ],
+            [
+              "Credit"
+            ],
+            [
+              "Credit",
+              "CDS"
+            ],
+            [
+              "Credit",
+              "CDS",
+              "iTraxx"
+            ],
+            [
+              "Credit",
+              "CDS",
+              "CDX"
+            ],
+            [
+              "Credit",
+              "Loans"
+            ],
+            [
+              "Credit",
+              "Loans",
+              "Term"
+            ]
+          ],
+          "map": "path"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "from": 0,
+              "to": 0.692308,
+              "inner": 51.461538,
+              "outer": 108.641026
+            },
+            {
+              "from": 0,
+              "to": 0.461538,
+              "inner": 108.641026,
+              "outer": 165.820513
+            },
+            {
+              "from": 0,
+              "to": 0.307692,
+              "inner": 165.820513,
+              "outer": 223
+            },
+            {
+              "from": 0.307692,
+              "to": 0.461538,
+              "inner": 165.820513,
+              "outer": 223
+            },
+            {
+              "from": 0.461538,
+              "to": 0.692308,
+              "inner": 108.641026,
+              "outer": 165.820513
+            },
+            {
+              "from": 0.692308,
+              "to": 1,
+              "inner": 51.461538,
+              "outer": 108.641026
+            },
+            {
+              "from": 0.692308,
+              "to": 0.923077,
+              "inner": 108.641026,
+              "outer": 165.820513
+            },
+            {
+              "from": 0.692308,
+              "to": 0.884615,
+              "inner": 165.820513,
+              "outer": 223
+            },
+            {
+              "from": 0.884615,
+              "to": 0.923077,
+              "inner": 165.820513,
+              "outer": 223
+            },
+            {
+              "from": 0.923077,
+              "to": 1,
+              "inner": 108.641026,
+              "outer": 165.820513
+            },
+            {
+              "from": 0.923077,
+              "to": 1,
+              "inner": 165.820513,
+              "outer": 223
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "map": "box"
+        },
+        {
+          "at": "parts.centre",
+          "is": {
+            "x": 300,
+            "y": 249
+          },
+          "near": 1e-06
+        },
+        {
+          "at": "parts.texts",
+          "is": [
+            {
+              "text": "Exposure",
+              "x": 300,
+              "y": 242,
+              "anchor": "middle",
+              "angle": 0,
+              "isName": false
+            },
+            {
+              "text": "1300",
+              "x": 300,
+              "y": 256,
+              "anchor": "middle",
+              "angle": 0,
+              "isName": true
+            }
+          ]
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              {
+                "text": "Rates",
+                "x": 365.880914,
+                "y": 287.474311,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "900",
+                "x": 365.880914,
+                "y": 301.474311,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Swaps",
+                "x": 436.230202,
+                "y": 225.458659,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "600",
+                "x": 436.230202,
+                "y": 239.458659,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "USD",
+                "x": 459.996504,
+                "y": 124.562387,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "10Y",
+                "x": 459.996504,
+                "y": 138.562387,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "400",
+                "x": 459.996504,
+                "y": 152.562387,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "EUR",
+                "x": 428.917846,
+                "y": 380.518166,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "5Y",
+                "x": 428.917846,
+                "y": 394.518166,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "200",
+                "x": 428.917846,
+                "y": 408.518166,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Bonds",
+                "x": 236.225682,
+                "y": 363.511812,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "300",
+                "x": 236.225682,
+                "y": 377.511812,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Credit",
+                "x": 234.119086,
+                "y": 203.525689,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "CDS",
+                "x": 171.687002,
+                "y": 193.337299,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "300",
+                "x": 171.687002,
+                "y": 207.337299,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "iTraxx",
+                "x": 111.238952,
+                "y": 202.47458,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "CDX",
+                "x": 189.562387,
+                "y": 82.003496,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "50",
+                "x": 189.562387,
+                "y": 96.003496,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Loans",
+                "x": 267.158527,
+                "y": 108.756908,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "100",
+                "x": 267.158527,
+                "y": 122.756908,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Term",
+                "x": 253.47458,
+                "y": 53.238952,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "100",
+                "x": 253.47458,
+                "y": 67.238952,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a level with one name is a whole ring, its name at the top",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "All of it",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                3
+              ],
+              [
+                [
+                  "y"
+                ],
+                1
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "from": 0,
+              "to": 1,
+              "inner": 56.793103,
+              "outer": 119.896552
+            },
+            {
+              "from": 0,
+              "to": 0.75,
+              "inner": 119.896552,
+              "outer": 183
+            },
+            {
+              "from": 0.75,
+              "to": 1,
+              "inner": 119.896552,
+              "outer": 183
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes.0.texts",
+          "is": [
+            {
+              "text": "All of it",
+              "x": 300,
+              "y": 113.655172,
+              "anchor": "middle",
+              "angle": 0,
+              "isName": true
+            },
+            {
+              "text": "4",
+              "x": 300,
+              "y": 127.655172,
+              "anchor": "middle",
+              "angle": 0,
+              "isName": false
+            }
+          ],
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a name that fits along the radius alone is turned so that it is read from the left, on either side",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "One"
+                ],
+                5
+              ],
+              [
+                [
+                  "Fourteen"
+                ],
+                5
+              ],
+              [
+                [
+                  "Three"
+                ],
+                85
+              ],
+              [
+                [
+                  "Fifteens"
+                ],
+                5
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 480
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              {
+                "text": "A",
+                "x": 300,
+                "y": 134.344828,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "100",
+                "x": 300,
+                "y": 148.344828,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "One",
+                "x": 328.87025,
+                "y": 59.720414,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "5",
+                "x": 328.87025,
+                "y": 73.720414,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Fourteen",
+                "x": 383.784729,
+                "y": 84.56321,
+                "anchor": "middle",
+                "angle": -63,
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Three",
+                "x": 271.12975,
+                "y": 424.279586,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "85",
+                "x": 271.12975,
+                "y": 438.279586,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Fifteens",
+                "x": 271.12975,
+                "y": 66.720414,
+                "anchor": "middle",
+                "angle": 81,
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a name longer than its ring is thick lies along the ring where the arc is wide enough, in two lines where one is not, upright on either side",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Class",
+            "Market"
+          ]
+        },
+        "series": [
+          {
+            "id": "g",
+            "name": "Government bonds",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "United States"
+                ],
+                30
+              ],
+              [
+                [
+                  "Japan"
+                ],
+                12
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Corporate bonds",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Banks"
+                ],
+                20
+              ],
+              [
+                [
+                  "Energy"
+                ],
+                8
+              ]
+            ]
+          },
+          {
+            "id": "e",
+            "name": "Private equities",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Europe"
+                ],
+                30
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 440,
+          "height": 360
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "from": 0,
+              "to": 0.42,
+              "inner": 48.413793,
+              "outer": 102.206897
+            },
+            {
+              "from": 0,
+              "to": 0.3,
+              "inner": 102.206897,
+              "outer": 156
+            },
+            {
+              "from": 0.3,
+              "to": 0.42,
+              "inner": 102.206897,
+              "outer": 156
+            },
+            {
+              "from": 0.42,
+              "to": 0.7,
+              "inner": 48.413793,
+              "outer": 102.206897
+            },
+            {
+              "from": 0.42,
+              "to": 0.62,
+              "inner": 102.206897,
+              "outer": 156
+            },
+            {
+              "from": 0.62,
+              "to": 0.7,
+              "inner": 102.206897,
+              "outer": 156
+            },
+            {
+              "from": 0.7,
+              "to": 1,
+              "inner": 48.413793,
+              "outer": 102.206897
+            },
+            {
+              "from": 0.7,
+              "to": 1,
+              "inner": 102.206897,
+              "outer": 156
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              {
+                "text": "Government",
+                "x": 301.865121,
+                "y": 174.980609,
+                "anchor": "middle",
+                "angle": 75.6,
+                "isName": true
+              },
+              {
+                "text": "bonds",
+                "x": 288.304957,
+                "y": 178.462268,
+                "anchor": "middle",
+                "angle": 75.6,
+                "isName": true
+              },
+              {
+                "text": "42",
+                "x": 274.744793,
+                "y": 181.943926,
+                "anchor": "middle",
+                "angle": 75.6,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "United States",
+                "x": 330.110003,
+                "y": 116.0004,
+                "anchor": "middle",
+                "angle": 54,
+                "isName": true
+              },
+              {
+                "text": "30",
+                "x": 318.783765,
+                "y": 124.229394,
+                "anchor": "middle",
+                "angle": 54,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Japan",
+                "x": 319.475917,
+                "y": 271.293635,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "12",
+                "x": 319.475917,
+                "y": 285.293635,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Corporate",
+                "x": 198.468041,
+                "y": 250.38352,
+                "anchor": "middle",
+                "angle": 21.6,
+                "isName": true
+              },
+              {
+                "text": "bonds",
+                "x": 193.314298,
+                "y": 263.400391,
+                "anchor": "middle",
+                "angle": 21.6,
+                "isName": true
+              },
+              {
+                "text": "28",
+                "x": 188.160554,
+                "y": 276.417261,
+                "anchor": "middle",
+                "angle": 21.6,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Banks",
+                "x": 203.819047,
+                "y": 317.085429,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "20",
+                "x": 203.819047,
+                "y": 331.085429,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Energy",
+                "x": 110.994353,
+                "y": 265.177087,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "Private",
+                "x": 148.615814,
+                "y": 144.136353,
+                "anchor": "middle",
+                "angle": -54,
+                "isName": true
+              },
+              {
+                "text": "equities",
+                "x": 159.942052,
+                "y": 152.365347,
+                "anchor": "middle",
+                "angle": -54,
+                "isName": true
+              },
+              {
+                "text": "30",
+                "x": 171.26829,
+                "y": 160.59434,
+                "anchor": "middle",
+                "angle": -54,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Europe",
+                "x": 115.553116,
+                "y": 120.114897,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a narrow arc has its name along the radius, as far out as the arc is a line wide",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Class",
+            "Market"
+          ]
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "Bonds",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Japan"
+                ],
+                95
+              ]
+            ]
+          },
+          {
+            "id": "k",
+            "name": "Cash",
+            "kind": "part",
+            "parts": [
+              [
+                [],
+                4.6
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 400,
+          "height": 340
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "from": 0,
+              "to": 0.953815,
+              "inner": 47.482759,
+              "outer": 100.241379
+            },
+            {
+              "from": 0,
+              "to": 0.953815,
+              "inner": 100.241379,
+              "outer": 153
+            },
+            {
+              "from": 0.953815,
+              "to": 1,
+              "inner": 47.482759,
+              "outer": 100.241379
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            [
+              {
+                "text": "Bonds",
+                "x": 210.679353,
+                "y": 245.085954,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "95",
+                "x": 210.679353,
+                "y": 259.085954,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Japan",
+                "x": 218.307463,
+                "y": 297.290207,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": true
+              },
+              {
+                "text": "95",
+                "x": 218.307463,
+                "y": 311.290207,
+                "anchor": "middle",
+                "angle": 0,
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Cash",
+                "x": 189.320647,
+                "y": 105.914046,
+                "anchor": "middle",
+                "angle": 81.686747,
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: small rings are drawn, and what has no room for its name is said",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 300,
+          "height": 150
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            {
+              "from": 0,
+              "to": 0.692308,
+              "inner": 13.384615,
+              "outer": 28.25641
+            },
+            {
+              "from": 0,
+              "to": 0.461538,
+              "inner": 28.25641,
+              "outer": 43.128205
+            },
+            {
+              "from": 0,
+              "to": 0.307692,
+              "inner": 43.128205,
+              "outer": 58
+            },
+            {
+              "from": 0.307692,
+              "to": 0.461538,
+              "inner": 43.128205,
+              "outer": 58
+            },
+            {
+              "from": 0.461538,
+              "to": 0.692308,
+              "inner": 28.25641,
+              "outer": 43.128205
+            },
+            {
+              "from": 0.692308,
+              "to": 1,
+              "inner": 13.384615,
+              "outer": 28.25641
+            },
+            {
+              "from": 0.692308,
+              "to": 0.923077,
+              "inner": 28.25641,
+              "outer": 43.128205
+            },
+            {
+              "from": 0.692308,
+              "to": 0.884615,
+              "inner": 43.128205,
+              "outer": 58
+            },
+            {
+              "from": 0.884615,
+              "to": 0.923077,
+              "inner": 43.128205,
+              "outer": 58
+            },
+            {
+              "from": 0.923077,
+              "to": 1,
+              "inner": 28.25641,
+              "outer": 43.128205
+            },
+            {
+              "from": 0.923077,
+              "to": 1,
+              "inner": 43.128205,
+              "outer": 58
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "6 parts and 5 branches have no room for their names: point at one to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: no total stands in the hole where a part has no value",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                3
+              ],
+              [
+                [
+                  "y"
+                ],
+                null
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.texts",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 part has no value and is not drawn: nothing it is in has a total or a share."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: parts take one more value as their colour, on one scale over every series; a branch has none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps"
+                ],
+                400
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300
+              ],
+              [
+                [
+                  "Notes"
+                ],
+                100
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                5,
+                null,
+                -3
+              ],
+              "centre": 0
+            }
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS"
+                ],
+                250
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                -10
+              ],
+              "centre": 0
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            null,
+            6,
+            null,
+            3,
+            null,
+            0
+          ],
+          "map": "band"
+        },
+        {
+          "at": "parts.nodes",
+          "is": [
+            true,
+            false,
+            true,
+            false,
+            true,
+            false
+          ],
+          "map": "uncoloured"
+        },
+        {
+          "at": "parts.colours",
+          "is": [
+            {
+              "seriesId": "r",
+              "from": -10,
+              "to": 10
+            },
+            {
+              "seriesId": "c",
+              "from": -10,
+              "to": 10
+            }
+          ]
+        },
+        {
+          "at": "colourKeys",
+          "is": [
+            "P&L"
+          ],
+          "map": "title"
+        },
+        {
+          "at": "colourKeys.0.ticks",
+          "is": [
+            {
+              "value": -10,
+              "y": 180,
+              "label": "-10"
+            },
+            {
+              "value": -5,
+              "y": 145,
+              "label": "-5"
+            },
+            {
+              "value": 0,
+              "y": 110,
+              "label": "0"
+            },
+            {
+              "value": 5,
+              "y": 75,
+              "label": "5"
+            },
+            {
+              "value": 10,
+              "y": 40,
+              "label": "10"
+            }
+          ]
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Rates: 1 part has no P&L: outlined, and not coloured."
+          ]
+        },
+        {
+          "at": "panels.0.legend",
+          "is": [
+            true,
+            true
+          ],
+          "map": "byColour"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: and keep it as a series is hidden",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps"
+                ],
+                400
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300
+              ],
+              [
+                [
+                  "Notes"
+                ],
+                100
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                5,
+                null,
+                -3
+              ],
+              "centre": 0
+            }
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS"
+                ],
+                250
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                -10
+              ],
+              "centre": 0
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "c"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "parts.nodes",
+          "is": [
+            null,
+            6,
+            null,
+            3
+          ],
+          "map": "band"
+        },
+        {
+          "at": "colourKeys",
+          "is": [
+            "P&L"
+          ],
+          "map": "title"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part says its names, its value, and its share of the whole and of each branch it is in",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "title": "Exposure"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "part": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Rates › Swaps › USD 10Y"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Exposure"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "400"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "30.8% of the whole"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of Swaps (600)",
+              "value": "66.7%",
+              "read": false
+            },
+            {
+              "name": "Share of Rates (900)",
+              "value": "44.4%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a branch says what it comes to and how many parts it holds",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "part": 1
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Rates › Swaps"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Value"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "600"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "46.2% of the whole, 2 parts"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of Rates (900)",
+              "value": "66.7%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: and the first level its share of the whole alone",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "part": 0
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Rates"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Value"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "900"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "69.2% of the whole, 3 parts"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "columns",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: where a part has no value, nothing it is in has a share",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                100
+              ],
+              [
+                [
+                  "y"
+                ],
+                null
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "z"
+                ],
+                60
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "part": 1
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "A › x"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Value"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "100"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of A",
+              "value": null,
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: and the branch it is in says how many of its parts have none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                100
+              ],
+              [
+                [
+                  "y"
+                ],
+                null
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "z"
+                ],
+                60
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "part": 0
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "A"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Value"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "2 parts, 1 without a value"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "columns",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part coloured by a column says its value there",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps"
+                ],
+                400
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300
+              ],
+              [
+                [
+                  "Notes"
+                ],
+                100
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                5,
+                null,
+                -3
+              ],
+              "centre": 0
+            }
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS"
+                ],
+                250
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                -10
+              ],
+              "centre": 0
+            }
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "part": 1
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Rates › Swaps"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "38.1% of the whole, P&L 5"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            {
+              "band": 6,
+              "diverging": true
+            }
+          ],
+          "map": "cell"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: and one without it that it has none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps"
+                ],
+                400
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300
+              ],
+              [
+                [
+                  "Notes"
+                ],
+                100
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                5,
+                null,
+                -3
+              ],
+              "centre": 0
+            }
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS"
+                ],
+                250
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                -10
+              ],
+              "centre": 0
+            }
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "part": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Rates › Bonds"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "28.6% of the whole, P&L has no value"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            {
+              "band": null,
+              "diverging": true
+            }
+          ],
+          "map": "cell"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part of a sunburst is read as one of a treemap is",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst",
+          "title": "Exposure"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "part": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Rates › Swaps › USD 10Y"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Exposure"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "400"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "30.8% of the whole"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of Swaps (600)",
+              "value": "66.7%",
+              "read": false
+            },
+            {
+              "name": "Share of Rates (900)",
+              "value": "44.4%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: the summary says the form, the levels, what each first branch comes to, and the largest part",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "title": "Exposure"
+        }
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "title": "Exposure"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Exposure. Treemap. Exposure by Desk, Product, Trade: 6 parts, 1300 in all. Rates: 3 parts, 900, 69.2%. Credit: 3 parts, 400, 30.8%. The largest part is Rates › Swaps › USD 10Y, 400, 30.8%."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: the figures an AI is told are the same",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst",
+          "title": "Exposure"
+        }
+      },
+      "figures": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Sunburst.",
+            "Exposure by Desk, Product, Trade: 6 parts, 1300 in all.",
+            "Rates: 3 parts, 900, 69.2%.",
+            "Credit: 3 parts, 400, 30.8%.",
+            "The largest part is Rates › Swaps › USD 10Y, 400, 30.8%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: and those of a hidden series are left out, the shares staying of the whole",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ]
+      },
+      "figures": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "r"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Treemap.",
+            "Value by Desk, Product, Trade: 6 parts, 1300 in all.",
+            "Credit: 3 parts, 400, 30.8%.",
+            "The largest part is Credit › CDS › iTraxx, 250, 19.2%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: the summary of a whole that lacks a value has no total",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                100
+              ],
+              [
+                [
+                  "y"
+                ],
+                null
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "z"
+                ],
+                60
+              ]
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "title": "Exposure"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Exposure. Treemap. Value by Desk, Product: 3 parts. A: 2 parts, one without a value, so no total. B: 1 part, 60. The largest part is A › x, 100."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: the summary of values of both signs says what there is",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                80
+              ],
+              [
+                [
+                  "y"
+                ],
+                -20
+              ]
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {},
+        "title": "Exposure"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Exposure. Treemap. Value by Desk, Product: 2 parts."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: the table has a part a row, a level a column, and what colours it last",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps"
+                ],
+                400
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300
+              ],
+              [
+                [
+                  "Notes"
+                ],
+                100
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                5,
+                null,
+                -3
+              ],
+              "centre": 0
+            }
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS"
+                ],
+                250
+              ]
+            ],
+            "colourBy": {
+              "title": "P&L",
+              "values": [
+                -10
+              ],
+              "centre": 0
+            }
+          }
+        ],
+        "parts": {
+          "title": "Exposure"
+        }
+      },
+      "csv": {
+        "form": "table",
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "header",
+          "is": [
+            "Desk",
+            "Product",
+            "Exposure",
+            "P&L"
+          ]
+        },
+        {
+          "at": "rows",
+          "is": [
+            [
+              "Rates",
+              "Swaps",
+              "400",
+              "5"
+            ],
+            [
+              "Rates",
+              "Bonds",
+              "300",
+              ""
+            ],
+            [
+              "Rates",
+              "Notes",
+              "100",
+              "-3"
+            ],
+            [
+              "Credit",
+              "CDS",
+              "250",
+              "-10"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: a part that ends early leaves the levels after it empty",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ]
+      },
+      "csv": {
+        "form": "table",
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "header",
+          "is": [
+            "Desk",
+            "Product",
+            "Trade",
+            "Value"
+          ]
+        },
+        {
+          "at": "rows",
+          "is": [
+            [
+              "Rates",
+              "Swaps",
+              "USD 10Y",
+              "400"
+            ],
+            [
+              "Rates",
+              "Swaps",
+              "EUR 5Y",
+              "200"
+            ],
+            [
+              "Rates",
+              "Bonds",
+              "",
+              "300"
+            ],
+            [
+              "Credit",
+              "CDS",
+              "iTraxx",
+              "250"
+            ],
+            [
+              "Credit",
+              "CDS",
+              "CDX",
+              "50"
+            ],
+            [
+              "Credit",
+              "Loans",
+              "Term",
+              "100"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: the rows for a program hold a part each",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "r",
+            "name": "Rates",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "Swaps",
+                  "USD 10Y"
+                ],
+                400,
+                "t1"
+              ],
+              [
+                [
+                  "Swaps",
+                  "EUR 5Y"
+                ],
+                200,
+                "t2"
+              ],
+              [
+                [
+                  "Bonds"
+                ],
+                300,
+                "t3"
+              ]
+            ]
+          },
+          {
+            "id": "c",
+            "name": "Credit",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "CDS",
+                  "iTraxx"
+                ],
+                250,
+                "t4"
+              ],
+              [
+                [
+                  "CDS",
+                  "CDX"
+                ],
+                50,
+                "t5"
+              ],
+              [
+                [
+                  "Loans",
+                  "Term"
+                ],
+                100,
+                "t6"
+              ]
+            ]
+          }
+        ]
+      },
+      "csv": {
+        "form": "long",
+        "metrics": {
+          "width": 600,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿Desk,Product,Trade,Quantity,Value,Kind\r\nRates,Swaps,USD 10Y,Value,400,part\r\nRates,Swaps,EUR 5Y,Value,200,part\r\nRates,Bonds,,Value,300,part\r\nCredit,CDS,iTraxx,Value,250,part\r\nCredit,CDS,CDX,Value,50,part\r\nCredit,Loans,Term,Value,100,part\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0950: another kind of series beside a Part",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          },
+          {
+            "id": "l",
+            "name": "Level",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' is a Part of a whole, and 'Level' beside it is none: only parts of one whole are drawn together."
+    },
+    {
+      "name": "ADR-0950: parts on a series that is no Part",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "Level",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ],
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Level' has parts with their names in a tree, but is not a Part."
+    },
+    {
+      "name": "ADR-0950: a form without a Part",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "Level",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "sunburst"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says how its Parts are drawn, and 'Level' is none."
+    },
+    {
+      "name": "ADR-0950: a Part on an axis of numbers",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' is a Part, whose levels are the names of a labels axis, and this chart's positions are numbers."
+    },
+    {
+      "name": "ADR-0950: a Part handed in as points",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' is a Part, handed in as its parts, each with its names and its value, not as points."
+    },
+    {
+      "name": "ADR-0950: an axis that names no level",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": []
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' is a Part and the axis names no level: it takes one name for each, the first for what a series is."
+    },
+    {
+      "name": "ADR-0950: a level without a name",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            " "
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Level 2 of 'A' has no name, and nothing else says what its names are of."
+    },
+    {
+      "name": "ADR-0950: two levels of one name",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Two levels of 'A' are named 'Desk', and nothing else tells them apart."
+    },
+    {
+      "name": "ADR-0950: positions that run down",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' is a Part, which stands along no axis: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
+    },
+    {
+      "name": "ADR-0950: a path longer than the levels",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x",
+                  "y"
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A › x › y' has 3 names with its series', and the axis names 2 levels."
+    },
+    {
+      "name": "ADR-0950: a name that is blank",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ],
+              [
+                [
+                  " "
+                ],
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Part 2 of 'A' has a name that is blank, and nothing else says what it is."
+    },
+    {
+      "name": "ADR-0950: two parts of one path",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ],
+              [
+                [
+                  "x"
+                ],
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Two parts are named 'A › x', and nothing else tells them apart: add them up, or name them by one level more."
+    },
+    {
+      "name": "ADR-0950: a part with parts under it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product",
+            "Trade"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ],
+              [
+                [
+                  "x",
+                  "y"
+                ],
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A › x › y' stands under 'A › x', which has a value of its own: a branch comes to what its parts do."
+    },
+    {
+      "name": "ADR-0950: a second panel",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "y"
+                ],
+                1
+              ]
+            ],
+            "panel": "Other"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Parts of one whole are read in one panel, and 'B' is in another than 'A'."
+    },
+    {
+      "name": "ADR-0950: the right axis",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ],
+            "axis": "right"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' is a Part, which is read by its area or its angle and on no right axis."
+    },
+    {
+      "name": "ADR-0950: a Stack",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ],
+            "stack": "s"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' is in the stack 's', but is not an Amount or a Level: a rate or a price added to another is no quantity."
+    },
+    {
+      "name": "ADR-0950: Point Labels, its name being written in it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ],
+            "pointLabels": {
+              "at": [
+                "last"
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' asks for Point Labels, but a Part's name and its value are written in it wherever they fit."
+    },
+    {
+      "name": "ADR-0950: a size from a column",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ],
+            "sizeBy": {
+              "title": "Size",
+              "values": [
+                1
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'A' takes a size from a column, and a Part's size is its value."
+    },
+    {
+      "name": "ADR-0950: a Reference Line",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 5
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Limit' stands at one value of an axis, and Parts are read by their area or their angle."
+    },
+    {
+      "name": "ADR-0950: a form of circles",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": "'A' is a Part, which is drawn as a treemap or a sunburst and not as a pie."
+    },
+    {
+      "name": "ADR-0950: a heat map",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": "'A' is a Part, which is drawn as a treemap or a sunburst and not as a heat map."
+    },
+    {
+      "name": "ADR-0950: a form of Profiles",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ],
+        "profiles": {
+          "as": "matrix"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says how its Profiles are drawn, and 'A' is none."
+    },
+    {
+      "name": "ADR-0950: an axis break",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk",
+            "Product"
+          ]
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "part",
+            "parts": [
+              [
+                [
+                  "x"
+                ],
+                1
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "An axis break leaves out a stretch of an axis, and Parts have none."
+    }
+  ]
+}

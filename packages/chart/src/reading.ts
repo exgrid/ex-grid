@@ -15,6 +15,8 @@ import { firstBy, greatest, least } from './numbers';
 import { pointName, profileName } from './point-labels';
 import { boxesIn } from './price-boxes';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
+import { middleOfPart, type PlacedPart } from './part-layout';
+import { partShare, writePath } from './parts';
 import { bandsOf, colourSaid, profilesOf, writeColumn, type PlacedProfiles } from './profiles';
 import { yOf, type ChartMark, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { pointedSlices } from './round';
@@ -311,6 +313,36 @@ function readingOfRow({ axis, profiles }: ChartDefinition, placed: PlacedProfile
         columns: Object.freeze(values.map((v, i) => Object.freeze({
             name: elementAt(placed.scales, i).name, value: v === null ? null : writeColumn(elementAt(columns, i), v), read: pair !== undefined && pair.includes(i),
         }))),
+    });
+}
+
+/**
+ * What the tooltip says over a Part, or over the strip or the arc of a branch (ADR-0950), by its place among those drawn: its names, what it comes to, its share of
+ * the whole, and its share of each branch it is in.
+ */
+export function readingOfPart(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    const { parts } = scene;
+    const node = parts?.nodes[index];
+    if (parts === null || node === undefined) {
+        throw new RangeError(`The scene has no part ${String(index)}; it has ${String(parts === null ? 0 : parts.nodes.length)}.`);
+    }
+    const s = seriesOf(definition, node.seriesId);
+    const written = ({ total }: Pick<PlacedPart, 'total'>): string | null => (total === null ? null : writeValue(s, total));
+    const share = partShare(node, parts.whole);
+    const count = node.points.length;
+    const note = join(share === null ? null : `${share} of the whole`, node.point !== null ? colourSaid(s, node.point)
+        : `${count === 1 ? '1 part' : `${String(count)} parts`}${node.lacking === 0 ? '' : `, ${String(node.lacking)} without a value`}`);
+    const isOver = ({ seriesId, path }: PlacedPart): boolean => seriesId === node.seriesId && path.length < node.path.length && path.every((name, i) => name === node.path[i]);
+    const diverging = s.colourBy?.centre !== undefined;
+    return Object.freeze({
+        ...reading(writePath(node.path), [Object.freeze({
+            ...readingLine(s, parts.title, lookOf(scene, 0, s.id), written(node), note, middleOfPart(parts, node).y), cell: s.colourBy === undefined ? null : Object.freeze({ band: node.band, diverging }),
+        })], 0),
+        // The nearest branch first, whose name stands beside the part's.
+        columns: Object.freeze(parts.nodes.filter(isOver).toReversed().map(over => {
+            const total = written(over);
+            return Object.freeze({ name: `Share of ${elementAt(over.path, over.path.length - 1)}${total === null ? '' : ` (${total})`}`, value: partShare(node, over), read: false });
+        })),
     });
 }
 

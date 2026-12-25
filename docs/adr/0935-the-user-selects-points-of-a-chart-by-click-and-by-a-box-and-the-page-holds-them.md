@@ -82,3 +82,5 @@ Point of an Amount per period was outlined, and taken by a box, at the height of
 
 *Note of 2026-12-25, [ADR-0949](./0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md):* a Selected Point of a Profile names its series, its Row Key and, as its position, its place in the series, since a Profile stands at no position. On a chart of Profiles there is no
 range to narrow, and a plain drag narrows what is chosen: it chooses where nothing is, and leaves the rows in the box where some are. Shift, Ctrl and *Select points* are as everywhere.
+
+*Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* a Selected Point of a Part names its series, its Row Key and, as its position, its place in the series, and a click on a branch of Parts selects every part in it.

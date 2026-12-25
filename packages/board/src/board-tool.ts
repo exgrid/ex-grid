@@ -881,7 +881,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                     "type": "object",
                     "additionalProperties": false,
                     "required": ["version", "axis", "series"],
-                    "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared, each against its own limit or budget where target names one, or, on an axis with bins, how many of its rows each bin holds, a histogram; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; distribution, how the values at each position are spread, such as each desk's daily P&L over a year, a box plot, or with outline a violin plot and with dots every value: its rows are the values themselves, one a row and many a position, never quartiles worked out before; span, the two values a position lies between, such as a day's low and high, a bar from the one to the other, or one quantity at two moments, such as each desk's exposure last year and this, two circles and the line between them; profile, one thing measured on several quantities, such as a trade's delta, gamma, vega and rating, which columns names in place of x and y: each row is a line across a scale for each column, or with matrix a dot in the plot of every two of them, for which quantities go together and what some rows have in common; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position, or, where the axis' drill names the columns under it, any number, which each bar adds up and a click opens: rows of a longer table are otherwise added up before they are handed in, or drawn as a pivot. For the largest or the smallest few give the axis an order, and for a Pareto chart the amount a cumulative as well. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
+                    "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared, each against its own limit or budget where target names one, or, on an axis with bins, how many of its rows each bin holds, a histogram; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; distribution, how the values at each position are spread, such as each desk's daily P&L over a year, a box plot, or with outline a violin plot and with dots every value: its rows are the values themselves, one a row and many a position, never quartiles worked out before; span, the two values a position lies between, such as a day's low and high, a bar from the one to the other, or one quantity at two moments, such as each desk's exposure last year and this, two circles and the line between them; profile, one thing measured on several quantities, such as a trade's delta, gamma, vega and rating, which columns names in place of x and y: each row is a line across a scale for each column, or with matrix a dot in the plot of every two of them, for which quantities go together and what some rows have in common; part, a quantity that adds up, with the names of what it is in, such as a market value by asset class, desk and issuer, which levels names in place of x: rectangles within rectangles, a treemap, or rings round a total with parts at sunburst, for which of many parts make up a whole, each with its share; never a quantity that does not add up, such as a VaR or a rate, and never one of both signs, such as a P&L, which is given in colour over a size that has one; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position, or, where the axis' drill names the columns under it, any number, which each bar adds up and a click opens: rows of a longer table are otherwise added up before they are handed in, or drawn as a pivot. For the largest or the smallest few give the axis an order, and for a Pareto chart the amount a cumulative as well. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
                     "properties": {
                       "version": { "const": 1, "description": "The version of the Chart Spec." },
                       "title": { "type": "string", "description": "The chart's title." },
@@ -931,6 +931,10 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                       "matrix": {
                         "type": "boolean",
                         "description": "true draws profile series as a scatter plot of every two of their columns, and not as lines: for up to some six columns."
+                      },
+                      "parts": {
+                        "enum": ["treemap", "sunburst"],
+                        "description": "How a part series is drawn: a treemap by default, which has room for hundreds of parts, or a sunburst, whose rings show the levels, for some tens."
                       },
                       "notes": {
                         "type": "array",
@@ -1297,10 +1301,10 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
       "properties": {
         "id": { "type": "string", "description": "Its identity, unique in the chart." },
         "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-        "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile"] },
+        "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile", "part"] },
         "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
         "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
-        "y": { "type": "string", "description": "The column of its values; every kind but priceRange, profile and a span with from and to, and left out for an amount on an axis with bins." },
+        "y": { "type": "string", "description": "The column of its values; every kind but priceRange, profile and a span with from and to, and left out for an amount on an axis with bins. A part's is its size: name a magnitude, and colour by a value of either sign." },
         "columns": {
           "type": "array",
           "minItems": 2,
@@ -1311,6 +1315,17 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
             ]
           },
           "description": "A profile's columns, in the order their scales stand: each of numbers, or of a few names such as a rating. The axis is then {\"values\": \"labels\"} and says nothing else."
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              { "type": "string" },
+              { "type": "object", "additionalProperties": false, "required": ["column"], "properties": { "column": { "type": "string" }, "title": { "type": "string" } } }
+            ]
+          },
+          "description": "The columns that hold what a part is in, outermost first and its own name last, such as [\"asset_class\", \"desk\", \"issuer\"]. Rows that have every name in common are added up into one part. A chart of parts has one series, and its axis is {\"values\": \"labels\"} and says nothing else."
         },
         "open": { "type": "string", "description": "A priceRange's open column, optional." },
         "high": { "type": "string", "description": "A priceRange's high column." },
@@ -1701,7 +1716,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
       "type": "object",
       "additionalProperties": false,
       "required": ["column", "scale"],
-      "description": "An observation's colour read from a column, in bands; its colour bar is always drawn. Never a colour value.",
+      "description": "An observation's, a profile's or a part's colour read from a column, in bands; its colour bar is always drawn. Never a colour value.",
       "properties": {
         "column": { "type": "string", "description": "The column of one value a point." },
         "scale": {
@@ -1709,7 +1724,8 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
           "description": "sequential from the lowest to the highest; diverging from a centre."
         },
         "centre": { "type": "number", "description": "A diverging scale's value that means nothing, such as 0 for a P&L or 1 for a ratio." },
-        "title": { "type": "string", "description": "What the values are; by default the column's name." }
+        "title": { "type": "string", "description": "What the values are; by default the column's name." },
+        "adds": { "type": "boolean", "description": "A part's alone: true where the column's values add up as its size does, such as a P&L, and several rows are one part." }
       }
     },
     "size": {

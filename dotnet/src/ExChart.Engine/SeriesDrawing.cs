@@ -82,6 +82,8 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
             SeriesKind.Span => new SeriesDrawing([], []) { Spans = Engine.Spans.Of(series) },
             // Its rows stand at no position: Profiles lays them out (ADR-0949).
             SeriesKind.Profile => new SeriesDrawing([], []),
+            // Its parts stand along no axis: PartLayout places them (ADR-0950).
+            SeriesKind.Part => new SeriesDrawing([], []),
             _ => throw new ChartRefusedException($"'{series.Name}' declares no Series Kind."),
         };
 

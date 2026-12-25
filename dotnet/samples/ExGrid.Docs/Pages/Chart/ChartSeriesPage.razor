@@ -13,6 +13,7 @@
             <li><strong>Distribution</strong>: many values at one position, as a desk's days. A box from its lower to its upper quartile, with its median and its whiskers. See <a href="exchart/series#box-plots">Box plots</a> below.</li>
             <li><strong>Span</strong>: two values at one position and what lies between them, as a day's low and high, or a desk's risk last year and this. A bar from the lower to the higher, or two circles and a line where the two have names. See <a href="exchart/series#ranges-and-dumbbells">Ranges and dumbbells</a> below.</li>
             <li><strong>Change</strong>: what a position adds to the ones before it, as each step of a P&amp;L explain. A bar from where the last one ended. See <a href="exchart/series#waterfall">Waterfall</a> below.</li>
+            <li><strong>Part</strong>: a quantity that adds up with the others to one whole, as a holding's value in a book, in a tree of names. A rectangle or an arc as large as its value. See <a href="exchart/series#treemaps-and-sunbursts">Treemaps and sunbursts</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
@@ -204,6 +205,41 @@
             hand in; and there is no 3D pie, whose nearer slices look larger than they are.
         </p>
         <DocsExample Builtin="typeof(RoundShares)" Mud="typeof(RoundSharesMud)" Files="@(["Examples/Chart/RegionalMix.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Treemaps and sunbursts">
+        <p>
+            A pie shows one level of a few parts. What a book is made of has more: an asset class, the markets in it, the holdings in those. A
+            <strong>Part</strong> series (ADR-0950) draws every level at once, in one of two forms:
+        </p>
+        <ul>
+            <li><strong>As a treemap</strong>, the default: rectangles within rectangles, each as large as its value. It holds hundreds of parts, and with a second value read by colour it is the map of a market.</li>
+            <li><strong>As a sunburst</strong>, <code>As = PartShape.Sunburst</code>: a ring for each level round the total. It shows the levels better and holds fewer parts.</li>
+        </ul>
+        <p>
+            The chart's axis is <code>ChartAxis.Categories</code> with the levels' names, outermost first. A series is a branch of the first level, so an asset class has
+            its colour and its legend entry, and <code>ChartSeries.Branch</code> takes a <code>ChartPart</code> for each holding: its names at the levels under that, its value and its Row Key. A part may
+            end early, as Cash does here, which is in no market. <code>Parts</code> on the definition says the form and what the values are.
+        </p>
+        <p>
+            <strong>Two holdings of one value have one area, wherever they stand.</strong> The strip with a branch's name is room beside its parts and none of theirs.
+            The largest stands first, and this is the one place where a chart here sorts what you handed in; a sunburst keeps your order. A name is written where the whole of it fits, never cut,
+            and the note counts those left out for the pointer to read.
+        </p>
+        <p>
+            Point at a holding and the tooltip gives its share of the whole and of each branch it is in; point at a branch's name for what it comes to. A click chooses a holding, and on a branch
+            every holding in it, so your page can add them up, as here, or show them in a grid. <kbd>Ctrl</kbd> with a click adds to them. The arrow keys go from part to part.
+        </p>
+        <p>
+            <code>ColourBy</code> colours each part by one value more, the day's move here, about a centre if it has one. A branch is then grey: a move in per cent does not add up, and the chart
+            takes no mean you did not ask for.
+        </p>
+        <p>
+            <strong>There is a whole, or nothing is drawn.</strong> Values of both signs are no parts of one, and the chart says so instead of drawing them by their size: hand in a magnitude, and
+            colour by the value with its sign. A part without a value is counted in a note, and no branch it is in has a total or a share. Take an asset class out by its legend entry and its place stays empty, the others keeping
+            their size. For a Value at Risk, which does not add up, use <a href="exchart/series#amounts-as-bars">bars</a>.
+        </p>
+        <DocsExample Builtin="typeof(PartsOfABook)" Mud="typeof(PartsOfABookMud)" Files="@(["Examples/Chart/BookTree.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Histograms">

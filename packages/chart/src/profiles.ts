@@ -272,7 +272,8 @@ export function wholeColour({ colourBy }: ChartSeries, all: readonly ChartSeries
         : { ...colourBy, values: all.flatMap(s => (s.colourBy !== undefined && s.colourBy.title === colourBy.title && s.colourBy.centre === colourBy.centre ? s.colourBy.values : [])) };
 }
 
-const coloursOf = (all: readonly ChartSeries[]): readonly ProfileColours[] => Object.freeze(all.flatMap(s => {
+/** What the colours of every series run over that takes them from a column: one scale for all that read the same. */
+export const coloursOf = (all: readonly ChartSeries[]): readonly ProfileColours[] => Object.freeze(all.flatMap(s => {
     const whole = wholeColour(s, all);
     if (whole === undefined) {
         return [];

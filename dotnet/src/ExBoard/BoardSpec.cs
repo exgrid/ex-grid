@@ -109,7 +109,7 @@ public sealed record BoardChartView : BoardView
     /// <summary>What each of its series reads its points from: what a link that starts at the chart is held to (ADR-0936).</summary>
     public IReadOnlyList<BoardChartSeries> Series { get; }
 
-    /// <summary>What the positions of its axis are: what charts read together share (ADR-0932). Null for one drawn as circles, which is read along no axis.</summary>
+    /// <summary>What the positions of its axis are: what charts read together share (ADR-0932). Null for one read along no axis: circles, rows on several columns, or the parts of a whole.</summary>
     public AxisValues? Axis { get; }
 
     /// <summary>The Chart Period it opens at, its axis' <c>shows</c> (ADR-0939); null for the whole.</summary>
@@ -419,7 +419,7 @@ public static partial class BoardSpec
                 if (view is not BoardChartView chart)
                     throw new BoardRefusedException(at, $"The list names view '{id}', a {KindOf(view)}; charts are read together, and no other view.");
                 if (chart.Axis is null)
-                    throw new BoardRefusedException(at, $"The list names view '{id}', drawn as circles, which are read along no axis.");
+                    throw new BoardRefusedException(at, $"The list names view '{id}', whose chart is read along no axis.");
                 if (!placed.Add(id))
                     throw new BoardRefusedException(at, $"View '{id}' stands in another list already; a chart is read with those of one list.");
                 first ??= chart;
@@ -849,7 +849,8 @@ public static partial class BoardSpec
         var reads = new List<BoardChartSeries>();
         foreach (var one in series.EnumerateArray())
             reads.Add(new BoardChartSeries(one.GetProperty("data").GetString()!, one.TryGetProperty("x", out var x) ? x.GetString() : null));
-        AxisValues? axis = spec.TryGetProperty("round", out _) ? null : spec.GetProperty("axis").GetProperty("values").GetString() switch
+        var isAlong = !spec.TryGetProperty("round", out _) && !series.EnumerateArray().Any(one => one.GetProperty("kind").GetString() is "profile" or "part");
+        AxisValues? axis = !isAlong ? null : spec.GetProperty("axis").GetProperty("values").GetString() switch
         {
             "dates" => AxisValues.Dates,
             "numbers" => AxisValues.Numbers,

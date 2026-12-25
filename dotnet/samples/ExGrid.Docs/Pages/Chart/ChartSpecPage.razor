@@ -145,6 +145,13 @@
             "A donut a currency" does. A pie of a series that is no share, or with a limit on it, is refused in words that say what to write.
         </p>
         <p>
+            <code>"kind": "part"</code> (ADR-0950) draws what a whole is made of on several levels, as a <a href="exchart/series#treemaps-and-sunbursts">treemap or a sunburst</a>:
+            <code>"levels": ["asset_class", "market", "holding"]</code> names the columns that hold what a value is in, outermost first, in place of <code>x</code>, and <code>y</code> the value. The first level's
+            names are the chart's series. <code>"parts": "sunburst"</code> at the top of the spec draws rings; without it, or with <code>"treemap"</code>, rectangles.
+            Rows that share every name are added up into one part and the answer says how many were, so the "A treemap" button's book is shown by market without its holdings. A <code>colour</code>
+            then says <code>"adds": true</code> where its column adds up as well, as a P&amp;L does; without it the spec is refused, since a return in per cent has no sum.
+        </p>
+        <p>
             <code>"bins"</code> on an axis of numbers makes a <a href="exchart/series#histograms">histogram</a> (ADR-0903): an
             <code>"amount"</code> then names <code>x</code> and no <code>y</code>, and is how many of its rows lie in each bin. The model counts
             nothing and names no edges. It writes <code>"bins": {}</code> for the width the values ask for, or

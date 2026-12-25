@@ -298,6 +298,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>Its rows on a scale for each column, or null for a chart with an axis of positions (ADR-0949): its panels are then the plots of every two columns, or one over all the scales.</summary>
     public PlacedProfiles? Profiles { get; init; }
 
+    /// <summary>Its Parts within one another, or null for a chart that has none (ADR-0950): its one panel is then the whole of them.</summary>
+    public PlacedParts? Parts { get; init; }
+
     /// <summary>Whether a visible series is an Observation, and a drag then narrows both axes (ADR-0290), or a Profile (ADR-0949): the pointer finds the nearest mark.</summary>
     public bool Scatter { get; init; }
 
@@ -402,6 +405,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return HeatScene(definition, heat, metrics, view, style);
         if (definition.Profiles is { } drawing)
             return ProfileScene(definition, drawing, metrics, view, legend);
+        if (definition.Parts is { } tree)
+            return PartScene(definition, tree, metrics, view, legend);
         var usual = UsualRoom(metrics);
         var (scene, end) = LayOut(definition, metrics, view, style, independentScales, legend, usual);
         // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
@@ -976,28 +981,63 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // A series' entry in the legend with the key of `kind`, of a chart with no Change, whose words would be entries of their own.
     private static LegendEntry EntryAs(SeriesKind kind, ChartSeries s, Box box, ChartDefinition definition, Dictionary<string, string> keys, IReadOnlyDictionary<string, SeriesLook> looks, HashSet<string> visible) =>
-        new(keys[s.Id], LegendName(s), looks[s.Id], definition.Series.Where(o => keys[o.Id] == keys[s.Id]).All(o => !visible.Contains(o.Id)), box) { Kind = kind, ByColour = kind == SeriesKind.Profile && s.ColourBy is not null };
+        new(keys[s.Id], LegendName(s), looks[s.Id], definition.Series.Where(o => keys[o.Id] == keys[s.Id]).All(o => !visible.Contains(o.Id)), box) { Kind = kind, ByColour = kind is SeriesKind.Profile or SeriesKind.Part && s.ColourBy is not null };
+
+    // What a chart with no axis has beside its marks: the legend, a key for each column a colour is read from over every series' values, and the box left for it.
+    private sealed record FramedPieces(List<ChartSeries> Visible, IReadOnlyDictionary<string, SeriesLook> Looks, bool ColoursRepeat, double From, double To, Box Box,
+        Func<SeriesKind, EquatableList<LegendEntry>> LegendOf, EquatableList<ColourKey> ColourKeys, EquatableList<SizeKey> SizeKeys);
+
+    private static FramedPieces Pieces(ChartDefinition definition, ChartMetrics metrics, ChartView view, LegendPlacement placement)
+    {
+        var (looks, coloursRepeat) = Appearance.Of(definition, metrics.ColourSlots);
+        // What it is of is read together, so no range of it is shown, whatever the view asks.
+        var framed = Frame(definition, metrics, new ChartView(view.Hidden), new AxisRoom(0, 0, 0), placement);
+        var visible = framed.Visible;
+        // A key for each column a colour is read from, over the values of every series, where a scatter has one for each series.
+        var keyed = visible.Select(s => Engine.Profiles.WholeColour(s, definition.Series) is { } whole ? s with { ColourBy = whole } : s).DistinctBy(s => (s.ColourBy?.Title, s.ColourBy?.Centre)).ToList();
+        var plotWidth = Math.Max(1, framed.PlotWidth + PointScales.ColumnWidth(visible, metrics) - PointScales.ColumnWidth(keyed, metrics));
+        var pad = metrics.Padding;
+        var keys = LegendKeys(definition.Series);
+        var items = LegendItems(definition.Series, keys, definition.Series[0].Panel);
+        double EntryWidth(LegendItem item) => LegendItemWidth(item, metrics);
+        var rows = placement.Position is LegendPosition.Top or LegendPosition.Bottom ? Rows(items, EntryWidth, plotWidth) : [];
+        var band = rows.Count == 0 ? 0 : rows.Count * metrics.LineHeight + pad / 2;
+        var onTop = placement.Position == LegendPosition.Top;
+        var box = new Box(framed.PlotLeft, pad + (onTop ? band : 0), plotWidth, Math.Max(1, metrics.Height - 2 * pad - band));
+        var ids = visible.Select(s => s.Id).ToHashSet();
+        var (colourKeys, sizeKeys) = PointScales.Keys(keyed, framed.PlotLeft + plotWidth + PointScales.Gap(metrics), box.Y, box.Height, metrics);
+        return new FramedPieces(visible, looks, coloursRepeat, framed.From, framed.To, box,
+            kind => PlaceLegend(items, rows, placement, metrics, box, onTop ? pad : box.Y + box.Height + pad / 2, EntryWidth).Select(p => EntryAs(kind, p.Item.Series!, p.Box, definition, keys, looks, ids)).ToEquatableList(),
+            colourKeys.ToEquatableList(), sizeKeys.ToEquatableList());
+    }
+
+    // Parts within one another (ADR-0950): the legend, and in what is left of the chart a rectangle or a ring for each.
+    private static ChartScene PartScene(ChartDefinition definition, PartDrawing drawing, ChartMetrics metrics, ChartView view, LegendPlacement placement)
+    {
+        var (visible, looks, coloursRepeat, from, to, box, legendOf, colourKeys, sizeKeys) = Pieces(definition, metrics, view, placement);
+        var (parts, said) = PartLayout.Place(new(definition.Axis, drawing, definition.Series, visible, box, metrics));
+        var notes = new List<string>(definition.Notes);
+        notes.AddRange(Unmatched(definition, view));
+        notes.AddRange(said);
+        if (coloursRepeat)
+            notes.Add(Repeating);
+        var pieces = visible.Select(s => new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, looks[s.Id], s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty, EquatableList<DrawnMarker>.Empty,
+            EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty) { ColourDiverging = s.ColourBy?.Centre is not null }).ToEquatableList();
+        return new ChartScene(new[] { new PanelScene(definition.Series[0].Panel, box, null, null, null, pieces, legendOf(SeriesKind.Part)) }.ToEquatableList(),
+            EquatableList<(double, double, string?)>.Empty, from, to, notes.ToEquatableList(), EquatableList<(double, double)>.Empty)
+        {
+            Parts = parts,
+            ColourKeys = colourKeys,
+            SizeKeys = sizeKeys,
+        };
+    }
 
     // Rows read on several columns (ADR-0949): the legend, and in what is left of the chart a scale for each column or a plot for every two.
     private static ChartScene ProfileScene(ChartDefinition definition, ProfileDrawing drawing, ChartMetrics metrics, ChartView view, LegendPlacement placement)
     {
-        var (looks, coloursRepeat) = Appearance.Of(definition, metrics.ColourSlots);
-        // The columns are read together, so no range of them is shown, whatever the view asks.
-        var framed = Frame(definition, metrics, new ChartView(view.Hidden), new AxisRoom(0, 0, 0), placement);
-        var visible = framed.Visible;
-        // A key for each column a colour is read from, over the rows of every series, where a scatter has one for each series.
-        var keyed = visible.Select(s => Engine.Profiles.WholeColour(s, definition.Series) is { } whole ? s with { ColourBy = whole } : s).DistinctBy(s => (s.ColourBy?.Title, s.ColourBy?.Centre)).ToList();
-        var plotWidth = Math.Max(1, framed.PlotWidth + PointScales.ColumnWidth(visible, metrics) - PointScales.ColumnWidth(keyed, metrics));
+        var (visible, looks, coloursRepeat, from, to, box, legendOf, colourKeys, sizeKeys) = Pieces(definition, metrics, view, placement);
         var lh = metrics.LineHeight;
-        var pad = metrics.Padding;
-        var keys = LegendKeys(definition.Series);
         var panel = definition.Series[0].Panel;
-        var items = LegendItems(definition.Series, keys, panel);
-        double EntryWidth(LegendItem item) => LegendItemWidth(item, metrics);
-        var rows = placement.Position is LegendPosition.Top or LegendPosition.Bottom ? Rows(items, EntryWidth, plotWidth) : [];
-        var band = rows.Count == 0 ? 0 : rows.Count * lh + pad / 2;
-        var onTop = placement.Position == LegendPosition.Top;
-        var box = new Box(framed.PlotLeft, pad + (onTop ? band : 0), plotWidth, Math.Max(1, metrics.Height - 2 * pad - band));
         var (profiles, plots, unfit) = Engine.Profiles.Place(new(definition.Axis, drawing, definition.Series, visible, box, metrics));
         var matrix = drawing.As == ProfileShape.Matrix;
         var drawn = profiles.Placed.Count > 0;
@@ -1017,20 +1057,17 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             notes.Add("Each column stays on a proportional scale of its own.");
         if (coloursRepeat)
             notes.Add(Repeating);
-        var ids = visible.Select(s => s.Id).ToHashSet();
-        var legend = PlaceLegend(items, rows, placement, metrics, box, onTop ? pad : box.Y + box.Height + pad / 2, EntryWidth)
-            .Select(p => EntryAs(matrix ? SeriesKind.Observation : SeriesKind.Profile, p.Item.Series!, p.Box, definition, keys, looks, ids)).ToEquatableList();
-        var (colourKeys, sizeKeys) = PointScales.Keys(keyed, framed.PlotLeft + plotWidth + PointScales.Gap(metrics), box.Y, box.Height, metrics);
+        var legend = legendOf(matrix ? SeriesKind.Observation : SeriesKind.Profile);
         // A plot of a matrix is known by its two columns, which are the axis' own names and none twice.
         string NameOf(int i) => drawn && matrix ? $"{profiles.Scales[profiles.Pairs[i].Up].Name} by {profiles.Scales[profiles.Pairs[i].Across].Name}" : panel;
         return new ChartScene(plots.Select((plot, i) => new PanelScene(NameOf(i), plot, null, null, null, pieces[i], i == 0 ? legend : EquatableList<LegendEntry>.Empty)).ToEquatableList(),
-            EquatableList<(double, double, string?)>.Empty, framed.From, framed.To, notes.ToEquatableList(), EquatableList<(double, double)>.Empty)
+            EquatableList<(double, double, string?)>.Empty, from, to, notes.ToEquatableList(), EquatableList<(double, double)>.Empty)
         {
             Profiles = profiles,
             Scatter = true,
             Marks = marks.ToEquatableList(),
-            ColourKeys = colourKeys.ToEquatableList(),
-            SizeKeys = sizeKeys.ToEquatableList(),
+            ColourKeys = colourKeys,
+            SizeKeys = sizeKeys,
             XTitle = definition.Axis.Title,
         };
     }
