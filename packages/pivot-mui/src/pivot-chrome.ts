@@ -13,7 +13,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import { MuiSizeContext, refuseThemeWithoutVariables, type MuiExGridSize } from '@ex-grid/mui';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -194,6 +194,21 @@ function MuiGroup({ context }: { readonly context: PivotGroupSlotContext }): Rea
             ]
             : [box('width', view.byLabel, 'text', view.width, context.setWidth)]),
         view.note === undefined ? null : createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary' }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** Empty Cells… (ADR-0885): the text an empty value cell shows, which takes the keyboard, and the pivot's refusal. */
+function MuiEmptyCells({ context }: { readonly context: PivotEmptyCellsSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const { size } = useMuiSize();
+    return createElement('div', { className: 'mui-ex-pivot-panel' },
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
+        createElement(TextField, {
+            size, inputRef: first, label: view.textLabel, value: view.text, fullWidth: true, ...claimsNothing,
+            slotProps: { inputLabel: { shrink: true } },
+            onChange: event => { context.setText(event.target.value); },
+        }),
         view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
         panelActions(context, size));
 }
@@ -464,6 +479,7 @@ export const muiPivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     labelFilter: (context: PivotLabelFilterSlotContext) => createElement(MuiLabelFilter, { context }),
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MuiValueFilter, { context }),
     group: (context: PivotGroupSlotContext) => createElement(MuiGroup, { context }),
+    emptyCells: (context: PivotEmptyCellsSlotContext) => createElement(MuiEmptyCells, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MuiValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MuiPivotToolbar, { context }),
     reportFilters: (context: PivotReportFiltersSlotContext) => createElement(MuiReportFilters, { context }),

@@ -235,6 +235,7 @@ export async function writePivotReportXlsx(source: PivotReportSource, layout: Pi
         const field = row.valueField >= 0 ? row.valueField : own >= 0 ? own : valueFormats.length === 1 ? 0 : -1;
         return field >= 0 ? elementAt(valueFormats, field) : general;
     };
+    const empty = metadata.layout.emptyCells === undefined ? undefined : cellText(metadata.layout.emptyCells, () => 'What an empty cell shows');
     for (const [index, row] of rows.entries()) {
         if (row.role === 'pending') {
             throw new PivotXlsxError('source', `Row ${String(index + 1)} of the report was not answered by the source, and a file holds no row it cannot show.`);
@@ -249,7 +250,13 @@ export async function writePivotReportXlsx(source: PivotReportSource, layout: Pi
             widen(column, textWidth(cell.text) + 2 * cell.indent);
         }
         for (const [column, value] of row.values.entries()) {
-            if (value === undefined) continue;
+            if (value === undefined) {
+                // What the report shows in an empty cell, as text (ADR-0885).
+                if (!row.carriesValues || empty === undefined) continue;
+                plan.style(0, isBold(row), 0);
+                widen(labelCount + column, textWidth(empty));
+                continue;
+            }
             const format = formatOf(row, column);
             plan.style(format.id, isBold(row), 0);
             widen(labelCount + column, value.error !== undefined || format.carried ? textWidth(value.text) : generalWidth);
@@ -287,7 +294,10 @@ export async function writePivotReportXlsx(source: PivotReportSource, layout: Pi
                 if (cell.text !== undefined && cell.text !== '') sheet.write(shared(at, column, cell.text, styleOfLabel(row, cell.indent)));
             }
             for (const [column, value] of row.values.entries()) {
-                if (value === undefined) continue;
+                if (value === undefined) {
+                    if (row.carriesValues && empty !== undefined) sheet.write(shared(at, labelCount + column, empty, plan.style(0, isBold(row), 0)));
+                    continue;
+                }
                 const styleIndex = plan.style(formatOf(row, column).id, isBold(row), 0);
                 sheet.write({
                     row: at, column: labelCount + column,

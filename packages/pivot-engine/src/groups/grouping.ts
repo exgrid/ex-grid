@@ -4,7 +4,7 @@
 // written, so 0.3 by 0.1 is in the range that starts at 0.3. The C# engine's FieldGrouping.
 
 import type { Culture } from '../culture/culture-data';
-import type { ItemKey } from '../items/item-key';
+import { ItemKeys, type ItemKey } from '../items/item-key';
 import { endOfGroupDate, leapDayOf, monthAndDayOf, ticksOfGroupDate, type PivotDateGroup, type PivotFieldGroup, type PivotRangeGroup } from '../layout/field-group';
 import { unreachable } from '../must';
 import { dateParts, formatDate } from '../text/date-text';
@@ -112,6 +112,18 @@ class Ranges {
         return this.#startOf(last !== undefined && index > last ? last : index);
     }
 
+    /** Every range from the start, or the first of `items`, to the end, or the last of them, by its start (ADR-0885);
+     * `undefined` past `limit`. What is outside the start and the end makes none. */
+    between(items: readonly number[], limit: number): readonly number[] | undefined {
+        const last = this.#last;
+        const inside = items.filter(item => (this.#start === undefined || item >= this.#start) && (last === undefined || item <= this.#startOf(last))).map(item => this.#indexOf(item));
+        const from = this.#start === undefined ? leastOf(inside) : 0;
+        const to = last ?? greatestOf(inside);
+        if (from === undefined || to === undefined) return [];
+        if (to - from >= limit) return undefined;
+        return Array.from({ length: to - from + 1 }, (_, i) => this.#startOf(from + i));
+    }
+
     /** `0-9`, `<0`, `>100`, by the range's start; `0-10` where a number of the field is not whole. */
     labelOf(item: number, wholeNumbers: boolean, text: (value: number) => string): string {
         if (this.#start !== undefined && item < this.#start) return `<${text(this.#start)}`;
@@ -124,6 +136,15 @@ class Ranges {
             : wholeNumbers && Number.isInteger(this.#width) && Number.isInteger(this.#from) ? next - 1 : next;
         return high <= item ? text(item) : `${text(item)}-${text(high)}`;
     }
+}
+
+// A loop, not `Math.min(...)`: a field may have more Items than a call takes arguments.
+function leastOf(values: readonly number[]): number | undefined {
+    return values.length === 0 ? undefined : values.reduce((a, b) => Math.min(a, b));
+}
+
+function greatestOf(values: readonly number[]): number | undefined {
+    return values.length === 0 ? undefined : values.reduce((a, b) => Math.max(a, b));
 }
 
 // What a unit's numbers lie between: one below the first and one past the last name what is outside.
@@ -166,6 +187,31 @@ class Dates {
         return this.#from + (floorDivide(this.#end / ticksPerDay - this.#from, BigInt(days)) + 1n) * BigInt(days);
     }
 
+    /** Every group of the unit, or, for years and ranges of days, every one from the start, or the first of `keys`, to the
+     * end, or the last of them (ADR-0885); `undefined` past `limit`. */
+    between(keys: readonly ItemKey[], limit: number): readonly ItemKey[] | undefined {
+        const { unit, days } = this.#group;
+        const [below, above] = limits[unit];
+        if (days === undefined && unit !== 'year') return numbersFrom(below + 1, above - 1);
+        const end = this.#end;
+        if (days === undefined) {
+            const years = keys.filter(key => key.kind === 'number' && key.number > below && key.number < above).map(key => key.number);
+            const from = this.#start === undefined ? leastOf(years) : dateParts(this.#start).year;
+            const to = end === undefined ? greatestOf(years) : dateParts(end).year;
+            return from === undefined || to === undefined ? [] : numbersFrom(from, to);
+        }
+        // By the place of each range, which is a whole number small enough for a double.
+        const placeOf = (day: bigint): number => Number(floorDivide(day - this.#from, BigInt(days)));
+        const places = keys.filter(key => key.kind === 'date').map(key => placeOf(key.ticks / ticksPerDay));
+        const lastPlace = end === undefined ? undefined : placeOf(end / ticksPerDay);
+        const inside = places.filter(place => (this.#start === undefined || place >= 0) && (lastPlace === undefined || place <= lastPlace));
+        const from = this.#start === undefined ? leastOf(inside) : 0;
+        const to = lastPlace ?? greatestOf(inside);
+        if (from === undefined || to === undefined) return [];
+        if (to - from >= limit) return undefined;
+        return Array.from({ length: to - from + 1 }, (_, i) => ItemKeys.date((this.#from + BigInt(from + i) * BigInt(days)) * ticksPerDay));
+    }
+
     /** Whether its Items are dates, each the first of a range of days. */
     get areDays(): boolean {
         return this.#group.days !== undefined;
@@ -201,6 +247,10 @@ class Dates {
             default: return unreachable(unit);
         }
     }
+}
+
+function numbersFrom(first: number, last: number): readonly ItemKey[] {
+    return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => ItemKeys.number(first + i));
 }
 
 function numberIn(unit: PivotDateGroup['unit'], ticks: bigint): number {
@@ -258,6 +308,15 @@ export class FieldGrouping {
     itemOfDate(ticks: bigint): number | bigint {
         if (this.#dates === undefined) throw new Error(`Internal: '${this.group.field}' is grouped into ranges, and holds a date.`);
         return this.#dates.itemOf(ticks);
+    }
+
+    /** Every group the field has, whether or not a record is in it, from the Items its data carries (ADR-0885): each of a
+     * unit's; each range, year and range of days from the start to the end, or from the first to the last of `keys` where
+     * the group names none. `undefined` past `limit`. */
+    groupsBetween(keys: readonly ItemKey[], limit: number): readonly ItemKey[] | undefined {
+        if (this.#dates !== undefined) return this.#dates.between(keys, limit);
+        if (this.#ranges === undefined) throw new Error('Internal: a group has neither ranges nor dates.');
+        return this.#ranges.between(keys.filter(key => key.kind === 'number').map(key => key.number), limit)?.map(start => ItemKeys.number(start));
     }
 
     /** The label of one of the group's Items, or `undefined` for one it does not make: a Blank, `#NUM!`, text. */

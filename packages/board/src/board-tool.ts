@@ -1243,7 +1243,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
       "required": ["version"],
       "description": "A pivot layout, its fields named by the input's columns. Every member left out takes Excel's default.",
       "properties": {
-        "version": { "enum": [1, 2, 3, 4, 5], "description": "5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
+        "version": { "enum": [1, 2, 3, 4, 5, 6], "description": "6 with emptyCells or a showItemsWithNoData; else 5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
         "form": { "enum": ["compact", "outline", "tabular"], "description": "How row labels are set out; by default compact." },
         "valuesAxis": { "enum": ["columns", "rows"], "description": "Where two or more values stand; by default across the columns." },
         "valuesPosition": { "type": "integer", "minimum": 0, "description": "How many of the valuesAxis' fields the values stand under: 0 divides the whole report into one block for each value. By default all of them, so the values stand side by side under each item." },
@@ -1252,6 +1252,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         "grandTotalColumn": { "type": "boolean" },
         "repeatItemLabels": { "type": "boolean" },
         "multipleFilters": { "const": true, "description": "Lets a field carry several of hiddenItems, labelFilter, dateFilter and valueFilter at once, such as last month and the top 10; without it a field carries one of them." },
+        "emptyCells": { "type": "string", "description": "What a cell with no value shows, such as 0 or -, as text; by default nothing." },
         "filters": {
           "type": "array",
           "items": { "$ref": "#/$defs/pivotField" },
@@ -1315,6 +1316,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         "collapsed": { "type": "boolean", "description": "Its items shown closed; by default false." },
         "hiddenItems": { "type": "array", "items": { "$ref": "#/$defs/pivotItem" }, "description": "Items left out of the report." },
         "slicer": { "enum": ["buttons", "years", "quarters", "months", "days"], "description": "Draws the field's filter above the report for the reader to press: 'buttons', one for each item, or, on a field of dates, a timeline of its years, quarters, months or days. The figures are the same without it." },
+        "showItemsWithNoData": { "type": "boolean", "description": "Every item of the field under each parent, those with no data too, such as months without a sale; by default false." },
         "labelFilter": {
           "type": "object",
           "additionalProperties": false,

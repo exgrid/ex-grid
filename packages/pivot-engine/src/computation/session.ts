@@ -13,11 +13,12 @@
 // the result returned before it, whenever the cancellations landed.
 
 import type { SnapshotChange } from '@ex-grid/data';
-import { PivotAnswer, type PivotSourceRefusal } from '../cube/answer';
-import { buildCubeSteps, cubeParts, type CubeBuild, type PivotCube } from '../cube/cube';
+import { PivotAnswer, PivotRefusals, type PivotSourceRefusal } from '../cube/answer';
+import { buildCubeSteps, cubeParts, unfilledCube, type CubeBuild, type PivotCube } from '../cube/cube';
 import { hiddenPathsName, levelQueryForLayout, queriesEqual, queryForLayout, type PivotLevelWindowInput, type PivotQuery } from '../cube/query';
 import { checkCubeHolds } from '../engine';
 import { metasUnder } from '../fields/grouped-fields';
+import { groupNamed } from '../layout/field-group';
 import { fieldMetas, type PivotField } from '../fields/pivot-field';
 import { writePivotLayoutJson } from '../layout/layout-json';
 import type { PivotItemKey } from '../items/item-key';
@@ -25,6 +26,7 @@ import type { PivotFieldPlacement, PivotLayout } from '../layout/pivot-layout';
 import { elementAt } from '../must';
 import { effectiveLayout, failingItems, itemFilteredPlacements, labelQuestion, todayOf } from '../report/effective-layout';
 import type { ResolvedOptions } from '../report/labels';
+import { everyItem, noDataPlacements, withNoDataItems } from '../report/no-data-items';
 import { readsToday } from '../report/date-filter';
 import { failingPaths, hasValueFilters, valueFilterQuestion, valueFilterSteps, withJudged } from '../report/value-filter';
 import { ReportBuilder, type PivotReport, type PivotReportRow, type PivotRowKey } from '../report/report';
@@ -89,6 +91,8 @@ type Judged =
     | {
         readonly refusal: undefined; readonly key: string; readonly notices: number; readonly sourceVersion: string;
         readonly hidden: ReadonlyMap<string, readonly PivotItemKey[]>; readonly valued: PivotLayout | undefined;
+        /** Every Item of each field that shows those with no data (ADR-0885); absent where none does. */
+        readonly items: ReadonlyMap<string, readonly PivotItemKey[]> | undefined;
         readonly moved: boolean;
     };
 
@@ -124,6 +128,8 @@ export class PivotComputationSession {
     #structure: ComputationReport | undefined;
     #layout: string | undefined;
     #options: string | undefined;
+    // The Items the report was laid out with where a field shows those with no data (ADR-0885).
+    #items: ReadonlyMap<string, readonly PivotItemKey[]> | undefined;
     // The questions without windows that the source refused past the cap, newest first: asked with windows from then on.
     #windowed: PivotQuery[] = [];
     // What the layout's Label Filters hide, as last judged (ADR-0641).
@@ -191,7 +197,7 @@ export class PivotComputationSession {
     // are judged again: an Item the data brought in between is never shown unjudged.
     async #compute(request: PivotComputationRequest, inPlace: (changing: boolean) => void): Promise<PivotComputationResult> {
         const filtered = itemFilteredPlacements(request.layout);
-        if (filtered.length === 0 && !hasValueFilters(request.layout)) {
+        if (filtered.length === 0 && !hasValueFilters(request.layout) && noDataPlacements(request.layout).length === 0) {
             this.#judged = undefined;
             return this.#computeLaidOut(request, request.layout, inPlace);
         }
@@ -200,7 +206,7 @@ export class PivotComputationSession {
             if (judged.refusal !== undefined) return refused(judged.refusal, true);
             if (judged.moved) continue;
             const laidOut = judged.valued ?? effectiveLayout(request.layout, judged.hidden);
-            const result = await this.#computeLaidOut(request, laidOut, inPlace);
+            const result = await this.#computeLaidOut(request, laidOut, inPlace, judged.items);
             if (result.report === undefined || result.report.cube.sourceVersion === judged.sourceVersion) return result;
             // The data moved between the judging and the answer. What was adopted was never returned, so the next
             // result is a whole one.
@@ -209,7 +215,7 @@ export class PivotComputationSession {
         }
         return refused(Object.freeze({
             kind: 'sourceVersionNotHeld' as const,
-            message: `The data changed ${judgingAttempts} times while the report's filters were applied; ask again.`,
+            message: `The data changed ${judgingAttempts} times while the report's ${filtered.length === 0 && !hasValueFilters(request.layout) ? 'Items were read' : 'filters were applied'}; ask again.`,
         }), true);
     }
 
@@ -218,10 +224,12 @@ export class PivotComputationSession {
     async #judge(request: PivotComputationRequest, filtered: readonly PivotFieldPlacement[]): Promise<Judged> {
         const link = this.#link;
         const valued = hasValueFilters(request.layout);
+        const shown = noDataPlacements(request.layout);
+        const asked = [...filtered, ...shown.filter(p => !filtered.includes(p))];
         // One day for the whole judging: midnight between two fields' answers changes neither.
         const today = todayOf(request.options);
         const key = JSON.stringify([
-            request.optionsKey, request.maxLeaves, filtered.map(p => [p.field, p.labelFilter, p.dateFilter]), filtered.some(p => readsToday(p.dateFilter)) ? today : '', valued ? writePivotLayoutJson(request.layout) : '',
+            request.optionsKey, request.maxLeaves, shown.map(p => p.field), asked.map(p => groupNamed(request.layout.groups, p.field)), filtered.map(p => [p.field, p.labelFilter, p.dateFilter]), filtered.some(p => readsToday(p.dateFilter)) ? today : '', valued ? writePivotLayoutJson(request.layout) : '',
         ]);
         const held = this.#judged;
         if (held !== undefined && held.refusal === undefined && held.key === key && !request.refreshData && held.notices === this.#notices
@@ -230,11 +238,12 @@ export class PivotComputationSession {
         }
         const metas = fieldMetas(this.#fields);
         const hidden = new Map<string, readonly PivotItemKey[]>();
+        const items = new Map<string, readonly PivotItemKey[]>();
         const notices = this.#notices;
         let sourceVersion: string | undefined;
-        const moved: Judged = { refusal: undefined, key, notices, sourceVersion: '', hidden: new Map(), valued: undefined, moved: true };
+        const moved: Judged = { refusal: undefined, key, notices, sourceVersion: '', hidden: new Map(), items: undefined, valued: undefined, moved: true };
         const captured = link?.capture();
-        for (const placement of filtered) {
+        for (const placement of asked) {
             const answer = await this.#ask(request, labelQuestion(placement.field, request.layout.groups, request.maxLeaves), captured);
             if (answer.refusal !== undefined) return { refusal: answer.refusal };
             // The data moved between two answers: nothing is kept, and the caller judges again.
@@ -242,8 +251,14 @@ export class PivotComputationSession {
             sourceVersion = answer.sourceVersion;
             const axis = elementAt(answer.rows, 0);
             const meta = metasUnder(metas, request.layout.groups, new Set(axis.wholeNumbers ? [axis.field] : [])).get(placement.field);
-            if (meta === undefined) throw new Error(`The layout filters '${placement.field}', which the source does not declare.`);
-            hidden.set(placement.field, failingItems(placement, axis.items, meta, request.options, today));
+            if (meta === undefined) throw new Error(`The layout places '${placement.field}', which the source does not declare.`);
+            let every: readonly PivotItemKey[] | undefined = axis.items;
+            if (shown.includes(placement)) {
+                every = everyItem(meta, axis.items, request.maxLeaves);
+                if (every === undefined) return { refusal: PivotRefusals.tooManyLeaves(request.maxLeaves) };
+                items.set(placement.field, every);
+            }
+            if (filtered.includes(placement)) hidden.set(placement.field, failingItems(placement, every, meta, request.options, today));
         }
         let working: PivotLayout | undefined;
         if (valued) {
@@ -260,7 +275,7 @@ export class PivotComputationSession {
             }
         }
         if (sourceVersion === undefined) throw new Error('Internal: no filter was judged.');
-        const judged: Judged = Object.freeze({ refusal: undefined, key, notices, sourceVersion, hidden, valued: working, moved: false });
+        const judged: Judged = Object.freeze({ refusal: undefined, key, notices, sourceVersion, hidden, items: shown.length === 0 ? undefined : items, valued: working, moved: false });
         this.#judged = judged;
         return judged;
     }
@@ -287,7 +302,8 @@ export class PivotComputationSession {
         return answer;
     }
 
-    async #computeLaidOut(request: PivotComputationRequest, layout: PivotLayout, inPlace: (changing: boolean) => void): Promise<PivotComputationResult> {
+    async #computeLaidOut(request: PivotComputationRequest, layout: PivotLayout, inPlace: (changing: boolean) => void,
+        items?: ReadonlyMap<string, readonly PivotItemKey[]>): Promise<PivotComputationResult> {
         const { options, maxLeaves, slicing } = request;
         // Where a cancellation is heard: work that changes nothing the session keeps.
         const aside = request.slicer;
@@ -299,7 +315,8 @@ export class PivotComputationSession {
         const unwindowed = source.features.answersLevels ? levelQueryForLayout(layout, maxLeaves) : queryForLayout(layout, maxLeaves);
         // A source that answers Level Aggregates and refused the question whole past the cap is asked for windows of
         // the sets ordered by a value (ADR-0370 section 3); none is asked while the question fits.
-        const windowed = request.window === undefined || !source.features.answersLevels ? undefined : levelQueryForLayout(layout, maxLeaves, request.window);
+        // Nor for a layout that shows Items with no data, which stand among the siblings a window would leave out (ADR-0885).
+        const windowed = items !== undefined || request.window === undefined || !source.features.answersLevels ? undefined : levelQueryForLayout(layout, maxLeaves, request.window);
         const windowable = windowed?.levels?.rows.some(rule => rule.order !== undefined) === true;
         let query = windowable && this.#windowed.some(asked => queriesEqual(asked, unwindowed)) ? windowed : unwindowed;
         const layoutName = writePivotLayoutJson(layout) + hiddenPathsName(layout);
@@ -388,16 +405,25 @@ export class PivotComputationSession {
             cube = await aside.run(buildCubeSteps(query, answer, fieldMetas(this.#fields)));
         }
         const relayout = made !== undefined || answered || held === undefined || this.#structure === undefined
-            || this.#layout !== layoutName || this.#options !== request.optionsKey;
+            || this.#layout !== layoutName || this.#options !== request.optionsKey || this.#items !== items || (items !== undefined && updated);
         let report: PivotReport;
         let structure: ComputationReport;
         if (relayout) {
             // Laid out afresh, aside: a cancellation drops it, unless the batches it follows were folded in place,
             // which it then completes.
             checkCubeHolds(cube, layout);
+            const work = updated && whole !== undefined ? whole : aside;
+            let laidOut: PivotCube | undefined = unfilledCube(cube);
+            if (items !== undefined) laidOut = await work.run(withNoDataItems(laidOut, layout, items, maxLeaves));
+            if (laidOut === undefined) {
+                // What was folded in place is dropped: no report was made from it.
+                if (updated) this.#drop();
+                inPlace(false);
+                return refused(PivotRefusals.tooManyLeaves(maxLeaves), true);
+            }
             if (!updated) signal?.throwIfAborted();
             structure = new ComputationReport();
-            report = await (updated && whole !== undefined ? whole : aside).run(structure.initialize(new ReportBuilder(cube, layout, options, true)));
+            report = await work.run(structure.initialize(new ReportBuilder(laidOut, layout, options, true)));
         } else if (updated && whole !== undefined && this.#structure !== undefined && this.#computation !== undefined) {
             structure = this.#structure;
             report = await whole.run(structure.update(held, cube, this.#computation));
@@ -423,6 +449,7 @@ export class PivotComputationSession {
         this.#report = report;
         this.#structure = structure;
         this.#layout = layoutName;
+        this.#items = items;
         this.#noticesAnswered = noticesAsked;
         this.#options = request.optionsKey;
         const changes = updated && !relayout;
@@ -445,6 +472,7 @@ export class PivotComputationSession {
         this.#report = undefined;
         this.#structure = undefined;
         this.#layout = undefined;
+        this.#items = undefined;
         this.#options = undefined;
     }
 

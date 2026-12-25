@@ -1623,6 +1623,12 @@ appears later is shown
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: filtered item, excluded value, and Filter (that is ExGrid's model of conditions)
 
+**Item with No Data**:
+An Item of a field that no record under its parent carries, laid out all the same, its cells empty, because the field was
+told to show them. A month without a sale is one
+([ADR-0885](./docs/adr/0885-a-field-shows-its-items-with-no-data-and-an-empty-cell-shows-the-text-the-layout-gives.md)).
+_Avoid_: empty item, missing item, and Blank (a record with no value, whose Item is `(blank)`)
+
 **Date Filter**:
 A filter that shows a field's Items by their calendar day: against a day or two, in a period told from today such as last
 month, or in one quarter or month of any year

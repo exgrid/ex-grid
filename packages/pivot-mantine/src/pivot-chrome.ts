@@ -10,7 +10,7 @@ import { createElement, useContext, useId, type DragEvent, type KeyboardEvent, t
 import { Alert, Button, Checkbox, CloseButton, Loader, NativeSelect, Paper, Radio, Tabs, Text, TextInput, type MantineSize } from '@mantine/core';
 import { MantineSizeContext } from '@ex-grid/mantine';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -155,6 +155,19 @@ function MantineGroup({ context }: { readonly context: PivotGroupSlotContext }):
             ]
             : [box('width', view.byLabel, 'text', view.width, context.setWidth)]),
         view.note === undefined ? null : createElement(Text<'div'>, { size, c: 'dimmed' }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** Empty Cells… (ADR-0885): the text an empty value cell shows, which takes the keyboard, and the pivot's refusal. */
+function MantineEmptyCells({ context }: { readonly context: PivotEmptyCellsSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const size = useContext(MantineSizeContext);
+    return createElement('div', { className: 'mantine-ex-pivot-panel' },
+        createElement(Text<'div'>, { size, fw: 600 }, view.title),
+        createElement(TextInput, {
+            size, ref: first, label: view.textLabel, value: view.text, ...claimsNothing, onChange: event => { context.setText(event.currentTarget.value); },
+        }),
         view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         panelActions(context, size));
 }
@@ -418,6 +431,7 @@ export const mantinePivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     labelFilter: (context: PivotLabelFilterSlotContext) => createElement(MantineLabelFilter, { context }),
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MantineValueFilter, { context }),
     group: (context: PivotGroupSlotContext) => createElement(MantineGroup, { context }),
+    emptyCells: (context: PivotEmptyCellsSlotContext) => createElement(MantineEmptyCells, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MantineValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MantinePivotToolbar, { context }),
     reportFilters: (context: PivotReportFiltersSlotContext) => createElement(MantineReportFilters, { context }),

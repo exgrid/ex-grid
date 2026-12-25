@@ -7,7 +7,7 @@
 // answers.
 import { describe, expect, it } from 'vitest';
 import {
-    chooseLayout, clearFilters, computePivot, createPivotLayout, pivotRecordField, setDateFilter, setLabelFilter, setMultipleFilters, setSlicer, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
+    chooseLayout, clearFilters, computePivot, createPivotLayout, pivotRecordField, setDateFilter, setLabelFilter, setEmptyCells, setMultipleFilters, setShowItemsWithNoData, setSlicer, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
     refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setSort, setSubtotals, setValueField, tickField, groupingOf, pivotDateUnits, pivotFieldsUnder, pivotSlicers, setGrouping, type PivotGrouping,
     untickField, valuesPseudoField, writePivotLayoutJson, type PivotArea, type PivotEditResult, type PivotEntry, type PivotFieldInfo,
     type PivotLayout, type PivotLayoutChoice, type PivotOptions, type PivotValueFieldInput,
@@ -116,6 +116,10 @@ function apply(layout: PivotLayout, step: JsonObject, infos: ReadonlyMap<string,
     }
     const cleared = step['clearFilters'];
     if (cleared !== undefined) return { made: clearFilters(layout, text(cleared)) };
+    const emptyCells = step['setEmptyCells'];
+    if (emptyCells !== undefined) return { made: setEmptyCells(layout, text(emptyCells)) };
+    const noData = step['setShowItemsWithNoData'];
+    if (noData !== undefined) return { made: setShowItemsWithNoData(layout, text(noData), booleanOf(must(step, 'show'))) };
     const several = step['setMultipleFilters'];
     if (several !== undefined) return { made: setMultipleFilters(layout, booleanOf(several)) };
     const sliced = step['setSlicer'];

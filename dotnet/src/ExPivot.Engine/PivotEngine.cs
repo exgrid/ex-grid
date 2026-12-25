@@ -48,8 +48,13 @@ public static class PivotEngine
                 var (keys, wholeNumbers, refusal) = itemsOf(p.Field);
                 if (refusal is not null)
                     throw new InvalidOperationException(refusal.Message);
-                return (IReadOnlyList<PivotItemKey>)PivotEffectiveLayout.Failing(p, keys.Select(key => key.ToPublic()),
-                    FieldMeta.Under(meta, layout.Groups, _ => wholeNumbers)[p.Field], options, today);
+                var ofField = FieldMeta.Under(meta, layout.Groups, _ => wholeNumbers)[p.Field];
+                IReadOnlyList<PivotItemKey> items = keys.Select(key => key.ToPublic()).ToArray();
+                // The Items with no data are judged with the rest: a filter that leaves out Q3 leaves it out
+                // with or without records.
+                if (p.ShowItemsWithNoData)
+                    items = PivotNoDataItems.Every(ofField, items, PivotQuery.DefaultMaxLeaves) ?? throw TooManyItems();
+                return (IReadOnlyList<PivotItemKey>)PivotEffectiveLayout.Failing(p, items, ofField, options, today);
             },
             StringComparer.Ordinal);
         var effective = PivotEffectiveLayout.Of(layout, hidden);
@@ -180,14 +185,56 @@ public static class PivotEngine
     /// layout the cube does not hold (<see cref="PivotCube.Holds"/>).
     /// </summary>
     internal static PivotReport Report(PivotCube cube, PivotLayout layout, PivotOptions? options = null)
-        => Builder(cube, layout, options).Build();
+        => Builder(cube, layout, options, Slicer.Run(LaidOutAsync(cube, layout, Slicer.Unsliced))).Build();
 
-    /// <summary>The builder that lays <paramref name="cube"/> out under <paramref name="layout"/>,
-    /// once the layout is checked: what <see cref="Report"/> refuses, it refuses.</summary>
-    internal static ReportBuilder Builder(PivotCube cube, PivotLayout layout, PivotOptions? options)
+    // The cube a layout is laid out from: with every Item of each field that shows those with no data
+    // (ADR-0885), which a cube made from records reads from them.
+    private static async ValueTask<PivotCube> LaidOutAsync(PivotCube cube, PivotLayout layout, Slicer slicer)
     {
         ArgumentNullException.ThrowIfNull(cube);
         ArgumentNullException.ThrowIfNull(layout);
+        var held = cube.Unfilled ?? cube;
+        var shown = PivotNoDataItems.Placements(layout);
+        if (shown.Length == 0)
+            return held;
+        // What the layout itself is refused for is said first.
+        Check(held, layout);
+        if (held.AllItems is not { } allItems)
+        {
+            throw new InvalidOperationException(
+                "The layout shows Items with no data, and this cube was built from a Pivot Source's answer, which carries only " +
+                "the Items its leaves have; a report source (PivotReportSource) asks for the others (ADR-0885).");
+        }
+        var items = shown.ToDictionary(p => p.Field, p =>
+        {
+            var (keys, wholeNumbers, refusal) = allItems(p.Field, layout.Groups);
+            if (refusal is not null)
+                throw new InvalidOperationException(refusal.Message);
+            return PivotNoDataItems.Every(FieldMeta.Under(held.Meta, layout.Groups, _ => wholeNumbers)[p.Field],
+                keys.Select(key => key.ToPublic()).ToArray(), PivotQuery.DefaultMaxLeaves) ?? throw TooManyItems();
+        }, StringComparer.Ordinal);
+        return await PivotNoDataItems.FillAsync(held, layout, items, PivotQuery.DefaultMaxLeaves, slicer).ConfigureAwait(false) ?? throw TooManyItems();
+    }
+
+    private static InvalidOperationException TooManyItems() => new(PivotSourceRefusal.TooManyLeaves(PivotQuery.DefaultMaxLeaves).Message);
+
+    /// <summary>The builder that lays <paramref name="cube"/> out under <paramref name="layout"/>,
+    /// once the layout is checked: what <see cref="Report"/> refuses, it refuses.</summary>
+    /// <param name="cube">The cube, which must hold the layout.</param>
+    /// <param name="layout">The layout.</param>
+    /// <param name="options">The culture and the words.</param>
+    /// <param name="laidOut">The cube with the Items with no data the layout shows (ADR-0885), or null for
+    /// <paramref name="cube"/> without any.</param>
+    internal static ReportBuilder Builder(PivotCube cube, PivotLayout layout, PivotOptions? options, PivotCube? laidOut = null)
+    {
+        ArgumentNullException.ThrowIfNull(cube);
+        ArgumentNullException.ThrowIfNull(layout);
+        Check(cube, layout);
+        return new ReportBuilder(laidOut ?? cube.Unfilled ?? cube, layout, options ?? PivotOptions.Default);
+    }
+
+    private static void Check(PivotCube cube, PivotLayout layout)
+    {
         Validate(layout, cube.Meta);
         if (!cube.Holds(layout))
         {
@@ -196,7 +243,6 @@ public static class PivotEngine
                 "has, or without the parts one of its Aggregations reads; ask again (PivotEngine.Aggregate, or the " +
                 "source with PivotQuery.For) before laying it out (ADR-0060/0066).");
         }
-        return new ReportBuilder(cube, layout, options ?? PivotOptions.Default);
     }
 
     /// <summary>
@@ -212,15 +258,16 @@ public static class PivotEngine
     /// <param name="options">The culture and the words; <see cref="PivotOptions.Default"/> when left out.</param>
     /// <param name="slicing">How the work shares the thread; <see cref="PivotSlicing.Default"/> when left out.</param>
     /// <param name="cancellationToken">Stops the work at the next yield.</param>
-    internal static ValueTask<PivotReport> ReportAsync(
+    internal static async ValueTask<PivotReport> ReportAsync(
         PivotCube cube,
         PivotLayout layout,
         PivotOptions? options = null,
         PivotSlicing? slicing = null,
         CancellationToken cancellationToken = default)
     {
-        var builder = Builder(cube, layout, options);
-        return builder.BuildAsync(Slicer.Of(slicing ?? PivotSlicing.Default, cancellationToken));
+        var slicer = Slicer.Of(slicing ?? PivotSlicing.Default, cancellationToken);
+        var builder = Builder(cube, layout, options, await LaidOutAsync(cube, layout, slicer).ConfigureAwait(false));
+        return await builder.BuildAsync(slicer).ConfigureAwait(false);
     }
 
     /// <summary>Whether <paramref name="cube"/> was aggregated from exactly these records and

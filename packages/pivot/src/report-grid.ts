@@ -197,12 +197,14 @@ function labelColumn(name: string, header: string, index: number, width: GridCol
 }
 
 function cellValueOf(value: unknown): string {
-    if (!(value instanceof ReportCellValue)) throw new TypeError('Internal: a value cell holds a report value.');
-    return value.text;
+    if (value instanceof ReportCellValue) return value.text;
+    if (typeof value === 'string') return value;
+    throw new TypeError('Internal: a value cell holds a report value, or the text of an empty one.');
 }
 
-function valueColumn(name: string, header: string, index: number, width: GridColumnWidth | undefined): GridColumn<PivotDisplayRow> {
-    const values = new WeakMap<PivotDisplayRow, ReportCellValue | undefined>();
+// `empty` is what a cell with no value shows, in a row that shows values (ADR-0885).
+function valueColumn(name: string, header: string, index: number, width: GridColumnWidth | undefined, empty: string | undefined): GridColumn<PivotDisplayRow> {
+    const values = new WeakMap<PivotDisplayRow, ReportCellValue | string | undefined>();
     return Object.freeze({
         name,
         header,
@@ -212,7 +214,7 @@ function valueColumn(name: string, header: string, index: number, width: GridCol
         value: (row: PivotDisplayRow) => {
             if (values.has(row)) return values.get(row);
             const shown = row.values[index];
-            const cell = shown === undefined ? undefined : new ReportCellValue(shown);
+            const cell = shown === undefined ? row.carriesValues ? empty : undefined : new ReportCellValue(shown);
             values.set(row, cell);
             return cell;
         },
@@ -307,14 +309,15 @@ export class ReportColumns {
                 () => labelColumn(label.name, label.header, index, fixedWidth(px), this.#painter)));
         });
         const { groups, toggles, alone, unheaded } = this.#headerGroups(metadata);
+        const empty = metadata.layout.emptyCells;
         metadata.valueColumns.forEach((value, index) => {
             const user = userWidths.get(value.name);
             // An Auto width charges the leaf header and the cells, never a Header Group's label (ADR-0032): a column
             // that stands alone under Item labels is kept wide enough for them.
             const least = user === undefined ? alone.get(index) : undefined;
             const header = unheaded.has(index) ? '' : value.header;
-            columns.push(this.#held(`v\u001F${value.name}\u001F${header}\u001F${index}\u001F${user}\u001F${least}`,
-                () => valueColumn(value.name, header, index, user === undefined ? least === undefined ? undefined : autoWidth(least) : fixedWidth(user))));
+            columns.push(this.#held(`v\u001F${value.name}\u001F${header}\u001F${index}\u001F${user}\u001F${least}\u001F${empty}`,
+                () => valueColumn(value.name, header, index, user === undefined ? least === undefined ? undefined : autoWidth(least) : fixedWidth(user), empty)));
         });
         // Columns no report has kept are let go once they outnumber the ones in use, as the Razor component's are.
         if (this.#made.size > (4 * columns.length) + 64) {

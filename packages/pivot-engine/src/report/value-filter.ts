@@ -37,8 +37,8 @@ export function valueFilterSteps(layout: PivotLayout): readonly ValueFilterStep[
 }
 
 function bare(placement: PivotFieldPlacement): PivotFieldPlacement {
-    const { valueFilter: _value, labelFilter: _label, dateFilter: _date, ...rest } = placement;
-    return createPivotFieldPlacement(rest);
+    const { valueFilter, labelFilter: _label, dateFilter: _date, showItemsWithNoData, ...rest } = placement;
+    return createPivotFieldPlacement(valueFilter === undefined && showItemsWithNoData === true ? { ...rest, showItemsWithNoData } : rest);
 }
 
 /**
@@ -178,7 +178,8 @@ function compares(filter: PivotValueFilter, figure: number): boolean {
 export function withJudged(working: PivotLayout, step: ValueFilterStep, failing: readonly (readonly PivotItemKey[])[]): PivotLayout {
     const placements = [...working[step.axis]];
     const placement = elementAt(placements, step.level);
-    const { valueFilter: _judged, ...rest } = placement;
+    // Judged, it shows only Items with a value: those with no data have none to pass by (ADR-0885).
+    const { valueFilter: _judged, showItemsWithNoData: _shown, ...rest } = placement;
     const paths = new Map([...working.rows, ...working.columns].map(each => [each.field, hiddenPathsOf(working, each.field)] as const));
     if (step.level === 0) {
         placements[0] = createPivotFieldPlacement({ ...rest, hiddenItems: withItems(placement.hiddenItems, failing.map(path => elementAt(path, 0))) });

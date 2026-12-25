@@ -327,6 +327,36 @@ describe('the incremental computation (ADR-0153)', () => {
         });
     }
 
+    // Which rows and columns stand is then asked of the source anew for each version, so every row is laid out again.
+    for (const seed of [885, 20261224, 48]) {
+        it(`ADR-0885 (PV-91): over random layouts whose fields show Items with no data, seed ${seed}, a Window after a Change Batch, a gesture and a collapse equals a fresh computation`, { timeout: 60_000 }, async () => {
+            const next = random(seed);
+            for (let drawn = 0; drawn < 6; drawn++) {
+                const drawnLayout = drawLayout(next, (seed % 1000) + drawn);
+                const showing = (placements: PivotLayout['rows']): PivotFieldPlacementInput[] => placements.map(p => ({ ...p, showItemsWithNoData: next() < 0.7 }));
+                const layout = createPivotLayout({ ...drawnLayout, rows: showing(drawnLayout.rows), columns: showing(drawnLayout.columns) });
+                const held = new Map(Array.from({ length: 40 }, (_, i) => [i, rowOf(i, next)]));
+                let nextId = 1000;
+                const data = new SnapshotPivotSource(records([...held.values()]), fields);
+                const source = new LocalPivotReportSource(data);
+                const context = `seed ${seed}, layout ${drawn}: ${writePivotLayoutJson(layout)}`;
+                let shown = answered(await source.window(request(layout)), context);
+                await expectSameAsFresh(shown, data, layout, `${context}, first`);
+                for (let step = 0; step < 5; step++) {
+                    applyBatch(next, data, held, () => nextId++);
+                    const where = `${context}, step ${step}`;
+                    // Turned off and on again as a gesture does, and every field collapsed, from the data shown and the newest.
+                    const collapsed = createPivotLayout({ ...layout, rows: layout.rows.map(p => ({ ...p, collapsed: !p.collapsed })) });
+                    for (const each of [layout, drawnLayout, collapsed, layout]) {
+                        shown = answered(await source.window(request(each, shown.metadata.version)), where);
+                        await expectSameAsFresh(shown, data, each, where);
+                    }
+                }
+                source.dispose();
+            }
+        });
+    }
+
     it('ADR-0153, ADR-0060: when the record that spelt an Item leaves, the Item and every row beneath it take the next spelling, in their labels and their Items', async () => {
         const rows = [{ ...rowOf(1, random(1)), region: 'east', desk: 'D0' }, { ...rowOf(2, random(2)), region: 'East', desk: 'D1' }];
         const data = new SnapshotPivotSource(records(rows), fields);

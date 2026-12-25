@@ -104,12 +104,17 @@ export function cellKey(row: number, column: number): number {
  * nodes and child lists their updates wrote (ADR-0153). Not part of the public surface. */
 export interface CubeAxis {
     readonly root: AxisNode;
+    /** How many ids its nodes take, from 0: more than there are nodes where an update took some away. */
+    readonly size: number;
     /** The node of an id. */
     node(id: number): AxisNode;
     /** The node as this version holds it: an Item relabelled since the node was made carries its new spelling. */
     nodeOf(node: AxisNode): AxisNode;
     /** A node's children as this version holds them, in the order they were made. */
     childrenOf(node: AxisNode): readonly AxisNode[];
+    /** Whether an outer Item has nothing to lay out under it: one with no data over a field that shows only Items with
+     * data (ADR-0885). */
+    isBare(node: AxisNode): boolean;
 }
 
 /** A cube's cells, by the ids of their row's and their column's nodes. Not part of the public surface. */
@@ -142,6 +147,8 @@ export interface CubeParts {
     readonly cells: CubeCells;
     /** The Sibling Windows a level answer holds, by their parent's row node id (ADR-0370 section 3). */
     readonly windows: ReadonlyMap<number, CubeWindow>;
+    /** The cube as its answer made it, for one whose trees hold Items with no data too (ADR-0885). */
+    readonly unfilled?: PivotCube;
 }
 
 /** A Sibling Window as the report lays it out: how many siblings come before the first shown and after the last,
@@ -174,6 +181,10 @@ class BuiltAxis implements CubeAxis {
         this.#nodes = nodes;
     }
 
+    get size(): number {
+        return this.#nodes.length;
+    }
+
     node(id: number): AxisNode {
         return elementAt(this.#nodes, id);
     }
@@ -184,6 +195,10 @@ class BuiltAxis implements CubeAxis {
 
     childrenOf(node: AxisNode): readonly AxisNode[] {
         return node.children;
+    }
+
+    isBare(): boolean {
+        return false;
     }
 }
 
@@ -211,6 +226,7 @@ export function readCell(parts: CubeParts, row: AxisNode, column: AxisNode, sour
 let partsOfCube: (cube: PivotCube) => CubeParts;
 let makeCube: (query: PivotQuery, sourceVersion: string, included: number, parts: CubeParts, values: readonly PartColumns[], levels: boolean) => PivotCube;
 let withCells: (cube: PivotCube, sourceVersion: string, included: number, rows: CubeAxis, columns: CubeAxis, cells: CubeCells) => PivotCube;
+let fillCube: (cube: PivotCube, rows: CubeAxis, columns: CubeAxis) => PivotCube;
 let fieldsHeld: (cube: PivotCube, layout: PivotLayout) => boolean;
 let windowsHeld: (cube: PivotCube, layout: PivotLayout) => boolean;
 
@@ -246,12 +262,17 @@ export class PivotCube {
         makeCube = (query, sourceVersion, included, parts, values, levels) => new PivotCube(query, sourceVersion, included, parts, values, levels);
         withCells = (cube, sourceVersion, included, rows, columns, cells) =>
             new PivotCube(cube.query, sourceVersion, included, Object.freeze({ ...cube.#parts, rows, columns, cells }), cube.#values, cube.isLevels);
+        fillCube = (cube, rows, columns) => new PivotCube(cube.query, cube.sourceVersion, cube.includedRecordCount,
+            Object.freeze({ ...cube.#parts, rows, columns, unfilled: cube }), cube.#values, cube.isLevels);
     }
 
     /** Whether the cube was aggregated under the layout's placed fields, Hidden Items and Value Fields, with
      * the parts each of its Aggregations reads; one made from Level Aggregates, also under the groups the layout
      * shows, and one that answered Sibling Windows, also under the orders and collapse the layout asks them by. */
     holds(layout: PivotLayout): boolean {
+        // The Items with no data are the report's, not the answer's: another layout is laid out from the cube without them.
+        const unfilled = this.#parts.unfilled;
+        if (unfilled !== undefined) return unfilled.holds(layout);
         return this.#holdsFields(layout) && this.#showsGroups(layout) && this.#holdsWindows(layout);
     }
 
@@ -316,6 +337,16 @@ export function cubeHoldsWindows(cube: PivotCube, layout: PivotLayout): boolean 
 /** The parts of a cube the report reads. */
 export function cubeParts(cube: PivotCube): CubeParts {
     return partsOfCube(cube);
+}
+
+/** `cube` with Items with no data in its trees (ADR-0885); not part of the public surface. */
+export function filledCube(cube: PivotCube, rows: CubeAxis, columns: CubeAxis): PivotCube {
+    return fillCube(cube, rows, columns);
+}
+
+/** The cube as its answer made it, without the Items with no data a report showed; not part of the public surface. */
+export function unfilledCube(cube: PivotCube): PivotCube {
+    return cubeParts(cube).unfilled ?? cube;
 }
 
 /** The cube a computation's update made of `cube` (ADR-0153): the same question, fields and Values, at another

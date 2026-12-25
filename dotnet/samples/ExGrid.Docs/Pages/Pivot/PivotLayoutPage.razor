@@ -522,6 +522,45 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Items with no data and empty cells">
+        <p>
+            A report lays out the Items its records carry, so a month without a sale is not there. <em>Show Items with No
+            Data</em> in the menu of a field in Rows or Columns lays out every Item the field has, Excel's <em>Show items
+            with no data</em>.
+        </p>
+        <ul>
+            <li>
+                <strong>Which Items.</strong> Those anywhere in the data, those the field declares in <code>ItemOrder</code>
+                (<code>itemOrder</code>), and the ones between: every month or quarter of a date part, and every group of a
+                field in groups, from its start to its end.
+            </li>
+            <li>
+                <strong>Under each parent.</strong> Months under quarters show all twelve under each quarter, as in Excel.
+                Items you hid or filtered out stay out.
+            </li>
+            <li>
+                <strong>Show Values As</strong> reads them too: a running total carries over an empty month.
+            </li>
+            <li>
+                <strong>Not beside a Value Filter or Top 10</strong>, which keeps only Items with a value to rank. A report
+                that would grow past the limit on its rows or columns is refused, never cut short.
+            </li>
+        </ul>
+        <p>
+            <em>Empty Cells…</em> at the end of the Layout menu says what a cell with no value shows, Excel's <em>For empty
+            cells show</em>: a dash, <code>n/a</code> or <code>0</code>. It is text. No total adds it, and nothing is sorted
+            by it. Find, Copy and a report written to Excel carry it as you see it. There is no such setting for errors:
+            <code>#DIV/0!</code> stays <code>#DIV/0!</code>, because a figure that could not be worked out should say so.
+        </p>
+        <p>
+            In code, a placement carries <code>ShowItemsWithNoData</code> and the layout <code>EmptyCells</code>
+            (<code>showItemsWithNoData</code> and <code>emptyCells</code> in TypeScript).
+        </p>
+        <DocsExample Builtin="typeof(EmptyCells)" Mud="typeof(EmptyCellsMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Revenue by month of 2026. The data ends in September, and the last three months are there with a dash.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Find">
         <p>
             <kbd>Ctrl+F</kbd> in the report opens the report grid's find panel, as in

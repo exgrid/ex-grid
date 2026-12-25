@@ -34,6 +34,8 @@ internal static class MudPivotIcons
             PivotCommandIds.RemoveSlicer => Icons.Material.Filled.DisabledByDefault,
             PivotCommandIds.AddTimeline => Icons.Material.Filled.DateRange,
             PivotCommandIds.RemoveTimeline => Icons.Material.Filled.DisabledByDefault,
+            PivotCommandIds.ShowItemsWithNoData => Icons.Material.Filled.PlaylistAdd,
+            PivotCommandIds.HideItemsWithNoData => Icons.Material.Filled.PlaylistRemove,
             PivotCommandIds.ValueFilters => Icons.Material.Filled.Rule,
             PivotCommandIds.Top10 => Icons.Material.Filled.Leaderboard,
             PivotCommandIds.Group => Icons.Material.Filled.Workspaces,

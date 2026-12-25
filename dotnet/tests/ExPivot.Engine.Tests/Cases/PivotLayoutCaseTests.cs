@@ -135,6 +135,10 @@ public class PivotLayoutCaseTests
         }
         if (step["clearFilters"] is { } cleared)
             return (PivotLayoutEdits.ClearFilters(layout, (string)cleared!), null);
+        if (step["setEmptyCells"] is { } emptyCells)
+            return (PivotLayoutEdits.SetEmptyCells(layout, emptyCells.GetValue<string>()), null);
+        if (step["setShowItemsWithNoData"] is { } noData)
+            return (PivotLayoutEdits.SetShowItemsWithNoData(layout, noData.GetValue<string>(), step["show"]!.GetValue<bool>()), null);
         if (step["setMultipleFilters"] is { } several)
             return (PivotLayoutEdits.SetMultipleFilters(layout, (bool)several!), null);
         if (step["setSlicer"] is { } sliced)

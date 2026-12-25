@@ -7,7 +7,7 @@ import { drawnVersionAttribute } from '@ex-grid/blazor-shared';
 import { pivotItemKeyId, textItemKey } from '@ex-grid/pivot-engine';
 import type {
     PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldListView, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext, PivotItemFilterView, PivotMenuSlotContext, PivotMenuView, PivotPartRef, PivotReportFiltersSlotContext,
-    PivotGroupSlotContext, PivotGroupView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
+    PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotGroupSlotContext, PivotGroupView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
 } from '@ex-grid/pivot';
 import type { DotNetHandle } from '../src/dotnet-pivot-source';
 import { RazorPivotSlots, type PivotGrids, type PivotRazorSlotName } from '../src/razor-pivot-slots';
@@ -347,6 +347,36 @@ describe('ExPivot\'s Razor slots', () => {
         for (const unit of contents.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) unit.click();
         contents.querySelector<HTMLButtonElement>('[data-ex-pivot-press="ok"]')?.click();
         expect(heard).toEqual(['end 2026-06-30', 'unit 0 true', 'unit 1 false', 'apply']);
+        slots.dispose();
+    });
+
+    it('ADR-0885 (PV-90): Empty Cells… crosses with the text it opened with, its refusal with each draw, and what is typed goes to the pivot in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['emptyCells'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const heard: string[] = [];
+        let view: PivotEmptyCellsView = { title: 'Empty Cells', textLabel: 'For empty cells show', text: '-' };
+        const panel: PivotEmptyCellsSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => { heard.push('apply'); }, cancel: () => undefined, innerPopupChanged: () => undefined,
+            setText: text => {
+                heard.push(text);
+                view = { ...view, text, refusal: 'One line.' };
+                for (const listener of listeners) listener();
+            },
+        };
+        mountOf(slots, 'emptyCells')(slotted(), panel);
+        const contents = rendered('<input data-ex-pivot-first data-ex-pivot-text="text" value="-"><button data-ex-pivot-press="ok">OK</button>', 1);
+        slots.rendered(1, 1, contents);
+        const box = contents.querySelector('input');
+        if (box === null) throw new Error('No box.');
+        box.value = '0';
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        contents.querySelector<HTMLButtonElement>('[data-ex-pivot-press="ok"]')?.click();
+        expect(heard).toEqual(['0', 'apply']);
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
+        expect(sent.map(each => [each['text'], each['refusal']])).toEqual([['-', null], ['-', 'One line.']]);
+        expect(sent[0]).toMatchObject({ title: 'Empty Cells', textLabel: 'For empty cells show', words: { label: 'empty-cells', ok: 'ok', cancel: 'cancel' } });
         slots.dispose();
     });
 

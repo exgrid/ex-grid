@@ -277,6 +277,27 @@ export interface PivotGroupSlotContext extends PivotPanelSlotContext {
     readonly setDays: (text: string) => void;
 }
 
+/** What Empty Cells… shows now (ADR-0885): a new object at each change, and the same one otherwise. */
+export interface PivotEmptyCellsView {
+    /** The panel's title: "Empty Cells". */
+    readonly title: string;
+    /** The words before the text: "For empty cells show". */
+    readonly textLabel: string;
+    /** The draft's text; empty for cells left empty. */
+    readonly text: string;
+    /** Why OK last refused, in words; absent otherwise. */
+    readonly refusal?: string;
+}
+
+/** What Empty Cells…'s contents are handed (ADR-0885): what a value cell with no value shows. A request for the keyboard
+ * is for the first control, the text. */
+export interface PivotEmptyCellsSlotContext extends PivotPanelSlotContext {
+    /** What the panel shows now. */
+    readonly view: () => PivotEmptyCellsView;
+    /** Sets the draft's text as it is typed; empty for cells left empty. */
+    readonly setText: (text: string) => void;
+}
+
 /** A choice a panel offers: its value, its words, and whether it may be chosen. */
 export interface PivotChoice<T> {
     /** The choice. */
@@ -732,6 +753,8 @@ export interface PivotChrome {
     readonly valueFilter?: PivotChromeSlot<PivotValueFilterSlotContext>;
     /** Group… of a row or column field. */
     readonly group?: PivotChromeSlot<PivotGroupSlotContext>;
+    /** Empty Cells… of the Layout menu. */
+    readonly emptyCells?: PivotChromeSlot<PivotEmptyCellsSlotContext>;
     /** The Pivot Toolbar above the report. */
     readonly toolbar?: PivotChromeSlot<PivotToolbarSlotContext>;
     /** The report filter band, on the Pivot Toolbar's left. */
@@ -747,7 +770,7 @@ export interface PivotChrome {
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
 }
 
-const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'toolbar', 'reportFilters', 'staleReport',
+const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'toolbar', 'reportFilters', 'staleReport',
     'fieldList', 'detailsTabs', 'detailsDialog'];
 
 /** A pivot's `chrome`, checked as a script may hand it: an object whose slots are each a mount function, and whose

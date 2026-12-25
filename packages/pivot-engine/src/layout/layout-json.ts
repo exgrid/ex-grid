@@ -20,10 +20,13 @@ import {
 /** The version this writer writes for a layout that says nothing a later version added, which every reader reads. */
 export const pivotLayoutJsonVersion = 1;
 
-/** The newest version this reader reads, and the one this writer writes for a layout with a Date Filter, or
- * one that lets a field carry several filters (ADR-0882): a reader of an earlier version refuses it, where it would
- * otherwise show the report unfiltered. */
-export const pivotLayoutJsonNewestVersion = 5;
+/** The newest version this reader reads, and the one this writer writes for a layout that shows Items with no data, or says
+ * what an empty cell shows (ADR-0885): a reader of an earlier version refuses it, where it would otherwise leave rows out. */
+export const pivotLayoutJsonNewestVersion = 6;
+
+// A Date Filter, or a layout that lets a field carry several filters (ADR-0882): a reader of an earlier version would show
+// the report unfiltered.
+const dateFiltersVersion = 5;
 
 // A layout that groups a field (ADR-0783): a reader of an earlier version would show every number or date by itself.
 const groupsVersion = 4;
@@ -38,8 +41,11 @@ const valuesPositionVersion = 3;
 const filtersVersion = 2;
 
 function versionOf(layout: PivotLayout): number {
-    if (layout.multipleFilters === true || [...layout.filters, ...layout.rows, ...layout.columns].some(placement => placement.dateFilter !== undefined)) {
+    if (layout.emptyCells !== undefined || [...layout.filters, ...layout.rows, ...layout.columns].some(placement => placement.showItemsWithNoData === true)) {
         return pivotLayoutJsonNewestVersion;
+    }
+    if (layout.multipleFilters === true || [...layout.filters, ...layout.rows, ...layout.columns].some(placement => placement.dateFilter !== undefined)) {
+        return dateFiltersVersion;
     }
     if (layout.groups !== undefined) return groupsVersion;
     if (layout.valuesPosition !== undefined) return valuesPositionVersion;
@@ -59,6 +65,7 @@ export function writePivotLayoutJson(layout: PivotLayout): string {
         grandTotalColumn: layout.grandTotalColumn,
         repeatItemLabels: layout.repeatItemLabels,
         ...(layout.multipleFilters === true ? { multipleFilters: true } : {}),
+        ...(layout.emptyCells === undefined ? {} : { emptyCells: layout.emptyCells }),
         ...(layout.groups === undefined ? {} : { groups: layout.groups.map(group => JSON.parse(fieldGroupJson(group)) as unknown) }),
         filters: layout.filters.map(placementJson),
         rows: layout.rows.map(placementJson),
@@ -100,6 +107,7 @@ function placementJson(placement: PivotFieldPlacement): Record<string, unknown> 
         };
     }
     if (placement.slicer !== undefined) json['slicer'] = placement.slicer;
+    if (placement.showItemsWithNoData === true) json['showItemsWithNoData'] = true;
     return json;
 }
 
@@ -143,12 +151,20 @@ export function readPivotLayoutJson(json: string): PivotLayout {
     if (read === pivotLayoutJsonVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'valueFilter') !== undefined)) {
         throw new PivotFormatError("A Pivot Layout of version 1 has no 'valueFilter'.");
     }
-    if (read < pivotLayoutJsonNewestVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'dateFilter') !== undefined)) {
+    if (read < dateFiltersVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'dateFilter') !== undefined)) {
         throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'dateFilter'.`);
     }
-    if (read < pivotLayoutJsonNewestVersion && member(parsed, 'multipleFilters') !== undefined) {
+    if (read < dateFiltersVersion && member(parsed, 'multipleFilters') !== undefined) {
         throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'multipleFilters'.`);
     }
+    if (read < pivotLayoutJsonNewestVersion && member(parsed, 'emptyCells') !== undefined) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'emptyCells'.`);
+    }
+    if (read < pivotLayoutJsonNewestVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'showItemsWithNoData') !== undefined)) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'showItemsWithNoData'.`);
+    }
+    const emptyCells = optionalString(parsed, 'emptyCells');
+    if (emptyCells !== undefined && /[\r\n\t]/u.test(emptyCells)) throw new PivotFormatError("'emptyCells' is one line of text, without a tab.");
     const multipleFilters = boolean(parsed, 'multipleFilters', false);
     const position = member(parsed, 'valuesPosition');
     const valuesPosition = position instanceof JsonNumber ? position.int32 : undefined;
@@ -173,6 +189,7 @@ export function readPivotLayoutJson(json: string): PivotLayout {
         grandTotalColumn: boolean(parsed, 'grandTotalColumn', true),
         repeatItemLabels: boolean(parsed, 'repeatItemLabels', false),
         multipleFilters,
+        ...(emptyCells === undefined ? {} : { emptyCells }),
         filters: readPlacements(parsed, 'filters', multipleFilters),
         rows: readPlacements(parsed, 'rows', multipleFilters),
         columns: readPlacements(parsed, 'columns', multipleFilters),
@@ -231,6 +248,7 @@ function readPlacements(root: JsonObject, name: string, several: boolean): Pivot
             ...(valueFilter === undefined ? {} : { valueFilter }),
             ...(dateFilter === undefined ? {} : { dateFilter }),
             ...(slicer === undefined ? {} : { slicer }),
+            showItemsWithNoData: boolean(element, 'showItemsWithNoData', false),
         });
     });
 }

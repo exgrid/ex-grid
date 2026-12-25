@@ -526,6 +526,7 @@ export interface PivotFieldPlacement {
     readonly field: string;
     readonly hiddenItems: readonly PivotItemKey[];
     readonly labelFilter?: PivotLabelFilter;
+    readonly showItemsWithNoData?: boolean;
     readonly slicer?: PivotSlicer;
     readonly sort: PivotSort;
     readonly subtotals: boolean;
@@ -540,6 +541,7 @@ export interface PivotFieldPlacementInput {
     readonly field: string;
     readonly hiddenItems?: readonly PivotItemKey[];
     readonly labelFilter?: PivotLabelFilter;
+    readonly showItemsWithNoData?: boolean;
     readonly slicer?: PivotSlicer;
     readonly sort?: PivotSort;
     readonly subtotals?: boolean;
@@ -722,6 +724,7 @@ export interface PivotLabelMetrics {
 // @public
 export interface PivotLayout {
     readonly columns: readonly PivotFieldPlacement[];
+    readonly emptyCells?: string;
     readonly filters: readonly PivotFieldPlacement[];
     readonly form: PivotReportForm;
     readonly grandTotalColumn: boolean;
@@ -745,6 +748,7 @@ export const pivotLayoutChoices: readonly PivotLayoutChoice[];
 // @public
 export interface PivotLayoutInput {
     readonly columns?: readonly (string | PivotFieldPlacementInput)[];
+    readonly emptyCells?: string;
     readonly filters?: readonly (string | PivotFieldPlacementInput)[];
     readonly form?: PivotReportForm;
     readonly grandTotalColumn?: boolean;
@@ -760,7 +764,7 @@ export interface PivotLayoutInput {
 }
 
 // @public
-export const pivotLayoutJsonNewestVersion = 5;
+export const pivotLayoutJsonNewestVersion = 6;
 
 // @public
 export const pivotLayoutJsonVersion = 1;
@@ -1483,6 +1487,9 @@ export function setCollapsed(layout: PivotLayout, field: string, item: PivotItem
 export function setDateFilter(layout: PivotLayout, field: string, filter: PivotDateFilter | undefined): PivotLayout;
 
 // @public
+export function setEmptyCells(layout: PivotLayout, text: string): PivotLayout;
+
+// @public
 export function setFieldCollapsed(layout: PivotLayout, field: string, collapsed: boolean): PivotLayout;
 
 // @public
@@ -1496,6 +1503,9 @@ export function setLabelFilter(layout: PivotLayout, field: string, filter: Pivot
 
 // @public
 export function setMultipleFilters(layout: PivotLayout, allowed: boolean): PivotLayout;
+
+// @public
+export function setShowItemsWithNoData(layout: PivotLayout, field: string, show: boolean): PivotLayout;
 
 // @public
 export function setSlicer(layout: PivotLayout, field: string, slicer: PivotSlicer | undefined): PivotLayout;

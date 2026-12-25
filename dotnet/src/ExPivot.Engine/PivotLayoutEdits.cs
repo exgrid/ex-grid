@@ -404,6 +404,23 @@ public static class PivotLayoutEdits
         return Update(layout, field, p => p.Slicer == slicer ? p : p with { Slicer = slicer });
     }
 
+    /// <summary>Whether a field shows its Items with no data, as Excel's "Show items with no data" sets
+    /// it (ADR-0885).</summary>
+    public static PivotLayout SetShowItemsWithNoData(PivotLayout layout, string field, bool show)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(field);
+        return Update(layout, field, p => p.ShowItemsWithNoData == show ? p : p with { ShowItemsWithNoData = show });
+    }
+
+    /// <summary>What a value cell with no value shows, or nothing for null or empty text
+    /// (ADR-0885).</summary>
+    public static PivotLayout SetEmptyCells(PivotLayout layout, string? text)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        return (layout.EmptyCells ?? "") == (text ?? "") ? layout : layout with { EmptyCells = text };
+    }
+
     /// <summary>A field's Item order — Sort A to Z, Z to A, or by a Value Field.</summary>
     public static PivotLayout SetSort(PivotLayout layout, string field, PivotSort sort)
     {

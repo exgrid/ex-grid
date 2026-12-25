@@ -156,6 +156,7 @@ public static class PivotReportXlsxWriter
             var field = row.ValueField >= 0 ? row.ValueField : own >= 0 ? own : valueFormats.Length == 1 ? 0 : -1;
             return field >= 0 ? valueFormats[field] : (0, true);
         }
+        var empty = metadata.Layout.EmptyCells is { } shown ? Text(shown, "What an empty cell shows") : null;
         for (var index = 0; index < rows.Count; index++)
         {
             var row = rows[index];
@@ -173,7 +174,14 @@ public static class PivotReportXlsxWriter
             for (var column = 0; column < row.Values.Count; column++)
             {
                 if (row.Values[column] is not { } value)
+                {
+                    // What the report shows in an empty cell, as text (ADR-0885).
+                    if (!row.CarriesValues || empty is null)
+                        continue;
+                    plan.Style(0, IsBold(row), 0);
+                    Widen(labelCount + column, TextWidth(empty));
                     continue;
+                }
                 var format = FormatOf(row, column);
                 plan.Style(format.Id, IsBold(row), 0);
                 Widen(labelCount + column, value.Error is not null || format.Carried ? TextWidth(value.Text) : GeneralWidth);
@@ -231,7 +239,11 @@ public static class PivotReportXlsxWriter
                 for (var column = 0; column < row.Values.Count; column++)
                 {
                     if (row.Values[column] is not { } value)
+                    {
+                        if (row.CarriesValues && empty is not null)
+                            sheet.Write(Shared(at, labelCount + column, empty, plan.Style(0, IsBold(row), 0)));
                         continue;
+                    }
                     var styleIndex = plan.Style(FormatOf(row, column).Id, IsBold(row), 0);
                     sheet.Write(value.Error is { } error
                         ? new XlsxCell(at, labelCount + column, XlsxCellType.Error, error, StyleIndex: styleIndex)

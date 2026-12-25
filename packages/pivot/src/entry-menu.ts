@@ -7,7 +7,7 @@
 // menu's place; Clear Filter takes everything that filters a field away (ADR-0641, ADR-0882).
 
 import {
-    clearFilters, entriesIn, filtersCarried, isPivotTimeline, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setSlicer, setSort,
+    clearFilters, entriesIn, filtersCarried, isPivotTimeline, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setShowItemsWithNoData, setSlicer, setSort,
     valuesPseudoField, type PivotArea, type PivotEntry, type PivotField, type PivotLayout, type PivotSlicer,
 } from '@ex-grid/pivot-engine';
 import { fieldOf, lastFieldPlace, sameEntry, type FieldListEdit } from './field-list';
@@ -176,6 +176,9 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
             return edit(next, entryOfField(next, name, entry) ?? entryOfField(next, groupable.name, entry));
         });
     }
+    // Excel's "Show items with no data" (ADR-0885). A field with a Value Filter keeps only the Items it can judge.
+    if (placement.showItemsWithNoData === true) add('hide-items-with-no-data', true, () => edit(setShowItemsWithNoData(layout, name, false), entry));
+    else add('show-items-with-no-data', placement.valueFilter === undefined, () => edit(setShowItemsWithNoData(layout, name, true), entry));
     opens('field-settings', true);
     return Object.freeze(commands);
 }

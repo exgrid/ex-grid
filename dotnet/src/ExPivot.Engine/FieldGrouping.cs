@@ -58,6 +58,13 @@ internal sealed class FieldGrouping
 
     private static long FloorDivide(long a, long b) => a % b != 0 && a < 0 ? (a / b) - 1 : a / b;
 
+    /// <summary>Every group the field has, whether or not a record is in it, from the Items its data carries (ADR-0885):
+    /// each of a unit's; each range, year and range of days from the start to the end, or from the first to the last of
+    /// <paramref name="keys"/> where the group names none. Null past <paramref name="limit"/>.</summary>
+    public IEnumerable<ItemKey>? GroupsBetween(ItemKey[] keys, int limit)
+        => _dates is not null ? _dates.Between(keys, limit)
+            : _ranges!.Between(keys.Where(key => key.Kind == PivotItemKind.Number).Select(key => key.Number), limit)?.Select(ItemKey.OfNumber);
+
     // A number as it is written: a whole number of 10^-Scale.
     private readonly record struct Written(BigInteger Digits, int Scale)
     {
@@ -158,6 +165,19 @@ internal sealed class FieldGrouping
             return StartOf(index > _last ? _last.Value : index);
         }
 
+        /// <summary>Every range from the start, or the first of <paramref name="items"/>, to the end, or the last of
+        /// them, by its start (ADR-0885); null past <paramref name="limit"/>. What is outside the start and the end makes
+        /// none.</summary>
+        public IEnumerable<double>? Between(IEnumerable<double> items, int limit)
+        {
+            var inside = items.Where(item => !(item < _start) && !(_last is { } last && item > StartOf(last))).Select(IndexOf).ToArray();
+            var from = _start is not null ? 0 : inside.Length > 0 ? inside.Min() : (double?)null;
+            var to = _last ?? (inside.Length > 0 ? inside.Max() : null);
+            if (from is not { } first || to is not { } final || final < first)
+                return [];
+            return final - first >= limit ? null : Enumerable.Range(0, (int)(final - first) + 1).Select(i => StartOf(first + i));
+        }
+
         /// <summary><c>0-9</c>, <c>&lt;0</c>, <c>&gt;100</c>, by the range's start; <c>0-10</c> where a number of the field
         /// is not whole.</summary>
         public string LabelOf(double item, bool wholeNumbers, CultureInfo culture)
@@ -212,6 +232,32 @@ internal sealed class FieldGrouping
                 return (after ? After(days) : _from + (FloorDivide((ticks / TimeSpan.TicksPerDay) - _from, days) * days)) * TimeSpan.TicksPerDay;
             }
             return before ? Limits.Below : after ? Limits.Above : NumberIn(group.Unit, new DateTime(ticks));
+        }
+
+        /// <summary>Every group of the unit, or, for years and ranges of days, every one from the start, or the first of
+        /// <paramref name="keys"/>, to the end, or the last of them (ADR-0885); null past <paramref name="limit"/>.</summary>
+        public IEnumerable<ItemKey>? Between(ItemKey[] keys, int limit)
+        {
+            var (below, above) = Limits;
+            if (group.Days is not { } days)
+            {
+                if (group.Unit != PivotDateUnit.Year)
+                    return PivotNoDataItems.Numbers(below + 1, above - 1);
+                var years = keys.Where(key => key.Kind == PivotItemKind.Number && key.Number > below && key.Number < above).Select(key => (int)key.Number).ToArray();
+                var first = _start is { } start ? new DateTime(start).Year : years.Length > 0 ? years.Min() : (int?)null;
+                var final = _end is { } end ? new DateTime(end).Year : years.Length > 0 ? years.Max() : (int?)null;
+                return first is null || final is null ? [] : PivotNoDataItems.Numbers(first.Value, final.Value);
+            }
+            long PlaceOf(long ticks) => FloorDivide((ticks / TimeSpan.TicksPerDay) - _from, days);
+            var lastPlace = _end is { } ends ? PlaceOf(ends) : (long?)null;
+            var inside = keys.Where(key => key.Kind == PivotItemKind.Date).Select(key => PlaceOf(key.Ticks))
+                .Where(place => !(_start is not null && place < 0) && !(place > lastPlace)).ToArray();
+            var from = _start is not null ? 0 : inside.Length > 0 ? inside.Min() : (long?)null;
+            var to = lastPlace ?? (inside.Length > 0 ? inside.Max() : null);
+            if (from is not { } firstPlace || to is not { } finalPlace || finalPlace < firstPlace)
+                return [];
+            return finalPlace - firstPlace >= limit ? null
+                : Enumerable.Range(0, (int)(finalPlace - firstPlace) + 1).Select(i => ItemKey.OfDate(new DateTime((_from + ((firstPlace + i) * days)) * TimeSpan.TicksPerDay)));
         }
 
         // The first day past the range of days the end stands in.

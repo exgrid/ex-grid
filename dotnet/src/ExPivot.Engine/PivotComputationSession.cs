@@ -123,7 +123,7 @@ internal sealed class PivotComputationSession : IDisposable
             // report is of the Source Version they were judged under, or they are judged again: an
             // Item the data brought in between is never shown unjudged.
             var filtered = PivotEffectiveLayout.Filtered(layout);
-            if (filtered.Length == 0 && !PivotValueFilters.Any(layout))
+            if (filtered.Length == 0 && !PivotValueFilters.Any(layout) && PivotNoDataItems.Placements(layout).Length == 0)
             {
                 _judged = null;
                 return await ComputeLaidOutAsync(layout, options, maxLeaves, slicing, cancellationToken, refreshData, preferHeld).ConfigureAwait(false);
@@ -137,7 +137,7 @@ internal sealed class PivotComputationSession : IDisposable
                 if (judged is null)
                     continue;
                 var result = await ComputeLaidOutAsync(judged.Valued ?? PivotEffectiveLayout.Of(layout, judged.Hidden), options, maxLeaves, slicing,
-                    cancellationToken, refreshData, preferHeld).ConfigureAwait(false);
+                    cancellationToken, refreshData, preferHeld, judged.Items).ConfigureAwait(false);
                 if (result.Report is null || result.Report.Cube.SourceVersion == judged.SourceVersion)
                     return result;
                 // The data moved between the judging and the answer. What was adopted was never
@@ -148,7 +148,7 @@ internal sealed class PivotComputationSession : IDisposable
                 _options = null;
             }
             return new(null, new PivotSourceRefusal(PivotSourceRefusalKind.SourceVersionNotHeld,
-                $"The data changed {JudgingAttempts} times while the report's filters were applied; ask again."), true);
+                $"The data changed {JudgingAttempts} times while the report's {(filtered.Length == 0 && !PivotValueFilters.Any(layout) ? "Items were read" : "filters were applied")}; ask again."), true);
         }
         finally
         {
@@ -164,9 +164,14 @@ internal sealed class PivotComputationSession : IDisposable
     // What a layout's Label and Value Filters hide, judged under one Source Version, and what it was
     // judged for: the Items each Label Filter hides, and, where the layout carries Value Filters, the
     // effective layout they were judged into, which holds for that layout alone.
-    private sealed record Judged(string Key, long Epoch, string SourceVersion, IReadOnlyDictionary<string, IReadOnlyList<PivotItemKey>> Hidden, PivotLayout? Valued);
+    private sealed record Judged(string Key, long Epoch, string SourceVersion, IReadOnlyDictionary<string, IReadOnlyList<PivotItemKey>> Hidden, PivotLayout? Valued,
+        // Every Item of each field that shows those with no data (ADR-0885), or null where none does.
+        IReadOnlyDictionary<string, IReadOnlyList<PivotItemKey>>? Items);
 
     private Judged? _judged;
+
+    // The Items the report was laid out with where a field shows those with no data (ADR-0885).
+    private IReadOnlyDictionary<string, IReadOnlyList<PivotItemKey>>? _items;
 
     // What the layout's filters hide, and the Source Version it was judged under; the source's
     // refusal of a question; or neither, when two answers came under two versions. Kept while the
@@ -176,11 +181,14 @@ internal sealed class PivotComputationSession : IDisposable
         PivotSlicing pacing, CancellationToken cancellationToken, bool refreshData)
     {
         var valued = PivotValueFilters.Any(layout);
+        var shown = PivotNoDataItems.Placements(layout);
+        var asked = filtered.Union(shown).ToArray();
         // One day for the whole judging: midnight between two fields' answers changes neither.
         var today = PivotDateFilters.TodayOf(options);
         var key = string.Join('\u0001', filtered.Select(p =>
             $"{p.Field}\u0002{p.LabelFilter?.Comparison}\u0002{p.LabelFilter?.Value}\u0002{p.LabelFilter?.Value2}"
             + $"\u0002{p.DateFilter?.Comparison}\u0002{p.DateFilter?.Value:O}\u0002{p.DateFilter?.Value2:O}")) + $"\u0001{maxLeaves}"
+            + $"\u0001{string.Join('\u0002', shown.Select(p => p.Field))}\u0001{string.Join('\u0002', asked.Select(p => layout.Groups.Named(p.Field)))}"
             + (filtered.Any(p => PivotDateFilters.ReadsToday(p.DateFilter)) ? $"\u0001{today:O}" : "")
             + (valued ? $"\u0001{PivotLayoutJson.Write(layout)}" : "");
         var epoch = Volatile.Read(ref _sourceEpoch);
@@ -191,6 +199,7 @@ internal sealed class PivotComputationSession : IDisposable
             return (held, null);
         var metas = FieldMeta.Of(_fields);
         var hidden = new Dictionary<string, IReadOnlyList<PivotItemKey>>(StringComparer.Ordinal);
+        var items = new Dictionary<string, IReadOnlyList<PivotItemKey>>(StringComparer.Ordinal);
         string? sourceVersion = null;
         var aside = Slicer.Of(pacing, cancellationToken);
 
@@ -207,7 +216,7 @@ internal sealed class PivotComputationSession : IDisposable
             return await _source.AggregateAsync(query, cancellationToken).AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        foreach (var placement in filtered)
+        foreach (var placement in asked)
         {
             var query = PivotEffectiveLayout.Question(placement.Field, layout.Groups, maxLeaves);
             if (_source.Refusal(query) is { } unanswerable)
@@ -220,8 +229,16 @@ internal sealed class PivotComputationSession : IDisposable
                 return (null, null);
             sourceVersion = answer.SourceVersion;
             if (!FieldMeta.Under(metas, layout.Groups, _ => answer.Rows[0].WholeNumbers).TryGetValue(placement.Field, out var meta))
-                throw new InvalidOperationException($"The layout filters '{placement.Field}', which the source does not declare.");
-            hidden[placement.Field] = PivotEffectiveLayout.Failing(placement, answer.Rows[0].Items, meta, options, today);
+                throw new InvalidOperationException($"The layout places '{placement.Field}', which the source does not declare.");
+            IReadOnlyList<PivotItemKey> every = answer.Rows[0].Items;
+            if (shown.Contains(placement))
+            {
+                if (PivotNoDataItems.Every(meta, every, maxLeaves) is not { } all)
+                    return (null, PivotSourceRefusal.TooManyLeaves(maxLeaves));
+                items[placement.Field] = every = all;
+            }
+            if (filtered.Contains(placement))
+                hidden[placement.Field] = PivotEffectiveLayout.Failing(placement, every, meta, options, today);
         }
         PivotLayout? working = null;
         if (valued)
@@ -243,7 +260,8 @@ internal sealed class PivotComputationSession : IDisposable
                 working = PivotValueFilters.WithJudged(working, step, PivotValueFilters.Failing(working, step, cube));
             }
         }
-        var judged = new Judged(key, epoch, sourceVersion ?? throw new InvalidOperationException("Internal: no filter was judged."), hidden, working);
+        var judged = new Judged(key, epoch, sourceVersion ?? throw new InvalidOperationException("Internal: no filter was judged."), hidden, working,
+            shown.Length == 0 ? null : items);
         _judged = judged;
         _judgedOptions = options;
         return (judged, null);
@@ -252,7 +270,8 @@ internal sealed class PivotComputationSession : IDisposable
     private PivotOptions? _judgedOptions;
 
     private async ValueTask<PivotComputationResult> ComputeLaidOutAsync(PivotLayout layout, PivotOptions? options,
-        int maxLeaves, PivotSlicing? slicing, CancellationToken cancellationToken, bool refreshData, bool preferHeld)
+        int maxLeaves, PivotSlicing? slicing, CancellationToken cancellationToken, bool refreshData, bool preferHeld,
+        IReadOnlyDictionary<string, IReadOnlyList<PivotItemKey>>? everyItem = null)
     {
         // Set while the held computation is changed in place: a failure then — never a
         // cancellation, which is not observed there — leaves it half made, and it is dropped.
@@ -355,7 +374,8 @@ internal sealed class PivotComputationSession : IDisposable
                 }
             }
             var fresh = newComputation is not null || answered;
-            var relayout = fresh || _report is null || _structure is null || _layout != layoutName || !Equals(_options, chosen);
+            var relayout = fresh || _report is null || _structure is null || _layout != layoutName || !Equals(_options, chosen)
+                || !ReferenceEquals(_items, everyItem) || (everyItem is not null && updated);
             PivotReport report;
             ComputationReport structure;
             if (relayout)
@@ -364,7 +384,23 @@ internal sealed class PivotComputationSession : IDisposable
                 // were folded in place, which it then completes. The layout is checked as
                 // PivotEngine.ReportAsync checks it.
                 var work = updated ? whole! : aside;
-                var builder = PivotEngine.Builder(cube, layout, chosen);
+                PivotCube? laidOut = null;
+                if (everyItem is not null)
+                {
+                    laidOut = await PivotNoDataItems.FillAsync(cube, layout, everyItem, maxLeaves, work).ConfigureAwait(false);
+                    if (laidOut is null)
+                    {
+                        // What was folded in place is dropped: no report was made from it.
+                        if (updated)
+                        {
+                            Clear();
+                            _layout = null;
+                            _options = null;
+                        }
+                        return new(null, PivotSourceRefusal.TooManyLeaves(maxLeaves), true);
+                    }
+                }
+                var builder = PivotEngine.Builder(cube, layout, chosen, laidOut);
                 if (!updated)
                     cancellationToken.ThrowIfCancellationRequested();
                 structure = new ComputationReport();
@@ -396,6 +432,7 @@ internal sealed class PivotComputationSession : IDisposable
             _report = report;
             _structure = structure;
             _layout = layoutName;
+            _items = everyItem;
             _options = chosen;
             if (answered) _computedEpoch = sourceEpoch;
             inPlace = false;
@@ -446,5 +483,6 @@ internal sealed class PivotComputationSession : IDisposable
         _computation = null;
         _report = null;
         _structure = null;
+        _items = null;
     }
 }

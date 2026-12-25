@@ -14,10 +14,10 @@
     },
     {
       "name": "ADR-0059: a document of another version is refused, never half-read",
-      "read": "{\"version\":6}",
+      "read": "{\"version\":7}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 6 cannot be read; this reader reads versions 1 to 5."
+        "saying": "A Pivot Layout of version 7 cannot be read; this reader reads versions 1 to 6."
       }
     },
     {
@@ -30,7 +30,7 @@
       "read": "{\"version\":1.0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 5."
+        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 6."
       }
     },
     {
@@ -38,7 +38,7 @@
       "read": "{\"version\":1e0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 5."
+        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 6."
       }
     },
     {
@@ -46,7 +46,7 @@
       "read": "{\"version\":-0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 5."
+        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 6."
       }
     },
     {
@@ -54,15 +54,15 @@
       "read": "{\"version\":12345678901234567890}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 5."
+        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 6."
       }
     },
     {
-      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":6}",
-      "read": "{\"version\":1,\"version\":6}",
+      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":7}",
+      "read": "{\"version\":1,\"version\":7}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 6 cannot be read; this reader reads versions 1 to 5."
+        "saying": "A Pivot Layout of version 7 cannot be read; this reader reads versions 1 to 6."
       }
     },
     {
@@ -172,10 +172,10 @@
     },
     {
       "name": "ADR-0783: version 6 is refused",
-      "read": "{\"version\":6}",
+      "read": "{\"version\":7}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 6 cannot be read; this reader reads versions 1 to 5."
+        "saying": "A Pivot Layout of version 7 cannot be read; this reader reads versions 1 to 6."
       }
     },
     {
@@ -289,6 +289,13 @@
     {"name": "ADR-0882: a between names two days", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"between\",\"value\":\"2026-01-01\"}}]}", "expect": {"refusal": "format", "saying": "A 'dateFilter' that cannot be: A Date Filter that is between names two days."}},
     {"name": "ADR-0882: a day that is none is refused", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"dateFilter\":{\"comparison\":\"equals\",\"value\":\"2026-02-30\"}}]}", "expect": {"refusal": "format", "saying": "A 'dateFilter' that cannot be: '2026-02-30' is not a day, which is written yyyy-MM-dd (ADR-0882)."}},
     {"name": "ADR-0882: a Date Filter that is not an object is refused", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"dateFilter\":\"today\"}]}", "expect": {"refusal": "format", "saying": "'dateFilter' is an object."}},
-    {"name": "ADR-0882 (PV-85): two filters on a field are refused where the layout does not say it carries several", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"hiddenItems\":[{\"kind\":\"blank\"}],\"dateFilter\":{\"comparison\":\"today\"}}]}", "expect": {"refusal": "format", "saying": "A field with a 'dateFilter' has no other filter, unless the layout says 'multipleFilters'."}}
+    {"name": "ADR-0882 (PV-85): two filters on a field are refused where the layout does not say it carries several", "read": "{\"version\":5,\"rows\":[{\"field\":\"Date\",\"hiddenItems\":[{\"kind\":\"blank\"}],\"dateFilter\":{\"comparison\":\"today\"}}]}", "expect": {"refusal": "format", "saying": "A field with a 'dateFilter' has no other filter, unless the layout says 'multipleFilters'."}},
+    {"name": "ADR-0885 (PV-90): what an empty cell shows is written as version 6, and read back", "read": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"emptyCells\":\"n/a\",\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}", "expect": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"emptyCells\":\"n/a\",\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0885 (PV-91): a field that shows its Items with no data is written as version 6, after its slicer", "read": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\",\"slicer\":\"buttons\",\"showItemsWithNoData\":true}],\"columns\":[],\"values\":[]}", "expect": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\",\"slicer\":\"buttons\",\"showItemsWithNoData\":true}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0885: a layout that says neither is written as the earlier version it needs", "read": "{\"version\":6,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"emptyCells\":\"\",\"filters\":[],\"rows\":[{\"field\":\"Region\",\"showItemsWithNoData\":false}],\"columns\":[],\"values\":[]}", "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0885: a version that says nothing of empty cells refuses a document that does", "read": "{\"version\":5,\"emptyCells\":\"0\"}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 5 has no 'emptyCells'."}},
+    {"name": "ADR-0885: a version that shows no Items with no data refuses a document that does", "read": "{\"version\":5,\"rows\":[{\"field\":\"Region\",\"showItemsWithNoData\":true}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 5 has no 'showItemsWithNoData'."}},
+    {"name": "ADR-0885: what an empty cell shows is one line", "read": "{\"version\":6,\"emptyCells\":\"a\\nb\"}", "expect": {"refusal": "format", "saying": "'emptyCells' is one line of text, without a tab."}},
+    {"name": "ADR-0885: what an empty cell shows is text", "read": "{\"version\":6,\"emptyCells\":0}", "expect": {"refusal": "format", "saying": "'emptyCells' is a string."}}
   ]
 }

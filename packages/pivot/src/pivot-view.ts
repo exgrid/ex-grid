@@ -21,7 +21,7 @@ import {
     assembleCopy, builtInCommandLabel, defaultChangeHighlightMs, defaultSummaryFigures, reloadNoticeLabelIds, summaryFigureOrder, systemClock,
 } from '@ex-grid/core';
 import {
-    FetchingPivotSource, LocalPivotReportSource, carriesSeveralFilters, chooseLayout, clearFilters, filtersCarried, formatPivotDay, isPivotTimeline, localToday, pivotDay, setSlicer, layoutReadsToday, setMultipleFilters, type PivotDateFilter, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
+    FetchingPivotSource, LocalPivotReportSource, carriesSeveralFilters, chooseLayout, clearFilters, filtersCarried, formatPivotDay, isPivotTimeline, localToday, pivotDay, setSlicer, layoutReadsToday, setEmptyCells, setMultipleFilters, type PivotDateFilter, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
     layoutChoiceChanges, pivotFieldsUnder, pivotLayoutChoices, pivotTakesBaseField, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
     itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotField, type PivotFieldGroup, type PivotFieldPlacement, type PivotItemInfo, type PivotItemKey, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice, type PivotTimeLevel,
     type PivotReportCopyCell, type PivotReportRefusal, type PivotReportSettings, type PivotSourceChanged, type PivotReportState, type PivotSlicing, type PivotSource, type PivotToggle,
@@ -33,6 +33,7 @@ import {
     type PivotStaleReportView, type PivotToolbarSlotContext, type PivotToolbarView,
 } from './chrome';
 import { DetailsSheets, type MountGrid } from './details-view';
+import { emptyCellsPanel } from './empty-cells-panel';
 import { entryMenuCommands, entryOfField, groupableField, type EntryMenuCommand, type EntryPanel } from './entry-menu';
 import { FieldListView, fieldOf, sameEntry, type FieldListEdit, type FieldListHandlers, type FieldListMove } from './field-list';
 import { entryKey, SlottedFieldList } from './field-list-slot';
@@ -342,11 +343,12 @@ interface AtEntry {
 }
 
 /** What is open in the pivot (ADR-0061), one at a time: the Layout menu from the Pivot Toolbar, a placed field's menu
- * in the Field List, a panel that menu opened in its place, or Filter… under a report filter in the band. */
+ * in the Field List, a panel that menu opened in its place, Empty Cells… in the Layout menu's, or Filter… under a report filter in the band. */
 type OpenSurface =
     | { readonly kind: 'layout'; readonly popup: PivotMenu }
     | (AtEntry & { readonly kind: 'entry'; readonly popup: PivotMenu })
     | (AtEntry & { readonly kind: 'panel'; readonly popup: PivotPanel })
+    | { readonly kind: 'emptyCells'; readonly against: PivotLayout; readonly popup: PivotPanel }
     | { readonly kind: 'band'; readonly field: string; readonly against: PivotLayout; readonly popup: PivotPanel };
 
 type EntrySurface = Extract<OpenSurface, { readonly kind: 'entry' | 'panel' }>;
@@ -362,7 +364,7 @@ interface BandFilter {
 
 // Stops what a panel asked that is still on its way, as it leaves.
 function closed(open: OpenSurface): void {
-    if (open.kind === 'panel' || open.kind === 'band') open.popup.close?.();
+    if (open.kind === 'panel' || open.kind === 'band' || open.kind === 'emptyCells') open.popup.close?.();
     else open.popup.close();
 }
 
@@ -2322,7 +2324,7 @@ export class PivotView {
     // names, where the field the menu was for stands now; a field taken out of the Areas hands it to its tick box in
     // the list.
     #returnKeyboard(open: OpenSurface, entry: PivotEntry | undefined): void {
-        if (open.kind === 'layout') this.#parts.focus('layout');
+        if (open.kind === 'layout' || open.kind === 'emptyCells') this.#parts.focus('layout');
         else if (open.kind === 'band') this.#focusBand(open.field);
         else if (entry !== undefined) this.#fieldList.focusEntry(entry);
         else this.#fieldList.focusField(open.field);
@@ -2392,7 +2394,30 @@ export class PivotView {
             this.#reportEdit(now => !allowed && carriesSeveralFilters(now) ? undefined : setMultipleFilters(now, allowed));
             return undefined;
         });
-        return [...choices, allow('one-filter-per-field', false, 'filters-per-field'), allow('multiple-filters-per-field', true)];
+        // Excel's "For empty cells show", in a panel in the menu's place (ADR-0885).
+        const empty: PivotMenuCommand = Object.freeze({
+            id: 'empty-cells', label: words.word('empty-cells'), enabled: true, heading: words.word('format-heading'), invoke: () => { this.#openEmptyCells(open); },
+        });
+        return [...choices, allow('one-filter-per-field', false, 'filters-per-field'), allow('multiple-filters-per-field', true), empty];
+    }
+
+    // Empty Cells…, in the place of the Layout menu that opened it.
+    #openEmptyCells(open: OpenSurface): void {
+        if (this.#open !== open) return;
+        const against = this.#layoutAhead;
+        const popup = emptyCellsPanel(this.#root.ownerDocument, { text: against.emptyCells, words: this.#words }, {
+            // The report's next, taken against the layout the panel was opened on (spine rule 6), and a pending layout's too.
+            apply: text => {
+                this.#finish(surface, () => {
+                    this.#reportEdit(now => setEmptyCells(now, text));
+                    return undefined;
+                });
+            },
+            cancel: () => { if (this.#open === surface) this.#close('opener'); },
+        }, this.#chrome?.emptyCells);
+        this.#closeOnLeaving(popup.element);
+        const surface: OpenSurface = { kind: 'emptyCells', against, popup };
+        this.#openSurface(surface);
     }
 
     #entryCaption(entry: PivotEntry, valueCaptions: readonly string[] | undefined): string {
@@ -2532,7 +2557,7 @@ export class PivotView {
     #drawMenu(valueCaptions: readonly string[] | undefined): void {
         const open = this.#open;
         const inList = open?.kind === 'entry' || open?.kind === 'panel';
-        const holding = open?.kind === 'band' ? this.#layoutAhead : this.#paneLayout;
+        const holding = open?.kind === 'band' || open?.kind === 'emptyCells' ? this.#layoutAhead : this.#paneLayout;
         if (open !== undefined && open.kind !== 'layout' && (open.against !== holding || (inList && !this.#fieldListShown))) {
             const held = open.popup.element.contains(this.#root.ownerDocument.activeElement);
             this.#takeDown();
@@ -2548,9 +2573,10 @@ export class PivotView {
         }
         this.#drawBand();
         this.#drawSlicers();
+        if (shown?.kind === 'emptyCells') this.#parts.place('layout', shown.popup.element);
         if (shown?.kind === 'band') this.#parts.place(bandName(shown.field), shown.popup.element);
         // Under what is open from the Pivot Toolbar, a press anywhere else closes it.
-        if (shown?.kind === 'layout' || shown?.kind === 'band') {
+        if (shown?.kind === 'layout' || shown?.kind === 'emptyCells' || shown?.kind === 'band') {
             if (this.#backdrop.parentNode !== this.#root) this.#root.append(this.#backdrop);
         } else {
             this.#backdrop.remove();

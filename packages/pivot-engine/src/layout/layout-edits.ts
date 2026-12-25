@@ -17,7 +17,7 @@ import {
 } from './field-group';
 import { isPivotTimeline, type PivotAggregation, type PivotArea, type PivotAxis, type PivotReportForm, type PivotSlicer } from './pivot-enums';
 import {
-    createPivotFieldPlacement, createPivotValueField, dateFiltersEqual, filtersCarried, isItemCollapsed, labelFiltersEqual, pivotDateFilter, placementOf, placementsIn, pivotLabelFilter, pivotSort, pivotValueFilter, sortsEqual, valueFiltersEqual, withLayout,
+    createPivotFieldPlacement, createPivotLayout, createPivotValueField, dateFiltersEqual, filtersCarried, isItemCollapsed, labelFiltersEqual, pivotDateFilter, placementOf, placementsIn, pivotLabelFilter, pivotSort, pivotValueFilter, sortsEqual, valueFiltersEqual, withLayout,
     valuesPlace, withPlacement, type PivotFieldPlacement, type PivotDateFilter, type PivotFieldPlacementInput, type PivotLabelFilter, type PivotLayout, type PivotSort, type PivotValueFilter, type PivotValueField, type PivotValueFieldInput,
 } from './pivot-layout';
 
@@ -348,6 +348,22 @@ export function setSlicer(layout: PivotLayout, field: string, slicer: PivotSlice
         const { slicer: _held, ...rest } = p;
         return createPivotFieldPlacement(slicer === undefined ? rest : { ...rest, slicer });
     });
+}
+
+/** Whether a field shows its Items with no data, as Excel's "Show items with no data" sets it (ADR-0885). */
+export function setShowItemsWithNoData(layout: PivotLayout, field: string, show: boolean): PivotLayout {
+    return update(layout, field, p => {
+        if ((p.showItemsWithNoData === true) === show) return p;
+        const { showItemsWithNoData: _held, ...rest } = p;
+        return createPivotFieldPlacement({ ...rest, showItemsWithNoData: show });
+    });
+}
+
+/** What a value cell with no value shows, or nothing for empty text (ADR-0885). */
+export function setEmptyCells(layout: PivotLayout, text: string): PivotLayout {
+    if ((layout.emptyCells ?? '') === text) return layout; // oxlint-disable-line ex-grid/no-stand-in-default -- a layout that says nothing shows nothing
+    const { emptyCells: _held, ...rest } = layout;
+    return createPivotLayout({ ...rest, emptyCells: text });
 }
 
 /** A field's Item order — Sort A to Z, Z to A, or by a Value Field. */

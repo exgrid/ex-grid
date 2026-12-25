@@ -372,6 +372,7 @@
 .ex-pivot-menu-item {
     font: inherit;
     text-align: left;
+    justify-content: flex-start; /* MudBlazor's stylesheet makes every button on its page a centred flex box */
     padding: 3px 8px;
     color: inherit;
     background: transparent;
