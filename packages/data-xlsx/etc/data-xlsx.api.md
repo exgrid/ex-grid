@@ -750,6 +750,17 @@ export type XlsxSheetKind =
 | 'other';
 
 // @public
+export interface XlsxSheetOptions {
+    readonly columns?: readonly XlsxColumnInput[];
+    readonly frozen?: XlsxFrozenPanes;
+    readonly hiddenRows?: readonly XlsxRowRun[];
+    readonly outline?: XlsxOutline;
+    readonly rowHeights?: readonly XlsxRowHeightRun[];
+    readonly tabColor?: XlsxColor;
+    readonly visibility?: XlsxSheetVisibility;
+}
+
+// @public
 export interface XlsxSheetReader {
     readonly autoFilter: XlsxAutoFilterRead | null;
     readonly cells: readonly XlsxCell[];
@@ -913,7 +924,8 @@ export interface XlsxWriteOptions {
 // @public
 export interface XlsxWriter {
     abandon(): Promise<void>;
-    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes, hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline, rowHeights?: readonly XlsxRowHeightRun[]): XlsxSheetWriter;
+    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes): XlsxSheetWriter;
+    addSheet(name: string, options: XlsxSheetOptions): XlsxSheetWriter;
     complete(): Promise<Blob>;
 }
 

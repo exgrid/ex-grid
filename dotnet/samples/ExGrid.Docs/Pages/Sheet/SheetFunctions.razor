@@ -188,9 +188,10 @@
             <li>
                 <b>They are code, never part of a document.</b> A document opened where they are not declared shows
                 <code>#NAME?</code>, and so does Excel once it calculates an <code>.xlsx</code> file that holds one; until
-                then it shows the figure ExSheet saved. Name them to <code>openXlsxWorkbook</code> as
-                <code>customFunctions</code>, or to <code>XlsxWorkbookReader.ReadAsync</code>, and the Open Report does
-                not list them as functions ExSheet does not support.
+                then it shows the figure ExSheet saved. Name them in the options of
+                <code>openXlsxWorkbook</code> (<code>customFunctions</code>) or of <code>XlsxWorkbookReader.ReadAsync</code>
+                (<code>XlsxOpenOptions.CustomFunctions</code>), and the Open Report does not list them as functions
+                ExSheet does not support.
             </li>
         </ul>
     </DocsSection>

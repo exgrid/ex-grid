@@ -404,7 +404,7 @@
             series' first, last, least and greatest value, or for boxes, ranges, shares and heat maps what their summary says, over the period the chart shows, and a sheet's formulas each with what it comes to, up to forty. A large pivot is told by its first ten outermost Items and its
             grand total, and a grid of many groups by its first ten and their total, so the answer's length is bounded and no row of the data is in it. A host that has promised that no
             figure of its data reaches the model leaves them out:
-            <code>BoardSpec.Answer(call, tables, culture, diff, drawn, figures: false)</code>,
+            <code>BoardSpec.Answer(call, tables, new BoardAnswerOptions { Figures = false })</code>,
             <code>answerBoardSpec(call, tables, { figures: false })</code> in TypeScript.
             <code>BoardSpec.SayFigures(bound)</code> and <code>sayFigures(bound)</code> say them on their own, for what a Board
             shows after the user has narrowed it.
@@ -581,8 +581,8 @@
             whole, through the same tool: the data travels by name, so the Board costs the few hundred tokens of its
             instructions, and no second tool sits in the model's context. The host hands the answer what the user has
             changed since, the last Board Diff the Board raised, and the Board it drew:
-            <code>BoardSpec.Answer(call, tables, culture, diff, drawn)</code>, <code>answerBoardSpec(call, tables, { diff, drawn })</code>
-            in TypeScript. What the user changed is kept wherever the new Board sets nothing anew, and the new Board wins
+            <code>BoardSpec.Answer(call, tables, new BoardAnswerOptions { Diff = diff, Drawn = drawn })</code>,
+            <code>answerBoardSpec(call, tables, { diff, drawn })</code> in TypeScript. What the user changed is kept wherever the new Board sets nothing anew, and the new Board wins
             where it does: a sort, a filter, the columns' order, a width or a pin, what a grid groups by, a pivot's layout, a chart's axis. The
             answer says both, <code>Kept of the user's changes: table sorted by P&amp;L descending.</code> and
             <code>Dropped of the user's changes: views.table.grid.sorts: the Board sorts this grid anew.</code>, so the

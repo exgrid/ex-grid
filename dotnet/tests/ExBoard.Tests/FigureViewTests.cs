@@ -376,7 +376,7 @@ public sealed partial class FigureViewTests
         var call = $$"""{"board": {"version": 1, {{Inputs}}, "views": [{{Total()}}], "layout": [{"views": ["total"]}]}, "data": {"trades": "h-1"} }""";
         var trades = Trades();
         var told = BoardSpec.Answer(call, _ => trades);
-        var without = BoardSpec.Answer(call, _ => trades, null, null, null, figures: false);
+        var without = BoardSpec.Answer(call, _ => trades, new BoardAnswerOptions { Figures = false });
 
         Assert.Equal($"{without.Text}\n{BoardSpec.SayFigures(told.Bound!)}", told.Text);
         Assert.DoesNotContain("-99.7", without.Text, StringComparison.Ordinal);

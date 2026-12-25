@@ -14,6 +14,20 @@ ExBoard.BoardAnswer.BoardAnswer(System.Collections.Generic.IReadOnlyList<object?
 ExBoard.BoardAnswer.Key.get -> System.Collections.Generic.IReadOnlyList<object?>!
 ExBoard.BoardAnswer.Of.get -> string!
 ExBoard.BoardAnswer.Value.get -> object?
+ExBoard.BoardAnswerOptions
+ExBoard.BoardAnswerOptions.Asks.get -> bool
+ExBoard.BoardAnswerOptions.Asks.init -> void
+ExBoard.BoardAnswerOptions.BoardAnswerOptions() -> void
+ExBoard.BoardAnswerOptions.Culture.get -> System.Globalization.CultureInfo?
+ExBoard.BoardAnswerOptions.Culture.init -> void
+ExBoard.BoardAnswerOptions.Diff.get -> ExBoard.BoardDiff?
+ExBoard.BoardAnswerOptions.Diff.init -> void
+ExBoard.BoardAnswerOptions.Drawn.get -> ExBoard.BoardReading?
+ExBoard.BoardAnswerOptions.Drawn.init -> void
+ExBoard.BoardAnswerOptions.Figures.get -> bool
+ExBoard.BoardAnswerOptions.Figures.init -> void
+ExBoard.BoardAnswerOptions.Width.get -> double?
+ExBoard.BoardAnswerOptions.Width.init -> void
 ExBoard.BoardAsk
 ExBoard.BoardAsk.<Clone>$() -> ExBoard.BoardAsk!
 ExBoard.BoardAsk.BoardAsk(string! Input, string! Column, int RowCount, string! Prompt, string! Schema) -> void
@@ -46,8 +60,7 @@ ExBoard.BoardCellRevision.Sheet.get -> string!
 ExBoard.BoardCellRevision.Sheet.init -> void
 ExBoard.BoardCellRevision.View.get -> string!
 ExBoard.BoardCellRevision.View.init -> void
-ExBoard.BoardDiff.BoardDiff(System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardGridChange!>? grids, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardPivotChange!>? pivots, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardChartChange!>? charts, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>? sheets) -> void
-ExBoard.BoardDiff.BoardDiff(System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardGridChange!>? grids, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardPivotChange!>? pivots, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardChartChange!>? charts, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>? sheets, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardEnteredChange!>? inputs) -> void
+ExBoard.BoardDiff.BoardDiff(System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardGridChange!>? grids, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardPivotChange!>? pivots, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardChartChange!>? charts, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>? sheets, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardEnteredChange!>? inputs = null) -> void
 ExBoard.BoardDiff.Has(string! id) -> bool
 ExBoard.BoardDiff.Inputs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardEnteredChange!>!
 ExBoard.BoardDiff.Sheets.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>!
@@ -59,8 +72,7 @@ ExBoard.BoardDiff.Since(ExBoard.BoardReading! drawn, ExBoard.BoardReading! board
 ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) -> ExBoard.BoardDiff!
 ExBoard.BoardEnteredChange
 ExBoard.BoardEnteredChange.Answered.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardAnswer!>!>!
-ExBoard.BoardEnteredChange.BoardEnteredChange(System.Collections.Generic.IReadOnlyList<string!>! key, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>! kinds, System.Collections.Generic.IEnumerable<ExBoard.BoardEnteredRow!>! rows) -> void
-ExBoard.BoardEnteredChange.BoardEnteredChange(System.Collections.Generic.IReadOnlyList<string!>! key, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>! kinds, System.Collections.Generic.IEnumerable<ExBoard.BoardEnteredRow!>! rows, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardAnswer!>!>? answered) -> void
+ExBoard.BoardEnteredChange.BoardEnteredChange(System.Collections.Generic.IReadOnlyList<string!>! key, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>! kinds, System.Collections.Generic.IEnumerable<ExBoard.BoardEnteredRow!>! rows, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardAnswer!>!>? answered = null) -> void
 ExBoard.BoardEnteredChange.Key.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExBoard.BoardEnteredChange.Kinds.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>!
 ExBoard.BoardEnteredChange.Rows.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardEnteredRow!>!
@@ -109,8 +121,7 @@ ExBoard.BoardRange.From.get -> object?
 ExBoard.BoardRange.Keeps(object? value) -> bool
 ExBoard.BoardRange.To.get -> object?
 ExBoard.BoardSheetChange
-ExBoard.BoardSheetChange.BoardSheetChange(ExSheet.Engine.WorkbookDocument! written, ExSheet.Engine.WorkbookDocument! workbook) -> void
-ExBoard.BoardSheetChange.BoardSheetChange(ExSheet.Engine.WorkbookDocument! written, ExSheet.Engine.WorkbookDocument! workbook, bool moved) -> void
+ExBoard.BoardSheetChange.BoardSheetChange(ExSheet.Engine.WorkbookDocument! written, ExSheet.Engine.WorkbookDocument! workbook, bool moved = false) -> void
 ExBoard.BoardSheetChange.Moved.get -> bool
 ExBoard.BoardSheetChange.Workbook.get -> ExSheet.Engine.WorkbookDocument!
 ExBoard.BoardSheetChange.Written.get -> ExSheet.Engine.WorkbookDocument!
@@ -143,8 +154,7 @@ ExBoard.BoundPivotChartView.Scale.get -> ExChart.Engine.AxisScale?
 ExBoard.BoundSheetView
 ExBoard.BoundSheetView.Change.get -> ExBoard.BoardSheetChange?
 ExBoard.BoundSheetView.Document.get -> ExSheet.Engine.WorkbookDocument!
-ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document) -> void
-ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document, bool moved) -> void
+ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document, bool moved = false) -> void
 ExBoard.BoundSheetView.LinkedTableFormat(string! table, string! column) -> ExSheet.Engine.NumberFormat?
 ExBoard.BoundSheetView.Tables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>!>!
 ExBoard.BoundSheetView.ToWorkbook(System.DateTime? now = null) -> ExSheet.Engine.Workbook!
@@ -437,10 +447,7 @@ static ExBoard.BoardSheetView.operator !=(ExBoard.BoardSheetView? left, ExBoard.
 static ExBoard.BoardSheetView.operator ==(ExBoard.BoardSheetView? left, ExBoard.BoardSheetView? right) -> bool
 static ExBoard.BoardChartSeries.operator !=(ExBoard.BoardChartSeries? left, ExBoard.BoardChartSeries? right) -> bool
 static ExBoard.BoardChartSeries.operator ==(ExBoard.BoardChartSeries? left, ExBoard.BoardChartSeries? right) -> bool
-static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn) -> ExBoard.BoardSpecAnswer!
-static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures) -> ExBoard.BoardSpecAnswer!
-static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures, double? width) -> ExBoard.BoardSpecAnswer!
-static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures, double? width, bool asks) -> ExBoard.BoardSpecAnswer!
+static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, ExBoard.BoardAnswerOptions! options) -> ExBoard.BoardSpecAnswer!
 static ExBoard.BoardSpec.Describe(ExGrid.Data.Snapshot! snapshot) -> string!
 static ExBoard.BoardSpec.Describe(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables) -> ExBoard.DataDescriptionAnswer!
 static ExBoard.BoardSpec.DescribeTool.get -> ExBoard.DescribeDataTool!

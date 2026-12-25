@@ -1,6 +1,5 @@
 #nullable enable
-ExGrid.Data.BoardInput.BoardInput(string! name, System.Collections.Generic.IEnumerable<ExGrid.Data.DataShapeColumn>! columns, System.Collections.Generic.IEnumerable<(string! Name, string! Formula)>! computed) -> void
-ExGrid.Data.BoardInput.BoardInput(string! name, System.Collections.Generic.IEnumerable<ExGrid.Data.DataShapeColumn>! columns, System.Collections.Generic.IEnumerable<(string! Name, string! Formula)>! computed, System.Collections.Generic.IEnumerable<string!>! key, System.Collections.Generic.IEnumerable<ExGrid.Data.EnteredColumn!>! entered) -> void
+ExGrid.Data.BoardInput.BoardInput(string! name, System.Collections.Generic.IEnumerable<ExGrid.Data.DataShapeColumn>! columns, System.Collections.Generic.IEnumerable<(string! Name, string! Formula)>! computed, System.Collections.Generic.IEnumerable<string!>? key = null, System.Collections.Generic.IEnumerable<ExGrid.Data.EnteredColumn!>? entered = null) -> void
 ExGrid.Data.BoardInput.Computed.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedColumn!>!
 ExGrid.Data.BoardInput.Entered.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.EnteredColumn!>!
 ExGrid.Data.BoardInput.Key.get -> System.Collections.Generic.IReadOnlyList<string!>!

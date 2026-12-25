@@ -321,18 +321,15 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// the read, a scroll's or a Sort's, is asked after the write as well, and its answer ends the task. May be called on any
     /// thread.</para>
     /// </summary>
-    /// <remarks>Under a Row Key, the cells the user wrote are marked by <see cref="CellChangedAt"/> as anybody's are;
-    /// <see cref="ReadAgainAsync(IEnumerable{object})"/> says whose rows they are.</remarks>
-    public Task ReadAgainAsync() => ReadNowAsync(null);
-
-    /// <summary><see cref="ReadAgainAsync()"/>, naming the rows the user wrote by Row Key: their cells are not marked by
-    /// <see cref="CellChangedAt"/>, which is for changes somebody else made.</summary>
-    /// <param name="writtenKeys">The Row Keys of the rows written, as the source's Row Key names them; none null.</param>
-    /// <exception cref="InvalidOperationException">The source was given no Row Key.</exception>
+    /// <param name="writtenKeys">The Row Keys of the rows the user wrote, as the source's Row Key names them, none null: their
+    /// cells are not marked by <see cref="CellChangedAt"/>, which is for changes somebody else made. Null marks the user's own
+    /// as anybody's.</param>
+    /// <exception cref="InvalidOperationException">Rows are named, and the source was given no Row Key.</exception>
     /// <exception cref="ArgumentException">A key is null; nothing is read.</exception>
-    public Task ReadAgainAsync(IEnumerable<object> writtenKeys)
+    public Task ReadAgainAsync(IEnumerable<object>? writtenKeys = null)
     {
-        ArgumentNullException.ThrowIfNull(writtenKeys);
+        if (writtenKeys is null)
+            return ReadNowAsync(null);
         if (_key is null)
             throw NoKey(nameof(ReadAgainAsync));
         // Taken now, on the caller's thread: the Consumer's collection may change once this returns.
@@ -355,7 +352,7 @@ public sealed class FetchingGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     /// supersedes it before it is answered, a scroll's or a Sort's, that one is asked of <paramref name="fetch"/> as well.
     /// So <paramref name="fetch"/> only reads: it may be called more than once, and the write is made before.</para>
     /// <para>Call it last in the undo and the redo of a step handed to <c>GridUndoStack.Record</c>, and await it: the grid
-    /// holds the keys pressed meanwhile until the row it went to has been read too. The task ends as <see cref="ReadAgainAsync()"/>'s does, a
+    /// holds the keys pressed meanwhile until the row it went to has been read too. The task ends as <see cref="ReadAgainAsync"/>'s does, a
     /// read that fails included, and the grid then says that the step was taken without showing where. The rows the cells
     /// stand in are not marked by <see cref="CellChangedAt"/>. May be called on any thread.</para>
     /// </summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using ExChart.Engine;
@@ -27,6 +28,42 @@ public sealed record BoardSpecAnswer(bool Accepted, string Text, BoardReading? B
     /// their order: for a host that keeps a record of what an AI did, or asks before it draws. Empty where the call was answered
     /// without the Board drawn before, and where it is refused.</summary>
     public IReadOnlyList<BoardCellRevision> Revisions { get; init; } = [];
+}
+
+/// <summary>How <see cref="BoardSpec.Answer(string, Func{string, Snapshot?}, BoardAnswerOptions)"/> answers a call.</summary>
+public sealed class BoardAnswerOptions
+{
+    /// <summary>The culture a grid's text is written in; the invariant culture when null.</summary>
+    public CultureInfo? Culture { get; init; }
+
+    /// <summary>
+    /// What the user has changed, as the Board last raised it, made on <see cref="Drawn"/>; null for nothing. It is laid over
+    /// the Board, less the views the call's <c>reset</c> names (ADR-0722): each part the Board sets anew drops the user's
+    /// change to it, and the answer says what of the user's changes it kept and dropped. The host draws the Board bound, with
+    /// its <see cref="BoundBoard.Diff"/>.
+    /// </summary>
+    public BoardDiff? Diff { get; init; }
+
+    /// <summary>The Board <see cref="Diff"/> was made on, the one the host drew last; null for the first.</summary>
+    public BoardReading? Drawn { get; init; }
+
+    /// <summary>
+    /// Whether the answer ends with the key figures of what was drawn (<see cref="BoardSpec.SayFigures"/>), so that the AI can
+    /// say them (ADR-0761); true by default. A host that has promised that no figure of its data reaches the model says false.
+    /// </summary>
+    public bool Figures { get; init; } = true;
+
+    /// <summary>
+    /// The width the Board is drawn at, in CSS pixels, as <c>ExBoard</c>'s own <c>Width</c> (ADR-0892). With it the answer says
+    /// which columns of a sheet lie past its right edge and how many of a chart's names are written; null says nothing of them.
+    /// </summary>
+    public double? Width { get; init; }
+
+    /// <summary>
+    /// Whether the Board is drawn with an AI that answers its AI Columns, <c>ExBoard</c>'s own <c>Ai</c> (ADR-0893). Where it is
+    /// not, a call that asks for such a column is refused, as nobody would ever fill it in.
+    /// </summary>
+    public bool Asks { get; init; }
 }
 
 public static partial class BoardSpec
@@ -80,76 +117,29 @@ public static partial class BoardSpec
     /// <param name="json">The tool's input: <c>{"board": {…}, "data": {"trades": "h-7f3a"}}</c>.</param>
     /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
     /// <param name="culture">The culture a grid's text is written in.</param>
+    // Before the overload with options, so that a null written here is still the culture's.
+    [OverloadResolutionPriority(1)]
     public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture = null)
-        => Answer(json, tables, culture, diff: null, drawn: null);
+        => Answer(json, tables, new BoardAnswerOptions { Culture = culture });
 
     /// <summary>
-    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?)"/> does, for a
-    /// Board sent again over one the user has changed (ADR-0722): <paramref name="diff"/>, made on
-    /// <paramref name="drawn"/>, is laid over the Board, less the views the call's <c>reset</c> names; each part the
-    /// Board sets anew drops the user's change to it, and the answer says what of the user's changes it kept and dropped.
-    /// The host draws the Board bound, with its <see cref="BoundBoard.Diff"/>.
+    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?)"/> does, with
+    /// what <paramref name="options"/> says: a Board sent again over one the user has changed (ADR-0722), whether the figures
+    /// are said, the width the Board is drawn at, and whether an AI answers its AI Columns.
     /// </summary>
     /// <param name="json">The tool's input: <c>{"board": {…}, "data": {…}, "reset": ["table"]}</c>.</param>
     /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
-    /// <param name="culture">The culture a grid's text is written in.</param>
-    /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
-    /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
-    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn)
-        => Answer(json, tables, culture, diff, drawn, figures: true);
-
-    /// <summary>
-    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?, BoardDiff?, BoardReading?)"/>
-    /// does, ended with the key figures of what was drawn (<see cref="SayFigures"/>) unless <paramref name="figures"/> is
-    /// false (ADR-0761), as a host says that has promised that no figure of its data reaches the model.
-    /// </summary>
-    /// <param name="json">The tool's input: <c>{"board": {…}, "data": {…}, "reset": ["table"]}</c>.</param>
-    /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
-    /// <param name="culture">The culture a grid's text is written in.</param>
-    /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
-    /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
-    /// <param name="figures">Whether the answer ends with the key figures of what was drawn, so that the AI can say them.</param>
-    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn, bool figures)
-        => Answer(json, tables, culture, diff, drawn, figures, width: null);
-
-    /// <summary>
-    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?, BoardDiff?, BoardReading?, bool)"/>
-    /// does, told the width the Board is drawn at (ADR-0892), so that the answer says which columns of a sheet lie past its right edge
-    /// and how many of a chart's names are written.
-    /// </summary>
-    /// <param name="json">The tool's input: <c>{"board": {…}, "data": {…}, "reset": ["table"]}</c>.</param>
-    /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
-    /// <param name="culture">The culture a grid's text is written in.</param>
-    /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
-    /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
-    /// <param name="figures">Whether the answer ends with the key figures of what was drawn, so that the AI can say them.</param>
-    /// <param name="width">The width the Board is drawn at, in CSS pixels, as <c>ExBoard</c>'s own <c>Width</c>; null to say nothing of
-    /// what depends on it.</param>
-    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn, bool figures, double? width)
-        => Answer(json, tables, culture, diff, drawn, figures, width, asks: false);
-
-    /// <summary>
-    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?, BoardDiff?, BoardReading?, bool, double?)"/>
-    /// does, for a Board drawn with an AI that answers its AI Columns where <paramref name="asks"/> says so (ADR-0893). Otherwise a call
-    /// that asks for such a column is refused, as nobody would ever fill it in.
-    /// </summary>
-    /// <param name="json">The tool's input: <c>{"board": {…}, "data": {…}, "reset": ["table"]}</c>.</param>
-    /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
-    /// <param name="culture">The culture a grid's text is written in.</param>
-    /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
-    /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
-    /// <param name="figures">Whether the answer ends with the key figures of what was drawn, so that the AI can say them.</param>
-    /// <param name="width">The width the Board is drawn at, in CSS pixels; null to say nothing of what depends on it.</param>
-    /// <param name="asks">Whether <c>ExBoard</c> is given an <c>Ai</c>.</param>
-    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn, bool figures, double? width,
-        bool asks)
+    /// <param name="options">How the call is answered.</param>
+    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, BoardAnswerOptions options)
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(tables);
+        ArgumentNullException.ThrowIfNull(options);
+        var (culture, diff, drawn) = (options.Culture, options.Diff, options.Drawn);
         try
         {
             var (board, data, byValue, reset) = ReadCall(json, tables);
-            if (!asks)
+            if (!options.Asks)
                 CheckNoneAsked(board);
             // The views the call resets lose the user's changes before anything is laid (ADR-0722); a view with none to
             // lose is not said.
@@ -175,13 +165,13 @@ public static partial class BoardSpec
                     : new BoardRefusedException(e.Path.Length == 0 ? "board" : $"board.{e.Path}", e.Message);
             }
             var reverted = resetting.Count == 0 ? "" : $" The user's changes to {And(resetting)} are dropped, as the call asks.";
-            var told = figures ? $"\n{SayFigures(bound)}" : "";
+            var told = options.Figures ? $"\n{SayFigures(bound)}" : "";
             var revisions = drawn is null ? [] : SheetRevision.Of(bound, drawn, diff, culture ?? CultureInfo.InvariantCulture);
             var revised = string.Concat(bound.Views.OfType<BoundSheetView>()
                 .Select(view => (View: view, Cells: revisions.Where(cell => cell.View == view.View.Id).ToList()))
                 .Where(sheet => sheet.Cells.Count > 0)
                 .Select(sheet => $" {SheetRevision.Say(sheet.View.View.Id, sheet.Cells, sheet.View.Document.Sheets.Count > 1)}"));
-            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted + revised + BoardSight.Say(bound, width) + told, board, bound) { Revisions = revisions };
+            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted + revised + BoardSight.Say(bound, options.Width) + told, board, bound) { Revisions = revisions };
         }
         catch (BoardRefusedException e)
         {

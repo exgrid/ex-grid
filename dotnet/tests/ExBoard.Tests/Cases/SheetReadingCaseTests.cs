@@ -31,7 +31,7 @@ public class SheetReadingCaseTests
     {
         var entry = Read(Path.Combine(Root, file))["cases"]!.AsArray().Single(c => (string?)c!["name"] == name)!.AsObject();
         var diff = (string?)entry["diff"] is { } json ? BoardDiff.Read(json) : null;
-        var drawn = BoardSpec.Answer((string)entry["board"]!, _ => null, null, diff, null);
+        var drawn = BoardSpec.Answer((string)entry["board"]!, _ => null, new BoardAnswerOptions { Diff = diff });
         Assert.Equal((string)entry["said"]!, drawn.Text);
         var answer = BoardSpec.ReadSheet((string)entry["call"]!, drawn.Bound!);
         Assert.Equal((string)entry["text"]!, answer.Text);

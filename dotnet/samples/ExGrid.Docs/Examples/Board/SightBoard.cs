@@ -46,5 +46,5 @@ public static class SightBoard
     /// <summary>What the tool answers the model: the Board said in words, what of it is cut or out of sight at that width, then its key
     /// figures; or one sentence naming the path and the reason.</summary>
     public static BoardSpecAnswer Answer(string call) =>
-        BoardSpec.Answer(call, handle => handle == "h-12c4" ? Results : null, culture: null, diff: null, drawn: null, figures: true, width: Width);
+        BoardSpec.Answer(call, handle => handle == "h-12c4" ? Results : null, new BoardAnswerOptions { Width = Width });
 }

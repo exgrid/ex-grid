@@ -13,6 +13,7 @@ ExGrid.Components.ExGrid<TRow>.RowDepth.get -> System.Func<TRow!, int>?
 ExGrid.Components.ExGrid<TRow>.RowDepth.set -> void
 ExGrid.Components.ExGrid<TRow>.ShowGroupPanel.get -> bool
 ExGrid.Components.ExGrid<TRow>.ShowGroupPanel.set -> void
+ExGrid.FetchingGridSource<TRow>.ReadAgainAsync(System.Collections.Generic.IEnumerable<object!>? writtenKeys = null) -> System.Threading.Tasks.Task!
 ExGrid.GridColumn<TRow>.IsGroupable.get -> bool
 ExGrid.GridColumn<TRow>.IsGroupable.init -> void
 ExGrid.InMemoryGridSource<TRow>.Tree.get -> ExGrid.Rows.RowTree<TRow>?
@@ -531,8 +532,6 @@ ExGrid.Components.GridRefusal<TRow>.History.Row.get -> TRow?
 ExGrid.Components.GridRefusal<TRow>.History.Row.init -> void
 ExGrid.Components.HistoryRefusalReason
 ExGrid.Components.HistoryRefusalReason.StepRefused = 0 -> ExGrid.Components.HistoryRefusalReason
-ExGrid.FetchingGridSource<TRow>.ReadAgainAsync() -> System.Threading.Tasks.Task!
-ExGrid.FetchingGridSource<TRow>.ReadAgainAsync(System.Collections.Generic.IEnumerable<object!>! writtenKeys) -> System.Threading.Tasks.Task!
 ExGrid.FetchingGridSource<TRow>.ReadRestoredAsync(ExGrid.Undo.GridStepDirection direction, System.Func<ExGrid.GridQuery!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<ExGrid.Undo.GridRestoredPage<TRow>!>>! fetch) -> System.Threading.Tasks.Task!
 ExGrid.FetchingGridSource<TRow>.Restored.get -> ExGrid.Undo.GridRestored<TRow>?
 ExGrid.GridChangeBy

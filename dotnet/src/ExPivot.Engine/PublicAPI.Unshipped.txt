@@ -95,6 +95,11 @@ ExPivot.Engine.PivotScalePoint.Colour.get -> string!
 ExPivot.Engine.PivotScalePoint.Equals(ExPivot.Engine.PivotScalePoint? other) -> bool
 ExPivot.Engine.PivotScalePoint.PivotScalePoint(ExPivot.Engine.PivotScalePlace! place, string! colour) -> void
 ExPivot.Engine.PivotScalePoint.Place.get -> ExPivot.Engine.PivotScalePlace!
+ExPivot.Engine.PivotSourceFeatures.AnswersLevels.init -> void
+ExPivot.Engine.PivotSourceFeatures.CanRefresh.init -> void
+ExPivot.Engine.PivotSourceFeatures.CountsItems.init -> void
+ExPivot.Engine.PivotSourceFeatures.ExcludesPaths.init -> void
+ExPivot.Engine.PivotSourceFeatures.GroupsFields.init -> void
 ExPivot.Engine.PivotTopRule
 ExPivot.Engine.PivotTopRule.Bottom.get -> bool
 ExPivot.Engine.PivotTopRule.Count.get -> int
@@ -368,7 +373,6 @@ ExPivot.Engine.PivotSlicer.Months = 3 -> ExPivot.Engine.PivotSlicer
 ExPivot.Engine.PivotSlicer.Quarters = 2 -> ExPivot.Engine.PivotSlicer
 ExPivot.Engine.PivotSlicer.Years = 1 -> ExPivot.Engine.PivotSlicer
 ExPivot.Engine.PivotSourceFeatures.GroupsFields.get -> bool
-ExPivot.Engine.PivotSourceFeatures.PivotSourceFeatures(System.Collections.Generic.IEnumerable<ExPivot.Engine.PivotAggregation>! aggregations, bool canRefresh, bool countsItems, bool answersLevels, bool excludesPaths, bool groupsFields) -> void
 ExPivot.Engine.PivotSourceRefusalKind.FieldNotGroupable = 6 -> ExPivot.Engine.PivotSourceRefusalKind
 ExPivot.Engine.PivotSourceRefusalKind.GroupsNotOffered = 5 -> ExPivot.Engine.PivotSourceRefusalKind
 ExPivot.Engine.PivotTableException

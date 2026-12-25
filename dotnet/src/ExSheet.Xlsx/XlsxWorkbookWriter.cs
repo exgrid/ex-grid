@@ -245,7 +245,10 @@ public static partial class XlsxWorkbookWriter
                     document.RowOutline.SummaryBefore, document.ColumnOutline.SummaryBefore);
                 // The heights set by hand; a row with none is Excel's to fit as it opens the file (ADR-0873 §6).
                 XlsxRowHeightRun[] heights = [.. document.RowHeights.Runs.Select(run => new XlsxRowHeightRun(run.First, run.Last, run.Height))];
-                var added = writer.AddSheet(sheet.Name, heights, tab, runs, frozen, plan.Columns, visibility, outline);
+                var added = writer.AddSheet(sheet.Name, new XlsxSheetOptions
+                {
+                    Columns = plan.Columns, Visibility = visibility, Frozen = frozen, HiddenRows = runs, RowHeights = heights, TabColor = tab, Outline = outline,
+                });
                 if (sheet.Document.IsProtected) added.Protect();
                 foreach (var table in SheetTables(sheet, snapshot, spills, written)) added.AddTable(table);
                 if (document.AutoFilter is { } autoFilter && !document.Tables.Any(t => FileTables.IsFilterOf(autoFilter, t))) added.AutoFilter(AutoFilterFile.ToFile(autoFilter, snapshot.Culture));

@@ -204,8 +204,9 @@
                 from that file.
             </li>
             <li>
-                <b>An application that would rather have no such cell</b> passes <code>XlsxUnreadCells.Refuse</code> to
-                <code>ReadAsync</code> (<code>unreadCells: 'refuse'</code>), and the whole file is refused by name.
+                <b>An application that would rather have no such cell</b> sets <code>UnreadCells</code> of the
+                <code>XlsxOpenOptions</code> it passes to <code>ReadAsync</code> to <code>XlsxUnreadCells.Refuse</code>
+                (<code>unreadCells: 'refuse'</code>), and the whole file is refused by name.
             </li>
             <li>
                 <b>The Open Report lists each one</b> (<code>UnreadCells</code>), with its reason and a sentence to show.

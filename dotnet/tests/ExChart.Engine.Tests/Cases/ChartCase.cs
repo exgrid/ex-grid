@@ -1085,16 +1085,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         {
             Allow(e, "the values of a distribution", "of", "whiskers", "percentiles", "outline", "dots");
             var groups = of.EnumerateArray().Select(g => new DistributionGroup(Position(g[0]), g[1].EnumerateArray().Select(Value)));
-            if (e.TryGetProperty("outline", out _) || e.TryGetProperty("dots", out _))
-                return Distribution.Of(groups, new DistributionRule
-                {
-                    Whiskers = e.TryGetProperty("whiskers", out var reach) ? Enum<WhiskerRule>(reach) : WhiskerRule.Fences,
-                    Percentiles = e.TryGetProperty("percentiles", out var both) ? (Number(both[0]), Number(both[1])) : null,
-                    Outline = e.TryGetProperty("outline", out var outline) ? OutlineRuleOf(outline) : null,
-                    Dots = e.TryGetProperty("dots", out var dots) && dots.GetBoolean(),
-                });
-            return e.TryGetProperty("percentiles", out var ends) ? Distribution.Of(groups, Number(ends[0]), Number(ends[1]))
-                : Distribution.Of(groups, e.TryGetProperty("whiskers", out var rule) ? Enum<WhiskerRule>(rule) : WhiskerRule.Fences);
+            return Distribution.Of(groups, new DistributionRule
+            {
+                Whiskers = e.TryGetProperty("whiskers", out var reach) ? Enum<WhiskerRule>(reach) : WhiskerRule.Fences,
+                Percentiles = e.TryGetProperty("percentiles", out var ends) ? (Number(ends[0]), Number(ends[1])) : null,
+                Outline = e.TryGetProperty("outline", out var outline) ? OutlineRuleOf(outline) : null,
+                Dots = e.TryGetProperty("dots", out var dots) && dots.GetBoolean(),
+            });
         }
         Allow(e, "a distribution", "whiskers", "quartiles", "missing", "density", "widths", "boxes");
         return new Distribution(e.GetProperty("whiskers").GetString()!, e.GetProperty("boxes").EnumerateArray().Select(b =>

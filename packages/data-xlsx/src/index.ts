@@ -6,7 +6,7 @@ export { batchSize, type XlsxSheetReader } from './sheet-reader';
 export { defaultMaxCells, defaultMaxUncompressedBytes, type XlsxProgress, type XlsxReadOptions } from './pacer';
 export { XlsxSharedStrings } from './shared-strings';
 export { XlsxError, type XlsxPlace, type XlsxRefusal } from './xlsx-error';
-export { createXlsxWriter, type XlsxDefinedNameInput, type XlsxSheetWriter, type XlsxWriteOptions, type XlsxWriter } from './writer';
+export { createXlsxWriter, type XlsxDefinedNameInput, type XlsxSheetOptions, type XlsxSheetWriter, type XlsxWriteOptions, type XlsxWriter } from './writer';
 export {
     type XlsxColorScalePoint, type XlsxColorScalePointType, type XlsxConditionalFormat, type XlsxConditionalFormatsRead, type XlsxConditionalFormatType,
     type XlsxConditionalOperator, type XlsxConditionalValue, type XlsxConditionalValueType, type XlsxDataBar, type XlsxDataBarAxisPosition,

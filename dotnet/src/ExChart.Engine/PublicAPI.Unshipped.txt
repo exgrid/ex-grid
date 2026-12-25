@@ -960,9 +960,7 @@ static ExChart.Engine.ChartUpdate.operator ==(ExChart.Engine.ChartUpdate? left, 
 static ExChart.Engine.Cumulative.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPoint>! points) -> ExChart.Engine.Cumulative!
 static ExChart.Engine.DepthRow.operator !=(ExChart.Engine.DepthRow left, ExChart.Engine.DepthRow right) -> bool
 static ExChart.Engine.DepthRow.operator ==(ExChart.Engine.DepthRow left, ExChart.Engine.DepthRow right) -> bool
-static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, ExChart.Engine.DistributionRule! rule) -> ExChart.Engine.Distribution!
-static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, ExChart.Engine.WhiskerRule whiskers = ExChart.Engine.WhiskerRule.Fences) -> ExChart.Engine.Distribution!
-static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, double lowerPercentile, double upperPercentile) -> ExChart.Engine.Distribution!
+static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, ExChart.Engine.DistributionRule? rule = null) -> ExChart.Engine.Distribution!
 static ExChart.Engine.Distribution.operator !=(ExChart.Engine.Distribution? left, ExChart.Engine.Distribution? right) -> bool
 static ExChart.Engine.Distribution.operator ==(ExChart.Engine.Distribution? left, ExChart.Engine.Distribution? right) -> bool
 static ExChart.Engine.DistributionBox.operator !=(ExChart.Engine.DistributionBox? left, ExChart.Engine.DistributionBox? right) -> bool

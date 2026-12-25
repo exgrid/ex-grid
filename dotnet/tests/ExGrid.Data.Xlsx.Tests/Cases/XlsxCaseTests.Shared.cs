@@ -28,13 +28,14 @@ public partial class XlsxCaseTests
                 var visibility = step["visibility"] is { } v ? Enum.Parse<XlsxSheetVisibility>((string)v!, ignoreCase: true) : XlsxSheetVisibility.Visible;
                 var frozenPanes = step["frozen"] is JsonArray frozen ? new XlsxFrozenPanes((int)frozen[0]!, (int)frozen[1]!) : null;
                 XlsxRowRun[]? hiddenRows = step["hiddenRows"] is JsonArray runs ? [.. runs.Select(r => new XlsxRowRun((int)r![0]!, (int)r[1]!))] : null;
+                XlsxRowHeightRun[]? rowHeights = step["rowHeights"] is JsonArray heights
+                    ? [.. heights.Select(r => new XlsxRowHeightRun((int)r![0]!, (int)r[1]!, (double)r[2]!))] : null;
                 var outlined = step["outline"] is JsonObject outline ? OutlineInput(outline) : null;
-                LastSheet.AddOrUpdate(writer, step["rowHeights"] is JsonArray heights
-                    ? writer.AddSheet(Text(argument!), [.. heights.Select(r => new XlsxRowHeightRun((int)r![0]!, (int)r[1]!, (double)r[2]!))], null, hiddenRows, frozenPanes, columns, visibility, outlined)
-                    : outlined is not null
-                    ? writer.AddSheet(Text(argument!), outlined, null, hiddenRows, frozenPanes, columns, visibility)
-                    : hiddenRows is not null
-                    ? writer.AddSheet(Text(argument!), hiddenRows, frozenPanes, columns, visibility)
+                LastSheet.AddOrUpdate(writer, hiddenRows is not null || rowHeights is not null || outlined is not null
+                    ? writer.AddSheet(Text(argument!), new XlsxSheetOptions
+                    {
+                        Columns = columns, Visibility = visibility, Frozen = frozenPanes, HiddenRows = hiddenRows, RowHeights = rowHeights, Outline = outlined,
+                    })
                     : frozenPanes is not null
                         ? writer.AddSheet(Text(argument!), frozenPanes, columns, visibility)
                         : writer.AddSheet(Text(argument!), columns, visibility));

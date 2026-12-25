@@ -114,7 +114,7 @@
             culture: a range by its start, a unit by its number (<code>2026</code>, <code>9</code>), a range of days by its
             first day, and what lies outside by a step before the first group or after the last;
             <code>PivotItemKey.For(value, group)</code> says which. Declare it with
-            <code>groupsFields: true</code>; a source that does not is never asked, and the menu's <em>Group…</em> is
+            <code>new PivotSourceFeatures(aggregations) { GroupsFields = true }</code>; a source that does not is never asked, and the menu's <em>Group…</em> is
             disabled over it. In <code>@@ex-grid/pivot-engine</code> it is <code>PivotSourceFeatures</code>' last argument
             and a question's <code>groups</code> (ADR-0783).
         </p>
@@ -142,7 +142,7 @@
         <p>
             Over server data the leaves grow with the product of the placed fields' Items, not with the records, so a
             server's source may say how many Items each field has. Declare it in the features
-            (<code>new PivotSourceFeatures(aggregations, canRefresh, countsItems: true)</code>) and pass
+            (<code>new PivotSourceFeatures(aggregations) { CountsItems = true }</code>) and pass
             <code>PivotSource.Fetch</code> a fourth delegate, after the other three, that asks for the counts; your server answers it with its own
             source's <code>ItemCountsAsync</code>, a <code>PivotItemCounts</code> under the Source Version it counted,
             written with <code>PivotJson.Write</code>. The bundled sources answer <code>ItemCountsAsync</code> too, so a
@@ -162,8 +162,8 @@
             Aggregates</strong> in place of a refusal. <code>PivotQuery.ForLevels(layout, maxLeaves)</code> asks the
             question <code>PivotQuery.For</code> asks with the groups the layout shows: <code>Levels</code>, one
             <code>PivotLevelRule</code> a row and a column field, saying whether its Items are collapsed and which are
-            toggled. A source that declares it (<code>new PivotSourceFeatures(aggregations, canRefresh, countsItems,
-            answersLevels: true)</code>) may answer such a question, when its leaves pass <code>MaxLeaves</code>, with the
+            toggled. A source that declares it (<code>new PivotSourceFeatures(aggregations) { AnswersLevels = true }</code>)
+            may answer such a question, when its leaves pass <code>MaxLeaves</code>, with the
             cells of the groups shown instead: each a shown row group crossed with a shown column group, named by its Items
             down to its depth, which a SQL server makes with <code>GROUPING SETS</code>. A cell the levels do not show,
             two cells for one group, and a cell whose parent is missing are each refused by name, as another question's

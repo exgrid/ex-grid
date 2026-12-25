@@ -84,5 +84,5 @@ with is a feature of its own, for an ADR of its own; what is recorded here is wh
 - The Sheet Document gains its next version: 0.6.0 and earlier refuse a document this version writes, as each version
   before did, and 0.7.0 has not shipped with an earlier one of its own.
 - `ExGrid.Data.Xlsx` reads and writes levels for whoever uses the file layer directly (`rowOutlineRuns`, a column range's
-  `outlineLevel` and `collapsed`, `addSheet`'s `outline`).
+  `outlineLevel` and `collapsed`, `outline` in `addSheet`'s options).
 - ADR-0330 section 4 gains the note that groups are carried.

@@ -265,12 +265,16 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
             // A row in a group keeps its level, and a collapsed group its mark (ADR-0820 §2).
             const hidden = hiddenInFile(sheet.document.hiddenRows, sheet.document.filteredRows);
             const { rowOutline, columnOutline } = sheet.document;
-            const added = writer.addSheet(sheet.name, plan.columns, sheet.document.isHidden ? 'hidden' : 'visible',
-                rows > 0 || columns > 0 ? { rows, columns } : undefined, hidden.runs,
-                tab === undefined ? undefined : rgbColor((0xFF000000 | Number.parseInt(tab.slice(1), 16)) >>> 0),
-                { rows: marksInFile(rowOutline, hidden).runs, summaryAbove: rowOutline.summaryBefore, summaryLeft: columnOutline.summaryBefore },
+            const added = writer.addSheet(sheet.name, {
+                columns: plan.columns,
+                visibility: sheet.document.isHidden ? 'hidden' : 'visible',
+                ...(rows > 0 || columns > 0 ? { frozen: { rows, columns } } : {}),
+                hiddenRows: hidden.runs,
+                ...(tab === undefined ? {} : { tabColor: rgbColor((0xFF000000 | Number.parseInt(tab.slice(1), 16)) >>> 0) }),
+                outline: { rows: marksInFile(rowOutline, hidden).runs, summaryAbove: rowOutline.summaryBefore, summaryLeft: columnOutline.summaryBefore },
                 // The heights set by hand; a row with none is Excel's to fit as it opens the file (ADR-0873 §6).
-                sheet.document.rowHeights.runs);
+                rowHeights: sheet.document.rowHeights.runs,
+            });
             if (sheet.document.isProtected) added.protect();
             const filter = sheet.document.autoFilter;
             const excelTables = sheetTablesOf(sheet, snapshot.culture, spills, hasSheet, written);

@@ -158,41 +158,13 @@ public static partial class FormulaEntry
     /// order; <see langword="null"/> for a name no table has.
     /// </param>
     public static FormulaCompletion? Complete(string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf) =>
-        Complete(text, caret, linkedTables, columnsOf, []);
-
-    /// <summary>
-    /// What completion offers at the caret, the application's Custom Functions among the functions (ADR-0843), as
-    /// <see cref="Complete(string, int, IEnumerable{string}, Func{string, IReadOnlyList{string}?})"/> offers it without.
-    /// </summary>
-    /// <param name="text">The text being edited.</param>
-    /// <param name="caret">Where the caret stands in it.</param>
-    /// <param name="linkedTables">The Linked Tables' names.</param>
-    /// <param name="columnsOf">The columns of the Linked Table a name names; <see langword="null"/> for a name no table has.</param>
-    /// <param name="customFunctions">The Custom Functions the application declares (<see cref="Workbook.CustomFunctions"/>).</param>
-    public static FormulaCompletion? Complete(
-        string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf, IReadOnlyList<DeclaredFunction> customFunctions) =>
-        Complete(text, caret, linkedTables, columnsOf, customFunctions, []);
-
-    /// <summary>
-    /// What completion offers at the caret with the Defined Names the Formula can read, listed with the functions and the
-    /// tables (ADR-0832), and the application's Custom Functions among the functions (ADR-0843), as
-    /// <see cref="Complete(string, int, IEnumerable{string}, Func{string, IReadOnlyList{string}?})"/> offers it without.
-    /// </summary>
-    /// <param name="text">The text being edited.</param>
-    /// <param name="caret">Where the caret stands in it.</param>
-    /// <param name="linkedTables">The Linked Tables' names.</param>
-    /// <param name="columnsOf">The columns of the Linked Table a name names; <see langword="null"/> for a name no table has.</param>
-    /// <param name="customFunctions">The Custom Functions the application declares (<see cref="Workbook.CustomFunctions"/>).</param>
-    /// <param name="definedNames">The Defined Names.</param>
-    public static FormulaCompletion? Complete(
-        string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf, IReadOnlyList<DeclaredFunction> customFunctions,
-        IEnumerable<string> definedNames) =>
-        Complete(text, caret, linkedTables, columnsOf, customFunctions, definedNames, []);
+        Complete(text, caret, linkedTables, columnsOf, [], [], []);
 
     /// <summary>A Sheet Table as completion offers it; <paramref name="HoldsFormula"/> where the Formula being typed stands in it, which reads it with no name before the brackets.</summary>
     internal sealed record CompletionTable(string Name, IReadOnlyList<string> Columns, bool HoldsFormula);
 
-    /// <summary>Completion with the Sheet Tables a Formula can read too (ADR-0833).</summary>
+    /// <summary>Completion with a Workbook's Custom Functions among the functions (ADR-0843), and the Defined Names and Sheet Tables a Formula can read
+    /// among the tables (ADR-0832, ADR-0833), as <see cref="Sheet.Complete(string, int, CellAddress?)"/> offers it.</summary>
     internal static FormulaCompletion? Complete(string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf,
         IReadOnlyList<DeclaredFunction> customFunctions, IEnumerable<string> definedNames, IReadOnlyList<CompletionTable> sheetTables)
     {
@@ -443,14 +415,8 @@ public static partial class FormulaEntry
     /// </summary>
     public static ArgumentHint? HintAt(string text, int caret) => HintAt(text, caret, []);
 
-    /// <summary>
-    /// The hint for the innermost function call whose argument list holds the caret, as <see cref="HintAt(string, int)"/>
-    /// gives it, for the application's Custom Functions too (ADR-0843).
-    /// </summary>
-    /// <param name="text">The text being edited.</param>
-    /// <param name="caret">Where the caret stands in it.</param>
-    /// <param name="customFunctions">The Custom Functions the application declares (<see cref="Workbook.CustomFunctions"/>).</param>
-    public static ArgumentHint? HintAt(string text, int caret, IReadOnlyList<DeclaredFunction> customFunctions)
+    /// <summary>The hint with a Workbook's Custom Functions among the functions it knows (ADR-0843), as <see cref="Sheet.HintAt"/> gives it.</summary>
+    internal static ArgumentHint? HintAt(string text, int caret, IReadOnlyList<DeclaredFunction> customFunctions)
     {
         ArgumentNullException.ThrowIfNull(customFunctions);
         if (!IsFormula(text, caret)) return null;

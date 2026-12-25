@@ -72,7 +72,7 @@ one place a document holds a Value ExSheet did not take from a constant: nothing
 ### 7. Opening and saving
 
 - **Opening marks by default**, and the Open Report lists each Unread Cell. A Consumer asks for ADR-0330's refusal with
-  `unreadCells: 'refuse'` (C#: `XlsxUnreadCells.Refuse`).
+  `unreadCells: 'refuse'` (C#: `XlsxOpenOptions.UnreadCells`, `XlsxUnreadCells.Refuse`).
 - **Still refused**: a file that is not a plain `.xlsx`, one past the read's limits, and a constant that is no Value a
   cell holds, since no saved Value stands beside that.
 - **Saving writes an Unread Cell's Formula as the file spelled it**, entered as it was, with its Value, where the new
