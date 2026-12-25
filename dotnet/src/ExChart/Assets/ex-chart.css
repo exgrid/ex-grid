@@ -138,7 +138,12 @@
 .ex-chart-svg * { pointer-events: none; }
 .ex-chart-svg .ex-chart-legend-entry,
 .ex-chart-svg .ex-chart-legend-entry * { pointer-events: auto; }
-.ex-chart-hit { position: absolute; cursor: crosshair; touch-action: none; }
+/* A finger along a plot narrows the range, and up or down it scrolls the page, whichever way the positions run (ADR-0930). */
+.ex-chart-hit { position: absolute; cursor: crosshair; touch-action: pan-y pinch-zoom; }
+/* The tab stop the arrow keys read the chart from (ADR-0930): over the plots, and never in the pointer's way. */
+.ex-chart-reader { position: absolute; pointer-events: none; }
+.ex-chart-reader:focus { outline: none; }
+.ex-chart-reader:focus-visible { outline: 2px solid var(--ex-focus-outline, Highlight); outline-offset: 1px; }
 /* Nothing is dragged in the strip that names what happened, nor over circles (ADR-0902), so a finger there scrolls the page. */
 .ex-chart-hit-events,
 .ex-chart-hit-round { cursor: default; touch-action: auto; }
@@ -307,6 +312,9 @@
 .ex-chart-tooltip-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4em; max-width: 30em; }
 .ex-chart-swatch { flex: none; overflow: visible; }
 .ex-chart-tooltip-name { color: var(--_ex-chart-text); }
+/* The series the arrow keys are on (ADR-0930). */
+.ex-chart-tooltip-current .ex-chart-tooltip-name,
+.ex-chart-tooltip-current .ex-chart-tooltip-value { font-weight: 700; }
 .ex-chart-tooltip-value { color: var(--_ex-chart-text); font-variant-numeric: tabular-nums; margin-left: auto; }
 .ex-chart-tooltip-note,
 .ex-chart-tooltip-more { color: var(--_ex-chart-muted); }

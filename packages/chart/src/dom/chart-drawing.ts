@@ -794,6 +794,8 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
 export interface GuideDot {
     readonly y: number;
     readonly look: SeriesLook;
+    /** Whether its series is the one the keyboard is on (ADR-0930). */
+    readonly current: boolean;
 }
 
 /**
@@ -807,7 +809,7 @@ export function guideMarkup(x: number | null, start: number, end: number, dots: 
     const [x1, x2, y1, y2] = down ? [start, end, x, x] : [x, x, start, end];
     const line = element('line', [['class', 'ex-chart-guide-line'], ['x1', n(x1)], ['x2', n(x2)], ['y1', n(y1)], ['y2', n(y2)]]);
     const circles = dots.map(d => element('circle', [['class', `ex-chart-dot ${lookClasses(d.look)}`],
-        ['cx', n(down ? d.y : x)], ['cy', n(down ? x : d.y)], ['r', n(lineHeight / 5)]]));
+        ['cx', n(down ? d.y : x)], ['cy', n(down ? x : d.y)], ['r', n(lineHeight / (d.current ? 3 : 5))]]));
     return element('g', [['class', 'ex-chart-guide']], line + circles.join(''));
 }
 
@@ -839,9 +841,9 @@ export const tooltipAt = (left: number, flip: boolean): string => (flip ? `right
 
 /**
  * The tooltip (ADR-0270): the position, then a line per series, then "and M more series", and what happened there, each Event Mark
- * with its text wrapped under its name (ADR-0815), as HTML.
+ * with its text wrapped under its name (ADR-0815), as HTML. The line of `current`, the series the keyboard is on, stands out (ADR-0930).
  */
-export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace, lineHeight: number, more: (count: number) => string,
+export function tooltipMarkup(reading: ChartReading | null, current: string | null, place: TooltipPlace, lineHeight: number, more: (count: number) => string,
     moreEvents: (count: number) => string): string {
     if (reading === null) {
         return '';
@@ -852,7 +854,7 @@ export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace,
         const swatch = element('svg', [['class', 'ex-chart-swatch'], ['width', n(lh * 1.5)], ['height', n(lh)], ['aria-hidden', 'true']],
             line.cell === null ? swatchMarkup(line, 0, lh / 2, lh) : cellSwatchMarkup(line.cell, lh));
         const note = line.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(line.note));
-        out += element('div', [['class', `ex-chart-tooltip-line ${lookClasses(line.look)}`], ['data-series', line.id]],
+        out += element('div', [['class', `ex-chart-tooltip-line ${lookClasses(line.look)}${line.id === current && reading.lines.length > 1 ? ' ex-chart-tooltip-current' : ''}`], ['data-series', line.id]],
             swatch
             + element('span', [['class', 'ex-chart-tooltip-name']], escapeText(line.name))
             // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0270: a series with no value at the position shows a dash, its note saying why

@@ -2,7 +2,7 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Tooltip and Chart Filters"
-          Lead="The tooltip shows every series of a panel at the pointer's position. A drag across the plot narrows the range; the chart raises what the user changed and keeps none of it.">
+          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range; the chart raises what the user changed and keeps none of it.">
 
     <DocsSection Title="The tooltip">
         <p>
@@ -15,9 +15,45 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Reading by key and by touch">
+        <p>
+            What a mouse reads, the keyboard and a finger read too: the same tooltip, the same guide and the same
+            <code>OnPointClick</code>. <kbd>Tab</kbd> reaches the plots after the legend, and outlines them. The
+            arrow keys go from position to position and from series to series, and on into the panel below; the
+            series they are on is bold in the tooltip and its dot is larger. A key goes on from what is shown, so
+            point at the peak and step from there.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table mb-3">
+            <thead><tr><th style="width: 34%">Keys</th><th>What they do</th></tr></thead>
+            <tbody>
+                @foreach (var row in Keyboard.ExplainedAt("exchart/tooltip#reading-by-key-and-by-touch"))
+                {
+                    <tr><td><KeyText Text="@row.Keys" /></td><td><KeyText Text="@row.What" /></td></tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <p>
+            <strong>On a scatter</strong> <kbd>←</kbd> and <kbd>→</kbd> go to the next mark by x, and <kbd>↑</kbd> and
+            <kbd>↓</kbd> to the next by y. On a heat map they go from cell to cell, and on circles from slice to
+            slice and from circle to circle. Where the <a href="exchart/series#horizontal-bars">positions run
+            down</a>, the keys turn with them, so each moves the way it points.
+        </p>
+        <p>
+            <strong>To a screen reader</strong> the plots are a slider whose value is the point read, such as
+            "2029-10-30: EPE · Before 12.94", so each step is spoken. The summary, and View as table for every
+            value at once, are as they were.
+        </p>
+        <p>
+            <strong>With a finger</strong>, a tap shows the values there and raises the click, and they stay until
+            the next tap, there or elsewhere. A finger moved along a plot narrows the range; moved up or down, it
+            scrolls the page.
+        </p>
+        <DocsExample Builtin="typeof(ReadingValues)" Mud="typeof(ReadingValuesMud)" Files="@(["Examples/Chart/ChartData.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="The range, and state raised as events">
         <p>
-            Drag across a plot to narrow the range, and double-click to return it; Chart Filters in the toolbar
+            Drag across a plot to narrow the range, with a mouse or a finger, and double-click to return it; Chart Filters in the toolbar
             take the range typed, a date, or a date and a time where the chart has
             <a href="exchart/series#times-of-the-day">times</a>, and refuse one they cannot read, saying why. The chart holds no View State:
             <code>OnRangeChanged</code>, <code>OnSeriesVisibilityChanged</code> and <code>OnScaleChanged</code>
@@ -30,8 +66,10 @@
 
     <DocsSection Title="The context menu">
         <p>
-            A right-click on the plot opens the chart's context menu: Reset range, View as table, and the three
-            downloads, the same commands in the same order under either Chrome. <kbd>Esc</kbd> closes it.
+            A right-click on the plot, or <kbd>Shift</kbd> + <kbd>F10</kbd> with the keyboard on it, opens the
+            chart's context menu: Reset range, View as table, and the three
+            downloads, the same commands in the same order under either Chrome. <kbd>Esc</kbd> closes it, and the
+            keyboard goes back to the plots.
         </p>
     </DocsSection>
 </DocsPage>

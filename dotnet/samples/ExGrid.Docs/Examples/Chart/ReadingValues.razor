@@ -1,0 +1,17 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<ExChart Definition="Definition" Title="Exposure profile" Width="720" Height="420" OnPointClick="PointClicked" />
+<p class="docs-muted">@_said</p>
+
+@code {
+    private static readonly ChartDefinition Definition = new(ChartAxis.Dates("Date"),
+        [.. ChartData.Exposure().Select(s => s.Panel == "" ? s with { Panel = "EPE" } : s)]);
+
+    private string _said = "Press Tab until the plots are outlined, or tap a plot.";
+
+    // Enter on the point the keys are on, a click and a tap all arrive here.
+    private void PointClicked(ChartPointClick click)
+        => _said = $"Opened {click.SeriesId} on {DateOnly.FromDayNumber((int)click.Position):yyyy-MM-dd}";
+}
