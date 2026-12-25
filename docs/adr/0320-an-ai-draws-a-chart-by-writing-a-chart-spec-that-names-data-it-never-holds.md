@@ -80,6 +80,9 @@ Handle, which lives for one conversation. What changed (Q4 of that grilling):
   an AI is still composing; it is no longer what a saved spec names.
 - `draw_chart` stays, as a Board of one view. Everything else above stands.
 
+*(2026-12-25: a series may ask for indicators by name, `"indicators": [{ "kind": "rsi" }]`, which the reader computes and names,
+[ADR-0940](0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md). A period is a rule and no figure of the data.)*
+
 ## Consequences
 
 - The Chart Spec is a public surface with a version of its own; a change to its schema is a Change

@@ -14,7 +14,9 @@ carries the same whisker, which looks like each point's error and is not.
   never seen.
 - **The Consumer hands in the bounds**, a lower and an upper column, so an asymmetric interval is
   drawn as it is. **ExChart computes no width**: no standard deviation, standard error, percentage or
-  constant.
+  constant. *(2026-12-25: this holds. The Bollinger helper of
+  [ADR-0940](0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md) computes one that a Consumer asked for by its
+  method's name, and hands it over with its meaning, `±2σ`.)*
 - **Its meaning is required**: `95% CI`, `±1σ`, `Bid–Ask`. It is shown in the legend, in the tooltip
   (`2Y: 3.12% [3.08%, 3.16%] 95% CI`), in the Notes, and in the CSV's column names. An interval
   without one is refused.

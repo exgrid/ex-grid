@@ -19,7 +19,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
         ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
-         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart"];
+         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -219,6 +219,12 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 return Ranking.Of(args.GetProperty("names").EnumerateArray().Select(n => n.GetString()!), args.GetProperty("values").EnumerateArray().Select(Value),
                     args.TryGetProperty("most", out var most) ? most.GetInt32() : null, args.TryGetProperty("first", out var first) && first.GetString() == "smallest");
             }
+            case "indicator":
+            {
+                // An indicator a Consumer asks for of one of its series (ADR-0940).
+                Allow(args, "indicator", "of", "kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts");
+                return IndicatorOf(Series(args.GetProperty("of")), args);
+            }
             case "cumulative":
             {
                 // How much of the whole is reached along a Consumer's points (ADR-0904).
@@ -335,7 +341,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -358,6 +364,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         }
         if (e.TryGetProperty("stackLabels", out var totals))
             definition = definition with { StackLabels = Labels(totals) };
+        if (e.TryGetProperty("panelHeights", out var heights))
+            definition = definition with { PanelHeights = heights.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble()) };
         // What came afterwards, one update after another (ADR-0938).
         return e.TryGetProperty("updates", out var updates) ? updates.EnumerateArray().Aggregate(definition, (held, u) => held.Updated(Update(u, held.Series))) : definition;
     }
@@ -618,6 +626,30 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("opens", out var opens)) axis = axis with { Opens = [.. opens.EnumerateArray().Select(at => at.GetInt32())] };
         if (e.TryGetProperty("formatCode", out var code)) axis = axis with { FormatCode = code.GetString()! };
         return axis;
+    }
+
+    private static Indicator IndicatorOf(ChartSeries of, JsonElement e)
+    {
+        int Said(string name, int standing) => e.TryGetProperty(name, out var number) ? number.GetInt32() : standing;
+        var periods = Said("periods", 14);
+        return e.GetProperty("kind").GetString() switch
+        {
+            "simpleAverage" => Indicator.SimpleAverage(of, periods),
+            "exponentialAverage" => Indicator.ExponentialAverage(of, periods),
+            "weightedAverage" => Indicator.WeightedAverage(of, periods),
+            "triangularAverage" => Indicator.TriangularAverage(of, periods),
+            "bollingerBands" => Indicator.BollingerBands(of, Said("periods", 20), e.TryGetProperty("width", out var width) ? width.GetDouble() : 2),
+            "rsi" => Indicator.Rsi(of, periods),
+            "macd" => Indicator.Macd(of, Said("fast", 12), Said("slow", 26), Said("signal", 9)),
+            "momentum" => Indicator.Momentum(of, Said("periods", 10)),
+            "rateOfChange" => Indicator.RateOfChange(of, Said("periods", 10)),
+            "stochastic" => Indicator.Stochastic(of, periods, Said("smoothed", 3), Said("signal", 3)),
+            "averageTrueRange" => Indicator.AverageTrueRange(of, periods),
+            "volumeWeightedPrice" => Indicator.VolumeWeightedPrice(of, neverRestarts: e.TryGetProperty("restarts", out var restarts) && restarts.GetString() == "never"),
+            "onBalanceVolume" => Indicator.OnBalanceVolume(of),
+            "accumulationDistribution" => Indicator.AccumulationDistribution(of),
+            var kind => throw new InvalidOperationException($"'{kind}' is no indicator."),
+        };
     }
 
     private ChartSeries Series(JsonElement e)

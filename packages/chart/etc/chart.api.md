@@ -190,6 +190,7 @@ export class ChartDefinition {
     get firstKeys(): readonly AppearanceKeys[];
     get heatMap(): HeatMap | undefined;
     get notes(): readonly string[];
+    get panelHeights(): Readonly<Record<string, number>>;
     get referenceLines(): readonly ReferenceLine[];
     get round(): RoundShape | undefined;
     get series(): readonly ChartSeries[];
@@ -211,6 +212,7 @@ export interface ChartDefinitionOptions {
     readonly firstKeys?: readonly AppearanceKeys[];
     readonly heatMap?: HeatMap;
     readonly notes?: readonly string[];
+    readonly panelHeights?: Readonly<Record<string, number>>;
     readonly referenceLines?: readonly ReferenceLine[];
     readonly round?: RoundShape;
     readonly series: readonly ChartSeriesOptions[];
@@ -1041,6 +1043,73 @@ export interface HeatRow {
 
 // @public
 export type HorizontalTick = readonly [position: number, x: number, label: string | null];
+
+// @public
+export interface Indicator {
+    readonly name: string;
+    readonly note: string;
+    readonly panelHeights: Readonly<Record<string, number>>;
+    readonly referenceLines: readonly ReferenceLine[];
+    readonly series: readonly ChartSeriesOptions[];
+}
+
+// @public
+export type IndicatorKind = IndicatorRule['kind'];
+
+// @public
+export function indicatorOf(of: ChartSeriesOptions | ChartSeries, rule: IndicatorRule): Indicator;
+
+// @public
+export type IndicatorRule =
+/** The mean of the last `periods` values: the same weight on each, a weight falling by one a value back, one highest in the middle, or a share of the way to each value. */
+    {
+    readonly kind: 'simpleAverage' | 'weightedAverage' | 'triangularAverage' | 'exponentialAverage';
+    readonly periods: number;
+}
+/** The mean of the last `periods` values, 20 by default, in a band `width` standard deviations wide on either side, 2 by default. */
+| {
+    readonly kind: 'bollingerBands';
+    readonly periods?: number;
+    readonly width?: number;
+}
+/** The part of the moves that are rises, from 0 to 100, averaged as Wilder did; over 14 by default. */
+| {
+    readonly kind: 'rsi';
+    readonly periods?: number;
+}
+/** The `fast` exponential average less the `slow` one, 12 and 26 by default, with the average of that over `signal`, 9 by default. */
+| {
+    readonly kind: 'macd';
+    readonly fast?: number;
+    readonly slow?: number;
+    readonly signal?: number;
+}
+/** What a value is above the one `periods` before it, 10 by default, or how much of that one it is above it. */
+| {
+    readonly kind: 'momentum' | 'rateOfChange';
+    readonly periods?: number;
+}
+/** Where the close stands between the lowest low and the highest high of `periods`, 14 by default, from 0 to 100, averaged over `smoothed` and that over `signal`, 3 each by default. */
+| {
+    readonly kind: 'stochastic';
+    readonly periods?: number;
+    readonly smoothed?: number;
+    readonly signal?: number;
+}
+/** The range of a period, the gap from the close before it included, averaged as Wilder did; over 14 by default. */
+| {
+    readonly kind: 'averageTrueRange';
+    readonly periods?: number;
+}
+/** The mean price weighed by volume, added up from the start of each day, or from the first row where it never restarts. */
+| {
+    readonly kind: 'volumeWeightedPrice';
+    readonly restarts?: 'daily' | 'never';
+}
+/** The volume of the rows that closed higher less that of those that closed lower, added up; or each row's by where its close stands in its range. */
+| {
+    readonly kind: 'onBalanceVolume' | 'accumulationDistribution';
+};
 
 // @public
 export class Interpolant1D {

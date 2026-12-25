@@ -91,6 +91,12 @@ many are left out and what they come to, and never by the chart. A Pareto chart 
 ([ADR-0904](./docs/adr/0904-names-may-stand-in-the-order-of-a-value-and-a-line-may-say-how-much-of-the-whole-is-reached.md)).
 _Avoid_: sort (of rows, by the Consumer's source), top N as a name for the whole of it
 
+**Indicator**:
+What a method makes of the values along an axis of dates, named by the method and its numbers: an average over the last twenty closes, Bollinger
+Bands, an RSI. The Consumer asks for it, by a helper or in a Chart Spec; the chart draws it as the series it comes back as, and never computes one
+([ADR-0940](./docs/adr/0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md)).
+_Avoid_: study, overlay (the grid's word), technical analysis, signal (that is a MACD's own average, and advice elsewhere)
+
 **Cumulative Share**:
 At each position, the part of the whole that it and the ones before it come to. The whole is every value, those a Ranking leaves out included; it
 has none where a value is missing or values lie on both sides of zero.

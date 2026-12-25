@@ -46,6 +46,7 @@ public static class LatticeTables
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
         "regional-pnl" => RegionalPnl.Table,
+        "index" => Prices,
         _ => null,
     };
 
@@ -482,6 +483,26 @@ public static class LatticeTables
           "axis": { "values": "labels", "drill": ["desk", "trader"] },
           "series": [
             { "id": "pnl", "name": "P&L", "kind": "amount", "data": "regional-pnl", "x": "region", "y": "pnl", "format": "0.0" }
+          ]
+        }
+        """;
+
+    /// <summary>Two years of an invented index, a row a session.</summary>
+    public static readonly IChartData Prices = global::ExChart.Engine.ChartData.Of(
+        ("date", IndexSessions.All.Select(s => s.Date).ToArray()), ("open", IndexSessions.All.Select(s => s.Open).ToArray()),
+        ("high", IndexSessions.All.Select(s => s.High).ToArray()), ("low", IndexSessions.All.Select(s => s.Low).ToArray()),
+        ("close", IndexSessions.All.Select(s => s.Close).ToArray()));
+
+    /// <summary>What a price is read with: the reader computes both, by the methods the notes say, and the spec holds no value of either.</summary>
+    public const string IndicatorsSpec = """
+        {
+          "version": 1,
+          "title": "The index, with a 50-day average and an RSI",
+          "axis": { "values": "dates", "packed": true },
+          "series": [
+            { "id": "index", "name": "Index", "kind": "priceRange", "data": "index", "x": "date",
+              "open": "open", "high": "high", "low": "low", "close": "close", "format": "#,##0",
+              "indicators": [{ "kind": "simpleAverage", "periods": 50 }, { "kind": "rsi" }] }
           ]
         }
         """;

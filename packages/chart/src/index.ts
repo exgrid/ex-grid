@@ -64,6 +64,8 @@ export { Bins, binsOf } from './bins';
 export type { BinRule } from './bins';
 export { distributionOf } from './distributions';
 export type { DistributionGroup, DistributionRule } from './distributions';
+export { indicatorOf } from './indicators';
+export type { Indicator, IndicatorKind, IndicatorRule } from './indicators';
 export { cumulativeOf, rankingOf } from './ranking';
 export type { Cumulative, Ranking, RankingRule } from './ranking';
 export { FittedCurve, fitLeastSquares, fitPolynomial, fitTheilSen, theilSenLimit } from './fitting';

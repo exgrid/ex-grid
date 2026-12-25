@@ -38,6 +38,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         referenceLines: [],
         eventMarks: [],
         stackLabels: null,
+        panelHeights: {},
         round: null,
         heatMap: null,
         firstKeys: [],
@@ -108,6 +109,7 @@ describe('a definition .NET wrote', () => {
         const pnl = series({ kind: 'amount', stack: 'Desks', names: null, rows: null });
         expect(readDefinition({ ...definition(pnl), stackLabels: { at: ['all'], text: ['value'] } }).stackLabels).toEqual({ at: ['all'], text: ['value'] });
         expect(readDefinition(definition(pnl)).stackLabels).toBeUndefined();
+        expect(readDefinition({ ...definition(pnl), panelHeights: { [pnl.panel]: 0.5 } }).panelHeights).toEqual({ [pnl.panel]: 0.5 });
     });
 
     it('ADR-0750: an Amount crosses with the stack it stands in, and any other series with none', () => {

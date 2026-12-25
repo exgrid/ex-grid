@@ -19,6 +19,25 @@
         <DocsExample Builtin="typeof(Panels)" Mud="typeof(PanelsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
+    <DocsSection Title="How high a panel stands">
+        <p>
+            Panels stand equally high until the page says otherwise. <code>PanelHeights</code> (<code>panelHeights</code>) names a panel and says how high it is
+            against the others: <code>new Dictionary&lt;string, double&gt; { ["RSI 14"] = 0.5 }</code> gives that panel half of what the others have
+            (ADR-0941). It is a proportion, not pixels, so the chart keeps the height you gave it. The
+            <a href="exchart/candles#indicators">price chart with indicators</a> draws its oscillators half as high as the prices, and each indicator hands over the
+            height of its own panel.
+        </p>
+        <p>
+            The panel of the series that name none is <code>""</code>. A price range's volumes stand 0.35 as high as its prices, and
+            <code>["Index volume"] = 0.2</code> says otherwise. A name no series is drawn in is refused, so a height written for a panel that is spelled another way
+            does not go unnoticed. Side by side, the panels stay equally wide.
+        </p>
+        <p>
+            <b>A low panel has fewer steps on its axis.</b> Where the labels would stand closer than a line of text is high, the axis takes the next coarser round
+            step: 0, 1,000, 2,000 instead of 0, 500, 1,000, 1,500, 2,000.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Appearance Keys">
         <p>
             <code>AppearanceKeys</code> carries a colour key, a line style key and a marker key. Series with the

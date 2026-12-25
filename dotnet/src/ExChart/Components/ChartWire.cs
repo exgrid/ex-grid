@@ -156,6 +156,10 @@ internal static class ChartWire
         WriteReferenceLines(w, definition.ReferenceLines);
         WriteEventMarks(w, definition.EventMarks);
         WriteLabels(w, "stackLabels", definition.StackLabels);
+        w.WriteStartObject("panelHeights");
+        foreach (var (name, height) in definition.PanelHeights)
+            w.WriteNumber(name, height);
+        w.WriteEndObject();
         if (definition.Round is { } round)
             w.WriteString("round", Camel(round));
         else

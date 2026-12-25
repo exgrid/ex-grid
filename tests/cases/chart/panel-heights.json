@@ -1,0 +1,1039 @@
+{
+  "about": "How high the panels stand against one another, and the steps an axis has room for (ADR-0941).",
+  "kind": "chart",
+  "near": 1e-06,
+  "cases": [
+    {
+      "name": "ADR-0941: panels stand equally high while none says otherwise",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.plot.height",
+          "is": 155.5
+        },
+        {
+          "at": "panels.1.plot.height",
+          "is": 155.5
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941: a panel said to be half as high as the others is, and what is left over is the others'",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Rate": 0.5
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.plot.height",
+          "is": 207.33333333333334
+        },
+        {
+          "at": "panels.1.plot.height",
+          "is": 103.66666666666667
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941: a height is a proportion, so heights that say the same of each other draw the same",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Price": 4,
+          "Rate": 2
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.plot.height",
+          "is": 207.33333333333334
+        },
+        {
+          "at": "panels.1.plot.height",
+          "is": 103.66666666666667
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941, ADR-0300: the volume's panel goes with the height of its prices' panel",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "idx",
+            "name": "Index",
+            "panel": "Price",
+            "kind": "priceRange",
+            "bars": {
+              "weekdays": {
+                "count": 10,
+                "volume": true
+              }
+            }
+          },
+          {
+            "id": "o",
+            "name": "Osc",
+            "kind": "level",
+            "points": [
+              [
+                {
+                  "date": "2026-01-01"
+                },
+                20
+              ],
+              [
+                {
+                  "date": "2026-01-02"
+                },
+                80
+              ]
+            ],
+            "panel": "Osc"
+          }
+        ],
+        "panelHeights": {
+          "Price": 2,
+          "Osc": 0.5
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 600
+        }
+      },
+      "expect": [
+        {
+          "at": "panels",
+          "map": "name",
+          "is": [
+            "Price",
+            "Index volume",
+            "Osc"
+          ]
+        },
+        {
+          "at": "panels.0.plot.height",
+          "is": 309.375
+        },
+        {
+          "at": "panels.1.plot.height",
+          "is": 108.28125
+        },
+        {
+          "at": "panels.2.plot.height",
+          "is": 77.34375
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941, ADR-0300: or stands as high as its own name is said to",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "idx",
+            "name": "Index",
+            "panel": "Price",
+            "kind": "priceRange",
+            "bars": {
+              "weekdays": {
+                "count": 10,
+                "volume": true
+              }
+            }
+          },
+          {
+            "id": "o",
+            "name": "Osc",
+            "kind": "level",
+            "points": [
+              [
+                {
+                  "date": "2026-01-01"
+                },
+                20
+              ],
+              [
+                {
+                  "date": "2026-01-02"
+                },
+                80
+              ]
+            ],
+            "panel": "Osc"
+          }
+        ],
+        "panelHeights": {
+          "Index volume": 1,
+          "Osc": 0.5
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 600
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.plot.height",
+          "is": 198.0
+        },
+        {
+          "at": "panels.1.plot.height",
+          "is": 198.0
+        },
+        {
+          "at": "panels.2.plot.height",
+          "is": 99.0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941, ADR-0752: panels beside one another, on an axis that runs down, are equally wide whatever their heights say",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "a",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                3
+              ],
+              [
+                1,
+                4
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "b",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                3
+              ],
+              [
+                1,
+                4
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Rate": 0.5
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.1.plot.width",
+          "sameAs": "panels.0.plot.width"
+        },
+        {
+          "at": "panels.1.plot.height",
+          "sameAs": "panels.0.plot.height"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941: a panel of no height at all is refused",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Rate": 0
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Rate",
+        "above 0"
+      ]
+    },
+    {
+      "name": "ADR-0941: a panel of less than no height is refused",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Rate": -1
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Rate",
+        "above 0"
+      ]
+    },
+    {
+      "name": "ADR-0941: a height for a panel nothing is drawn in is refused by name, for it is a name written wrong",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Rates": 0.5
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "Rates"
+      ]
+    },
+    {
+      "name": "ADR-0941, ADR-0300: and so is the volume of a series that is no Price Range",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "A volume": 0.5
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "A volume"
+      ]
+    },
+    {
+      "name": "ADR-0941, ADR-0938: an update keeps the heights",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Rate": 0.5
+        },
+        "updates": [
+          {
+            "points": {
+              "a": [
+                [
+                  3,
+                  4
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "panelHeights.Rate",
+          "is": 0.5
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941: a panel too low for the labels of its steps takes fewer round ones, and the others keep theirs",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Rate": 0.2
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.0.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "2",
+            "4",
+            "6",
+            "8",
+            "10"
+          ]
+        },
+        {
+          "at": "panels.1.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "5",
+            "10"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941, ADR-0300: so does the volume's panel",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "idx",
+            "name": "Index",
+            "panel": "Price",
+            "kind": "priceRange",
+            "bars": {
+              "weekdays": {
+                "count": 10,
+                "volume": true
+              }
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 220
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.1.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "1000",
+            "2000"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941: where there is room for one step, the axis keeps the scale it would have and writes its two ends",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                290
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Rate": 0.08
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.1.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "300"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941, ADR-0251: and one that crosses zero keeps its zero",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                -90
+              ],
+              [
+                1,
+                290
+              ]
+            ],
+            "panel": "Rate"
+          }
+        ],
+        "panelHeights": {
+          "Rate": 0.1
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.1.left.ticks",
+          "map": "2",
+          "is": [
+            "-500",
+            "0",
+            "500"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0941: an axis away from zero never has one label alone",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                5
+              ],
+              [
+                2,
+                9
+              ]
+            ],
+            "panel": "Price"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                30
+              ],
+              [
+                1,
+                70
+              ]
+            ],
+            "panel": "Rate",
+            "fromZero": false
+          }
+        ],
+        "panelHeights": {
+          "Rate": 0.1
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 300
+        }
+      },
+      "expect": [
+        {
+          "at": "panels.1.left.ticks",
+          "map": "2",
+          "is": [
+            "0",
+            "50",
+            "100"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -60,6 +60,8 @@ ExChart.Engine.ChartDefinition.FirstKeys.get -> System.Collections.Generic.IRead
 ExChart.Engine.ChartDefinition.FirstKeys.init -> void
 ExChart.Engine.ChartDefinition.HeatMap.get -> ExChart.Engine.HeatMap?
 ExChart.Engine.ChartDefinition.HeatMap.init -> void
+ExChart.Engine.ChartDefinition.PanelHeights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
+ExChart.Engine.ChartDefinition.PanelHeights.init -> void
 ExChart.Engine.ChartDefinition.Round.get -> ExChart.Engine.RoundShape?
 ExChart.Engine.ChartDefinition.Round.init -> void
 ExChart.Engine.ChartDefinition.StackLabels.get -> ExChart.Engine.PointLabels?
@@ -333,6 +335,12 @@ ExChart.Engine.HeatRow.Y.init -> void
 ExChart.Engine.HeatTitleAnchor
 ExChart.Engine.HeatTitleAnchor.End = 1 -> ExChart.Engine.HeatTitleAnchor
 ExChart.Engine.HeatTitleAnchor.Start = 0 -> ExChart.Engine.HeatTitleAnchor
+ExChart.Engine.Indicator
+ExChart.Engine.Indicator.Name.get -> string!
+ExChart.Engine.Indicator.Note.get -> string!
+ExChart.Engine.Indicator.PanelHeights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
+ExChart.Engine.Indicator.ReferenceLines.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ReferenceLine!>!
+ExChart.Engine.Indicator.Series.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartSeries!>!
 ExChart.Engine.LegendEntry.Kind.get -> ExChart.Engine.SeriesKind
 ExChart.Engine.LegendEntry.Kind.init -> void
 ExChart.Engine.LegendEntry.Paired.get -> bool
@@ -786,6 +794,20 @@ static ExChart.Engine.HeatMap.operator !=(ExChart.Engine.HeatMap? left, ExChart.
 static ExChart.Engine.HeatMap.operator ==(ExChart.Engine.HeatMap? left, ExChart.Engine.HeatMap? right) -> bool
 static ExChart.Engine.HeatRow.operator !=(ExChart.Engine.HeatRow left, ExChart.Engine.HeatRow right) -> bool
 static ExChart.Engine.HeatRow.operator ==(ExChart.Engine.HeatRow left, ExChart.Engine.HeatRow right) -> bool
+static ExChart.Engine.Indicator.AccumulationDistribution(ExChart.Engine.ChartSeries! of) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.AverageTrueRange(ExChart.Engine.ChartSeries! of, int periods = 14) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.BollingerBands(ExChart.Engine.ChartSeries! of, int periods = 20, double width = 2) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.ExponentialAverage(ExChart.Engine.ChartSeries! of, int periods) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.Macd(ExChart.Engine.ChartSeries! of, int fast = 12, int slow = 26, int signal = 9) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.Momentum(ExChart.Engine.ChartSeries! of, int periods = 10) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.OnBalanceVolume(ExChart.Engine.ChartSeries! of) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.RateOfChange(ExChart.Engine.ChartSeries! of, int periods = 10) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.Rsi(ExChart.Engine.ChartSeries! of, int periods = 14) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.SimpleAverage(ExChart.Engine.ChartSeries! of, int periods) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.Stochastic(ExChart.Engine.ChartSeries! of, int periods = 14, int smoothed = 3, int signal = 3) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.TriangularAverage(ExChart.Engine.ChartSeries! of, int periods) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.VolumeWeightedPrice(ExChart.Engine.ChartSeries! of, bool neverRestarts = false) -> ExChart.Engine.Indicator!
+static ExChart.Engine.Indicator.WeightedAverage(ExChart.Engine.ChartSeries! of, int periods) -> ExChart.Engine.Indicator!
 static ExChart.Engine.PlacedArea.operator !=(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
 static ExChart.Engine.PlacedArea.operator ==(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
 static ExChart.Engine.PlacedBar.operator !=(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool

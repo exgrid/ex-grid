@@ -315,6 +315,11 @@ export interface ChartDefinitionOptions {
     readonly eventMarks?: readonly EventMark[];
     /** What each Stack comes to, written past its end (ADR-0817); its `series` is the Stack's name. None by default. */
     readonly stackLabels?: PointLabels;
+    /**
+     * How high a panel stands against the others, by its name (ADR-0941): one that is not said stands at 1, and one at 0.5 half as high; the panel of
+     * the series that name none is `''`. A Price Range's volumes stand 0.35 as high as its panel, or as `<its name> volume` says. On an axis whose positions run down, the panels lie side by side and are all as wide.
+     */
+    readonly panelHeights?: Readonly<Record<string, number>>;
     /** Whether its Stack of shares is drawn round, a circle at each name of its labels axis (ADR-0902); as bars or areas by default. */
     readonly round?: RoundShape;
     /** That its series are rows and their values cells, read by colour (ADR-0906); by height by default. */
@@ -343,6 +348,7 @@ export class ChartDefinition {
     readonly #referenceLines: readonly ReferenceLine[];
     readonly #eventMarks: readonly EventMark[];
     readonly #stackLabels: Required<PointLabels> | undefined;
+    readonly #panelHeights: Readonly<Record<string, number>>;
     readonly #round: RoundShape | undefined;
     readonly #heatMap: HeatMap | undefined;
     readonly #firstKeys: readonly AppearanceKeys[];
@@ -368,6 +374,8 @@ export class ChartDefinition {
             throw new ChartRefusedError(stackProblem);
         }
         this.#stackLabels = options.stackLabels === undefined ? undefined : labelled(options.stackLabels);
+        this.#panelHeights = Object.freeze({ ...options.panelHeights });
+        checkPanelHeights(this.#panelHeights, this.#series);
         const roundProblem = options.round === undefined ? undefined : roundRefusal(options.round, this.#axis, this.#series, this.#referenceLines, this.#eventMarks);
         if (roundProblem !== undefined) {
             throw new ChartRefusedError(roundProblem);
@@ -416,6 +424,11 @@ export class ChartDefinition {
     /** The labels of its Stacks' totals, if it asks for them (ADR-0817). */
     get stackLabels(): Required<PointLabels> | undefined {
         return this.#stackLabels;
+    }
+
+    /** How high its panels stand against one another, by name; one that is not here stands at 1 (ADR-0941). */
+    get panelHeights(): Readonly<Record<string, number>> {
+        return this.#panelHeights;
     }
 
     /** The circle its Stack of shares is drawn as, or `undefined` for bars or areas (ADR-0902). */
@@ -482,12 +495,28 @@ export class ChartDefinition {
     // What this chart was made of, as options.
     get #options(): ChartDefinitionOptions {
         return {
-            axis: this.#axis, series: this.#series, notes: this.#notes, referenceLines: this.#referenceLines, eventMarks: this.#eventMarks, firstKeys: this.#firstKeys,
+            axis: this.#axis, series: this.#series, notes: this.#notes, referenceLines: this.#referenceLines, eventMarks: this.#eventMarks, firstKeys: this.#firstKeys, panelHeights: this.#panelHeights,
             ...(this.#stackLabels === undefined ? {} : { stackLabels: this.#stackLabels }),
             ...(this.#round === undefined ? {} : { round: this.#round }),
             ...(this.#heatMap === undefined ? {} : { heatMap: this.#heatMap }),
             ...(this.#whole === undefined ? {} : { whole: this.#whole }),
         };
+    }
+}
+
+/** What the panel below a Price Range's holds its volumes under (ADR-0300). */
+export function volumePanelOf(series: ChartSeries): string {
+    return `${series.name} volume`;
+}
+
+function checkPanelHeights(heights: Readonly<Record<string, number>>, series: readonly ChartSeries[]): void {
+    for (const [name, height] of Object.entries(heights)) {
+        if (!(Number.isFinite(height) && height > 0)) {
+            throw new ChartRefusedError(`The panel '${name}' cannot stand ${String(height)} high: a height is a number above 0, and 1 is a panel's own.`);
+        }
+        if (series.every(s => s.panel !== name && !(s.kind === 'priceRange' && volumePanelOf(s) === name))) {
+            throw new ChartRefusedError(`The height of the panel '${name}' is said, and no series is drawn in it.`);
+        }
     }
 }
 
