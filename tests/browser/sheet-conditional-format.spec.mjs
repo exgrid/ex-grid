@@ -86,6 +86,41 @@ test('SH-116/SH-117: a rule chosen, written and moved by the keys paints the cel
     for (const at of ['D2', 'D3', 'D4']) await expect(cell(grid, at)).toHaveCSS('background-color', noFill);
 });
 
+test('SH-117: a rule past the edge of a long list comes into view as the keys go to it, and the page stays where it stands (ADR-0770) @behaviour', async ({ page }) => {
+    // Lower than the page, which could scroll too.
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await page.goto('/workbook?rules=1');
+    const grid = sheet(page);
+    await pressAt(cell(grid, 'D2'));
+    for (let i = 0; i < 12; i++) {
+        await choose(page, 3);
+        await page.keyboard.press('Enter');
+        await expect(popover(page)).toHaveCount(0);
+    }
+    await choose(page, 8);
+    const rows = popover(page).getByRole('option');
+    await expect(rows).toHaveCount(12);
+    await expect(rows.first()).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
+    const stood = await page.evaluate(() => [scrollX, scrollY]);
+    // Whole in view, but for the half pixel a scroll offset is rounded by: neither the list nor the popover, which scrolls as
+    // well on a Sheet this low, cuts it.
+    const whole = { ratio: 0.98 };
+    await expect(rows.last()).not.toBeInViewport();
+    for (let at = 1; at < 12; at++) {
+        await page.keyboard.press('ArrowDown');
+        await expect(rows.nth(at)).toBeFocused();
+        await expect(rows.nth(at)).toBeInViewport(whole);
+    }
+    await page.keyboard.press('Home');
+    await expect(rows.first()).toBeFocused();
+    await expect(rows.first()).toBeInViewport(whole);
+    await page.keyboard.press('End');
+    await expect(rows.last()).toBeFocused();
+    await expect(rows.last()).toBeInViewport(whole);
+    expect(await page.evaluate(() => [scrollX, scrollY])).toEqual(stood);
+});
+
 /** Where the cell's text is painted, in page pixels: the glyphs' box and not the cell's. */
 function textBox(target) {
     return target.evaluate((element) => {
@@ -157,4 +192,32 @@ test('SH-125/DC-70/DC-71: a Data Bar and an Icon Set chosen by the keys are pain
     await expect(cell(grid, 'D3')).toHaveAccessibleName('1737, red down arrow');
     expect(await barShare('D4')).toBeCloseTo(1, 1);
     expect(await barShare('D3')).toBeCloseTo(1737 / 3442.5, 1);
+});
+
+test('DC-70: a Data Bar thins out over its cell\'s own Fill, which shows past its end (ADR-0771) @behaviour', async ({ page }) => {
+    await page.goto('/workbook?rules=1');
+    const grid = sheet(page);
+    await expect(cell(grid, 'D3')).toHaveText('1737');
+    await pressAt(cell(grid, 'D2'));
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Shift+ArrowDown');
+    // The toolbar's Fill is Excel's yellow. The first of the Data Bars is the blue gradient.
+    await pressAt(page.locator('#workbook .ex-sheet-toolbar').getByRole('button', { name: 'Fill Colour', exact: true }));
+    await choose(page, 2);
+    await page.keyboard.press('Enter');
+    await expect(popover(page)).toHaveCount(0);
+    await pressAt(cell(grid, 'A1'));
+
+    const yellow = await exactColour(page, 'rgb(255, 255, 0)');
+    const box = await onDevicePixels(page, cell(grid, 'D3'));
+    // Between the bar's outline, which this one has, and the digits.
+    const line = (await painted(page, box)).across(box.y + 4, box.x + 2, box.x + box.width - 3);
+    const at = (share) => line[Math.round(share * (line.length - 1))];
+    const end = 1737 / 2480;
+    // Blue at its beginning, nearer the Fill all the way to its end, and the Fill alone past it.
+    const blueOf = [0.05, 0.2, 0.4, 0.6].map((share) => at(share * end / 0.65)[2]);
+    expect(blueOf[0], `the bar begins blue: ${line[3]}`).toBeGreaterThan(150);
+    expect(blueOf.every((value, i) => i === 0 || value < blueOf[i - 1]), `it thins out: ${blueOf}`).toBe(true);
+    expect(paints(at(end + 0.05), yellow), `past the bar the Fill shows: ${at(end + 0.05)}`).toBe(true);
+    expect(paints(at(0.98), yellow)).toBe(true);
 });

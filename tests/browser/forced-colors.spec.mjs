@@ -113,3 +113,25 @@ test('UX-22 / ADR-0583: under forced colours the MUI Wrapper\'s column menu outl
     expect(await outlined(items.nth(1))).toBe(true);
     expect(await outlined(items.nth(0))).toBe(false);
 });
+
+test('DC-74 / ADR-0775: under forced colours a Note\'s mark is painted in CanvasText @behaviour', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/workbook?rules=1');
+    const grid = sheet(page);
+    await expect(grid.locator("[id$='r1c3']")).toHaveText('2480');
+    await grid.locator("[id$='r1c3']").click({ force: true });
+    await page.keyboard.press('Shift+F2');
+    await page.keyboard.type('From the invoice.');
+    await page.keyboard.press('Control+Enter');
+    const mark = grid.locator("[id$='r1c3'] .ex-cell-mark");
+    await expect(mark).toHaveCount(1);
+    const [shown, wanted] = await mark.evaluate((element) => {
+        const probe = document.createElement('i');
+        probe.style.cssText = 'forced-color-adjust: none; color: CanvasText';
+        element.ownerDocument.body.append(probe);
+        const read = [getComputedStyle(element).backgroundColor, getComputedStyle(probe).color];
+        probe.remove();
+        return read;
+    });
+    expect(shown).toBe(wanted);
+});

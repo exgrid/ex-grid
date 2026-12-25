@@ -86,6 +86,15 @@
       ]
     },
     {
+      "name": "ADR-0770 (SH-109): the bottom N percent, and the bottom N with a tie, as the top's",
+      "steps": [
+        {"do": {"enter": {"A1": "10", "A2": "9", "A3": "9", "A4": "8", "A5": "x", "A6": "8", "A7": "12"}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A7"], "when": {"kind": "top", "rank": 10, "percent": true, "bottom": true}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A7": ["A4", "A6"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A7"], "when": {"kind": "top", "rank": 50, "percent": true, "bottom": true}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A7": ["A2", "A3", "A4", "A6"]}}},
+        {"do": {"setConditionalFormats": [{"ranges": ["A1:A7"], "when": {"kind": "top", "rank": 3, "percent": false, "bottom": true}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"looked": {"A1:A7": ["A2", "A3", "A4", "A6"]}}}
+      ]
+    },
+    {
       "name": "ADR-0770 (SH-109): above and below the average, equal to it included or not",
       "steps": [
         {"do": {"enter": {"A1": "1", "A2": "2", "A3": "3", "A4": "text"}}},
@@ -319,6 +328,15 @@
         {"reopen": "document", "expect": {"conditionalFormats": [{"ranges": ["A1:A3", "C5"], "when": {"kind": "cell", "operator": "between", "first": "=1", "second": "=B1*2"}, "look": {"format": "0.00", "color": "#9C0006", "bold": true, "italic": false, "underline": true, "strikethrough": false, "fill": "#FFC7CE", "borders": {"top": {"style": "thin"}, "left": {"style": "slantDashDot", "color": "#FF0000"}}}, "stop": true}, {"ranges": ["A1"], "when": {"kind": "text", "operator": "endsWith", "text": "é\"<x>"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}, {"ranges": ["A1"], "when": {"kind": "date", "period": "last7Days"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}, {"ranges": ["A1"], "when": {"kind": "blank"}}, {"ranges": ["A1"], "when": {"kind": "unique"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}, {"ranges": ["A1:A1048576"], "when": {"kind": "top", "rank": 10, "percent": true, "bottom": false}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}, {"ranges": ["A2:XFD3"], "when": {"kind": "average", "below": true, "orEqual": true}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}, {"ranges": ["A1"], "when": {"kind": "formula", "formula": "=A1>1"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}, {"ranges": ["A1"], "when": {"kind": "colourScale", "points": [{"at": "min", "color": "#F8696B"}, {"at": "percentile", "value": 50, "color": "#FFEB84"}, {"at": "formula", "formula": "=$B$1", "color": "#63BE7B"}]}}]}},
         {"do": {"setConditionalFormats": [{"ranges": ["A1:A2"], "when": {"kind": "cell", "operator": "greaterThan", "first": "=5"}, "look": {"color": "#9C0006", "fill": "#FFC7CE"}}]}, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"conditionalFormats\":[{\"ranges\":[\"A1:A2\"],\"when\":{\"kind\":\"cell\",\"operator\":\"greaterThan\",\"first\":\"=5\"},\"look\":{\"color\":\"#9C0006\",\"fill\":\"#FFC7CE\"}}],\"cells\":[]}"}},
         {"do": {"clearConditionalFormats": null}, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}}
+      ]
+    },
+    {
+      "name": "ADR-0770 (SH-115), ADR-0048: a document of version 1, 10 and 15 has no rules, and one of 15 that says it has is refused",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":1,\"culture\":\"en-US\",\"cells\":[]}"}, "expect": {"conditionalFormats": []}},
+        {"reopen": {"sheetJson": "{\"version\":10,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"conditionalFormats": []}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"conditionalFormats": []}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"conditionalFormats\":[{\"ranges\":[\"A1\"],\"when\":{\"kind\":\"blank\"}}],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}}
       ]
     },
     {

@@ -603,6 +603,20 @@ describe('a message and a popover', () => {
         await painted();
         expect(shown(root)).toBe('out of range');
     });
+
+    it('ADR-0774: the message stays while the find panel stands', async () => {
+        const { root, told } = mount({ columns, source: keyed().source, rowHeight: 24, viewportHeight: 480, ...asking() });
+        await painted();
+        click(root, 10, 5);
+        await painted();
+        told.clock.advance(300);
+        await painted();
+        expect(shown(root)).toBe('out of range');
+        root.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }));
+        await painted();
+        expect(root.querySelector('.ex-popover-find')).not.toBeNull();
+        expect(shown(root)).toBe('out of range');
+    });
 });
 
 const rules = (): GridRuleset<Trade> => new GridRuleset<Trade>()

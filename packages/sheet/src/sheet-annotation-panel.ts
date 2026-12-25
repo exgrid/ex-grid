@@ -182,6 +182,7 @@ export class SheetThreadPanel {
         head.append(author, when);
         made.append(head);
         if (this.#changing?.at === at) {
+            made.tabIndex = -1;
             made.append(this.#changing.field);
             return made;
         }
@@ -192,8 +193,10 @@ export class SheetThreadPanel {
                 this.#hooks.editing(true);
                 this.#refusal.textContent = '';
                 this.show(this.#thread);
+                // The one field that stands inside the list, which the browser's own focus scrolls: to a text field only as far as
+                // its caret's line, to anything else whole. So the Comment takes the focus first.
+                this.#changing.field.parentElement?.focus();
                 atEnd(this.#changing.field);
-                this.#changing.field.scrollIntoView({ block: 'nearest' });
             });
             // Several of them stand in one thread, so each says which Comment it is of.
             edit.setAttribute('aria-label', `${word}, ${moment}`);

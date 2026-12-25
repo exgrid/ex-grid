@@ -234,6 +234,32 @@ describe('a Cell Button', () => {
         expect(nth(root, 0).style.left).toBe(`${160 + amountPx + 60 - 16}px`);
     });
 
+    it('ADR-0774, ADR-0003: one at the Focus paints no row again as it comes and goes', async () => {
+        const { root, view } = gridOf({ cellButton: () => ({ label: 'Pick', atFocus: true }) });
+        await painted();
+        const cells = [...root.querySelectorAll('.ex-row .ex-cell')];
+        for (const row of [1, 2]) {
+            view.placeSelection({ topRow: row, leftColumn: 0, rowCount: 1, columnCount: 1 }, cell(row, 0), 0);
+            await painted();
+            expect(buttons(root)).toHaveLength(1);
+        }
+        const after = [...root.querySelectorAll('.ex-row .ex-cell')];
+        expect(after).toHaveLength(cells.length);
+        expect(after.every((each, at) => each === cells[at])).toBe(true);
+    });
+
+    it('ADR-0774: at the Viewport\'s right edge it is held inside, over its own cell\'s right end', async () => {
+        const wide = Array.from({ length: 6 }, (_, at): GridColumn<Line> => ({ name: `C${at}`, type: 'text', value: line => line.desk, width: 100 }));
+        // The Viewport ends where the third column does; beside the second there is room.
+        const { root, view } = gridOf({ viewportWidth: 300, columns: wide, cellButton: () => ({ label: 'Pick', atFocus: true }) });
+        await painted();
+        for (const [column, left] of [[1, '200px'], [2, `${300 - 16}px`]] as const) {
+            view.placeSelection({ topRow: 1, leftColumn: column, rowCount: 1, columnCount: 1 }, cell(1, column), 0);
+            await painted();
+            expect(buttons(root).map(button => button.style.left)).toEqual([left]);
+        }
+    });
+
     it('ADR-0774: Alt+↓ asks what the cell declares, before the button is painted; and an edit takes the button away', async () => {
         const { root, view, heard } = gridOf({
             hideColumnMenu: true, onEdit: () => { /* the edit is what is asked about */ }, columns: [desk, { ...amount, editable: true }], cellButton: () => ({ label: 'Pick', atFocus: true }),

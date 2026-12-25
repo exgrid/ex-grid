@@ -4,7 +4,7 @@
 // what the Error Alert does with an entry, the list under a cell, the Input Message, the marks of invalid data, and the dialog.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    CellAddress, CellRange, Culture, DataValidation, Entry, NumberFormat, SheetEdit, Value, Workbook,
+    CellAddress, CellFormatChange, CellRange, Culture, DataValidation, Entry, NumberFormat, SheetEdit, Value, Workbook,
     type DataValidationOptions, type ValidationRule, type WorkbookDocument,
 } from '@ex-grid/sheet-engine';
 import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
@@ -197,7 +197,108 @@ describe('an Error Alert', () => {
     });
 });
 
+/** What the Sheet's own copy puts on the clipboard, and that pasted where the keyboard is. */
+function copied(): Map<string, string> {
+    const data = new Map<string, string>();
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { setData: (type: string, value: string) => { data.set(type, value); } } });
+    document.activeElement?.dispatchEvent(event);
+    return data;
+}
+function paste(data: ReadonlyMap<string, string>): void {
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => data.get(type) ?? '' } }); // oxlint-disable-line ex-grid/no-stand-in-default -- a flavour the copy did not write reads as the browser's empty one
+    document.activeElement?.dispatchEvent(event);
+}
+
+describe('what is not an entry', () => {
+    it('SH-162, ADR-0773: a paste of text, a fill, a Replace and an undo are not judged, ask nothing and are marked for what they leave', async () => {
+        const { element, sheet } = await sheetOf(workbookOf([over('A1:A5', upToTen, { errorAlert: { style: 'warning', title: '', text: '' } })], { A1: '5', A3: '7' }));
+        const marked = (): string[] => ['A1', 'A2', 'A3', 'A4', 'A5'].filter(each => sheet.workbook.shown.breaksValidation(at(each)));
+        // Text of another program over A2.
+        key('ArrowDown');
+        paste(new Map([['text/plain', '99']]));
+        await settled();
+        expect([shown(sheet, 'A2'), alertBox(element), marked()]).toEqual(['99', null, ['A2']]);
+        // Ctrl+D from A2 over A3: 99 again.
+        key('ArrowDown', { shiftKey: true });
+        key('d', { ctrlKey: true });
+        await settled();
+        expect([shown(sheet, 'A3'), alertBox(element), marked()]).toEqual(['99', null, ['A2', 'A3']]);
+        // Undo and redo.
+        key('z', { ctrlKey: true });
+        await settled();
+        expect([shown(sheet, 'A3'), alertBox(element), marked()]).toEqual(['7', null, ['A2']]);
+        key('y', { ctrlKey: true });
+        await settled();
+        expect([shown(sheet, 'A3'), alertBox(element), marked()]).toEqual(['99', null, ['A2', 'A3']]);
+        // Replace All over the Sheet, from one cell: 5 is 50, over the most.
+        key('Home', { ctrlKey: true });
+        key('h', { ctrlKey: true });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-find input.ex-find-replace-field')).not.toBeNull(); });
+        for (const [field, text] of [['input.ex-find-field', '5'], ['input.ex-find-replace-field', '50']] as const) {
+            const input = element.querySelector<HTMLInputElement>(`.ex-popover-find ${field}`);
+            if (input === null) throw new Error('The find panel has no such field.');
+            input.value = text;
+            input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        }
+        element.querySelector<HTMLElement>('.ex-popover-find button.ex-find-replace-all')?.click();
+        await vi.waitFor(() => { expect(shown(sheet, 'A1')).toBe('50'); });
+        expect([alertBox(element), marked()]).toEqual([null, ['A1', 'A2', 'A3']]);
+    });
+
+    it('SH-162, ADR-0773: a paste of the Sheet\'s own copy is not judged, and brings its cells\' validation with it', async () => {
+        const { element, sheet } = await sheetOf(workbookOf([over('A1:A5', upToTen)], { A1: '5', C1: '99' }));
+        key('ArrowRight');
+        key('ArrowRight');
+        const data = copied();
+        key('Home', { ctrlKey: true });
+        paste(data);
+        await settled();
+        expect([shown(sheet, 'A1'), alertBox(element), sheet.workbook.shown.dataValidationAt(at('A1')) === undefined, only(sheet)?.coversExactly([CellRange.parse('A2:A5')])]).toEqual(['99', null, true, true]);
+    });
+
+    it('SH-163, ADR-0773: an unlocked cell of a Protected Sheet is judged as any other', async () => {
+        const workbook = new Workbook(Culture.of('en-US'));
+        workbook.do('Sheet1', SheetEdit.setDataValidations([over('A1', upToTen)]));
+        workbook.do('Sheet1', SheetEdit.setCellFormat([CellRange.parse('A1')], new CellFormatChange({ locked: false })));
+        workbook.protect('Sheet1');
+        const { element, sheet } = await sheetOf(workbook.toDocument());
+        enter('12');
+        await settled();
+        expect([editor(element)?.value, messageOf(element), shown(sheet, 'A1')]).toEqual(['12', sheetWords().validation('default'), '']);
+        key('Escape');
+        enter('7');
+        await settled();
+        expect(shown(sheet, 'A1')).toBe('7');
+    });
+});
+
 describe('a cell\'s list', () => {
+    it('SH-166, ADR-0773: Home, End, Page Up and Page Down go through the lines', async () => {
+        const workbook = new Workbook(Culture.of('en-US'));
+        workbook.do('Sheet1', SheetEdit.enterMany(Array.from({ length: 100 }, (_, row) => [new CellAddress(row, 2), `item ${String(row)}`])));
+        workbook.do('Sheet1', SheetEdit.setDataValidations([over('A1', { kind: 'listFrom', source: '=$C$1:$C$100' })]));
+        const { element } = await sheetOf(workbook.toDocument());
+        const active = (): string | null | undefined => element.querySelector('[data-ex-active]')?.textContent;
+        key('ArrowDown', { altKey: true });
+        key('PageDown');
+        const page = Number(active()?.slice('item '.length));
+        expect(page).toBeGreaterThan(1);
+        key('PageDown');
+        expect(active()).toBe(`item ${String(2 * page)}`);
+        key('PageUp');
+        expect(active()).toBe(`item ${String(page)}`);
+        key('End');
+        expect(active()).toBe('item 99');
+        key('PageDown');
+        expect(active()).toBe('item 99');
+        key('Home');
+        expect(active()).toBe('item 0');
+        key('PageUp');
+        expect(active()).toBe('item 0');
+    });
+
     it('SH-166, ADR-0773: Alt+Down opens the items with the one held chosen, and choosing one enters it as one step, the keyboard back on the grid', async () => {
         const { element, sheet } = await sheetOf(workbookOf([over('A1:A3', states)], { A1: 'held' }));
         await settled();
@@ -317,6 +418,13 @@ describe('what a cell says and wears', () => {
         choose(element, 'Clear Validation Circles');
         await settled();
         expect(marked()).toEqual([false, false, false]);
+    });
+
+    it('SH-167, ADR-0773: a circled cell says its own alert\'s words', async () => {
+        const { element } = await sheetOf(workbookOf([over('A1', upToTen, { errorAlert: { style: 'stop', title: 'Nights', text: '1 to 10.' } })], { A1: '50' }));
+        choose(element, 'Circle Invalid Data');
+        await wait();
+        expect(messageOf(element)).toBe('Nights\n1 to 10.');
     });
 
     it('SH-167, ADR-0890: a cell a Board marks keeps its mark and message beside a validation, and one that breaks its rule shows as that and says both', async () => {

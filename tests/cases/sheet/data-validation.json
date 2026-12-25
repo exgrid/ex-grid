@@ -65,11 +65,13 @@
       ]
     },
     {
-      "name": "ADR-0773 (SH-161): an entry judged leaves the draws, the count of changes and the Sheet's document as they were",
+      "name": "ADR-0773 (SH-161): an entry judged leaves the draws, the count of changes, the Sheet's document and what is undone and redone as they were",
       "steps": [
         {"do": {"enter": {"A1": "=RAND()", "A2": "=A1*2"}}},
         {"setSeed": {"seed": 42, "changes": 7}},
-        {"do": {"setDataValidation": {"ranges": ["B1"], "allow": {"kind": "custom", "formula": "=B1>A1"}}}, "expect": {"entryBreaks": {"B1": {"-1": true, "5": false}}, "values": {"A1": 0.385285389296535}}}
+        {"do": {"setDataValidation": {"ranges": ["B1"], "allow": {"kind": "custom", "formula": "=B1>A1"}}}, "expect": {"entryBreaks": {"B1": {"-1": true, "5": false}}, "values": {"A1": 0.385285389296535}}},
+        {"undo": "last", "expect": {"entryBreaks": {"B1": {"-1": false, "5": false}}}},
+        {"redo": "last", "expect": {"entryBreaks": {"B1": {"-1": true, "5": false}}}}
       ]
     },
     {
@@ -103,6 +105,18 @@
         {"do": {"enter": {"A3": "4"}}, "expect": {"invalid": {"A1:C6": ["A2", "A4"]}}},
         {"do": {"setDataValidation": {"ranges": ["A1:A6"], "allow": {"kind": "whole", "operator": "lessThanOrEqual", "first": "=10"}, "ignoreBlank": false}}, "expect": {"invalid": {"A1:C6": ["A2", "A4", "A5", "A6"]}}},
         {"do": {"setDataValidation": {"ranges": ["A1:A6"], "allow": {"kind": "any"}, "inputMessage": {"text": "Anything"}}}, "expect": {"invalid": {"A1:C6": []}}}
+      ]
+    },
+    {
+      "name": "ADR-0773 (SH-162): a paste, a fill, Delete, an undo and a redo put what breaks a rule on its cells, unasked, and it is marked",
+      "steps": [
+        {"do": {"setDataValidation": {"ranges": ["A1:A6"], "allow": {"kind": "whole", "operator": "lessThanOrEqual", "first": "=10"}, "ignoreBlank": false}}},
+        {"do": {"enter": {"A1": "1", "A2": "2", "A3": "3", "A4": "4", "A5": "5", "A6": "6"}}, "expect": {"invalid": {"A1:A6": []}}},
+        {"do": {"pasteText": {"fields": [["99"]], "at": "A1"}}, "expect": {"invalid": {"A1:A6": ["A1"]}}},
+        {"do": {"fillCopy": {"source": "A1", "target": "A2:A3", "direction": "down"}}, "expect": {"invalid": {"A1:A6": ["A1", "A2", "A3"]}}},
+        {"undo": "last", "expect": {"invalid": {"A1:A6": ["A1"]}}},
+        {"redo": "last", "expect": {"invalid": {"A1:A6": ["A1", "A2", "A3"]}}},
+        {"do": {"clear": ["A5"]}, "expect": {"invalid": {"A1:A6": ["A1", "A2", "A3", "A5"]}}}
       ]
     },
     {
@@ -152,7 +166,8 @@
         {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"locked": false}}}},
         {"protect": true},
         {"do": {"setDataValidation": {"ranges": ["A1"], "allow": {"kind": "any"}}}, "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}}},
-        {"do": {"clearDataValidations": null}, "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}}}
+        {"do": {"clearDataValidations": null}, "expect": {"throws": {"refusal": "refused", "reason": "sheetProtected"}}},
+        {"read": true, "expect": {"entryBreaks": {"A1": {"a": false, "c": true}}}}
       ]
     },
     {

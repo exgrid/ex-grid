@@ -111,6 +111,17 @@ describe('a Cell Icon', () => {
         expect(cellAt(root, 1, 1).getAttribute('aria-label')).toBe('1234567, up arrow');
     });
 
+    it('ADR-0771 section 3, ADR-0016: an Auto width gives it its room', async () => {
+        const auto: GridColumn<Line> = { name: 'Amount', type: 'number', value: line => line.amount * 100_000_000 };
+        const widthOf = async (appearance: (line: Line, column: GridColumn<Line>) => CellAppearance): Promise<number> => {
+            const { root } = gridOf(appearance, { columns: [desk, auto] });
+            await painted();
+            return Number.parseFloat(cellAt(root, 1, 1).style.width);
+        };
+        const [plain, iconed] = [await widthOf(() => ({})), await widthOf((_, column) => (column === auto ? { icon: up } : {}))];
+        expect(iconed - plain).toBe(20);
+    });
+
     it('ADR-0771 section 3: beside no text it stands where the text would, and the value is still told', async () => {
         const { root } = gridOf(onAmount({ icon: up }), { paintedText: (_, column) => (column === amount ? '' : undefined) });
         await painted();
