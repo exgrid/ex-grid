@@ -43,7 +43,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         round: null,
         heatMap: null,
         profiles: null,
-        parts: null, flows: null, stages: null, nodes: null,
+        parts: null, flows: null, stages: null, nodes: null, gauge: null,
         firstKeys: [],
         notes: [],
         whole: null,
@@ -193,6 +193,15 @@ describe('a definition .NET wrote', () => {
         expect(net.nodes).toEqual({ as: 'network', title: '', edges: [{ from: 'k', to: 'b' }], directed: true, across: null });
         expect(readDefinition(definition()).nodes).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.nodes).toBeUndefined();
+    });
+
+    it('ADR-0959: a gauge crosses as the form it is drawn in and the ends its scale is given', () => {
+        const wire = definition(series({ kind: 'level', x: [0], y: [22.4], names: null, rows: null }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: ['VIX'] } };
+        expect(readDefinition({ ...own, gauge: { as: 'rings', from: 10, to: 40 } }).gauge).toEqual({ as: 'rings', from: 10, to: 40 });
+        const amount = { ...own, series: [series({ kind: 'amount', x: [0], y: [22.4], names: null, rows: null })] };
+        expect(readDefinition({ ...amount, gauge: { as: 'dials', from: null, to: null } }).gauge).toEqual({ as: 'dials' });
+        expect(readDefinition(definition()).gauge).toBeUndefined();
     });
 
     it('ADR-0952: Stages cross as the points they are, with the form they are drawn in and what their values are', () => {

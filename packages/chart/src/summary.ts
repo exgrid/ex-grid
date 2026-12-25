@@ -17,6 +17,7 @@ import { valueRange } from './point-scales';
 import { flowsSaid } from './flows';
 import { nodesSaid } from './nodes';
 import { partsSaid } from './parts';
+import { gaugeSaid } from './gauges';
 import { stagesSaid } from './stages';
 import { columnsSaid, profilesOf, type PlacedProfiles } from './profiles';
 import type { ChartScene } from './scene';
@@ -52,6 +53,10 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     }
     if (scene.stages !== null) {
         parts.push(...funnelSaid(definition, scene), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
+        return parts.join(' ');
+    }
+    if (scene.gauge !== null) {
+        parts.push(...dialsSaid(definition, scene), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
         return parts.join(' ');
     }
     if (scene.nodes !== null) {
@@ -423,6 +428,9 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
     if (scene.stages !== null) {
         return Object.freeze(funnelSaid(definition, scene));
     }
+    if (scene.gauge !== null) {
+        return Object.freeze(dialsSaid(definition, scene));
+    }
     if (scene.nodes !== null) {
         return Object.freeze(nodesOfChartSaid(definition, scene));
     }
@@ -448,6 +456,10 @@ const nodesOfChartSaid = ({ series: all, nodes }: ChartDefinition, { panels }: C
     const shown = new Set(panels.flatMap(p => p.series.map(s => s.id)));
     return nodesSaid(defined(nodes, 'how the Nodes are drawn'), all, all.filter(s => shown.has(s.id)));
 };
+
+// A series read on dials (ADR-0959): its form and its scale, and what stands on each.
+const dialsSaid = ({ axis, series: [s], gauge, referenceLines }: ChartDefinition, { panels }: ChartScene): readonly string[] =>
+    (s === undefined || panels.every(p => p.series.length === 0) ? ['A gauge of nothing shown.'] : gaugeSaid(axis, s, defined(gauge, 'how the gauge is drawn'), referenceLines));
 
 // A chart of Stages (ADR-0952): its form, how many there are, and how each series drawn goes through them.
 const funnelSaid = ({ axis, series: all, stages }: ChartDefinition, { panels }: ChartScene): readonly string[] => {

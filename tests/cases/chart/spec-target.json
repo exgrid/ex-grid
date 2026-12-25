@@ -212,7 +212,7 @@
       "expect": [
         {"at": "definition.series.0.target.values", "map": "x", "is": [0, 1, 2, 3]},
         {"at": "definition.series.0.target.values", "map": "value", "is": [5, 4, null, null]},
-        {"at": "remarks", "is": ["Limit is not shown at XVA: Exposure has no bar there."]}
+        {"at": "remarks", "is": ["Limit is not shown at XVA: Exposure has no value there."]}
       ]
     },
     {
@@ -317,7 +317,7 @@
       "expect": [
         {"at": "definition.series.0.target.values", "map": "value", "is": [5, 4]},
         {"at": "definition.series.1.target.values", "map": "value", "is": [null, null]},
-        {"at": "remarks", "is": ["Limit is not shown at XVA: Exposure has no bar there."]}
+        {"at": "remarks", "is": ["Limit is not shown at XVA: Exposure has no value there."]}
       ]
     },
     {
@@ -459,7 +459,7 @@
         {
           "at": "remarks",
           "is": [
-            "Limit is not shown at Metals: Exposure has no bar there.",
+            "Limit is not shown at Metals: Exposure has no value there.",
             "Limit: 5 at Rates is written in the Chart Spec, not read from the data."
           ]
         }
@@ -486,7 +486,7 @@
           }
         ]
       },
-      "expect": [{"at": "remarks", "is": ["Limit is not shown at A, B and 3 more: Exposure has no bar there."]}]
+      "expect": [{"at": "remarks", "is": ["Limit is not shown at A, B and 3 more: Exposure has no value there."]}]
     },
     {
       "name": "ADR-0909: at a date",

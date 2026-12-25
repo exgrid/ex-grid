@@ -22,6 +22,7 @@ import { Chart } from './pages/chart';
 import { ChartAmounts } from './pages/chart-amounts';
 import { ChartLying } from './pages/chart-lying';
 import { ChartWalk } from './pages/chart-walk';
+import { ChartGauge } from './pages/chart-gauge';
 import { ChartGroups } from './pages/chart-groups';
 import { ChartBridge } from './pages/chart-bridge';
 import { ChartCandles } from './pages/chart-candles';
@@ -114,6 +115,7 @@ const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live
     'chart-parts': ChartParts,
     'chart-flows': ChartFlows,
     'chart-stages': ChartStages,
+    'chart-gauge': ChartGauge,
     'chart-nodes': ChartNodes,
     'chart-showcase/exposure': ExposureShowcase, 'chart-showcase/cds-spread': CdsSpreadShowcase,
     'chart-showcase/fx-volatility': FxVolatilityShowcase, 'chart-showcase/equity-index': EquityIndexShowcase,

@@ -1,0 +1,6731 @@
+{
+  "about": "A series read on dials (ADR-0959): how long each arc is and on what scale, where the dials and the rings stand and what is written in them, what is said of a value past the scale, a missing one and one with no share, the lines and bands on the scale, what the tooltip, the summary and the files say, and what such a chart refuses.",
+  "kind": "chart",
+  "definitions": {
+    "limits": {
+      "axis": {
+        "values": "labels",
+        "labels": [
+          "Rates",
+          "Credit",
+          "FX"
+        ]
+      },
+      "gauge": {},
+      "series": [
+        {
+          "id": "used",
+          "name": "Exposure",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              42
+            ],
+            [
+              1,
+              30
+            ],
+            [
+              2,
+              12
+            ]
+          ],
+          "target": {
+            "name": "Limit",
+            "values": [
+              [
+                0,
+                50
+              ],
+              [
+                1,
+                60
+              ],
+              [
+                2,
+                40
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "over": {
+      "axis": {
+        "values": "labels",
+        "labels": [
+          "Rates",
+          "Credit",
+          "FX"
+        ]
+      },
+      "gauge": {},
+      "series": [
+        {
+          "id": "used",
+          "name": "Exposure",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              42
+            ],
+            [
+              1,
+              66
+            ],
+            [
+              2,
+              12
+            ]
+          ],
+          "target": {
+            "name": "Limit",
+            "values": [
+              [
+                0,
+                50
+              ],
+              [
+                1,
+                60
+              ],
+              [
+                2,
+                40
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "lacking": {
+      "axis": {
+        "values": "labels",
+        "labels": [
+          "Rates",
+          "Credit",
+          "FX",
+          "Repo",
+          "Equities"
+        ]
+      },
+      "gauge": {},
+      "series": [
+        {
+          "id": "used",
+          "name": "Exposure",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              42
+            ],
+            [
+              1,
+              null
+            ],
+            [
+              2,
+              12
+            ],
+            [
+              3,
+              -5
+            ],
+            [
+              4,
+              7
+            ]
+          ],
+          "target": {
+            "name": "Limit",
+            "values": [
+              [
+                0,
+                50
+              ],
+              [
+                1,
+                60
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                40
+              ],
+              [
+                4,
+                0
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    "plain": {
+      "axis": {
+        "values": "labels",
+        "labels": [
+          "Rates",
+          "Credit",
+          "FX"
+        ]
+      },
+      "gauge": {},
+      "series": [
+        {
+          "id": "used",
+          "name": "Exposure",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              42
+            ],
+            [
+              1,
+              30
+            ],
+            [
+              2,
+              12
+            ]
+          ]
+        }
+      ]
+    },
+    "results": {
+      "axis": {
+        "values": "labels",
+        "labels": [
+          "Rates",
+          "Credit",
+          "FX"
+        ]
+      },
+      "gauge": {},
+      "series": [
+        {
+          "id": "used",
+          "name": "Result",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              4.2
+            ],
+            [
+              1,
+              -2.6
+            ],
+            [
+              2,
+              0
+            ]
+          ],
+          "formatCode": "0.0"
+        }
+      ]
+    },
+    "one": {
+      "axis": {
+        "values": "labels",
+        "labels": [
+          "Exposure"
+        ]
+      },
+      "gauge": {
+        "to": 100
+      },
+      "series": [
+        {
+          "id": "used",
+          "name": "Exposure",
+          "kind": "amount",
+          "points": [
+            [
+              0,
+              72
+            ]
+          ]
+        }
+      ]
+    },
+    "spread": {
+      "axis": {
+        "values": "labels",
+        "labels": [
+          "Spread"
+        ]
+      },
+      "gauge": {
+        "from": -1,
+        "to": 3
+      },
+      "series": [
+        {
+          "id": "level",
+          "name": "Spread",
+          "kind": "level",
+          "points": [
+            [
+              0,
+              0.62
+            ]
+          ],
+          "formatCode": "0.00"
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0959: an arc is as long as its share of a target, on dials of one size and one scale",
+      "definition": "limits",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.as",
+          "is": "dials"
+        },
+        {
+          "at": "gauge.begins",
+          "is": -0.375
+        },
+        {
+          "at": "gauge.ends",
+          "is": 0.375
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            0,
+            1,
+            2
+          ],
+          "map": "position"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            42,
+            30,
+            12
+          ],
+          "map": "value"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            0.84,
+            0.5,
+            0.3
+          ],
+          "map": "share",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": -0.375,
+              "to": 0.255
+            },
+            {
+              "from": -0.375,
+              "to": 0
+            },
+            {
+              "from": -0.375,
+              "to": -0.15
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.whole",
+          "is": 0.375,
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.zero",
+          "is": null
+        },
+        {
+          "at": "gauge.dials",
+          "is": [
+            {
+              "x": 100.666667,
+              "y": 182.570719
+            },
+            {
+              "x": 300,
+              "y": 182.570719
+            },
+            {
+              "x": 499.333333,
+              "y": 182.570719
+            }
+          ],
+          "map": "middle",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.rim",
+          "is": {
+            "radius": 92.666667,
+            "hole": 72.28
+          },
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: an arc is as long as its share of Limit, and the line across it is 100%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the share stands large in the middle, and under it the value and what it is of",
+      "definition": "limits",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "84%",
+                "x": 100.666667,
+                "y": 175.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              },
+              {
+                "text": "42 of 50",
+                "x": 100.666667,
+                "y": 200.070719,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "50%",
+                "x": 300,
+                "y": 175.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              },
+              {
+                "text": "30 of 60",
+                "x": 300,
+                "y": 200.070719,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "30%",
+                "x": 499.333333,
+                "y": 175.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              },
+              {
+                "text": "12 of 40",
+                "x": 499.333333,
+                "y": 200.070719,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the name stands over a dial, the ends of the scale under the ends of its arc, and the numbers between them around it",
+      "definition": "limits",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            {
+              "text": "Rates",
+              "x": 100.666667,
+              "y": 79.404052,
+              "anchor": "middle",
+              "says": "name",
+              "size": 1
+            },
+            {
+              "text": "0%",
+              "x": 42.349213,
+              "y": 257.895948,
+              "anchor": "middle",
+              "says": "scale",
+              "size": 1
+            },
+            {
+              "text": "100%",
+              "x": 158.98412,
+              "y": 257.895948,
+              "anchor": "middle",
+              "says": "scale",
+              "size": 1
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.ticks",
+          "is": [],
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a share past the whole takes the scale on to a round share, and the whole is at one angle in every dial",
+      "definition": "over",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": -0.375,
+              "to": 0.129
+            },
+            {
+              "from": -0.375,
+              "to": 0.285
+            },
+            {
+              "from": -0.375,
+              "to": -0.195
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.whole",
+          "is": 0.225,
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "84%",
+                "x": 100.666667,
+                "y": 175.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              },
+              {
+                "text": "42 of 50",
+                "x": 100.666667,
+                "y": 200.070719,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "110%",
+                "x": 300,
+                "y": 175.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              },
+              {
+                "text": "66 of 60",
+                "x": 300,
+                "y": 200.070719,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "30%",
+                "x": 499.333333,
+                "y": 175.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              },
+              {
+                "text": "12 of 40",
+                "x": 499.333333,
+                "y": 200.070719,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Rates",
+            "0%",
+            "125%"
+          ],
+          "map": "text"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a name without a value, a target or a share has an empty track, and the Notes say why",
+      "definition": "lacking",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": -0.375,
+              "to": 0.255
+            },
+            null,
+            null,
+            null,
+            null
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            0.84,
+            null,
+            null,
+            null,
+            null
+          ],
+          "map": "share",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            42,
+            null,
+            12,
+            -5,
+            7
+          ],
+          "map": "value"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "84%",
+                "x": 100.666667,
+                "y": 101.46342,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              },
+              {
+                "text": "42 of 50",
+                "x": 100.666667,
+                "y": 115.46342,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "no value",
+                "x": 300,
+                "y": 108.46342,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "12",
+                "x": 499.333333,
+                "y": 101.46342,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              },
+              {
+                "text": "no Limit",
+                "x": 499.333333,
+                "y": 115.46342,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "-5",
+                "x": 100.666667,
+                "y": 251.46342,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              },
+              {
+                "text": "of 40",
+                "x": 100.666667,
+                "y": 265.46342,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "7",
+                "x": 300,
+                "y": 251.46342,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              },
+              {
+                "text": "of 0",
+                "x": 300,
+                "y": 265.46342,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: an arc is as long as its share of Limit, and the line across it is 100%.",
+            "Exposure has no value at Credit: nothing is drawn there.",
+            "Exposure has no Limit at FX: no share is known, and nothing is drawn there.",
+            "Limit is zero or below at Equities: nothing is a share of it, and nothing is drawn there.",
+            "Exposure is below zero at Repo, which is no share of Limit: nothing is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: with no target the arc is as long as the value, on a scale from zero to a round number",
+      "definition": "plain",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": -0.375,
+              "to": 0.255
+            },
+            {
+              "from": -0.375,
+              "to": 0.075
+            },
+            {
+              "from": -0.375,
+              "to": -0.195
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            null,
+            null,
+            null
+          ],
+          "map": "share"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "42",
+                "x": 100.666667,
+                "y": 182.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              }
+            ],
+            [
+              {
+                "text": "30",
+                "x": 300,
+                "y": 182.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              }
+            ],
+            [
+              {
+                "text": "12",
+                "x": 499.333333,
+                "y": 182.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.whole",
+          "is": null
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Rates",
+            "0",
+            "50"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a value below zero runs the other way from it, and zero is marked",
+      "definition": "results",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": -0.075,
+              "to": 0.24
+            },
+            {
+              "from": -0.27,
+              "to": -0.075
+            },
+            null
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.zero",
+          "is": -0.075,
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "4.2",
+                "x": 100.666667,
+                "y": 182.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              }
+            ],
+            [
+              {
+                "text": "-2.6",
+                "x": 300,
+                "y": 182.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              }
+            ],
+            [
+              {
+                "text": "0.0",
+                "x": 499.333333,
+                "y": 182.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Rates",
+            "-4.0",
+            "6.0"
+          ],
+          "map": "text"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: one dial, on a scale that ends where it was asked to",
+      "definition": "one",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": -0.375,
+              "to": 0.165
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "72",
+                "x": 300,
+                "y": 196.331386,
+                "anchor": "middle",
+                "says": "value",
+                "size": 4
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials",
+          "is": [
+            {
+              "middle": {
+                "x": 300,
+                "y": 196.331386
+              },
+              "rim": {
+                "radius": 138.831386,
+                "hole": 108.288481
+              },
+              "bands": null,
+              "texts": [
+                {
+                  "text": "Exposure",
+                  "x": 300,
+                  "y": 33.0,
+                  "anchor": "middle",
+                  "says": "name",
+                  "size": 1
+                },
+                {
+                  "text": "0",
+                  "x": 212.629933,
+                  "y": 304.3,
+                  "anchor": "middle",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "100",
+                  "x": 387.370067,
+                  "y": 304.3,
+                  "anchor": "middle",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "20",
+                  "x": 158.729568,
+                  "y": 173.299323,
+                  "anchor": "end",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "40",
+                  "x": 235.06511,
+                  "y": 65.14726,
+                  "anchor": "end",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "60",
+                  "x": 364.93489,
+                  "y": 65.14726,
+                  "anchor": "start",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "80",
+                  "x": 441.270432,
+                  "y": 173.299323,
+                  "anchor": "start",
+                  "says": "scale",
+                  "size": 1
+                }
+              ]
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a value past the end asked for takes the scale on to a round number, and the reader is told whose it is",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "to": 25
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                30
+              ],
+              [
+                2,
+                12
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": -0.375,
+              "to": 0.255
+            },
+            {
+              "from": -0.375,
+              "to": 0.075
+            },
+            {
+              "from": -0.375,
+              "to": -0.195
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Rates",
+            "0",
+            "50"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The scale goes on to 50, past the 25 asked for, to hold Rates, Credit."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a scale asked to go past the whole of a target does",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "to": 1.2
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                30
+              ],
+              [
+                2,
+                12
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  40
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": -0.375,
+              "to": 0.15
+            },
+            {
+              "from": -0.375,
+              "to": -0.0625
+            },
+            {
+              "from": -0.375,
+              "to": -0.1875
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Rates",
+            "0%",
+            "120%"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: an arc is as long as its share of Limit, and the line across it is 100%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a level is where its needle points, and has no arc",
+      "definition": "spread",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            null
+          ],
+          "map": "arc"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            -0.07125
+          ],
+          "map": "needle",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "x": 246.514293,
+              "y": 84.947652
+            }
+          ],
+          "map": "middle",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "0.62",
+                "x": 300,
+                "y": 196.331386,
+                "anchor": "middle",
+                "says": "value",
+                "size": 3.25
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.zero",
+          "is": -0.1875,
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Spread",
+            "-1.00",
+            "3.00",
+            "0.00",
+            "1.00",
+            "2.00"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a level past either end takes the scale on that way",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Low",
+            "High"
+          ]
+        },
+        "gauge": {
+          "from": 0,
+          "to": 10
+        },
+        "series": [
+          {
+            "id": "level",
+            "name": "Spread",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                -3
+              ],
+              [
+                1,
+                12
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            -0.3,
+            0.2625
+          ],
+          "map": "needle",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Low",
+            "-5",
+            "15",
+            "0",
+            "5",
+            "10"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The scale begins at -5, past the 0 asked for, to hold Low.",
+            "The scale goes on to 15, past the 10 asked for, to hold High."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: Reference Lines stand on the scale, a band beside the arc and a line across it, and the Notes say their values",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                66
+              ],
+              [
+                2,
+                12
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  40
+                ]
+              ]
+            }
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Warning",
+            "from": 0.8,
+            "to": 1
+          },
+          {
+            "name": "Over",
+            "from": 1,
+            "tone": "negative"
+          },
+          {
+            "name": "Usual",
+            "at": 0.6
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.lines",
+          "is": [
+            {
+              "says": "Warning: 80% to 100%",
+              "tone": null,
+              "band": true,
+              "from": 0.105,
+              "to": 0.225
+            },
+            {
+              "says": "Over: above 100%",
+              "tone": "negative",
+              "band": true,
+              "from": 0.225,
+              "to": 0.375
+            },
+            {
+              "says": "Usual: 60%",
+              "tone": null,
+              "band": false,
+              "from": -0.015,
+              "to": -0.015
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.bands",
+          "is": {
+            "radius": 92.666667,
+            "hole": 88.466667
+          },
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.rim",
+          "is": {
+            "radius": 86.466667,
+            "hole": 67.444
+          },
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: an arc is as long as its share of Limit, and the line across it is 100%.",
+            "Warning: 80% to 100%.",
+            "Over: above 100%.",
+            "Usual: 60%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the scale reaches a line, and one that need not be reached is left out and said",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                30
+              ],
+              [
+                2,
+                12
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 80
+          },
+          {
+            "name": "Far",
+            "at": 500,
+            "reach": false
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.lines",
+          "is": [
+            {
+              "says": "Limit: 80",
+              "tone": null,
+              "band": false,
+              "from": 0.375,
+              "to": 0.375
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Rates",
+            "0",
+            "80"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Limit: 80.",
+            "Not shown, being outside the range drawn: Far: 500."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a band is cut where the scale ends",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "to": 50
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                30
+              ],
+              [
+                2,
+                12
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "High",
+            "from": 40
+          },
+          {
+            "name": "Low",
+            "to": 10
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.lines",
+          "is": [
+            {
+              "says": "High: above 40",
+              "tone": null,
+              "band": true,
+              "from": 0.225,
+              "to": 0.375
+            },
+            {
+              "says": "Low: below 10",
+              "tone": null,
+              "band": true,
+              "from": -0.375,
+              "to": -0.225
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "High: above 40.",
+            "Low: below 10."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: rings of one dial, the first name outermost, with its name and its share where it begins",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                66
+              ],
+              [
+                2,
+                12
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  40
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.begins",
+          "is": 0
+        },
+        {
+          "at": "gauge.ends",
+          "is": 0.75
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            0,
+            0,
+            0
+          ],
+          "map": "dial"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "radius": 122.815,
+              "hole": 100.485
+            },
+            {
+              "radius": 90.915,
+              "hole": 68.585
+            },
+            {
+              "radius": 59.015,
+              "hole": 36.685
+            }
+          ],
+          "map": "rim",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": 0,
+              "to": 0.504
+            },
+            {
+              "from": 0,
+              "to": 0.66
+            },
+            {
+              "from": 0,
+              "to": 0.18
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "Rates",
+                "x": 253.8,
+                "y": 57.35,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "84%",
+                "x": 294.4,
+                "y": 57.35,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Credit",
+                "x": 253.8,
+                "y": 89.25,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "110%",
+                "x": 294.4,
+                "y": 89.25,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "FX",
+                "x": 253.8,
+                "y": 121.15,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "30%",
+                "x": 294.4,
+                "y": 121.15,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials",
+          "is": [
+            {
+              "middle": {
+                "x": 300,
+                "y": 169
+              },
+              "rim": {
+                "radius": 127.6,
+                "hole": 31.9
+              },
+              "bands": null,
+              "texts": [
+                {
+                  "text": "0%",
+                  "x": 300,
+                  "y": 33,
+                  "anchor": "middle",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "25%",
+                  "x": 406.62844,
+                  "y": 89.061206,
+                  "anchor": "start",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "50%",
+                  "x": 425.349249,
+                  "y": 211.026311,
+                  "anchor": "start",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "75%",
+                  "x": 340.72844,
+                  "y": 298.343686,
+                  "anchor": "start",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "100%",
+                  "x": 222.529904,
+                  "y": 279.026311,
+                  "anchor": "end",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "125%",
+                  "x": 168.2,
+                  "y": 169.0,
+                  "anchor": "end",
+                  "says": "scale",
+                  "size": 1
+                }
+              ]
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: a ring is as long as its share of Limit, and the line across it is 100%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: rings of names without a value or a share",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Repo",
+            "Equities"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                null
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                -5
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  null
+                ],
+                [
+                  3,
+                  40
+                ],
+                [
+                  4,
+                  0
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": 0,
+              "to": 0.63
+            },
+            null,
+            null,
+            null,
+            null
+          ],
+          "map": "arc",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "Rates",
+                "x": 220.2,
+                "y": 50.97,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "84%",
+                "x": 294.4,
+                "y": 50.97,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Credit",
+                "x": 220.2,
+                "y": 70.11,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "no value",
+                "x": 294.4,
+                "y": 70.11,
+                "anchor": "end",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "FX",
+                "x": 220.2,
+                "y": 89.25,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "no share",
+                "x": 294.4,
+                "y": 89.25,
+                "anchor": "end",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Repo",
+                "x": 220.2,
+                "y": 108.39,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "no share",
+                "x": 294.4,
+                "y": 108.39,
+                "anchor": "end",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Equities",
+                "x": 220.2,
+                "y": 127.53,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "no share",
+                "x": 294.4,
+                "y": 127.53,
+                "anchor": "end",
+                "says": "under",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: a ring is as long as its share of Limit, and the line across it is 100%.",
+            "Exposure has no value at Credit: nothing is drawn there.",
+            "Exposure has no Limit at FX: no share is known, and nothing is drawn there.",
+            "Limit is zero or below at Equities: nothing is a share of it, and nothing is drawn there.",
+            "Exposure is below zero at Repo, which is no share of Limit: nothing is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: rings with a band beside the outermost",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                66
+              ],
+              [
+                2,
+                12
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  40
+                ]
+              ]
+            }
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Warning",
+            "from": 0.8,
+            "to": 1
+          },
+          {
+            "name": "Over",
+            "from": 1,
+            "tone": "negative"
+          },
+          {
+            "name": "Usual",
+            "at": 0.6
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials.0.bands",
+          "is": {
+            "radius": 127.6,
+            "hole": 123.4
+          },
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.rim",
+          "is": {
+            "radius": 121.4,
+            "hole": 30.35
+          },
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: a ring is as long as its share of Limit, and the line across it is 100%.",
+            "Warning: 80% to 100%.",
+            "Over: above 100%.",
+            "Usual: 60%."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: many dials stand in as many columns as make them the largest, and leave out the numbers around them where those would make them small",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk 1",
+            "Desk 2",
+            "Desk 3",
+            "Desk 4",
+            "Desk 5",
+            "Desk 6",
+            "Desk 7",
+            "Desk 8",
+            "Desk 9",
+            "Desk 10",
+            "Desk 11",
+            "Desk 12"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                700
+              ],
+              [
+                2,
+                200
+              ],
+              [
+                3,
+                900
+              ],
+              [
+                4,
+                400
+              ],
+              [
+                5,
+                1100
+              ],
+              [
+                6,
+                600
+              ],
+              [
+                7,
+                100
+              ],
+              [
+                8,
+                800
+              ],
+              [
+                9,
+                300
+              ],
+              [
+                10,
+                1000
+              ],
+              [
+                11,
+                500
+              ]
+            ],
+            "formatCode": "#,##0",
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  1200
+                ],
+                [
+                  1,
+                  1200
+                ],
+                [
+                  2,
+                  1200
+                ],
+                [
+                  3,
+                  1200
+                ],
+                [
+                  4,
+                  1200
+                ],
+                [
+                  5,
+                  1200
+                ],
+                [
+                  6,
+                  1200
+                ],
+                [
+                  7,
+                  1200
+                ],
+                [
+                  8,
+                  1200
+                ],
+                [
+                  9,
+                  1200
+                ],
+                [
+                  10,
+                  1200
+                ],
+                [
+                  11,
+                  1200
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials",
+          "is": [
+            {
+              "x": 50.833333,
+              "y": 100.272796
+            },
+            {
+              "x": 150.5,
+              "y": 100.272796
+            },
+            {
+              "x": 250.166667,
+              "y": 100.272796
+            },
+            {
+              "x": 349.833333,
+              "y": 100.272796
+            },
+            {
+              "x": 449.5,
+              "y": 100.272796
+            },
+            {
+              "x": 549.166667,
+              "y": 100.272796
+            },
+            {
+              "x": 50.833333,
+              "y": 250.272796
+            },
+            {
+              "x": 150.5,
+              "y": 250.272796
+            },
+            {
+              "x": 250.166667,
+              "y": 250.272796
+            },
+            {
+              "x": 349.833333,
+              "y": 250.272796
+            },
+            {
+              "x": 449.5,
+              "y": 250.272796
+            },
+            {
+              "x": 549.166667,
+              "y": 250.272796
+            }
+          ],
+          "map": "middle",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.rim",
+          "is": {
+            "radius": 42.833333,
+            "hole": 33.41
+          },
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Desk 1",
+            "0%",
+            "100%"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "gauge.ticks",
+          "is": []
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "0%",
+                "x": 50.833333,
+                "y": 100.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "58.3%",
+                "x": 150.5,
+                "y": 100.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "16.7%",
+                "x": 250.166667,
+                "y": 100.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "75%",
+                "x": 349.833333,
+                "y": 100.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "33.3%",
+                "x": 449.5,
+                "y": 100.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "91.7%",
+                "x": 549.166667,
+                "y": 100.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "50%",
+                "x": 50.833333,
+                "y": 250.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "8.3%",
+                "x": 150.5,
+                "y": 250.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "66.7%",
+                "x": 250.166667,
+                "y": 250.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "25%",
+                "x": 349.833333,
+                "y": 250.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "83.3%",
+                "x": 449.5,
+                "y": 250.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "41.7%",
+                "x": 549.166667,
+                "y": 250.272796,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: an arc is as long as its share of Limit, and the line across it is 100%.",
+            "12 values have no room to be written whole: point at one to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: what is under a share is left out where it has no room, and counted",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk 1",
+            "Desk 2",
+            "Desk 3",
+            "Desk 4",
+            "Desk 5",
+            "Desk 6",
+            "Desk 7",
+            "Desk 8",
+            "Desk 9",
+            "Desk 10",
+            "Desk 11",
+            "Desk 12"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                700
+              ],
+              [
+                2,
+                200
+              ],
+              [
+                3,
+                900
+              ],
+              [
+                4,
+                400
+              ],
+              [
+                5,
+                1100
+              ],
+              [
+                6,
+                600
+              ],
+              [
+                7,
+                100
+              ],
+              [
+                8,
+                800
+              ],
+              [
+                9,
+                300
+              ],
+              [
+                10,
+                1000
+              ],
+              [
+                11,
+                500
+              ]
+            ],
+            "formatCode": "#,##0",
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  1200
+                ],
+                [
+                  1,
+                  1200
+                ],
+                [
+                  2,
+                  1200
+                ],
+                [
+                  3,
+                  1200
+                ],
+                [
+                  4,
+                  1200
+                ],
+                [
+                  5,
+                  1200
+                ],
+                [
+                  6,
+                  1200
+                ],
+                [
+                  7,
+                  1200
+                ],
+                [
+                  8,
+                  1200
+                ],
+                [
+                  9,
+                  1200
+                ],
+                [
+                  10,
+                  1200
+                ],
+                [
+                  11,
+                  1200
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 420,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "0%",
+                "x": 42.8,
+                "y": 73.375108,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [],
+            [],
+            [
+              {
+                "text": "75%",
+                "x": 293.6,
+                "y": 73.375108,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [],
+            [],
+            [
+              {
+                "text": "50%",
+                "x": 126.4,
+                "y": 173.375108,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "8.3%",
+                "x": 210,
+                "y": 173.375108,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [],
+            [
+              {
+                "text": "25%",
+                "x": 377.2,
+                "y": 173.375108,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [],
+            []
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: an arc is as long as its share of Limit, and the line across it is 100%.",
+            "12 values have no room to be written whole: point at one to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a dial with no room for a value and why it has no share says that it has none, in two lines where one is too wide",
+      "definition": "lacking",
+      "scene": {
+        "metrics": {
+          "width": 520,
+          "height": 150
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "84%",
+                "x": 52.8,
+                "y": 76.560808,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              },
+              {
+                "text": "42",
+                "x": 52.8,
+                "y": 90.560808,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              },
+              {
+                "text": "of 50",
+                "x": 52.8,
+                "y": 104.560808,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "no",
+                "x": 156.4,
+                "y": 83.560808,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              },
+              {
+                "text": "value",
+                "x": 156.4,
+                "y": 97.560808,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "no",
+                "x": 260,
+                "y": 83.560808,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              },
+              {
+                "text": "share",
+                "x": 260,
+                "y": 97.560808,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "-5",
+                "x": 363.6,
+                "y": 83.560808,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              },
+              {
+                "text": "of 40",
+                "x": 363.6,
+                "y": 97.560808,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "7",
+                "x": 467.2,
+                "y": 83.560808,
+                "anchor": "middle",
+                "says": "value",
+                "size": 1
+              },
+              {
+                "text": "of 0",
+                "x": 467.2,
+                "y": 97.560808,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: an arc is as long as its share of Limit, and the line across it is 100%.",
+            "Exposure has no value at Credit: nothing is drawn there.",
+            "Exposure has no Limit at FX: no share is known, and nothing is drawn there.",
+            "Limit is zero or below at Equities: nothing is a share of it, and nothing is drawn there.",
+            "Exposure is below zero at Repo, which is no share of Limit: nothing is drawn there.",
+            "1 value has no room to be written whole: point at its dial to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: on rings too, where a value would stand among shares",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX",
+            "Repo",
+            "Equities"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                null
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                -5
+              ],
+              [
+                4,
+                7
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  null
+                ],
+                [
+                  3,
+                  40
+                ],
+                [
+                  4,
+                  0
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "Rates",
+                "x": 220.2,
+                "y": 50.97,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "84%",
+                "x": 294.4,
+                "y": 50.97,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Credit",
+                "x": 220.2,
+                "y": 70.11,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "no value",
+                "x": 294.4,
+                "y": 70.11,
+                "anchor": "end",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "FX",
+                "x": 220.2,
+                "y": 89.25,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "no share",
+                "x": 294.4,
+                "y": 89.25,
+                "anchor": "end",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Repo",
+                "x": 220.2,
+                "y": 108.39,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "no share",
+                "x": 294.4,
+                "y": 108.39,
+                "anchor": "end",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Equities",
+                "x": 220.2,
+                "y": 127.53,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "no share",
+                "x": 294.4,
+                "y": 127.53,
+                "anchor": "end",
+                "says": "under",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: a ring is as long as its share of Limit, and the line across it is 100%.",
+            "Exposure has no value at Credit: nothing is drawn there.",
+            "Exposure has no Limit at FX: no share is known, and nothing is drawn there.",
+            "Limit is zero or below at Equities: nothing is a share of it, and nothing is drawn there.",
+            "Exposure is below zero at Repo, which is no share of Limit: nothing is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: where the ends of the scale have no room under the arc, the reader is told them",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit"
+          ]
+        },
+        "gauge": {
+          "to": 80000000
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Notional",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42000000
+              ],
+              [
+                1,
+                30000000
+              ]
+            ],
+            "formatCode": "#,##0.00"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 200,
+          "height": 150
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials",
+          "is": [
+            [
+              {
+                "text": "Rates",
+                "x": 50.5,
+                "y": 37.223981,
+                "anchor": "middle",
+                "says": "name",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Credit",
+                "x": 149.5,
+                "y": 37.223981,
+                "anchor": "middle",
+                "says": "name",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The scale of each dial runs from 0.00 to 80,000,000.00.",
+            "2 values have no room to be written whole: point at one to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: dials that would be too small are not drawn, and the reader is told",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk 1",
+            "Desk 2",
+            "Desk 3",
+            "Desk 4",
+            "Desk 5",
+            "Desk 6",
+            "Desk 7",
+            "Desk 8",
+            "Desk 9",
+            "Desk 10",
+            "Desk 11",
+            "Desk 12"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                700
+              ],
+              [
+                2,
+                200
+              ],
+              [
+                3,
+                900
+              ],
+              [
+                4,
+                400
+              ],
+              [
+                5,
+                1100
+              ],
+              [
+                6,
+                600
+              ],
+              [
+                7,
+                100
+              ],
+              [
+                8,
+                800
+              ],
+              [
+                9,
+                300
+              ],
+              [
+                10,
+                1000
+              ],
+              [
+                11,
+                500
+              ]
+            ],
+            "formatCode": "#,##0",
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  1200
+                ],
+                [
+                  1,
+                  1200
+                ],
+                [
+                  2,
+                  1200
+                ],
+                [
+                  3,
+                  1200
+                ],
+                [
+                  4,
+                  1200
+                ],
+                [
+                  5,
+                  1200
+                ],
+                [
+                  6,
+                  1200
+                ],
+                [
+                  7,
+                  1200
+                ],
+                [
+                  8,
+                  1200
+                ],
+                [
+                  9,
+                  1200
+                ],
+                [
+                  10,
+                  1200
+                ],
+                [
+                  11,
+                  1200
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 240,
+          "height": 140
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials",
+          "is": []
+        },
+        {
+          "at": "gauge.readings",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: an arc is as long as its share of Limit, and the line across it is 100%.",
+            "The 12 dials do not fit; widen the chart or make it taller."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: nor is one",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Exposure"
+          ]
+        },
+        "gauge": {
+          "to": 100
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                72
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 60,
+          "height": 60
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The dial does not fit; widen the chart or make it taller."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: nor are rings",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk 1",
+            "Desk 2",
+            "Desk 3",
+            "Desk 4",
+            "Desk 5",
+            "Desk 6",
+            "Desk 7",
+            "Desk 8",
+            "Desk 9",
+            "Desk 10",
+            "Desk 11",
+            "Desk 12"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                700
+              ],
+              [
+                2,
+                200
+              ],
+              [
+                3,
+                900
+              ],
+              [
+                4,
+                400
+              ],
+              [
+                5,
+                1100
+              ],
+              [
+                6,
+                600
+              ],
+              [
+                7,
+                100
+              ],
+              [
+                8,
+                800
+              ],
+              [
+                9,
+                300
+              ],
+              [
+                10,
+                1000
+              ],
+              [
+                11,
+                500
+              ]
+            ],
+            "formatCode": "#,##0",
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  1200
+                ],
+                [
+                  1,
+                  1200
+                ],
+                [
+                  2,
+                  1200
+                ],
+                [
+                  3,
+                  1200
+                ],
+                [
+                  4,
+                  1200
+                ],
+                [
+                  5,
+                  1200
+                ],
+                [
+                  6,
+                  1200
+                ],
+                [
+                  7,
+                  1200
+                ],
+                [
+                  8,
+                  1200
+                ],
+                [
+                  9,
+                  1200
+                ],
+                [
+                  10,
+                  1200
+                ],
+                [
+                  11,
+                  1200
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 120,
+          "height": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: a ring is as long as its share of Limit, and the line across it is 100%.",
+            "The 12 rings do not fit; widen the chart or make it taller."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: rings too thin for their names are drawn, and counted",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk 1",
+            "Desk 2",
+            "Desk 3",
+            "Desk 4",
+            "Desk 5",
+            "Desk 6",
+            "Desk 7",
+            "Desk 8",
+            "Desk 9",
+            "Desk 10",
+            "Desk 11",
+            "Desk 12"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                700
+              ],
+              [
+                2,
+                200
+              ],
+              [
+                3,
+                900
+              ],
+              [
+                4,
+                400
+              ],
+              [
+                5,
+                1100
+              ],
+              [
+                6,
+                600
+              ],
+              [
+                7,
+                100
+              ],
+              [
+                8,
+                800
+              ],
+              [
+                9,
+                300
+              ],
+              [
+                10,
+                1000
+              ],
+              [
+                11,
+                500
+              ]
+            ],
+            "formatCode": "#,##0",
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  1200
+                ],
+                [
+                  1,
+                  1200
+                ],
+                [
+                  2,
+                  1200
+                ],
+                [
+                  3,
+                  1200
+                ],
+                [
+                  4,
+                  1200
+                ],
+                [
+                  5,
+                  1200
+                ],
+                [
+                  6,
+                  1200
+                ],
+                [
+                  7,
+                  1200
+                ],
+                [
+                  8,
+                  1200
+                ],
+                [
+                  9,
+                  1200
+                ],
+                [
+                  10,
+                  1200
+                ],
+                [
+                  11,
+                  1200
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 300,
+          "height": 200
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []
+          ],
+          "map": "texts"
+        },
+        {
+          "at": "gauge.dials",
+          "is": [
+            {
+              "middle": {
+                "x": 150,
+                "y": 109
+              },
+              "rim": {
+                "radius": 67.6,
+                "hole": 16.9
+              },
+              "bands": null,
+              "texts": [
+                {
+                  "text": "0%",
+                  "x": 150,
+                  "y": 33,
+                  "anchor": "middle",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "20%",
+                  "x": 208.08742,
+                  "y": 64.328321,
+                  "anchor": "start",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "40%",
+                  "x": 218.285858,
+                  "y": 132.485292,
+                  "anchor": "start",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "60%",
+                  "x": 172.18742,
+                  "y": 181.280295,
+                  "anchor": "start",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "80%",
+                  "x": 107.797019,
+                  "y": 170.485292,
+                  "anchor": "end",
+                  "says": "scale",
+                  "size": 1
+                },
+                {
+                  "text": "100%",
+                  "x": 78.2,
+                  "y": 109.0,
+                  "anchor": "end",
+                  "says": "scale",
+                  "size": 1
+                }
+              ]
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure: a ring is as long as its share of Limit, and the line across it is 100%.",
+            "12 names have no room: point at one to read it.",
+            "12 values have no room to be written whole: point at one to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a name with no room over its dial is left out and counted",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A desk with a name far longer than any dial is wide, whatever is done",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                3
+              ],
+              [
+                1,
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 300,
+          "height": 200
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "0",
+            "4",
+            "1",
+            "2",
+            "3"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 name has no room: point at its dial to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a name with no room in one line stands in two over its dial, and one of one line beside it next to its own",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "Equity derivatives",
+            "FX options",
+            "Commodities",
+            "Structured credit",
+            "Repo"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                5.4
+              ],
+              [
+                1,
+                4.9
+              ],
+              [
+                2,
+                3.1
+              ],
+              [
+                3,
+                2.6
+              ],
+              [
+                4,
+                0.9
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                0.8
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 560,
+          "height": 420
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials.1.texts",
+          "is": [
+            {
+              "text": "Credit",
+              "x": 210.25,
+              "y": 68.084247,
+              "anchor": "middle",
+              "says": "name",
+              "size": 1
+            },
+            {
+              "text": "0",
+              "x": 180.45146,
+              "y": 183.215753,
+              "anchor": "middle",
+              "says": "scale",
+              "size": 1
+            },
+            {
+              "text": "6",
+              "x": 240.04854,
+              "y": 183.215753,
+              "anchor": "middle",
+              "says": "scale",
+              "size": 1
+            },
+            {
+              "text": "2",
+              "x": 173.798645,
+              "y": 100.513044,
+              "anchor": "end",
+              "says": "scale",
+              "size": 1
+            },
+            {
+              "text": "4",
+              "x": 246.701355,
+              "y": 100.513044,
+              "anchor": "start",
+              "says": "scale",
+              "size": 1
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.2.texts",
+          "is": [
+            {
+              "text": "Equity",
+              "x": 349.75,
+              "y": 54.084247,
+              "anchor": "middle",
+              "says": "name",
+              "size": 1
+            },
+            {
+              "text": "derivatives",
+              "x": 349.75,
+              "y": 68.084247,
+              "anchor": "middle",
+              "says": "name",
+              "size": 1
+            },
+            {
+              "text": "0",
+              "x": 319.95146,
+              "y": 183.215753,
+              "anchor": "middle",
+              "says": "scale",
+              "size": 1
+            },
+            {
+              "text": "6",
+              "x": 379.54854,
+              "y": 183.215753,
+              "anchor": "middle",
+              "says": "scale",
+              "size": 1
+            },
+            {
+              "text": "2",
+              "x": 313.298645,
+              "y": 100.513044,
+              "anchor": "end",
+              "says": "scale",
+              "size": 1
+            },
+            {
+              "text": "4",
+              "x": 386.201355,
+              "y": 100.513044,
+              "anchor": "start",
+              "says": "scale",
+              "size": 1
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.dials.1.rim",
+          "is": {
+            "radius": 47.35,
+            "hole": 36.933
+          },
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure has no value at Structured credit: nothing is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: rings come nearer the middle where that writes a name at each",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "Equity derivatives",
+            "FX options",
+            "Commodities",
+            "Structured credit",
+            "Repo"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                5.4
+              ],
+              [
+                1,
+                4.9
+              ],
+              [
+                2,
+                3.1
+              ],
+              [
+                3,
+                2.6
+              ],
+              [
+                4,
+                0.9
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                0.8
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 720,
+          "height": 286
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "radius": 108.605,
+              "hole": 99.295
+            },
+            {
+              "radius": 95.305,
+              "hole": 85.995
+            },
+            {
+              "radius": 82.005,
+              "hole": 72.695
+            },
+            {
+              "radius": 68.705,
+              "hole": 59.395
+            },
+            {
+              "radius": 55.405,
+              "hole": 46.095
+            },
+            {
+              "radius": 42.105,
+              "hole": 32.795
+            },
+            {
+              "radius": 28.805,
+              "hole": 19.495
+            }
+          ],
+          "map": "rim",
+          "near": 1e-06
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "Rates",
+                "x": 280.2,
+                "y": 48.05,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "5.4",
+                "x": 354.4,
+                "y": 48.05,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Credit",
+                "x": 280.2,
+                "y": 61.35,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "4.9",
+                "x": 354.4,
+                "y": 61.35,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Equity derivatives",
+                "x": 280.2,
+                "y": 74.65,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "3.1",
+                "x": 354.4,
+                "y": 74.65,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "FX options",
+                "x": 280.2,
+                "y": 87.95,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "2.6",
+                "x": 354.4,
+                "y": 87.95,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Commodities",
+                "x": 280.2,
+                "y": 101.25,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "0.9",
+                "x": 354.4,
+                "y": 101.25,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Structured credit",
+                "x": 280.2,
+                "y": 114.55,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "no value",
+                "x": 354.4,
+                "y": 114.55,
+                "anchor": "end",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "Repo",
+                "x": 280.2,
+                "y": 127.85,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "0.8",
+                "x": 354.4,
+                "y": 127.85,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure has no value at Structured credit: nothing is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: and stay where they are where even that writes none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "Equity derivatives",
+            "FX options",
+            "Commodities",
+            "Structured credit",
+            "Repo"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                5.4
+              ],
+              [
+                1,
+                4.9
+              ],
+              [
+                2,
+                3.1
+              ],
+              [
+                3,
+                2.6
+              ],
+              [
+                4,
+                0.9
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                0.8
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 720,
+          "height": 260
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "radius": 96.031429,
+              "hole": 88.711429
+            },
+            {
+              "radius": 85.574286,
+              "hole": 78.254286
+            },
+            {
+              "radius": 75.117143,
+              "hole": 67.797143
+            },
+            {
+              "radius": 64.66,
+              "hole": 57.34
+            },
+            {
+              "radius": 54.202857,
+              "hole": 46.882857
+            },
+            {
+              "radius": 43.745714,
+              "hole": 36.425714
+            },
+            {
+              "radius": 33.288571,
+              "hole": 25.968571
+            }
+          ],
+          "map": "rim",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure has no value at Structured credit: nothing is drawn there.",
+            "7 names have no room: point at one to read it.",
+            "7 values have no room to be written whole: point at one to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: and before a ring",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A desk with a name far longer than there is room for before a ring",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                3
+              ],
+              [
+                1,
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 300,
+          "height": 200
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "3",
+                "x": 144.4,
+                "y": 54.075,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": "FX",
+                "x": 129,
+                "y": 79.425,
+                "anchor": "end",
+                "says": "name",
+                "size": 1
+              },
+              {
+                "text": "4",
+                "x": 144.4,
+                "y": 79.425,
+                "anchor": "end",
+                "says": "value",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 name has no room: point at its ring to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the points stand at their names in whatever order the axis has them, and a name without a point has no value",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                5
+              ],
+              [
+                2,
+                7
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            0,
+            1,
+            2
+          ],
+          "map": "position"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            0,
+            null,
+            1
+          ],
+          "map": "point"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            5,
+            null,
+            7
+          ],
+          "map": "value"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "Exposure has no value at Credit: nothing is drawn there."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: what is all zero is on a scale from zero",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                2,
+                0
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            null,
+            null,
+            null
+          ],
+          "map": "arc"
+        },
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "Rates",
+            "0",
+            "1"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "0",
+                "x": 100.666667,
+                "y": 182.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              }
+            ],
+            [
+              {
+                "text": "0",
+                "x": 300,
+                "y": 182.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              }
+            ],
+            [
+              {
+                "text": "0",
+                "x": 499.333333,
+                "y": 182.570719,
+                "anchor": "middle",
+                "says": "value",
+                "size": 2.5
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a value next to nothing is seen to be there",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0.001
+              ],
+              [
+                1,
+                100
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            {
+              "from": -0.375,
+              "to": -0.373493
+            },
+            {
+              "from": -0.375,
+              "to": 0.375
+            }
+          ],
+          "map": "arc",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a share just under or over the whole is not said to be it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                99.99
+              ],
+              [
+                1,
+                100.01
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  100
+                ],
+                [
+                  1,
+                  100
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": ">99.9%",
+                "x": 150.5,
+                "y": 182.868642,
+                "anchor": "middle",
+                "says": "value",
+                "size": 4
+              },
+              {
+                "text": "99.99 of 100",
+                "x": 150.5,
+                "y": 217.868642,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ],
+            [
+              {
+                "text": ">100%",
+                "x": 449.5,
+                "y": 182.868642,
+                "anchor": "middle",
+                "says": "value",
+                "size": 4
+              },
+              {
+                "text": "100.01 of 100",
+                "x": 449.5,
+                "y": 217.868642,
+                "anchor": "middle",
+                "says": "under",
+                "size": 1
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: no names draw nothing",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": []
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": []
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials",
+          "is": []
+        },
+        {
+          "at": "gauge.readings",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: with the series hidden nothing is drawn",
+      "definition": "limits",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {
+          "hidden": [
+            "used"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials",
+          "is": []
+        },
+        {
+          "at": "gauge.readings",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a dial has no axis to be logarithmic",
+      "definition": "plain",
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {
+          "yScale": "logarithmic"
+        }
+      },
+      "expect": [
+        {
+          "at": "notes",
+          "is": [
+            "A gauge has no axis to be logarithmic."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the numbers are written as the series writes its values",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1500
+              ],
+              [
+                1,
+                2500
+              ]
+            ],
+            "formatCode": "#,##0.0,\"k\""
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        }
+      },
+      "expect": [
+        {
+          "at": "gauge.dials.0.texts",
+          "is": [
+            "A",
+            "0.0k",
+            "2.5k"
+          ],
+          "map": "text"
+        },
+        {
+          "at": "gauge.readings",
+          "is": [
+            [
+              {
+                "text": "1.5k",
+                "x": 150.5,
+                "y": 189.868642,
+                "anchor": "middle",
+                "says": "value",
+                "size": 4
+              }
+            ],
+            [
+              {
+                "text": "2.5k",
+                "x": 449.5,
+                "y": 189.868642,
+                "anchor": "middle",
+                "says": "value",
+                "size": 4
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the tooltip says a dial's value and its share of its target",
+      "definition": "over",
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "dial": 1
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Credit"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Exposure"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "66"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "110% of Limit 60"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "amount"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "lines",
+          "is": [
+            103.372098
+          ],
+          "map": "y",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: and of a name without a value what it is read against",
+      "definition": "lacking",
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "dial": 1
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Credit"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Exposure"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "missing, Limit 60"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "amount"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "lines",
+          "is": [
+            108.46342
+          ],
+          "map": "y",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: without a target",
+      "definition": "lacking",
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "dial": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "FX"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Exposure"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "12"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "no Limit"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "amount"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "lines",
+          "is": [
+            108.46342
+          ],
+          "map": "y",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: without a share",
+      "definition": "lacking",
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "dial": 3
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Repo"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Exposure"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "-5"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Limit 40"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "amount"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "lines",
+          "is": [
+            258.46342
+          ],
+          "map": "y",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a value alone",
+      "definition": "plain",
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "dial": 0
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Rates"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Exposure"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "42"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "amount"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "lines",
+          "is": [
+            105.888953
+          ],
+          "map": "y",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a level",
+      "definition": "spread",
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "dial": 0
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Spread"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Spread"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "0.62"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "amount"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "lines",
+          "is": [
+            84.947652
+          ],
+          "map": "y",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a ring",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                66
+              ],
+              [
+                2,
+                12
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  40
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "at": {
+          "dial": 1
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Credit"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Exposure"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "66"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "110% of Limit 60"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "amount"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "lines",
+          "is": [
+            207.419856
+          ],
+          "map": "y",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the summary says the scale, the lines, and what stands on each dial",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                66
+              ],
+              [
+                2,
+                12
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  40
+                ]
+              ]
+            }
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Warning",
+            "from": 0.8,
+            "to": 1
+          },
+          {
+            "name": "Over",
+            "from": 1,
+            "tone": "negative"
+          },
+          {
+            "name": "Usual",
+            "at": 0.6
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {},
+        "title": "Limits"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Limits. 3 dials, on a scale from 0% to 125% of Limit. Warning: 80% to 100%. Over: above 100%. Usual: 60%. Exposure: Rates 42, 84% of Limit 50; Credit 66, 110% of Limit 60; FX 12, 30% of Limit 40."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the summary says what is lacking",
+      "definition": "lacking",
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "5 dials, on a scale from 0% to 100% of Limit. Exposure: Rates 42, 84% of Limit 50; Credit no value, Limit 60; FX 12, no Limit; Repo -5, Limit 40; Equities 7, Limit 0."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the summary of one dial named as its series",
+      "definition": "one",
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "A dial, on a scale from 0 to 100. Exposure: 72."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the summary says a level against its scale",
+      "definition": "spread",
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "A dial, on a scale from -1.00 to 3.00. Spread: 0.62."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the summary calls rings what they are",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "as": "rings"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                30
+              ],
+              [
+                2,
+                12
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  40
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "A dial of 3 rings, on a scale from 0% to 100% of Limit. Exposure: Rates 42, 84% of Limit 50; Credit 30, 50% of Limit 60; FX 12, 30% of Limit 40."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: in the summary many are said by the highest and the lowest",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Desk 1",
+            "Desk 2",
+            "Desk 3",
+            "Desk 4",
+            "Desk 5",
+            "Desk 6",
+            "Desk 7",
+            "Desk 8",
+            "Desk 9",
+            "Desk 10",
+            "Desk 11",
+            "Desk 12"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                1,
+                700
+              ],
+              [
+                2,
+                200
+              ],
+              [
+                3,
+                900
+              ],
+              [
+                4,
+                400
+              ],
+              [
+                5,
+                1100
+              ],
+              [
+                6,
+                600
+              ],
+              [
+                7,
+                100
+              ],
+              [
+                8,
+                800
+              ],
+              [
+                9,
+                300
+              ],
+              [
+                10,
+                1000
+              ],
+              [
+                11,
+                500
+              ]
+            ],
+            "formatCode": "#,##0",
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  1200
+                ],
+                [
+                  1,
+                  1200
+                ],
+                [
+                  2,
+                  1200
+                ],
+                [
+                  3,
+                  1200
+                ],
+                [
+                  4,
+                  1200
+                ],
+                [
+                  5,
+                  1200
+                ],
+                [
+                  6,
+                  1200
+                ],
+                [
+                  7,
+                  1200
+                ],
+                [
+                  8,
+                  1200
+                ],
+                [
+                  9,
+                  1200
+                ],
+                [
+                  10,
+                  1200
+                ],
+                [
+                  11,
+                  1200
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "12 dials, on a scale from 0% to 100% of Limit. Exposure: highest Desk 6 1,100, 91.7% of Limit 1,200; lowest Desk 1 0, Limit 1,200."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a series that is hidden is not told of",
+      "definition": "limits",
+      "summary": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {
+          "hidden": [
+            "used"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "A gauge of nothing shown."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the figures an AI is told are the same",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                66
+              ],
+              [
+                2,
+                12
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  40
+                ]
+              ]
+            }
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Warning",
+            "from": 0.8,
+            "to": 1
+          },
+          {
+            "name": "Over",
+            "from": 1,
+            "tone": "negative"
+          },
+          {
+            "name": "Usual",
+            "at": 0.6
+          }
+        ]
+      },
+      "figures": {
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "3 dials, on a scale from 0% to 125% of Limit.",
+            "Warning: 80% to 100%.",
+            "Over: above 100%.",
+            "Usual: 60%.",
+            "Exposure: Rates 42, 84% of Limit 50; Credit 66, 110% of Limit 60; FX 12, 30% of Limit 40."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the table is a bar's",
+      "definition": "lacking",
+      "csv": {
+        "form": "table",
+        "metrics": {
+          "width": 600,
+          "height": 320
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "header",
+          "is": [
+            "X",
+            "Exposure",
+            "Exposure Limit"
+          ]
+        },
+        {
+          "at": "rows",
+          "is": [
+            [
+              "Rates",
+              "42",
+              "50"
+            ],
+            [
+              "Credit",
+              "",
+              "60"
+            ],
+            [
+              "FX",
+              "12",
+              ""
+            ],
+            [
+              "Repo",
+              "-5",
+              "40"
+            ],
+            [
+              "Equities",
+              "7",
+              "0"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: two series",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Limit",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A gauge reads one series, and this chart has 'Exposure' and 'Limit': draw each in a chart of its own, or both as bars."
+    },
+    {
+      "name": "ADR-0959: a kind that has no one value",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "c",
+            "name": "Change",
+            "kind": "change",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Change' is neither an Amount nor a Level, and a gauge reads one value of either at each name."
+    },
+    {
+      "name": "ADR-0959: an axis of numbers",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A gauge reads a value for each name of a labels axis, and this chart's positions are numbers."
+    },
+    {
+      "name": "ADR-0959: names in groups",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ],
+          "groups": [
+            [
+              "a"
+            ],
+            [
+              "a"
+            ],
+            [
+              "b"
+            ]
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The names of a gauge stand in no groups."
+    },
+    {
+      "name": "ADR-0959: an axis that runs down",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ],
+          "down": true
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A gauge has no axis to run down."
+    },
+    {
+      "name": "ADR-0959: names that open",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ],
+          "opens": [
+            0
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The names of a gauge do not open."
+    },
+    {
+      "name": "ADR-0959: a Navigator",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ],
+          "navigator": true
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A Navigator narrows an axis, and a gauge is read all together."
+    },
+    {
+      "name": "ADR-0959: a Crosshair",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ],
+          "crosshair": true
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A Crosshair is read against an axis up and one across, and a gauge has neither."
+    },
+    {
+      "name": "ADR-0959: a panel",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "panel": "Lower"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Exposure' is read on a gauge, which has no panels."
+    },
+    {
+      "name": "ADR-0959: the right axis",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "axis": "right"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Exposure' is read on a gauge, which has no right axis."
+    },
+    {
+      "name": "ADR-0959: a Stack",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "stack": "All"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Exposure' is read on a gauge, which stands in no Stack."
+    },
+    {
+      "name": "ADR-0959: Point Labels",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "pointLabels": {
+              "at": [
+                "all"
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Exposure' is read on a gauge, which has its value written in it wherever it fits, and no Point Labels."
+    },
+    {
+      "name": "ADR-0959: a pie",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "round": "pie",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A gauge is one way to draw a series and a pie is another: ask for one of them."
+    },
+    {
+      "name": "ADR-0959: a heat map",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "heatMap": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A gauge is one way to draw a series and a heat map is another: ask for one of them."
+    },
+    {
+      "name": "ADR-0959: a line at a position",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Here",
+            "at": 1,
+            "axis": "positions"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Here' stands at a position, and a gauge has a scale of values alone."
+    },
+    {
+      "name": "ADR-0959: an event",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        "eventMarks": [
+          {
+            "at": 0,
+            "name": "Launch"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Launch' happened somewhere along an axis, and a gauge has no place to mark it."
+    },
+    {
+      "name": "ADR-0959: an axis break",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "An axis break leaves out a stretch of an axis, and the arc of a gauge is as long as its value."
+    },
+    {
+      "name": "ADR-0959: a level without both ends",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "to": 3
+        },
+        "series": [
+          {
+            "id": "level",
+            "name": "Spread",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Spread' is a Level, whose scale need not hold zero: say where the gauge's begins and ends, in from and to."
+    },
+    {
+      "name": "ADR-0959: ends that are not in order",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "from": 3,
+          "to": 3
+        },
+        "series": [
+          {
+            "id": "level",
+            "name": "Spread",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A gauge's scale ends where it begins, or before it: from is below to."
+    },
+    {
+      "name": "ADR-0959: an amount that does not start at zero",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "from": 1
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Exposure' is an Amount, whose arc is as long as its value and starts at zero: only a Level's gauge says where its scale begins."
+    },
+    {
+      "name": "ADR-0959: an amount's end below zero",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "to": 0
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Exposure' is an Amount, whose scale begins at zero: to is above it."
+    },
+    {
+      "name": "ADR-0959: a target's scale that ends before the whole",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {
+          "to": 0.5
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                42
+              ],
+              [
+                1,
+                30
+              ],
+              [
+                2,
+                12
+              ]
+            ],
+            "target": {
+              "name": "Limit",
+              "values": [
+                [
+                  0,
+                  50
+                ],
+                [
+                  1,
+                  60
+                ],
+                [
+                  2,
+                  40
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Exposure' is read as its share of Limit, and its scale holds 100%: to is 1 or more, as 1.2 is 120%."
+    },
+    {
+      "name": "ADR-0959: a marker",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        "gauge": {},
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "keys": {
+              "colour": "a",
+              "marker": "b"
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Exposure' is an Amount, which is drawn as bars: a marker key has no marker to choose."
+    }
+  ]
+}

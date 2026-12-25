@@ -93,3 +93,5 @@ Consumer computes and may draw as a Heat Map.
 *Note of 2026-12-25, [ADR-0953](./0953-a-chord-diagram-draws-flows-both-ways-around-a-ring-of-names.md):* flows both ways, around a ring of names, as a chord diagram, joined them as a second form of the same series. The chart adds up what goes out of a name and what comes in as it does for a Sankey diagram, and nets nothing: two flows of opposite ways stay two.
 
 *Note of 2026-12-25, [ADR-0954](./0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md):* names and what joins them, as an organization chart or as a network, joined the first version's kinds. The chart counts who is under a name and whom it is joined to. It says of no name how central it is, which is a figure by a method.
+
+*Note of 2026-12-25, [ADR-0959](./0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md):* a series of Amounts or a Level may be read on dials, a dial a name or a ring of one. It is a second way to draw those kinds and no kind of its own.

@@ -192,7 +192,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge", "surface", "notes"];
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
@@ -229,6 +229,12 @@ public static class ChartSpec
     // What is said of a chart of Nodes that Edges join, and of its series, which stand where the chart puts them (ADR-0954).
     internal static readonly string[] NodeRootKeys = ["version", "title", "axis", "series", "nodes", "directed", "across", "notes"];
     internal static readonly string[] NodeSeriesKeys = ["id", "name", "kind", "data", "x", "detail", "y", "under", "edges", "from", "to", "text", "split", "key", "format"];
+
+    // What is said of a series read on dials, and of its axis, whose names each have one (ADR-0959).
+    internal static readonly string[] GaugeRootKeys = ["version", "title", "axis", "series", "gauge", "referenceLines", "notes"];
+    internal static readonly string[] GaugeAxisKeys = ["values", "title", "order"];
+    internal static readonly string[] GaugeSeriesKeys = ["id", "name", "kind", "data", "x", "y", "noRow", "target", "key", "format"];
+    internal static readonly string[] GaugeKeys = ["as", "from", "to"];
     internal static readonly string[] FormKeys = ["kind", "box", "reversal", "read"];
     internal static readonly string[] DepthKeys = ["of", "within", "where"];
     internal static readonly string[] IndicatorKeys = ["kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts"];
@@ -326,7 +332,7 @@ public static class ChartSpec
         }
         var parts = new List<string> { ChartSummary.Of(reading.Definition, scene, ChartView.All, reading.Title) };
         var laidOut = $"Laid out at {size.Width.ToString("R", CultureInfo.InvariantCulture)} by {size.Height.ToString("R", CultureInfo.InvariantCulture)} pixels, where ";
-        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : scene.Stages is { } stages ? ValuesSaid(stages, laidOut) : scene.Nodes is { } nodes ? JoinedSaid(reading.Definition, nodes, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
+        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : scene.Stages is { } stages ? ValuesSaid(stages, laidOut) : scene.Nodes is { } nodes ? JoinedSaid(reading.Definition, nodes, laidOut) : scene.Gauge is { } gauge ? DialsSaid(gauge, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
         // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
         if (reading.OpensInto.Count > 0)
             parts.Add($"A click on a bar opens it into {string.Join(", then ", reading.OpensInto)}.");
@@ -365,6 +371,17 @@ public static class ChartSpec
         var drawn = stages.Stages.Where(s => s.Bar is not null).ToList();
         var written = drawn.Count(s => s.Texts.Any(t => t.Says == StageSays.Value));
         return drawn.Count == 0 ? [] : [$"{laidOut}{(written == drawn.Count ? "every value is written at its bar" : $"{written} of {drawn.Count} values are written at their bars")}."];
+    }
+
+    // How many of a gauge's values are written (ADR-0959). Its notes say what each name has none of, and why.
+    private static IEnumerable<string> DialsSaid(PlacedGauge gauge, string laidOut)
+    {
+        var written = gauge.Readings.Count(r => r.Texts.Any(t => t.Says == GaugeSays.Value));
+        var known = gauge.Readings.Count(r => r.Value is not null);
+        var (one, several) = gauge.As == GaugeShape.Rings ? ("before its ring", "before their rings") : ("in its dial", "in their dials");
+        if (known > 0)
+            yield return $"{laidOut}{(written == known ? $"every value is written {one}" : $"{written} of {known} values are written {several}")}.";
+        if (gauge.Readings.Count > 0 && known == gauge.Readings.Count) yield return "No value is missing.";
     }
 
     // How many of the Nodes that Edges join have their names written (ADR-0954). Its notes say what else has no room, and which have no value.
@@ -663,7 +680,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "nodes", "directed", "across", "gauge" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -708,6 +725,7 @@ public static class ChartSpec
                 throw Refuse("stages", "stages says how the stages something goes through are drawn, and no series here is of kind \"stage\".");
             if (root.TryGetProperty("matrix", out _))
                 throw Refuse("matrix", "matrix draws the rows of a profile against every two of its columns, and no series here is one.");
+            var gauge = root.TryGetProperty("gauge", out var gaugeElement) ? GaugeAsked(gaugeElement, root, axisElement, values, seriesArray) : null;
             RoundShape? round = root.TryGetProperty("round", out _)
                 ? Choice(root, "round", "", new Dictionary<string, RoundShape> { ["pie"] = RoundShape.Pie, ["donut"] = RoundShape.Donut }, "the shape a stack of shares is drawn in")
                 : null;
@@ -725,7 +743,7 @@ public static class ChartSpec
             Gather(seriesArray);
             var read = new List<SeriesRead>();
             foreach (var s in seriesArray.EnumerateArray())
-                read.Add(Series(s, $"series[{read.Count}]", values, round is not null, rule is not null));
+                read.Add(Series(s, $"series[{read.Count}]", values, round is not null ? Unnamed.Stack : gauge is not null ? Unnamed.Name : null, rule is not null));
             read = Ordered(Targeted(Filled(read)), order);
             var (deep, middles) = AddedUpInDepth(Placed(read));
             var (bins, counted) = Counted(Summed(deep), rule);
@@ -783,6 +801,8 @@ public static class ChartSpec
             var series = placed.Select(p => p.Series).ToList();
             if (round is not null)
                 Defined("round", () => new ChartDefinition(axis, series) { Round = round });
+            if (gauge is not null)
+                Defined("gauge", () => new ChartDefinition(axis, series) { Gauge = gauge });
             if (heatMap is not null)
                 Defined("heatMap", () => new ChartDefinition(axis, series) { HeatMap = heatMap });
             IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement)
@@ -801,7 +821,7 @@ public static class ChartSpec
                 var chart = Defined("", () => new ChartDefinition(axis, series));
                 Defined("stackLabels", () => chart with { StackLabels = totals });
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, AxisBreaks = breaks, EventMarks = events, PanelHeights = panelHeights, StackLabels = totals, Round = round, HeatMap = heatMap, Stages = stages }))
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, AxisBreaks = breaks, EventMarks = events, PanelHeights = panelHeights, StackLabels = totals, Round = round, HeatMap = heatMap, Stages = stages, Gauge = gauge }))
             {
                 Remarks = _remarks,
                 Opened = _opened,
@@ -944,6 +964,42 @@ public static class ChartSpec
                     ? Choice(root, "stages", "", new Dictionary<string, StageShape> { ["funnel"] = StageShape.Funnel, ["pyramid"] = StageShape.Pyramid }, "how the stages something goes through are drawn") : StageShape.Funnel,
             };
             return list.GetArrayLength() == 1 && String(list[0], "name", "series[0]") is { } title ? drawing with { Title = title } : drawing;
+        }
+
+        // How a spec's series is read on dials (ADR-0959), once what they have no place for is refused. Its rows are read as a bar's are.
+        private static GaugeDrawing GaugeAsked(JsonElement asked, JsonElement root, JsonElement axisElement, AxisValues values, JsonElement list)
+        {
+            if (values != AxisValues.Labels)
+                throw Refuse("axis.values", $"axis.values is \"{values.ToString().ToLowerInvariant()}\", and a gauge has a dial for each name of an axis of labels.");
+            foreach (var key in RootKeys.Except(GaugeRootKeys))
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} is not said beside gauge, which reads one series on dials.");
+            foreach (var key in AxisKeys.Except(GaugeAxisKeys))
+                if (axisElement.TryGetProperty(key, out _))
+                    throw Refuse($"axis.{key}", $"axis.{key} is not said beside gauge: its names have a dial each and stand along no axis.");
+            if (list.GetArrayLength() > 1)
+                throw Refuse("series[1]", "series[1] is one too many: a gauge reads one series. Draw another chart for it, or both as bars, without gauge.");
+            if (list[0] is { ValueKind: JsonValueKind.Object } s)
+            {
+                Known(s, "series[0]", SeriesKeys);
+                if (s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && Kinds.TryGetValue(kind.GetString()!, out var of) && of is not (SeriesKind.Amount or SeriesKind.Level))
+                    throw Refuse("series[0].kind", $"series[0].kind \"{kind.GetString()}\" is no value a dial: a gauge reads an amount, whose arc is as long as its value, or a level, which a needle points at.");
+                foreach (var key in SeriesKeys.Except(GaugeSeriesKeys))
+                    if (s.TryGetProperty(key, out _))
+                        throw Refuse($"series[0].{key}", $"series[0].{key} is not said beside gauge, which reads one value at each name in x.");
+            }
+            if (asked.ValueKind is not (JsonValueKind.String or JsonValueKind.Object))
+                throw Refuse("gauge", "gauge is \"dials\", \"rings\", or an object of \"as\" and of \"from\" and \"to\", where its scale begins and ends.");
+            var shapes = new Dictionary<string, GaugeShape> { ["dials"] = GaugeShape.Dials, ["rings"] = GaugeShape.Rings };
+            const string What = "how the dials of a series stand";
+            if (asked.ValueKind == JsonValueKind.String)
+                return new GaugeDrawing { As = Choice(root, "gauge", "", shapes, What) };
+            Known(asked, "gauge", GaugeKeys);
+            double? End(string key) => !asked.TryGetProperty(key, out var end) ? null
+                : end.ValueKind == JsonValueKind.Number && end.TryGetDouble(out var at) && double.IsFinite(at) ? at
+                : throw Refuse($"gauge.{key}", $"gauge.{key} is a number of the scale: where it {(key == "from" ? "begins" : "ends, as a share where the series has a target, such as 1.2 for 120%")}.");
+            var (from, to) = (End("from"), End("to"));
+            return new GaugeDrawing { As = asked.TryGetProperty("as", out _) ? Choice(asked, "as", "gauge", shapes, What) : GaugeShape.Dials, From = from, To = to };
         }
 
         // Whether a series of a spec says it is one of names that edges join (ADR-0954).
@@ -2735,7 +2791,7 @@ public static class ChartSpec
                     written.Add($"{Ranking.Figure(value)} at {said}");
                 }
             }
-            foreach (var (those, why) in new[] { (nowhere, $"{own.Series.Name} has no bar there"), (several, "more than one position has that name") })
+            foreach (var (those, why) in new[] { (nowhere, $"{own.Series.Name} has no value there"), (several, "more than one position has that name") })
                 if (those.Count > 0)
                     Remark($"{against.Name} is not shown at {Distributions.Listed(those)}: {why}.");
             if (against.Written && written.Count > 0)
@@ -3062,7 +3118,14 @@ public static class ChartSpec
             var v => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds \"{Text(v)}\", which is not true or false."),
         };
 
-        private SeriesRead Series(JsonElement s, string path, AxisValues values, bool round, bool binned)
+        // What names the one position of a series that may leave x out: the Stack its slices are in (ADR-0902), or its own name on a dial (ADR-0959).
+        private enum Unnamed
+        {
+            Stack,
+            Name,
+        }
+
+        private SeriesRead Series(JsonElement s, string path, AxisValues values, Unnamed? unnamed, bool binned)
         {
             if (s.ValueKind != JsonValueKind.Object)
                 throw Refuse(path, $"{path} is a JSON object.");
@@ -3076,14 +3139,16 @@ public static class ChartSpec
             var handle = String(s, "data", path) ?? throw Missing(path, "data", "the Data Handle of the table its values are read from");
             var answer = answers?[_series++];
             var table = answer?.Points ?? tables(handle) ?? throw Refuse($"{path}.data", $"{path}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
-            // A round chart may leave x out: its rows are the slices of one circle, named by their stack (ADR-0902).
-            var x = Column(s, "x", path, handle, table, required: !round);
+            // A round chart may leave x out: its rows are the slices of one circle, named by their stack (ADR-0902); and a gauge, whose one row is one dial (ADR-0959).
+            var x = Column(s, "x", path, handle, table, required: unnamed is null);
             (IChartData Table, List<List<int>> Rows)? summed = null;
             if (_drill.Count > 0 && x is not null)
                 (table, x, summed) = AddedUp(s, path, name, handle, table, x);
             if (x is not null)
                 CheckGroups(table, x, path, handle);
             var rows = table.RowCount;
+            if (x is null && unnamed == Unnamed.Name && rows > 1)
+                throw Refuse($"{path}.x", $"{path}.x is left out, which names one dial by its series, and \"{handle}\" has {rows} rows: name the column whose names have a dial each, or aggregate them first.");
             // An amount on an axis of bins is how many of its rows each bin holds, and has a place once every series' rows are read (ADR-0903).
             var counted = binned && kind == SeriesKind.Amount && x is not null ? Enumerable.Range(0, rows).Select(r => ValueOf(table.Value(x, r), $"{path}.x", handle, r)).ToArray() : null;
             foreach (var (other, why) in counted is null ? [] : CountRefuses)
@@ -3116,7 +3181,7 @@ public static class ChartSpec
             bool Meant(int r) => (twoEnds?.OfRows is not { } of || of[r] is not null) && depth?.Meant[r] != false;
             var positions = new double[counted is null ? rows : 0];
             for (var r = 0; r < positions.Length; r++)
-                positions[r] = !Meant(r) ? double.NaN : x is null ? _labels.At([String(s, "stack", path) ?? throw Missing(path, "stack", "the whole its shares are of")])
+                positions[r] = !Meant(r) ? double.NaN : x is null ? _labels.At([unnamed == Unnamed.Name ? name : String(s, "stack", path) ?? throw Missing(path, "stack", "the whole its shares are of")])
                     : values == AxisValues.Labels && table.Value(x, r) is string category
                     ? _labels.At([.. GroupNames(table, r, handle), category])
                     : Position(table.Value(x, r), values, $"{path}.x", handle, r);
@@ -3757,7 +3822,7 @@ public static class ChartSpec
                     // A Reference Line's, an axis break's (ADR-0945) and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width
                     // (ADR-0903), a target its values (ADR-0909), an indicator what it is computed over (ADR-0940), a form its box (ADR-0943), an outline its bandwidth (ADR-0947) and an order how many names it keeps (ADR-0904), so there the
                     // sentence would send an AI the wrong way.
-                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("axisBreaks[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && !path.EndsWith(".outline", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("axisBreaks[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order" or "gauge") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && !path.EndsWith(".outline", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
                         ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }

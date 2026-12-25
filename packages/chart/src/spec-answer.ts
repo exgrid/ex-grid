@@ -11,6 +11,7 @@ import type { PlacedNodes } from './node-layout';
 import { hasValues, nodesOf, valueOf } from './nodes';
 import type { PlacedParts } from './part-layout';
 import { profilesOf } from './profiles';
+import type { PlacedGauge } from './gauge-layout';
 import type { PlacedStages } from './stage-layout';
 import { buildScene, type ChartScene } from './scene';
 import { spansOf } from './spans';
@@ -72,7 +73,7 @@ export function answerChartSpec(
         }
         throw error;
     }
-    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : scene.nodes !== null ? joinedSaid(definition, scene.nodes, metrics) : pointsSaid(definition, scene, metrics))];
+    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : scene.nodes !== null ? joinedSaid(definition, scene.nodes, metrics) : scene.gauge !== null ? dialsSaid(scene.gauge, metrics) : pointsSaid(definition, scene, metrics))];
     // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
     const { opensInto } = reading;
     if (opensInto.length > 0) {
@@ -131,6 +132,15 @@ function valuesSaid({ stages }: PlacedStages, metrics: ChartMetrics): readonly s
     const drawn = stages.filter(s => s.bar !== null);
     const written = drawn.filter(s => s.texts.some(t => t.says === 'value')).length;
     return drawn.length === 0 ? [] : [`${laidOut(metrics)} ${written === drawn.length ? 'every value is written at its bar' : `${String(written)} of ${String(drawn.length)} values are written at their bars`}.`];
+}
+
+// How many of a gauge's names and values are written (ADR-0959). Its notes say what each has none of, and why.
+function dialsSaid({ as, readings }: PlacedGauge, metrics: ChartMetrics): readonly string[] {
+    const written = readings.filter(r => r.texts.some(t => t.says === 'value')).length;
+    const known = readings.filter(r => r.value !== null).length;
+    const where = as === 'rings' ? ['before its ring', 'before their rings'] as const : ['in its dial', 'in their dials'] as const;
+    return [...(known === 0 ? [] : [`${laidOut(metrics)} ${written === known ? `every value is written ${where[0]}` : `${String(written)} of ${String(known)} values are written ${where[1]}`}.`]),
+        ...(readings.length > 0 && known === readings.length ? ['No value is missing.'] : [])];
 }
 
 // How many of the Nodes that Edges join have their names written (ADR-0954). Its notes say what else has no room, and which have no value.

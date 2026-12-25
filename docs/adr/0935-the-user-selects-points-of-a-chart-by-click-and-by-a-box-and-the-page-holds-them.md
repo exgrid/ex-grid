@@ -90,3 +90,5 @@ range to narrow, and a plain drag narrows what is chosen: it chooses where nothi
 *Note of 2026-12-25, [ADR-0952](./0952-a-stage-is-what-got-that-far-a-bar-as-wide-as-its-value-with-its-share-of-the-one-before.md):* a Selected Point of a Stage is an Amount's: its series, its Row Key and the name of its position. A click on the pale shape between two bars selects the later of the two.
 
 *Note of 2026-12-25, [ADR-0954](./0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md):* a Selected Point of a Node names its series, its Row Key and, as its position, its place in the series, and a click on an Edge of a network selects the two Nodes it joins.
+
+*Note of 2026-12-25, [ADR-0959](./0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md):* a Selected Point on a dial or a ring is an Amount's or a Level's, as in the bars and the line it would otherwise be. A click on a dial of a missing value lets the selection go.

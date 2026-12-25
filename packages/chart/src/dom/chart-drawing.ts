@@ -23,6 +23,7 @@ import { flowLabelsMarkup, flowNodesMarkup, flowsMarkup } from './flow-drawing';
 import { nodeEdgesMarkup, nodeLabelsMarkup, nodesMarkup } from './node-drawing';
 import { partLabelsMarkup, partsMarkup } from './part-drawing';
 import { linesMarkup, scaleLabelsMarkup, scalesMarkup } from './profile-drawing';
+import { gaugeLabelsMarkup, gaugeMarkup, gaugeTracksMarkup } from './gauge-drawing';
 import { stageLabelsMarkup, stagesMarkup } from './stage-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
@@ -809,7 +810,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) },
         ]);
     }
-    const { heatMap, profiles, parts: tree, flows, stages, nodes } = scene;
+    const { heatMap, profiles, parts: tree, flows, stages, nodes, gauge } = scene;
     if (profiles !== null) {
         return rowParts(scene, profiles, lineHeight);
     }
@@ -834,6 +835,14 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         return scene.panels.flatMap(({ name, series, legend }) => [
             ...series.map(piece => ({ key: `series:${piece.id}`, markup: stagesMarkup(piece, stages.stages.filter(stage => stage.seriesId === piece.id)) })),
             { key: `names:${name}`, markup: stageLabelsMarkup(stages) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ]);
+    }
+    if (gauge !== null) {
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            { key: `dials:${name}`, markup: gaugeTracksMarkup(gauge) },
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: gaugeMarkup(gauge, piece, gauge.readings) })),
+            { key: `names:${name}`, markup: gaugeLabelsMarkup(gauge) },
             { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
         ]);
     }

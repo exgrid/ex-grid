@@ -69,7 +69,7 @@ export interface BoardChartView {
     readonly data: readonly string[];
     /** What each of its series reads its points from: what a link that starts at the chart is held to (ADR-0936). */
     readonly series: readonly BoardChartSeries[];
-    /** What the positions of its axis are: what charts read together share (ADR-0932). Undefined for one that shares none: circles, rows on several columns, the parts of a whole, flows, stages, or names that edges join. */
+    /** What the positions of its axis are: what charts read together share (ADR-0932). Undefined for one that shares none: circles, rows on several columns, the parts of a whole, flows, stages, names that edges join, or dials. */
     readonly axis: AxisValues | undefined;
     /** The Chart Period it opens at, its axis' `shows` (ADR-0939); undefined for the whole. */
     readonly shows: ChartPeriod | undefined;

@@ -84,6 +84,6 @@ internal static class Targets
         return value is { } own && own.ToDouble() > 0 && at.ToDouble() > 0 ? $"{Reached(own.ToDouble() / at.ToDouble())} of {said}" : said;
     }
 
-    // A share that may pass the whole, never written as the whole where it is not.
-    private static string Reached(double share) => share is > 1 and < 1.0005 ? ">100%" : Shares.Write(share);
+    /// <summary>A share that may pass the whole, never written as the whole where it is not.</summary>
+    internal static string Reached(double share) => share is > 1 and < 1.0005 ? ">100%" : Shares.Write(share);
 }

@@ -765,6 +765,17 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("flows").ValueKind);
     }
 
+    [Fact] // ADR-0959: a gauge crosses as the form it is drawn in and the ends its scale is given
+    public void A_gauge_reaches_the_browser_half_as_its_form_and_the_ends_of_its_scale()
+    {
+        static string Gauge(ChartSeries series, GaugeDrawing? drawing) =>
+            Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["VIX"]), [series]) { Gauge = drawing }).Json).GetProperty("gauge").GetRawText();
+
+        Assert.Equal("""{"as":"rings","from":10,"to":40}""", Gauge(ChartSeries.Of("v", "VIX", SeriesKind.Level, [P(0, 22.4)]), new GaugeDrawing { As = GaugeShape.Rings, From = 10, To = 40 }));
+        Assert.Equal("""{"as":"dials","from":null,"to":null}""", Gauge(ChartSeries.Of("v", "VIX", SeriesKind.Amount, [P(0, 22.4)]), new GaugeDrawing()));
+        Assert.Equal("null", Gauge(ChartSeries.Of("v", "VIX", SeriesKind.Amount, [P(0, 22.4)]), null));
+    }
+
     [Fact] // ADR-0952: Stages cross as the points they are, with the form they are drawn in and what their values are
     public void Stages_reach_the_browser_half_as_their_points_and_their_form()
     {

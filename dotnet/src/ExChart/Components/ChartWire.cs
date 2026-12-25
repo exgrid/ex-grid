@@ -206,6 +206,22 @@ internal static class ChartWire
         }
         else
             w.WriteNull("stages");
+        if (definition.Gauge is { } gauge)
+        {
+            w.WriteStartObject("gauge");
+            w.WriteString("as", Camel(gauge.As));
+            foreach (var (name, end) in new[] { ("from", gauge.From), ("to", gauge.To) })
+            {
+                w.WritePropertyName(name);
+                if (end is { } at)
+                    WriteNumber(w, at);
+                else
+                    w.WriteNullValue();
+            }
+            w.WriteEndObject();
+        }
+        else
+            w.WriteNull("gauge");
         if (definition.Nodes is { } nodes)
         {
             w.WriteStartObject("nodes");

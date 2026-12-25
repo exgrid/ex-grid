@@ -405,6 +405,20 @@ export function readingOfStage({ axis, series }: ChartDefinition, scene: ChartSc
     });
 }
 
+/** What the tooltip says over a dial or a ring (ADR-0959), by its place among those drawn: its value, and what it is read against. */
+export function readingOfGauge({ axis, series }: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    const own = scene.gauge?.readings[index];
+    if (own === undefined) {
+        throw new RangeError(`The scene has no dial ${String(index)}; it has ${String(scene.gauge === null ? 0 : scene.gauge.readings.length)}.`);
+    }
+    const s = defined(series.find(one => one.id === own.seriesId), `the series '${own.seriesId}'`);
+    const { position, value, middle } = own;
+    const [written, against] = [value === null ? null : writeValue(s, value), againstTarget(s, position, value)];
+    // Filled as a bar is, whichever kind it is of.
+    const amount = readingLine(s, s.name, lookOf(scene, 0, s.id), written, value === null ? join('missing', against) : against, middle.y);
+    return reading(labelName(axis, position), [Object.freeze({ ...amount, kind: 'amount' })], 0);
+}
+
 /** How many names a reading says of those an Edge joins a Node to. */
 const mostJoined = 3;
 

@@ -22,7 +22,7 @@ import { grouped, roundTrip } from './invariant-text';
 import type {
     AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartFlow, ChartNode, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, FlowShape, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, NodeEdge, NodeShape, OutlineWidths, PartShape, PointColour, PointDetail, PointLabels, PriceBar, ProfileColumn, ProfileDrawing, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
-    SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide,
+    GaugeDrawing, GaugeShape, SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
 import { depthNote, drawnAs, middleOf, sideDepthOf, type DepthRow, type DepthSide, type SideDepth } from './market-depth';
@@ -266,7 +266,7 @@ export interface ChartPointRows {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge', 'surface', 'notes'];
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
@@ -301,6 +301,11 @@ const stageSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'split', 'colou
 // What is said of a chart of Nodes that Edges join, and of its series, which stand where the chart puts them (ADR-0954).
 const nodeRootKeys = ['version', 'title', 'axis', 'series', 'nodes', 'directed', 'across', 'notes'];
 const nodeSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'detail', 'y', 'under', 'edges', 'from', 'to', 'text', 'split', 'key', 'format'];
+// What is said of a series read on dials, and of its axis, whose names each have one (ADR-0959).
+const gaugeRootKeys = ['version', 'title', 'axis', 'series', 'gauge', 'referenceLines', 'notes'];
+const gaugeAxisKeys = ['values', 'title', 'order'];
+const gaugeSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'noRow', 'target', 'key', 'format'];
+const gaugeKeys = ['as', 'from', 'to'];
 const formKeys = ['kind', 'box', 'reversal', 'read'];
 const depthKeys = ['of', 'within', 'where'];
 const indicatorKeys = ['kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts'];
@@ -331,6 +336,7 @@ const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['flow', 'flow'], ['stage', 'stage'], ['node', 'node'],
 ]);
 const stageShapes: ReadonlyMap<string, StageShape> = new Map([['funnel', 'funnel'], ['pyramid', 'pyramid']]);
+const gaugeShapes: ReadonlyMap<string, GaugeShape> = new Map([['dials', 'dials'], ['rings', 'rings']]);
 const nodeShapes: ReadonlyMap<string, NodeShape> = new Map([['tree', 'tree'], ['network', 'network']]);
 // How flows are drawn: in columns, or around a ring for flows both ways (ADR-0953).
 const flowShapes: ReadonlyMap<string, FlowShape> = new Map([['sankey', 'sankey'], ['chord', 'chord']]);
@@ -769,7 +775,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'gauge']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -821,6 +827,7 @@ class Reader {
         if (jsonMember(root, 'matrix') !== undefined) {
             throw refuse('matrix', 'matrix draws the rows of a profile against every two of its columns, and no series here is one.');
         }
+        const gauge = jsonMember(root, 'gauge') === undefined ? undefined : gaugeAsked(root, axisElement, values, seriesArray);
         const round = jsonMember(root, 'round') === undefined ? undefined : choice(root, 'round', '', roundChoices, 'the shape a stack of shares is drawn in');
         if (round !== undefined) {
             checkRound(round, root, axisElement, values, seriesArray);
@@ -836,7 +843,7 @@ class Reader {
         const order = orderOfAxis(axisElement, values, seriesArray);
         this.#drill = drillOf(root, axisElement, values, seriesArray, this.#opened);
         this.#gather(seriesArray);
-        const read = this.#ordered(this.#targeted(this.#filled(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule)))), order);
+        const read = this.#ordered(this.#targeted(this.#filled(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round !== undefined ? 'stack' : gauge !== undefined ? 'name' : undefined, rule)))), order);
         const { placed: deep, lines: middles } = this.#addedUpInDepth(placedSeries(read));
         const { bins, placed: counted } = this.#counted(this.#summed(deep), rule);
         // Every name's value, as a mean and a line of the shares reached are of, and then the names that are kept (ADR-0904).
@@ -902,9 +909,12 @@ class Reader {
             }
         }
         const series = placed.map(p => p.series);
-        const shaped = { ...(round === undefined ? {} : { round }), ...(heatMap === undefined ? {} : { heatMap }) };
+        const shaped = { ...(round === undefined ? {} : { round }), ...(heatMap === undefined ? {} : { heatMap }), ...(gauge === undefined ? {} : { gauge }) };
         if (round !== undefined) {
             defined('round', () => new ChartDefinition({ axis, series, round }));
+        }
+        if (gauge !== undefined) {
+            defined('gauge', () => new ChartDefinition({ axis, series, gauge }));
         }
         if (heatMap !== undefined) {
             defined('heatMap', () => new ChartDefinition({ axis, series, heatMap }));
@@ -2058,7 +2068,7 @@ class Reader {
                     written.push(`${figure(value)} at ${said}`);
                 }
             }
-            for (const [those, why] of [[nowhere, `${series.name} has no bar there`], [several, 'more than one position has that name']] as const) {
+            for (const [those, why] of [[nowhere, `${series.name} has no value there`], [several, 'more than one position has that name']] as const) {
                 if (those.length > 0) {
                     this.#remarks.add(`${name} is not shown at ${listed(those)}: ${why}.`);
                 }
@@ -2365,7 +2375,8 @@ class Reader {
         };
     }
 
-    #series(s: JsonValue, path: string, values: AxisValues, round: RoundShape | undefined, rule: BinRule | undefined): SeriesRead {
+    // `unnamed` is what names the one position of a series that may leave x out.
+    #series(s: JsonValue, path: string, values: AxisValues, unnamed: 'stack' | 'name' | undefined, rule: BinRule | undefined): SeriesRead {
         if (!isJsonObject(s)) {
             throw refuse(path, `${path} is a JSON object.`);
         }
@@ -2381,14 +2392,17 @@ class Reader {
         const handle = requiredString(s, 'data', path, 'the Data Handle of the table its values are read from');
         const answer = this.#answers?.[this.#answered++];
         const held = answer === undefined ? this.#table(handle, `${path}.data`) : answer.points;
-        // A round chart may leave x out: its rows are the slices of one circle, named by their stack (ADR-0902).
-        const across = round === undefined ? requiredColumn(s, 'x', path, handle, held) : optionalColumn(s, 'x', path, handle, held);
+        // A round chart may leave x out: its rows are the slices of one circle, named by their stack (ADR-0902); and a gauge, whose one row is one dial (ADR-0959).
+        const across = unnamed === undefined ? requiredColumn(s, 'x', path, handle, held) : optionalColumn(s, 'x', path, handle, held);
         const drilled = this.#drill === undefined || across === undefined ? undefined : this.#addedUp(s, path, name, handle, held, across, this.#drill);
         const [table, x] = drilled === undefined ? [held, across] : [drilled.table, drilled.x];
         if (x !== undefined) {
             this.#checkGroups(table, x, path, handle);
         }
         const rows = table.rowCount;
+        if (x === undefined && unnamed === 'name' && rows > 1) {
+            throw refuse(`${path}.x`, `${path}.x is left out, which names one dial by its series, and "${handle}" has ${String(rows)} rows: name the column whose names have a dial each, or aggregate them first.`);
+        }
         const positions: number[] = [];
         // An amount on an axis of bins is how many of its rows each bin holds, and has a place once every series' rows are read (ADR-0903).
         const counted = rule !== undefined && kind === 'amount' && x !== undefined ? columnValues(table, x, `${path}.x`, handle) : undefined;
@@ -2447,7 +2461,7 @@ class Reader {
                 continue;
             }
             if (x === undefined) {
-                positions.push(this.#labels.at([requiredString(s, 'stack', path, 'the whole its shares are of')]));
+                positions.push(this.#labels.at([unnamed === 'name' ? name : requiredString(s, 'stack', path, 'the whole its shares are of')]));
                 continue;
             }
             const value = cell(table, x, r, handle);
@@ -3847,6 +3861,56 @@ function stagesAsked(root: JsonObject, axis: JsonObject, values: AxisValues, lis
     };
 }
 
+// How a spec's series is read on dials (ADR-0959), once what they have no place for is refused. Its rows are read as a bar's are.
+function gaugeAsked(root: JsonObject, axis: JsonObject, values: AxisValues, list: readonly JsonValue[]): GaugeDrawing {
+    if (values !== 'labels') {
+        throw refuse('axis.values', `axis.values is "${values}", and a gauge has a dial for each name of an axis of labels.`);
+    }
+    for (const key of rootKeys.filter(k => !gaugeRootKeys.includes(k) && jsonMember(root, k) !== undefined)) {
+        throw refuse(key, `${key} is not said beside gauge, which reads one series on dials.`);
+    }
+    for (const key of axisKeys.filter(k => !gaugeAxisKeys.includes(k) && jsonMember(axis, k) !== undefined)) {
+        throw refuse(`axis.${key}`, `axis.${key} is not said beside gauge: its names have a dial each and stand along no axis.`);
+    }
+    if (list.length > 1) {
+        throw refuse('series[1]', 'series[1] is one too many: a gauge reads one series. Draw another chart for it, or both as bars, without gauge.');
+    }
+    const [s] = list;
+    if (s !== undefined && isJsonObject(s)) {
+        known(s, 'series[0]', seriesKeys);
+        const kind = jsonMember(s, 'kind');
+        if (typeof kind === 'string' && kinds.has(kind) && kind !== 'amount' && kind !== 'level') {
+            throw refuse('series[0].kind', `series[0].kind "${kind}" is no value a dial: a gauge reads an amount, whose arc is as long as its value, or a level, which a needle points at.`);
+        }
+        for (const key of seriesKeys.filter(k => !gaugeSeriesKeys.includes(k) && jsonMember(s, k) !== undefined)) {
+            throw refuse(`series[0].${key}`, `series[0].${key} is not said beside gauge, which reads one value at each name in x.`);
+        }
+    }
+    const asked = jsonMember(root, 'gauge');
+    if (typeof asked !== 'string' && !isJsonObject(asked)) {
+        throw refuse('gauge', 'gauge is "dials", "rings", or an object of "as" and of "from" and "to", where its scale begins and ends.');
+    }
+    if (!isJsonObject(asked)) {
+        return { as: choice(root, 'gauge', '', gaugeShapes, 'how the dials of a series stand') };
+    }
+    known(asked, 'gauge', gaugeKeys);
+    const end = (key: 'from' | 'to'): number | undefined => {
+        const value = jsonMember(asked, key);
+        if (value === undefined) {
+            return undefined;
+        }
+        if (!(value instanceof JsonNumber) || !Number.isFinite(value.double)) {
+            throw refuse(`gauge.${key}`, `gauge.${key} is a number of the scale: where it ${key === 'from' ? 'begins' : 'ends, as a share where the series has a target, such as 1.2 for 120%'}.`);
+        }
+        return value.double;
+    };
+    const [from, to] = [end('from'), end('to')];
+    return {
+        ...(jsonMember(asked, 'as') === undefined ? {} : { as: choice(asked, 'as', 'gauge', gaugeShapes, 'how the dials of a series stand') }),
+        ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }),
+    };
+}
+
 // What the rows of one part come to in a column: nothing where one of them has no value, as a bar's do (ADR-0937).
 function addedUp(of: readonly (ChartValue | null)[], rows: readonly number[]): ChartValue | null {
     const held = rows.flatMap(r => { const v = elementAt(of, r); return v === null ? [] : [v]; });
@@ -4615,7 +4679,7 @@ function known(o: JsonObject, path: string, keys: readonly string[]): void {
             const value = jsonMember(o, name);
             // A Reference Line's, an axis break's (ADR-0945) and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width (ADR-0903), a target its values (ADR-0909), an indicator
             // what it is computed over (ADR-0940), a form its box (ADR-0943), an outline its bandwidth (ADR-0947) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
-            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('axisBreaks[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && !path.endsWith('.form') && !path.endsWith('.outline') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
+            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('axisBreaks[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && !path.endsWith('.form') && !path.endsWith('.outline') && path !== 'gauge' && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

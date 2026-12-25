@@ -153,6 +153,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(at, "at", "stage");
                     return ChartReadings.OfStage(d, scene, stage.GetInt32());
                 }
+                if (at.TryGetProperty("dial", out var dial))
+                {
+                    Allow(at, "at", "dial");
+                    return ChartReadings.OfGauge(d, scene, dial.GetInt32());
+                }
                 if (at.TryGetProperty("node", out var node))
                 {
                     Allow(at, "at", "node");
@@ -390,7 +395,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "gauge", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -403,6 +408,9 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             definition = definition with { FirstKeys = first.EnumerateArray().Select(Keys).ToList() };
         if (e.TryGetProperty("whole", out var whole))
             definition = definition with { Whole = Definition(whole) };
+        // Before the other ways to draw a series, which it then refuses in its own words (ADR-0959).
+        if (e.TryGetProperty("gauge", out var gauge))
+            definition = definition with { Gauge = GaugeDrawn(gauge) };
         if (e.TryGetProperty("round", out var round))
             definition = definition with { Round = Enum<RoundShape>(round) };
         if (e.TryGetProperty("heatMap", out var heat))
@@ -452,6 +460,18 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         Allow(e, "stages", "as", "title");
         var drawing = new StageDrawing { As = e.TryGetProperty("as", out var shape) ? Enum<StageShape>(shape) : StageShape.Funnel };
         return e.TryGetProperty("title", out var title) ? drawing with { Title = title.GetString()! } : drawing;
+    }
+
+    // How a series is read on dials, and where their scale begins and ends (ADR-0959).
+    private static GaugeDrawing GaugeDrawn(JsonElement e)
+    {
+        Allow(e, "gauge", "as", "from", "to");
+        return new GaugeDrawing
+        {
+            As = e.TryGetProperty("as", out var shape) ? Enum<GaugeShape>(shape) : GaugeShape.Dials,
+            From = e.TryGetProperty("from", out var from) ? from.GetDouble() : null,
+            To = e.TryGetProperty("to", out var to) ? to.GetDouble() : null,
+        };
     }
 
     private static ChartNode Node(JsonElement e)

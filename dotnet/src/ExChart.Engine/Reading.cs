@@ -408,6 +408,24 @@ public static class ChartReadings
         return new ChartReading(axis.LabelName(own.Stage), new[] { line }.ToEquatableList(), 0) { Columns = columns.ToEquatableList() };
     }
 
+    /// <summary>What the tooltip says over a dial or a ring (ADR-0959): its value, and what it is read against.</summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="dial">What is read there, by its place among the names.</param>
+    public static ChartReading OfGauge(ChartDefinition definition, ChartScene scene, int dial)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var placed = scene.Gauge ?? throw new ArgumentOutOfRangeException(nameof(dial), dial, "The scene has no dials.");
+        var own = placed.Readings[dial];
+        var s = definition.Series.First(x => x.Id == own.SeriesId);
+        var against = Targets.Against(s, own.Position, own.Value);
+        // Filled as a bar is, whichever kind it is of.
+        var line = new ReadingLine(s.Id, s.Name, scene.Panels[0].Series.First(p => p.Id == s.Id).Look, own.Value is { } value ? s.Write(value) : null,
+            own.Value is null ? Join("missing", against) : against, own.Middle.Y) { Kind = SeriesKind.Amount };
+        return new ChartReading(definition.Axis.LabelName(own.Position), new[] { line }.ToEquatableList(), 0);
+    }
+
     // How many names a reading says of those an Edge joins a Node to.
     private const int MostJoined = 3;
 

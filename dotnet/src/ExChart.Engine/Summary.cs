@@ -21,9 +21,9 @@ public static class ChartSummary
         var axis = definition.Axis;
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(title)) parts.Add(title.Trim().TrimEnd('.') + ".");
-        if (scene.Profiles is not null || scene.Parts is not null || scene.Flows is not null || scene.Stages is not null || scene.Nodes is not null)
+        if (scene.Profiles is not null || scene.Parts is not null || scene.Flows is not null || scene.Stages is not null || scene.Nodes is not null || scene.Gauge is not null)
         {
-            parts.AddRange(scene.Profiles is { } placed ? Rows(definition, scene, placed) : scene.Parts is not null ? Tree(definition, scene) : scene.Flows is not null ? FlowsOf(definition, scene) : scene.Stages is not null ? Funnel(definition, scene) : NodesOf(definition, scene));
+            parts.AddRange(scene.Profiles is { } placed ? Rows(definition, scene, placed) : scene.Parts is not null ? Tree(definition, scene) : scene.Flows is not null ? FlowsOf(definition, scene) : scene.Stages is not null ? Funnel(definition, scene) : scene.Gauge is not null ? Dials(definition, scene) : NodesOf(definition, scene));
             if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
             return string.Join(" ", parts);
         }
@@ -69,6 +69,10 @@ public static class ChartSummary
     private static IEnumerable<string> FlowsOf(ChartDefinition definition, ChartScene scene) =>
         Flows.Said(definition.Axis, definition.Flows!, definition.Series, scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet())
             .Prepend(definition.Flows!.As == FlowShape.Chord ? "Chord diagram." : "Sankey diagram.");
+
+    // A series read on dials (ADR-0959): its form and its scale, and what stands on each.
+    private static IEnumerable<string> Dials(ChartDefinition definition, ChartScene scene) =>
+        scene.Panels.All(p => p.Series.Count == 0) ? ["A gauge of nothing shown."] : Gauges.Said(definition.Axis, definition.Series[0], definition.Gauge!, definition.ReferenceLines);
 
     // A chart of Stages (ADR-0952): its form, how many there are, and how each series drawn goes through them.
     private static IEnumerable<string> Funnel(ChartDefinition definition, ChartScene scene)
@@ -339,7 +343,7 @@ public static class ChartSummary
     /// The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
     /// a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
     /// least and the greatest, each with its position and written as the series writes it, and what it comes to against its
-    /// target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles, Parts, Flows, Stages, Nodes and a
+    /// target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles, Parts, Flows, Stages, Nodes, a gauge and a
     /// volume panel, what <see cref="Of"/> says of it, and after a panel's series what its Stacks add up to, in its words.
     /// </summary>
     /// <param name="definition">The chart.</param>
@@ -353,6 +357,7 @@ public static class ChartSummary
         if (scene.Parts is not null) return [.. Tree(definition, scene)];
         if (scene.Flows is not null) return [.. FlowsOf(definition, scene)];
         if (scene.Stages is not null) return [.. Funnel(definition, scene)];
+        if (scene.Gauge is not null) return [.. Dials(definition, scene)];
         if (scene.Nodes is not null) return NodesOf(definition, scene);
         var axis = definition.Axis;
         var byId = definition.Series.ToDictionary(s => s.Id);

@@ -119,6 +119,19 @@ export interface StageDrawing {
     readonly title?: string;
 }
 
+/** How the names of a chart of dials stand (ADR-0959): each on a dial of its own, or each a ring of one dial, the first the outermost. */
+export type GaugeShape = 'dials' | 'rings';
+
+/** How a series' values are read on dials (ADR-0959), and the least their scale holds; it goes on past either end for a value that lies beyond. */
+export interface GaugeDrawing {
+    /** The form; a dial a name by default. */
+    readonly as?: GaugeShape;
+    /** Where the scale begins; a Level's alone, and required of it. An Amount's begins at zero. */
+    readonly from?: number;
+    /** Where it ends, required of a Level; for an Amount with a target a share, as 1.2 is 120%. A round number past the values by default, and 100% of a target. */
+    readonly to?: number;
+}
+
 /** The form Nodes are drawn in (ADR-0954): each under the one above it, or each about as far from every other as there are Edges on the way between them. */
 export type NodeShape = 'tree' | 'network';
 

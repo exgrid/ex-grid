@@ -57,6 +57,7 @@ public class ChartSpecToolTests
         // An Edge between Nodes says one thing more than one between points (ADR-0954).
         Assert.Equal(ChartSpec.NodeEdgeKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("edges")));
         Assert.Equal(ChartSpec.EdgeKeys.Append("text").Order(), ChartSpec.NodeEdgeKeys.Order());
+        Assert.Equal(ChartSpec.GaugeKeys.Order(), Keys(root.GetProperty("properties").GetProperty("gauge").GetProperty("anyOf")[1]));
         Assert.Equal(ChartSpec.ForecastKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("forecast")));
         Assert.Equal(ChartSpec.PointLabelKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("pointLabels")));
         Assert.Equal(ChartSpec.ReferenceLineKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("referenceLine")));

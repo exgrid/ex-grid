@@ -1,4 +1,4 @@
-// The places of a chart an arrow key goes to (ADR-0930): a position with a series of a panel, a mark, a cell, a slice, a part, a Node or a flow or an Edge, a Stage, or a dot
+// The places of a chart an arrow key goes to (ADR-0930): a position with a series of a panel, a mark, a cell, a slice, a part, a Node or a flow or an Edge, a Stage, a dial, or a dot
 // of the strip that names what happened. A place is known two ways: by its index in the scene, which the reading is made
 // from, and by its name in the data's terms, by which it is found again when the chart is drawn anew (ADR-0272).
 import type { ChartDefinition } from './definition';
@@ -10,6 +10,7 @@ import type { PlacedParts } from './part-layout';
 import { linesAt, type ChartReading } from './reading';
 import { pointedSlices } from './round';
 import type { ChartScene } from './scene';
+import type { PlacedGauge } from './gauge-layout';
 import type { PlacedStage, PlacedStages } from './stage-layout';
 import { labelName } from './values';
 
@@ -20,7 +21,7 @@ export const stripPanel = -1;
 export interface ReadPlace {
     /** The panel, or {@link stripPanel}. */
     readonly panel: number;
-    /** The position, the mark (the edges after the marks), the cell, the slice, the part or the branch of parts, the Node or, after all of them, the flow or the Edge, the Stage, or the strip's dot, as the pointer counts them. */
+    /** The position, the mark (the edges after the marks), the cell, the slice, the part or the branch of parts, the Node or, after all of them, the flow or the Edge, the Stage, the dial or the ring, or the strip's dot, as the pointer counts them. */
     readonly index: number;
     /** The series read there, or `null` in the strip, on a Node that Flows meet at, on an Edge and on a ring that has no shares. */
     readonly series: string | null;
@@ -53,6 +54,7 @@ export function placesBeside(scene: ChartScene, panel: number): number {
                 : scene.flows !== null ? scene.flows.nodes.length + scene.flows.flows.length
                 : scene.stages !== null ? scene.stages.stages.length
                 : scene.nodes !== null ? countOfNodes(scene.nodes)
+                : scene.gauge !== null ? scene.gauge.readings.length
                 : scene.scatter ? scene.marks.length + scene.edgeMarks.length : scene.positions.length;
 }
 
@@ -75,6 +77,9 @@ export function firstPlace(definition: ChartDefinition, scene: ChartScene): Read
     }
     if (scene.nodes !== null) {
         return onNodes(scene.nodes, scene.nodes.as === 'network' ? 0 : topOf(graphIn(definition), scene.nodes));
+    }
+    if (scene.gauge !== null) {
+        return onDials(scene.gauge, 0);
     }
     if (scene.scatter) {
         const all = marksOf(scene);
@@ -113,6 +118,9 @@ export function stepFrom(definition: ChartDefinition, scene: ChartScene, from: R
     if (scene.nodes !== null) {
         return scene.nodes.as === 'network' ? stepOnNetwork(scene.nodes, from, step) : stepOnTree(graphIn(definition), scene.nodes, from, step);
     }
+    if (scene.gauge !== null) {
+        return stepOnDials(scene.gauge, from, step);
+    }
     return scene.scatter ? stepOnMarks(scene, from, step) : stepOnPositions(definition, scene, from, step);
 }
 
@@ -148,6 +156,9 @@ export function namePlace(definition: ChartDefinition, scene: ChartScene, { pane
         const { nodes } = scene;
         const graph = graphIn(definition);
         return { panel: name, x: 0, series, mark: null, keys: endsOf(nodes, index).map(i => keyIn(graph, nodes, i)) };
+    }
+    if (scene.gauge !== null) {
+        return { panel: name, x: elementAt(scene.gauge.readings, index).position, series, mark: null };
     }
     if (scene.scatter) {
         // An edge has no value of its own to be found again by, so it is known by the place it had.
@@ -205,6 +216,9 @@ export function placeNamed(definition: ChartDefinition, scene: ChartScene, { pan
         const [from, to] = (keys === undefined ? [] : keys).map(key => nodes.nodes.findIndex((_, i) => Object.is(keyIn(graph, nodes, i), key)));
         return from === undefined || from < 0 ? undefined : onNodes(nodes, to === undefined ? from : nodes.nodes.length + nodes.edges.findIndex(e => e.from === from && e.to === to));
     }
+    if (scene.gauge !== null) {
+        return onDials(scene.gauge, scene.gauge.readings.findIndex(own => own.seriesId === series && own.position === x));
+    }
     if (scene.scatter) {
         const index = mark === null ? -1 : scene.marks.findIndex(m => {
             const point = elementAt(seriesNamed(definition, m.seriesId).points, m.point);
@@ -231,6 +245,7 @@ export function placeAt(definition: ChartDefinition, scene: ChartScene, panel: n
         : scene.flows !== null ? onFlows(scene.flows, index)
         : scene.stages !== null ? onStages(scene.stages, index)
         : scene.nodes !== null ? onNodes(scene.nodes, index)
+        : scene.gauge !== null ? onDials(scene.gauge, index)
         : scene.scatter ? elementAt(marksOf(scene), index).place : undefined;
     if (own !== undefined) {
         return own;
@@ -511,6 +526,29 @@ function stepOnStages(placed: PlacedStages, from: ReadPlace, step: ReadStep): Re
     }
     const beside = stages.filter(one => one.stage === own.stage);
     return to(beside[beside.indexOf(own) + (step === 'left' || step === 'up' ? -1 : 1)]);
+}
+
+// ---- On dials (ADR-0959) ----
+
+function onDials({ readings }: PlacedGauge, index: number): ReadPlace | undefined {
+    const own = readings[index];
+    return own === undefined ? undefined : { panel: 0, index, series: own.seriesId };
+}
+
+// Along the dials, and to the one over or under in the same column; along the rings of one either way, the first the outermost.
+function stepOnDials(gauge: PlacedGauge, from: ReadPlace, step: ReadStep): ReadPlace {
+    const { as, dials, readings } = gauge;
+    const to = (index: number): ReadPlace => onDials(gauge, index) ?? from;
+    const next = along(step, from.index, readings.length, false);
+    if (next !== null) {
+        return to(next);
+    }
+    const way = step === 'up' ? -1 : 1;
+    if (as === 'rings') {
+        return to(from.index + way);
+    }
+    const { middle: { y } } = elementAt(dials, 0);
+    return to(from.index + way * dials.filter(d => d.middle.y === y).length);
 }
 
 // ---- On Nodes that Edges join (ADR-0954) ----
