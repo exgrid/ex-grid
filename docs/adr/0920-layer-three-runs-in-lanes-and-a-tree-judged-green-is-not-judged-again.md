@@ -1,0 +1,161 @@
+# Layer 3 runs in lanes, and a tree judged green is not judged again
+
+*Asked for by the user on 2026-12-24: there were too many open pull requests, CI was so slow that it held
+development back, the merge queue and stacked pull requests had not helped, and the browser tests themselves
+might need rethinking ("PRがめっちゃある。。。CIが遅すぎて開発に支障をきたしてる。… E2Eテストも見直す必要があるかしら？",
+"マージキューやスタックPRを使うと効率良くなるかもと思ったのに全然なってなくてストレスフルだからさ"). Sections 1 to 5
+drop no test and judge everything that reaches `main` as before.*
+
+## Context
+
+All of it measured on 2026-12-24, from 500 runs and their jobs.
+
+- **The organization's runners were the limit, not any one run.** GitHub's Free plan runs 20 jobs at once.
+  One CI run took 217 job-minutes over 23 to 29 jobs, so all the threads together had about five and a half
+  runs an hour. From 07:00 UTC every one of the 20 was busy, with 52 pull requests open, and a job waited up
+  to forty minutes for a runner.
+- **A run waited for a runner four times over**: `changes`, then the hosts, then the shards, then the
+  verdicts, each a job that starts only after the one before it. With no other run about, a run took 29.5
+  minutes, 26 of them its slowest shard.
+- **Layer 3 was three quarters of a run, and it left the runner idle.** A runner has four cores. One worker
+  drove one browser, and a test mostly waits: for a frame, for a circuit's round trip, for a minute to turn.
+  Over four spec files of the React host it kept 0.9 of the four cores busy, and over three of the Server
+  host's 0.7.
+- **The merge queue judged again what had just been judged.** GitHub starts a run for every pull request of a
+  stack, never one for the stack ([github/gh-stack discussion 607](https://github.com/github/gh-stack/discussions/607)).
+  For the seven bar-chart pull requests that merged that day, each of the queue's seven runs built, file for
+  file, the tree the pull request's own run had judged green, because nothing had reached `main` in between.
+  The push to `main` then judged the last of those trees a third time. The seven spent 4 hours 17 minutes in
+  the queue.
+- **The queue merged on part of a run.** `main`'s ruleset asks for one check, which was the React host's
+  verdict, and [ADR-0690](./0690-ready-pull-requests-merge-together-on-a-train-that-ci-judges-once.md) left the
+  other jobs to be read afterwards. Those seven merged while shards of the two Blazor hosts were still running.
+- **The daily hunt took 85 jobs, 35 hours of runners a night**, every runner the organization has for two
+  hours, while pull requests waited.
+
+## Decision
+
+### 1. Layer 3 runs in lanes
+
+**A runner drives four tests at once, each in a lane of its own.** A lane is what a run used to share on one
+machine, given to one Playwright worker alone:
+
+| What a run shares | A lane has its own |
+|---|---|
+| the OS clipboard, one a display, and the window that holds the keyboard | X display, which `lanes.sh` starts |
+| the host, and the port it is on | host, ten ports from the next lane's |
+| the demo API server, whose trades the tests change | server, over a directory of its own |
+| the latency proxy's round trip, and the Server host's log | proxy and log |
+| the records a run writes, `console.json` and `metrics.json` | nothing: they stay one file each, written one at a time under a lock |
+
+[ADR-0056](./0056-layer-three-boots-once-per-spec-file.md) refused several workers on one machine for the first
+four of these reasons, and they were right: a lane removes them rather than living with them. Its other reason,
+that the boot is CPU-bound and a runner has four cores, was a prediction and did not hold. Measured in a Linux
+container of four cores, the same tests in each lane:
+
+| Host | One lane | Four lanes at once | Work done a minute |
+|---|---|---|---|
+| React, 100 tests | 107.4 s, 0.9 cores busy | 131.5 s, 2.8 cores | 3.3 times |
+| Server, 83 tests | 151.4 s, 0.7 cores busy | 163.5 s, 2.3 cores | 3.7 times |
+
+- **A lane exists only where it has a display.** `lanes.sh <n> <command>` starts the displays and names them in
+  `EXGRID_DISPLAYS`; the config takes one worker for each, and a worker with no lane is refused by name rather
+  than put beside another. Without `lanes.sh` a run has one lane on the machine's own display, as before, which
+  is what a Mac, a Windows desktop and an edit-and-rerun loop have.
+- **A spec file stays with one worker**, which boots its app once (ADR-0056). Two files are dealt out test by
+  test, `differential.spec.mjs` and `sheet-toolbar.spec.mjs`: each outlasts the files around it, and kept whole
+  it holds one lane while the others stand idle.
+- **A runner takes the React host in a browser whole, or half of a Blazor host**, whose round trips or whose start
+  make its run the longer. `chrome-150`'s few tests run beside Chrome's. Layer 3 is ten jobs, where it was sixteen
+  with three verdicts after them. *(The first runs gave WebAssembly one runner a browser too. It took 11 minutes, two
+  more than any other job, and the whole run waited for it.)*
+
+### 2. A tree judged green is not judged again
+
+**A run that judged everything, and found it green, leaves an artifact named for the git tree it judged. A run
+on that very tree judges nothing, and says which run did.** This holds for a pull request, the merge queue's
+group and a push to `main`. A tree is every file, this workflow among them, so an equal tree means the same jobs
+over the same files.
+
+- The first stack in the queue merges as soon as the queue has looked, and `main`'s push after it runs only what
+  the coverage badges read.
+- A stack behind another is a new tree, because the queue puts it on top of what is in front of it, and is
+  judged whole. So is anything whose base moved. That judgement is what the queue is for.
+- The artifact lives three days: a runner's image and its browsers move, and a verdict on last week's Chrome is
+  not one on this week's.
+- An artifact a fork's run left is not believed, and a lookup that fails judges everything.
+- The weekly run, a dispatch and a release always run. A release publishes what its own run judged (ADR-0042).
+
+### 3. The required check is the whole run's
+
+One job, `verdict`, is green only when every job of the run was, or was left out for a reason the `changes` job
+gives. It carries the name the ruleset asks for, "Layer 3 on Chrome and Edge against the React host (Linux,
+headed)", because a ruleset is changed by hand and every open pull request reports that name. It is renamed when
+the ruleset is. The queue now waits for all three hosts, layers 1 and 2 and the packages, as
+[ADR-0041](./0041-ci-runs-every-layer-and-layer-three-gates-on-linux.md)'s "all three gate" says. This replaces
+ADR-0690's "a red job that is not required is read and answered": section 2 believes a verdict about a tree, so
+the verdict has to be about all of it.
+
+**A job that never got a machine was not judged, and the run is red.** GitHub's macOS machines have been short of what
+is asked of them since November 2026 ([community discussion 211885](https://github.com/orgs/community/discussions/211885)):
+a job that finds none in some twenty minutes ends cancelled with no step run, as the macOS desktop rows did on this
+decision's own pull request. The verdict names it, and re-running the failed jobs runs that job and the verdict alone.
+
+### 4. What no run has to do
+
+- **Coverage is measured on `main`**, on the weekly run and on a dispatch: it gates nothing, and only the badges
+  read it.
+- **The repeats of changed specs start only when a push changes one**, a runner a host rather than one a host and
+  browser. Six runners used to start on every pull request to say that nothing had changed.
+- **Layer 3's jobs leave `verification/` out of their checkout.** It is 746 MB of filed records, and each job
+  uploaded all of it again with its own.
+
+### 5. The hunt keeps to its share
+
+The hunt runs in lanes too, in 31 jobs where it had 85, and never more than six at once. It finds the same: every
+test ten times over, and once widened.
+
+### 6. Two branches do not write the same line
+
+**A reservation of numbers is a file of its own** in `docs/agents/numbering/`, as a Change Note is
+([ADR-0190](./0190-release-notes-are-written-with-each-change-and-published-from-the-repository.md)). It was a row in the tables of
+`docs/agents/numbering.md`, which every branch wrote at the same place. With eleven stacks of pull requests open, 46 of
+the 55 pairs of stacks conflicted, 23 of them in that file alone, and each conflict costs the later stack a push and a run
+for every pull request in it. The tables stay as the record and take no new row.
+
+**`PublicAPI.Unshipped.txt` merges by union** (`.gitattributes`), where a branch takes `main` with git: it is a list of
+lines, and ten pairs conflicted in the grid's. Both branches' lines are kept, and one kept by mistake or twice fails the
+build (RS0017, RS0025). GitHub's own merges do not read the attribute.
+
+## What it came to
+
+Measured on this decision's own pull request ([run 51648252069](https://github.com/exgrid/ex-grid/actions/runs/51648252069)),
+over the jobs every pull request has:
+
+| | Before | After |
+|---|---|---|
+| Runner minutes, one run | 217 | 94: 35 for layer 3 in Chrome, 38 in Edge, 21 for the rest |
+| A run with every runner it asks for | 29.5 min | about 13 min: 3.4 for the hosts, then no layer 3 job over 8.9 |
+| The same tree judged again, in the queue and on `main` | 217 runner minutes each | under a minute |
+
+That run still gave WebAssembly one runner a browser, whose 11.1 and 12.6 minutes are what the second runner halves.
+
+## Rejected
+
+- **Playwright's shards alone, over more runners.** Runners are what there is none of.
+- **Every test dealt out singly (`fullyParallel`).** Each worker would boot the app of nearly every file, four
+  boots a file for one.
+- **Fewer tests.** Nothing here needs it. What a pull request must run before it merges, and what may run once a
+  day, is the user's to say, and is put to them beside this.
+- **The merge queue's runs replaced by one for a stack.** The queue starts them itself. Judging only the top of a
+  stack would let a lower pull request into `main` unjudged whenever the top falls out of the queue.
+
+## Consequences
+
+- **A test now meets a busy machine.** A race that needed a slow runner is met more often, in CI as in the hunt,
+  and by [ADR-0220](./0220-a-test-reads-once-the-grid-says-it-has-settled-and-a-red-is-never-settled-by-a-re-run.md)
+  it is a defect of the product or of the test.
+- **The observational numbers CI records are taken beside three other browsers**, and do not compare with those
+  recorded before 2026-12-24. They never gated (ADR-0026), and the sign-off measures its own.
+- **A run by hand on Linux can use lanes too**: `./lanes.sh 4 npx playwright test --project=chrome` from
+  `tests/browser`.

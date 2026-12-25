@@ -393,6 +393,55 @@ null) after `Alt+↓` on `/wide`, a grid with no column menu. One cause, a defec
    opens a menu only where there is one. Layer 1 holds it (`grid-column-menu.test.ts`), and KB-28 now asks whether the
    browser was left the key, which is decided at the press and not by how far a scroll has come.
 
+## The Hunt's reds in ExPivot, 2026-11-18 to 2026-12-24
+
+`differential.spec.mjs`, ExPivot, seed 1 on the WebAssembly host, failed in the widened Hunt on Edge on 2026-11-18,
+11-23 and 12-07 and on Chrome on 12-05: the report's grid never said it had settled, for 60 s. Its cause was not known.
+Layer 3 with several workers on one machine (ADR-0920, of the same day as this section) met it in one run of three: 21 of
+60, seeds 1 and 1165771808, six workers on four cores. One cause, a defect of the product, in 0.5.0, 0.6.0 and 0.7.0-rc.1
+too:
+
+1. **A question the user's next move overtook was never answered on .NET 10, and the pivot asked nothing after it.** The
+   browser's report source asks a Pivot Source one question at a time. A move made while one is out calls it off in .NET,
+   whose token is cancelled, and the source gives up by `OperationCanceledException`; the call then ends cancelled, which
+   `Microsoft.JSInterop` 10.0 answers with nothing (the Upstream Watch's run of 2026-12-12, above). The browser waited for
+   that answer for good: the Field List showed the new layout, the report the one before it, and `aria-busy` never fell.
+   Every failed run ended so, its last question called off and never answered. It needed a source still at work as the
+   next move was made: a pass longer than a slice of 30 ms, which 2,000 trades take only on a busy machine, and which a
+   million trades, or a source that asks a server, take always. On the Server host, two fields ticked 60 ms apart over
+   1,000,000 trades (`/pivot?trades=1000000`) left the report as it was and busy, 30 s later still. React asks no .NET,
+   and .NET 11 answers a cancelled call as failed, so the Upstream Watch's own runs were green.
+
+   The entry under "Still open" of 2026-12-12 read from the code that such a question "lands where the browser no longer
+   waits". That was wrong for this one: nobody read its answer, but the next question waited for its end.
+
+   A question called off is now answered, as failed, once the source has let go of it, in ExPivot and in ExBoard's pivots,
+   which share the crossing; the browser reads nothing of it but that it has ended. A Refresh the source gives up itself, on
+   a time limit of its own for one, is thrown as a failure for the same reason: every question after a Refresh waits for its
+   answer. With both, 60 runs of 60 were green on the same machine with the same six workers. Layer 2 holds both
+   (`ScriptPivotTests.ADR0451_…`), layer 1 that the report asked after an abandoned one is answered
+   (`pivot-blazor/test/bridge.test.ts`), and `pivot.spec.mjs` ticks a field while .NET still holds the answer before it.
+
+*Option rejected: the browser asks the next question without waiting for the one called off.* It would show the next report
+a round trip sooner, and it would ask a Consumer's C# source two questions at once, which no pivot has done: a source over
+one Entity Framework `DbContext`, say, throws at the second.
+
+## The first runs in lanes, 2026-12-24
+
+A runner drives four tests at once since that day (ADR-0920), and a test meets a busier machine. The first run that
+finished had one red in layer 3, a race of the test's own:
+
+1. **`circuitQuiet` was asked before the traffic it was to refuse had begun** (`harness-reading.spec.mjs`, "circuitQuiet
+   says what kept the wire busy", Server host on Edge). The test set off a loop of requests for a stylesheet, asked in the
+   same turn, and expected the wire to be called busy. The question overtook the first request, on a wire that had been
+   still for longer than the 400 ms it asks for, so the proxy answered that it was quiet, which was true. With the wire
+   left still for 700 ms before the question, the test failed 15 times of 15; as it stood, 40 runs on a machine less busy
+   were green.
+
+   The test now has the proxy hold an answer of the host's (`holdAnswers`), sees the proxy say that it holds one, and only
+   then asks: 15 of 15 on the same still wire, and 30 of 30 without. A test that expects a refusal first sees what the
+   refusal is about.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs
@@ -406,6 +455,10 @@ null) after `Alt+↓` on `/wide`, a grid with no column menu. One cause, a defec
 - **Every other refusal by cancellation now reaches the browser on .NET 11** (the Upstream Watch's run of 2026-12-12):
   a question the browser called off, and one asked of a source the Consumer replaced, are answered as failures there
   where .NET 10 left them unanswered. Each lands where the browser no longer waits, by the order the family keeps, but
-  that was read from the code, not run on .NET 11 path by path.
+  that was read from the code, not run on .NET 11 path by path. *(2026-12-24: of ExPivot's called-off questions that
+  reading was wrong, and they are answered on every .NET now, above. On .NET 10 one gap is left: a Consumer's own C#
+  source that gives a question up by a cancellation of its own, as `HttpClient` does at its time limit, is still not
+  answered where the browser asks it for a Board's rows, a chart's points, or the rows a copy or a filter list reads, so
+  it waits in place of saying that the source failed. The same change, made for every call the browser makes, closes it.)*
 - **The fourth widened night's cause 2**, a lost row Action that was not said: one run, not reproduced. Its test now
   makes its input on one path only, and the input journal names its numbers next time.

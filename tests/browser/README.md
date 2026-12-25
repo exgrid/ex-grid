@@ -63,13 +63,17 @@ npx playwright test --project=chrome --project=chrome-150   # where Edge is abse
 
 **CI runs this suite on every push and every pull request that changes more than documents** (ADR-0041): Linux, the runner's
 installed Chrome and Edge, headed under `xvfb-run`, with this directory's own config
-unchanged — against each host, Chrome and Edge in four shards each and `chrome-150` in two,
-every shard on a runner of its own (`--project=chrome --shard=1/4` and so on). A shard is a set
-of whole spec files. One job per host, under the name the host's run has always had, passes only
-when all ten of its shards did, and a failure in any turns the run red. Each shard keeps `console.json`, `metrics.json`
+unchanged — for each browser, a runner for the React host and two for each Blazor host, whose runs are the
+longest (`--shard=1/2` and `2/2`), and `chrome-150` beside Chrome's. Each runner drives four lanes at once (next
+section). One job, `verdict`, passes only when every job of the run did, and a failure in any turns the run
+red. Each job keeps `console.json`, `metrics.json`
 and any failure's trace as an artifact of its own. The weekly run, or a dispatch asking for the
 long run, adds the soak (`EXGRID_SOAK=1`). The VZ-14 test still skips itself off Windows, so it
 stays a run by hand.
+
+**A tree a run has judged green is not judged again** (ADR-0920). The run leaves an artifact named for its git
+tree, kept for three days; the merge queue's group, `main`'s push and a pull request's push that build that very
+tree skip every job and name the run that judged it.
 
 CI does not start the hosts with `dotnet run`. One job publishes the WebAssembly DemoHost, the
 Server host and the demo API server with `dotnet publish -c Release`, once, and every runner
@@ -80,14 +84,36 @@ the published WebAssembly files with `static-host.mjs`, which does what the SDK'
 (the app for a path that names no file, a 404 for a missing file, `Blazor-Environment:
 Development`). Unset, the config runs the projects, which is the edit-and-rerun loop.
 
-To run one shard as CI does:
+To run one job as CI does:
 
 ```sh
 for h in wasm:ExGrid.DemoHost server:ExGrid.DemoHost.Server api:ExGrid.DemoApi; do
   (cd ../../dotnet && dotnet publish samples/${h#*:} -c Release -o /tmp/exgrid-hosts/${h%%:*})
 done
-EXGRID_HOSTS=/tmp/exgrid-hosts npx playwright test --project=chrome --shard=1/4
+EXGRID_HOSTS=/tmp/exgrid-hosts ./lanes.sh 4 npx playwright test --project=chrome --project=chrome-150
 ```
+
+## Lanes: several tests at once on one machine
+
+A test mostly waits, for a frame or for a circuit, and one at a time leaves three of a runner's four cores idle.
+`lanes.sh <n> <command>` runs the command with `n` X displays, and the config takes one worker for each (ADR-0920):
+
+```sh
+EXGRID_HOSTING=react ./lanes.sh 4 npx playwright test --project=chrome
+```
+
+A **lane** is everything a run shares on one machine, given to one worker alone (`hosting.mjs`): the display, and with
+it the OS clipboard and the window that holds the keyboard; the host and its port, ten up from the lane before; the
+demo API server and its trades; on the Server host the latency proxy and the host's log. The records every lane writes
+stay one file each, and a worker holds a lock while it writes (`fixtures.mjs`). Without `lanes.sh` there is one lane, on
+the machine's own display, which is what a Mac and an edit-and-rerun loop have. `--workers` alone does not make lanes: a
+worker with none is refused by name.
+
+- **Whatever a new test shares with the machine must be its lane's.** A port, a file at a fixed path, a named pipe: take
+  it from `hosting.mjs`, or from `os.tmpdir()` with a name of its own (`fs.mkdtempSync`).
+- **A spec file stays with one worker**, which boots its app once (ADR-0056). A file that outlasts the files around it
+  holds one lane while the others stand idle: `test.describe.configure({ mode: 'parallel' })` deals its tests out one
+  at a time, as `differential.spec.mjs` and `sheet-toolbar.spec.mjs` do, at the price of a boot in each lane.
 
 ## Which host a test runs on
 
@@ -434,8 +460,8 @@ CI does the same for each push to a pull request. Its `browser-repeat` jobs run 
 that push changed, among those the pull request adds or changes, three times, against each host
 on Chrome and on Edge (ADR-0056, note of 2026-10-02). The push that opens a pull request takes
 all of them. They take the files themselves, not those that import a helper the push changed:
-the full run covers those, and a push that changes no spec file repeats nothing and says so in
-the job's summary.
+the full run covers those, and a push that changes no spec file starts none of these jobs and says so in
+the summary of the `changes` job.
 
 ### Every repetition counted, and the daily hunt
 
@@ -445,7 +471,7 @@ many times, writing the count to the job's summary (ADR-0220). `browser-repeat` 
 so does the daily hunt, `.github/workflows/hunt.yml`, which gates nothing:
 
 - **The hunt** runs all of layer 3, each test ten times, on the hosts its tag names in Chrome and Edge, in
-  ten shards each (ADR-0220 §4). A failure it finds is a defect to record and fix (§3), never one
+  three shards each, every one in four lanes (ADR-0220 §4, ADR-0920). A failure it finds is a defect to record and fix (§3), never one
   to re-run. A shard is a list of tests, chosen by `shard-files.mjs` from Playwright's own listing and
   handed to it as `--test-list`, never Playwright's `--shard`: that one cuts the tests after
   `--repeat-each` has multiplied them, and the hunt's first run took a third of a shard's repetitions
@@ -458,7 +484,7 @@ so does the daily hunt, `.github/workflows/hunt.yml`, which gates nothing:
   (its run id):
 
 ```sh
-EXGRID_HOSTING=server EXGRID_SHARD=4/10 EXGRID_DIFF_SEED=<run id> node shard-files.mjs
+EXGRID_HOSTING=server EXGRID_SHARD=2/3 EXGRID_DIFF_SEED=<run id> node shard-files.mjs
 ```
 
   `counted-run.sh` hands a spec file named on its command line to Playwright as that file alone:

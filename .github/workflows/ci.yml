@@ -1,7 +1,9 @@
 # Every layer, on every push to main and on every pull request that changes more than documents
-# (ADR-0041). Layers 1 and 2 with coverage; layer 3 on the runner's installed Chrome and
-# Edge, headed under xvfb, as ADR-0026 asks, split by browser and into shards that each
-# run on a runner of their own. All three gate; coverage is reported, never gated. The
+# (ADR-0041). Layers 1 and 2; layer 3 on the runner's installed Chrome and Edge, headed under
+# xvfb, as ADR-0026 asks, split by host, browser and shard over runners that each drive four
+# lanes of it at once (ADR-0920). All three gate; coverage is reported, on main, never gated.
+# What a run has judged green is not judged again: the merge queue's group and main's push skip
+# what a run on the very same tree already judged (ADR-0920). The
 # weekly run adds the soak and ST-1 at 10⁶ rows, and so does the release of a version
 # without a suffix or a release candidate (ADR-0205). The packages are packed and taken by
 # an application as a Consumer takes them (ADR-0042), NuGet's by the package job and npm's by the
@@ -53,47 +55,93 @@ env:
   DOTNET_NOLOGO: '1'
   # The long run: the weekly schedule, or a dispatch that asks for it.
   LONG_RUN: ${{ github.event_name == 'schedule' || inputs.long == true }}
+  # Coverage is measured where it is read, on main for the badges, and on the weekly run or a dispatch: it gates
+  # nothing, and on a pull request it took five minutes of runners to report (ADR-0920).
+  COVERAGE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && !inputs.version }}
 
 jobs:
-  # Whether layer 3 has anything to judge (ADR-0041). A pull request that changes only documents
-  # (`docs/`, and Markdown at the root) changes nothing the browser suite runs: the hosts it drives
-  # read no file there. Its hosts, its shards and its repeats are skipped, and the verdicts read
-  # that skip as passed. Layers 1 and 2 still run, because the Docs Site's generator tests read
-  # those documents. Every other event, a push to main and a release among them, runs everything.
+  # What this run has to judge. Everything, unless a run has judged this very tree green already (ADR-0920),
+  # or a pull request changes only documents (ADR-0041).
   changes:
     name: What the change touches
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # The artifacts' names, which `judged` below reads. release.yml's call grants it too.
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      tree: ${{ steps.judged.outputs.tree }}
+      judged: ${{ steps.judged.outputs.judged }}
       layer3: ${{ steps.which.outputs.layer3 }}
       desktops: ${{ steps.which.outputs.desktops }}
       floor: ${{ steps.which.outputs.floor }}
+      specs: ${{ steps.specs.outputs.specs }}
     steps:
+      # A pull request's history and the names in it, and no file's content but this one's: about a second. Written
+      # this way round because 0, which asks for the whole history, reads as false in an expression.
       - uses: actions/checkout@v7
         with:
-          # A pull request's HEAD is its merge commit, whose first parent is the base's tip.
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
+          sparse-checkout: .github
 
+      # A run every one of whose jobs passed leaves an artifact named for the tree it judged (the verdict job).
+      # The merge queue builds main plus the pull requests in front, and for the first stack in the queue that is
+      # the tree the pull request's own run judged, file for file; the push to main that follows is the queue's
+      # tree again. Such a run judges nothing new, and says which run did. The tree holds this file too, so equal
+      # trees mean equal jobs. The artifact is kept for three days, after which a runner's image and its browsers
+      # may have moved and the tree is judged afresh. A fork's artifacts are not believed: its pull request writes
+      # what it likes. A lookup that fails judges everything. Never on the weekly run, a dispatch or a release,
+      # each of which is asked to run.
+      - name: Whether a run has judged this tree green already
+        id: judged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAY_SKIP: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=${tree}" >> "$GITHUB_OUTPUT"
+          if [ "${MAY_SKIP}" != true ]; then
+            exit 0
+          fi
+          run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=judged-${tree}&per_page=100" --jq \
+            '[.artifacts[] | select(.expired | not) | .workflow_run | select(.head_repository_id == .repository_id) | .id] | first // empty') || run=
+          if [ -n "${run}" ]; then
+            echo "judged=${run}" >> "$GITHUB_OUTPUT"
+            echo "Judged already: every job passed on this very tree, ${tree}, in [run ${run}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${run})." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # A pull request that changes only documents (`docs/`, and Markdown at the root) changes nothing the browser
+      # suite runs: the hosts it drives read no file there. Its hosts, its shards and its repeats are skipped, and
+      # the verdict reads that skip as passed. Layers 1 and 2 still run, because the Docs Site's generator tests
+      # read those documents. Every other event, a push to main and a release among them, runs everything.
       - name: Whether anything outside the documents changed
         id: which
         env:
           EVENT: ${{ github.event_name }}
+          JUDGED: ${{ steps.judged.outputs.judged }}
         run: |
+          if [ -n "${JUDGED}" ]; then
+            echo "layer3=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "${EVENT}" != pull_request ]; then
             echo "layer3=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # A pull request's HEAD is its merge commit, whose first parent is the base's tip.
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
           # The desktop rows' own machinery (ADR-0450): a pull request that changes it runs them, so a
           # change to them is proved before a release candidate first needs them.
-          if git diff --name-only HEAD^1 HEAD | grep -qE '^(tests/browser/(os-input\.mjs|windows/.*|windows-(desktop|ime)\.spec\.mjs)|\.github/workflows/ci\.yml)$'; then
+          if grep -qE '^(tests/browser/(os-input\.mjs|windows/.*|windows-(desktop|ime)\.spec\.mjs)|\.github/workflows/ci\.yml)$' <<<"${changed}"; then
             echo "desktops=true" >> "$GITHUB_OUTPUT"
           fi
           # WR-10's runs (ADR-0450's note of 2026-11-02): a pull request that changes a Wrapper, or how the
           # runs read the range it declares, runs them.
-          if git diff --name-only HEAD^1 HEAD | grep -qE '^(dotnet/src/[^/]+\.MudBlazor/.*|tools/scripts/mudblazor-range\.mjs|\.github/workflows/ci\.yml)$'; then
+          if grep -qE '^(dotnet/src/[^/]+\.MudBlazor/.*|tools/scripts/mudblazor-range\.mjs|\.github/workflows/ci\.yml)$' <<<"${changed}"; then
             echo "floor=true" >> "$GITHUB_OUTPUT"
           fi
-          others=$(git diff --name-only HEAD^1 HEAD | grep -vE '^(docs/.*|[^/]+\.md)$' || true)
+          others=$(grep -vE '^(docs/.*|[^/]+\.md)$' <<<"${changed}" || true)
           if [ -z "${others}" ]; then
             echo "layer3=false" >> "$GITHUB_OUTPUT"
             echo "Layer 3 skipped: this pull request changes only documents." >> "$GITHUB_STEP_SUMMARY"
@@ -102,8 +150,56 @@ jobs:
             printf 'Outside the documents:\n%s\n' "${others}"
           fi
 
+      # The spec files the pull request adds or changes against its base (its merge commit is
+      # HEAD here) that this push changed. A merge of the base brings the base's changes, which
+      # are not the pull request's and drop out. The push that opens the pull request, and one
+      # whose earlier head is not in the history, take all of the pull request's. Only what the
+      # push changed, so the job ends inside the full run's time: it first took every spec file
+      # the pull request changes, on every push, and on #42 that was 17 files and 1158 tests,
+      # longer than the full run (run 36952902974). Read here, once, so that a push which changes
+      # none starts no runner to say so.
+      - name: The spec files this push changes
+        id: specs
+        if: github.event_name == 'pull_request' && steps.judged.outputs.judged == ''
+        env:
+          BASE: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.action == 'synchronize' && github.event.before || '' }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: |
+          in_pr=$(git diff --name-only --diff-filter=AMR "origin/${BASE}...HEAD" -- 'tests/browser/*.spec.mjs')
+          if [ -n "${BEFORE}" ] && git fetch --quiet --filter=blob:none origin "${BEFORE}" 2>/dev/null; then
+            in_push=$(git diff --name-only "${BEFORE}" "${AFTER}" -- 'tests/browser/*.spec.mjs')
+            changed=$(comm -12 <(printf '%s\n' "${in_pr}" | sort -u) <(printf '%s\n' "${in_push}" | sort -u))
+          else
+            changed=${in_pr}
+          fi
+          # A file the pull request changes only in comments runs as it did on the base, so it is not
+          # repeated: every line the pull request adds or removes in it is blank or a comment. On
+          # #137 the spec lint's allowances touched 46 files, and repeating them all took the jobs
+          # past their hour.
+          code=""
+          for file in ${changed}; do
+            if git diff -U0 "origin/${BASE}...HEAD" -- "${file}" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' \
+              | grep -qvE '^[-+][[:space:]]*(//.*|/?\*.*)?$'; then
+              code="${code} ${file}"
+            else
+              echo "Not repeated, changed only in comments: ${file}"
+            fi
+          done
+          specs=$(printf '%s\n' ${code} | sed '/^$/d; s#^tests/browser/##' | tr '\n' ' ')
+          echo "specs=${specs% }" >> "$GITHUB_OUTPUT"
+          echo "Repeated: ${specs:-none}"
+          # A push that changes no spec file in code, a helper alone among them, repeats nothing, and
+          # that is said where the run is read rather than only in its log.
+          if [ -z "${specs}" ]; then
+            echo "Nothing repeated: this push changes no spec file of the pull request's in code." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   tests:
-    name: Build, layers 1 and 2, coverage
+    name: Build, layers 1 and 2
+    needs: changes
+    # A push to main runs it for a tree judged already too: the badges read its coverage.
+    if: needs.changes.outputs.judged == '' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Every dotnet command runs in dotnet/, where the SDK finds global.json and the tool manifest
@@ -129,7 +225,12 @@ jobs:
           DOCS_VERSION: ${{ inputs.version || 'dev' }}
         run: dotnet build ExGrid.slnx -p:DocsVersion="$DOCS_VERSION"
 
+      - name: Layers 1 and 2
+        if: env.COVERAGE != 'true'
+        run: dotnet test ExGrid.slnx --no-build
+
       - name: Layers 1 and 2, with coverage
+        if: env.COVERAGE == 'true'
         run: >
           dotnet test ExGrid.slnx --no-build
           -p:TestingPlatformCommandLineArguments="--coverage --coverage-output-format cobertura
@@ -158,6 +259,7 @@ jobs:
           echo "$ran test assemblies, each on its own runtime"
 
       - name: Merge coverage
+        if: env.COVERAGE == 'true'
         run: >
           dotnet reportgenerator
           -reports:"tests/*/bin/*/*/TestResults/coverage.cobertura.xml"
@@ -167,6 +269,7 @@ jobs:
       # The same reports, once per product: its packages by their exact names, so ExGrid's
       # figure never takes in ExGrid.Data's. The total above is all ten.
       - name: Coverage per product
+        if: env.COVERAGE == 'true'
         run: |
           set -euo pipefail
           product() {
@@ -195,9 +298,11 @@ jobs:
           } > coverage/products/Summary.md
 
       - name: Coverage into the run's summary
+        if: env.COVERAGE == 'true'
         run: cat coverage/products/Summary.md coverage/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
+        if: env.COVERAGE == 'true'
         with:
           name: coverage
           path: dotnet/coverage/
@@ -210,6 +315,8 @@ jobs:
   # tests/cases/ that the tests job runs against the C# core.
   script-core:
     name: Script Core, layers 1 and 2 (npm)
+    needs: changes
+    if: needs.changes.outputs.judged == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -297,8 +404,10 @@ jobs:
   # Vitest run with V8's coverage of each package's src/ (tools/coverage/vitest.config.mjs), the same test files the
   # script-core job's `npm test` runs. A job of its own, so that run stays the gate as each package's own script runs
   # it, under Vitest's own timeout: coverage slows the CPU-bound property tests, and this run gives each 30 seconds.
+  # Where COVERAGE above says, which a job's own `if` cannot read.
   script-coverage:
     name: Script Core coverage (npm)
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group' && !inputs.version
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -346,6 +455,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
       - uses: ./.github/actions/dotnet
 
@@ -378,28 +492,46 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Layer 3's Blazor specs on the WebAssembly host (ADR-0370 section 11: the behaviour specs are
-  # the React host's) in five parts: each project (both browsers, and chrome-150's Layout Ceiling
-  # selection, ADR-0053) in shards, each on a runner of its own — two for each browser and one for
-  # chrome-150's few tests. The suite is the one playwright.config.mjs defines, unchanged;
-  # --project and --shard only choose which files a runner takes, and a shard is a set of whole
-  # spec files, so what a run shares — the OS clipboard, the records, a spec file's booted app
-  # (ADR-0056) — is never split between runners (ADR-0041).
+  # Layer 3, on the three hosts and in both browsers. The React host runs the behaviour specs (ADR-0350 section 13,
+  # ADR-0370 section 11): the Script Core under the built-in Chrome, with data the page holds, judged once for
+  # every adapter, and the React Wrappers' own specs. Both Blazor hosts run the Blazor specs: the WebAssembly
+  # DemoHost, and the Server host (ADR-0019, Definition of Done SRV-2), every page served over a circuit,
+  # prerendered, behind latency-proxy.mjs, with the host's own log read for CON-6. Beside Chrome runs chrome-150,
+  # the Layout Ceiling's selection (ADR-0053).
+  #
+  # The suite is the one playwright.config.mjs defines, unchanged; --project and --shard only choose which tests a
+  # runner takes, and a shard is a set of whole spec files, but for the two whose tests are dealt out one by one
+  # (ADR-0056, ADR-0920). Each runner drives four lanes, a worker in each with a host, a clipboard and records'
+  # turn of its own (lanes.sh, ADR-0920): a test mostly waits for the browser or a circuit, and one at a time
+  # left three of a runner's four cores idle. Each Blazor host takes two runners a browser, the Server host for its
+  # round trips and WebAssembly for its start. The first shard holds the differential test, whose tests are the
+  # longest, so `weights` (PWTEST_SHARD_WEIGHTS) gives it fewer of the tests, which is half of the time.
   browser:
-    name: Layer 3 on ${{ matrix.project }}, shard ${{ matrix.shard }}/${{ matrix.project == 'chrome-150' && 1 || 2 }} (Linux, headed)
-    needs: hosts
+    name: Layer 3 against the ${{ matrix.part.host }} host on ${{ matrix.browser }}, shard ${{ matrix.part.shard }}/${{ matrix.part.shards }} (Linux, headed)
+    needs: [changes, hosts]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        project: [chrome, msedge, chrome-150]
-        shard: [1, 2]
-        exclude:
-          - { project: chrome-150, shard: 2 }
+        browser: [chrome, msedge]
+        part:
+          - { host: react, shard: 1, shards: 1, weights: '' }
+          - { host: wasm, shard: 1, shards: 2, weights: '43:57' }
+          - { host: wasm, shard: 2, shards: 2, weights: '43:57' }
+          - { host: server, shard: 1, shards: 2, weights: '34:66' }
+          - { host: server, shard: 2, shards: 2, weights: '34:66' }
     steps:
+      # Every file but the filed records, six times the rest together: what stands under verification/ when the
+      # run ends is then the run's own.
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
+      # The published hosts run under .NET: the demo API server beside every host (ADR-0069), and the Server host.
       - uses: ./.github/actions/dotnet
 
       - name: The installed browsers the suite resolves by channel
@@ -407,181 +539,36 @@ jobs:
           google-chrome --version
           microsoft-edge --version
 
-      # The hosts the hosts job published, among them the demo API server the pages call
-      # (ADR-0069), which the suite starts beside the host. Its first start on a fresh runner
-      # generates the 20,000 trades the suite asks for, which takes about a second, well inside
-      # the webServer's timeout.
+      # The hosts the hosts job published, which the suite starts, one of each a lane. The demo API server's first
+      # start on a fresh runner generates the 20,000 trades the suite asks for, which takes about a second, well
+      # inside the webServer's timeout.
       - uses: actions/download-artifact@v8
         with:
           name: layer3-hosts
           path: hosts
 
-      # The screen is larger than any window the suite opens, so the chrome-150 project
-      # (ADR-0053: Chrome at --force-device-scale-factor=1.5, its viewport left to the
-      # window) gets its 1280x800 window whole — 1920x1200 device pixels.
-      - name: Layer 3, headed under xvfb
+      - name: Layer 3, headed, in four lanes
         working-directory: tests/browser
         env:
           EXGRID_HOSTS: ${{ github.workspace }}/hosts
+          EXGRID_HOSTING: ${{ matrix.part.host }}
           EXGRID_SOAK: ${{ env.LONG_RUN == 'true' && '1' || '' }}
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.part.weights }}
         run: >
-          xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24"
-          npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.project == 'chrome-150' && 1 || 2 }}
+          ./lanes.sh 4
+          npx playwright test --project=${{ matrix.browser }} ${{ matrix.browser == 'chrome' && '--project=chrome-150' || '' }}
+          --shard=${{ matrix.part.shard }}/${{ matrix.part.shards }}
 
       - name: Keep the run's records
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: layer3-records-${{ matrix.project }}-${{ matrix.shard }}
+          name: layer3-records-${{ matrix.part.host }}-${{ matrix.browser }}-${{ matrix.part.shard }}
           path: |
             verification/
             tests/browser/test-results/
           if-no-files-found: ignore
           retention-days: 30
-
-  # The check the WebAssembly run has always been, green only when every shard of it was.
-  # Always run: a job its `if` skips counts as passed for a required check, so a cancelled or
-  # skipped layer 3 would otherwise read as green. The one skip it passes is the changes job's.
-  browser-verdict:
-    name: Layer 3 on Chrome and Edge (Linux, headed)
-    needs: [changes, browser]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      # Passed when every shard did, or when a pull request of documents alone skipped them all.
-      - name: Every shard passed
-        run: >
-          test "${{ needs.browser.result }}" = success ||
-          { test "${{ needs.changes.outputs.layer3 }}" = false && test "${{ needs.browser.result }}" = skipped; }
-
-  # Layer 3's behaviour specs against the React DemoHost (ADR-0350 section 13, ADR-0370 section
-  # 11): the Script Core under the built-in Chrome, with data the page holds, judged once for
-  # every adapter, and the React Wrappers' own specs. Both browsers, and chrome-150's Layout
-  # Ceiling selection (ADR-0053). Not sharded: each project's run takes about twenty minutes.
-  browser-react:
-    name: Layer 3 against the React host on ${{ matrix.project }} (Linux, headed)
-    needs: hosts
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        project: [chrome, msedge, chrome-150]
-    steps:
-      - uses: actions/checkout@v7
-
-      # The React host's /pivot-db asks the demo API server, which runs published under .NET.
-      - uses: ./.github/actions/dotnet
-
-      - name: The installed browsers the suite resolves by channel
-        run: |
-          google-chrome --version
-          microsoft-edge --version
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: layer3-hosts
-          path: hosts
-
-      - name: Layer 3 against the React host, headed under xvfb
-        working-directory: tests/browser
-        env:
-          EXGRID_HOSTS: ${{ github.workspace }}/hosts
-          EXGRID_HOSTING: react
-        run: >
-          xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24"
-          npx playwright test --project=${{ matrix.project }}
-
-      - name: Keep the run's records
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: layer3-records-react-${{ matrix.project }}
-          path: |
-            verification/
-            tests/browser/test-results/
-          if-no-files-found: ignore
-          retention-days: 30
-
-  # The Blazor specs against the Blazor Server host (ADR-0019, Definition of Done SRV-2):
-  # every page served over a circuit, prerendered, behind latency-proxy.mjs, with the host's
-  # own log read for CON-6. Split the same way, with a verdict job of its own, so the
-  # WebAssembly run keeps its check name.
-  # The React host's run holds the behaviour specs, which no other host runs (ADR-0370 section 11),
-  # so it is judged the way the Blazor hosts' runs are, by one check that is never skipped.
-  browser-react-verdict:
-    name: Layer 3 on Chrome and Edge against the React host (Linux, headed)
-    needs: [changes, browser-react]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      # Passed when every project did, or when a pull request of documents alone skipped them all.
-      - name: Every project passed
-        run: >
-          test "${{ needs.browser-react.result }}" = success ||
-          { test "${{ needs.changes.outputs.layer3 }}" = false && test "${{ needs.browser-react.result }}" = skipped; }
-
-  browser-server:
-    name: Layer 3 against the Server host on ${{ matrix.project }}, shard ${{ matrix.shard }}/${{ matrix.project == 'chrome-150' && 1 || 2 }} (Linux, headed)
-    needs: hosts
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        project: [chrome, msedge, chrome-150]
-        shard: [1, 2]
-        exclude:
-          - { project: chrome-150, shard: 2 }
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/dotnet
-
-      - name: The installed browsers the suite resolves by channel
-        run: |
-          google-chrome --version
-          microsoft-edge --version
-
-      # As beside the WebAssembly host: the published hosts, the demo API server started with
-      # 20,000 trades.
-      - uses: actions/download-artifact@v8
-        with:
-          name: layer3-hosts
-          path: hosts
-
-      - name: Layer 3 against the Server host, headed under xvfb
-        working-directory: tests/browser
-        env:
-          EXGRID_HOSTS: ${{ github.workspace }}/hosts
-          EXGRID_HOSTING: server
-          EXGRID_SOAK: ${{ env.LONG_RUN == 'true' && '1' || '' }}
-        run: >
-          xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24"
-          npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.project == 'chrome-150' && 1 || 2 }}
-
-      - name: Keep the run's records
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: layer3-records-server-${{ matrix.project }}-${{ matrix.shard }}
-          path: |
-            verification/
-            tests/browser/test-results/
-          if-no-files-found: ignore
-          retention-days: 30
-
-  browser-server-verdict:
-    name: Layer 3 on Chrome and Edge against the Server host (Linux, headed)
-    needs: [changes, browser-server]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      # Passed when every shard did, or when a pull request of documents alone skipped them all.
-      - name: Every shard passed
-        run: >
-          test "${{ needs.browser-server.result }}" = success ||
-          { test "${{ needs.changes.outputs.layer3 }}" = false && test "${{ needs.browser-server.result }}" = skipped; }
 
   # The rows the Definition of Done once checked by hand on a Windows desktop (ADR-0450), on the
   # hosted runner's own desktop: an interactive session whose display scale is set the way Settings
@@ -603,6 +590,11 @@ jobs:
       EXGRID_HOSTS: ${{ github.workspace }}/hosts
     steps:
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
       # The hosts run published; the demo API server beside them runs under .NET.
       - uses: ./.github/actions/dotnet
@@ -681,6 +673,11 @@ jobs:
       EXGRID_HOSTS: ${{ github.workspace }}/hosts
     steps:
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
       - uses: ./.github/actions/dotnet
 
@@ -744,6 +741,11 @@ jobs:
       KB3: 'ED-19: after a refused fill|cases 12 and 13|main keys case 5|LV-13: a Ctrl\+Enter fill|on an Apple platform'
     steps:
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
       - uses: ./.github/actions/dotnet
 
@@ -797,6 +799,11 @@ jobs:
       range: ${{ steps.floor.outputs.range }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
       - uses: ./.github/actions/dotnet
 
@@ -850,7 +857,7 @@ jobs:
           retention-days: 7
 
   mudblazor-floor:
-    name: WR-10, layer 3 at the MudBlazor floor against ${{ matrix.hosting }} on ${{ matrix.project }}, shard ${{ matrix.shard }}/${{ matrix.project == 'chrome-150' && 1 || 2 }} (Linux, headed)
+    name: WR-10, layer 3 at the MudBlazor floor against ${{ matrix.hosting }} on ${{ matrix.browser }} (Linux, headed)
     needs: mudblazor-floor-hosts
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -858,10 +865,7 @@ jobs:
       fail-fast: false
       matrix:
         hosting: [wasm, server]
-        project: [chrome, msedge, chrome-150]
-        shard: [1, 2]
-        exclude:
-          - { project: chrome-150, shard: 2 }
+        browser: [chrome, msedge]
     env:
       # The tests that run under a Wrapper: those whose file, describe or title names MudBlazor or mud
       # (the ?chrome=mud variants among them), and, by name, those that open a page under a Wrapper
@@ -869,6 +873,11 @@ jobs:
       WRAPPED: "[Mm]ud|is not the grid's \\(KB-35|apply the condition \\(KB-31, SRV-5\\)|Escape, Escape straight after an Inner Popup|a menu taking the keyboard a round trip late|with and without a Wrapper|SH-46/DC-59: the Selection's outline|the palette reaches the pane|RI-3: every page opens|inspectors\\.spec\\.mjs|WR-7a|DC-58: a bold number that fits"
     steps:
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
       - uses: ./.github/actions/dotnet
 
@@ -882,20 +891,21 @@ jobs:
           name: mudblazor-floor-hosts
           path: hosts
 
-      - name: The tests under a Wrapper, headed under xvfb
+      # Beside Chrome runs chrome-150, in four lanes, as in the browser job.
+      - name: The tests under a Wrapper, headed, in four lanes
         working-directory: tests/browser
         env:
           EXGRID_HOSTS: ${{ github.workspace }}/hosts
           EXGRID_HOSTING: ${{ matrix.hosting }}
         run: >
-          xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24"
-          npx playwright test --grep "$WRAPPED" --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.project == 'chrome-150' && 1 || 2 }}
+          ./lanes.sh 4
+          npx playwright test --grep "$WRAPPED" --project=${{ matrix.browser }} ${{ matrix.browser == 'chrome' && '--project=chrome-150' || '' }}
 
       - name: Keep the run's records
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: layer3-records-mudblazor-floor-${{ matrix.hosting }}-${{ matrix.project }}-${{ matrix.shard }}
+          name: layer3-records-mudblazor-floor-${{ matrix.hosting }}-${{ matrix.browser }}
           path: |
             verification/
             tests/browser/test-results/
@@ -945,101 +955,54 @@ jobs:
             done
           done
 
-  # The spec files a push to a pull request changes, each run three times over on each host and
-  # browser (tests/browser/README.md, "Before a new or changed spec goes in"). A test that
+  # The spec files a push to a pull request changes (the changes job lists them), each run three times over on
+  # each host and in both browsers (tests/browser/README.md, "Before a new or changed spec goes in"). A test that
   # fails one time in a few fails here, on the branch that wrote it, rather than later on a
   # branch that did not touch it. Only the files themselves: a change to a helper they import is
   # the full run's to cover. retries stays 0 (ADR-0026), so a repeat that fails is a failure, and
   # counted-run.sh fails the job unless every test the files list ran three times (ADR-0220).
+  # Only on a pull request: a merge queue's group (ADR-0690) carries heads whose changed specs were
+  # repeated on their own pull requests, and repeating them all again together is hours of runners.
   browser-repeat:
-    name: Changed specs, three times, against ${{ matrix.hosting }} on ${{ matrix.project }} (Linux, headed)
-    needs: hosts
-    # Only on a pull request: a merge queue's group (ADR-0690) carries heads whose changed specs were
-    # repeated on their own pull requests, and repeating them all again together is hours of runners.
-    if: github.event_name == 'pull_request'
+    name: Changed specs, three times, against ${{ matrix.hosting }} (Linux, headed)
+    needs: [changes, hosts]
+    if: needs.changes.outputs.specs != ''
     runs-on: ubuntu-24.04
     # Three times over is three full runs of each file, on one runner: a pull request that changes
-    # a third of the suite takes about two hours.
+    # a third of the suite took about two hours, one test at a time.
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
         hosting: [wasm, server, react]
-        project: [chrome, msedge]
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-
-      # The spec files the pull request adds or changes against its base (its merge commit is
-      # HEAD here) that this push changed. A merge of the base brings the base's changes, which
-      # are not the pull request's and drop out. The push that opens the pull request, and one
-      # whose earlier head is not in the history, take all of the pull request's. Only what the
-      # push changed, so the job ends inside the full run's time: it first took every spec file
-      # the pull request changes, on every push, and on #42 that was 17 files and 1158 tests,
-      # longer than the full run (run 36952902974).
-      - name: The spec files this push changes
-        id: changed
-        env:
-          BASE: ${{ github.base_ref }}
-          BEFORE: ${{ github.event.action == 'synchronize' && github.event.before || '' }}
-          AFTER: ${{ github.event.pull_request.head.sha }}
-        run: |
-          in_pr=$(git diff --name-only --diff-filter=AMR "origin/${BASE}...HEAD" -- 'tests/browser/*.spec.mjs')
-          if [ -n "${BEFORE}" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            in_push=$(git diff --name-only "${BEFORE}" "${AFTER}" -- 'tests/browser/*.spec.mjs')
-            changed=$(comm -12 <(printf '%s\n' "${in_pr}" | sort -u) <(printf '%s\n' "${in_push}" | sort -u))
-          else
-            changed=${in_pr}
-          fi
-          # A file the pull request changes only in comments runs as it did on the base, so it is not
-          # repeated: every line the pull request adds or removes in it is blank or a comment. On
-          # #137 the spec lint's allowances touched 46 files, and repeating them all took the jobs
-          # past their hour.
-          code=""
-          for file in ${changed}; do
-            if git diff -U0 "origin/${BASE}...HEAD" -- "${file}" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' \
-              | grep -qvE '^[-+][[:space:]]*(//.*|/?\*.*)?$'; then
-              code="${code} ${file}"
-            else
-              echo "Not repeated, changed only in comments: ${file}"
-            fi
-          done
-          changed=${code}
-          specs=$(printf '%s\n' ${changed} | sed '/^$/d; s#^tests/browser/##' | tr '\n' ' ')
-          echo "specs=${specs}" >> "$GITHUB_OUTPUT"
-          echo "Repeated: ${specs:-none}"
-          # A push that changes no spec file in code, a helper alone among them, repeats nothing, and the
-          # job's few seconds are that, said where the check is read rather than only in its log.
-          if [ -z "${specs}" ]; then
-            echo "Nothing repeated: this push changes no spec file of the pull request's in code." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/verification/
 
       - uses: ./.github/actions/dotnet
-        if: steps.changed.outputs.specs != ''
 
       # As in the full run: the published hosts, the demo API server among them (ADR-0069).
       - uses: actions/download-artifact@v8
-        if: steps.changed.outputs.specs != ''
         with:
           name: layer3-hosts
           path: hosts
 
-      - name: The changed specs, three times, headed under xvfb
-        if: steps.changed.outputs.specs != ''
+      - name: The changed specs, three times, headed, in four lanes
         working-directory: tests/browser
         env:
           EXGRID_HOSTS: ${{ github.workspace }}/hosts
           EXGRID_HOSTING: ${{ matrix.hosting }}
-        run: >
-          xvfb-run --auto-servernum --server-args="-screen 0 2560x1600x24"
-          ./counted-run.sh 3 ${{ steps.changed.outputs.specs }} --project=${{ matrix.project }}
+        run: ./lanes.sh 4 ./counted-run.sh 3 ${{ needs.changes.outputs.specs }} --project=chrome --project=msedge
 
       - name: Keep the run's records
-        if: always() && steps.changed.outputs.specs != ''
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: layer3-repeat-${{ matrix.hosting }}-${{ matrix.project }}
+          name: layer3-repeat-${{ matrix.hosting }}
           path: |
             verification/
             tests/browser/test-results/
@@ -1048,6 +1011,8 @@ jobs:
 
   package:
     name: Packages, taken as a Consumer takes them
+    needs: changes
+    if: needs.changes.outputs.judged == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1084,6 +1049,8 @@ jobs:
   # text, which the script-core job cannot, and npm packs one of the two, which the package job does not.
   mcp:
     name: The MCP servers, packed and compared
+    needs: changes
+    if: needs.changes.outputs.judged == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1113,6 +1080,72 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
+
+  # The one check main's ruleset asks for, green only when every job of the run was, or was left out for a reason
+  # the changes job gives. Always run: a job its `if` skips counts as passed for a required check, so a cancelled or
+  # skipped run would otherwise read as green. It carries the name the ruleset has asked for since the merge queue
+  # was turned on (ADR-0690), when it judged the React host's shards alone, and the queue merged while the other
+  # hosts were still running. A ruleset is changed by hand, and every open pull request reports this name: it is
+  # renamed when the ruleset is (ADR-0920).
+  verdict:
+    name: Layer 3 on Chrome and Edge against the React host (Linux, headed)
+    needs:
+      - changes
+      - tests
+      - script-core
+      - package
+      - mcp
+      - hosts
+      - browser
+      - browser-repeat
+      - windows-desktop
+      - windows-ime
+      - macos-desktop
+      - mudblazor-floor-hosts
+      - mudblazor-floor
+      - mudblazor-range
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Every job named above passed, or was skipped. Which skips are right is the changes job's to say: none when it
+      # failed itself; layer 3's when there was nothing for it to judge; the rest of the gates only for a tree judged
+      # already. The desktops, the MudBlazor floor and the repeats are left out of most runs, and a skip that comes
+      # from a job before them failing is that job's failure here.
+      - name: Every job passed, or had nothing to judge
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          JUDGED: ${{ needs.changes.outputs.judged }}
+          LAYER3: ${{ needs.changes.outputs.layer3 }}
+        run: |
+          jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"${RESULTS}" | sort
+          must='["changes"]'
+          if [ -z "${JUDGED}" ]; then must=$(jq -c '. + ["tests", "script-core", "package", "mcp"]' <<<"${must}"); fi
+          if [ "${LAYER3}" != false ]; then must=$(jq -c '. + ["hosts", "browser"]' <<<"${must}"); fi
+          failed=$(jq -r --argjson must "${must}" 'to_entries[] | .key as $job
+            | select(.value.result != "success" and (.value.result != "skipped" or ($must | index($job) != null)))
+            | "\($job): \(.value.result)"' <<<"${RESULTS}")
+          if [ -n "${failed}" ]; then
+            while IFS= read -r job; do echo "::error::${job}"; done <<<"${failed}"
+            # GitHub's macOS machines are short of what is asked of them since November 2026 (ADR-0920 section 3).
+            if grep -q ': cancelled$' <<<"${failed}"; then
+              echo "::notice::A cancelled job with no step run never got a machine from GitHub. Re-running the failed jobs runs it and this verdict alone."
+            fi
+            exit 1
+          fi
+
+      # What the next run on this very tree looks for (the changes job): written only by a run that judged it whole,
+      # so not by one that skipped layer 3 for documents alone, nor by one that skipped what another had judged.
+      - name: The tree this run judged
+        if: needs.changes.outputs.judged == '' && needs.changes.outputs.layer3 == 'true'
+        run: echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > judged.txt
+      - if: needs.changes.outputs.judged == '' && needs.changes.outputs.layer3 == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: judged-${{ needs.changes.outputs.tree }}
+          path: judged.txt
+          overwrite: true
+          retention-days: 3
 
   badges:
     name: Publish the coverage badges

@@ -1233,6 +1233,23 @@ for (const chrome of ['builtin', 'mud']) {
     });
 }
 
+// PV-40, ADR-0451 (2026-12-24): the pivot asks .NET one question at a time, so one called off that .NET never said had
+// ended left the report on the layout before it for good. The interop between the two is the browser's and .NET's own,
+// which no other layer runs.
+test('PV-40: a field ticked while .NET still answers the question before it is in the report @blazor', async ({ page }) => {
+    // The source's answers wait for the page's button, so the first question is out when the field is ticked.
+    await page.goto('/pivot?first=held');
+    await stylesheetsLoaded(page);
+    await expect(entry(page, 'Region')).toBeVisible({ timeout: 30_000 });
+    await expect(report(page)).toHaveCount(0);
+    await setTicked(field(page, 'Notional').getByRole('checkbox'));
+    await expect.poll(() => entriesOf(page, 'Values')).toEqual(['Sum of P&L', 'Sum of Notional']);
+
+    await page.locator('#pivot-answer-first').click();
+    await settled(report(page));
+    await expect(report(page).getByRole('columnheader', { name: 'Sum of Notional', exact: true }).first()).toBeVisible();
+});
+
 test('ADR-0062/0030: the palette reaches the pane, the entries and the − button, light and dark @blazor', async ({ page }) => {
     await open(page, 'mud');
     const colours = () => page.evaluate(() => {

@@ -3,13 +3,20 @@
 Several branches are written at once, each by its own session. An ADR, a ticket, a Windows run or a
 Sheet Document version takes a number. Two branches that take the same number never conflict in git,
 because their files have different names. The collision only shows after both have merged, as two
-ADR-0063s. So **a branch takes numbers only from a block reserved for it here.** It reserves the
-block on `main` before it uses the first number.
+ADR-0063s. So **a branch takes numbers only from a block reserved for it here.**
 
-- **To reserve:** add a row below, commit with `[skip ci]` in the message, and push to `main`. Take
-  the next free block. Don't take a number between blocks. *(Until 2026-10-05 the reservations were
-  pushed to `claude/exsheet-start-8cx3v1`, which is no longer worked on.)*
-- **When a branch merges,** its row stays. Its unused numbers stay unused.
+- **To reserve:** write a file of your own in [`numbering/`](numbering), in your own pull request:
+  `adr-0920.md` for the ADRs from 0920, `sheet-document-16.md`, `exsheet-ticket-300.md`, `windows-run-19.md`. It
+  says the numbers, the branch and what they are for, as a row below does. Take a block of ten ADRs, the next no
+  file and no row has. Where a project's coordinator gives out the blocks, take the one it gives: it knows the
+  blocks of the branches that have not merged. Don't take a number between blocks. *(Since 2026-12-24,
+  [ADR-0920](../adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md) section 6. Until
+  then a reservation was a row in the tables below, and every branch wrote its row at the same place: of the
+  eleven stacks of pull requests open that day, ten changed the last line of the first table, so each one that
+  merged made the others conflict. **The tables stay as they are and take no new row.** Until 2026-10-05 the
+  reservations were pushed to `claude/exsheet-start-8cx3v1`, which is no longer worked on, and then to `main`,
+  which a session cannot push to.)*
+- **When a branch merges,** its file or its row stays. Its unused numbers stay unused.
 - **A number already used on two branches** is settled by moving the later branch's into its own
   block. The ADR says what it was numbered before.
 

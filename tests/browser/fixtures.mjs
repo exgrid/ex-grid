@@ -27,16 +27,37 @@ export const RECORD_DIR = (() => {
     return `../../verification/${day}-${platform}`;
 })();
 
-// Several tests write each file and the read-modify-write below is not atomic. It is
-// safe only because playwright.config.mjs pins `workers: 1, fullyParallel: false` — one
-// of the reasons it does (ADR-0056). If that ever relaxes, this needs a lock, and the
-// symptom will be a key missing from a record.
+// Several tests write each file, one worker of them in each of the run's lanes (ADR-0920), and the
+// read-modify-write below is not atomic: two at once would drop a key from a record. So one writes at
+// a time, holding the file's lock, a directory beside it, which only one process can make. A write takes
+// a millisecond, so a lock that stands for ten seconds was left by a worker that died inside one, and
+// that is said rather than waited out or written past.
 function update(file, change) {
     fs.mkdirSync(RECORD_DIR, { recursive: true });
     const path = `${RECORD_DIR}/${file}`;
-    const all = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, 'utf8')) : {};
-    change(all);
-    fs.writeFileSync(path, `${JSON.stringify(all, null, 2)}\n`);
+    const lock = `${path}.lock`;
+    const until = Date.now() + 10_000;
+    for (;;) {
+        try {
+            fs.mkdirSync(lock);
+            break;
+        } catch (error) {
+            if (error.code !== 'EEXIST') {
+                throw error;
+            }
+            if (Date.now() > until) {
+                throw new Error(`${lock} has stood for ten seconds: a worker ended while it wrote ${file}. Remove it, and read the record for a key it lacks.`);
+            }
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2);
+        }
+    }
+    try {
+        const all = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, 'utf8')) : {};
+        change(all);
+        fs.writeFileSync(path, `${JSON.stringify(all, null, 2)}\n`);
+    } finally {
+        fs.rmdirSync(lock);
+    }
 }
 
 /** Merges observational numbers into metrics.json under the project's key. */

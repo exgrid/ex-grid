@@ -23,6 +23,10 @@ import { scenarios } from './differential-products.mjs';
 // Escape cancels (ADR-0380 §3), so a grid's steps settle, `(settled)`, before an Escape drawn after a
 // step that may have committed (differential-products.mjs).
 
+// Nothing passes between these tests, and together they outlast every other file several times over: a run of
+// several lanes deals them out one at a time, where it keeps another file's with one worker (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
+
 function differential(product, scenario, makeSteps, fixedSeeds) {
     for (const seed of seedsOf(fixedSeeds)) {
         test(`ADR-0240 §8: ${product} ends the same typed fast and slow, seed ${seed} @blazor`, { tag: SPREAD }, async ({ page }, testInfo) => {

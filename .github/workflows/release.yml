@@ -163,9 +163,10 @@ jobs:
       # The soak on both browsers and both hosts, and ST-1 at 10⁶ rows, for a version without a
       # suffix and a release candidate: the tag's own proof at the commit it publishes (ADR-0205).
       long: ${{ needs.admit.outputs.long == 'true' }}
-    # ci.yml's badges job asks for contents: write. It never runs on a tag, but a called
-    # workflow may not ask for more than its caller grants.
+    # ci.yml's badges job asks for contents: write, and its changes job for actions: read. Neither uses it on a
+    # tag, but a called workflow may not ask for more than its caller grants.
     permissions:
+      actions: read
       contents: write
 
   publish:

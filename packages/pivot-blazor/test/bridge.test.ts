@@ -3,7 +3,7 @@
 // a question crosses to .NET as PivotJson and its answer comes back as the answer .NET gave, that a question
 // abandoned is cancelled in .NET, that a Refresh is answered before the question after it, and that a field and a
 // notice arrive as .NET declared them.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { gridCommandIds } from '@ex-grid/core';
 import {
     LocalPivotReportSource, PivotJson, PivotSourceFeatures, RecordPivotSource, createPivotLayout, pivotQuery, pivotRecordField, pivotWordIdList,
@@ -41,6 +41,8 @@ class FakeDotNet implements DotNetHandle {
         switch (method) {
             case 'Aggregate': {
                 if (this.hold !== undefined) await this.hold;
+                // A question called off is answered as failed, as .NET answers it (ADR-0451): its token was cancelled.
+                if (this.calls.some(call => call.method === 'Cancel' && call.args[0] === args[1])) return JSON.stringify({ failed: 'A task was canceled.' });
                 // PivotSourceCrossing.Failed: the source's own words, in place of an answer.
                 if (this.failing !== undefined) return JSON.stringify({ failed: this.failing });
                 return PivotJson.writeAnswer(this.inner.aggregateNow(PivotJson.readQuery(String(args[2]))));
@@ -110,7 +112,7 @@ describe('a C# Pivot Source seen from the browser (ADR-0370 sections 1 and 3)', 
         await expect(source.aggregate(byRegion)).rejects.toThrow('The page cut the server off.');
     });
 
-    it('cancels in .NET a question the pivot abandoned', async () => {
+    it('cancels in .NET a question the pivot abandoned, which fails as abandoned', async () => {
         const dotnet = new FakeDotNet();
         const held = gate();
         dotnet.hold = held.promise;
@@ -119,11 +121,37 @@ describe('a C# Pivot Source seen from the browser (ADR-0370 sections 1 and 3)', 
         const asked = source.aggregate(byRegion, controller.signal);
         await Promise.resolve();
 
-        controller.abort();
+        controller.abort(new Error('another question took its place'));
         held.open();
-        await asked;
+        await expect(asked).rejects.toThrow('another question took its place');
         const call = dotnet.calls.find(each => each.method === 'Aggregate')?.args[1];
         expect(dotnet.calls.filter(each => each.method === 'Cancel').map(each => each.args[0])).toEqual([call]);
+    });
+
+    it('answers the report asked after one the pivot abandoned, once .NET has let the abandoned one go (ADR-0451)', async () => {
+        const dotnet = new FakeDotNet();
+        const held = gate();
+        dotnet.hold = held.promise;
+        const reports = new LocalPivotReportSource(new DotNetPivotSource(dotnet, wire));
+        const report = (field: string, signal?: AbortSignal) => reports.window({
+            requestId: field,
+            layout: createPivotLayout({ rows: [{ field }], values: [{ field: 'Amount', aggregation: 'count' }] }),
+            settings: {},
+            window: { start: 0, count: 10 },
+        }, signal);
+        const controller = new AbortController();
+        const abandoned = report('Region', controller.signal);
+        const wanted = report('Amount');
+        await vi.waitFor(() => { expect(dotnet.calls.map(call => call.method)).toEqual(['Aggregate']); });
+
+        controller.abort();
+        expect(dotnet.calls.map(call => call.method)).toEqual(['Aggregate', 'Cancel']);
+        held.open();
+        await expect(abandoned).rejects.toThrow(DOMException);
+        const answered = await wanted;
+        expect(answered.requestId).toBe('Amount');
+        expect(answered.refusal).toBeUndefined();
+        expect(dotnet.calls.map(call => call.method)).toEqual(['Aggregate', 'Cancel', 'Aggregate']);
     });
 
     it('answers a question asked after a Refresh only once .NET has refreshed', async () => {
