@@ -59,6 +59,10 @@ internal static class KeyboardByHand
         new("Editing", "[Ctrl] + [Enter] while editing", "Write what was typed into every selected cell, as one paste.", Bulk, ["ADR-0007"], Canonical: ["Control+Enter"]),
         new("Editing", "[Ctrl] + [D] / [Ctrl] + [R]", "Fill down / fill right across the selection, as one paste.", Bulk, ["ADR-0035"], Canonical: ["Control+d", "Control+r"]),
         new("Editing", "[Delete]", "Clear the selected cells: one OnClear, never a paste of empty text.", Bulk, ["ADR-0054"], Canonical: ["Delete"]),
+        // Outside ExGrid's key table, and answered only on a grid given the handler (ADR-0858).
+        new("Editing", "[Ctrl] + [Shift] + [+]", "Add rows above the selection, as many as it has, forwarded as OnInsertRows. The number pad's [+] needs no [Shift].",
+            "exgrid/editing#adding-and-deleting-rows", ["ADR-0858"]),
+        new("Editing", "[Ctrl] + [-]", "Delete the rows the selection touches, forwarded as OnDeleteRows.", "exgrid/editing#adding-and-deleting-rows", ["ADR-0858"]),
         new("Editing", "[Ctrl] + [Z]", "Undo, forwarded to your application as OnUndo. While editing, it undoes the typing instead, from the edit's own history.", Bulk, ["ADR-0007", "ADR-0380"], Canonical: ["Control+z"]),
         new("Editing", "[Ctrl] + [Y] / [Ctrl] + [Shift] + [Z]", "Redo, forwarded to your application as OnRedo. While editing, it redoes the typing undone instead.", Bulk, ["ADR-0007", "ADR-0380"], Canonical: ["Control+y", "Control+Shift+z"]),
         new("Clipboard", "[Ctrl] + [C] / [Ctrl] + [Insert]",

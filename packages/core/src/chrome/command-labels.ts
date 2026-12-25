@@ -9,6 +9,7 @@ import { filterPanelWords } from './filter-panel-words';
 import { findPanelWords } from './find-panel-labels';
 import { markWords } from './mark-words';
 import { errorStepWords, pendingCommitWords, refusalWords, rowCommandRefusalWords } from './refusal-words';
+import { rowWords } from './row-words';
 import { selectionWords } from './selection-words';
 import { summaryWords } from './summary-words';
 
@@ -44,6 +45,9 @@ const words: ReadonlyMap<string, string> = new Map([
     [gridCommandIds.fill, 'Fill'],
     [gridCommandIds.edit, 'Edit'],
     [gridCommandIds.clear, 'Clear contents'],
+    [gridCommandIds.insertRowsAbove, 'Insert rows above'],
+    [gridCommandIds.insertRowsBelow, 'Insert rows below'],
+    [gridCommandIds.deleteRows, 'Delete rows'],
     [gridLabelIds.grid, 'Grid'],
     [gridLabelIds.nameBox, 'Name Box'],
     [gridLabelIds.searchBox, 'Search the rows'],
@@ -80,6 +84,7 @@ const words: ReadonlyMap<string, string> = new Map([
     ...errorStepWords,
     ...markWords,
     ...selectionWords,
+    ...rowWords,
     ...summaryWords,
     ...errorCountWords,
     ...columnWidthWords,

@@ -269,10 +269,18 @@ const ExGrid.Chrome.FilterBuilderLabelIds.Title = "filter-builder-title" -> stri
 const ExGrid.Chrome.FilterBuilderLabelIds.Value = "filter-builder-value" -> string!
 const ExGrid.Chrome.FilterBuilderLabelIds.ValueMissing = "filter-builder-value-missing" -> string!
 const ExGrid.Chrome.GridCommandIds.Columns = "columns" -> string!
+const ExGrid.Chrome.GridCommandIds.DeleteRows = "delete-rows" -> string!
+const ExGrid.Chrome.GridCommandIds.InsertRowsAbove = "insert-rows-above" -> string!
+const ExGrid.Chrome.GridCommandIds.InsertRowsBelow = "insert-rows-below" -> string!
 const ExGrid.Chrome.GridCommandIds.PinTrailing = "pin-trailing" -> string!
 const ExGrid.Chrome.GridLabelIds.FilterRowField = "filter-row-field" -> string!
 const ExGrid.Chrome.GridLabelIds.SearchBox = "search-box" -> string!
 const ExGrid.Chrome.GridLabelIds.SearchBoxClear = "search-box-clear" -> string!
+const ExGrid.Chrome.RowLabelIds.Added = "rows-added" -> string!
+const ExGrid.Chrome.RowLabelIds.AddedHidden = "rows-added-hidden" -> string!
+const ExGrid.Chrome.RowLabelIds.Deleted = "rows-deleted" -> string!
+const ExGrid.Chrome.RowLabelIds.RefusedEmptySelection = "refused-rows-empty-selection" -> string!
+const ExGrid.Chrome.RowLabelIds.RefusedWholeColumns = "refused-rows-whole-columns" -> string!
 const ExGrid.Chrome.ScriptSlotAttributes.FilterPeriod = "data-ex-filter-period" -> string!
 const ExGrid.FilterGroup.MaxDepth = 8 -> int
 ExGrid.Cells.GridEditIntent<TRow>.IsRead.get -> bool
@@ -297,6 +305,7 @@ ExGrid.Chrome.GridFilterPeriodView.Id.get -> string!
 ExGrid.Chrome.GridFilterPeriodView.Id.init -> void
 ExGrid.Chrome.GridFilterPeriodView.Label.get -> string!
 ExGrid.Chrome.GridFilterPeriodView.Label.init -> void
+ExGrid.Chrome.RowLabelIds
 ExGrid.ColumnChoice
 ExGrid.ColumnChoice.<Clone>$() -> ExGrid.ColumnChoice!
 ExGrid.ColumnChoice.ColumnChoice(string! Name, string? Header = null) -> void
@@ -320,6 +329,43 @@ ExGrid.ColumnCondition.Spec.get -> ExGrid.FilterSpec!
 ExGrid.ColumnCondition.Spec.init -> void
 ExGrid.ColumnEditor<TRow>
 ExGrid.ColumnsChosen
+ExGrid.Components.ExGrid<TRow>.OnDeleteRows.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.GridDeleteRowsIntent!>
+ExGrid.Components.ExGrid<TRow>.OnDeleteRows.set -> void
+ExGrid.Components.ExGrid<TRow>.OnInsertRows.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.GridInsertRowsIntent<TRow!>!>
+ExGrid.Components.ExGrid<TRow>.OnInsertRows.set -> void
+ExGrid.Components.GridRefusal<TRow>.Rows
+ExGrid.Components.GridRefusal<TRow>.Rows.Deconstruct(out ExGrid.Rows.RowsRefusalReason Reason) -> void
+ExGrid.Components.GridRefusal<TRow>.Rows.Reason.get -> ExGrid.Rows.RowsRefusalReason
+ExGrid.Components.GridRefusal<TRow>.Rows.Reason.init -> void
+ExGrid.Components.GridRefusal<TRow>.Rows.Rows(ExGrid.Rows.RowsRefusalReason Reason) -> void
+ExGrid.InMemoryGridSource<TRow>.DeleteRows(System.Collections.Generic.IReadOnlyList<TRow>! rows) -> void
+ExGrid.InMemoryGridSource<TRow>.InsertRows(System.Collections.Generic.IReadOnlyList<TRow>! rows) -> void
+ExGrid.InMemoryGridSource<TRow>.InsertRowsAfter(System.Collections.Generic.IReadOnlyList<TRow>! rows, TRow? beside) -> void
+ExGrid.InMemoryGridSource<TRow>.InsertRowsBefore(System.Collections.Generic.IReadOnlyList<TRow>! rows, TRow? beside) -> void
+ExGrid.InMemoryGridSource<TRow>.OwnRowsAt(System.Collections.Generic.IReadOnlyList<ExGrid.RowRange>! ranges, int rowSequenceVersion) -> System.Collections.Generic.IReadOnlyList<TRow>!
+ExGrid.Rows.GridDeleteRowsIntent
+ExGrid.Rows.GridDeleteRowsIntent.Count.get -> int
+ExGrid.Rows.GridDeleteRowsIntent.Deleted(int? count = null) -> void
+ExGrid.Rows.GridDeleteRowsIntent.Ranges.get -> System.Collections.Generic.IReadOnlyList<ExGrid.RowRange>!
+ExGrid.Rows.GridDeleteRowsIntent.RowSequenceVersion.get -> int
+ExGrid.Rows.GridInsertRowsIntent<TRow>
+ExGrid.Rows.GridInsertRowsIntent<TRow>.Added(System.Collections.Generic.IReadOnlyList<TRow!>! rows) -> void
+ExGrid.Rows.GridInsertRowsIntent<TRow>.AddedAt(int? position, int? count = null, bool hidden = false) -> void
+ExGrid.Rows.GridInsertRowsIntent<TRow>.Beside.get -> TRow?
+ExGrid.Rows.GridInsertRowsIntent<TRow>.Count.get -> int
+ExGrid.Rows.GridInsertRowsIntent<TRow>.Position.get -> int
+ExGrid.Rows.GridInsertRowsIntent<TRow>.RowSequenceVersion.get -> int
+ExGrid.Rows.GridInsertRowsIntent<TRow>.Side.get -> ExGrid.Rows.RowSide
+ExGrid.Rows.RowSide
+ExGrid.Rows.RowSide.Above = 0 -> ExGrid.Rows.RowSide
+ExGrid.Rows.RowSide.Below = 1 -> ExGrid.Rows.RowSide
+ExGrid.Rows.RowsRefusalReason
+ExGrid.Rows.RowsRefusalReason.EmptySelection = 0 -> ExGrid.Rows.RowsRefusalReason
+ExGrid.Rows.RowsRefusalReason.WholeColumns = 1 -> ExGrid.Rows.RowsRefusalReason
+override ExGrid.Components.GridRefusal<TRow>.Rows.Equals(object? obj) -> bool
+override ExGrid.Components.GridRefusal<TRow>.Rows.GetHashCode() -> int
+override ExGrid.Components.GridRefusal<TRow>.Rows.ToString() -> string!
+override sealed ExGrid.Components.GridRefusal<TRow>.Rows.Equals(ExGrid.Components.GridRefusal<TRow!>? other) -> bool
 static ExGrid.ColumnsChosen.operator ==(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
 static ExGrid.ColumnsChosen.operator !=(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
 override ExGrid.ColumnsChosen.ToString() -> string!
@@ -638,9 +684,13 @@ virtual ExGrid.ComputedColumnChange.PrintMembers(System.Text.StringBuilder! buil
 virtual ExGrid.FilterCondition.EqualityContract.get -> System.Type!
 virtual ExGrid.FilterCondition.Equals(ExGrid.FilterCondition? other) -> bool
 virtual ExGrid.FilterCondition.PrintMembers(System.Text.StringBuilder! builder) -> bool
+~ExGrid.Components.GridRefusal<TRow>.Rows.Equals(ExGrid.Components.GridRefusal<TRow>.Rows? other) -> bool
 ~ExGrid.Components.GridRefusal<TRow>.RowToggle.Equals(ExGrid.Components.GridRefusal<TRow>.RowToggle? other) -> bool
+~override ExGrid.Components.GridRefusal<TRow>.Rows.<Clone>$() -> ExGrid.Components.GridRefusal<TRow>.Rows!
 ~override ExGrid.Components.GridRefusal<TRow>.RowToggle.<Clone>$() -> ExGrid.Components.GridRefusal<TRow>.RowToggle!
 ~override ExGrid.GridGroupSpan<TRow>.Equals(object obj) -> bool
 ~override ExGrid.GridGroupSpan<TRow>.ToString() -> string
+~static ExGrid.Components.GridRefusal<TRow>.Rows.operator !=(ExGrid.Components.GridRefusal<TRow>.Rows? left, ExGrid.Components.GridRefusal<TRow>.Rows? right) -> bool
+~static ExGrid.Components.GridRefusal<TRow>.Rows.operator ==(ExGrid.Components.GridRefusal<TRow>.Rows? left, ExGrid.Components.GridRefusal<TRow>.Rows? right) -> bool
 ~static ExGrid.Components.GridRefusal<TRow>.RowToggle.operator !=(ExGrid.Components.GridRefusal<TRow>.RowToggle? left, ExGrid.Components.GridRefusal<TRow>.RowToggle? right) -> bool
 ~static ExGrid.Components.GridRefusal<TRow>.RowToggle.operator ==(ExGrid.Components.GridRefusal<TRow>.RowToggle? left, ExGrid.Components.GridRefusal<TRow>.RowToggle? right) -> bool

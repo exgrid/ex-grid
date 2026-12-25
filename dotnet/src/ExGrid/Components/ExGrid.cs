@@ -272,6 +272,22 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>Hears Delete over editable cells (ADR-0035): the Consumer clears them.</summary>
     [Parameter] public EventCallback<GridClearIntent> OnClear { get; set; }
 
+    /// <summary>
+    /// Hears the user ask for new rows (ADR-0858): Ctrl+Shift+Plus, and <i>Insert rows above</i> and <i>Insert rows
+    /// below</i> on the Context Menu, which are there only while this is set. The Consumer makes the rows, puts them in its
+    /// data and says so with <see cref="GridInsertRowsIntent{TRow}.Added"/>, and the grid goes to the first of them. The
+    /// inputs made until the handler completes wait, so what is typed next goes into the new row.
+    /// </summary>
+    [Parameter] public EventCallback<GridInsertRowsIntent<TRow>> OnInsertRows { get; set; }
+
+    /// <summary>
+    /// Hears the user ask for the selected rows to go (ADR-0858): Ctrl+Minus, and <i>Delete rows</i> on the Context Menu,
+    /// which is there only while this is set. The grid asks nobody whether it is meant; a Consumer that wants the user
+    /// asked asks before it writes. It says so with <see cref="GridDeleteRowsIntent.Deleted"/>, and the Focus goes to the
+    /// row that took the first one's place.
+    /// </summary>
+    [Parameter] public EventCallback<GridDeleteRowsIntent> OnDeleteRows { get; set; }
+
     /// <summary>Hears Ctrl+Z (ADR-0012): undo is the Consumer's.</summary>
     [Parameter] public EventCallback OnUndo { get; set; }
 
@@ -1491,6 +1507,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         yield return ("paste", OnPaste.HasDelegate);
         yield return ("fill", OnFill.HasDelegate);
         yield return ("clear", OnClear.HasDelegate);
+        yield return ("insertRows", OnInsertRows.HasDelegate);
+        yield return ("deleteRows", OnDeleteRows.HasDelegate);
         yield return ("undo", OnUndo.HasDelegate);
         yield return ("redo", OnRedo.HasDelegate);
         yield return ("refused", OnRefused.HasDelegate);
@@ -1923,7 +1941,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     internal Task<string?> HeardAsync(string kind, JsonElement payload)
     {
         Func<Task<string?>> hand;
-        var answers = kind is "edit" or "paste" or "fill" or "replace";
+        var answers = kind is "edit" or "paste" or "fill" or "replace" or "insertRows" or "deleteRows";
         try
         {
             hand = kind switch
@@ -1931,6 +1949,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
                 "edit" => PrepareEdit(payload),
                 "paste" => PreparePaste(payload),
                 "fill" => PrepareFill(payload),
+                "insertRows" => PrepareInsertRows(payload),
+                "deleteRows" => PrepareDeleteRows(payload),
                 _ => PrepareSurface(kind, payload) ?? Unanswered(Prepare(kind, payload)),
             };
         }
@@ -2500,6 +2520,70 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         }, WriteCancelled);
     }
 
+    // What the Consumer said it added is answered by position, read in the source as the handler leaves it: the browser
+    // holds a slice of the rows, and the state that holds them crosses before this answer (ADR-0858).
+    private Func<Task<string?>> PrepareInsertRows(JsonElement payload)
+    {
+        var beside = ScriptJson.Present(payload, "beside", out var id) ? _rows.RowOf(id.GetInt64()) : null;
+        var intent = new GridInsertRowsIntent<TRow>(ScriptJson.Member<RowSide>(payload.GetProperty("side")), beside,
+            payload.GetProperty("position").GetInt32(), payload.GetProperty("count").GetInt32(), payload.GetProperty("rowSequenceVersion").GetInt32());
+        return async () =>
+        {
+            await OnInsertRows.InvokeAsync(intent);
+            if (intent.AddedPlace is { } place)
+                return RowsAnswer(place.Position, place.Count, place.Hidden);
+            if (intent.AddedRows is not { } added)
+                return null;
+            var rows = new HashSet<object>(added, ReferenceEqualityComparer.Instance);
+            int? first = null;
+            var shown = 0;
+            if (_source is { } source)
+            {
+                for (var i = 0; i < source.Window.Count; i++)
+                {
+                    if (!rows.Contains(source.Window[i]))
+                        continue;
+                    first ??= source.WindowStart + i;
+                    shown++;
+                }
+                // A source that fetches may hold a row outside its Window: only one that has every row can say one is hidden.
+                return first is null && source is not InMemoryGridSource<TRow>
+                    ? RowsAnswer(intent.Position, rows.Count, hidden: false)
+                    : RowsAnswer(first, rows.Count, source is InMemoryGridSource<TRow> && shown < rows.Count);
+            }
+            return null;
+        };
+
+        static string RowsAnswer(int? position, int count, bool hidden) => Json(json =>
+        {
+            json.WriteStartObject();
+            if (position is { } at)
+                json.WriteNumber("position", at);
+            else
+                json.WriteNull("position");
+            json.WriteNumber("count", count);
+            json.WriteBoolean("hidden", hidden);
+            json.WriteEndObject();
+        });
+    }
+
+    private Func<Task<string?>> PrepareDeleteRows(JsonElement payload)
+    {
+        IReadOnlyList<RowRange> ranges = [.. payload.GetProperty("ranges").EnumerateArray()
+            .Select(range => new RowRange(range.GetProperty("start").GetInt32(), range.GetProperty("count").GetInt32()))];
+        var intent = new GridDeleteRowsIntent(ranges, payload.GetProperty("rowSequenceVersion").GetInt32());
+        return async () =>
+        {
+            await OnDeleteRows.InvokeAsync(intent);
+            return intent.DeletedCount is not { } count ? null : Json(json =>
+            {
+                json.WriteStartObject();
+                json.WriteNumber("count", count);
+                json.WriteEndObject();
+            });
+        };
+    }
+
     /// <summary>A write the user cancelled that was not handed to the Consumer, or whose handler gave up on the token:
     /// nothing was written (ADR-0380 section 3).</summary>
     private const string WriteCancelled = """{"cancelled":true}""";
@@ -2688,6 +2772,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             "commit" => new GridRefusal<TRow>.Commit(ScriptJson.Member<CommitRefusalReason>(reason), ScriptJson.Cell(payload.GetProperty("cell")), Text(payload, "column")),
             "find" => new GridRefusal<TRow>.Find(ScriptJson.Member<Finding.FindRefusalReason>(reason)),
             "mark" => new GridRefusal<TRow>.Mark(ScriptJson.Member<Rows.MarkRefusalReason>(reason)),
+            "rows" => new GridRefusal<TRow>.Rows(ScriptJson.Member<RowsRefusalReason>(reason)),
             "placement" => new GridRefusal<TRow>.Placement(ScriptJson.Member<PlacementRefusalReason>(reason)),
             "action" => new GridRefusal<TRow>.Action(ScriptJson.Member<ActionRefusalReason>(reason),
                 ScriptJson.Present(payload, "row", out var row) ? _rows.RowOf(row.GetInt64()) : null,

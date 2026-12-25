@@ -2689,6 +2689,8 @@ class SheetView {
             case 'action':
             case 'mark':
             case 'rowToggle': return;
+            // The Sheet inserts and deletes its rows itself, and gives the grid no handler for either (ADR-0858).
+            case 'rows': return;
             // An AutoFilter's button refused (ADR-0734): the grid has said why through its live region.
             case 'cellButton': return;
             default: unreachable(refusal);

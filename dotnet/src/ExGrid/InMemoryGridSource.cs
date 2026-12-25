@@ -34,7 +34,8 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
 {
     CircuitBinding IBindsToOneCircuit.Binding { get; } = new();
 
-    private readonly TRow[] _rows;
+    // Replaced by another array only where the user's own rows are added or taken out (ADR-0858).
+    private TRow[] _rows;
     private IReadOnlyList<ColumnInfo<TRow>>? _columns;
     // The rows put after the result, from it (ADR-0600, section 7), and the result without them: what the Query, a
     // change and an edit are compared with. The Window is this and the trailing rows.
@@ -367,6 +368,172 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             RowSequenceVersion++;
         Show(next, arranged, new Dictionary<object, object>(ReferenceEqualityComparer.Instance) { [replacement] = row });
         StateChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Adds the user's own rows at the end of the source's order (ADR-0858), as one change: one requery, one move of the Row
+    /// Sequence Version at most. A Sort in force places them by their values, and a Filter that leaves them out does not
+    /// show them. Under a Row Key they reach the grid at once, with the live changes gathered so far, and the Change
+    /// Highlight marks nothing of them. A row or a key the source already holds is refused by name, and nothing is added.
+    /// </summary>
+    /// <param name="rows">The rows to add, in their order.</param>
+    /// <exception cref="ArgumentException">The rows are refused; the message says why.</exception>
+    public void InsertRows(IReadOnlyList<TRow> rows) => Insert(rows, default, 0);
+
+    /// <summary>Adds the user's own rows before a row this source holds, in the source's own order, as
+    /// <see cref="InsertRows"/> adds them at the end (ADR-0858).</summary>
+    /// <param name="rows">The rows to add, in their order.</param>
+    /// <param name="beside">The row they come before; null, as in a source with no rows, puts them at the end.</param>
+    /// <exception cref="ArgumentException">The rows or the neighbour are refused; the message says why.</exception>
+    public void InsertRowsBefore(IReadOnlyList<TRow> rows, TRow? beside) => Insert(rows, beside, 0);
+
+    /// <summary>Adds the user's own rows after a row this source holds, in the source's own order, as
+    /// <see cref="InsertRows"/> adds them at the end (ADR-0858).</summary>
+    /// <param name="rows">The rows to add, in their order.</param>
+    /// <param name="beside">The row they come after; null, as in a source with no rows, puts them at the end.</param>
+    /// <exception cref="ArgumentException">The rows or the neighbour are refused; the message says why.</exception>
+    public void InsertRowsAfter(IReadOnlyList<TRow> rows, TRow? beside) => Insert(rows, beside, 1);
+
+    private void Insert(IReadOnlyList<TRow> rows, TRow? beside, int step)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+            return;
+        if (_keyed is { } keyed)
+        {
+            bool raise;
+            lock (_gate)
+            {
+                var plan = PlanOf(keyed, new GridChangeBatch<TRow>(rows, [], []));
+                if (beside is not null)
+                {
+                    // At the end is where a row added goes already; elsewhere the keys say the order.
+                    var named = HeldKey(keyed, beside, nameof(beside));
+                    var keys = keyed.Snapshot().Rows.Select(row => keyed.KeyOf(row, "The row")).ToList();
+                    keys.InsertRange(keys.IndexOf(named) + step, plan.Added.Select(added => added.Key));
+                    plan = plan with { Order = [.. keys] };
+                }
+                Fold(keyed, plan, byUser: true);
+                raise = PublishPending();
+            }
+            Published(raise);
+            return;
+        }
+        var at = beside is null ? _rows.Length : IndexOf(beside, nameof(beside)) + step;
+        Rearrange([.. _rows[..at], .. rows, .. _rows[at..]], nameof(rows));
+    }
+
+    /// <summary>
+    /// Takes the user's own rows out (ADR-0858), each the instance the grid painted, as one change. One that is not in this
+    /// source, an earlier version of a row a live change has replaced, or one named twice, is refused by name and nothing
+    /// is taken out: the user pressed Delete over what they saw, and it is no longer that.
+    /// </summary>
+    /// <param name="rows">The rows to take out.</param>
+    /// <exception cref="ArgumentException">A row is refused; the message says why.</exception>
+    public void DeleteRows(IReadOnlyList<TRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+            return;
+        var gone = new HashSet<TRow>(rows, RowIdentity.Instance);
+        if (gone.Count != rows.Count)
+            throw new ArgumentException("A row is deleted twice in one change (ADR-0858).", nameof(rows));
+        if (_keyed is { } keyed)
+        {
+            bool raise;
+            lock (_gate)
+            {
+                var removed = rows.Select(row => HeldKey(keyed, row, nameof(rows))).ToList();
+                if (removed.Distinct().Count() != removed.Count)
+                    throw new ArgumentException("A row is deleted twice in one change (ADR-0858).", nameof(rows));
+                Fold(keyed, new ChangePlan([], [], removed, []), byUser: true);
+                raise = PublishPending();
+            }
+            Published(raise);
+            return;
+        }
+        foreach (var row in rows)
+            IndexOf(row, nameof(rows));
+        Rearrange([.. _rows.Where(row => !gone.Contains(row))], nameof(rows));
+    }
+
+    /// <summary>
+    /// This source's own rows at these positions of the result, each once and from top to bottom: what a Delete Rows Intent
+    /// names (ADR-0858). A group row, a subtotal row and a trailing row are not its own, and are left out. The positions
+    /// are read under <paramref name="rowSequenceVersion"/>, and refused where the order has moved since.
+    /// </summary>
+    /// <param name="ranges">The positions.</param>
+    /// <param name="rowSequenceVersion">The order they are written in.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The order has moved since.</exception>
+    public IReadOnlyList<TRow> OwnRowsAt(IReadOnlyList<RowRange> ranges, int rowSequenceVersion)
+    {
+        ArgumentNullException.ThrowIfNull(ranges);
+        if (RowSequenceVersion != rowSequenceVersion)
+        {
+            throw new ArgumentOutOfRangeException(nameof(rowSequenceVersion), rowSequenceVersion,
+                $"The positions were read under the Row Sequence Version {rowSequenceVersion} and this source is at " +
+                $"{RowSequenceVersion}: they name other rows now (ADR-0011, ADR-0858).");
+        }
+        var own = _arranger is null ? _result.Count : _madeFor.Count;
+        var named = new SortedSet<int>();
+        foreach (var range in ranges)
+        {
+            for (var at = range.Start; at < Math.Min((long)range.Start + range.Count, own); at++)
+            {
+                if (_arranger is null || _madeFor[at] is null)
+                    named.Add(at);
+            }
+        }
+        return [.. named.Select(at => OwnOf(Window[at]))];
+    }
+
+    /// <summary>The row of this source a painted row stands for: what a tree's <c>ParentRow</c> made stands for the row it was
+    /// made of (ADR-0861), and any other row for itself.</summary>
+    private TRow OwnOf(TRow row) => _tree is { } tree && tree.IsMade(row, out var of) ? of : row;
+
+    /// <summary>The key of a row this source holds, in this version of it.</summary>
+    private object HeldKey(KeyedRows<TRow> keyed, TRow row, string paramName)
+    {
+        var own = OwnOf(row);
+        var key = keyed.KeyOf(own, "The row");
+        if (keyed.TryGet(key, out var held, out _) && ReferenceEquals(held, own))
+            return key;
+        throw new ArgumentException(
+            $"The row under the Row Key '{key}' is not this version of it in this source: a live change replaced it, or took it " +
+            "out. Nothing was written (ADR-0141, ADR-0858).", paramName);
+    }
+
+    /// <summary>Where a row stands in the source's order, without a Row Key: by identity, as an edit finds it.</summary>
+    private int IndexOf(TRow row, string paramName)
+    {
+        for (var i = 0; i < _rows.Length; i++)
+        {
+            if (ReferenceEquals(_rows[i], row))
+                return i;
+        }
+        throw new ArgumentException("The row is not in this source, or is an earlier version of one that is. Nothing was written (ADR-0858).", paramName);
+    }
+
+    /// <summary>Without a Row Key, the rows as the user's own insertion or deletion leaves them, requeried once.</summary>
+    private void Rearrange(TRow[] rows, string paramName)
+    {
+        DistinctRows.Refuse(rows, paramName);
+        var columns = _columns ?? [];
+        var next = GridQueryEngine.Apply(rows, columns, Filter, Sorts);
+        var arranged = Arranged(next, columns, Sorts);
+        var moved = !next.SequenceEqual(_result, RowIdentity.Instance);
+        _rows = rows;
+        // Rows none of which the Query shows change no figure the grid reads, and nobody is told.
+        if (moved)
+        {
+            if (_arranger is null)
+                RowSequenceVersion++;
+            Show(next, arranged);
+        }
+        Marks.Rearranged(rows);
+        if (moved)
+            StateChanged?.Invoke();
+        Marks.AnnounceRemovals();
     }
 
     /// <summary>
@@ -1065,7 +1232,13 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         }
         foreach (var (key, row) in plan.Added)
         {
-            Remember(keyed, key);
+            var pending = Remember(keyed, key);
+            if (byUser)
+            {
+                // The user's own row comes in unmarked, as an edit of theirs does (ADR-0067).
+                pending.ByUser = true;
+                pending.MarkAgainst = row;
+            }
             keyed.Add(key, row);
         }
         if (plan.Order is { } order)

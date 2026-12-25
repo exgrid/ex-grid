@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactElement } from 'react';
-import { GridSource, type ColumnChoice, type ColumnsChosen, type GridColumn } from '@ex-grid/core';
+import {
+    GridSource, type ColumnChoice, type ColumnsChosen, type GridColumn, type GridDeleteRowsIntent, type GridEditIntent, type GridInsertRowsIntent,
+} from '@ex-grid/core';
 import { ExGrid } from '@ex-grid/react';
 import { DemoNav } from '../demo-nav';
 
@@ -42,6 +44,26 @@ export function Search(): ReactElement {
     const [trailing, setTrailing] = useState(1);
     const edges = { columns, pinnedColumnCount: 1, pinnedTrailingColumnCount: trailing, onPinnedTrailingCountChanged: setTrailing };
     const [source] = useState(() => GridSource.from(trades));
+    // `/search?edits` takes rows added and deleted, and a Book typed (ADR-0858).
+    const edits = new URLSearchParams(window.location.search).has('edits');
+    const [writes] = useState(() => {
+        let next = trades.length + 1;
+        return {
+            columns: columns.map(column => column.name === 'Book' ? { ...column, editable: true } : column),
+            onEdit: (edit: GridEditIntent<Trade>) => { source.replaceRow(edit.row, { ...edit.row, book: edit.value }); },
+            // Answered a moment later, as over a connection.
+            onInsertRows: async (intent: GridInsertRowsIntent<Trade>) => {
+                await new Promise(resolve => { setTimeout(resolve, 100); });
+                const added = Array.from({ length: intent.count }, (): Trade => ({ id: next++, book: 'New', trader: '', notional: 0 }));
+                source.insertRows(added, intent.side === 'above' ? { before: intent.beside } : { after: intent.beside });
+                intent.added(added);
+            },
+            onDeleteRows: (intent: GridDeleteRowsIntent) => {
+                source.deleteRows(source.ownRowsAt(intent.ranges, intent.rowSequenceVersion));
+                intent.deleted();
+            },
+        };
+    });
     // `/search?conditions` shows the Filter Builder too, whose button stands between the box and the grid (ADR-0855).
     const conditions = new URLSearchParams(window.location.search).has('conditions');
     return (
@@ -50,7 +72,7 @@ export function Search(): ReactElement {
             <h1>Search</h1>
             <p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852), and one under each header holds its column's condition (ADR-0853).</p>
             <ExGrid source={source} showSearchBox showFilterRow showFilterBuilder={conditions} rowHeight={28} viewportHeight={360} viewportWidth={edged ? 360 : 560}
-                {...(choosing ? chosen : edged ? edges : { columns })} />
+                {...(choosing ? chosen : edged ? edges : edits ? writes : { columns })} />
         </>
     );
 }

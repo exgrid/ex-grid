@@ -62,7 +62,7 @@ import { replacedEntry, type GridReplaceRequest, type GridReplaceResult } from '
 import { defined, elementAt, itemAt, unreachable } from '../must';
 import { editingKeysByMode } from '../keys/editing-keys';
 import {
-    canonicalKey, copiesWithHeaders, copyWithHeadersKeys, declareKeys, errorStepOf, headerGroupKeyOf, headerGroupKeys, resolveKey, type GridKeyAction,
+    canonicalKey, copiesWithHeaders, copyWithHeadersKeys, declareKeys, errorStepOf, headerGroupKeyOf, headerGroupKeys, insertRowsKeys, deleteRowsKeys, resolveKey, rowEditKeyOf, type GridKeyAction,
     type KeyPress,
 } from '../keys/grid-keys';
 import type { GridErrorCount, GridErrorCountRequest, GridErrorStepRequest } from '../cells/grid-ruleset';
@@ -100,6 +100,8 @@ import { FontLedger } from './font-ledger';
 import { checkedGridFont, familyNames, fontKeyText, type FontKey, type FontReading, type GridFont, type MeasuredFont } from '../columns/measured-font';
 import { gridFontKey } from '../text-geometry';
 import { ClipboardLedger, type LedgerWrite } from './clipboard-ledger';
+import { GridDeleteRowsIntent, GridInsertRowsIntent, insertionBeside, placeOfAdded, rowsRefusal, rowsTouched, type RowsAdded, type RowsRefusalReason } from '../rows/row-intents';
+import { rowLabelIds, rowsRefusalLabelIds } from '../chrome/row-words';
 import { ColumnStyles, trailingEdge } from './column-styles';
 import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import {
@@ -675,6 +677,20 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * the browser's.
      */
     readonly onClear?: (intent: GridClearIntent) => void;
+    /**
+     * Hears the user ask for new rows (ADR-0858): Ctrl+Shift+Plus, and *Insert rows above* and *Insert rows below* on the
+     * Context Menu, which are there only while this is given. The Consumer makes the rows and says so with `intent.added`,
+     * and the grid goes to the first of them. It may answer later with a promise: the inputs made meanwhile wait, so what
+     * is typed next goes into the new row.
+     */
+    readonly onInsertRows?: (intent: GridInsertRowsIntent<Row>) => void | PromiseLike<void>;
+    /**
+     * Hears the user ask for the selected rows to go (ADR-0858): Ctrl+Minus, and *Delete rows* on the Context Menu, which
+     * is there only while this is given. The grid asks nobody whether it is meant; a Consumer that wants the user asked
+     * asks before it writes. It says so with `intent.deleted`, and the Focus goes to the row that took the first one's
+     * place. It may answer later with a promise, as `onInsertRows` may.
+     */
+    readonly onDeleteRows?: (intent: GridDeleteRowsIntent) => void | PromiseLike<void>;
     /**
      * Ctrl+Z, forwarded (ADR-0007): the Consumer owns the history, because only it sees every change, an edit
      * in the grid and a row added elsewhere alike. The grid has nothing to put in the notification and changes
@@ -1407,6 +1423,8 @@ interface Taken<Row> {
     readonly rowKind: ((row: Row) => RowKind) | undefined;
     readonly pasteByteCap: number;
     readonly onClear: ((intent: GridClearIntent) => void) | undefined;
+    readonly onInsertRows: ((intent: GridInsertRowsIntent<Row>) => void | PromiseLike<void>) | undefined;
+    readonly onDeleteRows: ((intent: GridDeleteRowsIntent) => void | PromiseLike<void>) | undefined;
     readonly onUndo: (() => void) | undefined;
     readonly onRedo: (() => void) | undefined;
     readonly onEdit: ((intent: GridEditIntent<Row>) => void | PromiseLike<void>) | undefined;
@@ -2060,6 +2078,19 @@ function touchFact(event: PointerEvent): { readonly pointerId: number; readonly 
     return { pointerId: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
 }
 
+/** What the Consumer said it did with a rows' intent, and where the Focus goes for it (ADR-0858). */
+type RowsDone<Row> =
+    | { readonly kind: 'added'; readonly said: RowsAdded<Row>; readonly column: number }
+    | { readonly kind: 'deleted'; readonly count: number; readonly row: number; readonly column: number };
+
+/** The same, with what the gesture was made over, until the rows it left arrive. */
+interface RowsPlaced<Row> {
+    readonly source: GridSource<Row>;
+    readonly version: number;
+    readonly selection: Selection;
+    readonly done: RowsDone<Row>;
+}
+
 type WordedRefusal = Extract<GridRefusal, { readonly kind: 'copy' | 'paste' }>;
 
 /** A column's tone rule's answer about a value, refused by the column's name where it is no tone (ADR-0006). */
@@ -2470,6 +2501,10 @@ export class GridView<Row> {
     #clipboardWrites = 0;
     #copy: AbortController | undefined;
     #clearHeard: ((intent: GridClearIntent) => void) | undefined;
+    #onInsertRows: ((intent: GridInsertRowsIntent<Row>) => void | PromiseLike<void>) | undefined;
+    #onDeleteRows: ((intent: GridDeleteRowsIntent) => void | PromiseLike<void>) | undefined;
+    // Where the Focus goes with the next order, once rows were added or deleted by a gesture (ADR-0858).
+    #rowsPlaced: RowsPlaced<Row> | undefined;
     #onUndo: (() => void) | undefined;
     #onRedo: (() => void) | undefined;
     // A fill key's rows asked of the source, while they are: a newer fill, or the grid destroyed, stops it.
@@ -3703,6 +3738,15 @@ export class GridView<Row> {
             throw new TypeError('onHeaderGroupToggled is a function of the toggle (ADR-0400).');
         }
         const rowToggle = checkedRowToggles(options, columns);
+        const { onInsertRows, onDeleteRows }: { readonly onInsertRows?: unknown; readonly onDeleteRows?: unknown } = options;
+        for (const [name, heard, keys] of [['onInsertRows', onInsertRows, insertRowsKeys], ['onDeleteRows', onDeleteRows, deleteRowsKeys]] as const) {
+            if (heard === undefined) continue;
+            if (typeof heard !== 'function') throw new TypeError(`${name} is a function of the intent (ADR-0858).`);
+            const twice = keys.find(key => declaredKeys.has(key));
+            if (twice !== undefined) {
+                throw new TypeError(`declaredKeys names ${twice}, which is the grid's own on a grid given ${name}: the key would mean two things (ADR-0858, ADR-0050 item 14).`);
+            }
+        }
         const groupKey = onHeaderGroupToggled === undefined ? undefined : headerGroupKeys.find(key => declaredKeys.has(key));
         if (groupKey !== undefined) {
             throw new TypeError(`declaredKeys names ${groupKey}, which opens or closes a Header Group on a grid given onHeaderGroupToggled: the `
@@ -3896,7 +3940,7 @@ export class GridView<Row> {
             onSelectionChanged: options.onSelectionChanged, copyCellCap, copyAnswer: options.copyAnswer, copyAnswerAsync: options.copyAnswerAsync, onRefused: options.onRefused, onAction: options.onAction,
             onCellButtonPress: options.onCellButtonPress, headerButton: options.headerButton, onHeaderButtonPress: options.onHeaderButtonPress,
             marks,
-            onPaste: options.onPaste, pasteMaySpill: options.pasteMaySpill === true, pasteByteCap, onClear: options.onClear,
+            onPaste: options.onPaste, pasteMaySpill: options.pasteMaySpill === true, pasteByteCap, onClear: options.onClear, onInsertRows: options.onInsertRows, onDeleteRows: options.onDeleteRows,
             showFillHandle: options.showFillHandle === true, onFill: options.onFill,
             highlightFocusRow: options.highlightFocusRow === true,
             highlightFocusColumn: options.highlightFocusColumn === true,
@@ -4201,6 +4245,8 @@ export class GridView<Row> {
         }
         this.#pasteByteCap = taken.pasteByteCap;
         this.#clearHeard = taken.onClear;
+        this.#onInsertRows = taken.onInsertRows;
+        this.#onDeleteRows = taken.onDeleteRows;
         this.#onUndo = taken.onUndo;
         this.#onRedo = taken.onRedo;
         this.#editHeard = taken.onEdit;
@@ -4842,6 +4888,11 @@ export class GridView<Row> {
             this.#scrollOwed = true;
             this.#viewScrollUnclamped = true;
         }
+        const placed = this.#rowsPlaced;
+        if (placed !== undefined && this.#rowsArrived(placed)) {
+            this.#rowsPlaced = undefined;
+            if (!columnsMoved) this.#placeRows(placed, was);
+        }
         if (!was.isEmpty && this.#held.selection.isEmpty) {
             const interactive = this.#interactive;
             this.#droppedAim = {
@@ -5293,6 +5344,17 @@ export class GridView<Row> {
         if (!this.#hideCopyWithHeaders && this.#edit === undefined && copiesWithHeaders(press)) {
             this.#taken(event);
             this.#commandCopy(true);
+            return;
+        }
+        // Ctrl+Shift+Plus adds rows and Ctrl+Minus deletes them, each on a grid given its handler (ADR-0858). Not past an edit
+        // left open (ED-26). A held key's repeats are taken, so the page does not zoom by them, and dropped: each press is
+        // one gesture.
+        const rowKey = this.#edit !== undefined ? undefined : rowEditKeyOf(press);
+        if ((rowKey === 'insert' && this.#onInsertRows !== undefined) || (rowKey === 'delete' && this.#onDeleteRows !== undefined)) {
+            this.#taken(event);
+            if (event.repeat) return;
+            if (rowKey === 'insert') this.#insertRows('above');
+            else this.#deleteRows();
             return;
         }
         // F8 and Shift+F8 step to the next and the previous error cell, on a grid given findError (ADR-0381). Not
@@ -10397,6 +10459,102 @@ export class GridView<Row> {
         });
     }
 
+    // ---- Rows added and deleted (ADR-0858) -----------------------------------------------------------------
+
+    #insertRows(side: 'above' | 'below'): void {
+        this.#source.publishGathered?.();
+        this.#reconcileSelection();
+        const heard = this.#onInsertRows;
+        if (heard === undefined) return;
+        const { selection } = this.#held;
+        const { focus, ranges } = selection;
+        // A grid with no rows has nothing to select, and its first row is asked for all the same.
+        const empty = this.#totalRows === 0;
+        const refused = empty ? undefined : rowsRefusal(ranges, this.#totalRows, this.#columns.length);
+        const range = focus === undefined ? undefined : ranges.find(each => rangeContains(each, focus));
+        if (refused !== undefined || (!empty && range === undefined)) {
+            this.#refuseRows(refused === undefined ? 'emptySelection' : refused);
+            return;
+        }
+        const at = range === undefined ? { beside: undefined, position: 0, count: 1 } : insertionBeside(range, side);
+        const { window, windowStart } = this.#state;
+        const intent = new GridInsertRowsIntent<Row>(side, at.beside === undefined ? undefined : window[at.beside - windowStart], at.position, at.count, this.#handedVersion());
+        const column = focus === undefined ? 0 : focus.column;
+        this.#askRows(() => heard(intent), () => intent.said === undefined ? undefined : { kind: 'added', said: intent.said, column });
+    }
+
+    #deleteRows(): void {
+        this.#source.publishGathered?.();
+        this.#reconcileSelection();
+        const heard = this.#onDeleteRows;
+        if (heard === undefined) return;
+        const { selection } = this.#held;
+        const refused = rowsRefusal(selection.ranges, this.#totalRows, this.#columns.length);
+        if (refused !== undefined) {
+            this.#refuseRows(refused);
+            return;
+        }
+        const intent = new GridDeleteRowsIntent(rowsTouched(selection.ranges), this.#handedVersion());
+        const column = defined(selection.focus, 'the Focus of a Selection that names rows').column;
+        const top = itemAt(intent.ranges, 0).start;
+        this.#askRows(() => heard(intent), () => intent.said === undefined ? undefined : { kind: 'deleted', count: intent.said, row: top, column });
+    }
+
+    // Raises a rows' intent, and owes the Focus its place once the Consumer has said what it did. An answer that comes later
+    // is waited for in the Input Order, so what is typed after the key lands where it would had it come at once.
+    #askRows(raise: () => void | PromiseLike<void>, done: () => RowsDone<Row> | undefined): void {
+        const asked = { source: this.#source, version: this.#sequence(), selection: this.#held.selection };
+        const answered = (): void => {
+            if (this.#destroyed) return;
+            const said = done();
+            if (said === undefined) return;
+            this.#source.publishGathered?.();
+            this.#rowsPlaced = { ...asked, done: said };
+            this.#reconcileSelection();
+            this.#invalidate();
+        };
+        const answer = raise();
+        if (isThenable(answer)) void this.#placeWork(async () => { await answer; answered(); }, undefined, undefined);
+        else answered();
+    }
+
+    // Whether the rows on screen are those the Consumer's answer left. A source of `GridSource.from` has them as it answers,
+    // a Filter that hides them included. Rows given as `rows` come with the next options, as another source, and one that
+    // fetches brings them under a new order: until then the place is owed. Rows none of which is shown have no place to wait for.
+    #rowsArrived({ source, version, done }: RowsPlaced<Row>): boolean {
+        if (done.kind === 'added' && 'position' in done.said && done.said.position === undefined) return true;
+        return this.#source !== source || this.#sequence() !== version || (this.#ownSource === undefined && source instanceof InMemoryGridSource);
+    }
+
+    #refuseRows(reason: RowsRefusalReason): void {
+        this.#sayRefusal(this.#labelOf(rowsRefusalLabelIds[reason]));
+        this.#onRefused?.({ kind: 'rows', reason });
+    }
+
+    // The Focus on the first row added, or on the row that took a deleted one's place, and what was done said. The order the
+    // rows arrived in dropped the Selection (ADR-0011); this places it anew by the rows. A Selection the user placed since
+    // the gesture is theirs, and stays.
+    #placeRows({ done, selection }: RowsPlaced<Row>, was: Selection): void {
+        const { window, windowStart } = this.#state;
+        const { row, hidden } = done.kind === 'added' ? placeOfAdded(done.said, window, windowStart)
+            : { row: this.#totalRows === 0 ? undefined : Math.min(done.row, this.#totalRows - 1), hidden: false };
+        if ((was === selection || was.isEmpty) && row !== undefined && row < this.#totalRows && done.column < this.#columns.length) {
+            const target = cellPosition(row, done.column);
+            this.#held = HeldSelection.of(this.#sequence(), Selection.empty.click(target, this.#extent));
+            this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0 };
+            this.#revealHeaderOwed = undefined;
+        }
+        if (done.kind === 'deleted') {
+            this.#sayRefusal(filledWords(this.#labelOf(rowLabelIds.deleted), { count: String(done.count) }));
+        } else {
+            // A source that fetches may hold a row outside its Window: only one that has every row, or the Consumer, can say
+            // that one is hidden.
+            const known = 'position' in done.said || this.#source instanceof InMemoryGridSource;
+            const count = 'position' in done.said ? done.said.count : done.said.rows.length;
+            this.#sayRefusal(filledWords(this.#labelOf(hidden && known ? rowLabelIds.addedHidden : rowLabelIds.added), { count: String(count) }));
+        }
+    }
+
     // Ctrl+D and Ctrl+R (ADR-0035): the source row or column read in its raw, locale-free form, never the
     // displayed text, which may be rounded or ####, and raised as one paste intent. Rows the Window holds are
     // read from it at once; the rest are asked of the source, and anything short of the whole source refuses
@@ -10887,6 +11045,12 @@ export class GridView<Row> {
             }));
             if (this.#writes(this.#clearHeard)) core.push(coreCommand(gridCommandIds.clear, canCopy, () => { this.#clear(); }));
         }
+        const named = rowsRefusal(this.#held.selection.ranges, this.#totalRows, this.#columns.length) === undefined;
+        if (this.#onInsertRows !== undefined) {
+            core.push(coreCommand(gridCommandIds.insertRowsAbove, named, () => { this.#insertRows('above'); }),
+                coreCommand(gridCommandIds.insertRowsBelow, named, () => { this.#insertRows('below'); }));
+        }
+        if (this.#onDeleteRows !== undefined) core.push(coreCommand(gridCommandIds.deleteRows, named, () => { this.#deleteRows(); }));
         const { column } = itemAt(this.#columns, cell.column);
         const version = this.#sequence();
         const context: GridContextMenuContext<Row> = Object.freeze({

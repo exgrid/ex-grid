@@ -145,6 +145,15 @@ interface Live<Row> {
     reordered: boolean;
 }
 
+/** Where the user's own rows are inserted (ADR-0858), in the source's own order: beside a row it holds, or at the end where
+ * neither is given. */
+export interface GridRowPlace<Row> {
+    /** The row they come before. */
+    readonly before?: Row | undefined;
+    /** The row they come after. Not beside `before`. */
+    readonly after?: Row | undefined;
+}
+
 /** An in-memory source made with a grouping (ADR-0710): one whose `groups` are there. */
 export interface GroupedGridSource<Row> extends InMemoryGridSource<Row> {
     /** The groups of this source's rows, and which are open. */
@@ -377,6 +386,117 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         this.#rows = Object.freeze(rows);
         this.#marks.replaced(index, row, replacement);
         this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { arranged, stoodFor: new Map([[replacement, row]]) });
+        this.#notify();
+    }
+
+    /**
+     * Adds the user's own rows (ADR-0858): in their order, before the row given, after it, or at the end where neither is.
+     * It is one change: one requery, one move of the Row Sequence Version at most. A Sort in force places them by their
+     * values, and a Filter that leaves them out does not show them; the place given is the source's own order. Under a Row
+     * Key they reach the grid at once, with the live changes gathered so far, and the Change Highlight marks nothing of
+     * them. A row or a key the source already holds, and a neighbour it does not hold, are refused by name, and nothing is
+     * added.
+     */
+    insertRows(rows: readonly Row[], place: GridRowPlace<Row> = {}): void {
+        if (place.before !== undefined && place.after !== undefined) {
+            throw new TypeError('Rows are inserted before a row or after one, and this names both (ADR-0858).');
+        }
+        if (rows.length === 0) return;
+        const beside = place.before ?? place.after;
+        const step = place.before === undefined ? 1 : 0;
+        const live = this.#live;
+        if (live !== undefined) {
+            const { keyed } = live;
+            const plan = this.#planOf(keyed, { added: rows });
+            const named = beside === undefined ? undefined : this.#heldKey(keyed, beside);
+            // At the end is where a row added goes already; elsewhere the keys say the order.
+            const keys = named === undefined ? undefined : keyed.snapshot().rows.map(row => keyed.keyOf(row, 'The row'));
+            if (named !== undefined) keys?.splice(keys.indexOf(named) + step, 0, ...plan.added.map(([key]) => key));
+            this.#fold(live, { ...plan, order: keys }, true);
+            if (this.#publishPending()) this.#notify();
+            return;
+        }
+        const at = beside === undefined ? this.#rows.length : this.#indexOf(beside) + step;
+        this.#takeOwnRows(this.#rows.toSpliced(at, 0, ...rows));
+    }
+
+    /**
+     * Takes the user's own rows out (ADR-0858), each the object the grid painted, as one change. One that is not in this
+     * source, an earlier version of a row a live change has replaced, or one named twice, is refused by name and nothing is
+     * taken out: the user pressed Delete over what they saw, and it is no longer that.
+     */
+    deleteRows(rows: readonly Row[]): void {
+        if (rows.length === 0) return;
+        const gone = new Set(rows);
+        if (gone.size !== rows.length) throw new TypeError('A row is deleted twice in one change (ADR-0858).');
+        const live = this.#live;
+        if (live !== undefined) {
+            const removed = rows.map(row => this.#heldKey(live.keyed, row));
+            if (new Set(removed).size !== rows.length) throw new TypeError('A row is deleted twice in one change (ADR-0858).');
+            this.#fold(live, { added: [], changed: [], removed, order: undefined }, true);
+            if (this.#publishPending()) this.#notify();
+            return;
+        }
+        for (const row of rows) this.#indexOf(row);
+        this.#takeOwnRows(this.#rows.filter(row => !gone.has(row)));
+    }
+
+    /**
+     * This source's own rows at these positions of the result, each once and from top to bottom: what a Delete Rows
+     * Intent names (ADR-0858). A group row, a subtotal row and a trailing row are not its own, and are left out. The
+     * positions are read under `rowSequenceVersion`, and refused where the order has moved since.
+     */
+    ownRowsAt(ranges: readonly RowRange[], rowSequenceVersion: number): readonly Row[] {
+        const { window, rowSequenceVersion: version } = this.#state;
+        if (version !== rowSequenceVersion) {
+            throw new RangeError(`The positions were read under the Row Sequence Version ${rowSequenceVersion.toString()} and this source is at `
+                + `${version.toString()}: they name other rows now (ADR-0011, ADR-0858).`);
+        }
+        const madeFor = this.#arranging?.madeFor.get(window);
+        const own = madeFor === undefined ? this.#result.length : madeFor.length;
+        const named = new Set<number>();
+        for (const range of ranges) {
+            const { start, count } = checked(range);
+            for (let at = start; at < Math.min(start + count, own); at++) if (madeFor?.[at] === undefined) named.add(at);
+        }
+        return Object.freeze([...named].toSorted((a, b) => a - b).map(at => this.#ownOf(itemAt(window, at))));
+    }
+
+    /** The row of this source a painted row stands for: what a tree's `parentRow` made stands for the row it was made of
+     * (ADR-0861), and any other row for itself. */
+    #ownOf(row: Row): Row {
+        const made = this.#arranging?.tree?.arranger.madeOf(row);
+        return made === undefined ? row : made;
+    }
+
+    /** The key of a row this source holds, in this version of it. */
+    #heldKey(keyed: KeyedRows<Row>, row: Row): RowKey {
+        const own = this.#ownOf(row);
+        const key = keyed.keyOf(own, 'The row');
+        if (keyed.get(key)?.row === own) return key;
+        throw new TypeError(`The row under the Row Key ${quoted(key)} is not this version of it in this source: a live change replaced it, or took it `
+            + 'out. Nothing was written (ADR-0141, ADR-0858).');
+    }
+
+    /** Where a row stands in the source's order, without a Row Key. */
+    #indexOf(row: Row): number {
+        const index = this.#rows.indexOf(row);
+        if (index < 0) throw new TypeError('The row is not in this source, or is an earlier version of one that is. Nothing was written (ADR-0858).');
+        return index;
+    }
+
+    /** Without a Row Key, the rows as the user's own insertion or deletion leaves them, requeried once. */
+    #takeOwnRows(rows: readonly Row[]): void {
+        refuseRepeatedRows(rows, 0, undefined);
+        const columns = this.#queryColumns();
+        const next = applyQuery(rows, columns, this.#state.filter, this.#state.sorts);
+        const arranged = this.#arranged(next, columns, this.#state.sorts);
+        const moved = !sameRows(next, this.#result);
+        this.#rows = Object.freeze([...rows]);
+        this.#marks.rearranged(rows);
+        // Rows none of which the Query shows change no figure the grid reads, and nobody is told.
+        if (!moved) return;
+        this.#show(next, this.#state.rowSequenceVersion + 1, { arranged });
         this.#notify();
     }
 
@@ -894,7 +1014,9 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             keyed.change(key, row);
         }
         for (const [key, row] of plan.added) {
-            remember(key);
+            const gathered = remember(key);
+            // The user's own row comes in unmarked, as an edit of theirs does (ADR-0067).
+            if (byUser) gathered.userEdit = { before: row };
             keyed.add(key, row);
         }
         if (plan.order !== undefined) {
