@@ -92,7 +92,9 @@
             </li>
             <li>
                 <strong>With the keyboard</strong>, the Formula Bar shows the Focus cell whole
-                (<code>ShowFormulaBar</code>), and a screen reader is given the whole text of every cell.
+                (<code>ShowFormulaBar</code>), and a screen reader is given the whole text of every cell. The bar goes on
+                showing that cell after the rows are scrolled away from it, for as long as your source's Window holds its
+                row: always over rows in memory, and over <code>GridSource.Fetch</code> until another range is fetched.
             </li>
         </ul>
         <p>Rest the pointer on a description, on a notional, and on the last header.</p>

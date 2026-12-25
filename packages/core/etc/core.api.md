@@ -2392,6 +2392,7 @@ export interface GridSource<Row> {
     find?(request: GridFindRequest, signal: AbortSignal): Promise<GridFindResult>;
     findAll?(request: GridFindAllRequest, signal: AbortSignal): Promise<GridFindAllPage>;
     holdKey?(key: RowKey | undefined): void;
+    holdPosition?(position: number | undefined): void;
     readonly marks?: RowMarks<Row> | undefined;
     needRange(range: RowRange): Promise<void>;
     publishGathered?(): void;

@@ -224,3 +224,33 @@ test('ADR-0410 section 6 / ADR-0037: a Template cell is drawn in Razor from its 
     await page.keyboard.type('hedge');
     await expect(note).toHaveValue('hedge');
 });
+
+// .NET sends the browser the first 256 rows, then the rows shown and 128 or more either side, and the Focus's row beside them
+// once it is none of those (ADR-0051's section of 2026-12-25). Without it the Formula Bar went blank, and an edit typed was
+// thrown away at its Enter.
+test('DC-21b, ED-21b: with the selected cell\'s row out of the rows .NET sends, the Formula Bar goes on showing it, and an edit of it is told to .NET (ADR-0051, ADR-0440, 150 ms on the Server host) @blazor', async ({ page }) => {
+    const text = grid(page).locator('textarea.mud-ex-formula-bar-text');
+    const trader = cell(page, 2, 1);
+    const held = await trader.textContent();
+    expect(held).not.toBe('');
+    await trader.click({ force: true });
+    await expect(text).toHaveValue(held);
+    await setRoundTrip(150);
+
+    const toTheEnd = async () => {
+        await grid(page).locator('.ex-scroller').evaluate((scroller) => { scroller.scrollTop = scroller.scrollHeight; });
+        await expect(cell(page, 599, 1)).toBeVisible();
+        await settled(grid(page));
+        await circuitQuiet();
+    };
+    await toTheEnd();
+    await expect(text).toHaveValue(held);
+
+    // Begun in the cell, and entered with the rows scrolled away again.
+    await page.keyboard.type('Zed');
+    await expect(trader).toBeAttached();
+    await toTheEnd();
+    await expect(text).toHaveValue('Zed');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#script-mud-edited')).toHaveText('Edited: Trader = Zed');
+});

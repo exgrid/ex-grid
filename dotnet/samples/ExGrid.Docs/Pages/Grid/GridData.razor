@@ -150,7 +150,11 @@
             columns say <code>IsQueryable = false</code>: a header click sorts nothing, and a column's menu offers its
             commands only. Its fetch still refuses a sort or a filter rather than answer one it ignored. ExGrid for React takes the same million through
             <code>GridSource.fetch</code>, aborts the <code>AbortSignal</code> it handed a fetch it no longer needs, and
-            lets a column say <code>queryable: false</code>.
+            lets a column say <code>queryable: false</code>. A source of your own there is a
+            <code>GridSource&lt;Row&gt;</code>, and may take <code>holdPosition</code>: the grid tells it the position of
+            the selected cell's row, and it names that row in <code>beyond</code> while its <code>window</code> does not
+            hold it. The Formula Bar then goes on showing the cell, and an edit of it is entered, however far the rows are
+            scrolled.
         </p>
         <DocsExample Title="A million rows, made on demand" Builtin="typeof(MillionRows)" Mud="typeof(MillionRowsMud)"
                      Files="@(["Examples/Grid/MillionTrades.cs", "Examples/Data/Trade.cs"])">

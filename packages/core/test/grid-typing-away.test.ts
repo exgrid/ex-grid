@@ -14,9 +14,9 @@ import type { CellPosition } from '../src/selection/cell';
 import { selectionRange } from '../src/selection/range';
 import type { GridSelection } from '../src/selection/selection';
 import type { GridPage, GridQuery } from '../src/source/fetching-source';
-import { GridSource, type GridSourceState } from '../src/source/grid-source';
-import type { RowRange } from '../src/viewport/row-range';
+import { GridSource } from '../src/source/grid-source';
 import { mount, painted, q, scrollTo, trades, unmountAll, type Told, type Trade } from './grid-harness';
+import { ScreensSource } from './screens-source';
 
 afterEach(unmountAll);
 
@@ -28,49 +28,6 @@ const columns: readonly GridColumn<Trade>[] = [
 // The columns' left edges, a little in.
 const [book, notional, desk] = [10, 130, 230];
 const rowPx = 24;
-
-/** Holds a screen above the rows asked for and a screen below, as a Sheet's source does, and answers in the microtask after
- * the question. */
-class ScreensSource implements GridSource<Trade> {
-    readonly #rows = trades(5_000);
-    readonly #listeners = new Set<() => void>();
-    #window: readonly Trade[] = [];
-    #start = 0;
-    #version = 0;
-
-    /** The rows stand in another order from here on: positions name other rows. */
-    reorder(): void {
-        this.#version += 1;
-        this.#publish();
-    }
-
-    #publish(): void {
-        for (const listener of this.#listeners) listener();
-    }
-
-    subscribe(listener: () => void): () => void {
-        this.#listeners.add(listener);
-        return () => { this.#listeners.delete(listener); };
-    }
-
-    snapshot(): GridSourceState<Trade> {
-        return { window: this.#window, windowStart: this.#start, totalCount: this.#rows.length, loading: false, rowSequenceVersion: this.#version, sorts: [], filter: undefined };
-    }
-
-    setColumns(): void { /* nothing is queried */ }
-    setSorts(): void { throw new Error('The rows are places, and not sorted.'); }
-    setFilter(): void { throw new Error('The rows are places, and not filtered.'); }
-
-    async needRange(range: RowRange): Promise<void> {
-        this.#start = Math.max(0, range.start - range.count);
-        this.#window = this.#rows.slice(this.#start, range.start + (2 * range.count));
-        await Promise.resolve();
-        this.#publish();
-    }
-
-    rows(range: RowRange): Promise<readonly Trade[]> { return Promise.resolve(this.#rows.slice(range.start, range.start + range.count)); }
-    distinctValues(): Promise<never> { return Promise.reject(new Error('The rows have no value lists.')); }
-}
 
 /** A server that answers a page when the test lets it, or refuses it. */
 class Server {

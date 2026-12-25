@@ -1377,7 +1377,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             for (var at = from; at < to; at++)
                 _rows.Write(json, window[at - source.WindowStart], TakenColumns, source.RowKey, Paint, _pointedAt?.TableRow);
             json.WriteEndArray();
-            WriteBeyond(json, source, window, from, to);
+            WriteBeyond(json, source, window);
             WritePinned(json, source, window, from, to);
             WriteGroupSpans(json, source, window, from, to);
             WriteRowHeights(json, (source as IRowHeightsSource)?.RowHeights, ref _heightsSent, "heights", "rowHeights");
@@ -1741,19 +1741,53 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         return at >= from && at < to;
     }
 
-    // The held row, where the source's Window holds it once and outside the rows sent: the browser follows the edit's
-    // row there, and the commit lands on it (ADR-0440 section 5, LV-20). A key the Window holds twice, or not at all,
-    // sends nothing, and the browser refuses the commit as RowLeftTheWindow.
-    private void WriteBeyond(Utf8JsonWriter json, IGridSource<TRow> source, IReadOnlyList<TRow> window, int from, int to)
+    // The Focus's position in the result while it stands outside the rows the browser asked for, of the source numbered
+    // _focusGeneration, or null.
+    private int? _focusAt;
+    private int _focusGeneration;
+
+    /// <summary>The browser names the Focus's position once its row is no longer among the rows it asked for, or none
+    /// (ADR-0051's section of 2026-12-25): while one is held, the state names the row there past the rows sent wherever the
+    /// source's Window holds it, so the Formula Bar goes on showing the cell and an edit of it is entered.</summary>
+    internal Task HoldPositionAsync(int generation, int? position)
     {
-        if (HeldPosition(source) is not { } at || (at >= from && at < to))
+        if (SourceOf(generation) is not { } source)
+            return Task.CompletedTask;
+        _focusAt = position;
+        _focusGeneration = generation;
+        // Told ahead of the range that leaves the row out, the state that answers the range names it. A row already out
+        // of the rows sent goes now.
+        if (!_attached || FocusBeyond(source) is null)
+            return Task.CompletedTask;
+        _stateOwed = true;
+        return SendStateAsync();
+    }
+
+    // The Focus's position where the source's Window holds its row outside the rows sent, or null.
+    private int? FocusBeyond(IGridSource<TRow> source) =>
+        _focusAt is { } at && _focusGeneration == _generation && at >= source.WindowStart
+        && at < source.WindowStart + source.Window.Count && !InSlice(source, at) ? at : null;
+
+    // The rows the browser holds outside the rows sent, wherever the source's Window has them: the Focus's, and the one an
+    // edit follows by its key, held once, where the commit lands (ADR-0440 section 5, LV-20). A key the Window holds twice,
+    // or not at all, sends nothing, and the browser refuses the commit as RowLeftTheWindow.
+    private void WriteBeyond(Utf8JsonWriter json, IGridSource<TRow> source, IReadOnlyList<TRow> window)
+    {
+        var focus = FocusBeyond(source);
+        var held = HeldPosition(source) is { } followed && followed != focus && !InSlice(source, followed) ? followed : (int?)null;
+        if (focus is null && held is null)
             return;
         json.WriteStartArray("beyond");
-        json.WriteStartObject();
-        json.WriteNumber("at", at);
-        json.WritePropertyName("row");
-        _rows.Write(json, window[at - source.WindowStart], TakenColumns, source.RowKey, Paint, _pointedAt?.TableRow);
-        json.WriteEndObject();
+        foreach (var position in new[] { focus, held })
+        {
+            if (position is not { } at)
+                continue;
+            json.WriteStartObject();
+            json.WriteNumber("at", at);
+            json.WritePropertyName("row");
+            _rows.Write(json, window[at - source.WindowStart], TakenColumns, source.RowKey, Paint, _pointedAt?.TableRow);
+            json.WriteEndObject();
+        }
         json.WriteEndArray();
     }
 
