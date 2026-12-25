@@ -341,6 +341,9 @@ public sealed record ChartSeries
     public static ChartSeries Between(string id, string name, IEnumerable<ChartFlow> flows) =>
         new() { Id = id, Name = name, Kind = SeriesKind.Flow, Flows = flows.ToArray() };
 
+    /// <summary>How much of something got as far as each stage it goes through (ADR-0952): a point at each name of the axis, whose bar is as wide as its value.</summary>
+    public static ChartSeries Through(string id, string name, IEnumerable<ChartPoint> points) => Of(id, name, SeriesKind.Stage, points);
+
     /// <summary>A series sampled from the Consumer's function over a range.</summary>
     public static ChartSeries Sampled(string id, string name, SeriesKind kind, double from, double to, Func<double, ChartValue?> valueAt) =>
         new() { Id = id, Name = name, Kind = kind, Sampler = new SeriesSampler(from, to, valueAt) };

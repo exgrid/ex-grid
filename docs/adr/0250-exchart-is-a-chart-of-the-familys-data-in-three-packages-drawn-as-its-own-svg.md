@@ -87,3 +87,5 @@ Consumer computes and may draw as a Heat Map.
 *Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* parts of a whole in a tree of names, as a treemap or as a sunburst, joined the first version's kinds. The chart adds a branch's parts up, exactly, as it does a Stack's; it takes no mean of their colours, which is a figure by a method.
 
 *Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* flows from one name to another, as a Sankey diagram, joined the first version's kinds. The chart adds up what comes into a name and what goes out of it, exactly, and says where the two differ; it draws no difference as a flow of its own.
+
+*Note of 2026-12-25, [ADR-0952](./0952-a-stage-is-what-got-that-far-a-bar-as-wide-as-its-value-with-its-share-of-the-one-before.md):* how much got as far as each of several steps, as a funnel or as a pyramid, joined the first version's kinds. The chart divides one value by the one before it and by the first; it adds none of them up, since what got to the last step is counted at every one.

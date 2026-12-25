@@ -1,0 +1,1267 @@
+{
+  "about": "A Chart Spec of stages (ADR-0952): a value at each name, which run down the page unless told otherwise, a funnel or a pyramid, split into a series for each value of a column, the rows a selected one stands for, and what is refused, each in the data's words.",
+  "kind": "chart",
+  "tables": {
+    "pipeline": {
+      "stage": [
+        "Asked",
+        "Quoted",
+        "Traded",
+        "Settled",
+        "Asked",
+        "Quoted",
+        "Traded",
+        "Settled"
+      ],
+      "segment": [
+        "Bank",
+        "Bank",
+        "Bank",
+        "Bank",
+        "Fund",
+        "Fund",
+        "Fund",
+        "Fund"
+      ],
+      "count": [
+        700,
+        600,
+        250,
+        200,
+        500,
+        300,
+        50,
+        40
+      ],
+      "last": [
+        600,
+        500,
+        null,
+        150,
+        400,
+        200,
+        60,
+        50
+      ],
+      "id": [
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "f1",
+        "f2",
+        "f3",
+        "f4"
+      ],
+      "day": [
+        "2026-01-01",
+        "2026-01-01",
+        "2026-01-01",
+        "2026-01-01",
+        "2026-01-01",
+        "2026-01-01",
+        "2026-01-01",
+        "2026-01-01"
+      ],
+      "rank": [
+        1,
+        2,
+        3,
+        4,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    "all": {
+      "stage": [
+        "Asked",
+        "Quoted",
+        "Traded",
+        "Settled"
+      ],
+      "n": [
+        1200,
+        900,
+        300,
+        240
+      ],
+      "month": [
+        1000,
+        null,
+        260,
+        -5
+      ],
+      "rank": [
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0952: a stage is as large as its value at each name in x, in the order the rows first name them, and runs down the page",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ]
+        },
+        {
+          "at": "definition.axis.down",
+          "is": true
+        },
+        {
+          "at": "definition.stages.as",
+          "is": "funnel"
+        },
+        {
+          "at": "definition.stages.title",
+          "is": "RFQs"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "RFQs"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "stage"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "x": 0,
+                "y": 1200
+              },
+              {
+                "x": 1,
+                "y": 900
+              },
+              {
+                "x": 2,
+                "y": 300
+              },
+              {
+                "x": 3,
+                "y": 240
+              }
+            ]
+          ],
+          "map": "points"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the other form is asked for by its name",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ],
+        "stages": "pyramid"
+      },
+      "expect": [
+        {
+          "at": "definition.stages.as",
+          "is": "pyramid"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: and the stages run across where the axis is said not to run down",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "down": false
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.down",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: split has a series for each of its values",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "pipeline",
+            "x": "stage",
+            "y": "count",
+            "split": "segment"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "rfq/Bank",
+            "rfq/Fund"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "Bank",
+            "Fund"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "x": 0,
+                "y": 700
+              },
+              {
+                "x": 1,
+                "y": 600
+              },
+              {
+                "x": 2,
+                "y": 250
+              },
+              {
+                "x": 3,
+                "y": 200
+              }
+            ],
+            [
+              {
+                "x": 0,
+                "y": 500
+              },
+              {
+                "x": 1,
+                "y": 300
+              },
+              {
+                "x": 2,
+                "y": 50
+              },
+              {
+                "x": 3,
+                "y": 40
+              }
+            ]
+          ],
+          "map": "points"
+        },
+        {
+          "at": "definition.stages.title",
+          "is": "RFQs"
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: several series over the same stages are several of the spec",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "now",
+            "name": "This month",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          },
+          {
+            "id": "last",
+            "name": "Last month",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "month"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "This month",
+            "Last month"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.stages.title",
+          "is": "Value"
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Asked",
+            "Quoted",
+            "Traded",
+            "Settled"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a key names each stage's row",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "pipeline",
+            "x": "stage",
+            "y": "count",
+            "split": "segment",
+            "key": "id"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "x": 0,
+                "y": 700,
+                "row": "b1"
+              },
+              {
+                "x": 1,
+                "y": 600,
+                "row": "b2"
+              },
+              {
+                "x": 2,
+                "y": 250,
+                "row": "b3"
+              },
+              {
+                "x": 3,
+                "y": 200,
+                "row": "b4"
+              }
+            ],
+            [
+              {
+                "x": 0,
+                "y": 500,
+                "row": "f1"
+              },
+              {
+                "x": 1,
+                "y": 300,
+                "row": "f2"
+              },
+              {
+                "x": 2,
+                "y": 50,
+                "row": "f3"
+              },
+              {
+                "x": 3,
+                "y": 40,
+                "row": "f4"
+              }
+            ]
+          ],
+          "map": "points"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a format writes the values",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "format": "#,##0"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "#,##0"
+          ],
+          "map": "formatCode"
+        },
+        {
+          "at": "answer.text",
+          "is": "Funnel. RFQs at 4 stages, Asked to Settled. 1,200 at Asked, 240 at Settled, 20% of it. The least got through from Quoted to Traded, 33.3%. Laid out at 800 by 400 pixels, where every value is written at its bar. A percentage between two stages is the share of the earlier that got as far as the later."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the AI is told where each series begins and ends, and which stage let the least through",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "pipeline",
+            "x": "stage",
+            "y": "count",
+            "split": "segment"
+          }
+        ],
+        "title": "Requests"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Requests. Funnel. RFQs at 4 stages, Asked to Settled. Bank: 700 at Asked, 200 at Settled, 28.6% of it. The least got through from Quoted to Traded, 41.7%. Fund: 500 at Asked, 40 at Settled, 8% of it. The least got through from Quoted to Traded, 16.7%. Laid out at 800 by 400 pixels, where every value is written at its bar. A percentage between two stages is the share of the earlier that got as far as the later."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: and which stages lack a value, and which are below zero",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "month"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Funnel. RFQs at 4 stages, Asked to Settled. 1000 at Asked, no value at Settled. Laid out at 800 by 400 pixels, where every value is written at its bar. RFQs has no value at Quoted: nothing is drawn there, and no share is known that needs it. RFQs is below zero at Settled, which is no count of what got that far: nothing is drawn there."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a table with no rows is a chart of no stages",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ]
+      },
+      "tables": {
+        "all": {
+          "stage": [],
+          "n": [],
+          "month": [],
+          "rank": []
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": []
+        },
+        {
+          "at": "answer.text",
+          "is": "Funnel. RFQs: no stages."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a note stands under the chart",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ],
+        "notes": [
+          "From the RFQ log."
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.notes",
+          "is": [
+            "From the RFQ log."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: the rows of a selected stage are its own, by its place or by its key",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "pipeline",
+            "x": "stage",
+            "y": "count",
+            "split": "segment",
+            "key": "id"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "rfq/Bank",
+          "position": 1
+        },
+        {
+          "seriesId": "rfq/Fund",
+          "position": 0,
+          "row": "f2"
+        },
+        {
+          "seriesId": "rfq/Fund",
+          "position": 9
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "pipeline",
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "pipeline",
+            "rows": [
+              5
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "pipeline",
+            "rows": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0952: a stage has a name",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "y": "n"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0952: and a value",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0952: which is a number",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "stage"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y: row 1 of \"all\" holds \"Asked\", which is not a number."
+      }
+    },
+    {
+      "name": "ADR-0952: two rows at one stage of one series are two values",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "pipeline",
+            "x": "stage",
+            "y": "count"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 5 of \"pipeline\" both stand at Asked, and a stage holds one value a position: name the column that tells such rows apart in split, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0952: a stage stands on names",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "pipeline",
+            "x": "day",
+            "y": "count"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.values",
+        "message": "axis.values is \"labels\" where a series is of stages: their names, in the order they are gone through."
+      }
+    },
+    {
+      "name": "ADR-0952: a form there is none of",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ],
+        "stages": "cone"
+      },
+      "refused": {
+        "path": "stages",
+        "message": "stages \"cone\" is not known: it is one of funnel, pyramid."
+      }
+    },
+    {
+      "name": "ADR-0952: a form is a stage's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "amount",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ],
+        "stages": "funnel"
+      },
+      "refused": {
+        "path": "stages",
+        "message": "stages says how the stages something goes through are drawn, and no series here is of kind \"stage\"."
+      }
+    },
+    {
+      "name": "ADR-0952: another kind beside a stage",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          },
+          {
+            "id": "b",
+            "name": "RFQs",
+            "kind": "amount",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1].kind",
+        "message": "series[1].kind is not \"stage\": a bar of a stage is as wide as its value and stands on no axis of values, and nothing else is drawn beside it."
+      }
+    },
+    {
+      "name": "ADR-0952: nor a stage beside another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "b",
+            "name": "RFQs",
+            "kind": "amount",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          },
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind is not \"stage\": a bar of a stage is as wide as its value and stands on no axis of values, and nothing else is drawn beside it."
+      }
+    },
+    {
+      "name": "ADR-0952: its axis has no line at a value",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Goal",
+            "at": 100
+          }
+        ]
+      },
+      "refused": {
+        "path": "referenceLines",
+        "message": "referenceLines is not said of a chart of stages, which are read by how wide they are and on no axis of values."
+      }
+    },
+    {
+      "name": "ADR-0952: nor an order",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "order": {
+            "first": "largest"
+          }
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.order",
+        "message": "axis.order is not said of a chart of stages, which stand one after another in the order the rows first name them, and are read all together."
+      }
+    },
+    {
+      "name": "ADR-0952: nor groups",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "groups": [
+            "segment"
+          ]
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "pipeline",
+            "x": "stage",
+            "y": "count"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.groups",
+        "message": "axis.groups is not said of a chart of stages, which stand one after another in the order the rows first name them, and are read all together."
+      }
+    },
+    {
+      "name": "ADR-0952: nor a level it opens into",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "segment"
+          ]
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "pipeline",
+            "x": "stage",
+            "y": "count"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.drill",
+        "message": "axis.drill is not said of a chart of stages, which stand one after another in the order the rows first name them, and are read all together."
+      }
+    },
+    {
+      "name": "ADR-0952: nor a crosshair",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "crosshair": true
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.crosshair",
+        "message": "axis.crosshair is not said of a chart of stages, which stand one after another in the order the rows first name them, and are read all together."
+      }
+    },
+    {
+      "name": "ADR-0952: a stage is in no stack",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "stack": "s"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack is not a stage's, which is a value at each name in x: how much of something got as far as it."
+      }
+    },
+    {
+      "name": "ADR-0952: nor has a share",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "share": true
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].share",
+        "message": "series[0].share is not a stage's, which is a value at each name in x: how much of something got as far as it."
+      }
+    },
+    {
+      "name": "ADR-0952: a value drawn from elsewhere than nothing",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "fromZero": false
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].fromZero",
+        "message": "series[0].fromZero is not a stage's, which is a value at each name in x: how much of something got as far as it."
+      }
+    },
+    {
+      "name": "ADR-0952: a colour from a column",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "colour": "n"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].colour",
+        "message": "series[0].colour is not a stage's, which is a value at each name in x: how much of something got as far as it."
+      }
+    },
+    {
+      "name": "ADR-0952: labels at its points",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "pointLabels": {
+              "at": [
+                "last"
+              ]
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].pointLabels",
+        "message": "series[0].pointLabels is not a stage's, which is a value at each name in x: how much of something got as far as it."
+      }
+    },
+    {
+      "name": "ADR-0952: a panel of its own",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "panel": "Other"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].panel",
+        "message": "series[0].panel is not a stage's, which is a value at each name in x: how much of something got as far as it."
+      }
+    },
+    {
+      "name": "ADR-0952: a second axis",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "axis": "right"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].axis",
+        "message": "series[0].axis is not a stage's, which is a value at each name in x: how much of something got as far as it."
+      }
+    },
+    {
+      "name": "ADR-0952: a marker",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "marker": "n"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].marker",
+        "message": "series[0].marker is not a stage's, which is a value at each name in x: how much of something got as far as it."
+      }
+    },
+    {
+      "name": "ADR-0952: a circle",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n"
+          }
+        ],
+        "round": "pie"
+      },
+      "refused": {
+        "path": "round",
+        "message": "round is not said of a chart of stages, which are read by how wide they are and on no axis of values."
+      }
+    },
+    {
+      "name": "ADR-0952: a member there is none of",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "rfq",
+            "name": "RFQs",
+            "kind": "stage",
+            "data": "all",
+            "x": "stage",
+            "y": "n",
+            "neck": "n"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].neck",
+        "message": "series[0].neck is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, outline, dots, from, to, ends, target, columns, levels."
+      }
+    }
+  ]
+}

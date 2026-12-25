@@ -35,6 +35,7 @@ import { ChartPeriodsPage } from './pages/chart-periods';
 import { ChartBreaks } from './pages/chart-breaks';
 import { ChartZoomPage } from './pages/chart-zoom';
 import { ChartFlows } from './pages/chart-flows';
+import { ChartStages } from './pages/chart-stages';
 import { ChartParts } from './pages/chart-parts';
 import { ChartProfiles } from './pages/chart-profiles';
 import { ChartSelect } from './pages/chart-select';
@@ -110,6 +111,7 @@ const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live
     'chart-profiles': ChartProfiles,
     'chart-parts': ChartParts,
     'chart-flows': ChartFlows,
+    'chart-stages': ChartStages,
     'chart-showcase/exposure': ExposureShowcase, 'chart-showcase/cds-spread': CdsSpreadShowcase,
     'chart-showcase/fx-volatility': FxVolatilityShowcase, 'chart-showcase/equity-index': EquityIndexShowcase,
     'chart-showcase/binomial-lattice': BinomialLatticeShowcase, 'chart-showcase/curves': CurvesShowcase,

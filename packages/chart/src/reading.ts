@@ -16,6 +16,7 @@ import { pointName, profileName } from './point-labels';
 import { boxesIn } from './price-boxes';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { middleOfFlow } from './flow-layout';
+import { reachedIn } from './stages';
 import { nodeName, untitled, wayOf, type FlowSide } from './flows';
 import { middleOfPart, type PlacedPart } from './part-layout';
 import { partShare, writePath, writeWhole } from './parts';
@@ -29,7 +30,7 @@ import { againstTarget } from './targets';
 import { pointAt } from './held';
 import { isStackedLevel, standingAt } from './stacked-areas';
 import { writeComputed, writeWithin } from './tick-writing';
-import { invariantText, toNumber, writeObject, writePosition, writeSpan, writeValue, yearsBetween } from './values';
+import { invariantText, labelName, toNumber, writeObject, writePosition, writeSpan, writeValue, yearsBetween } from './values';
 import { lacking, walkOf, type WalkStep } from './walks';
 
 /** One series' line in the tooltip (ADR-0270). */
@@ -376,6 +377,28 @@ export function readingOfFlow({ axis, series }: ChartDefinition, scene: ChartSce
     return Object.freeze({
         ...reading(wayOf(axis, { from: from.node, to: to.node }), [readingLine(s, s.name, lookOf(scene, 0, s.id), writeValue(s, flow.value), placed.title === untitled || placed.title === s.name ? null : placed.title, middleOfFlow(placed, index).y)], 0),
         columns: Object.freeze([share('leaves', from.node, from.goesOut), share('enters', to.node, to.comesIn)]),
+    });
+}
+
+/** What the tooltip says over a Stage (ADR-0952), by its place among those drawn: its value, and its share of the stage before and of the first. */
+export function readingOfStage({ axis, series }: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    const { stages: placed } = scene;
+    const own = placed?.stages[index];
+    if (placed === null || own === undefined) {
+        throw new RangeError(`The scene has no Stage ${String(index)}; it has ${String(placed === null ? 0 : placed.stages.length)}.`);
+    }
+    const s = defined(series.find(one => one.id === own.seriesId), `the series '${own.seriesId}'`);
+    const run = reachedIn(axis, s);
+    const share = (at: number, of: number | null): ReadingColumn => {
+        const { value } = elementAt(run, at);
+        return Object.freeze({ name: `Share of ${labelName(axis, at)}${value === null ? '' : ` (${writeValue(s, value)})`}`, value: of === null ? null : writeShare(of), read: false });
+    };
+    const { y } = elementAt(s.points, own.point);
+    const title = placed.title === untitled || placed.title === s.name ? null : placed.title;
+    return Object.freeze({
+        ...reading(labelName(axis, own.stage), [readingLine(s, s.name, lookOf(scene, 0, s.id), y === null ? null : writeValue(s, y), title, own.middle.y)], 0),
+        // The second stage's stage before is the first, and is said once.
+        columns: Object.freeze([...(own.stage === 0 ? [] : [share(own.stage - 1, own.ofBefore)]), ...(own.stage < 2 ? [] : [share(0, own.ofFirst)])]),
     });
 }
 

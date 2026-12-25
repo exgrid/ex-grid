@@ -192,7 +192,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages", "surface", "notes"];
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
@@ -220,6 +220,11 @@ public static class ChartSpec
     // What is said of a chart of Flows and of its series, whose names stand in columns (ADR-0951).
     internal static readonly string[] FlowRootKeys = ["version", "title", "axis", "series", "flows", "notes"];
     internal static readonly string[] FlowSeriesKeys = ["id", "name", "kind", "data", "from", "to", "levels", "y", "split", "key", "format"];
+
+    // What is said of a chart of Stages, of its axis and of its series, whose bars stand on no axis of values (ADR-0952).
+    internal static readonly string[] StageRootKeys = ["version", "title", "axis", "series", "stages", "notes"];
+    internal static readonly string[] StageAxisKeys = ["values", "title", "down"];
+    internal static readonly string[] StageSeriesKeys = ["id", "name", "kind", "data", "x", "y", "split", "colourAs", "key", "format"];
     internal static readonly string[] FormKeys = ["kind", "box", "reversal", "read"];
     internal static readonly string[] DepthKeys = ["of", "within", "where"];
     internal static readonly string[] IndicatorKeys = ["kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts"];
@@ -266,6 +271,7 @@ public static class ChartSpec
         ["profile"] = SeriesKind.Profile,
         ["part"] = SeriesKind.Part,
         ["flow"] = SeriesKind.Flow,
+        ["stage"] = SeriesKind.Stage,
     };
 
     internal static IEnumerable<string> KindNames => Kinds.Keys;
@@ -280,7 +286,8 @@ public static class ChartSpec
         + "a waterfall, its totals marked in a column or added up by the chart), observation (one thing "
         + "measured on two quantities, never joined), profile (one thing measured on several, whose columns take the place of x and y: a line across a scale for each), "
         + "part (a quantity that adds up, with the names of what it is in, which levels take the place of x: a treemap or a sunburst, for which of many parts make up a whole), "
-        + "flow (a quantity that goes from one name to another and adds up, which from and to, or levels, take the place of x: a Sankey diagram, for where a total comes from and where it goes) "
+        + "flow (a quantity that goes from one name to another and adds up, which from and to, or levels, take the place of x: a Sankey diagram, for where a total comes from and where it goes), "
+        + "stage (how much of something got as far as each step it goes through, such as requests quoted, traded and settled, a row a step: a funnel or a pyramid, for how many get through and where they are lost) "
         + "or priceRange (open, high, low and close); a level or an observation may carry an interval "
         + "read from lower and upper columns, with its meaning. A limit, a target or an average is one of the referenceLines, "
         + "never a series, and what happened on a date is one of the eventMarks. A 3D surface is a spec with a surface in place of axis and series: "
@@ -323,7 +330,7 @@ public static class ChartSpec
         }
         var parts = new List<string> { ChartSummary.Of(reading.Definition, scene, ChartView.All, reading.Title) };
         var laidOut = $"Laid out at {size.Width.ToString("R", CultureInfo.InvariantCulture)} by {size.Height.ToString("R", CultureInfo.InvariantCulture)} pixels, where ";
-        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
+        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : scene.Stages is { } stages ? ValuesSaid(stages, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
         // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
         if (reading.OpensInto.Count > 0)
             parts.Add($"A click on a bar opens it into {string.Join(", then ", reading.OpensInto)}.");
@@ -354,6 +361,14 @@ public static class ChartSpec
         var named = drawn.Count(n => n.Texts.Count > 0);
         yield return $"{laidOut}{(named == drawn.Count ? "every part drawn has its name written in it" : $"{named} of {drawn.Count} parts drawn have their names written in them")}.";
         if (parts.Whole.Lacking == 0) yield return "No value is missing.";
+    }
+
+    // How many of the Stages' values are written at their bars (ADR-0952). Its notes say which stages have none, and why.
+    private static IEnumerable<string> ValuesSaid(PlacedStages stages, string laidOut)
+    {
+        var drawn = stages.Stages.Where(s => s.Bar is not null).ToList();
+        var written = drawn.Count(s => s.Texts.Any(t => t.Says == StageSays.Value));
+        return drawn.Count == 0 ? [] : [$"{laidOut}{(written == drawn.Count ? "every value is written at its bar" : $"{written} of {drawn.Count} values are written at their bars")}."];
     }
 
     // How many of the names Flows run between are written beside them (ADR-0951). Its notes say which flows cannot be drawn, and why.
@@ -526,6 +541,7 @@ public static class ChartSpec
             "matrix": { "type": "boolean", "description": "true draws profile series as a scatter plot of every two of their columns, and not as lines: for up to some six columns." },
             "parts": { "enum": ["treemap", "sunburst"], "description": "How a part series is drawn: a treemap by default, which has room for hundreds of parts, or a sunburst, whose rings show the levels, for some tens." },
             "flows": { "enum": ["sankey"], "description": "How a flow series is drawn: a Sankey diagram, which is also what it is without this." },
+            "stages": { "enum": ["funnel", "pyramid"], "description": "How stage series are drawn: a funnel by default, the first stage at the top, or a pyramid, the first at its foot." },
             "surface": { "$ref": "#/$defs/surface" },
             "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
           },
@@ -579,7 +595,7 @@ public static class ChartSpec
                 "title": { "type": "string" },
                 "scale": { "enum": ["proportional", "categories", "logarithmic"], "description": "How positions are placed; by default labels are categories and the rest proportional." },
                 "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped. A form of bricks or columns packs it by itself." },
-                "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change, level, distribution and span series." },
+                "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change, level, distribution and span series. Stages run down unless this is false." },
                 "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers." },
                 "groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"." },
                 "bins": { "type": "object", "additionalProperties": false, "maxProperties": 1, "description": "Divides an axis of numbers into bins of one width, for how values spread, a histogram: an amount then names x and no y, and is how many of its rows each bin holds. {} takes the width the values ask for, which the answer says.", "properties": { "width": { "type": "number", "exclusiveMinimum": 0 }, "count": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "About how many bins; their width is round." } } },
@@ -599,7 +615,7 @@ public static class ChartSpec
               "properties": {
                 "id": { "type": "string", "description": "Its identity, unique in the chart." },
                 "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile", "part", "flow"] },
+                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile", "part", "flow", "stage"] },
                 "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
                 "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
                 "y": { "type": "string", "description": "The column of its values; every kind but priceRange, profile and a span with from and to, and left out for an amount on an axis with bins. A part's is its size and a flow's how wide it is: name a magnitude, and for a part colour by a value of either sign." },
@@ -1049,7 +1065,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "flows", "stages" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -1084,6 +1100,9 @@ public static class ChartSpec
                 return FlowChart(root, axisElement, values, seriesArray, title);
             if (root.TryGetProperty("flows", out _))
                 throw Refuse("flows", "flows says how flows between names are drawn, and no series here is of kind \"flow\".");
+            var stages = seriesArray.EnumerateArray().Any(SaysStage) ? StagesAsked(root, axisElement, values, seriesArray) : null;
+            if (stages is null && root.TryGetProperty("stages", out _))
+                throw Refuse("stages", "stages says how the stages something goes through are drawn, and no series here is of kind \"stage\".");
             if (root.TryGetProperty("matrix", out _))
                 throw Refuse("matrix", "matrix draws the rows of a profile against every two of its columns, and no series here is one.");
             RoundShape? round = root.TryGetProperty("round", out _)
@@ -1111,7 +1130,8 @@ public static class ChartSpec
             var whole = WithReached(counted, read);
             var (placed, ownLines, panelHeights) = Indicated(Kept(whole, order));
             var notes = Notes(root);
-            var down = Bool(axisElement, "down", "axis") ?? false;
+            // Stages are read down the page unless the spec says otherwise (ADR-0952).
+            var down = Bool(axisElement, "down", "axis") ?? stages is not null;
             if (ChartAxis.NavigatorRefusal(navigator, down, round) is { } noNavigator)
                 throw Refuse("axis.navigator", $"axis.navigator: {noNavigator}");
             if (ChartAxis.CrosshairRefusal(crosshair, round, heatMap) is { } noCrosshair)
@@ -1178,7 +1198,7 @@ public static class ChartSpec
                 var chart = Defined("", () => new ChartDefinition(axis, series));
                 Defined("stackLabels", () => chart with { StackLabels = totals });
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, AxisBreaks = breaks, EventMarks = events, PanelHeights = panelHeights, StackLabels = totals, Round = round, HeatMap = heatMap }))
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, AxisBreaks = breaks, EventMarks = events, PanelHeights = panelHeights, StackLabels = totals, Round = round, HeatMap = heatMap, Stages = stages }))
             {
                 Remarks = _remarks,
                 Opened = _opened,
@@ -1288,6 +1308,40 @@ public static class ChartSpec
         // Whether a series of a spec says it is one of flows between names (ADR-0951).
         private static bool SaysFlow(JsonElement s) =>
             s.ValueKind == JsonValueKind.Object && s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() == "flow";
+
+        // Whether a series of a spec says it is one of stages (ADR-0952).
+        private static bool SaysStage(JsonElement s) =>
+            s.ValueKind == JsonValueKind.Object && s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() == "stage";
+
+        // How a spec's Stages are drawn (ADR-0952), once what they have no place for is refused. Their rows are read as an amount's are.
+        private static StageDrawing StagesAsked(JsonElement root, JsonElement axisElement, AxisValues values, JsonElement list)
+        {
+            foreach (var (i, own) in list.EnumerateArray().Index())
+                if (!SaysStage(own))
+                    throw Refuse($"series[{i}].kind", $"series[{i}].kind is not \"stage\": a bar of a stage is as wide as its value and stands on no axis of values, and nothing else is drawn beside it.");
+            if (values != AxisValues.Labels)
+                throw Refuse("axis.values", "axis.values is \"labels\" where a series is of stages: their names, in the order they are gone through.");
+            foreach (var key in RootKeys.Except(StageRootKeys))
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} is not said of a chart of stages, which are read by how wide they are and on no axis of values.");
+            foreach (var key in AxisKeys.Except(StageAxisKeys))
+                if (axisElement.TryGetProperty(key, out _))
+                    throw Refuse($"axis.{key}", $"axis.{key} is not said of a chart of stages, which stand one after another in the order the rows first name them, and are read all together.");
+            foreach (var (i, s) in list.EnumerateArray().Index())
+            {
+                var path = $"series[{i}]";
+                Known(s, path, SeriesKeys);
+                foreach (var key in SeriesKeys.Except(StageSeriesKeys))
+                    if (s.TryGetProperty(key, out _))
+                        throw Refuse($"{path}.{key}", $"{path}.{key} is not a stage's, which is a value at each name in x: how much of something got as far as it.");
+            }
+            var drawing = new StageDrawing
+            {
+                As = root.TryGetProperty("stages", out _)
+                    ? Choice(root, "stages", "", new Dictionary<string, StageShape> { ["funnel"] = StageShape.Funnel, ["pyramid"] = StageShape.Pyramid }, "how the stages something goes through are drawn") : StageShape.Funnel,
+            };
+            return list.GetArrayLength() == 1 && String(list[0], "name", "series[0]") is { } title ? drawing with { Title = title } : drawing;
+        }
 
         // A chart of flows between names (ADR-0951): one series, a row of which is a flow, or runs through a name in each of its levels, which are then the columns.
         private ChartSpecReading FlowChart(JsonElement root, JsonElement axisElement, AxisValues values, JsonElement list, string title)
@@ -2120,7 +2174,7 @@ public static class ChartSpec
                 }
                 if (colourAs is not null)
                     throw Refuse($"{path}.colourAs", $"{path}.colourAs is not said beside split: each value of the split has a colour of its own.");
-                var drawnAsBars = series.Kind is SeriesKind.Amount or SeriesKind.Change or SeriesKind.Distribution or SeriesKind.Span;
+                var drawnAsBars = series.Kind is SeriesKind.Amount or SeriesKind.Change or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Stage;
                 var nth = splitIn.GetValueOrDefault((drawnAsBars, series.Panel));
                 splitIn[(drawnAsBars, series.Panel)] = nth + 1;
                 var lineStyle = line ?? (nth > 0 && !drawnAsBars ? Appearance.LinePatterns[nth % Appearance.LinePatterns.Length] : null);
@@ -2379,7 +2433,8 @@ public static class ChartSpec
         private void OnePosition(double[] positions, List<SplitValue>? split, string? column, AxisValues values, string kind, string path, string handle, bool splittable, bool placed)
         {
             var holds = kind == "span" ? "a series has one span a position" : $"{("aeiou".Contains(kind[0]) ? "an" : "a")} {kind} holds one value a position";
-            var apart = Apart(values);
+            // Stages stand in no groups (ADR-0952).
+            var apart = kind == "stage" ? "in split" : Apart(values);
             IEnumerable<(string? Value, IEnumerable<int> Rows)> lines =
                 split is null ? [(null, Enumerable.Range(0, positions.Length))] : split.Select(v => ((string?)v.Value, (IEnumerable<int>)v.Rows));
             foreach (var (value, rows) in lines)

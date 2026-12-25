@@ -1,50 +1,60 @@
-// What a chart that stands along no axis draws, read and chosen piece by piece: its Parts and their branches (ADR-0950), or its Nodes and the Flows between them
-// (ADR-0951). A piece is known by its place among them, as the pointer and the keys count it.
+// What a chart without an axis of values draws, read and chosen piece by piece: its Parts and their branches (ADR-0950), its Nodes and the Flows between them
+// (ADR-0951), or its Stages (ADR-0952). A piece is known by its place among them, as the pointer and the keys count it.
 import type { ChartDefinition } from './definition';
 import { flowAt, middleOfFlow } from './flow-layout';
 import { elementAt } from './must';
 import { middleOfPart, partAt } from './part-layout';
-import { readingOfFlow, readingOfPart, type ChartReading } from './reading';
+import { readingOfFlow, readingOfPart, readingOfStage, type ChartReading } from './reading';
 import type { ChartScene } from './scene';
-import { pointsOfFlow, pointsOfNode, type ChosenPoints } from './selected-points';
+import { pointsOfFlow, pointsOfNode, pointsOfStage, type ChosenPoints } from './selected-points';
+import { stageAt } from './stage-layout';
 
 /** The piece at a place of the plot, or −1 where there is none. */
-export const pieceAt = ({ parts, flows }: ChartScene, x: number, y: number): number =>
-    (parts !== null ? partAt(parts, x, y) : flows !== null ? flowAt(flows, x, y) : -1);
+export const pieceAt = ({ parts, flows, stages }: ChartScene, x: number, y: number, lineHeight: number): number =>
+    (parts !== null ? partAt(parts, x, y) : flows !== null ? flowAt(flows, x, y) : stages !== null ? stageAt(stages, x, y, lineHeight) : -1);
 
 /** Where the reading of a piece stands. */
-export function middleOfPiece({ parts, flows }: ChartScene, index: number): { readonly x: number; readonly y: number } {
+export function middleOfPiece({ parts, flows, stages }: ChartScene, index: number): { readonly x: number; readonly y: number } {
     if (parts !== null) {
         return middleOfPart(parts, elementAt(parts.nodes, index));
     }
     if (flows !== null) {
         return middleOfFlow(flows, index);
     }
+    if (stages !== null) {
+        return elementAt(stages.stages, index).middle;
+    }
     throw notOfPieces();
 }
 
 /** What the tooltip says over a piece. */
 export function readingOfPiece(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading {
-    return scene.parts !== null ? readingOfPart(definition, scene, index) : readingOfFlow(definition, scene, index);
+    return scene.parts !== null ? readingOfPart(definition, scene, index) : scene.flows !== null ? readingOfFlow(definition, scene, index) : readingOfStage(definition, scene, index);
 }
 
 /** The points a click on a piece names: the parts in it, or the flows that meet it. */
 export function pointsOfPiece(definition: ChartDefinition, scene: ChartScene, index: number): ChosenPoints {
-    const { parts, flows } = scene;
+    const { parts, flows, stages } = scene;
     if (parts !== null) {
         return pointsOfNode(definition, elementAt(parts.nodes, index));
     }
     if (flows !== null) {
         return pointsOfFlow(definition, scene, flows, index);
     }
+    if (stages !== null) {
+        return pointsOfStage(definition, elementAt(stages.stages, index));
+    }
     throw notOfPieces();
 }
 
 /** The one point a piece is, or `null` for a branch of parts and for a Node, which are of several. */
-export function pointOfPiece({ parts, flows }: ChartScene, index: number): { readonly seriesId: string; readonly point: number } | null {
+export function pointOfPiece({ parts, flows, stages }: ChartScene, index: number): { readonly seriesId: string; readonly point: number } | null {
     if (parts !== null) {
         const { seriesId, point } = elementAt(parts.nodes, index);
         return point === null ? null : { seriesId, point };
+    }
+    if (stages !== null) {
+        return elementAt(stages.stages, index);
     }
     if (flows === null) {
         throw notOfPieces();

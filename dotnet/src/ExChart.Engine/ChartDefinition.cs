@@ -23,6 +23,7 @@ public sealed record ChartDefinition
         Profiles = null;
         Parts = null;
         Flows = null;
+        Stages = null;
         ValidatePacked();
         if (Boxes.Refusal(Axis, Series) is { } inBoxes) throw new ChartRefusedException(inBoxes);
         Bars.CheckStacks(Series);
@@ -50,6 +51,7 @@ public sealed record ChartDefinition
             CheckProfiles(Profiles);
             CheckParts(Parts);
             CheckFlows(Flows);
+            CheckStages(Stages);
             foreach (var line in value)
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -82,6 +84,7 @@ public sealed record ChartDefinition
             CheckProfiles(Profiles);
             CheckParts(Parts);
             CheckFlows(Flows);
+            CheckStages(Stages);
             foreach (var mark in value)
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -190,6 +193,18 @@ public sealed record ChartDefinition
         }
     }
 
+    /// <summary>How its Stages are drawn, and what their values are (ADR-0952): as a funnel where null is handed in; null for a chart that has none.</summary>
+    /// <exception cref="ChartRefusedException">The chart has no Stages, or they are not read one after another in one panel.</exception>
+    public StageDrawing? Stages
+    {
+        get;
+        init
+        {
+            CheckStages(value);
+            field = Engine.Stages.Whole(value, Series);
+        }
+    }
+
     /// <summary>
     /// Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this chart
     /// draws a part of, so that what is left of it looks as it did there. None by default.
@@ -238,7 +253,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, Stages = Stages, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;
@@ -272,12 +287,19 @@ public sealed record ChartDefinition
             throw new ChartRefusedException(refusal);
     }
 
-    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950, ADR-0951).
+    private void CheckStages(StageDrawing? drawing)
+    {
+        if (Engine.Stages.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap, Profiles, Parts, Flows)) is { } refusal)
+            throw new ChartRefusedException(refusal);
+    }
+
+    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950, ADR-0951, ADR-0952).
     private void CheckDrawnAs()
     {
         CheckProfiles(Profiles);
         CheckParts(Parts);
         CheckFlows(Flows);
+        CheckStages(Stages);
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
             throw new ChartRefusedException(unnarrowed);
         if (ChartAxis.CrosshairRefusal(Axis.Crosshair, Round, HeatMap) is { } unread)
@@ -371,7 +393,7 @@ public sealed record ChartDefinition
                 throw new ChartRefusedException(unfit);
             // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750);
             // a Change's walk takes them in the axis' order (ADR-0751).
-            for (var i = 1; i < s.Points.Count && s.Kind is not (SeriesKind.Observation or SeriesKind.Profile) && !Bars.Beside(s); i++)
+            for (var i = 1; i < s.Points.Count && s.Kind is not (SeriesKind.Observation or SeriesKind.Profile or SeriesKind.Stage) && !Bars.Beside(s); i++)
                 if (!(s.Points[i - 1].X < s.Points[i].X))
                     throw new ChartRefusedException($"'{s.Name}' has its points out of order at position {s.Points[i].X}; a line joins only neighbours, so the order must be the data's.");
             if (s.Kind == SeriesKind.PriceRange)

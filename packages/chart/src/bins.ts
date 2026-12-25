@@ -53,6 +53,8 @@ function outsideBins(s: ChartSeries): string | undefined {
             return 'a Part';
         case 'flow':
             return 'a Flow';
+        case 'stage':
+            return 'a Stage';
         default:
             return unreachable(s.kind);
     }

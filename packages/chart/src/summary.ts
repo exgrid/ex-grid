@@ -16,6 +16,7 @@ import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
 import { flowsSaid } from './flows';
 import { partsSaid } from './parts';
+import { stagesSaid } from './stages';
 import { columnsSaid, profilesOf, type PlacedProfiles } from './profiles';
 import type { ChartScene } from './scene';
 import { writeShare } from './shares';
@@ -46,6 +47,10 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     }
     if (scene.flows !== null) {
         parts.push(...sankeySaid(definition, scene), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
+        return parts.join(' ');
+    }
+    if (scene.stages !== null) {
+        parts.push(...funnelSaid(definition, scene), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
         return parts.join(' ');
     }
     parts.push(scene.round !== null && definition.series.length > 0 ? circles(definition, scene, scene.round) : `${axisTitle(axis)}, ${shownRange(axis, scene)}.`);
@@ -398,6 +403,9 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
     if (scene.flows !== null) {
         return Object.freeze(sankeySaid(definition, scene));
     }
+    if (scene.stages !== null) {
+        return Object.freeze(funnelSaid(definition, scene));
+    }
     const byId = new Map(definition.series.map(s => [s.id, s] as const));
     return Object.freeze(scene.panels.flatMap(panel => {
         const said = panel.series.map(piece => {
@@ -414,6 +422,13 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
 
 // The kinds whose reading is no first, last, least and greatest of one value a position: the summary's own words say them.
 const saidWhole: ReadonlySet<SeriesKind> = new Set<SeriesKind>(['observation', 'change', 'distribution', 'span']);
+
+// A chart of Stages (ADR-0952): its form, how many there are, and how each series drawn goes through them.
+const funnelSaid = ({ axis, series: all, stages }: ChartDefinition, { panels }: ChartScene): readonly string[] => {
+    const drawing = defined(stages, 'how the Stages are drawn');
+    const shown = new Set(panels.flatMap(p => p.series.map(s => s.id)));
+    return [drawing.as === 'funnel' ? 'Funnel.' : 'Pyramid.', ...stagesSaid(axis, drawing, all.filter(s => shown.has(s.id)))];
+};
 
 // A chart of Flows (ADR-0951): its form, how much runs between how many names, and where it begins and ends.
 const sankeySaid = ({ axis, series: all, flows }: ChartDefinition, { panels }: ChartScene): readonly string[] => {

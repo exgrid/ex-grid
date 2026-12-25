@@ -304,6 +304,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>Its Flows and the Nodes they run between, or null for a chart that has none (ADR-0951): its one panel is then all of them.</summary>
     public PlacedFlows? Flows { get; init; }
 
+    /// <summary>Its Stages, or null for a chart that has none (ADR-0952): its one panel is then all of them.</summary>
+    public PlacedStages? Stages { get; init; }
+
     /// <summary>Whether a visible series is an Observation, and a drag then narrows both axes (ADR-0290), or a Profile (ADR-0949): the pointer finds the nearest mark.</summary>
     public bool Scatter { get; init; }
 
@@ -412,6 +415,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return PartScene(definition, tree, metrics, view, legend);
         if (definition.Flows is { } flows)
             return FlowScene(definition, flows, metrics, view, legend);
+        if (definition.Stages is { } stages)
+            return StageScene(definition, stages, metrics, view, legend);
         var usual = UsualRoom(metrics);
         var (scene, end) = LayOut(definition, metrics, view, style, independentScales, legend, usual);
         // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
@@ -1053,6 +1058,25 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             EquatableList<(double, double, string?)>.Empty, from, to, notes.ToEquatableList(), EquatableList<(double, double)>.Empty)
         {
             Flows = flows,
+        };
+    }
+
+    // Stages one after another (ADR-0952): the legend, and in what is left of the chart a lane for each series with a bar at each stage.
+    private static ChartScene StageScene(ChartDefinition definition, StageDrawing drawing, ChartMetrics metrics, ChartView view, LegendPlacement placement)
+    {
+        var (visible, looks, coloursRepeat, from, to, box, legendOf, _, _) = Pieces(definition, metrics, view, placement);
+        var (stages, said) = StageLayout.Place(new(definition.Axis, drawing, visible, box, metrics));
+        var notes = new List<string>(definition.Notes);
+        notes.AddRange(Unmatched(definition, view));
+        notes.AddRange(said);
+        if (coloursRepeat)
+            notes.Add(Repeating);
+        var pieces = visible.Select(s => new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, looks[s.Id], s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty, EquatableList<DrawnMarker>.Empty,
+            EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty)).ToEquatableList();
+        return new ChartScene(new[] { new PanelScene(definition.Series[0].Panel, box, null, null, null, pieces, legendOf(SeriesKind.Stage)) }.ToEquatableList(),
+            EquatableList<(double, double, string?)>.Empty, from, to, notes.ToEquatableList(), EquatableList<(double, double)>.Empty)
+        {
+            Stages = stages,
         };
     }
 

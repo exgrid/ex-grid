@@ -387,6 +387,27 @@ public static class ChartReadings
         };
     }
 
+    /// <summary>What the tooltip says over a Stage (ADR-0952): its value, and its share of the stage before and of the first.</summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="stage">The Stage, by its place among those drawn.</param>
+    public static ChartReading OfStage(ChartDefinition definition, ChartScene scene, int stage)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var placed = scene.Stages ?? throw new ArgumentOutOfRangeException(nameof(stage), stage, "The scene has no stages.");
+        var own = placed.Stages[stage];
+        var axis = definition.Axis;
+        var s = definition.Series.First(x => x.Id == own.SeriesId);
+        var run = Stages.In(axis, s);
+        ReadingColumn Share(int at, double? of) => new($"Share of {axis.LabelName(at)}{(run[at].Value is { } value ? $" ({s.Write(value)})" : "")}", of is { } share ? Shares.Write(share) : null, false);
+        var line = new ReadingLine(s.Id, s.Name, scene.Panels[0].Series.First(p => p.Id == s.Id).Look, s.Points[own.Point].Y is { } y ? s.Write(y) : null,
+            placed.Title == Stages.Untitled || placed.Title == s.Name ? null : placed.Title, own.Middle.Y) { Kind = s.Kind };
+        // The second stage's stage before is the first, and is said once.
+        ReadingColumn[] columns = own.Stage switch { 0 => [], 1 => [Share(0, own.OfBefore)], _ => [Share(own.Stage - 1, own.OfBefore), Share(0, own.OfFirst)] };
+        return new ChartReading(axis.LabelName(own.Stage), new[] { line }.ToEquatableList(), 0) { Columns = columns.ToEquatableList() };
+    }
+
     // What a line or a dot of a chart of Profiles says (ADR-0949): the row, and its value on every column wherever it is read.
     private static ChartReading OfRow(ChartDefinition definition, PlacedProfiles placed, ChartSeries s, ChartMark m, SeriesLook look)
     {

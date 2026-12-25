@@ -86,6 +86,8 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
             SeriesKind.Part => new SeriesDrawing([], []),
             // Its flows run between names: `FlowLayout` places them (ADR-0951).
             SeriesKind.Flow => new SeriesDrawing([], []),
+            // Its bars are as wide as their values, on no axis: `StageLayout` places them (ADR-0952).
+            SeriesKind.Stage => new SeriesDrawing([], []),
             _ => throw new ChartRefusedException($"'{series.Name}' declares no Series Kind."),
         };
 

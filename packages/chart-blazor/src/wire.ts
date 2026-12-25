@@ -15,7 +15,7 @@
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
     AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
-    HeatMap, IntervalStyle, NamedPosition, OutlineWidths, PartShape, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
+    HeatMap, IntervalStyle, NamedPosition, OutlineWidths, PartShape, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StageShape, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy as scriptWriterBy, type ScriptCalls, type WireScript } from './scripts';
@@ -234,6 +234,8 @@ export interface WireDefinition {
     readonly parts: { readonly as: PartShape; readonly title: string } | null;
     /** What the values of its Flows are, `null` where it has none (ADR-0951). */
     readonly flows: { readonly title: string } | null;
+    /** How its Stages are drawn, `null` where it has none (ADR-0952). */
+    readonly stages: { readonly as: StageShape; readonly title: string } | null;
     readonly notes: readonly string[];
     /** The chart of everything there is, where this one holds a part of it (ADR-0934). */
     readonly whole: WireDefinition | null;
@@ -601,6 +603,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.profiles === null ? {} : { profiles: profileDrawing(wire.profiles) }),
         ...(wire.parts === null ? {} : { parts: wire.parts }),
         ...(wire.flows === null ? {} : { flows: wire.flows }),
+        ...(wire.stages === null ? {} : { stages: wire.stages }),
         firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,
         ...(wire.whole === null ? {} : { whole: readDefinition(wire.whole, calls) }),

@@ -66,6 +66,9 @@ public enum SeriesKind
 
     /// <summary>A quantity that adds up and goes from one place to another: a band as wide as its value (<see cref="ChartSeries.Flows"/>, ADR-0951).</summary>
     Flow,
+
+    /// <summary>How much of something got as far as its position, of what was at the one before: a bar as wide as its value, in a funnel or a pyramid (ADR-0952).</summary>
+    Stage,
 }
 
 /// <summary>What a point of a Change is in its walk (ADR-0751).</summary>

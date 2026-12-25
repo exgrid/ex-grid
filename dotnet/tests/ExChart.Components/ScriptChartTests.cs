@@ -758,6 +758,24 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("flows").ValueKind);
     }
 
+    [Fact] // ADR-0952: Stages cross as the points they are, with the form they are drawn in and what their values are
+    public void Stages_reach_the_browser_half_as_their_points_and_their_form()
+    {
+        var chart = new ChartDefinition(new ChartAxis { Values = AxisValues.Labels, Labels = ["Asked", "Traded"], Down = true }, [ChartSeries.Through("r", "RFQs", [P(0, 12), P(1, 5)])])
+        {
+            Stages = new StageDrawing { As = StageShape.Pyramid, Title = "Requests" },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("stage", series.GetProperty("kind").GetString());
+        Assert.Equal("[0,1]", series.GetProperty("x").GetRawText());
+        Assert.Equal("[12,5]", series.GetProperty("y").GetRawText());
+        Assert.Equal("""{"as":"pyramid","title":"Requests"}""", sent.GetProperty("stages").GetRawText());
+        // A chart that has stages and says nothing of them draws a funnel.
+        Assert.Equal("""{"as":"funnel","title":"Value"}""", Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Through("r", "RFQs", [P(0, 1)])])).Json).GetProperty("stages").GetRawText());
+        Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json).GetProperty("stages").ValueKind);
+    }
+
     [Fact] // ADR-0950: Parts cross as their names under the series, a value and a Row Key, in a member of their own beside a Change's parts, and with how they are drawn
     public void Parts_reach_the_browser_half_as_their_names_and_their_values()
     {

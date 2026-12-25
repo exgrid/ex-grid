@@ -22,7 +22,7 @@ import { grouped, roundTrip } from './invariant-text';
 import type {
     AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartFlow, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, OutlineWidths, PartShape, PointColour, PointDetail, PointLabels, PriceBar, ProfileColumn, ProfileDrawing, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
-    SeriesTarget, SpanEnds, StepSide,
+    SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
 import { depthNote, drawnAs, middleOf, sideDepthOf, type DepthRow, type DepthSide, type SideDepth } from './market-depth';
@@ -266,7 +266,7 @@ export interface ChartPointRows {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'surface', 'notes'];
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
@@ -294,6 +294,10 @@ const partColourKeys = ['column', 'scale', 'centre', 'title', 'adds'];
 // What is said of a chart of Flows and of its series, whose names stand in columns (ADR-0951).
 const flowRootKeys = ['version', 'title', 'axis', 'series', 'flows', 'notes'];
 const flowSeriesKeys = ['id', 'name', 'kind', 'data', 'from', 'to', 'levels', 'y', 'split', 'key', 'format'];
+// What is said of a chart of Stages, of its axis and of its series, whose bars stand on no axis of values (ADR-0952).
+const stageRootKeys = ['version', 'title', 'axis', 'series', 'stages', 'notes'];
+const stageAxisKeys = ['values', 'title', 'down'];
+const stageSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'split', 'colourAs', 'key', 'format'];
 const formKeys = ['kind', 'box', 'reversal', 'read'];
 const depthKeys = ['of', 'within', 'where'];
 const indicatorKeys = ['kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts'];
@@ -320,8 +324,9 @@ const priceColumns = ['open', 'high', 'low', 'close', 'volume'] as const;
 const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'], ['change', 'change'],
     ['observation', 'observation'], ['priceRange', 'priceRange'], ['distribution', 'distribution'], ['span', 'span'], ['profile', 'profile'], ['part', 'part'],
-    ['flow', 'flow'],
+    ['flow', 'flow'], ['stage', 'stage'],
 ]);
+const stageShapes: ReadonlyMap<string, StageShape> = new Map([['funnel', 'funnel'], ['pyramid', 'pyramid']]);
 // How flows are drawn, which the spec says so that one read later is what was asked for: one form today.
 const flowShapes: ReadonlyMap<string, 'sankey'> = new Map([['sankey', 'sankey']]);
 const partShapes: ReadonlyMap<string, PartShape> = new Map([['treemap', 'treemap'], ['sunburst', 'sunburst']]);
@@ -757,7 +762,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -793,6 +798,10 @@ class Reader {
         }
         if (jsonMember(root, 'flows') !== undefined) {
             throw refuse('flows', 'flows says how flows between names are drawn, and no series here is of kind "flow".');
+        }
+        const stages = seriesArray.some(saysStage) ? stagesAsked(root, axisElement, values, seriesArray) : undefined;
+        if (stages === undefined && jsonMember(root, 'stages') !== undefined) {
+            throw refuse('stages', 'stages says how the stages something goes through are drawn, and no series here is of kind "stage".');
         }
         if (jsonMember(root, 'matrix') !== undefined) {
             throw refuse('matrix', 'matrix draws the rows of a profile against every two of its columns, and no series here is one.');
@@ -845,7 +854,8 @@ class Reader {
             ...(this.#groupColumns.length === 0 ? {} : { groups: this.#labels.groups }),
             // Bricks and columns are no stretches of time, and stand on no other axis (ADR-0943).
             packed: packed === undefined ? read.some(s => s.form !== undefined && s.form.rule.kind !== 'heikinAshi') : packed,
-            down: down === undefined ? false : down,
+            // Stages are read down the page unless the spec says otherwise (ADR-0952).
+            down: down === undefined ? stages !== undefined : down,
             ...(bins === undefined ? {} : { binWidth: bins.width }),
             ...(opensInto.length === 0 ? {} : { opens: this.#labels.labels.map((_, i) => i) }),
             ...(formatCode === undefined ? {} : { formatCode }),
@@ -904,7 +914,7 @@ class Reader {
         const remarks = [...this.#remarks];
         return new ChartSpecReading({
             title: title === undefined ? '' : title,
-            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, axisBreaks, eventMarks, panelHeights, ...totals, ...shaped })),
+            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, axisBreaks, eventMarks, panelHeights, ...totals, ...shaped, ...(stages === undefined ? {} : { stages }) })),
             remarks,
             rowsAt: this.#rowsUnder(placed, bins, values),
             opened: this.#opened,
@@ -2740,7 +2750,8 @@ class Reader {
     #onePosition(positions: readonly number[], split: readonly SplitValue[] | undefined, column: string | undefined, values: AxisValues, kind: string,
         path: string, handle: string, splittable: boolean, placed: boolean): void {
         const holds = kind === 'span' ? 'a series has one span a position' : `${/^[aeiou]/u.test(kind) ? 'an' : 'a'} ${kind} holds one value a position`;
-        const apart = this.#apart(values);
+        // Stages stand in no groups (ADR-0952).
+        const apart = kind === 'stage' ? 'in split' : this.#apart(values);
         for (const { value, rows } of split ?? [{ value: undefined, rows: positions.map((_, r) => r) }]) {
             const seen = new Map<number, number>();
             for (const r of rows) {
@@ -3537,6 +3548,38 @@ const saysPart = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'ki
 // Whether a series of a spec says it is one of flows between names (ADR-0951).
 const saysFlow = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'flow';
 
+const saysStage = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'stage';
+
+// How a spec's Stages are drawn (ADR-0952), once what they have no place for is refused. Their rows are read as an amount's are.
+function stagesAsked(root: JsonObject, axis: JsonObject, values: AxisValues, list: readonly JsonValue[]): StageDrawing {
+    const beside = list.findIndex(own => !saysStage(own));
+    if (beside >= 0) {
+        throw refuse(`series[${String(beside)}].kind`, `series[${String(beside)}].kind is not "stage": a bar of a stage is as wide as its value and stands on no axis of values, and nothing else is drawn beside it.`);
+    }
+    if (values !== 'labels') {
+        throw refuse('axis.values', 'axis.values is "labels" where a series is of stages: their names, in the order they are gone through.');
+    }
+    for (const key of rootKeys.filter(k => !stageRootKeys.includes(k) && jsonMember(root, k) !== undefined)) {
+        throw refuse(key, `${key} is not said of a chart of stages, which are read by how wide they are and on no axis of values.`);
+    }
+    for (const key of axisKeys.filter(k => !stageAxisKeys.includes(k) && jsonMember(axis, k) !== undefined)) {
+        throw refuse(`axis.${key}`, `axis.${key} is not said of a chart of stages, which stand one after another in the order the rows first name them, and are read all together.`);
+    }
+    for (const [i, s] of list.filter(isJsonObject).entries()) {
+        const path = `series[${String(i)}]`;
+        known(s, path, seriesKeys);
+        for (const key of seriesKeys.filter(k => !stageSeriesKeys.includes(k) && jsonMember(s, k) !== undefined)) {
+            throw refuse(`${path}.${key}`, `${path}.${key} is not a stage's, which is a value at each name in x: how much of something got as far as it.`);
+        }
+    }
+    const [only] = list;
+    const title = list.length === 1 && only !== undefined && isJsonObject(only) ? optionalString(only, 'name', 'series[0]') : undefined;
+    return {
+        as: jsonMember(root, 'stages') === undefined ? 'funnel' : choice(root, 'stages', '', stageShapes, 'how the stages something goes through are drawn'),
+        ...(title === undefined ? {} : { title }),
+    };
+}
+
 // What the rows of one part come to in a column: nothing where one of them has no value, as a bar's do (ADR-0937).
 function addedUp(of: readonly (ChartValue | null)[], rows: readonly number[]): ChartValue | null {
     const held = rows.flatMap(r => { const v = elementAt(of, r); return v === null ? [] : [v]; });
@@ -3804,7 +3847,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
         if (colourAs !== undefined) {
             throw refuse(`${path}.colourAs`, `${path}.colourAs is not said beside split: each value of the split has a colour of its own.`);
         }
-        const drawnAsBars = series.kind === 'amount' || series.kind === 'change' || series.kind === 'distribution' || series.kind === 'span';
+        const drawnAsBars = series.kind === 'amount' || series.kind === 'change' || series.kind === 'distribution' || series.kind === 'span' || series.kind === 'stage';
         // The panel's splits of bars are counted apart from its others: a bar and a line of one colour are told apart.
         const among = `${drawnAsBars ? 'bars' : 'lines'}/${series.panel === undefined ? '' : series.panel}`;
         const before = splitIn.get(among);

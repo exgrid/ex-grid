@@ -148,6 +148,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(at, "at", "flow");
                     return ChartReadings.OfFlow(d, scene, flow.GetInt32());
                 }
+                if (at.TryGetProperty("stage", out var stage))
+                {
+                    Allow(at, "at", "stage");
+                    return ChartReadings.OfStage(d, scene, stage.GetInt32());
+                }
                 if (at.TryGetProperty("edge", out var edge))
                 {
                     Allow(at, "at", "edge");
@@ -380,7 +385,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -412,6 +417,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             Allow(flows, "flows", "title");
             definition = definition with { Flows = flows.TryGetProperty("title", out var what) ? new FlowDrawing { Title = what.GetString()! } : new FlowDrawing() };
         }
+        if (e.TryGetProperty("stages", out var stages))
+            definition = definition with { Stages = StagesDrawn(stages) };
         if (e.TryGetProperty("stackLabels", out var totals))
             definition = definition with { StackLabels = Labels(totals) };
         if (e.TryGetProperty("panelHeights", out var heights))
@@ -425,6 +432,14 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         Allow(e, "parts", "as", "title");
         var drawing = new PartDrawing { As = e.TryGetProperty("as", out var shape) ? Enum<PartShape>(shape) : PartShape.Treemap };
+        return e.TryGetProperty("title", out var title) ? drawing with { Title = title.GetString()! } : drawing;
+    }
+
+    // How Stages are drawn, and what their values are (ADR-0952).
+    private static StageDrawing StagesDrawn(JsonElement e)
+    {
+        Allow(e, "stages", "as", "title");
+        var drawing = new StageDrawing { As = e.TryGetProperty("as", out var shape) ? Enum<StageShape>(shape) : StageShape.Funnel };
         return e.TryGetProperty("title", out var title) ? drawing with { Title = title.GetString()! } : drawing;
     }
 

@@ -196,6 +196,15 @@ internal static class ChartWire
         }
         else
             w.WriteNull("flows");
+        if (definition.Stages is { } stages)
+        {
+            w.WriteStartObject("stages");
+            w.WriteString("as", Camel(stages.As));
+            w.WriteString("title", stages.Title);
+            w.WriteEndObject();
+        }
+        else
+            w.WriteNull("stages");
         w.WriteStartArray("firstKeys");
         foreach (var keys in definition.FirstKeys)
             WriteKeys(w, keys);

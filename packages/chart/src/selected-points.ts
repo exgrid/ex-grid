@@ -9,6 +9,7 @@ import type { ChartAxis, ChartFlow, ChartPart, ChartProfile, ChartSeries } from 
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
 import type { PlacedPart } from './part-layout';
+import type { PlacedStage } from './stage-layout';
 import { writePath } from './parts';
 import { bandsOf, dotAt, heightsOf, isInBox, linePlace, profilesOf, type PlacedProfiles } from './profiles';
 import { onAxis, standingIn, yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
@@ -230,6 +231,10 @@ export function pointsOfFlow(definition: ChartDefinition, { panels }: ChartScene
         return [id, new Set(endsOf(definition.axis, s).flatMap(({ from, to }, i) => ((from === node.node || to === node.node) && holds(s, i) ? [i] : [])))];
     }));
 }
+
+/** The point of a Stage, where it has a value (ADR-0952). */
+export const pointsOfStage = (definition: ChartDefinition, { seriesId, point }: PlacedStage): ChosenPoints =>
+    (holds(seriesOf(definition, seriesId), point) ? chosen([[seriesId, new Set([point])]]) : noPoints);
 
 /** The points under a cell of a heat map: one, or those of the positions its column is of (ADR-0906). */
 export function pointsOfCell(definition: ChartDefinition, scene: ChartScene, index: number): ChosenPoints {

@@ -24,6 +24,7 @@ internal static class KeyboardByHand
     private const string ManyColumns = "exchart/scatter#rows-read-on-many-columns";
     private const string Tree = "exchart/series#treemaps-and-sunbursts";
     private const string Sankey = "exchart/series#sankey-diagrams";
+    private const string Funnel = "exchart/series#funnels-and-pyramids";
     private const string Drawing = "exchart/tooltip#drawing-on-the-chart";
     private const string Opening = "exchart/tooltip#bars-that-open";
 
@@ -237,6 +238,8 @@ internal static class KeyboardByHand
         new("Sankey diagrams", "[←] / [→]", "Go to the band before or after, as they leave their names, and read its value and its shares; from a name, to the first band that arrives or leaves.", Sankey, ["ADR-0951"]),
         new("Sankey diagrams", "[↑] / [↓]", "Go from a band to the name it leaves or the one it reaches, and from name to name.", Sankey, ["ADR-0951"]),
         new("Sankey diagrams", "Click a bar", "Select every band that meets it; with [Ctrl], those as well.", Sankey, ["ADR-0951"]),
+        new("Funnels and pyramids", "[↑] / [↓]", "Go to the stage above or below, and read its value and its shares.", Funnel, ["ADR-0952"]),
+        new("Funnels and pyramids", "[←] / [→]", "Go to the same stage of the series beside.", Funnel, ["ADR-0952"]),
         new("Drawing on a chart", "[Enter]", "While a kind is chosen, put an end at the point the keys read; on what is drawn, write its text.", Drawing, ["ADR-0942"]),
         new("Drawing on a chart", "[Tab]", "Go to the next thing drawn, and then to each of its ends.", Drawing, ["ADR-0942"]),
         new("Drawing on a chart", "[←] [→] [↑] [↓]", "Move what is drawn, or the end the keyboard is on, by one step; with [Shift], by five.", Drawing, ["ADR-0942"]),

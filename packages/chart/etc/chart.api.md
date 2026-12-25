@@ -209,6 +209,7 @@ export class ChartDefinition {
     get round(): RoundShape | undefined;
     get series(): readonly ChartSeries[];
     get stackLabels(): Required<PointLabels> | undefined;
+    get stages(): Required<StageDrawing> | undefined;
     updated(update: ChartUpdate): ChartDefinition;
     // @internal
     updatesSince(before: ChartDefinition): readonly ChartUpdate[] | undefined;
@@ -235,6 +236,7 @@ export interface ChartDefinitionOptions {
     readonly round?: RoundShape;
     readonly series: readonly ChartSeriesOptions[];
     readonly stackLabels?: PointLabels;
+    readonly stages?: StageDrawing;
     readonly whole?: ChartDefinition;
 }
 
@@ -451,6 +453,7 @@ export interface ChartScene {
     readonly round: RoundShape | null;
     readonly scatter: boolean;
     readonly sizeKeys: readonly SizeKey[];
+    readonly stages: PlacedStages | null;
     readonly xAngle: number;
     readonly xFrom: number;
     readonly xGroups: readonly PlacedGroup[];
@@ -1757,6 +1760,29 @@ export interface PlacedSpan {
 }
 
 // @public
+export interface PlacedStage {
+    readonly bar: Box | null;
+    readonly join: readonly StageCorner[];
+    readonly middle: StageCorner;
+    readonly ofBefore: number | null;
+    readonly ofFirst: number | null;
+    readonly point: number;
+    readonly seriesId: string;
+    readonly stage: number;
+    readonly texts: readonly StageText[];
+    readonly value: ChartValue | null;
+}
+
+// @public
+export interface PlacedStages {
+    readonly as: StageShape;
+    readonly down: boolean;
+    readonly names: readonly StageText[];
+    readonly stages: readonly PlacedStage[];
+    readonly title: string;
+}
+
+// @public
 export interface PlacedTarget {
     readonly halfWidth: number;
     readonly position: number;
@@ -2000,6 +2026,9 @@ export function readingOfPart(definition: ChartDefinition, scene: ChartScene, in
 export function readingOfSlice(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
 
 // @public
+export function readingOfStage(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
 export interface ReadingTotal {
     readonly name: string;
     readonly note: string | null;
@@ -2111,7 +2140,9 @@ export type SeriesKind =
 /** A quantity that adds up, and its place in a tree of names: a rectangle or an arc as large as its value (ADR-0950). */
 | 'part'
 /** A quantity that adds up and goes from one place to another: a band as wide as its value (ADR-0951). */
-| 'flow';
+| 'flow'
+/** How much of something got as far as its position, of what was at the one before: a bar as wide as its value, in a funnel or a pyramid (ADR-0952). */
+| 'stage';
 
 // @public
 export interface SeriesLook {
@@ -2223,6 +2254,30 @@ export const sketchKinds: readonly SketchKind[];
 export interface SpanEnds {
     readonly from: string;
     readonly to: string;
+}
+
+// @public
+export interface StageCorner {
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface StageDrawing {
+    readonly as?: StageShape;
+    readonly title?: string;
+}
+
+// @public
+export type StageShape = 'funnel' | 'pyramid';
+
+// @public
+export interface StageText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly says: 'name' | 'value' | 'share';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
 }
 
 // @public
