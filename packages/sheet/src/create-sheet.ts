@@ -896,7 +896,7 @@ class SheetView {
     // The marks of its cells with a Note or a Comment Thread, told in its words (ADR-0776).
     #annotationMarks: SheetMarks;
     // The cells a Board marks (ADR-0890), and none, which asks no cell.
-    #marks: Required<Pick<GridOptions<SheetRow>, 'cellState' | 'cellMessage'>> | undefined;
+    #marks: BoardMarks | undefined;
     #grid: GridHandle<SheetRow> | undefined;
     // Whether the notice stands through the move that completes the gesture that told it (a commit's Enter).
     #noticeOutlivesMove = false;
@@ -956,7 +956,7 @@ class SheetView {
     // The marks and messages the grid was last handed, by what they are read from: new functions as any of it changes.
     #validationMarks: {
         readonly validations: readonly DataValidation[]; readonly annotations: readonly AnnotatedCell[]; readonly reading: number | undefined; readonly words: SheetWords;
-        readonly zone: string | undefined; readonly options: ValidationOptions;
+        readonly zone: string | undefined; readonly marks: BoardMarks | undefined; readonly options: ValidationOptions;
     } | undefined;
     // Counts the changes under circled data: each may move what a cell breaks.
     #circleReading = 0;
@@ -2168,7 +2168,6 @@ class SheetView {
             ...(viewportHeight === undefined ? {} : { viewportHeight }),
             ...sheetCellPaint,
             cellAppearance: this.#appearance,
-            ...this.#marks,
             headerClickSelects: true,
             // The Sheet's Frozen Panes, or the Consumer's counts (ADR-0730 section 3).
             ...this.#pinnedCounts(),
@@ -2228,7 +2227,7 @@ class SheetView {
             onRefused: this.#onRefused,
             // The AutoFilter's buttons in its header cells, and their presses (ADR-0733 section 4, ADR-0734).
             cellButton: this.#cellButtons(),
-            // The Input Message of the cell the Focus stands on, and the marks of invalid data (ADR-0773 sections 4 and 5).
+            // The Input Message of the cell the Focus stands on, the marks of invalid data (ADR-0773 sections 4 and 5), and a Board's (ADR-0890).
             ...this.#validationOptions(),
             onCellButtonPress: this.#onCellButtonPress,
             onEditDiscarded: this.#onEditDiscarded,
@@ -3271,12 +3270,14 @@ class SheetView {
     #validationOptions(): ValidationOptions {
         const { sheet } = this.#source;
         const { dataValidations: validations, annotations } = sheet;
-        if (validations.length === 0 && annotations.length === 0) return {};
+        const marks = this.#marks;
+        if (validations.length === 0 && annotations.length === 0) return marks === undefined ? {} : marks;
         const words = this.#words;
         const zone = this.#zoneOf(this.#options);
         const reading = this.#circled.has(sheet) ? this.#circleReading : undefined;
         const held = this.#validationMarks;
-        if (held?.validations === validations && held.annotations === annotations && held.reading === reading && held.words === words && held.zone === zone) return held.options;
+        if (held?.validations === validations && held.annotations === annotations && held.reading === reading && held.words === words && held.zone === zone
+            && held.marks === marks) return held.options;
         const breaks = (row: SheetRow, column: GridColumn<SheetRow>): boolean => reading !== undefined && row.sheet === sheet && sheet.breaksValidation(addressOf(row, column));
         const ofValidation = (row: SheetRow, column: GridColumn<SheetRow>): string | undefined => {
             const validation = sheet.dataValidationAt(addressOf(row, column));
@@ -3289,15 +3290,17 @@ class SheetView {
         };
         const momentOf = (comment: CellComment): string => momentText(comment.posted, zone, sheet.culture);
         const options: ValidationOptions = {
-            ...(reading === undefined ? {} : { cellState: (row, column) => (breaks(row, column) ? 'error' : 'normal') }),
+            // Data that breaks its rule shows as that on a cell a Board marks too, and the message says both.
+            ...(reading === undefined ? marks : { cellState: (row, column) => (breaks(row, column) ? 'error' : marks === undefined ? 'normal' : marks.cellState(row, column)) }),
             cellMessage: (row, column) => {
                 if (row.sheet !== sheet) return undefined;
                 const annotation = sheet.annotationAt(addressOf(row, column));
-                const said = [ofValidation(row, column), annotation === undefined ? undefined : annotationMessage(annotation, words, momentOf)].filter(each => each !== undefined);
+                const said = [ofValidation(row, column), annotation === undefined ? undefined : annotationMessage(annotation, words, momentOf), marks?.cellMessage(row, column)]
+                    .filter(each => each !== undefined);
                 return said.length === 0 ? undefined : said.join('\n\n');
             },
         };
-        this.#validationMarks = { validations, annotations, reading, words, zone, options };
+        this.#validationMarks = { validations, annotations, reading, words, zone, marks, options };
         return options;
     }
 
@@ -5352,6 +5355,11 @@ type SheetDialogPanel = SheetRuleForm | SheetRulesManager | SheetValidationPanel
 
 // What the grid is told of a Sheet's Data Validations and Annotations.
 type ValidationOptions = Pick<GridOptions<SheetRow>, 'cellState' | 'cellMessage'>;
+
+/** What the grid is given for the cells a Board marks (ADR-0890). */
+interface BoardMarks extends Required<ValidationOptions> {
+    readonly cellMessage: (row: SheetRow, column: GridColumn<SheetRow>) => string | undefined;
+}
 
 // A cell as a panel or a menu read it: what is said about it, and its Entry.
 interface CellRead {

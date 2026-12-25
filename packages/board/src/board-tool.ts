@@ -253,13 +253,15 @@ function checkSheetsKept(board: BoardReading, diff: BoardDiff): void {
         if (laid !== undefined) {
             throw new BoardRefusedError(`board.views[${i}].sheet`,
                 `The user has changed cells of this sheet that the call would write over: ${sayConflicts(laid.change, change.workbook, laid.conflicts)}. `
-                + `Write what the user set where it now belongs. ${sayReset(view, laid.conflicts)}`);
+                + `Write what the user set where it now belongs. ${laid.conflicts.some(({ kind }) => kind === 'note') ? notesAreKept : ''}${sayReset(view, laid.conflicts)}`);
         }
         throw new BoardRefusedError(`board.views[${i}].sheet`,
             `The user has moved cells of this sheet since it was drawn, and the call writes it anew: ${saySheetChange(change)}. `
             + `Write what is to stay into the new sheet and name '${view.id}' in 'reset', or send the sheet as it was drawn, which keeps the user's changes.`);
     });
 }
+
+const notesAreKept = 'A call writes no notes and no comments: leave the cell of one where it stood, or ask the user before \'reset\' drops it. ';
 
 // How the call has its own way in what a refusal names: by the cell, the first of them as 'reset' names it, or by the view.
 function sayReset(view: BoardSheetView, conflicts: readonly SheetConflict[]): string {

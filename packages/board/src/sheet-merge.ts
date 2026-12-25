@@ -10,6 +10,11 @@ export type SheetConflict =
     | { readonly kind: 'both'; readonly sheet: string; readonly at: string }
     /** The Board writes the cell as before, beside or under another label. */
     | { readonly kind: 'label'; readonly sheet: string; readonly at: string; readonly place: 'beside' | 'under'; readonly was: string; readonly now: string }
+    /** The user wrote a note or a comment on the cell, and the Board writes it on, beside or under another label (ADR-0776). */
+    | {
+        readonly kind: 'note'; readonly sheet: string; readonly at: string; readonly what: 'note' | 'comment';
+        readonly place: 'on' | 'beside' | 'under'; readonly was: string; readonly now: string;
+    }
     /** The Board leaves out a Sheet the user changed. */
     | { readonly kind: 'removed'; readonly sheet: string }
     /** The Board changes a Sheet the user deleted. */
@@ -50,7 +55,7 @@ export function mergeWorkbooks(written: WorkbookDocument, user: WorkbookDocument
         if (nowSheets.has(key)) continue;
         const before = wasSheets.get(key);
         if (before === undefined) sheets.push(sheet);
-        else if (!same(contentsOf(before), contentsOf(sheet))) conflicts.push({ kind: 'removed', sheet: nameOf(sheet) });
+        else if (!same(contentsOf(before), contentsOf(sheet)) || !same(notesOf(before), notesOf(sheet))) conflicts.push({ kind: 'removed', sheet: nameOf(sheet) });
     }
     // Every Sheet the Board writes is one the user deleted: a Workbook holds one at least.
     if (sheets.length === 0) return { document: user, conflicts };
@@ -68,8 +73,8 @@ export function revertCells(written: WorkbookDocument, user: WorkbookDocument, c
     const sheets = [...sheetsOf(mine)].map(([key, sheet]) => {
         const was = before.get(key);
         const picked = (cell: Json) => chosen(nameOf(sheet), ...placeOf(cell));
-        const kept = cellsOf(sheet).filter(cell => !picked(cell));
-        return { ...sheet, cells: inOrder([...kept, ...(was === undefined ? [] : cellsOf(was).filter(picked))]) };
+        const reverted = (of: (from: Json) => readonly Json[]) => inOrder([...of(sheet).filter(cell => !picked(cell)), ...(was === undefined ? [] : of(was).filter(picked))]);
+        return withNotes({ ...sheet, cells: reverted(cellsOf) }, reverted(notesOf));
     });
     return WorkbookDocument.fromJson(JSON.stringify({ ...mine, sheets }));
 }
@@ -128,7 +133,16 @@ function mergedSheet(was: Json, mine: Json, now: Json, conflicts: SheetConflict[
         const runs = mergedRuns(runsOf(was, key), runsOf(mine, key), runsOf(now, key));
         return runs.length === 0 ? [] : [[key, runs.map(([first, last, parts]) => ({ at: key === 'rows' ? `${first}:${last}` : `${columnName(first)}:${columnName(last)}`, ...parts }))]];
     }));
-    return { ...others(was, mine, now, ['name', 'cells', ...axisKeys]), name: sheet, ...axes, cells: inOrder(cells) };
+    const merged = { ...others(was, mine, now, ['name', 'cells', ...axisKeys]), name: sheet, ...axes, cells: inOrder(cells) };
+    return withNotes(merged, notesOf(merged).filter(note => {
+        const at = String(note['at']);
+        const [wrote, writes] = [contentOf(before.at(at)), contentOf(sent.at(at))];
+        // What is said of a label is of that one, and what is said of a figure is of the one that stands by its labels.
+        const moved = 'text' in wrote && !same(wrote, writes) ? { place: 'on' as const, was: said(wrote), now: said(writes) } : relabelled(before, sent, at);
+        if (moved === undefined) return true;
+        conflicts.push({ kind: 'note', sheet, at, what: 'note' in note ? 'note' : 'comment', ...moved });
+        return false;
+    }));
 }
 
 // Each member but `except`: the Board's where it writes it otherwise than before, else the user's.
@@ -270,6 +284,15 @@ function nameOf(sheet: Json): string {
 
 function cellsOf(sheet: Json): readonly Json[] {
     return objects(sheet['cells']);
+}
+
+// The cells with a note or a comment thread (ADR-0776).
+function notesOf(sheet: Json): readonly Json[] {
+    return objects(sheet['annotations']);
+}
+
+function withNotes(sheet: Json, annotations: readonly Json[]): Json {
+    return annotations.length === 0 ? without(sheet, 'annotations') : { ...sheet, annotations };
 }
 
 function without(object: Json, key: string): Json {

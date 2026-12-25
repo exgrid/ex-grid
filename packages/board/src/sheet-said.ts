@@ -71,7 +71,7 @@ export function sheetFigures(view: BoundSheetView): string {
 export function saySheetChange(change: BoardSheetChange): string {
     const cells = changedCells(change.written, change.workbook);
     const deleted = change.written.sheets.map(sheet => sheet.name).filter(name => !change.workbook.sheets.some(sheet => sheet.name.toUpperCase() === name.toUpperCase()));
-    if (cells.length === 0 && deleted.length === 0) return 'no cell, but its formats, widths or rows and columns';
+    if (cells.length === 0 && deleted.length === 0) return 'no cell, but its formats, widths, rules, notes or rows and columns';
     const several = change.workbook.sheets.length > 1;
     return told([...deleted.map(name => `the Sheet '${name}' is deleted`), ...cells.map(({ sheet, address, json }) => {
         const name = several ? referenceText(new CellRange(address), sheet) : address.toString();
@@ -93,6 +93,10 @@ export function sayConflicts(change: BoardSheetChange, user: WorkbookDocument, c
                 const cell = `${several ? referenceText(new CellRange(CellAddress.parse(at)), sheet) : at}, which the user set to ${held(mine, sheet, at)}`;
                 return conflict.kind === 'both' ? `${cell} and the Board to ${held(sent, sheet, at)}`
                     : `${cell} ${conflict.place} ${conflict.was} and the Board puts ${conflict.place} ${conflict.now}`;
+            }
+            case 'note': {
+                const { at, what, place, was, now } = conflict;
+                return `the ${what} on ${several ? referenceText(new CellRange(CellAddress.parse(at)), sheet) : at}, which the user wrote ${place} ${was} and the Board puts ${place} ${now}`;
             }
             default: return unreachable(conflict);
         }

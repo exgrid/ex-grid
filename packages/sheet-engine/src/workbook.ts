@@ -389,6 +389,9 @@ export class Workbook {
         });
         const changed = wanted.filter(({ sheet, held }) => held === undefined || recordsOtherwise(sheet, held));
         if (changed.length > 0) steps.push(this.doAll(changed.map(({ sheet }) => [sheet.name, SheetEdit.revise(sheet)] as const)));
+        // Last, since what is done above moves and rewrites the rules the Sheets hold.
+        const rules = wanted.flatMap(({ sheet }) => rulesTo(this.#named(sheet.name), sheet).map(edit => [sheet.name, edit] as const));
+        if (rules.length > 0) steps.push(this.doAll(rules));
         for (const { sheet } of wanted) this.freezePanes(sheet.name, sheet.frozenRows, sheet.frozenColumns);
         return steps;
     }
@@ -1445,6 +1448,20 @@ function recordsOtherwise(a: SheetDocument, b: SheetDocument): boolean {
 function asWritten(sheet: SheetDocument): string {
     return new SheetDocument('', '', [], sheet.cells,
         { columns: sheet.columns, rows: sheet.rows, columnWidths: sheet.columnWidths.filter(width => width.kind === 'setByUser') }).toJson();
+}
+
+// The edits that give `sheet` the rules, notes and comments `document` records, none for those it holds already.
+function rulesTo(sheet: Sheet, document: SheetDocument): readonly SheetEdit[] {
+    const { conditionalFormats, dataValidations, annotations } = document;
+    return [
+        ...(asRecorded({ conditionalFormats }) === asRecorded({ conditionalFormats: sheet.conditionalFormats }) ? [] : [SheetEdit.setConditionalFormats(conditionalFormats)]),
+        ...(asRecorded({ dataValidations }) === asRecorded({ dataValidations: sheet.dataValidations }) ? [] : [SheetEdit.setDataValidations(dataValidations)]),
+        ...(asRecorded({ annotations }) === asRecorded({ annotations: sheet.annotations }) ? [] : [SheetEdit.setAnnotations(annotations)]),
+    ];
+}
+
+function asRecorded(rules: Partial<Pick<SheetDocument, 'conditionalFormats' | 'dataValidations' | 'annotations'>>): string {
+    return new SheetDocument('', '', [], [], rules).toJson();
 }
 
 // What of a Sheet Document `revise` does not change.

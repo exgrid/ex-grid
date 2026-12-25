@@ -869,7 +869,7 @@ export class Sheet {
     getDisplayIn(address: CellAddress, culture: Culture): CellDisplay {
         const value = this.#cells.get(address.key)?.value;
         if (value === undefined) return this.getDisplay(address);
-        const { text, cannotShow, colour } = this.getNumberFormat(address).format(value, culture);
+        const { text, cannotShow, colour } = (this.getLook(address).numberFormat ?? this.getNumberFormat(address)).format(value, culture);
         return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour };
     }
 

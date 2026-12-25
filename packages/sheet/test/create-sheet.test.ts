@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CellAddress, CellFormatChange, CellRange, Culture, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
+import { CellAddress, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, DataValidation, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
 import { createGrid, GridPresentationDefaults, type GridHandle } from '@ex-grid/core';
 import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions, type SheetsChange, type SheetSizeOptions } from '../src/create-sheet';
 import type { SheetToolbarContent, SheetToolbarItemSlotContext } from '../src/sheet-toolbar-slot';
@@ -238,6 +238,9 @@ const documentAfter = (sheet: SheetHandle, ...edits: readonly (readonly [string,
 /** What a cell of `sheet`'s Workbook holds. */
 const entryAt = (sheet: SheetHandle, address: string, name = 'Sheet1') => sheet.workbook.find(name)?.getEntry(CellAddress.parse(address))?.toString();
 
+/** An edit that gives a Sheet one rule, bold where `formula` holds. */
+const boldWhere = (formula: string) => SheetEdit.setConditionalFormats([ConditionalFormat.of([CellRange.parse('A1:A3')], { kind: 'formula', formula }, { look: new ConditionalLook({ bold: true }) })]);
+
 describe('revise (ADR-0804)', () => {
     it('does all a document changes as one step, over what the user typed, which an undo brings back and another takes away', () => {
         const documents: unknown[] = [];
@@ -263,6 +266,31 @@ describe('revise (ADR-0804)', () => {
         sheet.undo();
         sheet.undo();
         expect(entryAt(sheet, 'B1')).toBe(Workbook.open(documentOf({ B1: '2' })).find('Sheet1')?.getEntry(CellAddress.parse('B1'))?.toString());
+    });
+
+    it('ADR-0804, ADR-0770, ADR-0773, ADR-0776: gives each Sheet the Conditional Formats, Data Validations and notes the document records, in the same step', () => {
+        const { sheet } = sheetOf({ document: documentOf({ A1: '1' }) });
+        sheet.do(boldWhere('=$A1>0'));
+        sheet.do(SheetEdit.setDataValidations([DataValidation.of([CellRange.parse('A1:A3')], { kind: 'custom', formula: '=$A1<10' })]));
+        sheet.do(SheetEdit.annotate(CellAddress.parse('A2'), { kind: 'note', author: 'Kim', text: 'from the invoice' }));
+        const [held, bare] = [sheet.workbook.toDocument().toJson(), documentAfter(sheet, ['Sheet1', SheetEdit.setConditionalFormats([])], ['Sheet1', SheetEdit.setDataValidations([])],
+            ['Sheet1', SheetEdit.clearAnnotations()]).toDocument()];
+        const isBold = () => sheet.workbook.shown.getLook(CellAddress.parse('A1')).bold === true;
+
+        expect(sheet.revise(bare)).toBe(true);
+        expect(sheet.workbook.toDocument().toJson()).toBe(bare.toJson());
+        expect(isBold()).toBe(false);
+        sheet.undo();
+        expect(sheet.workbook.toDocument().toJson()).toBe(held);
+        expect(isBold()).toBe(true);
+        // A rule that reads a Sheet the same step adds is written once that Sheet is there, and one held already is no step.
+        const reading = documentAfter(sheet, ['Sheet1', SheetEdit.insertSheet('Limits')], ['Sheet1', boldWhere('=$A1>Limits!$A$1')]).toDocument();
+        expect(sheet.revise(reading)).toBe(true);
+        expect(sheet.workbook.toDocument().toJson()).toBe(reading.toJson());
+        sheet.undo();
+        expect(sheet.workbook.toDocument().toJson()).toBe(held);
+        for (const _ of [1, 2, 3]) sheet.undo();
+        expect(sheet.canUndo).toBe(false);
     });
 
     it('takes a Sheet away and freezes panes, which an undo leaves', () => {

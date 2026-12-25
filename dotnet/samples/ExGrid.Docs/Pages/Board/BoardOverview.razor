@@ -127,6 +127,12 @@
             another growth rate, change FX's <code>0.12</code> or a formula in the call, and send it.
         </p>
         <p>
+            <a href="exsheet/workbook#notes-and-comments">Notes and comments</a>, conditional formats and data validations the
+            user puts on the sheet stay as well. A note belongs to the figure it was written on: a call that would leave it
+            beside another label, by a row put in above, is refused with the cell and both labels, and the model is told that a
+            call writes no notes. Naming the cell in <code>"reset"</code> drops its note.
+        </p>
+        <p>
             With <code>ReviewChanges</code> (<code>reviewChanges</code> in TypeScript), as below, each cell a call changed is marked in its
             corner and says what it held, and a strip under the sheet goes through them: Keep, Put back, or all at once. The new
             values are counted already, so the formulas show what the change comes to. A cell put back is one step of undo and the

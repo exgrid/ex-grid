@@ -319,6 +319,21 @@ describe('what a cell says and wears', () => {
         expect(marked()).toEqual([false, false, false]);
     });
 
+    it('SH-167, ADR-0890: a cell a Board marks keeps its mark and message beside a validation, and one that breaks its rule shows as that and says both', async () => {
+        const { element, sheet } = await sheetOf(workbookOf([over('A1:A2', upToTen, { inputMessage: { title: 'Lots', text: '1 to 10' } })], { A1: '50', A2: '5', A3: '7' }));
+        const cellStates = (): string[][] => [0, 1, 2].map(row => [...element.querySelectorAll('.ex-viewport > .ex-rows > .ex-row').item(row).querySelectorAll('[aria-colindex="1"]')]
+            .flatMap(cell => [...cell.classList].filter(name => name.startsWith('ex-state-'))));
+        sheet.markCells([{ sheet: 'Sheet1', at: 'A1', message: 'Was 40' }, { sheet: 'Sheet1', at: 'A3', message: 'Was 6' }]);
+        await wait();
+        expect([cellStates(), messageOf(element)]).toEqual([[['ex-state-modified'], [], ['ex-state-modified']], 'Lots\n1 to 10\n\nWas 40']);
+        choose(element, 'Circle Invalid Data');
+        await wait();
+        expect([cellStates(), messageOf(element)]).toEqual([[['ex-state-error'], [], ['ex-state-modified']], `${sheetWords().validation('default')}\n\nWas 40`]);
+        sheet.markCells([]);
+        await settled();
+        expect(cellStates()).toEqual([['ex-state-error'], [], []]);
+    });
+
     it('SH-167, ADR-0773: a Sheet with no validation gives the grid no marks and no messages', async () => {
         const { element } = await sheetOf(workbookOf([]));
         choose(element, 'Circle Invalid Data');

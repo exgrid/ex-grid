@@ -24,6 +24,8 @@ it says in the Consumer's words, never empty.
   memoisation of a row, and nothing new crosses per cell.
 - A cell with one is named by its Value and the mark's words, after an icon's: `2480, has a note`.
 - Under forced colours it is drawn in `CanvasText`.
+- It keeps the corner beside a Cell State that marks the same one, Modified or Generated (ADR-0006, ADR-0893): the state's mark stands
+  to its left, so that neither hides the other.
 - What the mark is about is not the grid's: it neither shows nor holds the sentence, which `cellMessage` answers as it does for any cell.
 - A colour that is no RGB and an empty label are refused by name, as a Cell Icon's are.
 

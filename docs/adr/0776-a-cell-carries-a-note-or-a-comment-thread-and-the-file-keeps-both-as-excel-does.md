@@ -50,6 +50,9 @@ An Annotation says something about what is in its cell. Left behind when that mo
 Setting one, changing it and taking the ones of a range or the Sheet away are Sheet Edits, one undo step each: posting a reply is undone
 by Ctrl+Z, where Excel cannot. A Workbook opened by one person has nobody else's screen the reply was already on.
 
+A Board that writes its sheet anew keeps an Annotation only where its cell still stands by the same labels, and is refused otherwise
+([ADR-0804](0804-an-ai-changes-a-sheet-in-place-and-what-the-user-typed-stays.md)'s part of 2026-12-25).
+
 ### 3. What the Sheet shows
 
 A cell with an Annotation wears a Cell Mark (ADR-0775), red for a Note and purple for a Comment Thread, as Excel's are, and grey for one

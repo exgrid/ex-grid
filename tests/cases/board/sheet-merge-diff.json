@@ -5,7 +5,8 @@
     "more": "{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",100],[\"EQ\",100]],\"C1\":\"Share\",\"C2:C4\":\"=B2/SUM(B$2:B$4)\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
     "other": "{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",200],[\"EQ\",100]],\"C1\":\"Note\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
     "looks": "{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",100],[\"EQ\",100]]},\"formats\":[{\"range\":\"B2:B4\",\"number\":\"#,##0\"},{\"range\":\"C:C\",\"italic\":true}],\"widths\":{\"A\":20},\"frozen\":{\"rows\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
-    "sheets": "{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Costs\",\"cells\":{\"A1\":\"Rent\"}},{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",100],[\"EQ\",100]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}"
+    "sheets": "{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Costs\",\"cells\":{\"A1\":\"Rent\"}},{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"FX\",100],[\"EQ\",100]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}",
+    "row": "{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":[[\"Desk\",\"Budget\"],[\"Rates\",100],[\"Credit\",100],[\"FX\",100],[\"EQ\",100]]}}]}}],\"layout\":[{\"views\":[\"plan\"]}]}"
   },
   "cases": [
     {
@@ -59,6 +60,15 @@
         "path": "views.plan.sheet.moved",
         "message": "A sheet's part says whether the user moved cells of it in 'moved', true or false."
       }
+    },
+    {
+      "name": "ADR-0776: a note whose cell the Board writes beside another label is dropped, by name, and another stays",
+      "read": "{\"version\":1,\"views\":{\"plan\":{\"sheet\":{\"written\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"FX\"},{\"at\":\"B3\",\"number\":100},{\"at\":\"A4\",\"text\":\"EQ\"},{\"at\":\"B4\",\"number\":100}]}]},\"workbook\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"annotations\":[{\"at\":\"B2\",\"thread\":{\"comments\":[{\"author\":{\"name\":\"Kim\"},\"posted\":\"2026-12-24T10:30:00Z\",\"text\":\"Is this net?\",\"id\":\"{6F1D3B0E-0A6C-4C0B-9D59-1F2D3C4B5A69}\"}]}},{\"at\":\"B3\",\"note\":{\"author\":\"Kim\",\"text\":\"Kim:\\nfrom the invoice\"}}],\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"FX\"},{\"at\":\"B3\",\"number\":100},{\"at\":\"A4\",\"text\":\"EQ\"},{\"at\":\"B4\",\"number\":100}]}]}}}}}",
+      "fitTo": "row",
+      "dropped": [
+        "views.plan.sheet: the note on B3, which the user wrote beside \"FX\" and the Board puts beside \"Credit\"; what the Board writes is shown."
+      ],
+      "writes": "{\"version\":1,\"views\":{\"plan\":{\"sheet\":{\"written\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"Credit\"},{\"at\":\"B3\",\"number\":100},{\"at\":\"A4\",\"text\":\"FX\"},{\"at\":\"B4\",\"number\":100},{\"at\":\"A5\",\"text\":\"EQ\"},{\"at\":\"B5\",\"number\":100}]}]},\"workbook\":{\"workbookVersion\":1,\"culture\":\"\",\"shown\":\"Plan\",\"sheets\":[{\"name\":\"Plan\",\"annotations\":[{\"at\":\"B2\",\"thread\":{\"comments\":[{\"author\":{\"name\":\"Kim\"},\"posted\":\"2026-12-24T10:30:00Z\",\"text\":\"Is this net?\",\"id\":\"{6F1D3B0E-0A6C-4C0B-9D59-1F2D3C4B5A69}\"}]}}],\"cells\":[{\"at\":\"A1\",\"text\":\"Desk\"},{\"at\":\"B1\",\"text\":\"Budget\"},{\"at\":\"A2\",\"text\":\"Rates\"},{\"at\":\"B2\",\"number\":100},{\"at\":\"A3\",\"text\":\"Credit\"},{\"at\":\"B3\",\"number\":100},{\"at\":\"A4\",\"text\":\"FX\"},{\"at\":\"B4\",\"number\":100},{\"at\":\"A5\",\"text\":\"EQ\"},{\"at\":\"B5\",\"number\":100}]}]}}}}}"
     }
   ]
 }

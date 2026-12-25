@@ -15,6 +15,10 @@ internal abstract record SheetConflict(string Sheet)
     /// <summary>The Board writes the cell as before, <paramref name="Place"/> (<c>beside</c> or <c>under</c>) another label.</summary>
     internal sealed record Label(string Sheet, string At, string Place, string Was, string Now) : SheetConflict(Sheet);
 
+    /// <summary>The user wrote a note or a comment (<paramref name="What"/>) on the cell, and the Board writes it <paramref name="Place"/>
+    /// (<c>on</c>, <c>beside</c> or <c>under</c>) another label (ADR-0776).</summary>
+    internal sealed record Note(string Sheet, string At, string What, string Place, string Was, string Now) : SheetConflict(Sheet);
+
     /// <summary>The Board leaves out a Sheet the user changed.</summary>
     internal sealed record Removed(string Sheet) : SheetConflict(Sheet);
 
@@ -22,7 +26,7 @@ internal abstract record SheetConflict(string Sheet)
     internal sealed record Deleted(string Sheet) : SheetConflict(Sheet);
 
     /// <summary>The cell it is of, or null for a Sheet's.</summary>
-    internal string? Cell => this switch { Both both => both.At, Label label => label.At, _ => null };
+    internal string? Cell => this switch { Both both => both.At, Label label => label.At, Note note => note.At, _ => null };
 }
 
 /// <summary>
@@ -66,7 +70,7 @@ internal static class SheetMerge
                 continue;
             if (Find(wasSheets, sheet) is not { } before)
                 sheets.Add(sheet);
-            else if (!Same(ContentsOf(before), ContentsOf(sheet)))
+            else if (!Same(ContentsOf(before), ContentsOf(sheet)) || !Same(before["annotations"], sheet["annotations"]))
                 conflicts.Add(new SheetConflict.Removed(NameOf(sheet)));
         }
         // Every Sheet the Board writes is one the user deleted: a Workbook holds one at least.
@@ -95,9 +99,10 @@ internal static class SheetMerge
         foreach (var sheet in SheetsOf(mine))
         {
             bool Picked(JsonObject cell) => chosen(NameOf(sheet), PlaceOf(cell));
-            var kept = CellsOf(sheet).Where(cell => !Picked(cell));
-            var reverted = Find(before, sheet) is { } was ? CellsOf(was).Where(Picked) : [];
-            sheet["cells"] = InOrder(kept.Concat(reverted));
+            JsonArray Reverted(Func<JsonObject, IEnumerable<JsonObject>> of) =>
+                InOrder(of(sheet).Where(cell => !Picked(cell)).Concat(Find(before, sheet) is { } was ? of(was).Where(Picked) : []));
+            sheet["cells"] = Reverted(CellsOf);
+            SetNotes(sheet, Reverted(NotesOf));
         }
         return WorkbookDocument.FromJson(mine.ToJsonString());
     }
@@ -165,7 +170,29 @@ internal static class SheetMerge
             }));
         }
         merged["cells"] = InOrder(cells);
+        SetNotes(merged, InOrder(NotesOf(merged).Where(note =>
+        {
+            var at = (string)note["at"]!;
+            var (wrote, writes) = (ContentOf(before[at]), ContentOf(sent[at]));
+            // What is said of a label is of that one, and what is said of a figure is of the one that stands by its labels.
+            var moved = wrote.ContainsKey("text") && !Same(wrote, writes) ? ("on", Said(wrote), Said(writes)) : Relabelled(before, sent, at);
+            if (moved is not var (place, stood, stands))
+                return true;
+            conflicts.Add(new SheetConflict.Note(sheet, at, note.ContainsKey("note") ? "note" : "comment", place, stood, stands));
+            return false;
+        })));
         return merged;
+    }
+
+    // The cells with a note or a comment thread (ADR-0776).
+    private static IEnumerable<JsonObject> NotesOf(JsonObject sheet) => Objects(sheet["annotations"]);
+
+    private static void SetNotes(JsonObject sheet, JsonArray notes)
+    {
+        if (notes.Count == 0)
+            sheet.Remove("annotations");
+        else
+            sheet["annotations"] = notes;
     }
 
     // Each member but `except`: the Board's where it writes it otherwise than before, else the user's.
