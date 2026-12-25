@@ -102,7 +102,8 @@
             <code>OnRangeChanged</code>, <code>OnSeriesVisibilityChanged</code> and <code>OnScaleChanged</code>
             say what the user changed, and <code>Range</code>, <code>HiddenSeries</code> and <code>Scale</code>
             hand it back; <a href="exchart/tooltip#bars-that-open">what was opened</a> and what is selected go the same way. A page that hands the
-            same definition again with tomorrow's values keeps what the user chose.
+            same definition again with tomorrow's values keeps what the user chose, and one that hands
+            <a href="exchart/tooltip#a-stream-of-values">values as they come</a> a drag under way too.
         </p>
         <DocsExample Builtin="typeof(RangeAndEvents)" Mud="typeof(RangeAndEventsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
@@ -187,6 +188,37 @@
             <strong>A page that hands the chart its range alone</strong>, asked of a server, gives the whole beside it: <code>Whole</code> of the definition,
             thinned to what a strip needs. A chart read <a href="exchart/spec#following-the-data">through a Chart Source</a> asks for both itself. In TypeScript the axis says
             <code>navigator: true</code> and the definition <code>whole</code>.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="A stream of values">
+        <p>
+            A price by the minute, today's candle, a P&L that is computed as trades come: hand the chart what came since,
+            and no more. <code>Updated</code> of a definition answers the next one, with a <strong>Chart Update</strong> in it (ADR-0938): a point at a
+            position the series has a value at stands in its place, and any other is added. <code>From</code> lets go of what is older, so a chart that runs all day
+            holds the last hour and a half.
+        </p>
+        <DocsExample Builtin="typeof(StreamOfValues)" Mud="typeof(StreamOfValuesMud)" Files="@(["Examples/Chart/PriceFeed.cs"])" CodeOpen="true" />
+        <p>
+            <strong>What the last update brought or changed is marked</strong> in its series' colour, a stretch of the line, a bar, a candle or a cell, and the
+            tooltip says what a changed value was. The mark stands until the next update, rather than fading while nobody looks; it moves no axis, and a saved file
+            leaves it out. <code>MarksUpdates="false"</code> draws none, for a chart where every tick moves everything.
+        </p>
+        <p>
+            <strong>What the user is doing goes on.</strong> Drag across the chart above while it runs: the drag stays on the minute it was begun at as
+            the plot moves under it. A click is on what was under the pointer when it was pressed. An end of the range the user narrowed stays on its
+            date, and one left open follows the data; to follow the newest hours of a narrowed chart, hand it a <a href="exchart/tooltip#periods">period</a>.
+        </p>
+        <p>
+            An update takes a whole batch, many points of several series, and the rows of a Price Range as <code>PriceBar</code>s, with the period under way sent again
+            as it moves. It may replace the Reference Lines, the Event Marks and the Notes. A series that says more of each
+            point than its value, by an Interval, a colour or a size, and a box plot, take a new definition and refuse an update by name, and so does a chart that holds a
+            part of a <a href="exchart/tooltip#navigator">whole</a>. Any new definition that is no update is another chart: nothing is marked, and a drag is let go of.
+        </p>
+        <p>
+            <strong>In Blazor only what came crosses to the browser.</strong> The chart is still drawn whole, since one point may move every axis: gather a feed
+            that is faster than eyes into an update or two a second, above all with thousands of points shown. In TypeScript it is <code>definition.updated({ points: { price: [{ x, y }] }, from })</code>
+            and the option <code>marksUpdates</code>, and in React the definition is state: <code>setChart(chart => chart.updated(what))</code>.
         </p>
     </DocsSection>
 

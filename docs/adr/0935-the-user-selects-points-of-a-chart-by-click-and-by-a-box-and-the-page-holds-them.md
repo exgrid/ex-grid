@@ -74,3 +74,6 @@ What a selection does to the rest of a page is the page's. In a Board a link tie
 
 *Note of 2026-12-24, [ADR-0931](./0931-the-series-the-user-points-at-stands-out-from-the-others.md):* a series picked out pales the others as well, and **while points are selected
 it does not**: pale says one thing at a time. The series is bold in the tooltip meanwhile.
+
+*Note of 2026-12-25, [ADR-0938](./0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md):* a selection made on a drawing the page has since updated is raised, without the points let go of. A Selected
+Point of an Amount per period was outlined, and taken by a box, at the height of its amount; it is at that of its amount a year, where it is drawn.

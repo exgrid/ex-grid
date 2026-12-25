@@ -87,11 +87,33 @@ export class ZoomAxis {
         return widthOf(this.whole) > 0 && (stops.length === 0 || stops.length > (cells ? 1 : 2) || this.#options.partial);
     }
 
-    /** Whether a window on the one is a window on the other: names and columns are counted, so there they are to be the same ones. */
+    /**
+     * Whether a window on this axis is a window on `other`, which came after it: both are drawn evenly in the same terms, and of names and columns, which are
+     * counted, the last is still there and those on both stand where they stood. So more may have come after them, and the first may have gone (ADR-0938).
+     */
     isLike(other: ZoomAxis): boolean {
         const [own, theirs] = [this.#options, other.#options];
-        return own.cells === theirs.cells && (!own.cells || (own.stops.length === theirs.stops.length
-            && own.stops.every(({ values }, i) => { const { values: at } = elementAt(theirs.stops, i); return values.from === at.from && values.to === at.to; })));
+        if (own.cells !== theirs.cells || this.#even !== other.#even) {
+            return false;
+        }
+        const last = own.stops.at(-1);
+        if (!own.cells || last === undefined) {
+            return !own.cells || theirs.stops.length === 0;
+        }
+        const theirsAt = new Map(theirs.stops.map(s => [s.values.from, s]));
+        const slack = widthOf(this.whole) * 1e-9;
+        return theirsAt.has(last.values.from) && own.stops.every(({ values, room }) => {
+            const at = theirsAt.get(values.from);
+            return at === undefined || (at.values.to === values.to && Math.abs(at.room.from - room.from) <= slack && Math.abs(at.room.to - room.to) <= slack);
+        });
+    }
+
+    /** `window`, which stood on the axis `before` this one, on this: an end that is `open`, which the data ends, stays as far from where the data now ends. */
+    goneOn(before: ZoomAxis, window: Stretch, open: { readonly from: boolean; readonly to: boolean }): Stretch {
+        return {
+            from: open.from ? this.whole.from + window.from - before.whole.from : window.from,
+            to: open.to ? this.whole.to + window.to - before.whole.to : window.to,
+        };
     }
 
     /** The window a range shows, an end left out being the data's own. */
@@ -341,6 +363,19 @@ export function windowIn({ along, up }: ZoomAxes, range: Narrowed | null, scene:
     return {
         along: along.windowOf(range.from, range.to),
         up: up === null ? null : up.windowOf(range.yFrom ?? left?.min, range.yTo ?? left?.max),
+    };
+}
+
+/**
+ * The window a gesture came to and `range` was cut from, on the axes there are now: finer than the range says, so that small steps add up while the data goes
+ * on arriving under them (ADR-0938).
+ */
+export function windowOn({ along, up }: ZoomAxes, came: { readonly axes: ZoomAxes; readonly window: ZoomWindow }, range: Narrowed | null): ZoomWindow {
+    const { axes: before, window } = came;
+    const isOpen = (end: keyof Narrowed): boolean => range === null || range[end] === undefined;
+    return {
+        along: along.goneOn(before.along, window.along, { from: isOpen('from'), to: isOpen('to') }),
+        up: up === null || before.up === null || window.up === null ? null : up.goneOn(before.up, window.up, { from: isOpen('yFrom'), to: isOpen('yTo') }),
     };
 }
 

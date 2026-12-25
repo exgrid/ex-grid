@@ -9,7 +9,7 @@ import { eventRefusal } from './event-marks';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartValue, Distribution, EventMark, HeatMap, PointLabels, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
+    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, HeatMap, PointLabels, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { pointLabelsRefusal, stackLabelsRefusal } from './point-labels';
@@ -23,6 +23,7 @@ import { partsWritten, writesDate } from './ticks';
 import { spanRefusal } from './spans';
 import { targetRefusal } from './targets';
 import { stackedLevelRefusal } from './stacked-areas';
+import { ownUpdate, updatedSeries } from './updates';
 import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
 
@@ -346,6 +347,9 @@ export class ChartDefinition {
     readonly #heatMap: HeatMap | undefined;
     readonly #firstKeys: readonly AppearanceKeys[];
     readonly #whole: ChartDefinition | undefined;
+    // What an update says it was made from, which keeps none of what this chart holds (ADR-0938), and how this one came of others, if it did.
+    readonly #identity: object = {};
+    #descent: Descent | undefined;
 
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
@@ -434,6 +438,37 @@ export class ChartDefinition {
         return this.#whole;
     }
 
+    /**
+     * This chart with what came since (ADR-0938): the points and rows of `update` in their places, and none before its `from`. A chart that draws
+     * this one and is handed the answer marks what changed, and carries on with what the user is doing to it. Refused where the update names a series the
+     * chart does not have, or brings what one cannot take.
+     */
+    updated(update: ChartUpdate): ChartDefinition {
+        if (this.#whole !== undefined) {
+            throw new ChartRefusedError('The chart holds a part of a whole, which its Chart Source is asked for again: an update goes to a chart handed everything.');
+        }
+        const own = ownUpdate(update);
+        const { referenceLines, eventMarks, notes } = own;
+        const next = new ChartDefinition({
+            ...this.#options, series: updatedSeries(this.#series, this.#axis.values === 'labels', own),
+            ...(referenceLines === undefined ? {} : { referenceLines }), ...(eventMarks === undefined ? {} : { eventMarks }), ...(notes === undefined ? {} : { notes }),
+        });
+        next.#descent = descended(this.#identity, own, this.#descent);
+        return next;
+    }
+
+    /** @internal The updates that made this chart from `before`, in order; `undefined` where it was not made so, or by more of them than are remembered. */
+    updatesSince(before: ChartDefinition): readonly ChartUpdate[] | undefined {
+        const updates: ChartUpdate[] = [];
+        for (let step = this.#descent; step !== undefined; step = step.earlier) {
+            updates.push(step.update);
+            if (step.from === before.#identity) {
+                return updates.toReversed();
+            }
+        }
+        return undefined;
+    }
+
     /** @internal This chart with `whole` as everything there is. */
     withWhole(whole: ChartDefinition): ChartDefinition {
         return new ChartDefinition({ ...this.#options, whole });
@@ -454,6 +489,31 @@ export class ChartDefinition {
             ...(this.#whole === undefined ? {} : { whole: this.#whole }),
         };
     }
+}
+
+// The update that made a chart, what it was made from, and how that came to be in its turn.
+interface Descent {
+    readonly from: object;
+    readonly update: ChartUpdate;
+    readonly count: number;
+    earlier: Descent | undefined;
+}
+
+// How many updates back a chart is known to come of another: a page that lets more pass before it draws one has it drawn as a new chart.
+const remembered = 256;
+
+function descended(from: object, update: ChartUpdate, earlier: Descent | undefined): Descent {
+    const step: Descent = { from, update, count: earlier === undefined ? 1 : earlier.count + 1, earlier };
+    // A stream has no end, and what came of it must not grow without one: every so often the oldest are forgotten together.
+    if (step.count < 2 * remembered) {
+        return step;
+    }
+    let last = step;
+    for (let i = 1; i < remembered && last.earlier !== undefined; i++) {
+        last = last.earlier;
+    }
+    last.earlier = undefined;
+    return { ...step, count: remembered };
 }
 
 /** The packed axis's slots: each row of a Price Range with a value (ADR-0301). */

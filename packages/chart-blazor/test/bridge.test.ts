@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { attachChart, attachSurface, type DotNetHandle, type WireChart, type WireChartOptions } from '../src/blazor-chart';
 import { interpolateNaturalCubicSpline } from '@ex-grid/chart';
 import { ScriptFunctionError, type ScriptCalls, type WireScript } from '../src/scripts';
-import { readDefinition, readSurface, scriptsOf, wireNumber, type WireDefinition, type WireSeries, type WireSurfaceGrid } from '../src/wire';
+import {
+    HeldTexts, readDefinition, readSurface, readUpdates, scriptsOf, wireNumber, type WireDefinition, type WireSeries, type WireSurfaceGrid, type WireUpdate, type WireUpdates,
+} from '../src/wire';
 
 class FakeDotNet implements DotNetHandle {
     readonly heard: { readonly kind: unknown; readonly payload: unknown }[] = [];
@@ -52,7 +54,7 @@ function navigated(x: readonly number[], formatScript: WireScript | null = null)
 
 const options: WireChartOptions = {
     width: 800, height: 400, density: 'standard', title: null, description: null, legend: null, axisStyle: null, independentScales: null,
-    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], sync: null, followsSeries: true, followedSeries: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
+    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], sync: null, followsSeries: true, followedSeries: null, marksUpdates: true, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
 };
 
 // A chart whose page hears its selection (ADR-0935).
@@ -871,6 +873,77 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         const { held: number } = held.args[1] as { held: number };
         const taken = await chart.take(number);
         expect(taken.byteLength).toBeGreaterThan(0);
+        chart.dispose();
+    });
+});
+
+const only = (...each: readonly WireUpdate[]): WireUpdates => ({ each, texts: null });
+const line = (overrides: Partial<WireSeries> = {}): WireDefinition => definition(series({ kind: 'level', x: [0, 1, 2], y: [3, 4, 5], names: null, rows: null, ...overrides }));
+
+describe('a chart .NET sends what came alone (ADR-0938)', () => {
+    const none: WireUpdate = { points: [], bars: [], from: null, referenceLines: null, eventMarks: null, notes: null };
+    const came = (x: number, y: number | null, texts: WireUpdate['points'][number]['texts'] = null): WireUpdate =>
+        ({ ...none, points: [{ id: 'bonds', x: [x], y: [y], names: null, rows: null, parts: null, texts }] });
+
+    it('ADR-0938: every part of an update crosses, and what it leaves as it was crosses as none', () => {
+        const wire = { ...line(), notes: ['Before'] };
+        const before = readDefinition(wire);
+        const point = readUpdates(before, only(came(3, 6)), new HeldTexts());
+        expect(point.series[0]?.points.map(p => [p.x, p.y])).toEqual([[0, 3], [1, 4], [2, 5], [3, 6]]);
+        expect(point.notes).toEqual(['Before']);
+        const all: WireUpdate = {
+            ...came(4, null), from: 1, notes: ['After'], eventMarks: [{ at: 2, name: 'Fix', text: null, series: null, tone: null }],
+            referenceLines: [{ name: 'Limit', at: 5, from: null, to: null, axis: 'left', panel: null, tone: 'negative', reach: true, method: null }],
+        };
+        const next = readUpdates(point, only(all), new HeldTexts());
+        expect(next.series[0]?.points.map(p => [p.x, p.y])).toEqual([[1, 4], [2, 5], [3, 6], [4, null]]);
+        expect([next.notes, next.eventMarks.map(m => m.name), next.referenceLines.map(l => l.at)]).toEqual([['After'], ['Fix'], [5]]);
+        expect(next.updatesSince(before)).toHaveLength(2);
+        const bars = definition(series({ kind: 'priceRange', x: [], y: [], names: null, rows: null, bars: [[1, 10, 12, 9, 11, 5]] }));
+        const candles = readDefinition({ ...bars, axis: { ...bars.axis, values: 'dates' } });
+        const row = readUpdates(candles, only({ ...none, bars: [{ id: 'bonds', bars: [[2, 11, 13, 10, 12, null]] }] }), new HeldTexts()).series[0];
+        expect(row?.bars.map(b => [b.x, b.open, b.high, b.low, b.close, b.volume])).toEqual([[1, 10, 12, 9, 11, 5], [2, 11, 13, 10, 12, null]]);
+    });
+
+    it('ADR-0938, ADR-0370: a value that came is written by the text it came with, in place of one the number had before it was let go of', () => {
+        const texts = new HeldTexts();
+        const before = readDefinition(line({ texts: [[3, '3.00']] }), undefined, texts);
+        const written = (value: number): string | undefined => before.series[0]?.format?.(value);
+        readUpdates(before, only(came(3, 6.5, [[6.5, '6.50']]), came(0, 7, [[7, '7']])), texts);
+        expect([3, 6.5, 7].map(written)).toEqual(['3.00', '6.50', '7']);
+        readUpdates(before, only(came(4, 3, [[3, '3']])), texts);
+        expect(written(3)).toBe('3');
+        // Of all it was sent, what is still held is all it keeps.
+        readUpdates(before, { each: [came(5, 8, [[8, '8.00']])], texts: [{ id: 'bonds', texts: [[8, '8.00']] }] }, texts);
+        expect([6.5, 8].map(written)).toEqual(['6.5', '8.00']);
+        expect(() => { texts.add('fx', []); }).toThrow('Internal: .NET sent texts for \'fx\', which it had not said it writes.');
+        expect(() => { texts.keep('fx', []); }).toThrow('Internal: .NET sent texts for \'fx\'');
+    });
+
+    it('ADR-0938: the chart is drawn with what came, marked unless the page wants none, and a click is on its number', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const chart = await attachChart(element, dotnet, JSON.stringify({ circuit: false, options, definition: line(), generation: 1 } satisfies WireChart));
+        expect(await chart.updateBy(JSON.stringify({ circuit: false, options, updates: only(came(3, 6)), generation: 2 } satisfies WireChart))).toBe(true);
+        expect(element.querySelectorAll('.ex-chart-updated-mark')).toHaveLength(1);
+        clickAt(element, 1, 0);
+        expect(dotnet.heard).toEqual([{ kind: 'pointClick', payload: { generation: 2, seriesId: 'bonds', position: 3, row: null } }]);
+        await chart.updateBy(JSON.stringify({ circuit: false, options: { ...options, marksUpdates: false }, updates: only(came(4, 6)), generation: 3 } satisfies WireChart));
+        expect(element.querySelector('.ex-chart-updated-mark')).toBeNull();
+        chart.dispose();
+    });
+
+    it('ADR-0938, ADR-0420: where a script was refused in the chart\'s place there is nothing to update, and .NET is told to send it whole', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const refused = line({ formatScript: { module: '/no-such-module.js', export: 'write' } });
+        const chart = await attachChart(element, dotnet, JSON.stringify({ circuit: false, options, definition: refused, generation: 1 } satisfies WireChart));
+        expect(element.querySelector('.ex-chart-source-refusal')).not.toBeNull();
+        expect(await chart.updateBy(JSON.stringify({ circuit: false, options, updates: only(came(3, 6)), generation: 2 } satisfies WireChart))).toBe(false);
+        expect(element.querySelector('.ex-chart-source-refusal')).not.toBeNull();
+        await chart.update(JSON.stringify({ circuit: false, options, definition: line(), generation: 2 } satisfies WireChart));
+        expect(element.querySelector('.ex-chart-source-refusal')).toBeNull();
+        expect(await chart.updateBy(JSON.stringify({ circuit: false, options, updates: only(came(3, 6)), generation: 3 } satisfies WireChart))).toBe(true);
         chart.dispose();
     });
 });

@@ -44,6 +44,8 @@ indices or pixels. So:
   range and nothing more**: moved, it raises the range once, when it is let go, and a range handed in moves the frame.
 - *(2026-12-24, [ADR-0931](./0931-the-series-the-user-points-at-stands-out-from-the-others.md))* **The series the user follows is raised too, and is no state**: it is over when the pointer
   leaves. The one a page hands in is shown while the user follows none, so a page may hand back what it hears or not.
+- *(2026-12-25, [ADR-0938](./0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md))* **A gesture held while an *update* arrives goes on**: what came since is the same data with more in it, and says so. Any other
+  definition lets go of it, as above.
 
 ## Considered
 

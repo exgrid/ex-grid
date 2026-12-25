@@ -137,6 +137,12 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// (ADR-0931). True by default.</summary>
     [Parameter] public bool FollowsSeries { get; set; } = true;
 
+    /// <summary>
+    /// Whether a chart handed a definition its last was <see cref="ChartDefinition.Updated"/> to marks what came with it (ADR-0938): the mark stands until the
+    /// definition changes again, and the tooltip says what a changed value was. True by default.
+    /// </summary>
+    [Parameter] public bool MarksUpdates { get; set; } = true;
+
     /// <summary>The series the page has stand out while the user follows none (ADR-0931), by its identity; null for none. A row of a grid the pointer is on, say.</summary>
     [Parameter] public string? FollowedSeries { get; set; }
 
@@ -166,9 +172,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private ElementReference _root;
     private bool _disposed;
     // The definition that crossed last, as JSON with its Row Keys, and its generation.
-    private ChartDefinition? _definition;
-    private string? _definitionJson;
-    private RowKeys _rows = new();
+    private DrawnChart? _drawn;
     private int _generation;
     // The last selection the browser raised that the Consumer has answered, by its number (ADR-0935): until it is the last raised, the browser keeps
     // its own, so none is written while one is being answered.
@@ -258,12 +262,9 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     // Checked before anything moves: a definition this adapter cannot carry leaves the chart on the one it had.
     private void Take(ChartDefinition definition)
     {
-        if (ReferenceEquals(definition, _definition))
+        if (ReferenceEquals(definition, _drawn?.Definition))
             return;
-        var (json, rows) = ChartWire.Definition(definition);
-        _definition = definition;
-        _definitionJson = json;
-        _rows = rows;
+        _drawn = DrawnChart.Of(definition, _drawn, _generation + 1);
         _generation += 1;
     }
 
@@ -477,7 +478,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     {
         if (_held is { } held)
             return held;
-        var state = new DrawingState(OptionsJson(), _definitionJson ?? throw new InvalidOperationException("Internal: the chart has no definition."), _generation);
+        var state = new DrawingState(OptionsJson(), _drawn ?? throw new InvalidOperationException("Internal: the chart has no definition."), _generation);
         _lastState = state;
         return state;
     }
@@ -548,6 +549,7 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         WriteText(json, "sync", Sync?.Id);
         json.WriteBoolean("followsSeries", FollowsSeries);
         WriteText(json, "followedSeries", FollowedSeries);
+        json.WriteBoolean("marksUpdates", MarksUpdates);
         WriteText(json, "fileName", FileName);
         json.WriteBoolean("sanitizeFormulas", SanitizeFormulas);
         if (Chrome?.ScriptSlots is { } slots and not ChartScriptSlots.None)
@@ -581,6 +583,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         json.WriteEndObject();
     });
 
+    // Whether what the user did on the definition numbered `generation` was done on the chart as it is: on the one last handed, or on one it has only been updated
+    // from since, whose positions and Row Keys mean what they did (ADR-0938). A chart that never stands still would otherwise take no click.
+    private bool IsOfThis(int generation) => _drawn is { } drawn && drawn.Began <= generation;
+
     // What to hand the Consumer for an event the chart raised.
     private Func<Task>? Prepare(string kind, JsonElement payload)
     {
@@ -595,10 +601,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             {
                 // Narrowed on a definition the Consumer has since replaced: the data moved under the gesture before its
                 // release reached .NET, so it is refused, and the browser returns to the whole range (ADR-0272, spine rule 6). Not where the data was read
-                // again for the user's last range: that is the same chart, and the user went on zooming while it was on its way (ADR-0933).
+                // again for the user's last range: that is the same chart, and the user went on zooming while it was on its way (ADR-0933). Nor where it was updated.
                 var narrowedOn = payload.GetProperty("generation").GetInt32();
                 var raised = payload.GetProperty("raised").GetInt32();
-                if (narrowedOn != _generation && !(_readFrom <= narrowedOn))
+                if (!IsOfThis(narrowedOn) && !(_readFrom <= narrowedOn))
                 {
                     _rangeHeard = raised;
                     _ = _mount?.TellAsync("dropRange", narrowedOn);
@@ -643,10 +649,20 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             case "pointClick":
             {
                 // Taken on a definition the Consumer has since replaced: its Row Key is read against none (spine rule 6).
-                if (payload.GetProperty("generation").GetInt32() != _generation)
+                var clickedOn = payload.GetProperty("generation").GetInt32();
+                if (!IsOfThis(clickedOn))
                     return null;
-                var click = new ChartPointClick(
-                    Text(payload.GetProperty("seriesId")), payload.GetProperty("position").GetDouble(), _rows.Read(payload.GetProperty("row")));
+                var (id, at) = (Text(payload.GetProperty("seriesId")), payload.GetProperty("position").GetDouble());
+                var isHeld = _drawn!.Rows.TryRead(payload.GetProperty("row"), out var key);
+                if (!isHeld && clickedOn == _generation)
+                {
+                    throw new InvalidOperationException(
+                        $"Internal: the chart handed back the Row Key {payload.GetProperty("row").GetRawText()}, which no point of its definition carries.");
+                }
+                // On a point let go of on its way here, nothing (ADR-0938).
+                if (!isHeld || (clickedOn != _generation && !_drawn.Reaches(id, at)))
+                    return null;
+                var click = new ChartPointClick(id, at, key);
                 return () => OnPointClick.InvokeAsync(click);
             }
             case "selectionChanged":
@@ -654,13 +670,14 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
                 var raised = payload.GetProperty("raised").GetInt32();
                 // Made on a definition the Consumer has since replaced: its Row Keys and its names' places are read against none, and the browser
                 // raises what is left of it once it has drawn the new (spine rule 6).
-                if (payload.GetProperty("generation").GetInt32() != _generation)
+                var madeOn = payload.GetProperty("generation").GetInt32();
+                if (!IsOfThis(madeOn))
                 {
                     _selectionHeard = raised;
                     _ = _mount?.TellAsync("raiseSelection");
                     return null;
                 }
-                var selection = new ChartSelection(ChartWire.SelectedPoints(payload.GetProperty("selected"), _rows).ToEquatableList());
+                var selection = new ChartSelection(ChartWire.SelectedPoints(payload.GetProperty("selected"), _drawn!.Rows, madeOn == _generation ? null : _drawn.Reaches).ToEquatableList());
                 return async () =>
                 {
                     _selectionAnswering = true;

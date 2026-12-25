@@ -64,6 +64,8 @@ ExChart.Engine.ChartDefinition.Round.get -> ExChart.Engine.RoundShape?
 ExChart.Engine.ChartDefinition.Round.init -> void
 ExChart.Engine.ChartDefinition.StackLabels.get -> ExChart.Engine.PointLabels?
 ExChart.Engine.ChartDefinition.StackLabels.init -> void
+ExChart.Engine.ChartDefinition.Updated(ExChart.Engine.ChartUpdate! update) -> ExChart.Engine.ChartDefinition!
+ExChart.Engine.ChartDefinition.UpdatesSince(ExChart.Engine.ChartDefinition! before) -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartUpdate!>?
 ExChart.Engine.ChartDefinition.Whole.get -> ExChart.Engine.ChartDefinition?
 ExChart.Engine.ChartDefinition.Whole.init -> void
 ExChart.Engine.ChartPeriod
@@ -137,6 +139,22 @@ ExChart.Engine.ChartSpecReading.RowsOpened.init -> void
 ExChart.Engine.ChartSpecReading.Shows.get -> ExChart.Engine.ChartPeriod?
 ExChart.Engine.ChartSpecReading.Shows.init -> void
 ExChart.Engine.ChartSpecReading.WithLooksOf(ExChart.Engine.ChartSpecReading! whole) -> ExChart.Engine.ChartSpecReading!
+ExChart.Engine.ChartUpdate
+ExChart.Engine.ChartUpdate.<Clone>$() -> ExChart.Engine.ChartUpdate!
+ExChart.Engine.ChartUpdate.Bars.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExChart.Engine.PriceBar>!>!
+ExChart.Engine.ChartUpdate.Bars.init -> void
+ExChart.Engine.ChartUpdate.ChartUpdate() -> void
+ExChart.Engine.ChartUpdate.Equals(ExChart.Engine.ChartUpdate? other) -> bool
+ExChart.Engine.ChartUpdate.EventMarks.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.EventMark!>?
+ExChart.Engine.ChartUpdate.EventMarks.init -> void
+ExChart.Engine.ChartUpdate.From.get -> double?
+ExChart.Engine.ChartUpdate.From.init -> void
+ExChart.Engine.ChartUpdate.Notes.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExChart.Engine.ChartUpdate.Notes.init -> void
+ExChart.Engine.ChartUpdate.Points.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPoint>!>!
+ExChart.Engine.ChartUpdate.Points.init -> void
+ExChart.Engine.ChartUpdate.ReferenceLines.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ReferenceLine!>?
+ExChart.Engine.ChartUpdate.ReferenceLines.init -> void
 ExChart.Engine.Cumulative
 ExChart.Engine.Cumulative.Note.get -> string!
 ExChart.Engine.Cumulative.Points.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPoint>!
@@ -638,6 +656,9 @@ override ExChart.Engine.ChartPointRows.ToString() -> string!
 override ExChart.Engine.ChartSpan.Equals(object? obj) -> bool
 override ExChart.Engine.ChartSpan.GetHashCode() -> int
 override ExChart.Engine.ChartSpan.ToString() -> string!
+override ExChart.Engine.ChartUpdate.Equals(object? obj) -> bool
+override ExChart.Engine.ChartUpdate.GetHashCode() -> int
+override ExChart.Engine.ChartUpdate.ToString() -> string!
 override ExChart.Engine.Distribution.Equals(object? obj) -> bool
 override ExChart.Engine.Distribution.GetHashCode() -> int
 override ExChart.Engine.Distribution.ToString() -> string!
@@ -734,6 +755,10 @@ static ExChart.Engine.ChartSpan.operator !=(ExChart.Engine.ChartSpan? left, ExCh
 static ExChart.Engine.ChartSpan.operator ==(ExChart.Engine.ChartSpan? left, ExChart.Engine.ChartSpan? right) -> bool
 static ExChart.Engine.ChartSpec.Read(string! json, System.Func<string!, ExChart.Engine.IChartData?>! tables, System.Collections.Generic.IReadOnlyList<string!>! opened) -> ExChart.Engine.ChartSpecReading!
 static ExChart.Engine.ChartSpec.ReadAsync(string! json, System.Func<string!, ExChart.Engine.IChartSource?>! sources, int pixels, ExChart.Engine.ChartPeriod! period, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<ExChart.Engine.ChartSourceReading!>!
+static ExChart.Engine.ChartUpdate.Of(string! seriesId, params System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPoint>! points) -> ExChart.Engine.ChartUpdate!
+static ExChart.Engine.ChartUpdate.Of(string! seriesId, params System.Collections.Generic.IEnumerable<ExChart.Engine.PriceBar>! bars) -> ExChart.Engine.ChartUpdate!
+static ExChart.Engine.ChartUpdate.operator !=(ExChart.Engine.ChartUpdate? left, ExChart.Engine.ChartUpdate? right) -> bool
+static ExChart.Engine.ChartUpdate.operator ==(ExChart.Engine.ChartUpdate? left, ExChart.Engine.ChartUpdate? right) -> bool
 static ExChart.Engine.Cumulative.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPoint>! points) -> ExChart.Engine.Cumulative!
 static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, ExChart.Engine.WhiskerRule whiskers = ExChart.Engine.WhiskerRule.Fences) -> ExChart.Engine.Distribution!
 static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, double lowerPercentile, double upperPercentile) -> ExChart.Engine.Distribution!

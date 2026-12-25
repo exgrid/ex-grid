@@ -7,7 +7,7 @@ import type { PlacedHeatMap } from '../heat-map';
 import { defined, elementAt } from '../must';
 import { lowerBound } from '../numbers';
 import type { ChartScene, PanelScene, SeriesPiece } from '../scene';
-import { placer, standingStacks, type ChosenPoints } from '../selected-points';
+import { placer, standingStacks, type ChosenPoints, type Place } from '../selected-points';
 import type { StandingStack } from '../stacked-areas';
 import type { DrawnMarker } from '../series-drawing';
 import { cellOutline, isByColour, seriesMarkup, slicesMarkup, targetsMarkup } from './chart-drawing';
@@ -47,13 +47,13 @@ function pieceMarkup(definition: ChartDefinition, scene: ChartScene, panel: Pane
         return any ? seriesMarkup(marks, panel.plot, lineHeight, scene.down)
             + (piece.targets.length === 0 ? '' : targetsMarkup({ ...piece, targets: piece.targets.filter(t => held(t.position, t.position)) }, scene.down)) : '';
     }
-    const place = placer(s, panel, scene, standing);
+    const place = placer(definition, s, panel, scene, standing);
     const places = [...chosen].flatMap(i => {
         const at = place(i);
         return at === null ? [] : [{ i, ...at }];
     });
     if (piece.kind === 'observation') {
-        const marks = marksChosen(piece, places, devicePixelRatio);
+        const marks = marksOfPoints(piece, places, devicePixelRatio);
         return marks.length === 0 ? ''
             : isByColour(piece) ? ringsMarkup(marks, lineHeight) : seriesMarkup({ ...bare(piece), markers: marks }, panel.plot, lineHeight, scene.down);
     }
@@ -70,15 +70,13 @@ function pieceMarkup(definition: ChartDefinition, scene: ChartScene, panel: Pane
         : element('g', [['class', `ex-chart-series ${lookClasses(piece.look)}`], ['data-series', piece.id]], element('path', [['class', 'ex-chart-selected-dots'], ['d', dots.join('')]]));
 }
 
-interface Place { readonly x: number; readonly y: number }
-
 // A series' piece with nothing of its own drawn.
 const bare = (piece: SeriesPiece): SeriesPiece => ({
     ...piece, lines: [], forecastLines: [], markers: [], extrapolated: [], candles: [], volumes: [], whiskers: [], bands: [], edges: [], bars: [], targets: [], boxes: [], spans: [], joins: [], areas: [],
 });
 
-// Whether any of `positions` is from one to another.
-function heldIn(positions: readonly number[]): (from: number, to: number) => boolean {
+/** Whether any of `positions` is from one to another. */
+export function heldIn(positions: readonly number[]): (from: number, to: number) => boolean {
     const own = [...new Set(positions)].toSorted((a, b) => a - b);
     return (from, to) => {
         const first = own[lowerBound(own, from)];
@@ -86,8 +84,8 @@ function heldIn(positions: readonly number[]): (from: number, to: number) => boo
     };
 }
 
-// The marks the chosen points of an Observation stand in: their own, or the one they were merged into on their device pixel (ADR-0290).
-function marksChosen(piece: SeriesPiece, places: readonly (Place & { readonly i: number })[], devicePixelRatio: number): readonly DrawnMarker[] {
+/** The marks some points of an Observation stand in: their own, or the one they were merged into on their device pixel (ADR-0290). */
+export function marksOfPoints(piece: SeriesPiece, places: readonly (Place & { readonly i: number })[], devicePixelRatio: number): readonly DrawnMarker[] {
     const pixel = ({ x, y }: Place): string => `${String(Math.floor(x * devicePixelRatio))},${String(Math.floor(y * devicePixelRatio))}`;
     const own = new Set(places.map(p => p.i));
     const pixels = new Set(places.map(pixel));

@@ -22,6 +22,8 @@ ExChart.Components.ExChart.FollowedSeries.get -> string?
 ExChart.Components.ExChart.FollowedSeries.set -> void
 ExChart.Components.ExChart.FollowsSeries.get -> bool
 ExChart.Components.ExChart.FollowsSeries.set -> void
+ExChart.Components.ExChart.MarksUpdates.get -> bool
+ExChart.Components.ExChart.MarksUpdates.set -> void
 ExChart.Components.ExChart.OnFollowedSeriesChanged.get -> Microsoft.AspNetCore.Components.EventCallback<string?>
 ExChart.Components.ExChart.OnFollowedSeriesChanged.set -> void
 ExChart.Components.ExChart.OnOpenedChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>

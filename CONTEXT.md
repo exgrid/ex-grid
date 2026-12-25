@@ -310,6 +310,18 @@ each axis: a height to the pixel, a value or a position read as it is
 ([ADR-0818](./docs/adr/0818-a-crosshair-writes-the-pointers-place-on-the-axes-as-finely-as-a-pixel-tells-it.md)).
 _Avoid_: guide (the line at the position alone, which every chart has), Reference Line (which the data or the page sets), cursor
 
+**Chart Update**:
+What came for a chart since it was made: points by series, and the first position still held. It makes another
+chart of the one it is put into, which goes on where that one was, with the drag the user holds
+([ADR-0938](./docs/adr/0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md)).
+_Avoid_: append, transaction, patch, refresh
+
+**Update Mark**:
+The pale outline over what the last Chart Update brought or changed, in its series' own colour. It stands until the
+chart changes again
+([ADR-0938](./docs/adr/0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md)).
+_Avoid_: flash, blink, highlight
+
 **Navigator**:
 The strip under a chart's plots that shows the whole of it drawn small, with a frame round the range the plots
 show. The frame is moved and stretched to change that range

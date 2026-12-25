@@ -14,11 +14,11 @@
 
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
-    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
+    AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
     HeatMap, IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
-import { keyOf, noScripts, samplerBy, writerBy, type ScriptCalls, type WireScript } from './scripts';
+import { keyOf, noScripts, samplerBy, writerBy as scriptWriterBy, type ScriptCalls, type WireScript } from './scripts';
 
 /** A number as .NET writes one JSON cannot hold: its name. */
 export type WireNumber = number | 'NaN' | 'Infinity' | '-Infinity';
@@ -87,8 +87,21 @@ export interface WireSampler {
     readonly madeFrom: WireMadeFrom;
 }
 
-/** One series. Its points are columns: `x` and `y` one entry a point, `names`, `rows` and `parts` too where any point has one. */
-export interface WireSeries {
+/** Points as columns: `x` and `y` one entry a point, `names`, `rows` and `parts` too where any point has one. */
+export interface WirePoints {
+    readonly x: readonly WireNumber[];
+    readonly y: readonly WireValue[];
+    readonly names: readonly (string | null)[] | null;
+    readonly rows: readonly (WireRow | null)[] | null;
+    /** What each point of a Change is in its walk, `null` where every one is a change (ADR-0751). */
+    readonly parts: readonly WalkPart[] | null;
+}
+
+/** A Price Range's row. */
+export type WireBar = readonly [x: WireNumber, open: WireValue, high: WireValue, low: WireValue, close: WireValue, volume: WireValue];
+
+/** One series, with its points. */
+export interface WireSeries extends WirePoints {
     readonly id: string;
     readonly name: string;
     readonly kind: SeriesKind;
@@ -112,18 +125,12 @@ export interface WireSeries {
     readonly pointLabels: Required<PointLabels> | null;
     /** The curve it is sampled from, `null` for a series of points. */
     readonly sampler: WireSampler | null;
-    readonly x: readonly WireNumber[];
-    readonly y: readonly WireValue[];
-    readonly names: readonly (string | null)[] | null;
-    readonly rows: readonly (WireRow | null)[] | null;
-    /** What each point of a Change is in its walk, `null` where every one is a change (ADR-0751). */
-    readonly parts: readonly WalkPart[] | null;
     readonly colourBy: { readonly title: string; readonly values: readonly WireValue[]; readonly centre: number | null } | null;
     readonly sizeBy: { readonly title: string; readonly values: readonly WireValue[] } | null;
     readonly details: readonly { readonly title: string; readonly values: readonly (string | null)[] }[];
     readonly edges: readonly (readonly [from: WireRow, to: WireRow])[];
-    /** A Price Range's rows, each `[x, open, high, low, close, volume]`; `null` for any other series. */
-    readonly bars: readonly (readonly [x: WireNumber, open: WireValue, high: WireValue, low: WireValue, close: WireValue, volume: WireValue])[] | null;
+    /** A Price Range's rows; `null` for any other series. */
+    readonly bars: readonly WireBar[] | null;
     /** A Distribution's boxes and what they say, `null` for any other series (ADR-0907). */
     readonly distribution: {
         readonly whiskers: string;
@@ -143,8 +150,25 @@ export interface WireSeries {
     readonly xInterval: WireInterval | null;
     /** Each thinned pixel, `[from, to, min, max, count]`. */
     readonly thinned: readonly (readonly [from: WireNumber, to: WireNumber, min: WireNumber, max: WireNumber, count: number])[];
-    /** How its values are written where that is not the Script Core's own writing, or `null` for none. */
+    /** How its values are written where that is not the Script Core's own writing; empty where none is yet and one that comes may be, and `null` where none can be. */
     readonly texts: WireTexts | null;
+}
+
+/** What came for a chart since the browser had it (ADR-0938), as `ChartUpdate` says it: `null` for what it leaves as it was. */
+export interface WireUpdate {
+    /** The points by series, and the texts of the values they brought where the series is written by texts. */
+    readonly points: readonly (WirePoints & { readonly id: string; readonly texts: WireTexts | null })[];
+    readonly bars: readonly { readonly id: string; readonly bars: readonly WireBar[] }[];
+    readonly from: WireNumber | null;
+    readonly referenceLines: readonly WireReferenceLine[] | null;
+    readonly eventMarks: readonly WireEventMark[] | null;
+    readonly notes: readonly string[] | null;
+}
+
+/** The updates that came since, in turn, and, where most of the texts sent so far are of values let go of, those of the values still held by series: a stream has no end. */
+export interface WireUpdates {
+    readonly each: readonly WireUpdate[];
+    readonly texts: readonly { readonly id: string; readonly texts: WireTexts }[] | null;
 }
 
 /** A line the chart's values are read against (ADR-0814). */
@@ -280,9 +304,44 @@ const own = new SurfaceAxis({ title: '', values: [] });
  * the Script Core writes it, as .NET wrote it: .NET sends texts that differ, and refuses a Format the chart would ask
  * of a value it does not hold. */
 function writerOf(texts: WireTexts | null): ((value: ChartValue) => string) | undefined {
-    if (texts === null) return undefined;
-    const held = new Map<number, string>(texts.map(([value, text]) => [wireNumber(value), text]));
-    return value => held.get(Number(value)) ?? own.writeValue(Number(value));
+    return texts === null ? undefined : writerBy(textsBy(texts));
+}
+
+const textsBy = (texts: WireTexts): Map<number, string> => new Map(texts.map(([value, text]) => [wireNumber(value), text]));
+
+const writerBy = (held: ReadonlyMap<number, string>) => (value: ChartValue): string => held.get(Number(value)) ?? own.writeValue(Number(value));
+
+/** The texts .NET wrote the values of a chart's series with, by series, which go on being added to as the chart is updated (ADR-0938). */
+export class HeldTexts {
+    readonly #bySeries = new Map<string, Map<number, string>>();
+
+    /** The writer of a series by the texts it was sent with, which writes what is added later by its own; none where it was sent none. */
+    writer(id: string, texts: WireTexts | null): ((value: ChartValue) => string) | undefined {
+        if (texts === null) return undefined;
+        const held = textsBy(texts);
+        this.#bySeries.set(id, held);
+        return writerBy(held);
+    }
+
+    /** Adds the texts of what came for a series. One the Script Core writes itself takes the place of another the number had before it was let go of. */
+    add(id: string, texts: WireTexts | null): void {
+        if (texts === null) return;
+        const held = this.#bySeries.get(id);
+        if (held === undefined) throw new Error(`Internal: .NET sent texts for '${id}', which it had not said it writes.`);
+        for (const [value, text] of texts) {
+            const number = wireNumber(value);
+            if (text === own.writeValue(number)) held.delete(number);
+            else held.set(number, text);
+        }
+    }
+
+    /** Holds `texts` alone for a series: those of the values it still has. */
+    keep(id: string, texts: WireTexts): void {
+        const held = this.#bySeries.get(id);
+        if (held === undefined) throw new Error(`Internal: .NET sent texts for '${id}', which it had not said it writes.`);
+        held.clear();
+        for (const [value, text] of texts) held.set(wireNumber(value), text);
+    }
 }
 
 /** A surface axis' writer: none, the plain writing a sampled surface's axis takes (C#'s `SurfaceMesh.Plain`, which
@@ -305,9 +364,9 @@ function cell<T>(column: readonly T[], i: number): T {
     return entry;
 }
 
-function points(s: WireSeries): ChartPoint[] {
+function points(s: WirePoints, of: string): ChartPoint[] {
     if ([s.y, s.names, s.rows, s.parts].some(column => column !== null && column.length !== s.x.length)) {
-        throw new Error(`Internal: .NET sent '${s.name}' with columns of different lengths.`);
+        throw new Error(`Internal: .NET sent '${of}' with columns of different lengths.`);
     }
     return s.x.map((x, i) => {
         const name = s.names === null ? null : cell(s.names, i);
@@ -366,8 +425,12 @@ function sampler(wire: WireSampler | null, calls: ScriptCalls, name: string): Se
     return { from: wireNumber(wire.from), to: wireNumber(wire.to), valueAt: curve(wire.madeFrom, calls, name) };
 }
 
-function series(s: WireSeries, calls: ScriptCalls): ChartSeriesOptions {
-    const format = s.formatScript === null ? writerOf(s.texts) : writerBy(calls, s.formatScript, `a value of '${s.name}'`);
+const bar = ([x, open, high, low, close, volume]: WireBar): PriceBar => ({
+    x: wireNumber(x), open: wireValue(open), high: wireValue(high), low: wireValue(low), close: wireValue(close), volume: wireValue(volume),
+});
+
+function series(s: WireSeries, calls: ScriptCalls, texts: HeldTexts): ChartSeriesOptions {
+    const format = s.formatScript === null ? texts.writer(s.id, s.texts) : scriptWriterBy(calls, s.formatScript, `a value of '${s.name}'`);
     const colourBy: PointColour | undefined = s.colourBy === null ? undefined : {
         title: s.colourBy.title,
         values: s.colourBy.values.map(wireValue),
@@ -401,11 +464,9 @@ function series(s: WireSeries, calls: ScriptCalls): ChartSeriesOptions {
         ...(s.distribution !== null ? { distribution: distribution(s.distribution) }
             : s.spans !== null ? { spans: s.spans.map(([x, from, to]) => ({ x: wireNumber(x), from: wireValue(from), to: wireValue(to) })) }
             : s.bars === null
-            ? { points: points(s) }
+            ? { points: points(s, s.name) }
             : {
-                bars: s.bars.map(([x, open, high, low, close, volume]): PriceBar => ({
-                    x: wireNumber(x), open: wireValue(open), high: wireValue(high), low: wireValue(low), close: wireValue(close), volume: wireValue(volume),
-                })),
+                bars: s.bars.map(bar),
             }),
         ...(colourBy === undefined ? {} : { colourBy }),
         ...(sizeBy === undefined ? {} : { sizeBy }),
@@ -463,8 +524,8 @@ function referenceLine(l: WireReferenceLine): ReferenceLine {
 }
 
 /** The Chart Definition .NET wrote, made again in the Script Core, which checks it as C# did, the Consumer's functions it
- * names taken from `calls`. */
-export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScripts): ChartDefinition {
+ * names taken from `calls`, and the texts it writes values with kept in `texts`, to which an update's are added. */
+export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScripts, texts: HeldTexts = new HeldTexts()): ChartDefinition {
     const named = wire.axis.named.map(([position, label]): NamedPosition => [wireNumber(position), label]);
     return new ChartDefinition({
         axis: {
@@ -483,9 +544,9 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
             crosshair: wire.axis.crosshair,
             ...(wire.axis.binWidth === null ? {} : { binWidth: wire.axis.binWidth }),
             ...(wire.axis.formatCode === null ? {} : { formatCode: wire.axis.formatCode }),
-            ...(wire.axis.formatScript === null ? {} : { format: writerBy(calls, wire.axis.formatScript, 'the position') }),
+            ...(wire.axis.formatScript === null ? {} : { format: scriptWriterBy(calls, wire.axis.formatScript, 'the position') }),
         },
-        series: wire.series.map(s => series(s, calls)),
+        series: wire.series.map(s => series(s, calls, texts)),
         referenceLines: wire.referenceLines.map(referenceLine),
         eventMarks: wire.eventMarks.map(eventMark),
         ...(wire.stackLabels === null ? {} : { stackLabels: wire.stackLabels }),
@@ -496,6 +557,25 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.whole === null ? {} : { whole: readDefinition(wire.whole, calls) }),
     });
 }
+
+/** `definition` with everything that came since, each update as .NET took it (ADR-0938). */
+export function readUpdates(definition: ChartDefinition, { each, texts: kept }: WireUpdates, texts: HeldTexts): ChartDefinition {
+    const updated = each.reduce((drawn, wire) => {
+        for (const s of wire.points) texts.add(s.id, s.texts);
+        return drawn.updated(readUpdate(wire));
+    }, definition);
+    for (const s of kept === null ? [] : kept) texts.keep(s.id, s.texts);
+    return updated;
+}
+
+const readUpdate = (wire: WireUpdate): ChartUpdate => ({
+    points: Object.fromEntries(wire.points.map(s => [s.id, points(s, s.id)])),
+    bars: Object.fromEntries(wire.bars.map(s => [s.id, s.bars.map(bar)])),
+    ...(wire.from === null ? {} : { from: wireNumber(wire.from) }),
+    ...(wire.referenceLines === null ? {} : { referenceLines: wire.referenceLines.map(referenceLine) }),
+    ...(wire.eventMarks === null ? {} : { eventMarks: wire.eventMarks.map(eventMark) }),
+    ...(wire.notes === null ? {} : { notes: wire.notes }),
+});
 
 const distribution = ({ boxes, ...says }: NonNullable<WireSeries['distribution']>): Distribution => ({
     ...says,
@@ -513,9 +593,9 @@ const heatMap = ({ centre, title }: NonNullable<WireDefinition['heatMap']>): Hea
 /** The Surface Definition .NET wrote, made again in the Script Core, which checks it as C# did, the Consumer's
  * functions it names taken from `calls`. */
 export function readSurface(wire: WireSurface, calls: ScriptCalls = noScripts): SurfaceDefinition {
-    const zFormat = wire.zFormatScript === null ? writerOf(wire.zTexts) : writerBy(calls, wire.zFormatScript, `the value of ${wire.zTitle === '' ? 'the surface' : wire.zTitle}`);
+    const zFormat = wire.zFormatScript === null ? writerOf(wire.zTexts) : scriptWriterBy(calls, wire.zFormatScript, `the value of ${wire.zTitle === '' ? 'the surface' : wire.zTitle}`);
     const axisFormat = (writing: WireSurfaceWriting, script: WireScript | null, title: string) =>
-        script === null ? surfaceValueWriter(writing) : writerBy(calls, script, `the value of ${title === '' ? 'an axis' : title}`);
+        script === null ? surfaceValueWriter(writing) : scriptWriterBy(calls, script, `the value of ${title === '' ? 'an axis' : title}`);
     const zFormatCode = wire.zFormatCode === null ? {} : { zFormatCode: wire.zFormatCode };
     const scale = {
         ...(wire.zScale === 'proportional' ? {} : { zScale: wire.zScale }),

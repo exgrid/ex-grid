@@ -9,7 +9,8 @@ axis' own values (dates, numbers, categories).
 - The drag's band is drawn from the positions the pointer entry already reports (ADR-0255): it adds no
   listener and no measuring. Its ends snap to positions, so the range is always one the data has.
 - The narrowed range is raised as an event and taken back as a parameter (ADR-0272); a drag begun
-  against an older drawing is refused.
+  against an older drawing is refused, unless what drew it anew is an update of what it was begun on
+  *(2026-12-25, [ADR-0938](./0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md))*.
 - Narrowing never changes a value: the y axis is rescaled to what is in range, under ADR-0251's and
   ADR-0253's rules for zero.
 - *(2026-12-24, [ADR-0930](./0930-a-charts-values-are-read-by-arrow-key-and-by-a-tap-as-the-pointer-reads-them.md))* **A finger

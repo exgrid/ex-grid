@@ -335,7 +335,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap", "firstKeys", "whole");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -356,7 +356,26 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 HeatMap = new HeatMap { Centre = heat.TryGetProperty("centre", out var centre) ? Number(centre) : null, Title = heat.TryGetProperty("title", out var title) ? title.GetString() : null },
             };
         }
-        return e.TryGetProperty("stackLabels", out var totals) ? definition with { StackLabels = Labels(totals) } : definition;
+        if (e.TryGetProperty("stackLabels", out var totals))
+            definition = definition with { StackLabels = Labels(totals) };
+        // What came afterwards, one update after another (ADR-0938).
+        return e.TryGetProperty("updates", out var updates) ? updates.EnumerateArray().Aggregate(definition, (held, u) => held.Updated(Update(u, held.Series))) : definition;
+    }
+
+    private static ChartUpdate Update(JsonElement e, IReadOnlyList<ChartSeries> series)
+    {
+        Allow(e, "an update", "points", "bars", "from", "referenceLines", "eventMarks", "notes");
+        Dictionary<string, IReadOnlyList<T>> BySeries<T>(string key, Func<JsonElement, IReadOnlyList<T>> read) =>
+            e.TryGetProperty(key, out var lists) ? lists.EnumerateObject().ToDictionary(own => own.Name, own => read(own.Value)) : [];
+        return new ChartUpdate
+        {
+            Points = BySeries("points", Points),
+            Bars = BySeries("bars", Bars),
+            From = e.TryGetProperty("from", out var from) ? Position(from) : null,
+            ReferenceLines = e.TryGetProperty("referenceLines", out var lines) ? lines.EnumerateArray().Select(l => Reference(l, series)).ToList() : null,
+            EventMarks = e.TryGetProperty("eventMarks", out var events) ? events.EnumerateArray().Select(Event).ToList() : null,
+            Notes = e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null,
+        };
     }
 
     private static AppearanceKeys Keys(JsonElement e) => new(e.GetProperty("colour").GetString()!, Text(e, "lineStyle"), Text(e, "marker"));

@@ -140,6 +140,8 @@ public static class DemoPageList
             "An American put's 4-step lattice, as two tables a capability would return, drawn from the Chart Spec in the field: coloured by value, sized by the chance of reaching each node, its branches as edges; the tool's answer under the field, and a spec with numbers in it refused with its path and reason (ADR-0320, ADR-0321)."),
         new("chart-candles", "Candles and intervals", "ExChart",
             "Ten years of a synthetic index as candles with volume and a moving average: rising hollow and falling filled, merged into months to fit and back to days when narrowed, on calendar time or packed sessions, in three colour conventions; a yield curve with a Bid–Ask band and forecasts with 95% CI whiskers; strategies' risk and return with intervals both ways (ADR-0300 to ADR-0304)."),
+        new("chart-updates", "Charts of a stream", "ExChart",
+            "A price by the minute handed what came at each tick, of which what came crosses to the browser, beside the same chart handed whole: what a tick brought is marked until the next, and a drag held while ten come a second goes on (ADR-0938)."),
         new("chart-showcase/exposure", "Exposure profile showcase", "ExChart",
             "The Docs Site's Exposure profile Showcase: a netting set's EPE, ENE, CVA and PFE before and after a trade, charted from the grid's selection into tabs, CVA per year over its buckets, and a recalculation the charts follow; ?chrome=mud for MudBlazor (ADR-0280)."),
         new("chart-showcase/curves", "Curves showcase", "ExChart",

@@ -137,6 +137,36 @@ public sealed record ChartDefinition
         }
     }
 
+    /// <summary>
+    /// This chart with what came since (ADR-0938): the points and rows of <paramref name="update"/> in their places, and none before its
+    /// <see cref="ChartUpdate.From"/>. A chart that draws this one and is handed the answer marks what changed, carries on with what the user is doing to it,
+    /// and is sent no more than what came.
+    /// </summary>
+    /// <exception cref="ChartRefusedException">The update names a series the chart does not have, or brings what one cannot take.</exception>
+    public ChartDefinition Updated(ChartUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        if (Whole is not null)
+            throw new ChartRefusedException("The chart holds a part of a whole, which its Chart Source is asked for again: an update goes to a chart handed everything.");
+        var own = update.Own();
+        var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
+        {
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, Round = Round, HeatMap = HeatMap, FirstKeys = FirstKeys,
+        };
+        Descent.Record(next, this, own);
+        return next;
+    }
+
+    /// <summary>
+    /// The updates that made this chart from <paramref name="before"/>, in order, for a Framework Adapter that sends a chart what it does not have yet
+    /// (ADR-0938); null where it was not made so, or by more of them than are remembered.
+    /// </summary>
+    public IReadOnlyList<ChartUpdate>? UpdatesSince(ChartDefinition before)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        return Descent.Between(before, this);
+    }
+
     // Held whichever of the four is said last (ADR-0902, ADR-0906).
     private void CheckDrawnAs()
     {

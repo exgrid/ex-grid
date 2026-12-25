@@ -1,0 +1,115 @@
+@page "/chart-updates"
+@using global::ExChart
+@using global::ExChart.Components
+@using global::ExChart.Engine
+@implements IDisposable
+
+<DemoNav />
+
+@* Charts of a stream (/chart-updates): the browser layer's fixture for ADR-0938 across Blazor. The first chart is handed each tick as an update, of which what
+   came crosses to the browser; the second is handed the same chart made whole each time, for a test to hold the first to. *@
+<DemoChromeAssets>
+    <Head>
+        <ExChart.Components.ExChartStylesheet />
+    </Head>
+</DemoChromeAssets>
+
+<h1>Charts of a stream</h1>
+
+<p>
+    Each tick hands the first chart what came and no more, and the second the whole again. What a tick brought or changed is marked on the
+    first until the next, and a drag begun on it goes on while they run (ADR-0938).
+</p>
+
+<p>
+    <button type="button" id="tick" @onclick="Tick">One tick</button>
+    <button type="button" id="run" @onclick="Run">@(_ticks is null ? "Ten a second" : "Stop")</button>
+    <span id="ticks">@_tick</span>
+</p>
+
+<section id="price">
+    <ExChart Definition="_live" Title="Price, the last 90 minutes" Width="760" Height="260" Range="_range" OnRangeChanged="RangeChanged" OnPointClick="PointClicked" />
+    <p class="told">@_told</p>
+</section>
+
+<section id="whole">
+    <ExChart Definition="_whole" Title="The same, handed whole" Width="760" Height="260" />
+</section>
+
+@code {
+    // Four ticks a minute: three move the minute under way, and the fourth opens the next. Ninety minutes are held.
+    private const int TicksAMinute = 4;
+    private const int HeldMinutes = 90;
+    private static readonly DateTime Open = new(2026, 6, 11, 9, 0, 0);
+
+    private ChartDefinition _live = Whole(0);
+    private ChartDefinition _whole = Whole(0);
+    private ChartRange? _range;
+    private string _told = "nothing raised";
+    private int _tick;
+    private PeriodicTimer? _ticks;
+
+    private static double Minute(int i) => ChartAxis.PositionOf(Open.AddMinutes(i));
+
+    // Of two decimals always, 101.50 too: the digits only .NET knows.
+    private static decimal PriceAt(double at) => (int)Math.Round(100 * (101.2 + 0.9 * Math.Sin(at / 17) + 0.35 * Math.Sin(at / 4.3) + 0.12 * Math.Sin(at * 2.7))) * 0.01m;
+
+    private static int Last(int tick) => HeldMinutes - 1 + tick / TicksAMinute;
+
+    private static ChartPoint PriceOf(int i, int tick) => new(Minute(i), PriceAt(i == Last(tick) ? i + (tick % TicksAMinute + 1) / (double)TicksAMinute : i + 1));
+
+    private static ReferenceLine LastPrice(int tick) => new("Last") { At = PriceOf(Last(tick), tick).Y };
+
+    private static ChartDefinition Whole(int tick) => new(ChartAxis.Dates(),
+        [ChartSeries.Of("price", "Price", SeriesKind.Level, Enumerable.Range(Last(tick) - HeldMinutes + 1, HeldMinutes).Select(i => PriceOf(i, tick))) with { FromZero = false }])
+    { ReferenceLines = [LastPrice(tick)] };
+
+    private void Tick()
+    {
+        _tick++;
+        _live = _live.Updated(ChartUpdate.Of("price", PriceOf(Last(_tick), _tick)) with { From = Minute(Last(_tick) - HeldMinutes + 1), ReferenceLines = [LastPrice(_tick)] });
+        _whole = Whole(_tick);
+    }
+
+    private void Run()
+    {
+        if (_ticks is not null)
+        {
+            Dispose();
+            return;
+        }
+        _ticks = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+        _ = Ticking(_ticks);
+    }
+
+    // The page's own loop, which nothing awaits: a failure in it is reported as a render's is, never lost with the task.
+    private async Task Ticking(PeriodicTimer ticks)
+    {
+        try
+        {
+            while (await ticks.WaitForNextTickAsync())
+            {
+                Tick();
+                StateHasChanged();
+            }
+        }
+        catch (Exception error)
+        {
+            await DispatchExceptionAsync(error);
+        }
+    }
+
+    private void RangeChanged(ChartRange? range)
+    {
+        _range = range;
+        _told = range is null ? "range: the whole" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"range: {range.From} to {range.To}");
+    }
+
+    private void PointClicked(ChartPointClick click) => _told = $"click: {click.SeriesId}";
+
+    public void Dispose()
+    {
+        _ticks?.Dispose();
+        _ticks = null;
+    }
+}

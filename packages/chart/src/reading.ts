@@ -588,7 +588,8 @@ function observedBounds(iv: SeriesInterval | undefined, point: number, write: (v
     return b.lower !== null && b.upper !== null ? `${which}[${write(b.lower)}, ${write(b.upper)}] ${iv.meaning}` : `${which}(no interval)`;
 }
 
-function join(a: string | null, b: string | null): string | null {
+/** Two notes of a value as one, either of which may be absent. */
+export function join(a: string | null, b: string | null): string | null {
     return a === null ? b : b === null ? a : `${a}, ${b}`;
 }
 

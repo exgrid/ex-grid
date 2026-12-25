@@ -5,9 +5,10 @@ import type { ChartDefinition } from './definition';
 import type { ChartAxis, ChartSeries } from './model';
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
-import { standingIn, yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
+import { onAxis, standingIn, yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
+import { heightOfPoint } from './series-drawing';
 import { standingLevels, type StandingStack } from './stacked-areas';
-import { labelName, toNumber } from './values';
+import { labelName } from './values';
 
 /**
  * A point of a chart the user has chosen (ADR-0935): never a pixel nor a mark. A point that has a Row Key is known by it,
@@ -157,7 +158,7 @@ export function pointsOfMark(definition: ChartDefinition, scene: ChartScene, mar
     if (m.count === 1) {
         return chosen([[s.id, new Set([m.point])]]);
     }
-    const place = placer(s, elementAt(scene.panels, m.panel), scene);
+    const place = placer(definition, s, elementAt(scene.panels, m.panel), scene);
     const pixel = (x: number, y: number): string => `${String(Math.floor(x * devicePixelRatio))},${String(Math.floor(y * devicePixelRatio))}`;
     const own = pixel(m.x, m.y);
     return chosen([[s.id, heldWhere(s, (_, i) => {
@@ -194,7 +195,7 @@ export function pointsInBox(definition: ChartDefinition, scene: ChartScene, pane
         if (touched !== null) {
             return [s.id, heldWhere(s, within(touched.filter(b => b.left <= box.to && b.right >= box.from && b.top <= box.foot && b.foot >= box.top)))];
         }
-        const place = placer(s, p, scene, standing.get(s.id));
+        const place = placer(definition, s, p, scene, standing.get(s.id));
         return [s.id, heldWhere(s, (_, i) => {
             const at = place(i);
             return at !== null && at.x >= box.from - onEdge && at.x <= box.to + onEdge && at.y >= box.top - onEdge && at.y <= box.foot + onEdge;
@@ -250,15 +251,31 @@ export function standingStacks(definition: ChartDefinition, { series }: PanelSce
     }));
 }
 
+/** Where a point stands in a scene's terms: along the positions, and along the values. */
+export interface Place {
+    readonly x: number;
+    readonly y: number;
+}
+
+const pixels = new WeakMap<ChartScene, ReadonlyMap<number, number>>();
+
+/** Where each position of a scene stands, in its terms: found once for all that is drawn over it. */
+export function pixelsOf(scene: ChartScene): ReadonlyMap<number, number> {
+    const kept = pixels.get(scene);
+    const own = kept === undefined ? new Map(scene.positions) : kept;
+    pixels.set(scene, own);
+    return own;
+}
+
 /** Where each point of a series stands in a panel, in the scene's terms, or `null` for a gap and for one the axes do not show. */
-export function placer(s: ChartSeries, panel: PanelScene, scene: ChartScene, standing?: StandingStack): (index: number) => { readonly x: number; readonly y: number } | null {
-    const across = new Map(scene.positions);
+export function placer(definition: ChartDefinition, s: ChartSeries, panel: PanelScene, scene: ChartScene, standing?: StandingStack): (index: number) => Place | null {
+    const across = pixelsOf(scene);
     const axis = s.axis === 'right' ? panel.right : panel.left;
     const ends = standing === undefined ? undefined : new Map(defined(standing.series.get(s.id), `'${s.id}' in its stack`).points.map(p => [p.point, p.end]));
     return index => {
         const point = elementAt(s.points, index);
         const x = across.get(point.x);
-        const value = ends !== undefined ? ends.get(index) : point.y === null ? undefined : toNumber(point.y);
-        return x === undefined || value === undefined || axis === null || value < axis.min || value > axis.max ? null : { x, y: yOf(axis, value, panel.plot) };
+        const value = ends !== undefined ? ends.get(index) : point.y === null ? undefined : heightOfPoint(s, definition.axis, index);
+        return x === undefined || value === undefined || axis === null || !onAxis(axis, value) ? null : { x, y: yOf(axis, value, panel.plot) };
     };
 }
