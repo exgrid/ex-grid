@@ -10,7 +10,7 @@ import { keyboardTargetIn } from './keyboard-target';
 
 /** What the Template cells ask of the grid. */
 export type TemplateCellsHost<Row> = Pick<GridHost<Row>,
-    'cellIsPainted' | 'destroyed' | 'keyboardHere' | 'options' | 'root' | 'rowAt' | 'selection' | 'source' | 'viewport'>;
+    'cellIsPainted' | 'destroyed' | 'keyboard' | 'options' | 'root' | 'rowAt' | 'selection' | 'source' | 'viewport'>;
 
 /** A Template cell's content as mounted (ADR-0020): its slot, what it was mounted with, and how to take it
  * away. `cell` is undefined while a pass owes it a mount. */
@@ -140,7 +140,7 @@ export class TemplateCells<Row> {
         }
         const { target, field } = keyboardTargetIn(control, 'takeKeyboard');
         // Only while the keyboard is still the grid's (ADR-0204).
-        if (!this.#grid.keyboardHere()) return;
+        if (!this.#grid.keyboard.isHere()) return;
         target.focus({ preventScroll: true });
         field?.select();
     };

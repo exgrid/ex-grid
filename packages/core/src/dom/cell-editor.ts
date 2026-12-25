@@ -15,15 +15,15 @@ import type { ResolvedColumn } from './grid-column';
 import { browserDay } from '../chrome/period-condition';
 import type { GridHost } from './grid-host';
 import type { OpenEdit } from './open-edit';
+import type { TypingAim } from './dropped-aim';
 
 /** What the Cell Editor asks of the grid. */
 export type CellEditorHost<Row> = Pick<GridHost<Row>,
     'aims' | 'apply' | 'askReferences' | 'bar' | 'colouredText' | 'colouring' | 'columnNames' | 'copies' | 'dialogs'
     | 'editedRow' | 'editorPlace' | 'editText' | 'entries' | 'extent' | 'firstVisibleCell' | 'heldRowAt' | 'help'
-    | 'inputOrder' | 'invalidate' | 'keyboardHere' | 'live' | 'message' | 'options' | 'point' | 'reconcileSelection'
-    | 'referenceDrag' | 'reveals' | 'root' | 'rowFitting' | 'rowOf' | 'rows' | 'scroller' | 'selection' | 'sequence'
-    | 'setDragging' | 'source' | 'takeChromeFocus' | 'takeKeyboard' | 'typing' | 'userWrites' | 'viewport' | 'visible'
-    | 'visualViewport'>;
+    | 'inputOrder' | 'invalidate' | 'keyboard' | 'live' | 'message' | 'options' | 'point' | 'presses'
+    | 'reconcileSelection' | 'referenceDrag' | 'reveals' | 'root' | 'rowFitting' | 'rowOf' | 'rows' | 'scroller'
+    | 'selection' | 'sequence' | 'source' | 'typing' | 'userWrites' | 'viewport' | 'visible' | 'visualViewport'>;
 
 /** The edit that is open, from the key or the press that opened it until it ends, and the field it is typed in. */
 export class CellEditor<Row> {
@@ -76,6 +76,16 @@ export class CellEditor<Row> {
         return true;
     }
 
+    // Text typed whole opens Overwrite on the Focus, aimed at what was painted as it began: a Selection dropped since, or
+    // dropped before it and not yet painted then, throws the text away (ADR-0142).
+    openTyped(text: string, aim: TypingAim | undefined): void {
+        this.#grid.inputOrder.count();
+        this.#grid.reconcileSelection();
+        if (aim !== undefined) this.#grid.aims.takeUp(aim);
+        this.tryOpen('overwrite', text);
+        this.#grid.invalidate();
+    }
+
     // Whether a cell's text, opened as `text`, is edited on lines (ADR-0879): in a wrapped column always, and elsewhere
     // where the text has a line break, which an input would drop. An entry its column reads (a choice, a day, a number of
     // ADR-0850) is one line, wrapped or not.
@@ -118,7 +128,7 @@ export class CellEditor<Row> {
             (control, preventScroll, owed) => {
                 if (this.#open?.slot !== slot) return;
                 if (owed) this.focus();
-                else this.#grid.takeChromeFocus(control, preventScroll, false);
+                else this.#grid.keyboard.giveToChrome(control, preventScroll, false);
             },
             () => { if (this.#open?.slot === slot) this.end(undefined); },
             // A field drawn anew while the commit is pending takes no input either (ADR-0380 section 3); the pass marks
@@ -254,7 +264,7 @@ export class CellEditor<Row> {
         if (edit === undefined) return;
         this.#open = undefined;
         this.#grid.live.editEnded();
-        if (this.#grid.point.end() || this.#grid.referenceDrag.dragging) this.#grid.setDragging(false);
+        if (this.#grid.point.end() || this.#grid.referenceDrag.dragging) this.#grid.presses.setDragging(false);
         this.#grid.help.ended();
         this.#grid.point.tell();
         this.#grid.inputOrder.editTakenAway(edit);
@@ -263,7 +273,7 @@ export class CellEditor<Row> {
         const doc = this.#grid.root.ownerDocument;
         // Handed back before the editor goes, so DOM focus never falls to the page between the two; from the
         // Formula Bar too, whose text then reads the Focus cell's again (ADR-0051).
-        if (this.#grid.editText.holds(edit, doc.activeElement) || doc.activeElement === this.#grid.bar.text) this.#grid.takeKeyboard();
+        if (this.#grid.editText.holds(edit, doc.activeElement) || doc.activeElement === this.#grid.bar.text) this.#grid.keyboard.take();
         element.remove();
         edit.slot?.dispose();
         if (edit.dialog !== undefined) {
@@ -381,7 +391,7 @@ export class CellEditor<Row> {
         // A Chrome's field not yet drawn: its contents hand it over once drawn, and the request waits for them.
         if (edit !== undefined && edit.surface === 'cell' && edit.slot !== undefined && edit.slot.field() === undefined) return;
         this.#focusOwed = false;
-        if (edit === undefined || !edit.element.isConnected || !this.#grid.keyboardHere(toward)) return;
+        if (edit === undefined || !edit.element.isConnected || !this.#grid.keyboard.isHere(toward)) return;
         // An edit typed in the Formula Bar keeps the keyboard there, its caret where the user put it (ADR-0051).
         const bar = edit.surface === 'bar' ? this.#grid.bar.text : undefined;
         if (bar?.isConnected === true) {

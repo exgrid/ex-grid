@@ -18,8 +18,8 @@ import { inInputRoot, inProductSurface, joinedTo } from './input-root';
 
 /** What the Input Order asks of the grid. */
 export type InputOrderHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'answerEscape' | 'destroyed' | 'editText' | 'heldCommands' | 'heldInputs' | 'inputRoot' | 'invalidate'
-    | 'keyField' | 'labelOf' | 'live' | 'lookSettled' | 'root' | 'showSettled' | 'typing' | 'works'>;
+    'aims' | 'destroyed' | 'editText' | 'heldCommands' | 'heldInputs' | 'inputRoot' | 'invalidate' | 'keyField'
+    | 'labelOf' | 'live' | 'lookSettled' | 'root' | 'rootKeys' | 'showSettled' | 'typing' | 'works'>;
 
 // A commit's gesture that will not be taken again, as its commit did not land: a held row command it was stops being
 // followed (ADR-0240's note of 2026-10-19).
@@ -253,7 +253,7 @@ export class InputOrder<Row> {
             // The repeats of an Escape that cancelled such work do nothing at all.
             if (workPlaced && isA(event, 'KeyboardEvent') && event.repeat) return;
             this.#escapeCancelled = true;
-            this.#grid.answerEscape();
+            this.#grid.rootKeys.answerEscape();
             if (workPlaced) this.#grid.works.cancel(pending);
             else this.#cancel(pending);
             return;

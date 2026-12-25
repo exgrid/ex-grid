@@ -7,8 +7,8 @@ import type { GridHost } from './grid-host';
 
 /** What the pager asks of the grid. */
 export type PagerHost<Row> = Pick<GridHost<Row>,
-    'commits' | 'destroyed' | 'invalidate' | 'options' | 'resolve' | 'root' | 'showFromTop' | 'standAtFoot'
-    | 'takeKeyboard' | 'totalRows' | 'visible'>;
+    'commits' | 'destroyed' | 'invalidate' | 'keyboard' | 'options' | 'resolve' | 'root' | 'showFromTop' | 'standAtFoot'
+    | 'totalRows' | 'visible'>;
 
 /** Holds the page shown, and draws the count and the buttons that turn it. */
 export class Pager<Row> {
@@ -110,7 +110,7 @@ export class Pager<Row> {
     #turnBy(delta: number): void {
         if (this.#grid.destroyed || this.#grid.options.pageSize === undefined || !this.#grid.commits.commit()) return;
         this.#turnTo(this.#index + delta);
-        this.#grid.takeKeyboard();
+        this.#grid.keyboard.take();
         this.#grid.invalidate();
     }
 

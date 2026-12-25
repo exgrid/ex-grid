@@ -11,9 +11,9 @@ import type { GridHost } from './grid-host';
 
 /** What pointing at the grid from outside asks of the grid. */
 export type OutsidePointingHost<Row> = Pick<GridHost<Row>,
-    'cellUnder' | 'columnNamed' | 'columnUnderHeader' | 'destroyed' | 'editing' | 'header' | 'headerPx' | 'inputOrder'
-    | 'inRowHeadings' | 'invalidate' | 'options' | 'reveals' | 'rowAt' | 'scrollLeftPx' | 'setDragging' | 'state'
-    | 'styles' | 'totalRows' | 'viewport' | 'visible'>;
+    'columnNamed' | 'destroyed' | 'editing' | 'header' | 'headerPx' | 'inputOrder' | 'invalidate' | 'options'
+    | 'pointer' | 'presses' | 'reveals' | 'rowAt' | 'scrollLeftPx' | 'state' | 'styles' | 'totalRows' | 'viewport'
+    | 'visible'>;
 
 // A press handed over whose button is still down (ADR-0058): where it was, on a header or not, and where the pointer
 // stood, to place a header drag by its client delta.
@@ -127,12 +127,12 @@ export class OutsidePointing<Row> {
     #handOverOnRows(event: MouseEvent): void {
         event.preventDefault();
         this.#grid.inputOrder.answer();
-        this.#grid.setDragging(false);
+        this.#grid.presses.setDragging(false);
         const pointedAt = this.#declared;
         if (event.button !== 0 || pointedAt === undefined || event.target !== this.#grid.viewport) return;
-        const at = this.#grid.cellUnder(event);
+        const at = this.#grid.pointer.cellUnder(event);
         let press: GridPointedPress<Row>;
-        if (this.#grid.inRowHeadings(event)) {
+        if (this.#grid.pointer.inRowHeadings(event)) {
             if (at === undefined) return;
             press = { kind: 'severalCells' };
         } else if (event.offsetX < 0 || event.offsetX >= this.#grid.styles.geometry.totalWidthPx || at === undefined) {
@@ -143,7 +143,7 @@ export class OutsidePointing<Row> {
         } else {
             press = { kind: 'cell', row: this.#grid.rowAt(at.row)?.row, column: itemAt(this.#grid.options.columns, at.column).column.name };
             this.#handOver(pointedAt, press);
-            this.#grid.setDragging(true);
+            this.#grid.presses.setDragging(true);
             this.#drag = { from: at, fromHeader: false, x: event.offsetX, clientX: event.clientX };
             return;
         }
@@ -158,14 +158,14 @@ export class OutsidePointing<Row> {
      */
     #handOverOnHeader(event: MouseEvent): void {
         event.preventDefault();
-        this.#grid.setDragging(false);
+        this.#grid.presses.setDragging(false);
         const pointedAt = this.#declared;
         if (event.button !== 0 || pointedAt === undefined || event.target !== this.#grid.header.element) return;
         let press: GridPointedPress<Row>;
-        if (this.#grid.inRowHeadings(event)) {
+        if (this.#grid.pointer.inRowHeadings(event)) {
             press = { kind: 'severalCells' };
         } else {
-            const column = this.#grid.columnUnderHeader(event);
+            const column = this.#grid.pointer.columnUnderHeader(event);
             if (column === undefined) return;
             const layout = this.#grid.options.headerLayout;
             const tierPx = this.#grid.options.metrics.headerHeightPx;
@@ -181,7 +181,7 @@ export class OutsidePointing<Row> {
             } else {
                 press = { kind: 'columnHeader', column: itemAt(this.#grid.options.columns, column).column.name };
                 this.#handOver(pointedAt, press);
-                this.#grid.setDragging(true);
+                this.#grid.presses.setDragging(true);
                 this.#drag = { from: cellPosition(0, column), fromHeader: true, x: event.offsetX, clientX: event.clientX };
                 return;
             }
@@ -215,11 +215,11 @@ export class OutsidePointing<Row> {
             const column = Number.isFinite(x) ? this.#grid.styles.geometry.columnAt(x, this.#grid.scrollLeftPx) : undefined;
             moved = column !== undefined && column !== drag.from.column;
         } else {
-            const at = event.target === this.#grid.viewport ? this.#grid.cellUnder(event) : undefined;
+            const at = event.target === this.#grid.viewport ? this.#grid.pointer.cellUnder(event) : undefined;
             moved = at !== undefined && !sameCell(at, drag.from);
         }
         if (!moved) return;
-        this.#grid.setDragging(false);
+        this.#grid.presses.setDragging(false);
         if (pointedAt === undefined) return;
         const dragged: GridPointedPress<Row> = { kind: drag.fromHeader ? 'severalColumns' : 'severalCells', dragged: true };
         const press = this.#lastPress;

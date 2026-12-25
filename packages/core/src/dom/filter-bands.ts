@@ -21,8 +21,8 @@ import type { GridHost } from './grid-host';
 /** What the fields that search and filter asks of the grid. */
 export type FilterBandsHost<Row> = Pick<GridHost<Row>,
     'columnMenu' | 'columnNamed' | 'commits' | 'formulaBarPx' | 'header' | 'headerPx' | 'ids' | 'inputOrder'
-    | 'invalidate' | 'labelOf' | 'live' | 'lookSettled' | 'options' | 'pointedAtNow' | 'popovers' | 'reports'
-    | 'reveals' | 'root' | 'rowHeadings' | 'scrollable' | 'scroller' | 'source' | 'state' | 'styles' | 'takeKeyboard'>;
+    | 'invalidate' | 'keyboard' | 'labelOf' | 'live' | 'lookSettled' | 'options' | 'pointed' | 'popovers' | 'reports'
+    | 'reveals' | 'root' | 'rowHeadings' | 'scrollable' | 'scroller' | 'source' | 'state' | 'styles'>;
 
 /** The fields that search and filter the rows from the grid itself: the Search Box, the Filter Row and the Filter Builder's band. */
 export class FilterBands<Row> {
@@ -40,7 +40,7 @@ export class FilterBands<Row> {
         const doc = grid.root.ownerDocument;
         const { clock } = grid.reports;
         const toGrid = (): void => {
-            grid.takeKeyboard();
+            grid.keyboard.take();
             grid.inputOrder.answer();
         };
         const waited = (): void => { grid.lookSettled(); };
@@ -60,7 +60,7 @@ export class FilterBands<Row> {
             open: () => { this.#toggleBuilder(); },
             clear: () => {
                 this.#setWhere(undefined);
-                grid.takeKeyboard();
+                grid.keyboard.take();
             },
             toGrid, focused,
         });
@@ -115,7 +115,7 @@ export class FilterBands<Row> {
     paintRow(): void {
         const row = this.#filterRow;
         if (!this.#grid.options.showFilterRow) {
-            if (row.element.contains(this.#grid.root.ownerDocument.activeElement)) this.#grid.takeKeyboard();
+            if (row.element.contains(this.#grid.root.ownerDocument.activeElement)) this.#grid.keyboard.take();
             if (row.element.isConnected) row.dispose();
             this.#fieldOwed = undefined;
             return;
@@ -166,7 +166,7 @@ export class FilterBands<Row> {
         if (to < 0) return false;
         this.#grid.inputOrder.answer();
         if (to >= this.#grid.options.columns.length) {
-            this.#grid.takeKeyboard();
+            this.#grid.keyboard.take();
         } else {
             this.#grid.reveals.showColumns(to, to);
             this.#fieldOwed = itemAt(this.#grid.options.columns, to).column.name;
@@ -194,7 +194,7 @@ export class FilterBands<Row> {
     // commits it (ADR-0010, ADR-0034).
     #toggleBuilder(): void {
         this.#grid.inputOrder.answer();
-        if (this.#grid.pointedAtNow() || !this.#grid.commits.commit()) return;
+        if (this.#grid.pointed.now() || !this.#grid.commits.commit()) return;
         const standing = this.#grid.popovers.standing;
         if (standing?.kind === 'consumer' && standing.element.querySelector('.ex-builder') !== null) {
             this.#grid.popovers.close(true);
@@ -217,7 +217,7 @@ export class FilterBands<Row> {
     #paintBuilder(): void {
         const { element: band } = this.#builderBand;
         if (!this.#grid.options.showFilterBuilder) {
-            if (band.contains(this.#grid.root.ownerDocument.activeElement)) this.#grid.takeKeyboard();
+            if (band.contains(this.#grid.root.ownerDocument.activeElement)) this.#grid.keyboard.take();
             if (band.isConnected) band.remove();
             return;
         }
@@ -240,7 +240,7 @@ export class FilterBands<Row> {
     #paintSearchBox(): void {
         const box = this.#searchBox;
         if (!this.#grid.options.showSearchBox) {
-            if (box.band.contains(this.#grid.root.ownerDocument.activeElement)) this.#grid.takeKeyboard();
+            if (box.band.contains(this.#grid.root.ownerDocument.activeElement)) this.#grid.keyboard.take();
             if (box.band.isConnected) box.dispose();
             return;
         }

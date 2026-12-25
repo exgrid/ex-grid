@@ -14,7 +14,7 @@ import type { RowBand } from './row-bands';
 export type KeyboardFieldHost<Row> = Pick<GridHost<Row>,
     'aims' | 'bands' | 'destroyed' | 'editor' | 'editorPlace' | 'editText' | 'entries' | 'firstVisibleCell'
     | 'invalidate' | 'keyField' | 'keyFieldLayer' | 'openEdit' | 'options' | 'placement' | 'reconcileSelection'
-    | 'reveals' | 'root' | 'rowAt' | 'scrollClearance' | 'selection' | 'styles' | 'typeAimed' | 'visible' | 'write'>;
+    | 'reveals' | 'root' | 'rowAt' | 'scrollClearance' | 'selection' | 'styles' | 'visible' | 'write'>;
 
 /** Stands the Keyboard Field over the Focus, and carries what an IME composes in it into the edit it opens. */
 export class KeyboardField<Row> {
@@ -141,7 +141,7 @@ export class KeyboardField<Row> {
             // Typed as the field types, so the bar shows it and its References are asked again (ADR-0051, ADR-0057).
             if (text !== '') this.#grid.editor.onTyped();
         } else if (!this.#grid.destroyed && this.#grid.entries.canEdit) {
-            this.#grid.typeAimed(text, this.#aim);
+            this.#grid.editor.openTyped(text, this.#aim);
         }
         this.#aim = undefined;
         if (this.#grid.openEdit === undefined || this.#grid.root.ownerDocument.activeElement !== field) this.settle();

@@ -17,7 +17,7 @@ import type { GridHost } from './grid-host';
 /** What the history's steps ask of the grid. */
 export type HistoryStepsHost<Row> = Pick<GridHost<Row>,
     'apply' | 'buttons' | 'destroyed' | 'extent' | 'focusAt' | 'labelOf' | 'live' | 'openEdit' | 'options' | 'popovers'
-    | 'reveals' | 'rowsAsked' | 'setDragging' | 'source' | 'state' | 'totalRows' | 'works'>;
+    | 'presses' | 'reveals' | 'rowsAsked' | 'source' | 'state' | 'totalRows' | 'works'>;
 
 function isInMemory<Row>(source: GridSource<Row>): source is InMemoryGridSource<Row> {
     return source instanceof InMemoryGridSource;
@@ -120,7 +120,7 @@ export class HistorySteps<Row> {
             const placed = Selection.empty.placeRanges(ranges, target, this.#grid.extent);
             // As a Consumer's placement does: a drag's next move does not reshape the place from the old anchor, and the
             // Context Menu's commands were opened over other cells. The find panel stands.
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             this.#grid.buttons.leaveCell();
             if (this.#grid.popovers.kind === 'context') this.#grid.popovers.close(true);
             this.#grid.apply(placed);

@@ -9,10 +9,10 @@ import type { GridHost } from './grid-host';
 
 /** What a drag across the Headings asks of the grid. */
 export type HeadingDragHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'bandHeightPx' | 'barPx' | 'cellLeftPx' | 'commits' | 'consumeClick' | 'dragging' | 'edgeScroll'
-    | 'extent' | 'firstVisibleColumn' | 'firstVisibleRow' | 'geometry' | 'header' | 'inputOrder' | 'invalidate'
-    | 'keepTab' | 'options' | 'root' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'setDragging'
-    | 'styles' | 'toggles' | 'viewportYOf' | 'visibleHeightPx' | 'visibleWidthPx'>;
+    'apply' | 'bandHeightPx' | 'barPx' | 'cellLeftPx' | 'commits' | 'edgeScroll' | 'extent' | 'firstVisibleColumn'
+    | 'firstVisibleRow' | 'geometry' | 'header' | 'headerPresses' | 'inputOrder' | 'invalidate' | 'keyboard' | 'options'
+    | 'pointer' | 'presses' | 'root' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'styles'
+    | 'visibleHeightPx' | 'visibleWidthPx'>;
 
 /** Follows a press on a Column or a Row Heading: the whole columns or rows it selects as it is dragged, and the tip that says how many. */
 export class HeadingDrag<Row> {
@@ -54,15 +54,15 @@ export class HeadingDrag<Row> {
         this.#origin = {
             x: event.offsetX - this.#grid.scrollLeftPx, y: event.offsetY - this.#grid.bandHeightPx, clientX: event.clientX, clientY: event.clientY,
         };
-        this.#grid.setDragging(true);
+        this.#grid.presses.setDragging(true);
         // Where a click selects (ADR-0050, item 1), the press selects at once and its click is the gesture's tail,
         // never a sort.
         if (this.#grid.options.headerClickSelects) {
-            this.#grid.consumeClick();
-            this.#beginColumns(column, event.shiftKey, this.#grid.toggles(event));
+            this.#grid.headerPresses.consumeClick();
+            this.#beginColumns(column, event.shiftKey, this.#grid.pointer.toggles(event));
             return;
         }
-        this.#pressed = { column, extends: event.shiftKey, toggles: this.#grid.toggles(event) };
+        this.#pressed = { column, extends: event.shiftKey, toggles: this.#grid.pointer.toggles(event) };
         this.#dragging = true;
     }
 
@@ -105,26 +105,26 @@ export class HeadingDrag<Row> {
             return;
         }
         this.forget();
-        this.#grid.keepTab();
-        const y = this.#grid.viewportYOf(event);
+        this.#grid.keyboard.keepTab();
+        const y = this.#grid.pointer.viewportYOf(event);
         if (y === undefined) return;
         this.#origin = { x: event.offsetX - this.#grid.scrollLeftPx, y, clientX: event.clientX, clientY: event.clientY };
-        this.#grid.setDragging(true);
-        this.#beginRows(row, event.shiftKey, this.#grid.toggles(event));
+        this.#grid.presses.setDragging(true);
+        this.#beginRows(row, event.shiftKey, this.#grid.pointer.toggles(event));
     }
 
     // What a press on a Row Heading selects, as #beginColumns does for a column (ADR-0050, item 1; ADR-0052).
     #beginRows(row: number, extendsSelection: boolean, toggles: boolean): void {
         const extent = this.#grid.extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) {
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             return;
         }
         const current = this.#grid.selection;
         const first = this.#grid.firstVisibleColumn;
         if (toggles && current.coversRow(row, extent)) {
             this.#grid.apply(current.toggleRow(row, extent, first));
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             return;
         }
         this.#grid.apply(extendsSelection ? current.extendToRow(row, extent, first)
@@ -141,14 +141,14 @@ export class HeadingDrag<Row> {
     #beginColumns(column: number, extendsSelection: boolean, toggles: boolean): void {
         const extent = this.#grid.extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) {
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             return;
         }
         const current = this.#grid.selection;
         const first = this.#grid.firstVisibleRow;
         if (toggles && current.coversColumn(column, extent)) {
             this.#grid.apply(current.toggleColumn(column, extent, first));
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             return;
         }
         this.#grid.apply(extendsSelection ? current.extendToColumn(column, extent, first)
@@ -183,7 +183,7 @@ export class HeadingDrag<Row> {
         const pending = this.#pressed;
         if (pending !== undefined) {
             if (column === pending.column) return;
-            this.#grid.consumeClick();
+            this.#grid.headerPresses.consumeClick();
             this.#beginColumns(pending.column, pending.extends, pending.toggles);
             this.#grid.invalidate();
             if (!this.#dragging) return;
@@ -198,7 +198,7 @@ export class HeadingDrag<Row> {
     tipText(): string | undefined {
         const label = this.#grid.options.formulaBar.nameBoxSizeLabel;
         const range = this.#grid.selection.focusRange;
-        if (!this.#grid.dragging || !this.#dragging || this.#pressed !== undefined || label === undefined || range === undefined) return undefined;
+        if (!this.#grid.presses.dragging || !this.#dragging || this.#pressed !== undefined || label === undefined || range === undefined) return undefined;
         const covered = this.#axis === 'columns' ? range.columnCount : range.rowCount;
         if (covered <= 1) return undefined;
         const size: unknown = label(range);

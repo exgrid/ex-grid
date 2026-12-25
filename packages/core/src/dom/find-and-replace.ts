@@ -33,9 +33,9 @@ import type { HeaderMatches } from './header-band';
 
 /** What Find asks of the grid. */
 export type FindHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'askSummaryAgain' | 'commits' | 'destroyed' | 'entries' | 'extent' | 'gate' | 'inputOrder' | 'invalidate'
+    'apply' | 'commits' | 'destroyed' | 'entries' | 'extent' | 'gate' | 'inputOrder' | 'invalidate' | 'keyboard'
     | 'labelOf' | 'live' | 'options' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root' | 'rowAt' | 'rowNumbered'
-    | 'rowNumberOf' | 'selection' | 'sequence' | 'slotsDrawn' | 'slotsOwed' | 'source' | 'state' | 'takeChromeFocus'
+    | 'rowNumberOf' | 'selection' | 'sequence' | 'slotsDrawn' | 'slotsOwed' | 'source' | 'state' | 'statusLine'
     | 'totalRows' | 'userWrites' | 'works' | 'writeKeys'>;
 
 // The names of columns, as a request carries them.
@@ -229,7 +229,7 @@ export class FindAndReplace<Row> {
                 ...answers, answered: this.#grid.inputOrder.answerInput, close: () => { this.#grid.popovers.close(true); },
                 inTurn: input => { if (!this.#grid.inputOrder.stepInTurn(input)) input(); },
             },
-            (control, preventScroll, owed) => { this.#grid.takeChromeFocus(control, preventScroll, owed); });
+            (control, preventScroll, owed) => { this.#grid.keyboard.giveToChrome(control, preventScroll, owed); });
     }
 
     // A panel over a source that no longer finds closes, as a Cancel: nothing could answer its steps
@@ -802,7 +802,7 @@ export class FindAndReplace<Row> {
             this.#refuse('notFound');
             return;
         }
-        this.#grid.askSummaryAgain();
+        this.#grid.statusLine.askSummaryAgain();
         // Its writes may move what matches: a list read before them goes (ADR-0470 §6).
         this.#dropList();
         this.#setOutcome({ kind: 'replaced', count: result.count });

@@ -13,7 +13,7 @@ import { frameBox, frameButton } from './touch-frame';
 /** What the editing dialog asks of the grid. */
 export type EditDialogsHost<Row> = Pick<GridHost<Row>,
     'askReferences' | 'commits' | 'editor' | 'editText' | 'help' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf'
-    | 'openEdit' | 'options' | 'point' | 'root' | 'rowNumbered' | 'setDragging' | 'touch' | 'visualViewport'>;
+    | 'openEdit' | 'options' | 'point' | 'presses' | 'root' | 'rowNumbered' | 'touch' | 'visualViewport'>;
 
 // A press on the editing dialog's button keeps the keyboard in the field, and the software keyboard up (ADR-0700).
 function keepKeyboard(event: Event): void {
@@ -102,7 +102,7 @@ export class EditDialogs<Row> {
         const stage = dialog?.stage;
         if (edit === undefined || dialog === undefined || stage === undefined) return;
         dialog.stage = undefined;
-        if (this.#grid.touch.handleDragged) this.#grid.setDragging(false);
+        if (this.#grid.touch.handleDragged) this.#grid.presses.setDragging(false);
         if (stage.inputMode === null) stage.surface.removeAttribute('inputmode');
         else stage.surface.setAttribute('inputmode', stage.inputMode);
         dialog.frame.removeAttribute('data-ex-stage');

@@ -16,7 +16,7 @@ import type { GridHost } from './grid-host';
 
 /** What copying asks of the grid. */
 export type CopiesHost<Row> = Pick<GridHost<Row>,
-    'columnNames' | 'destroyed' | 'handedVersion' | 'invalidate' | 'live' | 'lookSettled' | 'onGridKeyboard' | 'options'
+    'columnNames' | 'destroyed' | 'handedVersion' | 'invalidate' | 'keyboard' | 'live' | 'lookSettled' | 'options'
     | 'reconcileSelection' | 'reports' | 'root' | 'selection' | 'sequence' | 'showSettled' | 'source' | 'state'>;
 
 // A copy past the Window as gathered (ADR-0005): its flavours, and the copy to outline once they are written,
@@ -62,7 +62,7 @@ export class Copies<Row> {
     readonly onCopy = (event: ClipboardEvent): void => {
         // Only when the grid itself holds the keyboard, on its root or its Keyboard Field: a control inside the
         // grid, the Cell Editor among them, keeps its own clipboard (ADR-0080).
-        if (!this.#grid.onGridKeyboard(event.target)) return;
+        if (!this.#grid.keyboard.isOn(event.target)) return;
         this.giveUp();
         // The Selection as the source and the columns stand now, not as the last pass left it (ADR-0011).
         this.#grid.reconcileSelection();

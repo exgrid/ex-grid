@@ -21,10 +21,9 @@ import type { OrderTaken } from './order-taken';
 
 /** What what stands over the grid asks of the grid. */
 export type PopoversHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'columnNames' | 'destroyed' | 'findPanelGone'
-    | 'inputOrder' | 'invalidate' | 'keyField' | 'labelOf' | 'openEdit' | 'options' | 'root' | 'scroller' | 'stillUnder'
-    | 'takeChromeFocus' | 'takeKeyboard' | 'underBar' | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport'
-    | 'works'>;
+    'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'columnNames' | 'destroyed' | 'find' | 'inputOrder'
+    | 'invalidate' | 'keyboard' | 'keyField' | 'labelOf' | 'openEdit' | 'options' | 'root' | 'scroller' | 'stillUnder'
+    | 'underBar' | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport' | 'works'>;
 
 /** The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The Context Menu
  * is held where it was opened in the Viewport's readable box and against what: an order, columns or a source that moved
@@ -139,7 +138,7 @@ export class Popovers<Row> {
             ? new MenuItems(container, popover.commands, label, table, answers, lettered)
             : new SlottedMenu(container, slot.name, slot.mount, slot.extra, popover.commands, label, table,
                 { ...answers, answered: this.#grid.inputOrder.answerInput },
-                (control, preventScroll, owed) => { this.#grid.takeChromeFocus(control, preventScroll, owed); });
+                (control, preventScroll, owed) => { this.#grid.keyboard.giveToChrome(control, preventScroll, owed); });
         this.#standing = { ...popover, items };
         // A frame placed against the visual viewport follows it while it stands, and only then (ADR-0262).
         if (popover.kind === 'context' && popover.client !== undefined) this.#grid.visualViewport.hear();
@@ -155,7 +154,7 @@ export class Popovers<Row> {
         // Contents a Framework Adapter draws later, a round trip away on a circuit, owe the keyboard the opening
         // asked for: meanwhile the grid holds it, wherever it stood, so a key typed before they are drawn is the
         // menu's (ADR-0410 section 5) and never lands on the page.
-        if (items.focusOwed && this.#grid.root.ownerDocument.activeElement !== this.#grid.keyField) this.#grid.takeKeyboard();
+        if (items.focusOwed && this.#grid.root.ownerDocument.activeElement !== this.#grid.keyField) this.#grid.keyboard.take();
         this.#grid.invalidate();
     }
 
@@ -278,12 +277,12 @@ export class Popovers<Row> {
     #gone(popover: OpenPopover, held: boolean, giveBack: boolean): void {
         const doc = this.#grid.root.ownerDocument;
         if (popover.kind === 'consumer' && popover.stands.under !== undefined) this.#grid.buttons.showOpen();
-        if (popover.kind === 'find') this.#grid.findPanelGone();
+        if (popover.kind === 'find') this.#grid.find.panelGone();
         const active = doc.activeElement;
         const ours = active === null || active === doc.body || active === doc.documentElement || this.#grid.root.contains(active);
         popover.element.remove();
         this.#grid.visualViewport.release();
-        if (held || (giveBack && ours)) this.#grid.takeKeyboard();
+        if (held || (giveBack && ours)) this.#grid.keyboard.take();
         this.#grid.invalidate();
     }
 

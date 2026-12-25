@@ -7,9 +7,9 @@ import type { GridHost } from './grid-host';
 
 /** What scrolling at the edge asks of the grid. */
 export type EdgeScrollHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'destroyed' | 'draggedFrom' | 'dragging' | 'extent' | 'fillHandle' | 'geometry' | 'headings'
-    | 'invalidate' | 'options' | 'referenceDrag' | 'reports' | 'scrollLeftPx' | 'scrollTopPx' | 'selection'
-    | 'stepScroll' | 'styles' | 'touch' | 'visible' | 'visibleWidthPx'>;
+    'apply' | 'destroyed' | 'extent' | 'fillHandle' | 'geometry' | 'headings' | 'invalidate' | 'options' | 'presses'
+    | 'referenceDrag' | 'reports' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'stepScroll' | 'styles' | 'touch'
+    | 'visible' | 'visibleWidthPx'>;
 
 /** How often a drag held in an edge band scrolls a step (ADR-0008). */
 const edgeScrollTickMs = 50;
@@ -55,7 +55,7 @@ export class EdgeScroll<Row> {
     readonly #onTick = (): void => {
         this.#cancelTick = undefined;
         const edge = this.#at;
-        if (this.#grid.destroyed || !this.#grid.dragging || edge === undefined || this.#grid.geometry === undefined) return;
+        if (this.#grid.destroyed || !this.#grid.presses.dragging || edge === undefined || this.#grid.geometry === undefined) return;
         this.#cancelTick = this.#grid.reports.clock.setTimer(this.#onTick, edgeScrollTickMs);
         // No rows to step is no vertical move at all: through a compressed mapping a step of nothing could
         // come back an ulp away, and the rows would drift under a Heading drag (ADR-0053).
@@ -64,7 +64,7 @@ export class EdgeScroll<Row> {
         const left = Math.min(Math.max(this.#grid.scrollLeftPx + edge.stepXPx, 0), this.#grid.styles.geometry.maxScrollLeftPx);
         const moved = this.#grid.stepScroll(top, left);
         const geometry = this.#grid.geometry;
-        const row = geometry.rowAtReadable(edge.y, top, this.#grid.draggedFrom);
+        const row = geometry.rowAtReadable(edge.y, top, this.#grid.presses.draggedFrom);
         const column = this.#grid.styles.geometry.columnAt(edge.x + left, left);
         let changed = false;
         if (row !== undefined && column !== undefined) {

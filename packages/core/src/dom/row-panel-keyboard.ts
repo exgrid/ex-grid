@@ -8,8 +8,8 @@ import { enterPanel } from './keyboard-target';
 
 /** What the keyboard's way into a Row Panel asks of the grid. */
 export type RowPanelKeyboardHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'buttons' | 'extent' | 'keyboardHere' | 'options' | 'reconcileSelection' | 'reveals' | 'rowAt'
-    | 'rowPanelHeightsNow' | 'rowPanels' | 'selection' | 'takeKeyboard' | 'works'>;
+    'apply' | 'buttons' | 'extent' | 'keyboard' | 'options' | 'reconcileSelection' | 'reveals' | 'rowAt'
+    | 'rowPanelHeightsNow' | 'rowPanels' | 'selection' | 'works'>;
 
 // F6 taken and its panel not entered yet (ADR-0876 section 6): the row, and what lets go of the inputs made since.
 interface RowPanelEntry {
@@ -58,7 +58,7 @@ export class RowPanelKeyboard<Row> {
         if (owed === undefined) return;
         this.#owed = undefined;
         const panel = this.#grid.selection.focus?.row === owed.row ? this.#grid.rowPanels.at(owed.row) : undefined;
-        if (panel === undefined || !this.#grid.keyboardHere()) {
+        if (panel === undefined || !this.#grid.keyboard.isHere()) {
             owed.entered();
             return;
         }
@@ -90,6 +90,6 @@ export class RowPanelKeyboard<Row> {
         this.#grid.buttons.leaveCell();
         const target = this.#grid.selection.focus;
         if (target !== undefined) this.#grid.reveals.show(target);
-        this.#grid.takeKeyboard();
+        this.#grid.keyboard.take();
     }
 }

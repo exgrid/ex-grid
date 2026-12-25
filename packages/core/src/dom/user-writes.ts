@@ -38,7 +38,7 @@ export interface UserWrite {
 
 /** What the following of the user's own writes asks of the grid. */
 export type UserWritesHost<Row> = Pick<GridHost<Row>,
-    'askSummaryAgain' | 'columnNames' | 'editedRow' | 'options' | 'rowAt' | 'sequence' | 'source' | 'state' | 'visible'>;
+    'columnNames' | 'editedRow' | 'options' | 'rowAt' | 'sequence' | 'source' | 'state' | 'statusLine' | 'visible'>;
 
 // The bounds on what D1 follows, for a Consumer that never hands over a new Window: cells per write, the
 // painted rows first, and writes kept. Beyond them a cell is not followed, and an editor opened on it tells
@@ -68,7 +68,7 @@ export class UserWrites<Row> {
         const { window, windowStart } = this.#grid.state;
         this.#follow(targets, windowStart, windowStart + window.length - 1, write);
         // The values summed may move with it (ADR-0130).
-        this.#grid.askSummaryAgain();
+        this.#grid.statusLine.askSummaryAgain();
         if (write.cellCount > 0) {
             this.#kept.push(write);
             if (this.#kept.length > userWritesKept) {

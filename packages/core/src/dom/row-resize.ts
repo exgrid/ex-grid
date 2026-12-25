@@ -27,10 +27,9 @@ const pointHeights = Object.freeze({
 
 /** What a row's height asks of the grid. */
 export type RowResizeHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'devicePixelRatio' | 'extent' | 'firstVisibleColumn' | 'geometry' | 'handedVersion' | 'headingOf'
-    | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf' | 'live' | 'options' | 'popovers' | 'pressedRows'
-    | 'reconcileSelection' | 'root' | 'scroller' | 'scrollTopPx' | 'selection' | 'stillUnder' | 'underBar'
-    | 'visibleWidthPx'>;
+    'bandHeightPx' | 'devicePixelRatio' | 'extent' | 'firstVisibleColumn' | 'geometry' | 'handedVersion' | 'ids'
+    | 'inputOrder' | 'invalidate' | 'labelOf' | 'live' | 'options' | 'popovers' | 'pressedRows' | 'reconcileSelection'
+    | 'root' | 'rowHeadings' | 'scroller' | 'scrollTopPx' | 'selection' | 'stillUnder' | 'underBar' | 'visibleWidthPx'>;
 
 /** Makes the grips of the Row Headings, follows the drag of one, stands the form, and asks for the height either ends at. */
 export class RowResize<Row> {
@@ -165,7 +164,7 @@ export class RowResize<Row> {
             cancel: () => { this.#grid.popovers.close(true); },
             refused: words => { this.#grid.live.sayRefusal(words); },
         });
-        const title = this.#grid.labelOf(rowHeightLabelIds.title).replaceAll('{row}', this.#grid.headingOf(row) ?? String(row + 1));
+        const title = this.#grid.labelOf(rowHeightLabelIds.title).replaceAll('{row}', this.#grid.rowHeadings.labelOf(row) ?? String(row + 1));
         this.#grid.popovers.standFrame(() => form.element, title, { against });
         form.field.select();
     }

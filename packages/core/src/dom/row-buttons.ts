@@ -22,9 +22,9 @@ import type { DroppedAim } from './dropped-aim';
 
 /** What the buttons in the rows asks of the grid. */
 export type RowButtonsHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'cellBoxPx' | 'commits' | 'editor' | 'entries' | 'extent' | 'gate' | 'invalidate' | 'labelOf' | 'live'
-    | 'openEdit' | 'options' | 'pointedAtNow' | 'popovers' | 'pressedRows' | 'reconcileSelection' | 'root' | 'rowAt'
-    | 'scroller' | 'selection' | 'sequence' | 'source' | 'takeKeyboard' | 'toggledFocus'>;
+    'apply' | 'cellBoxPx' | 'commits' | 'editor' | 'entries' | 'extent' | 'gate' | 'invalidate' | 'keyboard' | 'labelOf'
+    | 'live' | 'openEdit' | 'options' | 'pointed' | 'popovers' | 'pressedRows' | 'reconcileSelection' | 'root' | 'rowAt'
+    | 'scroller' | 'selection' | 'sequence' | 'source' | 'toggledFocus'>;
 
 /** A press on an action's button, from its mousedown until its click (ADR-0142): what the button stood for
  * when it was pressed. */
@@ -90,7 +90,7 @@ export class RowButtons<Row> {
     pressAction(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, action: GridAction, left = false): void {
         // Pointed at from outside, a press on the rows or the header is handed over instead (ADR-0058): the
         // stylesheet lets it through to them, and this is the guard behind it, for a click no press came before.
-        if (this.#grid.pointedAtNow()) return;
+        if (this.#grid.pointed.now()) return;
         const column = resolved.column.name;
         const now = this.#grid.pressedRows.take(pressed, left);
         if ('refused' in now) {
@@ -111,7 +111,7 @@ export class RowButtons<Row> {
     // refused as an action's press is (pressAction), and the Focus goes to its cell. Nothing on screen opens or closes
     // here: the rows are the source's.
     pressToggle(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, opens: boolean, left = false): void {
-        if (this.#grid.pointedAtNow()) return;
+        if (this.#grid.pointed.now()) return;
         const column = resolved.column.name;
         const now = this.#grid.pressedRows.take(pressed, left);
         if ('refused' in now) {
@@ -140,7 +140,7 @@ export class RowButtons<Row> {
     // refused as an action's press is (pressAction). Neither the Focus nor the Selection moves; what opens is the
     // Consumer's, under the cell, by the press's openPopover.
     pressCellButton(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, left = false): void {
-        if (this.#grid.pointedAtNow()) return;
+        if (this.#grid.pointed.now()) return;
         const column = resolved.column.name;
         const now = this.#grid.pressedRows.take(pressed, left);
         if ('refused' in now) {
@@ -217,7 +217,7 @@ export class RowButtons<Row> {
     // the commit an edit of the same text would make, so the verdict, a promise and a refusal are met as anywhere. A
     // Reject leaves the editor open on it, with its message.
     pressCheck(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, checks: boolean, left = false): void {
-        if (this.#grid.pointedAtNow()) return;
+        if (this.#grid.pointed.now()) return;
         const column = resolved.column.name;
         this.#grid.source.publishGathered?.();
         this.#grid.reconcileSelection();
@@ -246,7 +246,7 @@ export class RowButtons<Row> {
     // A pointer's press on a painted button, answered. A toggle's puts the Focus in its cell, so it brings the keyboard
     // with it as a press on the cell does (ADR-0710): Space next opens what the press closed. An action's moves nothing.
     #answer(pressed: PressedRow<Row>, stands: PressedButton<Row>): void {
-        if (('opens' in stands || 'checks' in stands) && !this.#grid.pointedAtNow()) this.#grid.takeKeyboard();
+        if (('opens' in stands || 'checks' in stands) && !this.#grid.pointed.now()) this.#grid.keyboard.take();
         this.#pressOn(pressed, stands);
     }
 

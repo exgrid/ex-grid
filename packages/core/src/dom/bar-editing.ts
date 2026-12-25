@@ -15,9 +15,9 @@ import type { GridHost } from './grid-host';
 
 /** What the Formula Bar asks of the grid. */
 export type BarEditingHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'bar' | 'commits' | 'dragging' | 'editor' | 'editText' | 'entries' | 'fillHandle' | 'formulaBarPx'
-    | 'headings' | 'heldRowAt' | 'inputOrder' | 'invalidate' | 'labelOf' | 'openEdit' | 'options' | 'placeholderMode'
-    | 'point' | 'popovers' | 'reconcileSelection' | 'root' | 'scroller' | 'selection' | 'takeKeyboard'>;
+    'aims' | 'bar' | 'commits' | 'editor' | 'editText' | 'entries' | 'fillHandle' | 'formulaBarPx' | 'headings'
+    | 'heldRowAt' | 'inputOrder' | 'invalidate' | 'keyboard' | 'labelOf' | 'openEdit' | 'options' | 'placeholderMode'
+    | 'point' | 'popovers' | 'presses' | 'reconcileSelection' | 'root' | 'scroller' | 'selection'>;
 
 // What the Formula Bar last read of the Focus, and what it was read through (ADR-0051).
 interface BarReading<Row> {
@@ -127,14 +127,14 @@ export class BarEditing<Row> {
     // Enter in the Name Box: the keyboard is the grid's again, and the Consumer resolves what was typed and places
     // the Selection (ADR-0051; ADR-0050, item 4).
     #nameEntered(typed: string): void {
-        this.#grid.takeKeyboard();
+        this.#grid.keyboard.take();
         this.#grid.inputOrder.answer();
         this.#grid.options.formulaBar.onNameBoxEntered?.(typed);
     }
 
     // Escape in the Name Box: what was typed goes, and the keyboard is the grid's again.
     #nameLeft(): void {
-        this.#grid.takeKeyboard();
+        this.#grid.keyboard.take();
         this.#grid.inputOrder.answer();
     }
 
@@ -153,7 +153,7 @@ export class BarEditing<Row> {
                     edit.surface = 'cell';
                     (this.#grid.editText.field(edit) ?? edit.element).focus({ preventScroll: true });
                 } else {
-                    this.#grid.takeKeyboard();
+                    this.#grid.keyboard.take();
                 }
             }
             bar.band.remove();
@@ -202,7 +202,7 @@ export class BarEditing<Row> {
         if (this.#grid.headings.along !== undefined) return this.#grid.headings.tipText() === undefined ? named : '';
         const range = this.#grid.selection.focusRange;
         const sizeLabel = declared.nameBoxSizeLabel;
-        if (sizeLabel === undefined || range === undefined || !this.#grid.dragging || this.#grid.fillHandle.dragging
+        if (sizeLabel === undefined || range === undefined || !this.#grid.presses.dragging || this.#grid.fillHandle.dragging
             || this.#grid.point.dragging || rangeCellCount(range) <= 1) {
             return named;
         }

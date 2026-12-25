@@ -13,7 +13,7 @@ import type { HeldClick, PressedRow } from './pressed-row';
 
 /** What the marks' checkboxes asks of the grid. */
 export type MarkPressesHost<Row> = Pick<GridHost<Row>,
-    'commits' | 'labelOf' | 'live' | 'options' | 'orderNow' | 'pager' | 'pointedAtNow' | 'pressedRows' | 'rowMarks'
+    'commits' | 'labelOf' | 'live' | 'options' | 'orderNow' | 'pager' | 'pointed' | 'pressedRows' | 'rowMarks'
     | 'selection' | 'source' | 'state' | 'stillUnder' | 'viewport'>;
 
 /** A press on the header's checkbox: under a pager, the page it was pressed on too (ADR-0015). */
@@ -63,7 +63,7 @@ export class MarkPresses<Row> {
     #pressRow(pressed: PressedRow<Row>, marked: boolean, left = false): void {
         // Pointed at from outside, a press on the rows or the header is handed over instead (ADR-0058): the
         // stylesheet lets it through to them, and this is the guard behind it, for a click no press came before.
-        if (this.#grid.pointedAtNow()) return;
+        if (this.#grid.pointed.now()) return;
         const marks = this.#grid.rowMarks.marks;
         if (marks === undefined) return;
         const now = this.#grid.pressedRows.take(pressed, left);
@@ -86,7 +86,7 @@ export class MarkPresses<Row> {
     // was added since.
     pressHeader(press: HeaderMarkPress | undefined): void {
         // Pointed at from outside, as for a row's checkbox (#pressRow).
-        if (this.#grid.pointedAtNow()) return;
+        if (this.#grid.pointed.now()) return;
         const marks = this.#grid.rowMarks.marks;
         if (marks === undefined || !this.holds(press)) return;
         if (press === undefined ? this.#grid.options.pageSize !== undefined : press.paged) {

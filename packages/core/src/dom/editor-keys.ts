@@ -11,8 +11,8 @@ import type { OpenEdit } from './open-edit';
 
 /** What the Cell Editor's keys asks of the grid. */
 export type EditorKeysHost<Row> = Pick<GridHost<Row>,
-    'commits' | 'editor' | 'editText' | 'help' | 'invalidate' | 'live' | 'metaIsPrimary' | 'moveByKey' | 'options'
-    | 'point' | 'reconcileSelection' | 'selection' | 'taken'>;
+    'commits' | 'editor' | 'editText' | 'focusKeys' | 'help' | 'invalidate' | 'live' | 'metaIsPrimary' | 'options'
+    | 'point' | 'reconcileSelection' | 'rootKeys' | 'selection'>;
 
 /** Home and End where Command is the primary key, which the browser binds to a scroll in a text field (ticket 32). */
 const appleCaretKeys: ReadonlySet<string> = new Set(['Home', 'End', 'Shift+Home', 'Shift+End']);
@@ -34,7 +34,7 @@ export class EditorKeys<Row> {
         this.#grid.point.settleCaret(edit);
         // F4 is taken while an edit is open where the Consumer rewrites References, and only then (ADR-0051).
         if (canonical === 'F4' && this.#grid.options.point.cycleReference !== undefined) {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             this.#grid.point.cycle(edit, this.#grid.options.point.cycleReference);
             return;
         }
@@ -43,22 +43,22 @@ export class EditorKeys<Row> {
         // own history has a step, and after an undo of the grid's its redo has none.
         const step = resolveKey(press).kind;
         if (step === 'undo' || step === 'redo') {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             this.#grid.editText.walk(edit, step === 'redo');
             return;
         }
         // Alt+↓ shows a list of choices closed by Escape again, and ↑ and ↓ step a number in Caret (ADR-0850).
         if (edit.choices !== undefined && canonical === 'Alt+ArrowDown') {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             this.#grid.help.showChoices(edit, this.#grid.editText.of(edit));
             return;
         }
         if (this.#grid.help.calendarKey(edit, canonical)) {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             return;
         }
         if (edit.mode === 'caret' && (canonical === 'ArrowUp' || canonical === 'ArrowDown') && this.#grid.help.stepNumber(edit, canonical === 'ArrowUp')) {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             return;
         }
         // A list for another text or caret than the field's is asked again before the key is decided against it.
@@ -69,7 +69,7 @@ export class EditorKeys<Row> {
         // no Alt, Enter does (ADR-0879).
         if ((canonical === 'Alt+Enter' && (this.#grid.options.breaksLines || (edit.lines && isA(event.target, 'HTMLTextAreaElement'))))
             || (canonical === 'Enter' && edit.lines && edit.dialog !== undefined && !listed && isA(event.target, 'HTMLTextAreaElement'))) {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             this.#grid.editor.breakLine(edit);
             return;
         }
@@ -80,16 +80,16 @@ export class EditorKeys<Row> {
             return;
         }
         if (listed && this.#grid.help.listKey(canonical, overPoint)) {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             this.#grid.invalidate();
             return;
         }
         if (this.#grid.point.key(canonical, edit)) {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             this.#grid.invalidate();
             return;
         }
-        this.#grid.taken(event);
+        this.#grid.rootKeys.taken(event);
         switch (canonical) {
             case 'Escape':
                 // The uncommitted text was the grid's, and goes with the editor (ADR-0007).
@@ -124,12 +124,12 @@ export class EditorKeys<Row> {
     // claims, Home and End in Overwrite and Point, stay the core's.
     #scrollingKeyInField(event: KeyboardEvent, canonical: string): void {
         if (canonical === 'PageUp' || canonical === 'PageDown') {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             return;
         }
         const field = event.target;
         if (this.#grid.metaIsPrimary && appleCaretKeys.has(canonical) && (isA(field, 'HTMLInputElement') || isA(field, 'HTMLTextAreaElement'))) {
-            this.#grid.taken(event);
+            this.#grid.rootKeys.taken(event);
             keyDefault(field, event, true);
         }
     }
@@ -142,6 +142,6 @@ export class EditorKeys<Row> {
         this.#grid.reconcileSelection();
         if (this.#grid.selection.isEmpty) return;
         const action = resolveKey(press);
-        if (movingKinds.has(action.kind)) this.#grid.moveByKey(action, press.key);
+        if (movingKinds.has(action.kind)) this.#grid.focusKeys.move(action, press.key);
     }
 }

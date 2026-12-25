@@ -17,8 +17,8 @@ import type { GridHost } from './grid-host';
 
 /** What a column's drag asks of the grid. */
 export type ColumnDragHost<Row> = Pick<GridHost<Row>,
-    'columnNamed' | 'columnUnderHeader' | 'consumeClick' | 'devicePixelRatio' | 'extent' | 'grouping' | 'headerPx'
-    | 'inputOrder' | 'invalidate' | 'options' | 'reconcileSelection' | 'root' | 'scrollLeftPx' | 'scrollTopPx'
+    'columnNamed' | 'devicePixelRatio' | 'extent' | 'grouping' | 'headerPresses' | 'headerPx' | 'inputOrder'
+    | 'invalidate' | 'options' | 'pointer' | 'reconcileSelection' | 'root' | 'scrollLeftPx' | 'scrollTopPx'
     | 'selection' | 'spacer' | 'styles'>;
 
 // A column handle standing (ADR-0700 section 10): what a drag of it does, the column it stands on by name, its element,
@@ -66,7 +66,7 @@ export class ColumnDrag<Row> {
     // What a press grabs is the unit that moves (ADR-0032): the leaf under it, or the rectangle standing over it
     // in a tier above. Nothing moves until the pointer passes the threshold, so a plain click stays a sort.
     beginReorder(event: MouseEvent): void {
-        const column = this.#grid.columnUnderHeader(event);
+        const column = this.#grid.pointer.columnUnderHeader(event);
         if (column === undefined) return;
         const grabbed = grabbedAt(this.#grid.options.headerLayout, column, event.offsetY, this.#grid.headerPx, this.#grid.options.metrics.headerHeightPx);
         if (grabbed === undefined) return;
@@ -181,7 +181,7 @@ export class ColumnDrag<Row> {
         const pointer = this.#byPointer;
         if (gesture.kind === 'resize') {
             // The click that ends it is the gesture's tail, not a sort.
-            if (!pointer) this.#grid.consumeClick();
+            if (!pointer) this.#grid.headerPresses.consumeClick();
             const deltaPx = event.clientX - gesture.startClientX;
             const grabbed = this.#grid.columnNamed(gesture.name);
             const heard = this.#grid.options.onColumnWidthChanged;
@@ -200,7 +200,7 @@ export class ColumnDrag<Row> {
             return;
         }
         if (gesture.place !== undefined && gesture.name !== undefined) {
-            this.#grid.consumeClick();
+            this.#grid.headerPresses.consumeClick();
             const grouping = this.#grid.options.grouping;
             if (grouping?.shown === true) this.#grid.grouping.ask(groupedWith(grouping.by, gesture.name, gesture.place));
             return;
@@ -209,7 +209,7 @@ export class ColumnDrag<Row> {
         if (gesture.kind === 'grouped') return;
         // A candidate that never crossed the threshold: the click that follows stays a sort.
         if (!gesture.reordering) return;
-        if (!pointer) this.#grid.consumeClick();
+        if (!pointer) this.#grid.headerPresses.consumeClick();
         const { boundary, unitFirst, unitCount, names } = gesture;
         const heard = this.#grid.options.onColumnOrderChanged;
         // Dropped on its own edges, the unit stays where it was, and nothing is heard.

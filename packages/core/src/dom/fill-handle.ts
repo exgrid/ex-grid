@@ -20,8 +20,8 @@ import { frameBox, frameButton } from './touch-frame';
 /** What the fill handle asks of the grid. */
 export type FillHandleHost<Row> = Pick<GridHost<Row>,
     'apply' | 'destroyed' | 'editing' | 'extent' | 'gate' | 'geometry' | 'handedVersion' | 'ids' | 'inputOrder'
-    | 'invalidate' | 'labelOf' | 'live' | 'options' | 'pointOf' | 'readableEdge' | 'reconcileSelection' | 'root'
-    | 'scroller' | 'scrollLeftPx' | 'selection' | 'sequence' | 'setDragging' | 'source' | 'styles' | 'touch' | 'visible'
+    | 'invalidate' | 'labelOf' | 'live' | 'options' | 'pointer' | 'presses' | 'readableEdge' | 'reconcileSelection'
+    | 'root' | 'scroller' | 'scrollLeftPx' | 'selection' | 'sequence' | 'source' | 'styles' | 'touch' | 'visible'
     | 'visualViewport' | 'writeKeys'>;
 
 // A Fill by touch standing (ADR-0045 Q10, ADR-0700 section 11): the source, and the order and the source it was taken
@@ -90,7 +90,7 @@ export class FillHandle<Row> {
         const handle = this.stands();
         const visible = this.#grid.visible;
         const geometry = this.#grid.geometry;
-        const point = this.#grid.pointOf(event);
+        const point = this.#grid.pointer.pointOf(event);
         if (handle === undefined || visible === undefined || geometry === undefined || point === undefined) return undefined;
         const columns = this.#grid.styles.geometry;
         if (columns.isInLead(point.x, this.#grid.scrollLeftPx)) return undefined;
@@ -118,7 +118,7 @@ export class FillHandle<Row> {
         this.#drag = { source, sequence: this.#grid.sequence(), binding: this.#grid.source };
         this.#reached = undefined;
         this.#dragOutline = undefined;
-        this.#grid.setDragging(true);
+        this.#grid.presses.setDragging(true);
         this.#grid.invalidate();
         return true;
     }
@@ -154,7 +154,7 @@ export class FillHandle<Row> {
     finish(releasedOn: CellPosition | undefined): void {
         const drag = this.#drag;
         const pointer = releasedOn ?? this.#reached;
-        this.#grid.setDragging(false);
+        this.#grid.presses.setDragging(false);
         // An edit opened while the button was held takes the handle away, and with it the drag: nothing is raised
         // under an open editor (ADR-0034).
         if (this.#grid.destroyed || drag === undefined || pointer === undefined || this.#grid.editing) return;
@@ -232,7 +232,7 @@ export class FillHandle<Row> {
         const fill = this.#touch;
         if (fill === undefined) return false;
         if (this.#grid.sequence() !== version) {
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             return false;
         }
         const reached = fillExtensionFor(fill.source, at);

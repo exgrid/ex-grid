@@ -19,7 +19,7 @@ import type { OpenEdit } from './open-edit';
 /** What Point asks of the grid. */
 export type PointingHost<Row> = Pick<GridHost<Row>,
     'askReferences' | 'destroyed' | 'editedRow' | 'editText' | 'extent' | 'help' | 'inputOrder' | 'invalidate'
-    | 'openEdit' | 'options' | 'reveals' | 'selection' | 'setDragging'>;
+    | 'openEdit' | 'options' | 'presses' | 'reveals' | 'selection'>;
 
 // What the writes of one pointing join in the edit's undo history: the References written as the outline moves, by
 // press, drag or key, are one step, as is text written from outside and taken back (ADR-0380 section 3's note of
@@ -140,7 +140,7 @@ export class Pointing<Row> {
         const { pointAt, referenceText } = this.#grid.options.point;
         if (edit?.mode === 'point' && (pointAt === undefined || referenceText === undefined)) {
             this.end();
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             edit.mode = this.#modeAfter(edit);
         }
         this.#owed = edit !== undefined;
@@ -322,7 +322,7 @@ export class Pointing<Row> {
         this.#aside = false;
         this.#pointer = event.shiftKey ? (from ?? Selection.empty.click(this.#origin(edit), extent)).extendTo(at, extent) : Selection.empty.click(at, extent);
         this.#write(edit, false);
-        this.#grid.setDragging(true);
+        this.#grid.presses.setDragging(true);
         this.#dragging = true;
         return true;
     }
@@ -343,7 +343,7 @@ export class Pointing<Row> {
     moveHandle(edit: OpenEdit<Row>, at: CellPosition): boolean {
         const pointer = this.#pointer;
         if (pointer === undefined || !this.continues(edit)) {
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             return false;
         }
         const next = selectionHandleMove(pointer, at, this.#grid.extent);
@@ -489,7 +489,7 @@ export class Pointing<Row> {
         };
         const [written, caret] = replaceSpan(this.#text.of(edit), this.#start, this.#length, text);
         this.#pointer = undefined;
-        this.#grid.setDragging(false);
+        this.#grid.presses.setDragging(false);
         this.#length = text.length;
         this.#text.write(edit, written, caret, caret, pointingWrites);
         this.#written = written;
@@ -510,7 +510,7 @@ export class Pointing<Row> {
         if (this.#grid.destroyed || edit === undefined || this.#grid.inputOrder.answerOut || before === undefined || !this.#fromOutside
             || !this.continues(edit)) return false;
         this.#before = undefined;
-        this.#grid.setDragging(false);
+        this.#grid.presses.setDragging(false);
         // A write is taken only where a caret stood (state), so the one before it is known.
         if (before.caret < 0) throw new Error('A text written from outside was taken where no caret stood (ADR-0058).');
         this.#text.write(edit, before.text, before.caret, before.caret, pointingWrites);

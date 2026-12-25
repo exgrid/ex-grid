@@ -13,7 +13,7 @@ import type { GridHost } from './grid-host';
 
 /** What pasting asks of the grid. */
 export type PastesHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'destroyed' | 'extent' | 'gate' | 'handedVersion' | 'held' | 'invalidate' | 'live' | 'onGridKeyboard'
+    'apply' | 'destroyed' | 'extent' | 'gate' | 'handedVersion' | 'held' | 'invalidate' | 'keyboard' | 'live'
     | 'options' | 'reconcileSelection' | 'reports' | 'root' | 'selection' | 'sequence' | 'source' | 'writeKeys'>;
 
 /** Reads a paste, plans it onto the Selection and raises its one intent. */
@@ -46,7 +46,7 @@ export class Pastes<Row> {
     readonly onPaste = (event: ClipboardEvent): void => {
         // Only when the grid itself holds the keyboard, on its root or its Keyboard Field: a control inside the
         // grid, the Cell Editor among them, keeps its own clipboard (ADR-0080).
-        if (!this.#grid.onGridKeyboard(event.target)) return;
+        if (!this.#grid.keyboard.isOn(event.target)) return;
         event.preventDefault();
         const data = event.clipboardData;
         if (data === null) {

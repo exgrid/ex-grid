@@ -12,11 +12,11 @@ import type { ClientPoint } from './open-edit';
 
 /** What touch asks of the grid. */
 export type TouchInputHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'bands' | 'cellLeftPx' | 'cellUnder' | 'commits' | 'contactAt' | 'destroyed' | 'draggedFrom' | 'dragging'
-    | 'edgeScroll' | 'editor' | 'entries' | 'extent' | 'fillHandle' | 'geometry' | 'inputOrder' | 'invalidate'
-    | 'keepTab' | 'keyField' | 'layers' | 'openContextMenu' | 'openEdit' | 'options' | 'point' | 'reconcileSelection'
-    | 'reports' | 'root' | 'rowPanels' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'sequence' | 'setDragging'
-    | 'spacer' | 'styles' | 'tookPress' | 'viewport' | 'viewportYOf' | 'visible'>;
+    'apply' | 'bands' | 'cellLeftPx' | 'columnDrag' | 'commits' | 'contextMenu' | 'destroyed' | 'edgeScroll' | 'editor'
+    | 'entries' | 'extent' | 'fillHandle' | 'geometry' | 'inputOrder' | 'invalidate' | 'keyboard' | 'keyField'
+    | 'layers' | 'openEdit' | 'options' | 'point' | 'pointed' | 'pointer' | 'presses' | 'reconcileSelection' | 'reports'
+    | 'root' | 'rowPanels' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'sequence' | 'spacer' | 'styles'
+    | 'viewport' | 'visible'>;
 
 // The Selection Handle as its layer drew it (ADR-0700): its box's top-left in the layer, and the layer.
 interface DrawnSelectionHandle {
@@ -141,12 +141,12 @@ export class TouchInput<Row> {
     // Keyboard Field in `inputmode="none"`, so focusing it opens no software keyboard, and an actual mouse press takes
     // that off. A pen or a pointer the browser cannot name changes nothing.
     readonly #onPointerKind = (event: PointerEvent): void => {
-        this.#grid.contactAt(event.target);
+        this.#grid.columnDrag.contactAt(event.target);
         if (event.pointerType === 'touch') {
             this.#grid.keyField.setAttribute('inputmode', 'none');
             // A touch takes the Selection Handle, but not while a drag holds the meaning it began with (Q9). A first touch
             // on the fill handle painted for the mouse only does that: it starts no Fill and no selection.
-            if (!this.#handles && !this.#grid.dragging) {
+            if (!this.#handles && !this.#grid.presses.dragging) {
                 this.#swallowed = this.#grid.fillHandle.under(event) === undefined ? undefined : event.pointerId;
                 this.#handles = true;
                 this.#grid.invalidate();
@@ -158,7 +158,7 @@ export class TouchInput<Row> {
             // A touch the grid answered is over: the mouse's own secondary click opens its menu again.
             this.#taken = false;
             // A mouse press brings its presentation back; a mouse that only moves does not (Q9).
-            if (this.#handles && !this.#grid.dragging) {
+            if (this.#handles && !this.#grid.presses.dragging) {
                 this.#handles = false;
                 this.#grid.invalidate();
             }
@@ -200,7 +200,7 @@ export class TouchInput<Row> {
             this.#taken = false;
             this.#press = event.target === this.#grid.viewport || event.target === this.#grid.spacer
                 ? {
-                    pointerId: event.pointerId, at: this.#grid.cellUnder(event), leftPx: event.offsetX - this.#grid.scrollLeftPx, topPx: this.#grid.viewportYOf(event),
+                    pointerId: event.pointerId, at: this.#grid.pointer.cellUnder(event), leftPx: event.offsetX - this.#grid.scrollLeftPx, topPx: this.#grid.pointer.viewportYOf(event),
                     version: this.#grid.sequence(), client: { x: event.clientX, y: event.clientY },
                 }
                 : undefined;
@@ -237,7 +237,7 @@ export class TouchInput<Row> {
         if (event.pointerType !== 'touch') return;
         // A drag of the Selection Handle the browser took back keeps the last Selection it reached (RT-12).
         if (this.#drag?.pointerId === event.pointerId) {
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             // A Fill's drag interrupted discards its preview, and the Fill with it (ADR-0045 Q20).
             this.#grid.fillHandle.cancelPreview();
             this.#grid.invalidate();
@@ -279,7 +279,7 @@ export class TouchInput<Row> {
         const press = this.#press;
         if (press?.pointerId !== candidate.pointerId) return;
         const take = (): void => {
-            if (this.#grid.destroyed || press.at === undefined || press.topPx === undefined || this.#grid.sequence() !== press.version || this.#grid.tookPress()) return;
+            if (this.#grid.destroyed || press.at === undefined || press.topPx === undefined || this.#grid.sequence() !== press.version || this.#grid.pointed.tookPress()) return;
             // While cells are chosen for a Reference, a tap points and nothing else opens (ADR-0700 section 12).
             if (this.#grid.openEdit?.dialog?.stage !== undefined) return;
             if (candidate.kind === 'longPress') this.#openMenu(press.at, press.leftPx, press.topPx, press.client);
@@ -294,10 +294,10 @@ export class TouchInput<Row> {
         this.#grid.inputOrder.answer();
         if (!this.#grid.commits.commit()) return;
         this.#grid.reconcileSelection();
-        this.#grid.keepTab();
+        this.#grid.keyboard.keepTab();
         const selection = this.#grid.selection;
         if (!selection.contains(at)) this.#grid.apply(selection.click(at, this.#grid.extent));
-        this.#grid.openContextMenu(at, leftPx, topPx, client);
+        this.#grid.contextMenu.open(at, leftPx, topPx, client);
     }
 
     /** A double tap on the rows: the edit a double click opens, where the cell edits (ADR-0045 Q4); elsewhere the
@@ -330,7 +330,7 @@ export class TouchInput<Row> {
         this.#actionsPress = undefined;
         if (press === undefined || Math.hypot(event.clientX - press.client.x, event.clientY - press.client.y) > touchParameters.slopPx) return;
         const take = (): void => {
-            if (this.#grid.destroyed || this.#grid.tookPress() || this.#grid.openEdit !== undefined) return;
+            if (this.#grid.destroyed || this.#grid.pointed.tookPress() || this.#grid.openEdit !== undefined) return;
             const focus = this.#grid.selection.focus;
             const geometry = this.#grid.geometry;
             if (focus === undefined || geometry === undefined) return;
@@ -359,7 +359,7 @@ export class TouchInput<Row> {
         this.#dragDown = this.#cellAtHandle(drawn, fingerX, fingerY);
         this.#grid.viewport.setPointerCapture(event.pointerId);
         this.#grid.viewport.addEventListener('pointermove', this.#onHandleMove);
-        this.#grid.setDragging(true);
+        this.#grid.presses.setDragging(true);
     }
 
     /** Whether the Selection Handle is being dragged. */
@@ -393,7 +393,7 @@ export class TouchInput<Row> {
             drag.reached = at;
             if (this.moveHandle(at)) this.#grid.invalidate();
         }
-        const fingerY = this.#grid.viewportYOf(event);
+        const fingerY = this.#grid.pointer.viewportYOf(event);
         if (fingerY !== undefined) this.#grid.edgeScroll.pointerAt(event.offsetX - this.#grid.scrollLeftPx, fingerY);
     };
 
@@ -404,7 +404,7 @@ export class TouchInput<Row> {
         const visible = this.#grid.visible;
         if (geometry === undefined || visible === undefined) return undefined;
         const column = this.#grid.styles.geometry.columnAt(x, this.#grid.scrollLeftPx);
-        const row = geometry.rowAtReadable(y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#grid.scrollTopPx), this.#grid.scrollTopPx, this.#grid.draggedFrom);
+        const row = geometry.rowAtReadable(y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#grid.scrollTopPx), this.#grid.scrollTopPx, this.#grid.presses.draggedFrom);
         if (corner.wholeColumns) return column === undefined ? undefined : cellPosition(0, column);
         if (corner.wholeRows) return row === undefined ? undefined : cellPosition(row, 0);
         return row === undefined || column === undefined ? undefined : cellPosition(row, column);
@@ -418,8 +418,8 @@ export class TouchInput<Row> {
         if (this.#grid.fillHandle.preview !== undefined) return this.#grid.fillHandle.movePreview(drag.version, at);
         const edit = this.#grid.openEdit;
         if (edit?.dialog?.stage !== undefined) return this.#grid.point.moveHandle(edit, at);
-        if (this.#grid.sequence() !== drag.version || this.#grid.tookPress()) {
-            this.#grid.setDragging(false);
+        if (this.#grid.sequence() !== drag.version || this.#grid.pointed.tookPress()) {
+            this.#grid.presses.setDragging(false);
             return false;
         }
         const next = selectionHandleMove(this.#grid.selection, at, this.#grid.extent);
@@ -431,7 +431,7 @@ export class TouchInput<Row> {
     #liftHandle(): void {
         const drag = this.#drag;
         const down = this.#dragDown;
-        this.#grid.setDragging(false);
+        this.#grid.presses.setDragging(false);
         this.#grid.invalidate();
         // A Fill's handle lifted writes nothing: its preview stands for Apply (ADR-0045 Q10).
         if (this.#grid.fillHandle.preview !== undefined) return;

@@ -9,7 +9,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Column Panel asks of the grid. */
 export type ChosenColumnsHost<Row> = Pick<GridHost<Row>,
-    'commits' | 'ids' | 'inputOrder' | 'labelOf' | 'live' | 'options' | 'pointedAtNow' | 'popovers' | 'root' | 'styles'>;
+    'commits' | 'ids' | 'inputOrder' | 'labelOf' | 'live' | 'options' | 'pointed' | 'popovers' | 'root' | 'styles'>;
 
 /** Opens the Column Panel over the columns as they stand, and closes it once they are others. */
 export class ChosenColumns<Row> {
@@ -38,7 +38,7 @@ export class ChosenColumns<Row> {
     // Stands the panel over the columns as they are now. False where an open edit could not be committed first.
     open(declared: NonNullable<TakenOptions<Row>['columnPanel']>): boolean {
         this.#grid.inputOrder.answer();
-        if (this.#grid.pointedAtNow() || !this.#grid.commits.commit()) return false;
+        if (this.#grid.pointed.now() || !this.#grid.commits.commit()) return false;
         const panel = new ColumnPanel(this.#grid.root.ownerDocument, {
             id: `${this.#grid.ids}columns`,
             entries: columnPanelEntries(declared.choices, this.#grid.options.columns.map(({ column: { name } }) => name), this.#grid.styles.geometry.requestedPinnedCount,

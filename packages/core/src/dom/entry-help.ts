@@ -20,8 +20,8 @@ import type { OpenEdit, EditChoices, EditCalendar } from './open-edit';
 
 /** What the help under an editor asks of the grid. */
 export type EntryHelpHost<Row> = Pick<GridHost<Row>,
-    'askReferences' | 'bandHeightPx' | 'bar' | 'barPx' | 'cellLeftPx' | 'commits' | 'destroyed' | 'editor' | 'editText'
-    | 'entries' | 'formulaBarPx' | 'gateReferenceTexts' | 'geometry' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf'
+    'askReferences' | 'bandHeightPx' | 'bar' | 'barPx' | 'cellLeftPx' | 'colouredText' | 'commits' | 'destroyed'
+    | 'editor' | 'editText' | 'entries' | 'formulaBarPx' | 'geometry' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf'
     | 'openEdit' | 'options' | 'point' | 'root' | 'scroller' | 'scrollTopPx' | 'visibleHeightPx' | 'visibleWidthPx'>;
 
 /** Stands the candidates, the choices or the calendar under the editor, and writes into the edit what is taken from them. */
@@ -229,7 +229,7 @@ export class EntryHelp<Row> {
         const [text, caret] = acceptCandidate(this.#grid.editText.of(edit), candidate);
         this.#grid.editText.write(edit, text, caret, caret);
         this.#grid.askReferences();
-        this.#grid.gateReferenceTexts();
+        this.#grid.colouredText.gate();
         this.#grid.point.tell();
         this.#grid.invalidate();
         // Last: a Consumer's completion that throws leaves the References asked and the Point state told.

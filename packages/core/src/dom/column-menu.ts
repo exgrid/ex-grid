@@ -25,8 +25,8 @@ import type { GridHost } from './grid-host';
 /** What a column's menu asks of the grid. */
 export type ColumnMenuHost<Row> = Pick<GridHost<Row>,
     'apply' | 'columnDrag' | 'columnNamed' | 'commits' | 'extent' | 'firstVisibleRow' | 'fittedPx' | 'grouping' | 'ids'
-    | 'inputOrder' | 'invalidate' | 'labelOf' | 'live' | 'openColumnPanel' | 'options' | 'pointedAtNow' | 'popovers'
-    | 'reconcileSelection' | 'root' | 'selection' | 'source' | 'state' | 'styles' | 'takeChromeFocus' | 'toggledFocus'
+    | 'inputOrder' | 'invalidate' | 'keyboard' | 'labelOf' | 'live' | 'openColumnPanel' | 'options' | 'pointed'
+    | 'popovers' | 'reconcileSelection' | 'root' | 'selection' | 'source' | 'state' | 'styles' | 'toggledFocus'
     | 'touch'>;
 
 // The widest a typed width may be where a column's MaxWidth is less (ADR-0581): MaxWidth bounds what the grid
@@ -48,7 +48,7 @@ export class ColumnMenu<Row> {
     toggle(name: string): void {
         this.#grid.inputOrder.answer();
         // Pointed at from outside, no column menu opens (ADR-0058), as no row's checkbox is pressed.
-        if (this.#grid.pointedAtNow()) return;
+        if (this.#grid.pointed.now()) return;
         if (!this.#grid.commits.commit()) return;
         const popover = this.#grid.popovers.standing;
         if (popover?.kind === 'column' && popover.column === name) {
@@ -131,7 +131,7 @@ export class ColumnMenu<Row> {
         const slot = this.#grid.options.chrome?.filterPanel;
         if (slot === undefined) return new FilterPanel(doc, model, answers);
         return new SlottedFilterPanel(doc, slot, model, { ...answers, answered: this.#grid.inputOrder.answerInput },
-            (control, preventScroll, owed) => { this.#grid.takeChromeFocus(control, preventScroll, owed); });
+            (control, preventScroll, owed) => { this.#grid.keyboard.giveToChrome(control, preventScroll, owed); });
     }
 
     // Tab, Shift+Tab and E on a command (ADR-0044): the keyboard goes into the filter below.

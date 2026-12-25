@@ -12,9 +12,9 @@ import type { GridHost } from './grid-host';
 
 /** What bringing a cell into view asks of the grid. */
 export type RevealsHost<Row> = Pick<GridHost<Row>,
-    'cellId' | 'cellIsPainted' | 'destroyed' | 'extent' | 'geometry' | 'hover' | 'keyboardHere' | 'lookSettled'
-    | 'options' | 'pager' | 'readScroll' | 'reports' | 'root' | 'rowIsPainted' | 'scroller' | 'scrollLeftPx'
-    | 'scrollTopPx' | 'selection' | 'state' | 'stepScroll' | 'styles' | 'totalRows' | 'visible'>;
+    'cellId' | 'cellIsPainted' | 'destroyed' | 'extent' | 'geometry' | 'hover' | 'keyboard' | 'lookSettled' | 'options'
+    | 'pager' | 'readScroll' | 'reports' | 'root' | 'rowIsPainted' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx'
+    | 'selection' | 'state' | 'stepScroll' | 'styles' | 'totalRows' | 'visible'>;
 
 /** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
  * the frame it waits for. */
@@ -317,7 +317,7 @@ export class Reveals<Row> {
     // was taken for. The grid's own scroller is the grid's, and is put back if the browser moved it.
     #followNow(follow: Follow): void {
         const focus = this.#grid.selection.focus;
-        if (this.#grid.destroyed || focus === undefined || !sameCell(focus, follow.focus) || !this.#grid.keyboardHere()) return;
+        if (this.#grid.destroyed || focus === undefined || !sameCell(focus, follow.focus) || !this.#grid.keyboard.isHere()) return;
         const element = this.#grid.root.querySelector(`#${CSS.escape(this.#grid.cellId(follow.target))}`);
         if (element === null) return;
         const scroller = this.#grid.scroller;

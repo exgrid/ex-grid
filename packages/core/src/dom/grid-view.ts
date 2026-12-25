@@ -14,24 +14,18 @@ import { builtInCommandLabel } from '../chrome/command-labels';
 import { gridLabelIds, reloadNoticeLabelIds } from '../chrome/command-ids';
 import type { GridFilter } from '../query/filter';
 import { ColumnGeometry, type ColumnRange } from '../columns/column-geometry';
-import type { HeaderGroup } from '../columns/header-groups';
 import { textFor } from '../cells/display-text';
 import type { GridTurn } from './pending-commit';
 import type { GridMetrics, GridHeaderDisplay } from '../grid-metrics';
 import type { CellAppearance } from '../cells/cell-appearance';
 import { defined, itemAt } from '../must';
-import { isThenable } from '../thenable';
-import {
-    canonicalKey, copiesWithHeaders, errorStepOf, headerGroupKeyOf, resolveKey, rowEditKeyOf, rowPanelKeyOf, type GridKeyAction,
-    type KeyPress,
-} from '../keys/grid-keys';
+import { canonicalKey } from '../keys/grid-keys';
 import { cell as cellPosition, sameCell, type CellPosition, type GridExtent } from '../selection/cell';
 import { HeldSelection } from '../selection/held';
 import type { MergedRanges } from '../selection/merged-ranges';
-import { bottomRow, rangeContains, rightColumn, selectionRange, type SelectionRange } from '../selection/range';
+import { bottomRow, rightColumn, selectionRange, type SelectionRange } from '../selection/range';
 import type { ReadableEdge } from '../paint/selection-styles';
 import { Selection } from '../selection/selection';
-import { nextSort } from '../query/sort';
 import type { GridSource, GridSourceState } from '../source/grid-source';
 import { filterSearching, filtersEqual, searchesEqual, specsEqual } from '../source/filters';
 import { refuseRepeatedRows } from '../source/distinct-rows';
@@ -46,8 +40,6 @@ import { measuredTextStyle } from '../columns/measured-font';
 import { sameItems } from '../same-items';
 import { emptyLabelIds } from '../chrome/empty-words';
 import { ColumnStyles } from './column-styles';
-import { opensAnEdit } from './cell-editing';
-import { columnsResizedWith } from './column-gestures';
 import { mergedRowOf } from './merged-paint';
 import { CellWidths } from './cell-widths';
 import { LineMetrics, RowFitting } from './row-fitting';
@@ -56,9 +48,8 @@ import type { CellBoxPx } from './menu-popover';
 import { ShownSlot, type GridLoadingIndicatorSlotContext } from './grid-chrome';
 import { GridMarks } from './grid-marks';
 import { searchedColumnsOf, type GridColumn, type ResolvedColumn } from './grid-column';
-import { moveByKey, movingKinds } from './key-moves';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
-import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderPlace } from './header-button';
+import type { GridHeaderButton, GridHeaderPlace } from './header-button';
 import { EmptyMessage } from './empty-message';
 import { conditionsOf, mapFilterSpecs } from '../query/filter-group';
 import { FormulaBar } from './formula-bar';
@@ -69,8 +60,7 @@ import { periodCondition } from '../chrome/period-condition';
 import { ReferenceOutlines } from './reference-outlines';
 import { writeStyle } from './own-styles';
 import type { ReferenceColouring } from '../cells/reference-colouring';
-import { isImeKey } from './ime-key';
-import type { ViewportSize, GridDeclaredKeyPress, GridViewRead, ViewPlace, GridOptions } from './grid-options';
+import type { ViewportSize, GridViewRead, ViewPlace, GridOptions } from './grid-options';
 import { depthOf } from './row-toggles';
 import { noPinnedRows, headerRowsOf, bandHeightPxOf, takenOptions, type TakenOptions, type OptionsTaker } from './taken-options';
 import type { GridHost } from './grid-host';
@@ -95,8 +85,6 @@ import { Pager } from './pager';
 import { StatusLine } from './status-line';
 import { CellMessage } from './cell-message';
 import type { OrderTaken } from './order-taken';
-import type { PressedRow } from './pressed-row';
-import type { TypingAim } from './dropped-aim';
 import { ColumnDrag } from './column-drag';
 import { RowResize } from './row-resize';
 import { TouchInput } from './touch-input';
@@ -115,7 +103,6 @@ import { FilterBands } from './filter-bands';
 import { Grouping } from './grouping';
 import { ChosenColumns } from './chosen-columns';
 import { rowsBoxOf, RowBands, type RowBand } from './row-bands';
-import { keyboardTargetIn } from './keyboard-target';
 import { HoverBand } from './hover-band';
 import { Reveals } from './reveals';
 import { GridFonts } from './grid-fonts';
@@ -142,6 +129,13 @@ import { EditedRow } from './edited-row';
 import { EditCommits } from './edit-commits';
 import { CellEditor } from './cell-editor';
 import { EditorKeys } from './editor-keys';
+import { PointerPlace } from './pointer-place';
+import { KeyboardPlace } from './keyboard-place';
+import { HeaderControls } from './header-controls';
+import { FocusKeys } from './focus-keys';
+import { GridPresses } from './grid-presses';
+import { HeaderPresses } from './header-presses';
+import { RootKeys } from './root-keys';
 
 // The source's state, its Window checked for a row that stands twice, a null row or a null key, unless the source
 // vouches that it holds none (ADR-0141): a new Window is walked whole, once, and a Window the grid already checked is not.
@@ -184,9 +178,6 @@ const dayTurnCheckMs = 600_000;
  */
 const tallestProbePx = 33_554_432;
 const lowerProbesPx: readonly number[] = Object.freeze([16_777_216, 8_388_608, 4_194_304]);
-
-/** The keys whose own keydown is no key of the grid's: they neither take nor end a release of Tab. */
-const modifierKeys: ReadonlySet<string> = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
 
 /** What each instance's ids begin with, so two grids on a page never share one (ADR-0018). */
 let instances = 0;
@@ -259,24 +250,16 @@ export class GridView<Row> {
     // The next look at whether the day has turned under a period, and the Filter whose bounds were last asked for again.
     #cancelDayTurn: (() => void) | undefined;
     #staleFilter: GridFilter | undefined;
-    // Whether the grid answered the Escape now held down, whose repeats it then takes and does nothing with (DC-62).
-    #escapeAnswered = false;
     readonly #keyFieldLayer: HTMLElement;
     readonly #keyField: HTMLInputElement;
     // The Chrome's loadingIndicator slot, at the root's foot while the Chrome has one (ADR-0390).
     readonly #loadingSlot: ShownSlot<GridLoadingIndicatorSlotContext>;
-    // Whether the keyboard last came to the grid by a press, which a text field's :focus-visible cannot tell
-    // (KB-12, ADR-0080).
-    #keyboardByPress = false;
     #held = HeldSelection.empty(0);
     // The source the held Selection was last reconciled with, to tell another source from a moved order.
     #heldSource: GridSource<Row> | undefined;
     #columnNames: readonly string[] = [];
     // The Selection the Consumer last heard.
     #raised: Selection = Selection.empty;
-    #dragging = false;
-    // Escape with nothing to dismiss releases Tab: the next Tab is the browser's (ADR-0012).
-    #tabReleased = false;
     // Owed while the browser may yet tell a box the last written scroll content changed (ADR-0220).
     #cancelBoxTold: (() => void) | undefined;
     // The root's, the scroller's and the scroll content's boxes as last written, and the root's parts, whose change
@@ -314,7 +297,6 @@ export class GridView<Row> {
     #layoutStyles: ColumnStyles | undefined;
     #visibleWidthPx = 0;
     #visibleHeightPx = 0;
-    #gestureConsumedClick = false;
     // The Row Panels' slots, and the row whose panel F6 asked the keyboard into, until the pass that paints it (ADR-0876).
     readonly #rowPanels: RowPanelSlots<Row>;
     // Whether the Consumer has heard that a stretched height has no parent height (ADR-0028).
@@ -398,6 +380,7 @@ export class GridView<Row> {
             handedVersion: () => view.#handedVersion(),
             get totalRows() { return view.#totalRows; },
             get pager() { return view.#pager; },
+            get statusLine() { return view.#statusLine; },
             turnPageTo: row => { view.#turnPageTo(row); },
             get extent() { return view.#extent; },
             get columnNames() { return view.#columnNames; },
@@ -430,7 +413,6 @@ export class GridView<Row> {
             spanOf: at => view.#spanOf(at),
             rowNumberOf: index => view.#rowNumberOf(index),
             rowNumbered: index => view.#rowNumbered(index),
-            headingOf: index => view.#rowHeadings.labelOf(index),
             get rowHeadings() { return view.#rowHeadings; },
             get pressedRows() { return view.#pressedRows; },
             columnNamed: name => view.#columnNamed(name),
@@ -438,6 +420,7 @@ export class GridView<Row> {
             cellNaming: focus => view.#cellNaming(focus),
             get rowMarks() { return view.#rowMarks; },
             get find() { return view.#find; },
+            get errorStep() { return view.#errorStep; },
             get markPresses() { return view.#markPresses; },
             get buttons() { return view.#buttons; },
             cellIconRoomPx: (row, column) => view.#cellIconRoomPx(row, column),
@@ -445,14 +428,21 @@ export class GridView<Row> {
             get viewport() { return view.#viewport; },
             get rows() { return view.#rows; },
             get spacer() { return view.#spacer; },
+            get table() { return view.#table; },
             get rowPanels() { return view.#rowPanels; },
             get panelKeyboard() { return view.#panelKeyboard; },
             rowPanelHeightsNow: () => view.#rowPanelHeightsNow(),
             get keyField() { return view.#keyField; },
             get typing() { return view.#typing; },
+            get keyboard() { return view.#keyboard; },
+            get rootKeys() { return view.#rootKeys; },
+            get editorKeys() { return view.#editorKeys; },
+            get focusKeys() { return view.#focusKeys; },
             get metaIsPrimary() { return view.#metaIsPrimary; },
             get keyFieldLayer() { return view.#keyFieldLayer; },
             get header() { return view.#header; },
+            get headerControls() { return view.#headerControls; },
+            get filterBands() { return view.#filterBands; },
             get headerPx() { return view.#headerPx; },
             get headerRowCount() { return view.#headerRowCount; },
             get bandHeightPx() { return view.#bandHeightPx; },
@@ -484,37 +474,17 @@ export class GridView<Row> {
             readScroll: () => { view.#onScroll(); },
             get visibleWidthPx() { return view.#visibleWidthPx; },
             get visibleHeightPx() { return view.#visibleHeightPx; },
-            cellUnder: event => view.#cellUnder(event),
-            cellAt: (x, y) => view.#cellAt(x, y),
             get hover() { return view.#hover; },
-            pointOf: event => view.#pointOf(event),
-            viewportYOf: event => view.#viewportYOf(event),
+            get pointer() { return view.#pointer; },
+            get presses() { return view.#presses; },
+            get headerPresses() { return view.#headerPresses; },
             readableEdge: (visible, geometry) => view.#readableEdge(visible, geometry),
-            inRowHeadings: event => view.#inRowHeadings(event),
-            columnUnderHeader: event => view.#columnUnderHeader(event),
-            headerColumnAt: event => view.#headerColumnAt(event),
             get headings() { return view.#headings; },
             get columnDrag() { return view.#columnDrag; },
             listenOnBand: band => { view.#listenOnBand(band); },
             get grouping() { return view.#grouping; },
             get rowResize() { return view.#rowResize; },
-            consumeClick: () => { view.#consumeClick(); },
-            taken: event => { view.#taken(event); },
-            moveByKey: (action, key) => { view.#moveByKey(action, key); },
-            contactAt: target => { view.#columnDrag.contactAt(target); },
-            tookPress: () => view.#pointed.tookPress(),
-            toggles: event => view.#toggles(event),
-            pointedAtNow: () => view.#pointed.now(),
-            onGridKeyboard: target => view.#onGridKeyboard(target),
-            keyboardHere: toward => view.#keyboardHere(toward),
-            takeKeyboard: () => { view.#takeKeyboard(); },
-            keepTab: () => { view.#keepTab(); },
-            engage: () => { view.#engage(); },
-            copyCommand: withHeaders => { view.#copies.command(withHeaders); },
-            setDragging: dragging => { view.#setDragging(dragging); },
-            get dragging() { return view.#dragging; },
             get touch() { return view.#touch; },
-            get draggedFrom() { return view.#draggedFrom; },
             get edgeScroll() { return view.#edgeScroll; },
             get visualViewport() { return view.#visualViewport; },
             get selection() { return view.#held.selection; },
@@ -522,7 +492,6 @@ export class GridView<Row> {
             get held() { return view.#held; },
             reconcileSelection: () => { view.#reconcileSelection(); },
             get toggledFocus() { return view.#toggledFocus; },
-            typeAimed: (text, aim) => { view.#typeAimed(text, aim); },
             firstVisibleCell: () => view.#firstVisibleCell(),
             get firstVisibleColumn() { return view.#firstVisibleColumn; },
             get firstVisibleRow() { return view.#firstVisibleRow; },
@@ -539,33 +508,27 @@ export class GridView<Row> {
             retakeOptions: () => { view.#retakeOptions(); },
             showFromTop: () => { view.#showFromTop(); },
             standAtFoot: band => { view.#standAtFoot(band); },
-            askSummaryAgain: () => { view.#statusLine.askSummaryAgain(); },
             askReferences: () => { view.#askReferences(); },
-            gateReferenceTexts: () => { view.#colouredText.gate(); },
             get popovers() { return view.#popovers; },
             get columnMenu() { return view.#columnMenu; },
-            findPanelGone: () => { view.#find.panelGone(); },
-            openContextMenu: (cell, leftPx, topPx, client) => { view.#contextMenu.open(cell, leftPx, topPx, client); },
+            get contextMenu() { return view.#contextMenu; },
             openColumnPanel: () => view.openColumnPanel(),
-            takeChromeFocus: (control, preventScroll, owed) => { view.#takeChromeFocus(control, preventScroll, owed); },
             get slotsOwed() { return view.#settledHolds > 0; },
             slotsDrawn: () => view.#slotsDrawn(),
             get inputOrder() { return view.#inputOrder; },
             get heldInputs() { return view.#heldInputs; },
             get heldCommands() { return view.#heldCommands; },
             get works() { return view.#works; },
-            answerEscape: () => { view.#answerEscape(); },
+            get history() { return view.#history; },
             showSettled: settled => { view.#showSettled(settled); },
             lookSettled: () => { view.#lookSettled(); },
-            stepToError: backward => { view.#errorStep.take(backward); },
             cutText: target => view.#cutText(target),
             get gate() { return view.#gate; },
             get userWrites() { return view.#userWrites; },
             get writeKeys() { return view.#writeKeys; },
+            get rowEdits() { return view.#rowEdits; },
             get copies() { return view.#copies; },
             get pastes() { return view.#pastes; },
-            insertRows: side => { view.#rowEdits.insert(side); },
-            deleteRows: () => { view.#rowEdits.delete(); },
             get pointed() { return view.#pointed; },
             get templateCells() { return view.#templateCells; },
         };
@@ -695,6 +658,20 @@ export class GridView<Row> {
     readonly #editor = new CellEditor<Row>(this.#host);
     // The Cell Editor's keys (ADR-0010).
     readonly #editorKeys = new EditorKeys<Row>(this.#host);
+    // Where a pointer event is among the cells and the headers, read from its own offsets (ADR-0012).
+    readonly #pointer = new PointerPlace<Row>(this.#host);
+    // Where the keyboard is, how it came there, and whether the next Tab leaves (ADR-0012, ADR-0080).
+    readonly #keyboard = new KeyboardPlace<Row>(this.#host);
+    // A header's own button, and a Header Group's toggle (ADR-0911, ADR-0400).
+    readonly #headerControls = new HeaderControls<Row>(this.#host);
+    // What a key does from the Focus: moves it, or engages with its cell (ADR-0012, ADR-0020).
+    readonly #focusKeys = new FocusKeys<Row>(this.#host);
+    // Presses on the grid and the drag one begins (ADR-0012, ADR-0008).
+    readonly #presses = new GridPresses<Row>(this.#host);
+    // Presses on the header, their clicks and double clicks (ADR-0012, ADR-0050).
+    readonly #headerPresses = new HeaderPresses<Row>(this.#host);
+    // The keys typed in the grid, heard on its root ahead of anything inside it (ADR-0010, ADR-0018).
+    readonly #rootKeys = new RootKeys<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -755,7 +732,7 @@ export class GridView<Row> {
             this.#invalidate();
         });
         this.#header = new HeaderBand(doc, `${this.#ids}header`, {
-            labelOf: id => this.#labelOf(id), buttonAt: place => this.#headerButtonAt(place), markBox: this.#rowMarks.headerBox,
+            labelOf: id => this.#labelOf(id), buttonAt: place => this.#headerControls.buttonAt(place), markBox: this.#rowMarks.headerBox,
         });
         this.#viewport = element('div', { class: 'ex-viewport', 'data-ex-claims': 'contextmenu' });
         this.#rows = rowsBoxOf(doc, `${this.#ids}rows`);
@@ -808,78 +785,48 @@ export class GridView<Row> {
         try {
             this.#commit(taken, undefined);
             this.#wordNotice();
-            const onScroll = (): void => {
-                this.#onScroll();
-            };
-            this.#scroller.addEventListener('scroll', onScroll, { passive: true });
+            this.#hear(this.#scroller, 'scroll', () => { this.#onScroll(); }, { passive: true });
             this.#inputOrder.hear();
             // The keys, heard on the root in the capture phase, ahead of anything inside it (ADR-0018).
-            root.addEventListener('keydown', this.#onKeyDown, true);
-            this.#viewport.addEventListener('mousedown', this.#onPress);
+            this.#hear(root, 'keydown', this.#rootKeys.onKeyDown, true);
+            this.#hear(this.#viewport, 'mousedown', this.#presses.onPress);
             // A press the browser aimed at the scroll content itself, before the grid painted at a scroll it had not
-            // reported yet (#pointOf). The rows' box and the header bubble through here and are answered by their own.
-            this.#spacer.addEventListener('mousedown', this.#onContentPress);
-            this.#viewport.addEventListener('mouseup', this.#onRelease);
-            this.#viewport.addEventListener('mousedown', this.#buttons.onPress);
-            this.#viewport.addEventListener('click', this.#buttons.onClick);
-            this.#viewport.addEventListener('mousedown', this.#markPresses.onPress);
-            this.#viewport.addEventListener('click', this.#markPresses.onClick);
-            this.#viewport.addEventListener('dblclick', this.#onDoubleClick);
-            this.#viewport.addEventListener('contextmenu', this.#contextMenu.onContextMenu);
+            // reported yet (PointerPlace.pointOf). The rows' box and the header bubble through here and are answered by their own.
+            this.#hear(this.#spacer, 'mousedown', this.#presses.onContentPress);
+            this.#hear(this.#viewport, 'mouseup', this.#presses.onRelease);
+            this.#hear(this.#viewport, 'mousedown', this.#buttons.onPress);
+            this.#hear(this.#viewport, 'click', this.#buttons.onClick);
+            this.#hear(this.#viewport, 'mousedown', this.#markPresses.onPress);
+            this.#hear(this.#viewport, 'click', this.#markPresses.onClick);
+            this.#hear(this.#viewport, 'dblclick', this.#presses.onDoubleClick);
+            this.#hear(this.#viewport, 'contextmenu', this.#contextMenu.onContextMenu);
             this.#touch.attach();
             for (const band of this.#bands.all) this.#listenOnBand(band.element);
-            root.addEventListener('mousedown', this.#onRootPress, true);
-            root.addEventListener('mouseup', this.#onRootRelease, true);
-            root.addEventListener('focus', this.#onFocused, true);
-            keyField.addEventListener('input', this.#typing.onInput);
-            keyField.addEventListener('compositionstart', this.#typing.onComposing);
-            keyField.addEventListener('compositionend', this.#typing.onComposed);
-            root.addEventListener('keyup', this.#onKeyUp, true);
-            this.#header.element.addEventListener('mousedown', this.#onHeaderPress);
-            this.#header.element.addEventListener('click', this.#onHeaderClick);
-            this.#header.element.addEventListener('dblclick', this.#onHeaderDoubleClick);
-            root.addEventListener('focusout', this.#onFocusLeft);
+            this.#hear(root, 'mousedown', this.#presses.onRootPress, true);
+            this.#hear(root, 'mouseup', this.#presses.onRootRelease, true);
+            this.#hear(root, 'focus', this.#keyboard.onFocused, true);
+            this.#hear(keyField, 'input', this.#typing.onInput);
+            this.#hear(keyField, 'compositionstart', this.#typing.onComposing);
+            this.#hear(keyField, 'compositionend', this.#typing.onComposed);
+            this.#hear(root, 'keyup', this.#keyboard.onKeyUp, true);
+            this.#hear(this.#header.element, 'mousedown', this.#headerPresses.onPress);
+            this.#hear(this.#header.element, 'click', this.#headerPresses.onClick);
+            this.#hear(this.#header.element, 'dblclick', this.#headerPresses.onDoubleClick);
+            this.#hear(root, 'focusout', this.#keyboard.onLeft);
             // The browser's own copy command fires the copy event on the root that holds the keyboard; Ctrl+C is
             // never a key of the grid's, which would prevent the very command that fires it (ADR-0005).
-            root.addEventListener('copy', this.#copies.onCopy);
-            root.addEventListener('paste', this.#pastes.onPaste);
+            this.#hear(root, 'copy', this.#copies.onCopy);
+            this.#hear(root, 'paste', this.#pastes.onPaste);
             this.#stops.push(
-                () => { this.#scroller.removeEventListener('scroll', onScroll); },
                 () => { this.#touch.detach(); },
                 () => { this.#inputOrder.stopHearing(); },
-                () => { root.removeEventListener('keydown', this.#onKeyDown, true); },
-                () => { this.#viewport.removeEventListener('mousedown', this.#onPress); },
-                () => { this.#spacer.removeEventListener('mousedown', this.#onContentPress); },
-                () => { this.#viewport.removeEventListener('mouseup', this.#onRelease); },
-                () => { this.#viewport.removeEventListener('mousedown', this.#buttons.onPress); },
-                () => { this.#viewport.removeEventListener('click', this.#buttons.onClick); },
-                () => { this.#viewport.removeEventListener('mousedown', this.#markPresses.onPress); },
-                () => { this.#viewport.removeEventListener('click', this.#markPresses.onClick); },
-                () => { this.#viewport.removeEventListener('dblclick', this.#onDoubleClick); },
-                () => { this.#viewport.removeEventListener('contextmenu', this.#contextMenu.onContextMenu); },
-                () => { root.removeEventListener('mousedown', this.#onRootPress, true); },
-                () => { root.removeEventListener('mouseup', this.#onRootRelease, true); },
-                () => { root.removeEventListener('focus', this.#onFocused, true); },
-                () => { keyField.removeEventListener('input', this.#typing.onInput); },
-                () => { keyField.removeEventListener('compositionstart', this.#typing.onComposing); },
-                () => { keyField.removeEventListener('compositionend', this.#typing.onComposed); },
-                () => { root.removeEventListener('keyup', this.#onKeyUp, true); },
-                () => { root.removeEventListener('focusout', this.#onFocusLeft); },
-                () => { root.removeEventListener('mouseup', this.#onDragEnd); },
-                () => { this.#viewport.removeEventListener('mousemove', this.#onDrag); },
-                () => { this.#header.element.removeEventListener('mousedown', this.#onHeaderPress); },
-                () => { this.#header.element.removeEventListener('click', this.#onHeaderClick); },
-                () => { this.#header.element.removeEventListener('dblclick', this.#onHeaderDoubleClick); },
+                () => { this.#presses.stopHearingDrag(); },
                 () => { this.#columnDrag.end(); },
                 () => { this.#rowResize.end(); },
-                () => { this.#header.element.removeEventListener('mousemove', this.#onDrag); },
-                () => { root.removeEventListener('mouseleave', this.#onLeave); },
                 () => { root.removeEventListener('mousemove', this.#hover.onMove); },
                 () => { root.removeEventListener('mouseleave', this.#hover.drop); },
-                () => { root.removeEventListener('copy', this.#copies.onCopy); },
-                () => { root.removeEventListener('paste', this.#pastes.onPaste); },
             );
-            // Each report is held as it begins, after the listeners' removal above: one that refuses the root,
+            // Each report is held as it begins, after what takes the listeners back: one that refuses the root,
             // as the Device Pixel's refuses a document no window shows, leaves nothing the grid cannot take back.
             this.#stops.push(reports.observeViewport(this.#scroller, report => {
                 this.#viewportReport = report;
@@ -987,7 +934,7 @@ export class GridView<Row> {
         // A menu standing at the old place closes, and a drag ends, so its next move does not reshape the place
         // from the old anchor.
         this.#popovers.close(true);
-        this.#setDragging(false);
+        this.#presses.setDragging(false);
         this.#buttons.leaveCell();
         // The commit's intent may have moved the order or handed over another source: the positions name other
         // rows now (ADR-0011, ADR-0142).
@@ -1201,7 +1148,7 @@ export class GridView<Row> {
         if (taken.stripeRows !== was?.stripeRows) this.#rowPainter.forgetPlaceholders();
         // A handle taken away takes its drag with it: nothing it reached is raised, and the rest of the gesture is
         // no selection drag either.
-        if (!taken.showFillHandle && this.#fillHandle.dragging) this.#setDragging(false);
+        if (!taken.showFillHandle && this.#fillHandle.dragging) this.#presses.setDragging(false);
         if (taken.highlightHoverRow !== (was?.highlightHoverRow === true)) {
             // Heard only while the band is on: off, a pointer crossing the grid costs nothing (ADR-0021's fifth
             // entry, which the Script Core keeps as its own rule).
@@ -1367,7 +1314,7 @@ export class GridView<Row> {
         // Read when the repaint yields to a scroll the user makes meanwhile (ADR-0012).
         if (this.#reveals.repainting) return;
         // The offsets the browser holds, read on the scroll it reports, and at a press before it is reported
-        // (#onRootPress): the one read this grid makes.
+        // (GridPresses.onRootPress): the one read this grid makes.
         const held = this.#scroller.scrollTop;
         const left = this.#scroller.scrollLeft;
         // Where the browser put an offset the grid wrote before it told the Layout Ceiling is not a scroll: the grid
@@ -1738,7 +1685,7 @@ export class GridView<Row> {
     #headerNeedPx(index: number): number {
         const { column, header } = itemAt(this.#options.columns, index);
         return this.#options.metrics.headerRequiredPx({
-            label: header, menuButton: !this.#options.hideColumnMenu || this.#headerButtonAt({ column: column.name }) !== undefined, sortable: column.queryable !== false, display: this.#options.headerDisplay,
+            label: header, menuButton: !this.#options.hideColumnMenu || this.#headerControls.buttonAt({ column: column.name }) !== undefined, sortable: column.queryable !== false, display: this.#options.headerDisplay,
             filtered: this.#filteredColumns().includes(column.name),
         });
     }
@@ -1887,17 +1834,6 @@ export class GridView<Row> {
         this.#copies.reviewOutline();
     }
 
-    // A Header Group's toggle pressed, or its key typed, in its turn (ADR-0400 sections 1 and 5): the opposite of what
-    // the group shows now is notified, and the Focus remembered for the push that answers it. Nothing on screen changes.
-    #toggleGroup(group: HeaderGroup): void {
-        const heard = defined(this.#options.onHeaderGroupToggled, 'the toggle\'s onHeaderGroupToggled');
-        this.#reconcileSelection();
-        const { focus } = this.#held.selection;
-        const toggle = group.toggled(focus === undefined ? undefined : itemAt(this.#options.columns, focus.column).column.name);
-        this.#toggledFocus.keepForColumns(toggle);
-        heard(toggle);
-    }
-
     // Takes a gesture's Selection; whether it changed anything.
     #apply(next: Selection): boolean {
         this.#aims.taken();
@@ -1919,493 +1855,6 @@ export class GridView<Row> {
         this.#options.onSelectionChanged?.(selection);
     }
 
-    readonly #onKeyDown = (event: KeyboardEvent): void => {
-        // The keyboard came by a key, which the root's ring says from here on (KB-12, ADR-0080).
-        this.#keyboardByPress = false;
-        // Mid-composition an IME owns Enter, Escape and the arrows; one it takes in the Keyboard Field is told
-        // until its keyup (ADR-0080). A modifier's own keydown is no key.
-        if (isImeKey(event)) {
-            if (event.target === this.#keyField) this.#typing.tellKey();
-            return;
-        }
-        const press: KeyPress = {
-            key: event.key, ctrl: event.ctrlKey, shift: event.shiftKey, alt: event.altKey, meta: event.metaKey,
-            metaIsPrimary: this.#metaIsPrimary,
-        };
-        if (modifierKeys.has(event.key)) {
-            // The Alt key alone is the one modifier a Consumer may declare (ADR-0100), heard where the grid holds the
-            // keyboard: its root, its Keyboard Field, or an editor surface.
-            const edit = this.#editor.open;
-            const held = this.#onGridKeyboard(event.target)
-                || (edit !== undefined && (this.#editText.holds(edit, event.target) || event.target === this.#bar.text));
-            if (event.key === 'Alt' && held) this.#raiseDeclaredKey(event, press);
-            return;
-        }
-        // The page's text selection is never the grid's to copy (CP-10): a key on the root drops it before the
-        // browser runs the command it is the default of, so Ctrl+C fires its copy event on the root. It leaves a caret
-        // in the element that holds the keyboard, since Firefox aims the copy and the paste of a page with no
-        // selection at the body, and the grid heard neither. Not from the Keyboard Field (ADR-0080), whose caret is
-        // the document's selection then, and which an IME needs.
-        if (this.#onGridElement(event.target) && isA(event.target, 'Node')) {
-            this.#root.ownerDocument.getSelection()?.collapse(event.target, 0);
-        }
-        const popover = this.#popovers.standing;
-        const onGrid = this.#onGridKeyboard(event.target);
-        const inPopover = popover !== undefined && isA(event.target, 'Node') && popover.element.contains(event.target);
-        const escape = event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey;
-        // A held Escape is one press (ADR-0012, refined with ADR-0070): the press peels its one layer, and the
-        // repeats dismiss nothing more, nor end the release of Tab the press made. Otherwise a held key closed a
-        // popover and then cancelled the edit under it, or released Tab and raised onLeave again and again (DC-62).
-        // Only a press the grid answered: one it left to the page, a control or a chord keeps its repeats too, and a
-        // control of the Consumer's in a cell keeps its own whatever brought the keyboard back to it.
-        const inCell = isA(event.target, 'Element') && event.target !== this.#keyField && this.#viewport.contains(event.target);
-        if (!event.repeat) this.#escapeAnswered = false;
-        else if (event.key === 'Escape' && this.#escapeAnswered && !inCell) {
-            this.#taken(event);
-            return;
-        }
-        // A grip drag is the innermost layer Escape peels: the Reference goes back, and the edit stays (ADR-0480, section 6).
-        if (escape && !event.repeat && this.#referenceDrag.dragging && this.#referenceDrag.cancel()) {
-            this.#taken(event);
-            return;
-        }
-        // A stage of choosing a Reference is peeled next: the edit's text and caret go back, and the edit goes on (Q21).
-        if (escape && !event.repeat && this.#editor.open?.dialog?.stage !== undefined) {
-            this.#dialogs.leaveStage(false);
-            this.#taken(event);
-            return;
-        }
-        // A Fill by touch is peeled next: it ends, and nothing is written (ADR-0045 Q27).
-        if (escape && !event.repeat && this.#fillHandle.preview !== undefined) {
-            this.#setDragging(false);
-            this.#fillHandle.cancelPreview();
-            this.#taken(event);
-            return;
-        }
-        // A column handle standing is peeled next: it goes, and a drag of it applies nothing (ADR-0700 section 10).
-        if (escape && !event.repeat && this.#columnDrag.cancelHandle()) {
-            this.#taken(event);
-            return;
-        }
-        // Escape peels a popover before anything else, from inside it or from the grid (ADR-0012's layering,
-        // ADR-0039); the keyboard comes back to the grid.
-        if (popover !== undefined && escape && (onGrid || inPopover) && !this.#popovers.innerPopupOpen) {
-            this.#taken(event);
-            this.#popovers.close(true);
-            return;
-        }
-        const edit = this.#editor.open;
-        // The Formula Bar's text is the editor's second surface, and its keys are the editor's (ADR-0051).
-        if (edit !== undefined && (this.#editText.holds(edit, event.target) || event.target === this.#bar.text)) {
-            if (this.#raiseDeclaredKey(event, press)) return;
-            this.#editorKeys.key(event, press, edit);
-            return;
-        }
-        // The bar's text with no edit open reads a cell that does not edit: Escape, Enter and Tab hand the keyboard
-        // back to the grid, since the field is no tab stop to leave by (ADR-0051, ADR-0020).
-        if (edit === undefined && event.target === this.#bar.text
-            && (event.key === 'Escape' || event.key === 'Enter' || event.key === 'Tab')) {
-            this.#taken(event);
-            this.#takeKeyboard();
-            return;
-        }
-        // A key the IME did not take, typed while the editor a composition opened still waits for the keyboard
-        // in the Keyboard Field: the key it took before has been told whole, so the editor takes the keyboard
-        // now, and the key is the editor's, its character typed where DOM focus now is (ADR-0080).
-        if (edit !== undefined && event.target === this.#keyField) {
-            // A declared key is the Consumer's to answer while the edit stays as it is, waiting for the keyboard too.
-            if (this.#raiseDeclaredKey(event, press)) return;
-            this.#typing.endKey();
-            this.#editor.takeKeyboard();
-            this.#editorKeys.key(event, press, edit);
-            return;
-        }
-        // Ctrl+F and Ctrl+H on the grid, or anywhere in a popover of its own, its fields included: the find panel
-        // takes the popover's place, and the browser's own find, which sees only the painted rows, stays shut. Taken
-        // on every grid, and refused where nothing can search (ADR-0055, ADR-0332 §2).
-        if (onGrid || inPopover || this.#filterBands.owns(event.target)) {
-            const { kind } = resolveKey(press);
-            if (kind === 'find' || kind === 'replace') {
-                this.#taken(event);
-                // A Consumer's popover holds work of the Consumer's, as Format Cells holds a draft: the find panel does
-                // not take its place, and the browser's find stays shut too.
-                if (!(inPopover && popover.kind === 'consumer')) this.#find.open(kind === 'replace');
-                return;
-            }
-        }
-        // Escape from a control inside a cell, a Template Column's own, is the way out of that cell and not of
-        // the grid (ADR-0020): the keyboard comes back to the grid, and an Interactive cell the pointer walked
-        // away from ends too. Not from a control of a grid nested in a cell, whose own Escape it is. A held
-        // Escape's repeats are the control's: the press brought the keyboard back, and they bring nothing more.
-        const target = event.target;
-        if (!event.repeat && isA(target, 'Element') && target !== this.#keyField && this.#viewport.contains(target)
-            && target.closest('.ex-grid') === this.#root && resolveKey(press).kind === 'leave') {
-            this.#taken(event);
-            const panel = this.#rowPanels.holding(target);
-            if (panel === undefined) {
-                this.#buttons.leaveCell();
-                this.#takeKeyboard();
-            } else {
-                this.#panelKeyboard.leave(panel);
-            }
-            return;
-        }
-        // Shift+F6 in a Row Panel comes back to the grid whose panel it is, from a grid inside it too (ADR-0876 section 6).
-        if (isA(target, 'Element') && rowPanelKeyOf(press) === 'leave') {
-            const panel = this.#rowPanels.holding(target);
-            if (panel !== undefined) {
-                this.#taken(event);
-                this.#panelKeyboard.leave(panel);
-                return;
-            }
-        }
-        // A key typed in a control inside the root is that control's: only the root and this grid's own
-        // Keyboard Field are the grid's (ADR-0010, ADR-0080).
-        if (!this.#onGridKeyboard(target)) return;
-        // A key on the grid while a menu's Chrome contents still owe the opening focus, a round trip away on a
-        // circuit, is the menu's, answered against the place it keeps as a key on an item is (ADR-0410 section 5).
-        if (popover !== undefined && (popover.kind === 'column' || popover.kind === 'context')
-            && popover.items.keyOnGrid(event.key, event.shiftKey, event.ctrlKey || event.altKey || event.metaKey)) {
-            this.#taken(event);
-            return;
-        }
-        // A released Tab is the browser's, and any other key ends the release (ADR-0012).
-        if (this.#tabReleased) {
-            this.#tabReleased = false;
-            const canonical = canonicalKey(press);
-            if (canonical === 'Tab' || canonical === 'Shift+Tab') return;
-        }
-        // A held Space engages once (ADR-0037): it fires a single action, and its repeats would fire it again on
-        // the same row for as long as it is held. They are taken, so the page does not scroll by them either,
-        // and dropped. Shift+Space and Ctrl+Space name whole regions, and repeat harmlessly.
-        if (event.repeat && canonicalKey(press) === ' ') {
-            this.#taken(event);
-            return;
-        }
-        const action = resolveKey(press);
-        // Inside a cell with several actions the keyboard never left the root (ADR-0037): the arrows, Home and
-        // End choose within it, clamped at both ends, never leaving it by overshoot; Space and Escape are
-        // answered below; every other key leaves the cell first and keeps the meaning it has everywhere else,
-        // Enter and Tab included, which is why nothing ever fires on them (ADR-0020).
-        this.#reconcileSelection();
-        if (this.#buttons.chooseByKey(action)) {
-            this.#taken(event);
-            return;
-        }
-        // A declared key is the Consumer's, and resolves to nothing of the core's (ADR-0050, item 14): raised, and
-        // it moves nothing.
-        if (action.kind === 'none' && this.#raiseDeclaredKey(event, press)) return;
-        // Space engages with the Focus cell's content (ADR-0020, ADR-0037). Aimed with a Selection an order move
-        // or a replaced source has dropped since, it engages nothing, never the Focus in force the user did not
-        // aim at, and an action it was aimed at is refused (ADR-0142). With nothing selected it is a first key
-        // like any other, and only places the Focus (ADR-0012): it never fires or enters a cell the user has not
-        // seen focused.
-        if (action.kind === 'engage') {
-            const dropped = this.#aims.dropped;
-            if (dropped !== undefined) {
-                this.#taken(event);
-                this.#buttons.refuseDropped(dropped);
-                return;
-            }
-            if (!this.#held.selection.isEmpty) {
-                this.#taken(event);
-                this.#engage();
-                return;
-            }
-        }
-        // F2 and a character the key table does not name open the Cell Editor on a cell that edits (ADR-0010):
-        // the character typed onto it is not lost, since the editor opens holding it; Caret keeps the cell's
-        // text. Shift+Space and Ctrl+Space are the key table's, and select.
-        const typed = action.kind === 'none' && opensAnEdit(event.key, event.ctrlKey, event.altKey, event.metaKey, event.shiftKey);
-        if (this.#entries.canEdit && typed) {
-            const caret = event.key === 'F2';
-            if (this.#editor.tryOpen(caret ? 'caret' : 'overwrite', caret ? undefined : event.key)) {
-                this.#taken(event);
-                return;
-            }
-        }
-        // Backspace opens an empty Overwrite on a grid that edits (ADR-0035).
-        if (action.kind === 'clearAndEdit' && this.#entries.canEdit) {
-            this.#taken(event);
-            this.#editor.tryOpen('overwrite', '');
-            return;
-        }
-        // Ctrl+Z and Ctrl+Y ask the history the grid was given (ADR-0790), or are forwarded and nothing else, while the
-        // Consumer listens (ADR-0007): the history, and what the screen shows afterwards, are the Consumer's, and arrive
-        // as new row instances.
-        // An edit left open while the keyboard went elsewhere (ED-26) is answered first: none of these keys
-        // writes past it, or undoes under it.
-        if (this.#editor.open === undefined && (action.kind === 'undo' || action.kind === 'redo')) {
-            if (this.#options.history !== undefined) {
-                this.#taken(event);
-                this.#history.step(this.#options.history, action.kind);
-                return;
-            }
-            const heard = action.kind === 'undo' ? this.#options.onUndo : this.#options.onRedo;
-            if (heard !== undefined) {
-                this.#taken(event);
-                heard();
-                return;
-            }
-        }
-        // Delete clears, and Ctrl+D and Ctrl+R fill, on a grid that hears the write (ADR-0054, ADR-0035).
-        const fills = action.kind === 'fillDown' || action.kind === 'fillRight';
-        if (this.#editor.open === undefined
-            && ((action.kind === 'clear' && this.#gate.hasTaker(this.#options.onClear)) || (fills && this.#gate.hasTaker(this.#options.onPaste)))) {
-            this.#taken(event);
-            if (action.kind === 'clear') this.#writeKeys.clear();
-            else this.#writeKeys.fill(action.kind === 'fillDown' ? 'down' : 'right');
-            return;
-        }
-        // The ContextMenu key and Shift+F10 open the Context Menu on the Focus, and the browser's own never
-        // appears (ADR-0036, CTX-4).
-        if (action.kind === 'openContextMenu') {
-            this.#taken(event);
-            this.#contextMenu.openAtFocus();
-            return;
-        }
-        // Alt+↓ on a cell that carries a Cell Button presses it, as Excel's opens a header cell's drop-down (ADR-0734
-        // section 4), in place of the column menu.
-        if (action.kind === 'openColumnMenu' && this.#buttons.atFocus() !== undefined) {
-            this.#taken(event);
-            if (!this.#commits.commit()) return;
-            const pressed = this.#buttons.atFocus();
-            if (pressed !== undefined) this.#buttons.pressCellButton(pressed.pressed, pressed.resolved);
-            return;
-        }
-        // Alt+↓ presses the Header Button of the Focus's column, where it carries one, as Excel's opens a PivotTable header's
-        // drop-down (ADR-0911): it stands in the column menu's place.
-        if (action.kind === 'openColumnMenu') {
-            const place = this.#headerPlaceAtFocus();
-            if (place !== undefined) {
-                this.#taken(event);
-                if (this.#commits.commit()) this.#pressHeaderButton(place);
-                return;
-            }
-        }
-        // Alt+↓ opens the Focus's column menu, on a grid whose headers carry one (ADR-0039). On one whose headers carry
-        // none it does nothing, and is taken all the same: left to the browser it scrolls a page of rows by (KB-28).
-        if (action.kind === 'openColumnMenu') {
-            this.#taken(event);
-            if (!this.#options.hideColumnMenu) this.#columnMenu.openAtFocus();
-            return;
-        }
-        // Ctrl+Shift+C copies with headers, on a grid that offers it (ADR-0005), as the Context Menu's item does: the key
-        // fires no copy event, so the write takes the asynchronous route, inside the press's activation. Not past an edit
-        // left open (ED-26): it would copy the value the edit has not yet replaced.
-        if (!this.#options.hideCopyWithHeaders && this.#editor.open === undefined && copiesWithHeaders(press)) {
-            this.#taken(event);
-            this.#copies.command(true);
-            return;
-        }
-        // Ctrl+Shift+Plus adds rows and Ctrl+Minus deletes them, each on a grid given its handler (ADR-0858). Not past an edit
-        // left open (ED-26). A held key's repeats are taken, so the page does not zoom by them, and dropped: each press is
-        // one gesture.
-        const rowKey = this.#editor.open !== undefined ? undefined : rowEditKeyOf(press);
-        if ((rowKey === 'insert' && this.#options.onInsertRows !== undefined) || (rowKey === 'delete' && this.#options.onDeleteRows !== undefined)) {
-            this.#taken(event);
-            if (event.repeat) return;
-            if (rowKey === 'insert') this.#rowEdits.insert('above');
-            else this.#rowEdits.delete();
-            return;
-        }
-        // F8 and Shift+F8 step to the next and the previous error cell, on a grid given findError (ADR-0381). Not
-        // past an edit left open (ED-26): the step would move the Focus out from under it.
-        const errorStep = this.#options.findError === undefined || this.#editor.open !== undefined ? undefined : errorStepOf(press);
-        if (errorStep !== undefined) {
-            this.#taken(event);
-            this.#errorStep.take(errorStep === 'previous');
-            return;
-        }
-        // F6 goes into the Row Panel open under the Focus's row (ADR-0876 section 6); with none open there the key is the
-        // page's. Not past an edit left open (ED-26).
-        if (this.#rowPanels.panel !== undefined && this.#editor.open === undefined && rowPanelKeyOf(press) === 'enter') {
-            if (this.#panelKeyboard.enter()) this.#taken(event);
-            return;
-        }
-        // Alt+Shift+↓ and ↑ open and close the lowest Header Group over the Focus's column that answers, on a grid
-        // given onHeaderGroupToggled (ADR-0400 section 4); where none answers, the key is the page's. Not past an
-        // edit left open (ED-26), whose keys they are.
-        const groupKey = this.#options.onHeaderGroupToggled === undefined || this.#editor.open !== undefined ? undefined : headerGroupKeyOf(press);
-        if (groupKey !== undefined) {
-            const focus = this.#held.selection.focus;
-            const group = focus === undefined ? undefined : this.#options.headerLayout.toggleOver(focus.column, groupKey === 'expand');
-            if (group === undefined) return;
-            this.#taken(event);
-            this.#toggleGroup(group.group);
-            return;
-        }
-        if (action.kind !== 'leave' && !movingKinds.has(action.kind)) return;
-        this.#taken(event);
-        if (action.kind === 'leave') {
-            this.#reconcileSelection();
-            // The Interactive layer comes first (ADR-0037, ADR-0012's layering): Escape leaves the cell, and the
-            // Focus and the keyboard stay. The Copied Range is the last layer before the way out (ADR-0170): with
-            // a copy outlined, Escape removes the outline and does nothing else. With nothing left to dismiss it
-            // is the way out of Enter and Tab cycling: the keyboard stays and the next Tab leaves the grid.
-            // An edit still open, reached by an Escape on the root rather than in the editor, is a layer too, and
-            // the one the Escape cancels (ADR-0230): leaving over it would let the Consumer close a dialog on
-            // text nobody committed.
-            if (this.#editor.open !== undefined) this.#editor.end(undefined);
-            else if (this.#buttons.choice() !== undefined) this.#buttons.leaveCell();
-            else if (this.#copies.outline === undefined) this.#leave();
-            else this.#copies.dropOutline();
-        } else {
-            this.#moveByKey(action, event.key);
-        }
-    };
-
-    // The Escape with nothing left to dismiss (ADR-0012, ADR-0070): Tab is released first, so a Consumer's handler
-    // that puts the keyboard elsewhere finds the release made, and then the Consumer that listens hears it.
-    #leave(): void {
-        this.#tabReleased = true;
-        this.#options.onLeave?.();
-    }
-
-    // Tab is the grid's again: the user has come back to it (ADR-0012).
-    #keepTab(): void {
-        this.#tabReleased = false;
-    }
-
-    // A key the grid answers: the browser's own meaning is prevented, nothing inside hears it, and the pass
-    // that paints the answer is asked for.
-    #taken(event: KeyboardEvent): void {
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.key === 'Escape' && !event.repeat) this.#escapeAnswered = true;
-        this.#inputOrder.count();
-        this.#invalidate();
-    }
-
-    // An Escape answered ahead of its turn, which no key handler of the grid's hears: it is counted, and its repeats are its own.
-    #answerEscape(): void {
-        this.#escapeAnswered = true;
-        this.#inputOrder.count();
-    }
-
-    #moveByKey(action: GridKeyAction, key: string): void {
-        this.#reconcileSelection();
-        const geometry = this.#geometry;
-        // A key with nothing selected starts at the first cell on screen, and with nothing painted it has nothing to
-        // start at; a key with a Focus moves from it whatever the box shows meanwhile, a box too small for a row
-        // included. A key typed as the box grows back moves, whether or not the browser has reported the new size
-        // yet (ADR-0040; spine rule 6), as the C# core's does.
-        const start = this.#firstVisibleCell();
-        // PageUp and PageDown move by the rows fully visible, at least one (ADR-0012): one in a box that holds none.
-        const selection = this.#held.selection;
-        const from = action.kind === 'extendByViewport' ? selection.extent : selection.focus;
-        const viewportRows = geometry === undefined || from === undefined ? 1
-            : geometry.pageRowsFrom(from.row, action.direction === 'up' ? 'up' : 'down');
-        // The Consumer's edge is asked on the arrows only: Home and End resolve to the same moves and keep ADR-0012's
-        // meaning (ADR-0050, item 2).
-        const edge = this.#options.dataEdge !== undefined && key.startsWith('Arrow') ? this.#options.dataEdge : undefined;
-        const extent = this.#extent;
-        const move = moveByKey(action, this.#held.selection, extent, start, viewportRows, edge, this.#pager.selectAllContext(extent));
-        if (move === undefined) return;
-        this.#apply(move.selection);
-        this.#reveals.byKey(move.reveal, move.selection.focus);
-    }
-
-    // ---- Actions and Template cells (ADR-0020, ADR-0037, ADR-0142) --------------------------------------
-
-    // Space on the Focus cell (ADR-0020, completed by ADR-0037): fires a single action; enters a cell with
-    // several, the first one chosen; asks a Template cell's content to take the keyboard; and opens Overwrite
-    // on a cell that edits, the space already in it. Inside an Interactive cell it fires the chosen action, and
-    // leaves: an action changes the row under it, and staying would leave the chosen action over whatever row
-    // slid into its place, one Space from firing on that. A Focus over a row not in hand engages nothing.
-    #engage(): void {
-        const focus = defined(this.#held.selection.focus, 'the Focus Space engages');
-        const resolved = itemAt(this.#options.columns, focus.column);
-        const choice = this.#buttons.choice();
-        this.#buttons.leaveCell();
-        // The Mark Column acts on the Selection's rows, not on the one under the Focus, and needs none of them in
-        // hand: they are named by position (ADR-0043).
-        if (resolved.mark) {
-            this.#markPresses.markSelected(focus.column);
-            return;
-        }
-        const held = this.#rowAt(focus.row);
-        const { actions, template } = resolved;
-        // Where Space writes, it waits for the row as a character does; an action, or a control in a cell, is not
-        // reached for on a row nobody can see.
-        if (actions.length === 0 && template === undefined && this.#aims.waitsFor(focus)) {
-            if (!this.#aims.refused) this.#aims.takeOnceRowHere(focus, () => { this.#engage(); });
-            return;
-        }
-        if (held === undefined) return;
-        const pressed: PressedRow<Row> = { row: held.row, index: focus.row, sequence: this.#sequence(), source: this.#source };
-        const open = this.#options.rowToggle?.column === resolved.column.name ? this.#options.rowToggle.isOpen(held.row) : undefined;
-        if (open !== undefined) {
-            this.#buttons.pressToggle(pressed, resolved, !open);
-        } else if (choice !== undefined) {
-            this.#buttons.pressAction(pressed, resolved, itemAt(actions, choice.action));
-        } else if (actions.length === 1) {
-            // An action the row withholds has no button, and Space engages nothing (ADR-0020's note of 2026-12-10).
-            if (resolved.offers(held.row, itemAt(actions, 0))) this.#buttons.pressAction(pressed, resolved, itemAt(actions, 0));
-        } else if (actions.length > 1) {
-            // Entered by the count declared, whatever the row withholds, so Space means one thing on every row of a
-            // column: the first action the row carries is chosen, and a cell that carries none is not entered.
-            // The keyboard stays on the root: what changes is which action the row paints as chosen, and what
-            // aria-activedescendant names. A chosen button nobody can see is no choice, so the Focus is revealed.
-            if (this.#buttons.enterCell(focus, resolved, held.row)) this.#reveals.show(focus);
-        } else if (template !== undefined) {
-            // Asked, never reached into: the pass that paints the cell hands the request to its content, which
-            // focuses its own control (ADR-0037), so the cell has to be painted for it.
-            this.#templateCells.askFocus(focus);
-            this.#reveals.show(focus);
-        } else if (resolved.editor?.kind === 'checkbox') {
-            if (this.#entries.isEditableCell(focus)) this.#buttons.pressCheck(pressed, resolved, resolved.column.value(held.row) !== true);
-            else this.#entries.tellEditNotOpened(focus);
-        } else if (this.#entries.canEdit) {
-            this.#editor.tryOpen('overwrite', ' ');
-        }
-    }
-
-    // The Header Button at a place, as the Consumer declares it now (ADR-0911).
-    #headerButtonAt(place: GridHeaderPlace): GridHeaderButton | undefined {
-        return checkedHeaderButton(this.#options.headerButton?.(Object.freeze(place)));
-    }
-
-    // The header of the Focus's column, where it carries a Header Button; none while the header is hidden.
-    #headerPlaceAtFocus(): GridHeaderPlace | undefined {
-        this.#reconcileSelection();
-        const focus = this.#held.selection.focus;
-        if (this.#options.hideHeader || focus === undefined || focus.column >= this.#options.columns.length) return undefined;
-        const place = { column: itemAt(this.#options.columns, focus.column).column.name };
-        return this.#headerButtonAt(place) === undefined ? undefined : place;
-    }
-
-    // A Header Button pressed (ADR-0911): heard for the header as it stands now, or nothing once it has gone or carries none.
-    #pressHeaderButton(place: GridHeaderPlace): void {
-        if (this.#pointed.now()) return;
-        const box = this.#headerBoxPx(place);
-        if (box === undefined || this.#headerButtonAt(place) === undefined) return;
-        this.#options.onHeaderButtonPress?.(Object.freeze({ place: Object.freeze(place), box: Object.freeze(box) }));
-    }
-
-    // A header's box in the grid's box, from the column offsets, the tiers and the scroll the grid holds: nothing is measured.
-    #headerBoxPx(place: GridHeaderPlace): GridHeaderBox | undefined {
-        const geometry = this.#styles.geometry;
-        if (geometry.count !== this.#options.columns.length) return undefined;
-        const tierPx = this.#options.metrics.headerHeightPx;
-        const layout = this.#options.headerLayout;
-        if (place.group !== undefined) {
-            const group = layout.groups.find(candidate => candidate.group.id === place.group);
-            if (group === undefined) return undefined;
-            const last = group.firstColumn + group.memberCount - 1;
-            const topPx = (layout.tierCount - group.topTier) * tierPx;
-            return {
-                leftPx: this.#cellLeftPx(group.firstColumn), rightPx: this.#cellLeftPx(last) + geometry.widthPxOf(last), topPx, bottomPx: topPx + (group.tierSpan * tierPx),
-            };
-        }
-        const at = this.#options.columns.findIndex(({ column }) => column.name === place.column);
-        if (at < 0) return undefined;
-        const leftPx = this.#cellLeftPx(at);
-        // The Filter Row stands under the headers, and is no part of one (ADR-0853).
-        const bottomPx = this.#headerPx;
-        return { leftPx, rightPx: leftPx + geometry.widthPxOf(at), topPx: bottomPx - (layout.tierCount > 0 ? layout.leafTierSpanOf(at) * tierPx : bottomPx), bottomPx };
-    }
-
     // A cell's box in the grid's box, from the column offsets, the row's place and the scroll the grid holds (ADR-0734
     // section 5): nothing is measured. None while no geometry is resolved.
     #cellBoxPx(row: number, column: number): CellBoxPx | undefined {
@@ -2420,151 +1869,6 @@ export class GridView<Row> {
     #cellIconRoomPx(row: Row, column: GridColumn<Row>): number {
         return this.#options.cellPaint.cellAppearance?.(row, column).icon === undefined ? 0 : this.#options.metrics.cellIconRoomPx;
     }
-
-    readonly #onContentPress = (event: MouseEvent): void => {
-        // Pointed at from outside, a press is handed over from the rows' box alone (ADR-0058).
-        if (event.target === this.#spacer && !this.#pointed.now()) this.#onPress(event);
-    };
-
-    readonly #onPress = (event: MouseEvent): void => {
-        // Pointed at from outside, the press is handed over and means nothing here (ADR-0058).
-        if (this.#pointed.takesRowsPress(event)) return;
-        // A press that raises the Context Menu, the secondary button's or Control with the primary on macOS, is read
-        // where it was made, before anything that follows it moves the page (ADR-0036, ADR-0240).
-        const secondary = event.button === 2 || (event.button === 0 && event.ctrlKey);
-        this.#contextMenu.pressed(event, secondary);
-        // A Reference Outline's grip (ADR-0480) takes the pointer of its own, for its cursor: where it was drawn says
-        // where on the rows the press is.
-        const grip = event.button === 0 ? this.#referenceDrag.gripAt(event.target) : undefined;
-        // Otherwise only a press on the rows' own box, whose cells take no pointer events: its offsets are the
-        // Viewport's, which the arithmetic reads (ADR-0012). Or on the scroll content where the rows' box had not been
-        // painted yet when the browser aimed the press (#pointOf).
-        if (event.button === 0 && !secondary && this.#rowResize.begin(event)) return;
-        if (event.button !== 0 || (grip === undefined && event.target !== this.#viewport && event.target !== this.#spacer)) return;
-        const modified = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
-        if (grip !== undefined && !modified && this.#referenceDrag.press(grip.grip, this.#referenceDrag.cellAt(event, grip, true))) {
-            this.#inputOrder.count();
-            event.preventDefault();
-            this.#invalidate();
-            return;
-        }
-        // Read before anything below changes what is painted: the handle is grabbed where the user saw it
-        // (ADR-0050, item 5).
-        const grabbed = grip !== undefined || event.shiftKey || event.ctrlKey || event.metaKey ? undefined : this.#fillHandle.under(event);
-        this.#reconcileSelection();
-        // With a modifier, a press on a grip is the press on the cell beneath it (ADR-0480, section 3).
-        const at = grip === undefined ? this.#cellUnder(event) : this.#referenceDrag.cellAt(event, grip);
-        if (at === undefined) return;
-        if (grip === undefined && this.#inRowHeadings(event)) {
-            this.#headings.pressRow(event, at.row);
-            return;
-        }
-        this.#inputOrder.count();
-        // A press on a cell while editing may point, and then commits nothing: the keyboard stays in the editor
-        // (ADR-0051).
-        if (this.#point.press(event, at)) {
-            event.preventDefault();
-            // The press is the user's own way back to the edit: a keyboard that had gone to a control on the page
-            // comes back with it, to the surface the edit is typed in, its selection what Point wrote (ADR-0058, SH-35).
-            const surface = this.#editor.open === undefined ? undefined : this.#editText.surface(this.#editor.open);
-            if (surface !== undefined && this.#root.ownerDocument.activeElement !== surface) surface.focus({ preventScroll: true });
-            return;
-        }
-        // While cells are chosen for a Reference, a press that points at nothing commits nothing either: the stage
-        // ends by its own Done or Cancel (ADR-0700 section 12).
-        if (this.#editor.open?.dialog?.stage !== undefined) {
-            event.preventDefault();
-            return;
-        }
-        // A press past an open editor commits it, as Excel's click-away does; a Reject or a refusal holds it,
-        // and the press keeps no meaning of its own: the keyboard stays in the editor (ADR-0034).
-        if (!this.#commits.commit()) {
-            event.preventDefault();
-            this.#invalidate();
-            return;
-        }
-        // A press is a new gesture: a Heading gesture whose release was not heard is over.
-        this.#headings.forget();
-        // A press on the grid ends a release of Tab: the user has come back to it (ADR-0012).
-        this.#tabReleased = false;
-        if (grabbed !== undefined && this.#fillHandle.start(grabbed)) return;
-        const extent = this.#extent;
-        const current = this.#held.selection;
-        const toggling = this.#toggles(event);
-        const next = event.shiftKey ? current.extendTo(at, extent)
-            : toggling ? current.toggleRange(at, extent)
-                : current.click(at, extent);
-        this.#apply(next);
-        // A Ctrl+press that took a cell out of the Selection starts no drag.
-        this.#setDragging(!(toggling && current.contains(at)));
-        this.#invalidate();
-    };
-
-    readonly #onDrag = (event: MouseEvent): void => {
-        if ((event.buttons & 1) === 0) {
-            this.#setDragging(false);
-            return;
-        }
-        // A Heading drag over the header or the cells: only the pointer's column counts (ADR-0050).
-        if (this.#headings.along !== undefined) {
-            if (this.#headings.hears(event)) this.#headings.move(event);
-            return;
-        }
-        if (this.#pointed.takesMove(event)) return;
-        if (event.target !== this.#viewport) return;
-        const at = this.#cellUnder(event);
-        if (at === undefined) return;
-        // A grip drag (ADR-0480) scrolls at the edge as a selecting drag does (section 7).
-        if (this.#referenceDrag.dragging) {
-            this.#referenceDrag.move(at);
-            const gripY = this.#viewportYOf(event);
-            if (gripY !== undefined) this.#edgeScroll.pointerAt(event.offsetX - this.#scrollLeftPx, gripY);
-            return;
-        }
-        if (this.#point.dragging) {
-            this.#point.drag(at);
-            return;
-        }
-        if (this.#fillHandle.dragging ? this.#fillHandle.move(at) : this.#apply(this.#held.selection.extendTo(at, this.#extent))) this.#invalidate();
-        const y = this.#viewportYOf(event);
-        if (y !== undefined) this.#edgeScroll.pointerAt(event.offsetX - this.#scrollLeftPx, y);
-    };
-
-    // A release on the rows is an input answered too, wherever its press was, as the C# core counts it
-    // (ADR-0220): it ends a drag begun there or on the header.
-    readonly #onRelease = (event: MouseEvent): void => {
-        if (event.button !== 0) return;
-        this.#inputOrder.count();
-        this.#invalidate();
-        this.#buttons.release(event);
-        this.#markPresses.release(event);
-    };
-
-    // A drag ends at its release anywhere on the grid, over the header too; released outside it, the next
-    // move without the button ends it (#onDrag). Nothing is heard on the document: every grid on the page
-    // would hear every drag (ADR-0018).
-    readonly #onDragEnd = (event: MouseEvent): void => {
-        // Where a Heading drag is released counts as a move: a fast release reaches another column without
-        // a move between (ADR-0050, item 1; ADR-0012).
-        if (this.#headings.along !== undefined && this.#headings.hears(event)) this.#headings.move(event);
-        // A grip drag's release counts as a move: a fast one reaches its cell with no move between (ADR-0480, section 8).
-        if (this.#referenceDrag.dragging && event.target === this.#viewport) {
-            const at = this.#cellUnder(event);
-            if (at !== undefined) this.#referenceDrag.move(at);
-        }
-        // A fill-handle drag is raised where it is released, and over no cell where it was last reached.
-        if (this.#fillHandle.dragging) {
-            this.#fillHandle.finish(event.target === this.#viewport ? this.#cellUnder(event) : undefined);
-            return;
-        }
-        this.#setDragging(false);
-    };
-
-    // The pointer left the grid: the edge band stops, since outside it no event would contradict a running
-    // timer. The drag stands, and the next move without the button ends it (ADR-0008).
-    readonly #onLeave = (): void => {
-        this.#edgeScroll.stop();
-    };
 
     // The whole text of a cell painted cut or as `####`, or of a header whose label is cut, by the widths the grid decides
     // both from, never by a measurement (ADR-0016, ADR-0021): an estimate errs wide, so a text that is cut is never missed.
@@ -2633,25 +1937,6 @@ export class GridView<Row> {
         if (visible === undefined) return undefined;
         const scrollable = this.#scrollable;
         return cellPosition(visible.start, this.#styles.geometry.pinnedCount > 0 || scrollable === undefined ? 0 : scrollable.start);
-    }
-
-    // Raises the key when it is declared (ADR-0050, item 14), and answers whether it was: the key then means nothing
-    // more to the core, in either state, and the browser does nothing with it either. Nothing is reconciled first:
-    // an open edit is left exactly as it was, and the Selection is the one the grid holds at the key.
-    #raiseDeclaredKey(event: KeyboardEvent, press: KeyPress): boolean {
-        const heard = this.#options.onDeclaredKey;
-        const key = canonicalKey(press);
-        if (heard === undefined || !this.#options.declaredKeys.has(key)) return false;
-        this.#taken(event);
-        const pressed: GridDeclaredKeyPress = Object.freeze({
-            key, editOpen: this.#editor.open !== undefined, selection: this.#held.selection, rowSequenceVersion: this.#handedVersion(),
-        });
-        // An answer still out takes the key's place in the Input Order: every input made after the key is held until it
-        // settles, as behind Blazor's awaited OnDeclaredKey (ADR-0240's note of 2026-10-19). A failure the handler throws
-        // is thrown here, and one its promise rejects with reaches the page as that rejection, unheard.
-        const answer = heard(pressed);
-        if (isThenable(answer)) this.#works.place(() => answer);
-        return true;
     }
 
     // ---- Work of the Consumer's in the Input Order (ADR-0240 sections 6 and 12, ADR-0330 section 10) ----------
@@ -2778,13 +2063,7 @@ export class GridView<Row> {
      * (ADR-0080). For a Consumer's own control beside the grid, such as a Sheet's tabs, that gives it back. */
     focus(): void {
         if (this.#destroyed) throw new Error('This grid was destroyed.');
-        const edit = this.#editor.open;
-        if (edit === undefined) {
-            this.#takeKeyboard();
-            return;
-        }
-        const surface = this.#editor.surfaceOf(edit);
-        if (surface.isConnected) surface.focus({ preventScroll: true });
+        this.#keyboard.focus();
     }
 
     /** Says `sentence` in the live region as a refusal of the grid's own is said (ADR-0033, ADR-0240 section 11). */
@@ -2806,11 +2085,7 @@ export class GridView<Row> {
      */
     returnKeyboard(from?: Element): void {
         if (from !== undefined && !isA(from, 'Element')) throw new TypeError('returnKeyboard is handed the frame that holds the keyboard.');
-        if (this.#destroyed) return;
-        const active = this.#root.ownerDocument.activeElement;
-        const fromFrame = from !== undefined && active !== null && from.contains(active);
-        if (!fromFrame && (!this.#keyboardHere() || this.#onOwnField())) return;
-        this.focus();
+        if (!this.#destroyed) this.#keyboard.comeBack(from);
     }
 
     /**
@@ -2824,19 +2099,7 @@ export class GridView<Row> {
      */
     handKeyboardTo(control: HTMLElement, options?: { readonly preventScroll?: boolean }): void {
         if (!isA(control, 'HTMLElement')) throw new TypeError('handKeyboardTo is handed the element that takes the keyboard.');
-        // A control taken away since has nothing to hand the keyboard to.
-        if (!control.isConnected) return;
-        const { target, field } = keyboardTargetIn(control, 'handKeyboardTo');
-        if (!this.#destroyed && (!this.#keyboardHere() || this.#onOwnField())) return;
-        target.focus({ preventScroll: options?.preventScroll === true });
-        field?.select();
-    }
-
-    // DOM focus on the Formula Bar's text, the Name Box or the Search Box, the fields of the grid's own beside the rows that hold
-    // the keyboard while the user types in them: a hand-back leaves it there (ADR-0021, widened 2026-09-28).
-    #onOwnField(): boolean {
-        const active = this.#root.ownerDocument.activeElement;
-        return active !== null && (active === this.#bar.text || active === this.#bar.nameBox || this.#filterBands.owns(active));
+        this.#keyboard.handTo(control, options?.preventScroll === true);
     }
 
     /**
@@ -2974,184 +2237,6 @@ export class GridView<Row> {
         return sequence === this.#sequence() && source === this.#source;
     }
 
-    // DOM focus leaving the grid ends a release of Tab, as the C# core's key gate does (ADR-0080). The
-    // Keyboard Field left takes the root's ring with it, and the keyboard back in from outside is the
-    // keyboard's, whatever pressed last. An edit left for another control stands (ED-26).
-    readonly #onFocusLeft = (event: FocusEvent): void => {
-        const next = event.relatedTarget;
-        if (event.target === this.#keyField) {
-            this.#typing.settle();
-            this.#markFocusVisible(false);
-            if (isA(next, 'Element')) this.#typing.letCaretGo();
-        }
-        // A key the IME took that is still being told ends here: its keyup, if it comes, is told wherever the
-        // keyboard went, and none of it can start a composition here (ADR-0080). The editor's request that
-        // waited for it is judged where the keyboard is going, since DOM focus is on nothing meanwhile.
-        if (this.#typing.endKey()) this.#editor.focus(isA(next, 'Element') ? next : undefined);
-        if (!isA(next, 'Node') || !this.#root.contains(next)) {
-            this.#tabReleased = false;
-            this.#keyboardByPress = false;
-        }
-    };
-
-    // Focus that lands on the root, on the grid element of a grid that edits, or on the scroller by a press on the rows,
-    // is passed on at once to what holds the keyboard here: an open edit's editor, or the Keyboard Field where the grid has one
-    // (ADR-0080). The keys and aria-activedescendant are never the scroller's (ADR-0033).
-    readonly #onFocused = (event: FocusEvent): void => {
-        const target = event.target;
-        const edit = this.#editor.open;
-        if (edit !== undefined && (this.#onGridElement(target) || target === this.#scroller || target === this.#keyField)) {
-            // Back into a grid whose edit stands, the keyboard is the edit's (ED-26), on the surface it was typed on.
-            const surface = this.#editor.surfaceOf(edit);
-            if (surface.isConnected) surface.focus({ preventScroll: true });
-            return;
-        }
-        // The grid element holds the keyboard itself where the grid has no Keyboard Field (ADR-0610).
-        if (target === this.#root || target === this.#scroller || (target === this.#table && this.#keyField.isConnected)) {
-            this.#takeKeyboard();
-        } else if (target === this.#keyField) {
-            this.#markFocusVisible(!this.#keyboardByPress);
-        }
-    };
-
-    // A press anywhere in the root says the keyboard comes by the pointer now (KB-12). A press while the
-    // Keyboard Field composes ends the composition first, so its text is the grid's ahead of the press: by
-    // its default the press would end it after moving the Focus, and the text would open an edit there
-    // (ADR-0080).
-    readonly #onRootPress = (event: MouseEvent): void => {
-        // A scroll the browser has not reported yet, written by a script just before the press, is read now: the
-        // browser reports it at its next frame, after this press, and the cell under the pointer is where the content
-        // stands, not where the offset last heard put it (ADR-0012, 2026-10-29). With nothing moved, nothing is done.
-        this.#onScroll();
-        // A new press, whose own button, if it is one, is noted after this: one before it whose release went
-        // unheard is over.
-        this.#buttons.dropPress();
-        this.#markPresses.dropPresses();
-        this.#statusLine.pressed();
-        // Ended before the press is marked: the field left says the keyboard has gone (#onFocusLeft).
-        if (this.#typing.isComposing && event.button === 0) this.#keyField.blur();
-        this.#keyboardByPress = true;
-        // A press anywhere else in the instance dismisses a popover, and keeps its own meaning: where it lands
-        // decides where the keyboard goes (ADR-0010, ADR-0039).
-        // The ▾ of the column menu standing is not elsewhere: its click closes that menu, as a toggle.
-        const popover = this.#popovers.standing;
-        const pressed = this.#header.partAt(event.target);
-        const toggle = popover?.kind === 'column' && pressed?.kind === 'menu' && pressed.column === popover.column;
-        if (popover !== undefined && !toggle && !(isA(event.target, 'Node') && popover.element.contains(event.target))) {
-            this.#popovers.close(false);
-        }
-        this.#buttons.leaveCellPressed(event.target);
-    };
-
-    readonly #onRootRelease = (event: MouseEvent): void => {
-        this.#markPresses.releasedAt(event.target);
-        this.#statusLine.released(event.target);
-        // Control with the primary button raises the Context Menu as it is pressed on macOS, and none elsewhere: released,
-        // it is no press a later contextmenu (a long touch, the menu key) was raised by. The secondary button's raises
-        // it after its release on Windows, so that press stays noted, and so does one whose contextmenu a pending
-        // commit holds for its turn.
-        if (event.button === 0 && !this.#inputOrder.answerOut) this.#contextMenu.released();
-    };
-
-    // The root's keyup: a key the IME took in the Keyboard Field has been told whole, since everything it owed
-    // the page came before it, so the editor's request that waited for it is granted (ADR-0080).
-    readonly #onKeyUp = (): void => {
-        if (this.#typing.endKey()) this.#editor.focus();
-    };
-
-    // The root's ring while its Keyboard Field holds a keyboard that did not come of a press: a text field
-    // matches :focus-visible on every focus, so it cannot say how the keyboard arrived (KB-12, ADR-0080).
-    #markFocusVisible(on: boolean): void {
-        this.#root.toggleAttribute('data-ex-focus-visible', on);
-    }
-
-    // An event on the grid element, or on the root, which is focusable so that focus handed to it, by a script or a
-    // test's driver, comes to the grid: the root hands it on as it arrives, and an event dispatched on it is the grid's
-    // as it was while the root was the tab stop (ADR-0610).
-    #onGridElement(target: EventTarget | null): boolean {
-        return target === this.#table || target === this.#root;
-    }
-
-    // Whether an event is on what holds the keyboard with no edit open: the grid's own, never a control's inside it.
-    #onGridKeyboard(target: EventTarget | null): boolean {
-        return this.#onGridElement(target) || target === this.#keyField;
-    }
-
-    // Puts the keyboard where the grid holds it with no edit open: its Keyboard Field where it has one, its
-    // grid element otherwise (ADR-0080, ADR-0610).
-    #takeKeyboard(): void {
-        const field = this.#keyField;
-        if (field.isConnected) field.focus({ preventScroll: true });
-        else this.#table.focus({ preventScroll: true });
-    }
-
-    // Text typed whole opens Overwrite on the Focus, aimed at what was painted as it began: a Selection dropped since, or
-    // dropped before it and not yet painted then, throws the text away (ADR-0142).
-    #typeAimed(text: string, aim: TypingAim | undefined): void {
-        this.#inputOrder.count();
-        this.#reconcileSelection();
-        if (aim !== undefined) this.#aims.takeUp(aim);
-        this.#editor.tryOpen('overwrite', text);
-        this.#invalidate();
-    }
-
-    // A double click on the rows (ADR-0063): on a cell that edits it opens the edit on its text, in Caret;
-    // elsewhere the Consumer hears it, with the Focus its presses placed. While an edit is open it is the
-    // editor's, and the editor's own takes no part here.
-    readonly #onDoubleClick = (event: MouseEvent): void => {
-        if (event.button === 0 && this.#rowResize.fit(event)) return;
-        // A double click on a Row Heading is two presses on it, and opens nothing (ADR-0050, item 1).
-        if (event.button !== 0 || event.target !== this.#viewport || this.#editor.open !== undefined || this.#inRowHeadings(event) || this.#pointed.tookPress()) return;
-        this.#reconcileSelection();
-        const at = this.#cellUnder(event);
-        if (at === undefined) return;
-        this.#inputOrder.count();
-        this.#invalidate();
-        if (this.#entries.isEditableCell(at)) {
-            this.#apply(this.#held.selection.click(at, this.#extent));
-            if (this.#entries.typesInto(at)) this.#editor.start(at, 'caret', this.#entries.openingTextAt(at), 'cell', true);
-            return;
-        }
-        this.#entries.tellEditNotOpened(at);
-        this.#options.onCellDoubleClick?.(at);
-    };
-
-    // The move listeners stand only while a drag runs, so a pointer passing over costs nothing. Whatever
-    // ends a drag ends a Heading drag, a press on the header and the edge band with it.
-    #setDragging(dragging: boolean): void {
-        if (!dragging) {
-            this.#headings.forget();
-            this.#fillHandle.endDrag();
-            this.#referenceDrag.endDrag();
-            this.#touch.endDrag();
-            this.#point.endDrag();
-            this.#pointed.endDrag();
-        }
-        if (dragging === this.#dragging) return;
-        this.#dragging = dragging;
-        // A drag over a Row Panel is over the row it is open under, not over what is in it (ADR-0876 section 1).
-        this.#spacer.toggleAttribute('data-ex-dragging', dragging);
-        if (!dragging) this.#message.dragEnded();
-        if (dragging) {
-            this.#viewport.addEventListener('mousemove', this.#onDrag);
-            this.#header.element.addEventListener('mousemove', this.#onDrag);
-            this.#root.addEventListener('mouseup', this.#onDragEnd);
-            this.#root.addEventListener('mouseleave', this.#onLeave);
-        } else {
-            // The Name Box names the Focus again once the button is up, where a drag showed its size (ADR-0052).
-            if (this.#options.formulaBar.nameBoxSizeLabel !== undefined) this.#invalidate();
-            this.#viewport.removeEventListener('mousemove', this.#onDrag);
-            this.#header.element.removeEventListener('mousemove', this.#onDrag);
-            this.#root.removeEventListener('mouseup', this.#onDragEnd);
-            this.#root.removeEventListener('mouseleave', this.#onLeave);
-        }
-    }
-
-    // Whether a press adds or takes out (ADR-0012): Ctrl, or Meta where Meta is Command; Shift outranks it.
-    #toggles(event: MouseEvent): boolean {
-        return !event.shiftKey && (event.ctrlKey || (event.metaKey && this.#metaIsPrimary));
-    }
-
     // Where the readable area begins over the painted rows, for a handle held at its edge: its top below the first
     // painted row's top, and its left in the content's coordinates.
     #readableEdge(visible: RowRange, geometry: ViewportGeometry): ReadableEdge {
@@ -3161,156 +2246,6 @@ export class GridView<Row> {
             leftPx: Math.min(Math.max(this.#scrollLeftPx, 0), columns.maxScrollLeftPx) + columns.pinnedWidthPx,
         };
     }
-
-    // ---- The header: its press, its click and the Heading drag (ADR-0012, ADR-0050 item 1) -------------
-
-    // A press on the header. The click sorts on a plain grid, so the press selects nothing until the
-    // pointer reaches another column; released where it was pressed, it is a click (ADR-0012, 2026-09-29).
-    readonly #onHeaderPress = (event: MouseEvent): void => {
-        this.#inputOrder.count();
-        this.#invalidate();
-        if (this.#pointed.takesHeaderPress(event)) return;
-        // A new press is a new story: a release outside the header raises no click, and a flag left
-        // standing would eat the next genuine sort.
-        this.#gestureConsumedClick = false;
-        this.#tabReleased = false;
-        // A press on the header's checkbox is the checkbox's: it neither sorts, selects nor drags, never takes the
-        // keyboard, and notes the order and source it was made under for its click (ADR-0043, MK-9).
-        if (event.target === this.#rowMarks.headerBox) {
-            event.preventDefault();
-            if (event.button === 0) {
-                this.#markPresses.headerPressed();
-            }
-            return;
-        }
-        if (event.button !== 0) return;
-        // A press on a ▾ is the button's: its click opens the menu, and it neither sorts nor drags. It never takes
-        // the keyboard itself: an edit the click cannot commit keeps it in the editor (ADR-0034), and a menu the
-        // click opens takes it from where it is.
-        const part = this.#header.partAt(event.target);
-        if (part !== undefined && part.kind !== 'grip') {
-            event.preventDefault();
-            return;
-        }
-        // A press on a grip begins a resize (ADR-0016); its click is the gesture's, never the header's.
-        if (part !== undefined) {
-            this.#columnDrag.beginResize(part.index, event);
-            return;
-        }
-        if (event.target !== this.#header.element) return;
-        // A press on a heading commits an open edit first (ED-26); one the edit holds sorts and selects
-        // nothing, and the keyboard stays in the editor (ADR-0034).
-        if (!this.#commits.commit()) {
-            event.preventDefault();
-            this.#gestureConsumedClick = true;
-            return;
-        }
-        // Where a reorder is heard, or a Group Panel stands to drop it on (ADR-0862), dragging a header moves it
-        // (ADR-0011); elsewhere a press on a heading begins a Heading drag (ADR-0050, item 1).
-        if (this.#options.onColumnOrderChanged !== undefined || this.#options.grouping?.shown === true) {
-            this.#columnDrag.beginReorder(event);
-            return;
-        }
-        this.#reconcileSelection();
-        const column = this.#headerColumnAt(event);
-        if (column === undefined) return;
-        this.#headings.pressColumn(event, column);
-    };
-
-    // The click that ends a gesture on the header is its tail, which has been answered: it sorts nothing.
-    #consumeClick(): void {
-        this.#gestureConsumedClick = true;
-    }
-
-    // Clicking a column header sorts, and never selects the column; Shift+click selects whole columns and
-    // Ctrl+click adds or takes one out, and neither sorts (ADR-0012). What the Sort does to the rows is the
-    // source's (ADR-0001, ADR-0011).
-    readonly #onHeaderClick = (event: MouseEvent): void => {
-        this.#inputOrder.count();
-        this.#invalidate();
-        if (this.#pointed.tookPress()) return;
-        if (event.target === this.#rowMarks.headerBox) {
-            const press = this.#markPresses.takeHeaderPress();
-            if (this.#commits.commit()) this.#markPresses.pressHeader(press);
-            return;
-        }
-        // A Heading drag's click is the gesture's tail, not a sort.
-        if (this.#gestureConsumedClick) {
-            this.#gestureConsumedClick = false;
-            if (this.#headings.along !== undefined) this.#setDragging(false);
-            return;
-        }
-        // A press whose release was not heard ends with its click.
-        const dragged = this.#headings.draggedAtClick(event);
-        if (dragged !== undefined) {
-            this.#gestureConsumedClick = false;
-            this.#setDragging(false);
-            if (dragged) return;
-        }
-        // A ▾ carries its column's name, so a click that lands after the columns moved and before the header is
-        // painted again acts on the column it showed, or on nothing once that column has gone (principle 6).
-        const part = this.#header.partAt(event.target);
-        if (part?.kind === 'menu' && event.button === 0) {
-            this.#columnMenu.toggle(part.column);
-            return;
-        }
-        // A Header Button carries its header's place (ADR-0911), and an open edit is settled first, as by a press on a header.
-        if (part?.kind === 'button') {
-            if (event.button === 0 && this.#commits.commit()) this.#pressHeaderButton(part.place);
-            return;
-        }
-        // A toggle carries its group's id, so a click that lands after the groups changed acts on the group as it
-        // shows now, or on nothing once the group draws no toggle (ADR-0400 section 5). An open edit is settled first,
-        // as by a press on a header.
-        if (part?.kind === 'toggle') {
-            if (event.button !== 0 || !this.#commits.commit()) return;
-            const group = this.#options.headerGroups.find(candidate => candidate.id === part.group);
-            if (group?.expanded !== undefined) this.#toggleGroup(group);
-            return;
-        }
-        if (event.button !== 0 || event.target !== this.#header.element) return;
-        this.#reconcileSelection();
-        // The corner where the two Headings meet selects all (ADR-0050), as Ctrl+A does, and puts the Focus on the
-        // top-left cell on screen, as a Heading click puts it on the first row or column on screen (ADR-0052).
-        if (this.#rowHeadings.style !== undefined && this.#styles.geometry.isInLead(event.offsetX, this.#scrollLeftPx)) {
-            this.#selectAllFromCorner();
-            return;
-        }
-        const column = this.#headerColumnAt(event);
-        if (column === undefined) return;
-        const extent = this.#extent;
-        const current = this.#held.selection;
-        if (event.shiftKey || this.#toggles(event)) {
-            // Selection is positional: a column that cannot be sorted is selected like any other. From
-            // nothing selected, the Focus is on the first row on screen (KB-9).
-            if (extent.rowCount <= 0) return;
-            this.#apply(event.shiftKey
-                ? current.extendToColumn(column, extent, this.#firstVisibleRow)
-                : current.toggleColumn(column, extent, this.#firstVisibleRow));
-            return;
-        }
-        const { column: declared } = itemAt(this.#options.columns, column);
-        if (declared.queryable === false) return;
-        this.#source.setSorts(nextSort(this.#state.sorts, declared.name));
-    };
-
-    // A double click on a grip is Size to fit (ADR-0016, FN-12a): each column it acts on is fixed at its
-    // header's need and every value the grid holds, not only the painted rows, or a column fitted a moment ago
-    // shows #### a few rows down; bounded by the declaration.
-    readonly #onHeaderDoubleClick = (event: MouseEvent): void => {
-        const part = this.#header.partAt(event.target);
-        const heard = this.#options.onColumnWidthChanged;
-        if (part?.kind !== 'grip' || heard === undefined || this.#pointed.tookPress()) return;
-        this.#inputOrder.count();
-        this.#invalidate();
-        this.#reconcileSelection();
-        const changes = columnsResizedWith(this.#held.selection.wholeColumns(this.#extent), part.index)
-            // Only a column that paints its value is fitted to it (ADR-0020).
-            .filter(column => itemAt(this.#options.columns, column).paintsValue)
-            .map(column => ({ column: itemAt(this.#options.columns, column).column.name, widthPx: this.#fittedPx(column) }));
-        // Decided before the first is heard: a Consumer answering it with new columns does not move the rest.
-        for (const change of changes) heard(change);
-    };
 
     #fittedPx(index: number): number {
         const { column, spec } = itemAt(this.#options.columns, index);
@@ -3332,67 +2267,16 @@ export class GridView<Row> {
         return index < 0 ? undefined : index;
     }
 
-    // The column a press or a click on the header names, or none: the corner where the Headings meet names
-    // none, nor does the dead space past the last column, where columnAt would clamp for a drag, nor a Header
-    // Group's rectangle, which is not the leaf under it (ADR-0032).
-    #headerColumnAt(event: MouseEvent): number | undefined {
-        const column = this.#columnUnderHeader(event);
-        if (column === undefined) return undefined;
-        const layout = this.#options.headerLayout;
-        if (layout.tierCount > 0 && event.offsetY < this.#headerPx - (layout.leafTierSpanOf(column) * this.#options.metrics.headerHeightPx)) {
-            return undefined;
-        }
-        return column;
-    }
-
-    // The column under a press on the header, whatever tier it is in: none in the corner where the Headings
-    // meet, or past the last column, where columnAt would clamp for a drag.
-    #columnUnderHeader(event: MouseEvent): number | undefined {
-        const geometry = this.#styles.geometry;
-        const x = event.offsetX;
-        if (!Number.isFinite(x) || !Number.isFinite(event.offsetY) || geometry.isInLead(x, this.#scrollLeftPx)
-            || x < 0 || x >= geometry.totalWidthPx) return undefined;
-        return geometry.columnAt(x, this.#scrollLeftPx);
-    }
-
     // The row the Focus lands on when a Column Heading is pressed: the first on screen, so the Viewport
     // does not move for a press on the header (KB-9).
     get #firstVisibleRow(): number {
         return this.#visible?.start ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- KB-9: with no row painted the Focus goes on the first row, as the C# core puts it
     }
 
-    #selectAllFromCorner(): void {
-        const extent = this.#extent;
-        if (extent.rowCount <= 0 || extent.columnCount <= 0) return;
-        let all = this.#held.selection.selectAll(extent, this.#pager.selectAllContext(extent));
-        const [whole] = all.ranges;
-        const topLeft = this.#firstVisibleCell();
-        if (whole !== undefined && topLeft !== undefined && rangeContains(whole, topLeft)) all = all.place(whole, topLeft, extent);
-        this.#apply(all);
-    }
-
-    // Whether a pointer on the rows or the header is over the Row Headings' strip, which names no column (ADR-0050, item 1).
-    #inRowHeadings(at: { readonly offsetX: number }): boolean {
-        return this.#rowHeadings.style !== undefined && this.#styles.geometry.isInLead(at.offsetX, this.#scrollLeftPx);
-    }
-
     // The column the Focus lands in when a Row Heading is pressed: the first on screen, so the Viewport does not
     // move for a press on the band (KB-9).
     get #firstVisibleColumn(): number {
         return this.#firstVisibleCell()?.column ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- KB-9: with no row painted the Focus goes on the first column, as the C# core puts it
-    }
-
-    // ---- The edge band (ADR-0008) -------------------------------------------------------------------------
-
-    // Where a pointer on the Viewport stands in its readable box, down from the top of the rows, or none
-    // with no rows painted to read it against.
-    #viewportYOf(event: MouseEvent): number | undefined {
-        const geometry = this.#geometry;
-        const visible = this.#visible;
-        const point = this.#pointOf(event);
-        return geometry === undefined || visible === undefined || point === undefined
-            ? undefined
-            : point.y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#scrollTopPx);
     }
 
     // The model scrolled a step, which the next pass writes with the rows it paints there, and the slice resolved at it.
@@ -3404,47 +2288,6 @@ export class GridView<Row> {
         this.#scrollOwed = true;
         this.#resolve();
         return true;
-    }
-
-    // The cell under a pointer on the Viewport, by arithmetic on its offsets (ADR-0012): rows counted from
-    // the row painted first, columns from the content's left edge.
-    #cellUnder(event: MouseEvent): CellPosition | undefined {
-        const point = this.#pointOf(event);
-        return point === undefined ? undefined : this.#cellAt(point.x, point.y);
-    }
-
-    // Where a pointer event is, in offsets into the Viewport. A press on the scroll content itself is one the browser
-    // aimed before the grid had painted at a scroll it had not reported yet: #onRootPress reads that scroll first, and
-    // the press is then read where it was made, from the content's own offsets, the scroll offset and the header band,
-    // as the Viewport's offsets would read it (ADR-0012, 2026-10-29 and 2026-12-14). Its place in the content is the
-    // browser's fact, not a measurement. Outside the readable box there is no cell to read.
-    #pointOf(event: MouseEvent): { readonly x: number; readonly y: number } | undefined {
-        if (event.target !== this.#spacer) return { x: event.offsetX, y: event.offsetY };
-        const geometry = this.#geometry;
-        const visible = this.#visible;
-        if (geometry === undefined || visible === undefined) return undefined;
-        const readable = event.offsetY - this.#scrollTopPx - this.#bandHeightPx;
-        if (readable < 0 || readable >= geometry.viewportHeightPx) return undefined;
-        return { x: event.offsetX, y: readable - geometry.offsetPxOf(visible.start) + geometry.contentOffsetAt(this.#scrollTopPx) };
-    }
-
-    // The row a drag under way began on, which alone it reads among the group rows held (ADR-0711); none while no drag
-    // is, when a held row's pixels are its own.
-    get #draggedFrom(): number | undefined {
-        if (!this.#dragging) return undefined;
-        return this.#held.selection.focus?.row ?? -1; // oxlint-disable-line ex-grid/no-stand-in-default -- a drag with no Focus began on no row, and no row is held at -1
-    }
-
-    // The cell at a pair of offsets into the Viewport, whose top edge is the first painted row's.
-    #cellAt(x: number, y: number): CellPosition | undefined {
-        const geometry = this.#geometry;
-        const visible = this.#visible;
-        if (geometry === undefined || visible === undefined) return undefined;
-        // Read in the readable area, where a band's pixels are its Pinned Row's (ADR-0600).
-        const row = geometry.rowAtReadable(y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#scrollTopPx), this.#scrollTopPx,
-            this.#draggedFrom);
-        const column = this.#styles.geometry.columnAt(x, this.#scrollLeftPx);
-        return row === undefined || column === undefined ? undefined : cellPosition(row, column);
     }
 
     #cellId(position: CellPosition): string {
@@ -3484,33 +2327,6 @@ export class GridView<Row> {
         return undefined;
     }
 
-    // A Chrome slot's control takes the keyboard (ADR-0204, ADR-0390). A focus the grid owes, the one a menu's
-    // opening asked for, is taken wherever DOM focus stands, as the built-in menu takes it: a press on a ▾ never moves
-    // the keyboard itself (ADR-0039). Any other only while the keyboard is still this grid's, so a grid or a field
-    // of the page's the user has moved to keeps it.
-    #takeChromeFocus(control: HTMLElement, preventScroll: boolean, owed: boolean): void {
-        if (!control.isConnected) return;
-        // A focus the grid asked for is the grid's to give wherever its contents stand, a Wrapper's popover outside the
-        // root included; but not once the user took the keyboard to another grid meanwhile (ADR-0204, SRV-5).
-        if (owed ? this.#keyboardInAnotherGrid() : !this.#keyboardHere()) return;
-        keyboardTargetIn(control, 'takeFocus').target.focus({ preventScroll });
-    }
-
-    // DOM focus in a grid that is not this one: another on the page, or one nested in this root.
-    #keyboardInAnotherGrid(): boolean {
-        const grid = this.#root.ownerDocument.activeElement?.closest('.ex-grid');
-        return grid !== null && grid !== undefined && grid !== this.#root;
-    }
-
-    // DOM focus inside this root and not in a grid nested in it, or on nothing; or, while the keyboard is
-    // moving, where it is going.
-    #keyboardHere(toward?: Element): boolean {
-        const active = toward ?? this.#root.ownerDocument.activeElement;
-        const doc = this.#root.ownerDocument;
-        return active === null || active === doc.body || active === doc.documentElement
-            || (this.#root.contains(active) && active.closest('.ex-grid') === this.#root);
-    }
-
     // The colours of the References in the open edit's text (ADR-0057), asked of the Consumer only when the text or
     // the function changed since it was last asked; none while no edit is open.
     #colouring(): ReferenceColouring {
@@ -3539,26 +2355,23 @@ export class GridView<Row> {
     // A band of Pinned Rows lets every press through to the rows' layer beneath it, but an action's button or a row's
     // checkbox in it takes its own, as it does among the scrolling rows (ADR-0600, ADR-0020, ADR-0043).
     #listenOnBand(band: HTMLElement): void {
-        band.addEventListener('mousedown', this.#buttons.onPress);
-        band.addEventListener('click', this.#buttons.onClick);
-        band.addEventListener('mousedown', this.#markPresses.onPress);
-        band.addEventListener('click', this.#markPresses.onClick);
-        band.addEventListener('mouseup', this.#onRelease);
-        // A Reference Outline's grip drawn in a band (ADR-0480): #onPress answers only a grip there.
-        band.addEventListener('mousedown', this.#onPress);
+        this.#hear(band, 'mousedown', this.#buttons.onPress);
+        this.#hear(band, 'click', this.#buttons.onClick);
+        this.#hear(band, 'mousedown', this.#markPresses.onPress);
+        this.#hear(band, 'click', this.#markPresses.onClick);
+        this.#hear(band, 'mouseup', this.#presses.onRelease);
+        // A Reference Outline's grip drawn in a band (ADR-0480): the press answers only a grip there.
+        this.#hear(band, 'mousedown', this.#presses.onPress);
         // A Row Heading's grip in it is double-clicked, and opens the Context Menu, as one in the rows does (ADR-0871).
-        band.addEventListener('dblclick', this.#onDoubleClick);
-        band.addEventListener('contextmenu', this.#contextMenu.onContextMenu);
-        this.#stops.push(() => {
-            band.removeEventListener('contextmenu', this.#contextMenu.onContextMenu);
-            band.removeEventListener('dblclick', this.#onDoubleClick);
-            band.removeEventListener('mousedown', this.#onPress);
-            band.removeEventListener('mousedown', this.#buttons.onPress);
-            band.removeEventListener('click', this.#buttons.onClick);
-            band.removeEventListener('mousedown', this.#markPresses.onPress);
-            band.removeEventListener('click', this.#markPresses.onClick);
-            band.removeEventListener('mouseup', this.#onRelease);
-        });
+        this.#hear(band, 'dblclick', this.#presses.onDoubleClick);
+        this.#hear(band, 'contextmenu', this.#contextMenu.onContextMenu);
+    }
+
+    // Hears an event on an element of the grid's until the grid is destroyed.
+    #hear<K extends keyof HTMLElementEventMap>(element: HTMLElement, kind: K, heard: (event: HTMLElementEventMap[K]) => void,
+        options?: boolean | AddEventListenerOptions): void {
+        element.addEventListener(kind, heard, options);
+        this.#stops.push(() => { element.removeEventListener(kind, heard, options); });
     }
 
     // ---- Painting -------------------------------------------------------------------------------------
@@ -3937,7 +2750,7 @@ export class GridView<Row> {
         // it held comes back to the grid rather than falling to the page.
         if (slotHeld !== undefined && doc.activeElement !== slotHeld) {
             if (slotHeld.isConnected) slotHeld.focus({ preventScroll: true });
-            else if (!this.#root.contains(doc.activeElement)) this.#takeKeyboard();
+            else if (!this.#root.contains(doc.activeElement)) this.#keyboard.take();
         }
     }
 
@@ -3993,7 +2806,7 @@ export class GridView<Row> {
             onClear: () => {
                 const { filter: now } = this.#state;
                 this.#source.setFilter(now?.opaque === undefined ? undefined : { columns: {}, opaque: now.opaque });
-                this.#takeKeyboard();
+                this.#keyboard.take();
                 this.#invalidate();
             },
         });

@@ -20,9 +20,9 @@ import type { OrderTaken } from './order-taken';
 
 /** What the status line asks of the grid. */
 export type StatusLineHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'columnNames' | 'commits' | 'destroyed' | 'extent' | 'inputOrder' | 'invalidate' | 'labelOf'
-    | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root'
-    | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'state' | 'stepToError' | 'takeKeyboard'
+    'apply' | 'columnNames' | 'commits' | 'destroyed' | 'errorStep' | 'extent' | 'inputOrder' | 'invalidate'
+    | 'keyboard' | 'labelOf' | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'reconcileSelection'
+    | 'reveals' | 'root' | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'state'
     | 'totalRows'>;
 
 /** Draws the line after the rows, asks for the figures it shows, and takes its buttons' presses. */
@@ -214,7 +214,7 @@ export class StatusLine<Row> {
         const extent = this.#grid.extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) return;
         this.#grid.apply(this.#grid.selection.selectAll(extent));
-        this.#grid.takeKeyboard();
+        this.#grid.keyboard.take();
         this.#grid.invalidate();
     };
 
@@ -224,7 +224,7 @@ export class StatusLine<Row> {
         const focus = this.#grid.selection.focus;
         if (this.#grid.destroyed || focus === undefined) return;
         this.#grid.reveals.show(focus);
-        this.#grid.takeKeyboard();
+        this.#grid.keyboard.take();
         this.#grid.invalidate();
     };
 
@@ -249,7 +249,7 @@ export class StatusLine<Row> {
         this.#markResultPress = undefined;
         const marks = this.#grid.rowMarks.marks;
         if (this.#grid.destroyed || marks === undefined || !this.#grid.commits.commit()) return;
-        this.#grid.takeKeyboard();
+        this.#grid.keyboard.take();
         if (!this.#grid.markPresses.holds(press)) return;
         this.#grid.markPresses.raise(marks, { kind: 'allRows', marked: true, rowSequenceVersion: this.#grid.state.rowSequenceVersion });
     };
@@ -378,8 +378,8 @@ export class StatusLine<Row> {
         // An edit left open commits first, as the line's other buttons commit it (ED-26): the step would otherwise move
         // the Focus out from under it.
         if (this.#grid.destroyed || this.#grid.options.findError === undefined || !this.#grid.commits.commit()) return;
-        this.#grid.takeKeyboard();
-        this.#grid.stepToError(false);
+        this.#grid.keyboard.take();
+        this.#grid.errorStep.take(false);
     };
 
     // The grid goes: nothing is asked for any more, and a Chrome's contents of the line go with it.

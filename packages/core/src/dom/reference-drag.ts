@@ -19,7 +19,7 @@ import type { PointedText } from './pointing';
 /** What dragging a Reference Outline asks of the grid. */
 export type ReferenceDragHost<Row> = Pick<GridHost<Row>,
     'askReferences' | 'bands' | 'editText' | 'extent' | 'geometry' | 'help' | 'inputOrder' | 'invalidate' | 'openEdit'
-    | 'options' | 'point' | 'readableEdge' | 'referenceOutlines' | 'root' | 'scrollLeftPx' | 'setDragging' | 'styles'
+    | 'options' | 'point' | 'presses' | 'readableEdge' | 'referenceOutlines' | 'root' | 'scrollLeftPx' | 'styles'
     | 'visible'>;
 
 // A grip as it was drawn (ADR-0480): in the pinned layer or the scrolling one, and in a band of Pinned Rows, whose
@@ -177,7 +177,7 @@ export class ReferenceDrag<Row> {
             },
         };
         this.#grid.root.setAttribute('data-ex-reference-drag', gripCursor(grip.kind));
-        this.#grid.setDragging(true);
+        this.#grid.presses.setDragging(true);
         // The keyboard stays in the edit, and comes back to its surface from a control it had gone to (ADR-0058, SH-35).
         if (surface !== undefined && this.#grid.root.ownerDocument.activeElement !== surface) surface.focus({ preventScroll: true });
         return true;
@@ -197,7 +197,7 @@ export class ReferenceDrag<Row> {
         const moveReference = this.#grid.options.referenceOutlines.moveReference;
         if (drag === undefined) return false;
         if (edit === undefined || edit !== drag.edit || moveReference === undefined || this.#grid.editText.of(edit) !== drag.written) {
-            this.#grid.setDragging(false);
+            this.#grid.presses.setDragging(false);
             return false;
         }
         const extent = this.#grid.extent;
@@ -239,7 +239,7 @@ export class ReferenceDrag<Row> {
     cancel(): boolean {
         const drag = this.#drag;
         const edit = this.#grid.openEdit;
-        this.#grid.setDragging(false);
+        this.#grid.presses.setDragging(false);
         if (drag === undefined || edit === undefined || edit !== drag.edit || this.#grid.editText.of(edit) !== drag.written) return false;
         const { before } = drag;
         // The drag's step is taken back with it: nothing is left to undo of a drag cancelled.

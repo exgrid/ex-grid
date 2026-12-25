@@ -6,7 +6,7 @@ import type { GridHost } from './grid-host';
 
 /** What the hover band asks of the grid. */
 export type HoverBandHost<Row> = Pick<GridHost<Row>,
-    'cellUnder' | 'invalidate' | 'rowPanels' | 'viewport'>;
+    'invalidate' | 'pointer' | 'rowPanels' | 'viewport'>;
 
 /** Follows the pointer from row to row, so the row under it can be painted as hovered. */
 export class HoverBand<Row> {
@@ -31,7 +31,7 @@ export class HoverBand<Row> {
             if (!(isA(event.target, 'Node') && this.#grid.viewport.contains(event.target)) || this.#grid.rowPanels.contains(event.target)) this.drop();
             return;
         }
-        const row = this.#grid.cellUnder(event)?.row;
+        const row = this.#grid.pointer.cellUnder(event)?.row;
         if (row === this.#over) return;
         this.#over = row;
         this.#grid.invalidate();
