@@ -16,16 +16,20 @@ public static class PivotLayoutJson
     public const int Version = 1;
 
     /// <summary>The newest version this reader reads, and the one this writer writes for a layout
-    /// that places Σ Values (ADR-0782): a reader of an earlier version refuses it, where it would
-    /// otherwise show Σ Values innermost.</summary>
-    public const int NewestVersion = 3;
+    /// that groups a field (ADR-0783): a reader of an earlier version refuses it, where it would
+    /// otherwise show every number or date by itself.</summary>
+    public const int NewestVersion = 4;
+
+    // A layout that places Σ Values (ADR-0782): a reader of an earlier version would show it innermost.
+    private const int ValuesPositionVersion = 3;
 
     // A Label or Value Filter's version (ADR-0641): a reader of version 1 refuses it, where it would
     // otherwise show the report unfiltered.
     private const int FiltersVersion = 2;
 
     private static int VersionOf(PivotLayout layout)
-        => layout.ValuesPosition is not null ? NewestVersion
+        => layout.Groups.Count > 0 ? NewestVersion
+            : layout.ValuesPosition is not null ? ValuesPositionVersion
             : layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.LabelFilter is not null || p.ValueFilter is not null) ? FiltersVersion
             : Version;
 
@@ -46,6 +50,7 @@ public static class PivotLayoutJson
             json.WriteBoolean("grandTotalRow", layout.GrandTotalRow);
             json.WriteBoolean("grandTotalColumn", layout.GrandTotalColumn);
             json.WriteBoolean("repeatItemLabels", layout.RepeatItemLabels);
+            PivotFieldGroupJson.WriteGroups(json, layout.Groups);
             WritePlacements(json, "filters", layout.Filters);
             WritePlacements(json, "rows", layout.Rows);
             WritePlacements(json, "columns", layout.Columns);
@@ -105,15 +110,28 @@ public static class PivotLayoutJson
         int? valuesPosition = null;
         if (root.TryGetProperty("valuesPosition", out var position))
         {
-            if (number < NewestVersion)
+            if (number < ValuesPositionVersion)
                 throw new FormatException($"A Pivot Layout of version {number} has no 'valuesPosition'.");
             if (position.ValueKind != JsonValueKind.Number || !position.TryGetInt32(out var place) || place < 0)
                 throw new FormatException("'valuesPosition' is a whole number from 0.");
             valuesPosition = place;
         }
 
+        var groups = Array(root, "groups").Select(PivotFieldGroupJson.Read).ToArray();
+        if (groups.Length > 0 && number < NewestVersion)
+            throw new FormatException($"A Pivot Layout of version {number} has no 'groups'.");
+        try
+        {
+            PivotFieldGroups.Checked(groups, nameof(json));
+        }
+        catch (ArgumentException error)
+        {
+            throw new FormatException($"A Pivot Layout's 'groups' cannot be: {Sentence(error)}", error);
+        }
+
         var layout = new PivotLayout
         {
+            Groups = groups,
             Form = Parse(root, "form", ParseForm, PivotReportForm.Compact),
             ValuesAxis = Parse(root, "valuesAxis", text => text switch
             {
@@ -286,7 +304,7 @@ public static class PivotLayoutJson
     }
 
     // An ArgumentException's own sentence, without the parameter's name and value .NET appends to it.
-    private static string Sentence(ArgumentException error)
+    internal static string Sentence(ArgumentException error)
         => error.Message.IndexOf(" (Parameter '", StringComparison.Ordinal) is >= 0 and var cut ? error.Message[..cut] : error.Message;
 
     private static PivotItemKey[] ReadKeys(JsonElement element, string name)

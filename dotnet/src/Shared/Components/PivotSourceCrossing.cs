@@ -32,6 +32,7 @@ internal static class PivotSourceCrossing
         json.WriteBoolean("countsItems", features.CountsItems);
         json.WriteBoolean("answersLevels", features.AnswersLevels);
         json.WriteBoolean("excludesPaths", features.ExcludesPaths);
+        json.WriteBoolean("groupsFields", features.GroupsFields);
     }
 
     /// <summary>The answer of <paramref name="source"/> to a question of the browser's, of the kind
@@ -46,11 +47,13 @@ internal static class PivotSourceCrossing
             case "aggregate":
                 var aggregate = PivotJson.ReadQuery(Must(query));
                 return await FromSourceAsync(() => source.AggregateAsync(aggregate, token), answer => Keyed(source, PivotJson.Write(answer),
-                    answer.IsRefused ? [] : [.. answer.Rows.Concat(answer.Columns).Select(axis => (axis.Field, axis.Items))]));
+                    answer.IsRefused ? [] : [.. answer.Rows.Concat(answer.Columns)
+                        .Where(axis => !aggregate.Groups.Any(group => group.Name == axis.Field))
+                        .Select(axis => (axis.Field, axis.Items))]));
             case "items":
                 var asked = PivotJson.ReadItemsQuery(Must(query));
                 return await FromSourceAsync(() => source.ItemsAsync(asked, token),
-                    page => Keyed(source, PivotJson.Write(page), page.IsRefused ? [] : [(asked.Field, page.Items)]));
+                    page => Keyed(source, PivotJson.Write(page), page.IsRefused || asked.Group is not null ? [] : [(asked.Field, page.Items)]));
             case "details":
                 var details = PivotJson.ReadDetailsQuery(Must(query));
                 return await FromSourceAsync(() => source.DetailsAsync(details, token), PivotJson.Write);
@@ -95,7 +98,8 @@ internal static class PivotSourceCrossing
         return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    // The answer as it is where it names no Item of a field with an Order Key; otherwise after the line of those Items'
+    // The answer as it is where it names no Item of a field with an Order Key; a field in groups has none, its groups
+    // coming in the order of what they hold (ADR-0783). Otherwise after the line of those Items'
     // keys, which the browser orders them by in place of the .NET function it cannot call (ADR-0412).
     private static string Keyed(PivotSource source, string answer, IEnumerable<(string Field, IReadOnlyList<PivotItemKey> Items)> named)
     {

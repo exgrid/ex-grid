@@ -202,4 +202,24 @@ cell.
     to Beginning and Move to End. A field ticked, or sent to the Area by its menu, goes above an innermost Σ Values. When
     the second-to-last Value Field leaves and one comes back, Σ Values stands innermost.
 
+## Added by ADR-0783 (Group…)
+
+57. **Whole numbers in ranges** are labelled `0-9`, `10-19`, and numbers with a fraction among them `0-10`, `10-20`; a
+    number on a bound is in the range that starts there. The last range ends at the end and holds it: 0 to 100 by 10 ends
+    with `90-100`.
+58. **What lies outside** the start and the end is in `<0` and `>100`, first and last; dates in `<1/1/2026` and
+    `>12/31/2026`. A Blank is `(blank)`.
+59. **Group… opens** on the field's smallest and largest value and a width of a power of ten, and on months for dates.
+    How Excel picks the width is not documented; the reading is the power of ten that makes at most about ten ranges.
+60. **Two units of a field of dates**: the smallest takes the field's place, and each larger one is a field of its own,
+    before it, which the pane lists. In the English edition of 365 they are called `Years (Date)` and `Months (Date)`; in
+    older editions `Years` and `Quarters`. The Japanese names are `年 (日付)` and the like.
+61. **Units but the year put every year's together**: `Jan` adds up every January; a day is `1-Jan`, an hour `12 AM`, a
+    minute and a second `:00`.
+62. **Days by a number** make ranges of dates, `1/5/2026 - 1/11/2026`, and only Days alone takes a number.
+63. **A field that holds text**, or a Blank in Excel's older editions, cannot be grouped: "Cannot group that selection."
+    ExPivot keeps Blanks as `(blank)`.
+64. **Grouping a field** clears its filter and its collapsed Items. **Ungroup** takes the larger units' fields out of the
+    report and the pane with it, and keeps the field where it stood.
+
 ## Comments

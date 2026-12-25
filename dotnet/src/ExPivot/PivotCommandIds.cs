@@ -64,6 +64,13 @@ public static class PivotCommandIds
     /// <summary>Take the field's Hidden Items, Label Filter or Value Filter away (ADR-0641).</summary>
     public const string ClearFilter = "clear-filter";
 
+    /// <summary>Open Group…: a field's numbers in ranges, or its dates by years, quarters, months, days, hours, minutes
+    /// and seconds (ADR-0783).</summary>
+    public const string Group = "group";
+
+    /// <summary>Take the field's groups away (ADR-0783).</summary>
+    public const string Ungroup = "ungroup";
+
     /// <summary>Expand every Item of the field.</summary>
     public const string ExpandField = "expand-field";
 

@@ -289,6 +289,7 @@ public sealed record PivotLayout
     private readonly IReadOnlyList<PivotFieldPlacement> _rows = [];
     private readonly IReadOnlyList<PivotFieldPlacement> _columns = [];
     private readonly IReadOnlyList<PivotValueField> _values = [];
+    private readonly IReadOnlyList<PivotFieldGroup> _groups = [];
 
     /// <summary>No field anywhere: the report is empty and asks for fields.</summary>
     public static PivotLayout Empty { get; } = new();
@@ -319,6 +320,24 @@ public sealed record PivotLayout
     {
         get => _values;
         init => _values = value ?? throw new ArgumentNullException(nameof(Values));
+    }
+
+    /// <summary>The Field Groups (ADR-0783): each a field in ranges of numbers or in a unit of dates, placed by its name,
+    /// which is the field's own or another. A field in Values is always the source's own. Refuses groups that contradict
+    /// each other: two of one name, or a field grouped two ways.</summary>
+    public IReadOnlyList<PivotFieldGroup> Groups
+    {
+        get => _groups;
+        init => _groups = value is null ? throw new ArgumentNullException(nameof(Groups)) : PivotFieldGroups.Checked(value, nameof(Groups));
+    }
+
+    /// <summary>The fields this layout can place, as the Field List shows them (ADR-0783): <paramref name="fields"/> in
+    /// their order, a grouped one in its groups, and each group with a name of its own after the field it groups.</summary>
+    /// <param name="fields">The source's fields.</param>
+    public IReadOnlyList<PivotField> FieldsOf(IReadOnlyList<PivotField> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        return PivotFieldGroups.Under(fields, Groups);
     }
 
     /// <summary>Where Σ Values stands when there are two or more Value Fields: in Columns (the
@@ -399,13 +418,16 @@ public sealed record PivotLayout
     /// written when the Consumer declared a field it no longer does. ExPivot refuses a layout
     /// naming an undeclared field by name rather than dropping it quietly (ADR-0060); a Consumer
     /// that expects old views calls this first, knowingly. A Value Field calculated in a Base Field not
-    /// among them goes with it (ADR-0780): without the calculation its figures would be others.
+    /// among them goes with it (ADR-0780): without the calculation its figures would be others. A Field
+    /// Group stays with the field it groups, and leaves with it (ADR-0783).
     /// </summary>
     public PivotLayout KeepingOnly(IEnumerable<string> fieldNames)
     {
         ArgumentNullException.ThrowIfNull(fieldNames);
         var known = fieldNames.ToHashSet(StringComparer.Ordinal);
-        var layout = this;
+        var groups = Groups.Where(group => known.Contains(group.Field)).ToArray();
+        known.UnionWith(groups.Select(group => group.Name));
+        var layout = groups.Length == Groups.Count ? this : this with { Groups = groups };
         foreach (var name in Filters.Concat(Rows).Concat(Columns).Select(p => p.Field)
                      .Concat(Values.Select(v => v.Field)).Distinct(StringComparer.Ordinal).ToArray())
         {

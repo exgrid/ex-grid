@@ -655,11 +655,17 @@ public sealed class BoardDiff
     // A Chart Spec's axis, null where it has none.
     private static JsonNode? AxisOf(string spec) => JsonNode.Parse(spec) is JsonObject root ? root["axis"] : null;
 
-    // The fields a layout reads: those it places, and the Base Fields its values are calculated in (ADR-0780),
-    // which it need not place.
-    internal static IEnumerable<string> Placed(PivotLayout layout) => layout.Filters.Select(f => f.Field)
-        .Concat(layout.Rows.Select(f => f.Field)).Concat(layout.Columns.Select(f => f.Field)).Concat(layout.Values.Select(v => v.Field))
-        .Concat(layout.Values.Where(v => v.ShowValuesAs.TakesBaseField()).Select(v => v.BaseField).OfType<string>());
+    // The input's columns a layout reads: those it places, and the Base Fields its values are calculated in (ADR-0780),
+    // which it need not place. A Field Group's is the field it groups (ADR-0783).
+    internal static IEnumerable<string> Placed(PivotLayout layout) => layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Select(f => SourceField(layout, f.Field))
+        .Concat(layout.Values.Select(v => v.Field))
+        .Concat(layout.Values.Where(v => v.ShowValuesAs.TakesBaseField()).Select(v => v.BaseField).OfType<string>().Select(name => SourceField(layout, name)));
+
+    // The input's column a name a pivot's layout places is read from.
+    internal static string SourceField(PivotLayout layout, string name) => GroupNamed(layout, name)?.Field ?? name;
+
+    // The Field Group a layout places under a name, null where the name is a column's own (ADR-0783).
+    internal static PivotFieldGroup? GroupNamed(PivotLayout layout, string name) => layout.Groups.FirstOrDefault(group => group.Name == name);
 
     private static T? Of<T>(BoardReading board, string id, string kind, List<string> dropped) where T : BoardView
     {

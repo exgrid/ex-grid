@@ -279,10 +279,10 @@
     },
     {
       "name": "ADR-0340 Q7: a pivot's layout of another version is refused by its path",
-      "read": "{\"version\": 1, \"views\": {\"byDesk\": {\"pivot\": {\"layout\": {\"version\": 4}}}}}",
+      "read": "{\"version\": 1, \"views\": {\"byDesk\": {\"pivot\": {\"layout\": {\"version\": 5}}}}}",
       "refused": {
         "path": "views.byDesk.pivot.layout",
-        "message": "The pivot's layout cannot be read: A Pivot Layout of version 4 cannot be read; this reader reads versions 1 to 3."
+        "message": "The pivot's layout cannot be read: A Pivot Layout of version 5 cannot be read; this reader reads versions 1 to 4."
       }
     },
     {
@@ -320,6 +320,20 @@
       "dropped": [
         "views.byDesk.pivot: the layout places field 'desk' as text, which input 'trades' now declares integer."
       ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0783: a pivot layout that groups a field reads the input's column, and is kept whole",
+      "read": "{\"version\":1,\"views\":{\"byDesk\":{\"pivot\":{\"layout\":{\"version\":4,\"form\":\"compact\",\"rows\":[{\"field\":\"Years (day)\"},{\"field\":\"day\"}],\"columns\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"aggregation\":\"sum\"}],\"groups\":[{\"name\":\"Years (day)\",\"field\":\"day\",\"kind\":\"date\",\"unit\":\"year\"},{\"name\":\"day\",\"field\":\"day\",\"kind\":\"date\",\"unit\":\"month\"}]},\"kinds\":{\"day\":\"date\",\"desk\":\"text\",\"pnl\":\"decimal\"}}}}}",
+      "fitTo": "written",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{\"byDesk\":{\"pivot\":{\"layout\":{\"version\":4,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"groups\":[{\"name\":\"Years (day)\",\"field\":\"day\",\"kind\":\"date\",\"unit\":\"year\"},{\"name\":\"day\",\"field\":\"day\",\"kind\":\"date\",\"unit\":\"month\"}],\"filters\":[],\"rows\":[{\"field\":\"Years (day)\"},{\"field\":\"day\"}],\"columns\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"aggregation\":\"sum\"}]},\"kinds\":{\"day\":\"date\",\"desk\":\"text\",\"pnl\":\"decimal\"}}}}}"
+    },
+    {
+      "name": "ADR-0783: a pivot layout that groups a field declared another kind since is dropped whole",
+      "read": "{\"version\":1,\"views\":{\"byDesk\":{\"pivot\":{\"layout\":{\"version\":4,\"rows\":[{\"field\":\"desk\"}],\"groups\":[{\"name\":\"desk\",\"field\":\"desk\",\"kind\":\"range\",\"width\":10}]},\"kinds\":{\"desk\":\"integer\"}}}}}",
+      "fitTo": "written",
+      "dropped": ["views.byDesk.pivot: the layout places field 'desk' as integer, which input 'trades' now declares text."],
       "writes": "{\"version\":1,\"views\":{}}"
     },
     {

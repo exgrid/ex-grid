@@ -241,14 +241,30 @@ public abstract class PivotSource
         return false;
     }
 
+    // What the source refuses of a field a question names, which is one of its own or a group of one (ADR-0783).
+    private PivotSourceRefusal? NameRefusal(IReadOnlyList<PivotFieldGroup> groups, string name)
+    {
+        if (groups.Named(name) is not { } group)
+            return Knows(name) ? null : PivotSourceRefusal.UnknownField(name);
+        if (Fields.FirstOrDefault(declared => declared.Name == group.Field) is not { } field)
+            return PivotSourceRefusal.UnknownField(group.Field);
+        if (!Features.GroupsFields)
+            return PivotSourceRefusal.GroupsNotOffered(group.Field);
+        if (field.DatePart is not null)
+            return PivotSourceRefusal.FieldNotGroupable(field.Name, $"'{field.Name}' is a part of a date already, and is in no other groups; group the date (ADR-0783).");
+        return group.Name != group.Field && Knows(group.Name)
+            ? PivotSourceRefusal.FieldNotGroupable(field.Name, $"The groups of '{field.Name}' are named '{group.Name}', as a field of the source is (ADR-0783).")
+            : null;
+    }
+
     /// <summary>Why this source refuses <paramref name="query"/> before reading anything, or null:
     /// a field it does not have, or a part none of its offered Aggregations reads.</summary>
     internal PivotSourceRefusal? Refusal(PivotQuery query)
     {
         foreach (var field in query.Placed)
         {
-            if (!Knows(field.Field))
-                return PivotSourceRefusal.UnknownField(field.Field);
+            if (NameRefusal(query.Groups, field.Field) is { } refusal)
+                return refusal;
         }
         if (!Features.ExcludesPaths && query.Placed.FirstOrDefault(field => field.HiddenPaths.Count > 0) is { } pathed)
             return PivotSourceRefusal.PathsNotExcluded(pathed.Field);
@@ -267,7 +283,7 @@ public abstract class PivotSource
 
     /// <summary>Why this source refuses <paramref name="query"/> before reading anything, or null.</summary>
     internal PivotSourceRefusal? Refusal(PivotItemsQuery query)
-        => Knows(query.Field) ? null : PivotSourceRefusal.UnknownField(query.Field);
+        => NameRefusal(query.Group is { } group ? [group] : [], query.Field);
 
     /// <summary>Why this source refuses <paramref name="query"/> before reading anything, or null.</summary>
     internal PivotSourceRefusal? Refusal(PivotDetailsQuery query)
@@ -277,8 +293,8 @@ public abstract class PivotSource
                      .Concat(query.HiddenItems.Select(h => h.Field))
                      .Concat(query.HiddenPaths.SelectMany(path => path.Select(step => step.Field))))
         {
-            if (!Knows(field))
-                return PivotSourceRefusal.UnknownField(field);
+            if (NameRefusal(query.Groups, field) is { } refusal)
+                return refusal;
         }
         return null;
     }

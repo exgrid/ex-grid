@@ -1,0 +1,762 @@
+{
+  "about": "A question's Field Groups (ADR-0783, PV-73): what a Pivot Source answers with them, over a keyed Snapshot, live, and across a server. Written by the C# engine and read.",
+  "kind": "pivotSource",
+  "data": {
+    "snapshot": {
+      "recordKey": "Id",
+      "columns": [
+        {"name": "Id", "kind": "integer"},
+        {"name": "Age", "kind": "double"},
+        {"name": "Placed", "kind": "date"},
+        {"name": "Amount", "kind": "decimal"},
+        {"name": "Desk", "kind": "text"}
+      ]
+    },
+    "rows": [
+      [1, 20, {"date": "2026-01-15"}, {"decimal": "10"}, "a"],
+      [2, 25, {"date": "2026-02-03"}, {"decimal": "20"}, "b"],
+      [3, 31, {"date": "2027-02-28"}, {"decimal": "5.5"}, "a"],
+      [4, null, null, {"decimal": "1"}, "c"]
+    ]
+  },
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0783 (PV-73): a question's groups are answered as Items, a range by its start and a unit by its number, and the records of one by its Item",
+      "asks": [
+        {
+          "aggregate": {
+            "rows": ["Age"],
+            "columns": ["Placed"],
+            "values": [{"field": "Amount", "parts": ["sum"]}],
+            "groups": [
+              {"name": "Age", "field": "Age", "kind": "range", "width": 10},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ]
+          }
+        },
+        {"items": "Age", "group": {"name": "Age", "field": "Age", "kind": "range", "width": 10}},
+        {"items": "Placed", "group": {"name": "Placed", "field": "Placed", "kind": "date", "unit": "year"}},
+        {"items": "Age"},
+        {
+          "details": {
+            "rows": [{"field": "Age", "item": {"kind": "number", "value": "20"}}],
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}]
+          }
+        },
+        {
+          "details": {
+            "hiddenItems": [{"field": "Placed", "hiddenItems": [{"kind": "number", "value": "2"}]}],
+            "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}]
+          }
+        }
+      ],
+      "expect": [
+        {
+          "leaves": 4,
+          "rows": [
+            {
+              "field": "Age",
+              "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}],
+              "wholeNumbers": true
+            }
+          ],
+          "columns": [
+            {
+              "field": "Placed",
+              "items": [{"kind": "number", "value": "1"}, {"kind": "number", "value": "2"}, {"kind": "blank"}]
+            }
+          ],
+          "leaf": [
+            {"at": [0, 0], "records": 1},
+            {"at": [0, 1], "records": 1},
+            {"at": [1, 1], "records": 1},
+            {"at": [2, 2], "records": 1}
+          ],
+          "values": [
+            {
+              "field": "Amount",
+              "parts": ["sum"],
+              "leaves": [
+                {"values": 1, "numbers": 1, "sum": {"decimal": "10"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "20"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "5.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "1"}}
+              ]
+            }
+          ]
+        },
+        {
+          "version": "asked",
+          "total": 3,
+          "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}],
+          "wholeNumbers": true
+        },
+        {
+          "version": "asked",
+          "total": 3,
+          "items": [{"kind": "number", "value": "2026"}, {"kind": "number", "value": "2027"}, {"kind": "blank"}]
+        },
+        {
+          "version": "asked",
+          "total": 4,
+          "items": [
+            {"kind": "number", "value": "20"},
+            {"kind": "number", "value": "25"},
+            {"kind": "number", "value": "31"},
+            {"kind": "blank"}
+          ]
+        },
+        {
+          "version": "asked",
+          "start": 0,
+          "total": 2,
+          "fields": ["Id", "Age", "Placed", "Amount", "Desk"],
+          "records": [
+            [{"decimal": "1"}, 20, {"date": "2026-01-15"}, {"decimal": "10"}, "a"],
+            [{"decimal": "2"}, 25, {"date": "2026-02-03"}, {"decimal": "20"}, "b"]
+          ]
+        },
+        {
+          "version": "asked",
+          "start": 0,
+          "total": 2,
+          "fields": ["Id", "Age", "Placed", "Amount", "Desk"],
+          "records": [
+            [{"decimal": "1"}, 20, {"date": "2026-01-15"}, {"decimal": "10"}, "a"],
+            [{"decimal": "4"}, null, null, {"decimal": "1"}, "c"]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: a field in Values is the source's own beside its groups, and a filter reads the groups it hides",
+      "asks": [
+        {
+          "aggregate": {
+            "rows": ["Age"],
+            "filters": [{"field": "Placed", "hiddenItems": [{"kind": "number", "value": "2026"}]}],
+            "values": [{"field": "Age", "parts": ["sum", "extremes"]}],
+            "groups": [
+              {"name": "Age", "field": "Age", "kind": "range", "width": 10},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "year"}
+            ]
+          }
+        }
+      ],
+      "expect": [
+        {
+          "leaves": 2,
+          "rows": [
+            {"field": "Age", "items": [{"kind": "number", "value": "30"}, {"kind": "blank"}], "wholeNumbers": true}
+          ],
+          "columns": [],
+          "leaf": [{"at": [0], "records": 1}, {"at": [1], "records": 1}],
+          "values": [
+            {
+              "field": "Age",
+              "parts": ["sum", "extremes"],
+              "leaves": [
+                {"values": 1, "numbers": 1, "sum": 31, "min": 31, "max": 31},
+                {"values": 0, "numbers": 0, "sum": {"decimal": "0"}, "min": {"decimal": "0"}, "max": {"decimal": "0"}}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: a group with a name of its own beside the field it groups",
+      "asks": [
+        {
+          "aggregate": {
+            "rows": ["Years (Placed)", "Placed"],
+            "values": [{"field": "Amount", "parts": ["sum"]}],
+            "groups": [{"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"}]
+          }
+        },
+        {
+          "items": "Years (Placed)",
+          "group": {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"}
+        }
+      ],
+      "expect": [
+        {
+          "leaves": 4,
+          "rows": [
+            {
+              "field": "Years (Placed)",
+              "items": [{"kind": "number", "value": "2026"}, {"kind": "number", "value": "2027"}, {"kind": "blank"}]
+            },
+            {
+              "field": "Placed",
+              "items": [
+                {"kind": "date", "value": "2026-01-15T00:00:00"},
+                {"kind": "date", "value": "2026-02-03T00:00:00"},
+                {"kind": "date", "value": "2027-02-28T00:00:00"},
+                {"kind": "blank"}
+              ]
+            }
+          ],
+          "columns": [],
+          "leaf": [
+            {"at": [0, 0], "records": 1},
+            {"at": [0, 1], "records": 1},
+            {"at": [1, 2], "records": 1},
+            {"at": [2, 3], "records": 1}
+          ],
+          "values": [
+            {
+              "field": "Amount",
+              "parts": ["sum"],
+              "leaves": [
+                {"values": 1, "numbers": 1, "sum": {"decimal": "10"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "20"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "5.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "1"}}
+              ]
+            }
+          ]
+        },
+        {
+          "version": "asked",
+          "total": 3,
+          "items": [{"kind": "number", "value": "2026"}, {"kind": "number", "value": "2027"}, {"kind": "blank"}]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-73): ranges of days are answered by the date each starts, and what lies outside by a step before and after",
+      "asks": [
+        {
+          "aggregate": {
+            "rows": ["Placed"],
+            "groups": [
+              {
+                "name": "Placed",
+                "field": "Placed",
+                "kind": "date",
+                "unit": "day",
+                "days": 7,
+                "start": "2026-01-20",
+                "end": "2026-12-31"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": [
+        {
+          "leaves": 4,
+          "rows": [
+            {
+              "field": "Placed",
+              "items": [
+                {"kind": "date", "value": "2026-01-13T00:00:00"},
+                {"kind": "date", "value": "2026-02-03T00:00:00"},
+                {"kind": "date", "value": "2027-01-05T00:00:00"},
+                {"kind": "blank"}
+              ]
+            }
+          ],
+          "columns": [],
+          "leaf": [
+            {"at": [0], "records": 1},
+            {"at": [1], "records": 1},
+            {"at": [2], "records": 1},
+            {"at": [3], "records": 1}
+          ],
+          "values": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-73): a value the groups take none of refuses the question, saying which",
+      "asks": [
+        {"aggregate": {"rows": ["Desk"], "groups": [{"name": "Desk", "field": "Desk", "kind": "range", "width": 10}]}},
+        {"aggregate": {"rows": ["Age"], "groups": [{"name": "Age", "field": "Age", "kind": "date", "unit": "month"}]}},
+        {
+          "items": "Desk",
+          "under": "current",
+          "group": {"name": "Desk", "field": "Desk", "kind": "date", "unit": "year"}
+        },
+        {
+          "aggregate": {
+            "rows": ["Desk"],
+            "filters": [{"field": "Placed", "hiddenItems": [{"kind": "blank"}]}],
+            "groups": [{"name": "Placed", "field": "Placed", "kind": "range", "width": 10}]
+          }
+        }
+      ],
+      "expect": [
+        {
+          "refused": "fieldNotGroupable",
+          "field": "Desk",
+          "saying": "'Desk' holds 'a', which is not a number, and only numbers are grouped into ranges (ADR-0783)."
+        },
+        {
+          "refused": "fieldNotGroupable",
+          "field": "Age",
+          "saying": "'Age' holds '20', which is not a date, and only dates are grouped by month (ADR-0783)."
+        },
+        {
+          "refused": "fieldNotGroupable",
+          "field": "Desk",
+          "saying": "'Desk' holds 'a', which is not a date, and only dates are grouped by year (ADR-0783)."
+        },
+        {
+          "refused": "fieldNotGroupable",
+          "field": "Placed",
+          "saying": "'Placed' holds '2026-01-15T00:00:00', which is not a number, and only numbers are grouped into ranges (ADR-0783)."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-73): a group of a field the source does not have, one of a part of a date, and one named as another field, are refused",
+      "declare": [
+        {"name": "Age", "type": "number"},
+        {"name": "Placed", "type": "date"},
+        {"name": "Month", "type": "date", "column": "Placed", "datePart": "month"},
+        {"name": "Desk", "type": "text"}
+      ],
+      "asks": [
+        {
+          "aggregate": {
+            "rows": ["Weight"],
+            "groups": [{"name": "Weight", "field": "Weight", "kind": "range", "width": 10}]
+          }
+        },
+        {
+          "aggregate": {"rows": ["Month"], "groups": [{"name": "Month", "field": "Month", "kind": "range", "width": 3}]}
+        },
+        {"aggregate": {"rows": ["Desk"], "groups": [{"name": "Desk", "field": "Age", "kind": "range", "width": 10}]}}
+      ],
+      "expect": [
+        {"refused": "unknownField", "field": "Weight", "saying": "The source has no field named 'Weight'."},
+        {
+          "refused": "fieldNotGroupable",
+          "field": "Month",
+          "saying": "'Month' is a part of a date already, and is in no other groups; group the date (ADR-0783)."
+        },
+        {
+          "refused": "fieldNotGroupable",
+          "field": "Age",
+          "saying": "The groups of 'Age' are named 'Desk', as a field of the source is (ADR-0783)."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: a question that groups a field it does not place is refused",
+      "asks": [
+        {"aggregate": {"rows": ["Desk"], "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}]}}
+      ],
+      "expect": [
+        {
+          "refusal": "argument",
+          "saying": "The question groups 'Age' as 'Age', and places no field of that name (ADR-0783)."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-73): a source that groups no field refuses a question that carries a group, and its server is not asked",
+      "fetch": {},
+      "asks": [
+        {"aggregate": {"rows": ["Age"], "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}]}},
+        {"asked": true},
+        {"aggregate": {"rows": ["Age"]}},
+        {"items": "Age", "group": {"name": "Age", "field": "Age", "kind": "range", "width": 10}},
+        {
+          "details": {
+            "rows": [{"field": "Age", "item": {"kind": "number", "value": "20"}}],
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}]
+          }
+        }
+      ],
+      "expect": [
+        {
+          "refused": "groupsNotOffered",
+          "field": "Age",
+          "saying": "The source groups no field, which the layout asks of 'Age'; ungroup it, or use a source that can."
+        },
+        0,
+        {
+          "leaves": 4,
+          "rows": [
+            {
+              "field": "Age",
+              "items": [
+                {"kind": "number", "value": "20"},
+                {"kind": "number", "value": "25"},
+                {"kind": "number", "value": "31"},
+                {"kind": "blank"}
+              ]
+            }
+          ],
+          "columns": [],
+          "leaf": [
+            {"at": [0], "records": 1},
+            {"at": [1], "records": 1},
+            {"at": [2], "records": 1},
+            {"at": [3], "records": 1}
+          ],
+          "values": []
+        },
+        {
+          "refused": "groupsNotOffered",
+          "field": "Age",
+          "saying": "The source groups no field, which the layout asks of 'Age'; ungroup it, or use a source that can."
+        },
+        {
+          "refused": "groupsNotOffered",
+          "field": "Age",
+          "saying": "The source groups no field, which the layout asks of 'Age'; ungroup it, or use a source that can."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-73): a server that groups is asked with the groups, over the wire and back",
+      "fetch": {"groups": true},
+      "asks": [
+        {
+          "aggregate": {
+            "rows": ["Age"],
+            "columns": ["Placed"],
+            "values": [{"field": "Amount", "parts": ["sum"]}],
+            "groups": [
+              {"name": "Age", "field": "Age", "kind": "range", "width": 10, "start": 20},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "year"}
+            ]
+          }
+        },
+        {"asked": true},
+        {"items": "Age", "group": {"name": "Age", "field": "Age", "kind": "range", "width": 10, "start": 20}},
+        {
+          "details": {
+            "rows": [{"field": "Age", "item": {"kind": "number", "value": "20"}}],
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10, "start": 20}]
+          }
+        },
+        {
+          "report": {
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10, "start": 20}],
+            "rows": [{"field": "Age"}],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        }
+      ],
+      "expect": [
+        {
+          "leaves": 3,
+          "rows": [
+            {
+              "field": "Age",
+              "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}],
+              "wholeNumbers": true
+            }
+          ],
+          "columns": [
+            {
+              "field": "Placed",
+              "items": [{"kind": "number", "value": "2026"}, {"kind": "number", "value": "2027"}, {"kind": "blank"}]
+            }
+          ],
+          "leaf": [{"at": [0, 0], "records": 2}, {"at": [1, 1], "records": 1}, {"at": [2, 2], "records": 1}],
+          "values": [
+            {
+              "field": "Amount",
+              "parts": ["sum"],
+              "leaves": [
+                {"values": 2, "numbers": 2, "sum": {"decimal": "30"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "5.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "1"}}
+              ]
+            }
+          ]
+        },
+        1,
+        {
+          "version": "asked",
+          "total": 3,
+          "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}],
+          "wholeNumbers": true
+        },
+        {
+          "version": "asked",
+          "start": 0,
+          "total": 2,
+          "fields": ["Id", "Age", "Placed", "Amount", "Desk"],
+          "records": [
+            [{"decimal": "1"}, 20, {"date": "2026-01-15"}, {"decimal": "10"}, "a"],
+            [{"decimal": "2"}, 25, {"date": "2026-02-03"}, {"decimal": "20"}, "b"]
+          ]
+        },
+        {
+          "headers": ["Row Labels", "Sum of Amount"],
+          "lines": ["i 20-29 || 30", "i 30-39 || 5.5", "i (blank) || 1", "t Grand Total || 36.5"],
+          "spans": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-73): a batch that brings the first number that is not whole renames the ranges, and one that takes the last names them back",
+      "asks": [
+        {
+          "aggregate": {
+            "rows": ["Age"],
+            "values": [{"field": "Amount", "parts": ["sum"]}],
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}]
+          }
+        },
+        {"apply": {"added": [[5, 20.5, null, {"decimal": "2"}, "d"]]}},
+        {
+          "aggregate": {
+            "rows": ["Age"],
+            "values": [{"field": "Amount", "parts": ["sum"]}],
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}]
+          }
+        },
+        {"items": "Age", "group": {"name": "Age", "field": "Age", "kind": "range", "width": 10}},
+        {"apply": {"removedKeys": [5]}},
+        {
+          "aggregate": {
+            "rows": ["Age"],
+            "values": [{"field": "Amount", "parts": ["sum"]}],
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}]
+          }
+        },
+        {"items": "Age", "group": {"name": "Age", "field": "Age", "kind": "range", "width": 10}, "under": "current"}
+      ],
+      "expect": [
+        {
+          "leaves": 3,
+          "rows": [
+            {
+              "field": "Age",
+              "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}],
+              "wholeNumbers": true
+            }
+          ],
+          "columns": [],
+          "leaf": [{"at": [0], "records": 2}, {"at": [1], "records": 1}, {"at": [2], "records": 1}],
+          "values": [
+            {
+              "field": "Amount",
+              "parts": ["sum"],
+              "leaves": [
+                {"values": 2, "numbers": 2, "sum": {"decimal": "30"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "5.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "1"}}
+              ]
+            }
+          ]
+        },
+        {"applied": 1, "told": ["{version}"]},
+        {
+          "leaves": 3,
+          "rows": [
+            {
+              "field": "Age",
+              "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}]
+            }
+          ],
+          "columns": [],
+          "leaf": [{"at": [0], "records": 3}, {"at": [1], "records": 1}, {"at": [2], "records": 1}],
+          "values": [
+            {
+              "field": "Amount",
+              "parts": ["sum"],
+              "leaves": [
+                {"values": 3, "numbers": 3, "sum": {"decimal": "32"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "5.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "1"}}
+              ]
+            }
+          ]
+        },
+        {
+          "version": "asked",
+          "total": 3,
+          "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}]
+        },
+        {"applied": 2, "told": ["{version}"]},
+        {
+          "leaves": 3,
+          "rows": [
+            {
+              "field": "Age",
+              "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}],
+              "wholeNumbers": true
+            }
+          ],
+          "columns": [],
+          "leaf": [{"at": [0], "records": 2}, {"at": [1], "records": 1}, {"at": [2], "records": 1}],
+          "values": [
+            {
+              "field": "Amount",
+              "parts": ["sum"],
+              "leaves": [
+                {"values": 2, "numbers": 2, "sum": {"decimal": "30"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "5.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "1"}}
+              ]
+            }
+          ]
+        },
+        {
+          "version": "asked",
+          "total": 3,
+          "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}],
+          "wholeNumbers": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-73): a batch moves a record to another range, brings a new one and empties one",
+      "asks": [
+        {
+          "aggregate": {
+            "rows": ["Age"],
+            "values": [{"field": "Amount", "parts": ["sum"]}],
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}]
+          }
+        },
+        {
+          "apply": {"changed": [[3, 21, null, {"decimal": "5.5"}, "a"]], "added": [[6, 55, null, {"decimal": "3"}, "d"]]}
+        },
+        {
+          "aggregate": {
+            "rows": ["Age"],
+            "values": [{"field": "Amount", "parts": ["sum"]}],
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}]
+          }
+        }
+      ],
+      "expect": [
+        {
+          "leaves": 3,
+          "rows": [
+            {
+              "field": "Age",
+              "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}],
+              "wholeNumbers": true
+            }
+          ],
+          "columns": [],
+          "leaf": [{"at": [0], "records": 2}, {"at": [1], "records": 1}, {"at": [2], "records": 1}],
+          "values": [
+            {
+              "field": "Amount",
+              "parts": ["sum"],
+              "leaves": [
+                {"values": 2, "numbers": 2, "sum": {"decimal": "30"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "5.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "1"}}
+              ]
+            }
+          ]
+        },
+        {"applied": 1, "told": ["{version}"]},
+        {
+          "leaves": 3,
+          "rows": [
+            {
+              "field": "Age",
+              "items": [{"kind": "number", "value": "20"}, {"kind": "blank"}, {"kind": "number", "value": "50"}],
+              "wholeNumbers": true
+            }
+          ],
+          "columns": [],
+          "leaf": [{"at": [0], "records": 3}, {"at": [1], "records": 1}, {"at": [2], "records": 1}],
+          "values": [
+            {
+              "field": "Amount",
+              "parts": ["sum"],
+              "leaves": [
+                {"values": 3, "numbers": 3, "sum": {"decimal": "35.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "1"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "3"}}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: past the cap on leaves, the level answer carries the groups",
+      "asks": [
+        {
+          "apply": {
+            "added": [
+              [7, 22, null, {"decimal": "1"}, "e"],
+              [8, 23, null, {"decimal": "1"}, "f"],
+              [9, 24.5, null, {"decimal": "1"}, "g"]
+            ]
+          }
+        },
+        {
+          "aggregate": {
+            "rows": ["Age", "Desk"],
+            "values": [{"field": "Amount", "parts": ["sum"]}],
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+            "maxLeaves": 5,
+            "levels": {"rows": [{"collapsed": true}, {}], "columns": []}
+          }
+        }
+      ],
+      "expect": [
+        {"applied": 1, "told": ["{version}"]},
+        {
+          "leaves": 4,
+          "rows": [
+            {
+              "field": "Age",
+              "items": [{"kind": "number", "value": "20"}, {"kind": "number", "value": "30"}, {"kind": "blank"}]
+            },
+            {"field": "Desk", "items": []}
+          ],
+          "columns": [],
+          "leaf": [
+            {"at": [0, -1], "records": 5},
+            {"at": [-1, -1], "records": 7},
+            {"at": [1, -1], "records": 1},
+            {"at": [2, -1], "records": 1}
+          ],
+          "values": [
+            {
+              "field": "Amount",
+              "parts": ["sum"],
+              "leaves": [
+                {"values": 5, "numbers": 5, "sum": {"decimal": "33"}},
+                {"values": 7, "numbers": 7, "sum": {"decimal": "39.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "5.5"}},
+                {"values": 1, "numbers": 1, "sum": {"decimal": "1"}}
+              ]
+            }
+          ],
+          "levels": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: past the cap on leaves, a value the groups take none of refuses the level answer too",
+      "asks": [
+        {
+          "aggregate": {
+            "rows": ["Age", "Desk"],
+            "groups": [{"name": "Desk", "field": "Desk", "kind": "range", "width": 10}],
+            "maxLeaves": 1,
+            "levels": {"rows": [{"collapsed": true}, {}], "columns": []}
+          }
+        }
+      ],
+      "expect": [
+        {
+          "refused": "fieldNotGroupable",
+          "field": "Desk",
+          "saying": "'Desk' holds 'a', which is not a number, and only numbers are grouped into ranges (ADR-0783)."
+        }
+      ]
+    }
+  ]
+}

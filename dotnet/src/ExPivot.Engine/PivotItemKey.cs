@@ -98,7 +98,7 @@ public sealed record PivotItemKey
     public static PivotItemKey For(object? value) => ItemKey.Of(value).ToPublic();
 
     /// <summary>
-    /// The value the key names, which <see cref="For"/> reads back as this key: a text Item's string, a number's
+    /// The value the key names, which <see cref="For(object?)"/> reads back as this key: a text Item's string, a number's
     /// <c>double</c>, a date's <c>DateTime</c>, a Boolean's <c>bool</c>; null for <see cref="Blank"/> and
     /// <see cref="Error"/>.
     /// </summary>
@@ -110,6 +110,29 @@ public sealed record PivotItemKey
         PivotItemKind.Boolean => Value == "TRUE",
         _ => null,
     };
+
+    /// <summary>
+    /// The key of the Item a value belongs to where a layout places its field in a Field Group (ADR-0783): the group the
+    /// value is in, a Blank and <see cref="Error"/> staying themselves; <see cref="For(object?)"/>'s where
+    /// <paramref name="group"/> is null.
+    /// </summary>
+    /// <exception cref="ArgumentException">The value is of a kind the group does not take, text among numbers: the
+    /// engine's report refuses the field.</exception>
+    public static PivotItemKey For(object? value, PivotFieldGroup? group)
+    {
+        var key = ItemKey.Of(value);
+        if (group is null)
+            return key.ToPublic();
+        var grouping = group.Grouping;
+        return key.Kind switch
+        {
+            PivotItemKind.Blank or PivotItemKind.Error => key.ToPublic(),
+            PivotItemKind.Number when grouping.IsRange => Number(grouping.ItemOfNumber(key.Number)),
+            PivotItemKind.Date when !grouping.IsRange && grouping.AreDays => Date(new DateTime(grouping.ItemOfDate(key.Ticks))),
+            PivotItemKind.Date when !grouping.IsRange => Number(grouping.ItemOfDate(key.Ticks)),
+            _ => throw new ArgumentException($"'{group.Field}' holds a {key.Kind.ToString().ToLowerInvariant()}, which is in no {(grouping.IsRange ? "range of numbers" : "group of dates")} (ADR-0783).", nameof(value)),
+        };
+    }
 
     /// <summary>Equal when the kinds are equal and the texts are — ignoring case for text, as
     /// Items are told apart (ADR-0060).</summary>

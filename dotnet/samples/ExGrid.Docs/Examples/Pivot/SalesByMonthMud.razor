@@ -1,0 +1,24 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+@using ExPivot.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExPivot Source="_source" @bind-Layout="_layout" Chrome="MudPivotChrome.Default" ViewportHeight="640" />
+</MudExGridPaper>
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    private PivotLayout _layout = new()
+    {
+        Groups =
+        [
+            // A plain date by month, in the field's own place, and by year, a field of its own beside it.
+            new PivotDateGroup("Date", PivotDateUnit.Month),
+            new PivotDateGroup("Date", PivotDateUnit.Year, name: "Years (Date)"),
+        ],
+        Rows = [new PivotFieldPlacement("Date")],
+        Columns = [new PivotFieldPlacement("Years (Date)")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+}

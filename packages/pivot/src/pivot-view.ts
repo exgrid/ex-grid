@@ -21,8 +21,8 @@ import {
 } from '@ex-grid/core';
 import {
     FetchingPivotSource, LocalPivotReportSource, chooseLayout, defaultMaxLeaves, emptyPivotLayout, formatPivotCount, isLayoutChosen, isValuesPseudoField,
-    layoutChoiceChanges, pivotLayoutChoices, pivotTakesBaseField, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
-    itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotFieldPlacement, type PivotItemInfo, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice,
+    layoutChoiceChanges, pivotFieldsUnder, pivotLayoutChoices, pivotTakesBaseField, pivotValueCaptions, placementOf, placementsIn, isItemCollapsed, pivotWord, pivotWordIdList, setCollapsed, setHiddenItems,
+    itemKeysEqual, pivotItemKeyId, validateLayout, writePivotLayoutJson, type PivotDisplayRow, type PivotEntry, type PivotField, type PivotFieldGroup, type PivotFieldPlacement, type PivotItemInfo, type PivotItemCounts, type PivotLabel, type PivotLayout, type PivotLayoutChoice,
     type PivotReportCopyCell, type PivotReportRefusal, type PivotReportSettings, type PivotSourceChanged, type PivotReportState, type PivotSlicing, type PivotSource, type PivotToggle,
     pivotReportDetailsQuery, PivotItemPage, itemsOfPage, PivotChangeTimes, type PivotFieldItem,
 } from '@ex-grid/pivot-engine';
@@ -32,7 +32,7 @@ import {
     type PivotStaleReportView, type PivotToolbarSlotContext, type PivotToolbarView,
 } from './chrome';
 import { DetailsSheets, type MountGrid } from './details-view';
-import { entryMenuCommands, entryOfField, type EntryMenuCommand, type EntryPanel } from './entry-menu';
+import { entryMenuCommands, entryOfField, groupableField, type EntryMenuCommand, type EntryPanel } from './entry-menu';
 import { FieldListView, fieldOf, sameEntry, type FieldListEdit, type FieldListHandlers, type FieldListMove } from './field-list';
 import { entryKey, SlottedFieldList } from './field-list-slot';
 import { hearTouchGrips } from './touch-field-drag';
@@ -42,6 +42,8 @@ import { PivotMenuFrame, SlottedMenuFrame, type PivotMenu, type PivotMenuCommand
 import { clearStyle, element, writeStyle } from './dom';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { defined, elementAt, unreachable } from './must';
+import { groupExtent } from './group-extent';
+import { groupPanel } from './group-panel';
 import { fieldSettingsPanel, labelFilterPanel, valueFieldSettingsPanel, valueFilterPanel, type PivotPanel } from './panels';
 import { checkedName, PartElements, swap, type PartRefs } from './parts';
 import { cellItems, ReportColumns, reportMatch, reportRowKind, reportRows, ReportToggles, type PivotCellItems, type ReportColumnSet } from './report-grid';
@@ -641,6 +643,8 @@ export class PivotView {
     #open: OpenSurface | undefined;
     // The Items Filter… lists, asked of the source under the report on screen (ADR-0066).
     readonly #items = new ItemListings(() => { this.#draw(); });
+    // The fields each layout's groups make of the source's, made once for each list of groups.
+    readonly #groupedFields = new WeakMap<readonly PivotFieldGroup[], { readonly of: readonly PivotField[]; readonly fields: readonly PivotField[] }>();
     // A field menu the pane left while it held the keyboard: the keyboard goes to its field's entry once drawn.
     #keyboardAfterDraw: OpenSurface | undefined;
     // Stops waiting for the first rows of the report a toggled Item keeps the Focus in.
@@ -967,6 +971,11 @@ export class PivotView {
         } finally {
             this.#consumerDraws = false;
         }
+    }
+
+    /** Runs `handBack`, which gives the keyboard to one of the pivot's grids, and leaves it owed to the control it is owed to. */
+    keepingOwed(handBack: () => void): void {
+        this.#parts.keepingOwed(handBack);
     }
 
     /** Stops the pivot: it asks and hears nothing more, and empties its element. The source stays the
@@ -1489,9 +1498,10 @@ export class PivotView {
             return { message: this.#words.fill('refused-too-many-cells', cap), fields: named };
         }
         const sentences = combining.map(move => {
-            const caption = this.#captionOf(move.field);
+            const caption = this.#captionOf(question.layout, move.field);
             const area = this.#words.area(move.area);
-            const count = this.#counts?.countOf(move.field);
+            // No count was made of a field's groups (ADR-0783).
+            const count = groupNamed(question.layout, move.field) ? undefined : this.#counts?.countOf(move.field);
             const sentence = count === undefined
                 ? this.#words.fill('refused-too-many-combinations', caption, area, cap)
                 : this.#words.fill('refused-too-many-combinations-counted', caption, formatPivotCount(count, locale), area, cap);
@@ -1500,10 +1510,22 @@ export class PivotView {
         return { message: sentences.join(' '), fields: named };
     }
 
-    #captionOf(field: string): string {
-        const found = this.#options.source.fields.find(f => f.name === field);
+    #captionOf(layout: PivotLayout, field: string): string {
+        const found = this.#fieldsUnder(layout).find(f => f.name === field);
         if (found === undefined) throw new Error(`Internal: the field '${field}' is not the source's.`);
         return found.caption;
+    }
+
+    // The fields `layout` can place: the source's, in the groups the layout has them in (ADR-0783). The same list while
+    // neither changes, which the Field List tells its fields by.
+    #fieldsUnder({ groups }: PivotLayout): readonly PivotField[] {
+        const { fields } = this.#options.source;
+        if (groups === undefined) return fields;
+        const held = this.#groupedFields.get(groups);
+        if (held?.of === fields) return held.fields;
+        const made = pivotFieldsUnder(fields, groups);
+        this.#groupedFields.set(groups, { of: fields, fields: made });
+        return made;
     }
 
     // Each field's count of Items, asked once when the source is opened and again under a new Source Version,
@@ -1877,13 +1899,14 @@ export class PivotView {
         if (row.values[valueColumn] === undefined) return;
         const { metadata } = answer;
         const words = this.#words;
-        const fields = question.source.fields;
+        const fields = pivotFieldsUnder(question.source.fields, metadata.layout.groups);
         const options = { locale: question.locale, ...(words.label === undefined ? {} : { label: words.label }) };
         // Each Item with its field's caption and its label, by the engine's rule for its field (ADR-0060).
         const items = (path: readonly PivotFieldItem[]): readonly PivotDetailItem[] => Object.freeze(path.map(step => {
             const declared = fields.find(field => field.name === step.field);
             if (declared === undefined) throw new Error(`Internal: the report's field '${step.field}' is not its source's.`);
-            const [info] = itemsOfPage(PivotItemPage.of(metadata.sourceVersion, [step.item], 1), metadata.layout, declared, options);
+            const [info] = itemsOfPage(PivotItemPage.of(metadata.sourceVersion, [step.item], 1, metadata.wholeNumbers?.includes(step.field) === true),
+                metadata.layout, declared, options);
             if (info === undefined) throw new Error('Internal: an Item listed is labelled.');
             return Object.freeze({ field: declared.caption, item: info.label });
         }));
@@ -1923,11 +1946,14 @@ export class PivotView {
             report: this.#layoutAhead,
             pane: this.#paneLayout,
             fieldListShown: this.#fieldListShown,
-            captionOf: field => this.#captionOf(field),
+            fields: this.#options.source.fields,
+            groupsFields: this.#options.source.features.groupsFields,
+            captionOf: field => this.#captionOf(answer.metadata.layout, field),
         }, {
             edit: (edit, toggled) => { this.#reportEdit(edit, toggled === undefined ? undefined : this.#toggledItemOf(context.row, toggled)); },
             showDetails: valueColumn => { this.#showDetails(answer, question, context.row, valueColumn); },
             valueFieldSettings: (valueField, holds) => { this.#openFromReport(valueField, holds); },
+            group: field => { this.#groupFromReport(field); },
             setFieldListShown: shown => { this.#setFieldListShown(shown); },
         });
     };
@@ -1978,6 +2004,15 @@ export class PivotView {
         if (value === undefined || !holds(pane)) return;
         this.#setFieldListShown(true);
         this.#openPanelAt({ entry: { area: 'values', index: valueField }, field: value.field, against: pane }, 'value-field-settings');
+    }
+
+    // Group… from the report opens in the pane too, under the entry of the row field the label is of (ADR-0783).
+    #groupFromReport(field: string): void {
+        const pane = this.#paneLayout;
+        const entry = placementOf(pane, field);
+        if (entry === undefined) return;
+        this.#setFieldListShown(true);
+        this.#openPanelAt({ entry, field, against: pane }, 'group');
     }
 
     // An outer Item's button pressed, or its label double clicked: the Item is collapsed or expanded (ADR-0063).
@@ -2131,7 +2166,7 @@ export class PivotView {
         };
         this.#items.retry(field);
         const popup = itemFilterPanel(this.#root.ownerDocument,
-            { layout: report, field, caption: this.#captionOf(field), place: 'toolbar-start', locale: this.#locale, words: this.#words }, handlers,
+            { layout: report, field, caption: this.#captionOf(report, field), place: 'toolbar-start', locale: this.#locale, words: this.#words }, handlers,
             this.#chrome?.itemFilter);
         this.#closeOnLeaving(popup.element);
         const surface: OpenSurface = { kind: 'band', field, against: report, popup };
@@ -2232,7 +2267,7 @@ export class PivotView {
     #entryCaption(entry: PivotEntry, valueCaptions: readonly string[] | undefined): string {
         if (isValuesPseudoField(entry)) return this.#words.word('values-pseudo-field');
         if (entry.area === 'values') return elementAt(defined(valueCaptions, 'the Value Fields\' captions'), entry.index);
-        return this.#captionOf(fieldOf(this.#paneLayout, entry));
+        return this.#captionOf(this.#paneLayout, fieldOf(this.#paneLayout, entry));
     }
 
     // A field menu's command: a change of the layout, made as the menu closes, or a panel opened in its place.
@@ -2268,7 +2303,7 @@ export class PivotView {
             cancel: () => { if (this.#open === surface) this.#close('opener'); },
         };
         const words = this.#words;
-        const fields = this.#options.source.fields;
+        const fields = this.#fieldsUnder(against);
         const captions = pivotValueCaptions(against, fields, { locale: this.#locale, ...(words.label === undefined ? {} : { label: words.label }) });
         let popup: PivotPanel;
         switch (panel) {
@@ -2276,7 +2311,7 @@ export class PivotView {
                 const field = fieldOf(against, entry);
                 // Opened again on Items that could not be listed, it asks for them again.
                 this.#items.retry(field);
-                popup = itemFilterPanel(document, { layout: against, field, caption: this.#captionOf(field), place: 'field-list', locale: this.#locale, words }, {
+                popup = itemFilterPanel(document, { layout: against, field, caption: this.#captionOf(against, field), place: 'field-list', locale: this.#locale, words }, {
                     ...handlers,
                     items: () => this.#itemsOf(field),
                     // Asked from the panel's draw, it says a problem in a later turn, never in the middle of that draw.
@@ -2304,6 +2339,29 @@ export class PivotView {
                     top: panel === 'top-10',
                 }, handlers, this.#chrome?.valueFilter);
                 break;
+            case 'group': {
+                const { source } = this.#options;
+                const field = defined(groupableField(against, source.fields, fieldOf(against, entry)), 'a field of numbers or dates');
+                popup = groupPanel(document, {
+                    layout: against,
+                    field,
+                    fields: source.fields,
+                    caption: field.caption,
+                    locale: this.#locale,
+                    words,
+                }, {
+                    ...handlers,
+                    // A field that was only a unit no longer chosen is gone, and the keyboard goes to the one it was made of.
+                    apply: (layout: PivotLayout) => {
+                        this.#finish(surface, () => {
+                            this.#edited({ layout, against, moved: undefined });
+                            return this.#entryNow(surface) ?? entryOfField(this.#paneLayout, field.name, entry);
+                        });
+                    },
+                    extent: signal => groupExtent(source, field, signal),
+                }, this.#chrome?.group);
+                break;
+            }
             case 'field-settings':
                 popup = fieldSettingsPanel(document, {
                     layout: against,
@@ -2319,7 +2377,7 @@ export class PivotView {
                 popup = valueFieldSettingsPanel(document, {
                     layout: against,
                     index: entry.index,
-                    fieldCaption: this.#captionOf(fieldOf(against, entry)),
+                    fieldCaption: this.#captionOf(against, fieldOf(against, entry)),
                     caption: elementAt(captions, entry.index),
                     fields,
                     features: this.#options.source.features,
@@ -2365,7 +2423,9 @@ export class PivotView {
         }
         if (shown?.kind === 'entry') {
             const { entry } = shown;
-            const commands = entryMenuCommands({ layout: this.#paneLayout, fields: this.#options.source.fields, words: this.#words }, entry);
+            const commands = entryMenuCommands({
+                layout: this.#paneLayout, fields: this.#options.source.fields, groupsFields: this.#options.source.features.groupsFields, words: this.#words,
+            }, entry);
             shown.popup.draw(this.#words.fill('field-menu', this.#entryCaption(entry, valueCaptions)),
                 commands.map(command => this.#entryCommand(shown, command)));
         }
@@ -2446,7 +2506,7 @@ export class PivotView {
         const view = this.#bandSlot.viewOf(Object.freeze({
             name: words.word('report-filters'),
             filters: Object.freeze(this.#layoutAhead.filters.map(placement => {
-                const caption = this.#captionOf(placement.field);
+                const caption = this.#captionOf(this.#layoutAhead, placement.field);
                 return Object.freeze({
                     field: placement.field,
                     caption,
@@ -2577,6 +2637,7 @@ export class PivotView {
             version: answer.metadata.version,
             sourceVersion: answer.metadata.sourceVersion,
             settings: question.settings,
+            group: layout.groups?.find(group => group.name === field),
             sort: at === undefined ? undefined : elementAt(placementsIn(layout, at.area), at.index).sort,
         });
     }
@@ -2672,7 +2733,7 @@ export class PivotView {
         this.#holdWhileLoading();
         const words = this.#words;
         const layout = this.#paneLayout;
-        const fields = this.#options.source.fields;
+        const fields = this.#fieldsUnder(layout);
         // The Value Fields' captions, which the Field List and a Values entry's menu say.
         const valueCaptions = this.#fieldListShown
             ? pivotValueCaptions(layout, fields, { locale: this.#locale, ...(words.label === undefined ? {} : { label: words.label }) })
@@ -2795,10 +2856,19 @@ function holdsMove(layout: PivotLayout, move: FieldListMove): boolean {
     return move.area === 'values' ? layout.values.some(value => value.field === move.field) : placementOf(layout, move.field)?.area === move.area;
 }
 
-// Whether every field `layout` places, and every Base Field its values are calculated in, is one of `declared`.
+// Whether every field `layout` places or groups, and every Base Field its values are calculated in, is one of `declared`, or
+// one of the layout's groups of one (ADR-0783).
 function placesOnly(layout: PivotLayout, declared: ReadonlyMap<string, unknown>): boolean {
-    return [...layout.filters, ...layout.rows, ...layout.columns, ...layout.values].every(placed => declared.has(placed.field))
-        && layout.values.every(({ showValuesAs, baseField }) => baseField === undefined || !pivotTakesBaseField(showValuesAs) || declared.has(baseField));
+    const placeable = (field: string): boolean => declared.has(field) || groupNamed(layout, field);
+    return (layout.groups === undefined || layout.groups.every(group => declared.has(group.field) && (group.name === group.field || !declared.has(group.name))))
+        && [...layout.filters, ...layout.rows, ...layout.columns].every(placed => placeable(placed.field))
+        && layout.values.every(({ field, showValuesAs, baseField }) => declared.has(field)
+            && (baseField === undefined || !pivotTakesBaseField(showValuesAs) || placeable(baseField)));
+}
+
+// Whether `layout` has a group of that name.
+function groupNamed(layout: PivotLayout, name: string): boolean {
+    return layout.groups?.some(group => group.name === name) === true;
 }
 
 // .NET's Math.Round, which sends a tie to the even number (CONVENTIONS.md).

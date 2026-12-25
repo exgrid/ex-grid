@@ -258,7 +258,7 @@ measurements, and the Japanese words with Q6.
 | **The report's chart**, a Chart Definition made from the report by a package beside the component *(added 2026-12-24, [ADR-0752](./0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md); it was in neither column before)* | ✓ | | |
 | Σ Values at any position but the innermost *(built 2026-12-24, [ADR-0782](./0782-the-values-pseudo-field-stands-at-any-position-of-its-area.md))* | | ✓ | its subtotal rules differ, ADR-0060 |
 | Collapsing one column Item *(built 2026-12-24, [ADR-0781](./0781-an-outer-column-item-collapses-from-its-header-groups-toggle.md))* | | ✓ | the ± would sit in a header cell, which ExGrid draws |
-| Excel's Group… command: ranges of numbers, and dates grouped from the report | | ✓ | the date parts serve the common case |
+| Excel's Group… command: ranges of numbers, and dates grouped from the report *(built 2026-12-24, [ADR-0783](./0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md))* | | ✓ | the date parts serve the common case |
 | Label filters, value filters, Top 10 | | ✓ | |
 | The other Show Values As (% of parent, difference from, running total, rank) *(built 2026-12-24, [ADR-0780](./0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md))* | | ✓ | |
 | Calculated fields and calculated items | | ✓ | a formula language, which ExSheet owns |

@@ -3,12 +3,12 @@
 // taken against the layout the menu was drawn from, as a gesture in the Field List does (spine rule 6), and where
 // the entry it was opened on stands in that layout, which the keyboard goes back to.
 //
-// Filter…, Label Filters…, Value Filters…, Top 10…, Field Settings… and Value Field Settings… open a panel in the menu's
-// place; Clear Filter takes a row or column field's Hidden Items, Label Filter or Value Filter away (ADR-0641).
+// Filter…, Label Filters…, Value Filters…, Top 10…, Group…, Field Settings… and Value Field Settings… open a panel in the
+// menu's place; Clear Filter takes a row or column field's Hidden Items, Label Filter or Value Filter away (ADR-0641).
 
 import {
-    entriesIn, isValuesPseudoField, moveEntry, placementOf, placementsIn, removeEntry, setFieldCollapsed, setHiddenItems, setLabelFilter, setSort, setValueFilter, valuesPseudoField, type PivotArea,
-    type PivotEntry, type PivotField, type PivotLayout,
+    entriesIn, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setSort, setValueFilter,
+    valuesPseudoField, type PivotArea, type PivotEntry, type PivotField, type PivotLayout,
 } from '@ex-grid/pivot-engine';
 import { fieldOf, lastFieldPlace, sameEntry, type FieldListEdit } from './field-list';
 import type { PivotMenuCommand } from './menu';
@@ -21,6 +21,8 @@ export interface EntryMenuModel {
     readonly layout: PivotLayout;
     /** The fields the source offers. */
     readonly fields: readonly PivotField[];
+    /** Whether the source sorts its records into groups: Group… is disabled where it does not (ADR-0783). */
+    readonly groupsFields: boolean;
     /** The words. */
     readonly words: PivotScreenWords;
 }
@@ -32,7 +34,7 @@ export interface EntryMenuEdit extends FieldListEdit {
 }
 
 /** A panel a field's menu opens. */
-export type EntryPanel = 'filter-items' | 'label-filters' | 'value-filters' | 'top-10' | 'field-settings' | 'value-field-settings';
+export type EntryPanel = 'filter-items' | 'label-filters' | 'value-filters' | 'top-10' | 'group' | 'field-settings' | 'value-field-settings';
 
 /** One command of a field's menu: what it is, and the change it makes when pressed, or the panel it opens. */
 export interface EntryMenuCommand extends Omit<PivotMenuCommand, 'invoke'> {
@@ -47,6 +49,19 @@ export function entryOfField(layout: PivotLayout, field: string | undefined, nea
     const inValues = layout.values.findIndex(value => value.field === field);
     if (near.area === 'values' && inValues >= 0) return layout.values[near.index]?.field === field ? near : { area: 'values', index: inValues };
     return placementOf(layout, field) ?? (inValues >= 0 ? { area: 'values', index: inValues } : undefined);
+}
+
+/** The source's field Group… and Ungroup are of, for a field a layout places (ADR-0783): the field itself, or the one its
+ * group is made of. `undefined` where it is not grouped so: text, a Boolean, a part of a date. */
+export function groupableField(layout: PivotLayout, fields: readonly PivotField[], name: string): PivotField | undefined {
+    const source = layout.groups?.find(group => group.name === name)?.field;
+    const field = defined(fields.find(f => f.name === (source === undefined ? name : source)), `the field '${name}'`);
+    return (field.type === 'number' || field.type === 'date') && field.datePart === undefined ? field : undefined;
+}
+
+/** Whether a layout groups a field of the source. */
+export function isGrouped(layout: PivotLayout, field: PivotField): boolean {
+    return layout.groups?.some(group => group.field === field.name) === true;
 }
 
 /** The commands of the menu of `entry`. */
@@ -83,7 +98,7 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
     }
 
     const name = fieldOf(layout, entry);
-    const field = defined(fields.find(f => f.name === name), `the field '${name}'`);
+    const field = defined(pivotFieldsUnder(fields, layout.groups).find(f => f.name === name), `the field '${name}'`);
     // Moved to another Area, the entry stands last among the fields there, where a field already in that Area is moved to
     // (moveEntry).
     const to = (area: PivotArea): EntryMenuEdit => {
@@ -131,6 +146,16 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
     const toggled = placement.toggledItems.length > 0;
     add('expand-field', outer && (placement.collapsed || toggled), () => edit(setFieldCollapsed(layout, name, false), entry));
     add('collapse-field', outer && (!placement.collapsed || toggled), () => edit(setFieldCollapsed(layout, name, true), entry));
+    // Excel's Group… and Ungroup, for a field of numbers or dates (ADR-0783). Ungrouped, a field that was only a group is
+    // gone, and the keyboard goes to the field it was made of.
+    const groupable = groupableField(layout, fields, name);
+    if (groupable !== undefined) {
+        opens('group', model.groupsFields);
+        add('ungroup', isGrouped(layout, groupable), () => {
+            const next = setGrouping(layout, groupable.name, undefined, fields);
+            return edit(next, entryOfField(next, name, entry) ?? entryOfField(next, groupable.name, entry));
+        });
+    }
     opens('field-settings', true);
     return Object.freeze(commands);
 }

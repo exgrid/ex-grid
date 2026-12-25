@@ -56,6 +56,7 @@ export interface PivotChrome {
     readonly fieldList?: PivotChromeSlot<PivotFieldListSlotContext>;
     readonly fieldSettings?: PivotChromeSlot<PivotFieldSettingsSlotContext>;
     readonly grid?: GridChrome<unknown>;
+    readonly group?: PivotChromeSlot<PivotGroupSlotContext>;
     readonly itemFilter?: PivotChromeSlot<PivotItemFilterSlotContext>;
     readonly labelFilter?: PivotChromeSlot<PivotLabelFilterSlotContext>;
     readonly menu?: PivotChromeSlot<PivotMenuSlotContext>;
@@ -233,11 +234,47 @@ export interface PivotFieldSettingsView {
 export const pivotGripClass = "ex-pivot-grip";
 
 // @public
+export interface PivotGroupSlotContext extends PivotPanelSlotContext {
+    readonly setDays: (text: string) => void;
+    readonly setEnd: (text: string) => void;
+    readonly setStart: (text: string) => void;
+    readonly setUnit: (index: number, chosen: boolean) => void;
+    readonly setWidth: (text: string) => void;
+    readonly view: () => PivotGroupView;
+}
+
+// @public
+export interface PivotGroupUnitView {
+    readonly chosen: boolean;
+    readonly label: string;
+}
+
+// @public
+export interface PivotGroupView {
+    readonly boundType: 'text' | 'date' | 'datetime-local';
+    readonly byLabel: string;
+    readonly dates: boolean;
+    readonly days: string;
+    readonly daysEnabled: boolean;
+    readonly daysLabel: string;
+    readonly end: string;
+    readonly endLabel: string;
+    readonly note?: string;
+    readonly refusal?: string;
+    readonly start: string;
+    readonly startLabel: string;
+    readonly title: string;
+    readonly units: readonly PivotGroupUnitView[];
+    readonly width: string;
+}
+
+// @public
 export interface PivotHandle {
     destroy(): void;
     gridAround(element: Element): GridHandle<unknown> | undefined;
     holdSettled(element: Element): () => void;
     openDetails(event: PivotShowDetailsEvent): void;
+    returnKeyboard(element: Element): void;
     update(options: PivotViewOptions): void;
 }
 

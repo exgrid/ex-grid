@@ -7,7 +7,7 @@ import { drawnVersionAttribute } from '@ex-grid/blazor-shared';
 import { pivotItemKeyId, textItemKey } from '@ex-grid/pivot-engine';
 import type {
     PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldListView, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext, PivotItemFilterView, PivotMenuSlotContext, PivotMenuView, PivotPartRef, PivotReportFiltersSlotContext,
-    PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
+    PivotGroupSlotContext, PivotGroupView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
 } from '@ex-grid/pivot';
 import type { DotNetHandle } from '../src/dotnet-pivot-source';
 import { RazorPivotSlots, type PivotGrids, type PivotRazorSlotName } from '../src/razor-pivot-slots';
@@ -22,7 +22,7 @@ class FakeDotNet implements DotNetHandle {
 }
 
 // No grid stands: nothing is held or ordered, as over an empty report.
-const noGrids: PivotGrids = { gridAround: () => undefined, holdSettled: () => () => undefined };
+const noGrids: PivotGrids = { gridAround: () => undefined, holdSettled: () => () => undefined, returnKeyboard: () => undefined };
 
 function rendered(markup: string, version: number): HTMLElement {
     const holder = document.createElement('div');
@@ -301,6 +301,52 @@ describe('ExPivot\'s Razor slots', () => {
         slots.rendered(1, 1, contents);
         for (const select of contents.querySelectorAll('select')) select.dispatchEvent(new Event('change', { bubbles: true }));
         expect(heard).toEqual(['field Region', 'item previous']);
+        slots.dispose();
+    });
+
+    it('ADR-0783: Group… crosses as its draft with the boxes as they opened, and what the pivot fills in once it knows it is written in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['group'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const heard: string[] = [];
+        let view: PivotGroupView = {
+            title: 'Grouping (Date)', dates: true, boundType: 'date', startLabel: 'Starting at', start: '', endLabel: 'Ending at', end: '', byLabel: 'By', width: '',
+            units: [{ label: 'Days', chosen: false }, { label: 'Months', chosen: true }], daysLabel: 'Number of days', days: '1', daysEnabled: false, note: 'Loading…',
+        };
+        const change = (next: PivotGroupView): void => {
+            view = next;
+            for (const listener of listeners) listener();
+        };
+        const panel: PivotGroupSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => { heard.push('apply'); }, cancel: () => undefined, innerPopupChanged: () => undefined,
+            setStart: text => { heard.push(`start ${text}`); }, setEnd: text => { heard.push(`end ${text}`); }, setWidth: text => { heard.push(`width ${text}`); },
+            setUnit: (index, chosen) => { heard.push(`unit ${String(index)} ${String(chosen)}`); }, setDays: text => { heard.push(`days ${text}`); },
+        };
+        mountOf(slots, 'group')(slotted(), panel);
+        const contents = rendered(
+            '<input type="date" data-ex-pivot-first data-ex-pivot-text="start"><input type="date" data-ex-pivot-text="end">'
+            + '<label data-ex-pivot-item="0"><input type="checkbox"></label><label data-ex-pivot-item="1"><input type="checkbox" checked></label>'
+            + '<input data-ex-pivot-text="days" value="1"><button data-ex-pivot-press="ok">OK</button>', 1);
+        slots.rendered(1, 1, contents);
+        const box = (name: string): HTMLInputElement => {
+            const found = contents.querySelector<HTMLInputElement>(`[data-ex-pivot-text="${name}"]`);
+            if (found === null) throw new Error(`No box '${name}'.`);
+            return found;
+        };
+        const { note, ...known } = view;
+        expect(note).toBe('Loading…');
+        change({ ...known, start: '2026-01-05', end: '2026-12-24' });
+        expect([box('start').value, box('end').value]).toEqual(['2026-01-05', '2026-12-24']);
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
+        expect(sent.map(each => [each['start'], each['note']])).toEqual([['', 'Loading…'], ['', null]]);
+        expect(sent.at(-1)).toMatchObject({ units: [{ label: 'Days', chosen: false }, { label: 'Months', chosen: true }], daysEnabled: false, refusal: null, words: { label: 'group', ok: 'ok', cancel: 'cancel' } });
+
+        box('end').value = '2026-06-30';
+        box('end').dispatchEvent(new Event('input', { bubbles: true }));
+        for (const unit of contents.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) unit.click();
+        contents.querySelector<HTMLButtonElement>('[data-ex-pivot-press="ok"]')?.click();
+        expect(heard).toEqual(['end 2026-06-30', 'unit 0 true', 'unit 1 false', 'apply']);
         slots.dispose();
     });
 

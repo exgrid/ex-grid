@@ -5,9 +5,10 @@
 
 import type { GridCommand } from '@ex-grid/core';
 import {
-    isItemCollapsed, placementOf, removeEntry, setCollapsed, setFieldCollapsed, setSort, sortsEqual, valueFieldsEqual,
-    type PivotDisplayRow, type PivotFieldItem, type PivotFieldPlacement, type PivotLayout, type PivotReportMetadata, type PivotSort,
+    isItemCollapsed, placementOf, removeEntry, setCollapsed, setFieldCollapsed, setGrouping, setSort, sortsEqual, valueFieldsEqual,
+    type PivotDisplayRow, type PivotField, type PivotFieldItem, type PivotFieldPlacement, type PivotLayout, type PivotReportMetadata, type PivotSort,
 } from '@ex-grid/pivot-engine';
+import { groupableField, isGrouped } from './entry-menu';
 import { defined, elementAt } from './must';
 import { valuesPlaceOn } from './values-place';
 
@@ -24,6 +25,10 @@ export interface ReportMenuModel {
      * opens in the pane, under the entry it shows. */
     readonly pane: PivotLayout;
     readonly fieldListShown: boolean;
+    /** The fields the source offers. */
+    readonly fields: readonly PivotField[];
+    /** Whether the source sorts its records into groups (ADR-0783). */
+    readonly groupsFields: boolean;
     /** A field's caption. */
     readonly captionOf: (field: string) => string;
 }
@@ -38,6 +43,8 @@ export interface ReportMenuActions {
     /** Value Field Settings… for the Value Field at `valueField`, in the pane, while `holds` says the pane holds the
      * one the cell showed there. */
     readonly valueFieldSettings: (valueField: number, holds: (pane: PivotLayout) => boolean) => void;
+    /** Group… for `field`, a row field the pane places, in the pane, under its entry. */
+    readonly group: (field: string) => void;
     readonly setFieldListShown: (shown: boolean) => void;
 }
 
@@ -137,6 +144,13 @@ export function reportMenuCommands(model: ReportMenuModel, actions: ReportMenuAc
         // The panel opens in the pane, under the Value Field's entry: offered while the pane shows that Value Field
         // where the report does.
         if (shown !== undefined) add('value-field-settings', holds(pane), () => { actions.valueFieldSettings(valueField, holds); });
+    }
+    // Group… and Ungroup on a row field's label (ADR-0783). The panel opens in the pane, while the pane has the field in
+    // Rows, and from the grouping it has there.
+    const groupable = labelColumn < 0 || field === undefined ? undefined : groupableField(metadata.layout, model.fields, field);
+    if (field !== undefined && groupable !== undefined) {
+        add('group', model.groupsFields && inRows(pane, field), () => { actions.group(field); });
+        add('ungroup', inReport(field) !== undefined && isGrouped(report, groupable), editRows(field, now => setGrouping(now, groupable.name, undefined, model.fields)));
     }
     if (field !== undefined) {
         add(`${removeNamedFieldId}:${captionOf(field)}`, inReport(field) !== undefined, editRows(field, now => removeEntry(now, defined(placementOf(now, field), 'the field in Rows'))));

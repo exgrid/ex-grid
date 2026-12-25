@@ -11,6 +11,10 @@ import { elementAt } from '../must';
 import { resolveOptions, type PivotOptions } from '../report/labels';
 import { valueCaptions } from '../report/report';
 import { compareOrdinalIgnoringCase, isWhiteSpaceOnly } from '../text/casing';
+import { fillWord } from '../words/pivot-words';
+import {
+    endsBeforeStart, fieldGroupsEqual, groupNamed, noRoomForDays, pivotDateUnits, pivotFieldGroups, sameGroupOf, tooManyRanges, type PivotDateUnit, type PivotFieldGroup,
+} from './field-group';
 import type { PivotAggregation, PivotArea, PivotAxis, PivotReportForm } from './pivot-enums';
 import {
     createPivotFieldPlacement, createPivotValueField, isItemCollapsed, labelFiltersEqual, placementOf, placementsIn, pivotLabelFilter, pivotSort, pivotValueFilter, sortsEqual, valueFiltersEqual, withLayout,
@@ -107,11 +111,11 @@ function newValue(field: string, aggregation: PivotAggregation): PivotValueField
 }
 
 /** Ticking a field (ADR-0061): one standing nowhere goes to the end of Values when it is declared Number,
- * and last among the fields of Rows otherwise, before Σ Values where that is innermost (ADR-0782). A field already
- * standing somewhere is left where it is. */
+ * and last among the fields of Rows otherwise, before Σ Values where that is innermost (ADR-0782); one in groups goes to
+ * Rows whatever it is declared (ADR-0783). A field already standing somewhere is left where it is. */
 export function tickField(layout: PivotLayout, field: PivotFieldInfo): PivotLayout {
     if (placementOf(layout, field.name) !== undefined || layout.values.some(v => v.field === field.name)) return layout;
-    return field.type === 'number'
+    return field.type === 'number' && groupNamed(layout.groups, field.name) === undefined
         ? withLayout(layout, { values: Object.freeze([...layout.values, newValue(field.name, defaultAggregation(field))]) })
         : insert(layout, 'rows', createPivotFieldPlacement(field.name), lastFieldIndex(layout, 'rows'));
 }
@@ -136,9 +140,10 @@ export function untickField(layout: PivotLayout, field: string): PivotLayout {
 
 /** A field dropped from the list of fields on an Area at `index` (ADR-0061): in Values it is a new Value
  * Field, whatever else it stands in; in Filters, Rows or Columns it is placed there, moving out of
- * whichever of them it stood in, with its settings. */
+ * whichever of them it stood in, with its settings. A group with a name of its own takes no place in Values, where a
+ * field is the source's (ADR-0783): the layout is the one given. */
 export function placeField(layout: PivotLayout, field: PivotFieldInfo, area: PivotArea, index: number): PivotLayout {
-    if (area === 'values') return insertValue(layout, newValue(field.name, defaultAggregation(field)), index);
+    if (area === 'values') return isOwnGroup(layout, field.name) ? layout : insertValue(layout, newValue(field.name, defaultAggregation(field)), index);
     checkArea(area);
     const at = placementOf(layout, field.name);
     if (at !== undefined) return moveEntry(layout, at, area, index, field);
@@ -176,6 +181,7 @@ export function moveEntry(layout: PivotLayout, entry: PivotEntry, area: PivotAre
     const placement = elementAt(from, entry.index);
     if (field.name !== placement.field) throw new TypeError(`The dragged field is '${placement.field}', not '${field.name}'.`);
     if (area === 'values') {
+        if (isOwnGroup(layout, placement.field)) return layout;
         const without = removePlacement(layout, entry.area, entry.index);
         return insertValue(without, newValue(placement.field, defaultAggregation(field)), index);
     }
@@ -342,6 +348,145 @@ export function setValueField(layout: PivotLayout, index: number, value: PivotVa
  */
 export function pivotValueCaptions(layout: PivotLayout, fields: readonly PivotField[], options?: PivotOptions): readonly string[] {
     return valueCaptions(layout.values, fieldMetas(fields), resolveOptions(options));
+}
+
+// ---- Group… and Ungroup (ADR-0783) --------------------------------------------------------------
+
+/** What Group… is given: ranges of one width, or the units of dates chosen, with a start and an end where the boxes hold
+ * one (ADR-0783). `days` is of the unit `day`. */
+export type PivotGrouping =
+    | { readonly kind: 'range'; readonly width: number; readonly start?: number; readonly end?: number }
+    | { readonly kind: 'date'; readonly units: readonly PivotDateUnit[]; readonly days?: number; readonly start?: string; readonly end?: string };
+
+/** Why a grouping's start, end and size do not go together (ADR-0783): the end is before the start; ranges so narrow that
+ * numbers as large as a bound do not tell one from the next; ranges of days the calendar has no room for beside a bound. */
+export type PivotGroupingProblem = 'endsBeforeStart' | 'tooNarrow' | 'noRoom';
+
+/** Why {@link setGrouping} would refuse the bounds of `grouping`, for a panel to say in its reader's words before it is
+ * applied; `undefined` where they go together. */
+export function pivotGroupingProblem(grouping: PivotGrouping): PivotGroupingProblem | undefined {
+    if (grouping.kind === 'range') {
+        const { start, end, width } = grouping;
+        if (start !== undefined && end !== undefined && end < start) return 'endsBeforeStart';
+        return [start, end].some(bound => bound !== undefined && tooManyRanges(bound, width)) ? 'tooNarrow' : undefined;
+    }
+    const { start, end, days } = grouping;
+    if (start !== undefined && end !== undefined && endsBeforeStart(start, end)) return 'endsBeforeStart';
+    return days !== undefined && days > 1 && noRoomForDays(days, start, end) ? 'noRoom' : undefined;
+}
+
+/** How a layout groups a field of the source, or `undefined` where it does not: what Group… opens with. */
+export function groupingOf(layout: PivotLayout, field: string): PivotGrouping | undefined {
+    const its = groupsOf(layout, field);
+    const first = its[0];
+    if (first === undefined) return undefined;
+    if (first.kind === 'range') return Object.freeze({ kind: 'range', width: first.width, ...bounds(first.start, first.end) });
+    const units = its.flatMap(group => (group.kind === 'date' ? [group.unit] : []));
+    const days = its.flatMap(group => (group.kind === 'date' && group.days !== undefined ? [group.days] : []))[0];
+    return Object.freeze({
+        kind: 'date', units: Object.freeze(pivotDateUnits.filter(unit => units.includes(unit))), ...(days === undefined ? {} : { days }), ...bounds(first.start, first.end),
+    });
+}
+
+/**
+ * A field of the source grouped, as Group… applies it, or `undefined` as Ungroup does (ADR-0783).
+ *
+ * Ranges, and the smallest unit of dates, take the field's own place; each larger unit is a field of its own, *Years
+ * (Date)* in the report's words, placed before the next smaller one. Applied again, a larger unit still chosen keeps its
+ * place and its name, and one no longer chosen leaves. Ungrouping takes them all away, and leaves the field where it
+ * stands. A setting that names an Item goes where the Items change with the groups: the field's Hidden Items, toggled
+ * Items and filters, and a Value Field shown against one of its Items, which shows No Calculation again. A layout
+ * grouped so already is the layout given.
+ */
+export function setGrouping(layout: PivotLayout, field: string, grouping: PivotGrouping | undefined, fields: readonly PivotField[], options?: PivotOptions): PivotLayout {
+    const source = fields.find(candidate => candidate.name === field);
+    if (source === undefined || source.group !== undefined) throw new TypeError(`'${field}' is no field of the source, and only those are grouped (ADR-0783).`);
+    const before = groupsOf(layout, field);
+    const after = grouping === undefined ? [] : groupsMade(layout, source, grouping, before, fields, options);
+    if (before.length === after.length && after.every(group => before.some(held => fieldGroupsEqual(held, group)))) return layout;
+    const groups = Object.freeze([...(layout.groups ?? []).filter(group => group.field !== field), ...after]); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups holds none
+    const { groups: _groups, ...rest } = layout;
+    let result: PivotLayout = Object.freeze(groups.length === 0 ? rest : { ...rest, groups });
+    for (const name of new Set([field, ...before.map(group => group.name)])) {
+        if (name !== field && !after.some(group => group.name === name)) {
+            const at = placementOf(result, name);
+            if (at !== undefined) result = removePlacement(result, at.area, at.index);
+            result = withoutBaseField(result, name, () => true);
+        } else if (!sameGroupOf(name, before, after)) {
+            if (placementOf(result, name) !== undefined) {
+                result = update(result, name, p => createPivotFieldPlacement({ ...withoutFilters(p), hiddenItems: [], toggledItems: [] }));
+            }
+            result = withoutBaseField(result, name, value => typeof value.baseItem === 'object');
+        }
+    }
+    // Each larger unit new to the layout, the smallest first, before the unit after it.
+    for (let i = after.length - 2; i >= 0; i--) {
+        const name = elementAt(after, i).name;
+        if (placementOf(result, name) !== undefined || before.some(group => group.name === name)) continue;
+        const next = placementOf(result, elementAt(after, i + 1).name);
+        if (next !== undefined) result = insertBefore(result, next, createPivotFieldPlacement(name));
+    }
+    return result;
+}
+
+function groupsOf(layout: PivotLayout, field: string): readonly PivotFieldGroup[] {
+    return (layout.groups ?? []).filter(group => group.field === field); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups holds none
+}
+
+function bounds<T>(start: T | undefined, end: T | undefined): { start?: T; end?: T } {
+    return { ...(start === undefined ? {} : { start }), ...(end === undefined ? {} : { end }) };
+}
+
+// Whether a name is a group's own, and no field's of the source: it takes no place in Values.
+function isOwnGroup(layout: PivotLayout, name: string): boolean {
+    const group = groupNamed(layout.groups, name);
+    return group !== undefined && group.field !== name;
+}
+
+// The groups Group… makes of a field, the largest unit first, each named.
+function groupsMade(layout: PivotLayout, source: PivotField, grouping: PivotGrouping, before: readonly PivotFieldGroup[], fields: readonly PivotField[],
+    options: PivotOptions | undefined): readonly PivotFieldGroup[] {
+    const field = source.name;
+    // The last group takes the field's own place where the field stands somewhere, or stood in groups there.
+    const inPlace = placementOf(layout, field) !== undefined || before.some(group => group.name === field);
+    if (grouping.kind === 'range') {
+        const held = before.find(group => group.kind === 'range');
+        return pivotFieldGroups([{ kind: 'range', name: inPlace || held === undefined ? field : held.name, field, width: grouping.width, ...bounds(grouping.start, grouping.end) }]);
+    }
+    const units = pivotDateUnits.filter(unit => grouping.units.includes(unit));
+    if (units.length === 0) throw new TypeError(`'${field}' is grouped by at least one unit of dates (ADR-0783).`);
+    const words = resolveOptions(options);
+    const taken = new Set([...fields.map(each => each.name), ...(layout.groups ?? []).map(group => group.name)]); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups holds none
+    return pivotFieldGroups(units.map((unit, i) => {
+        const held = before.find(group => group.kind === 'date' && group.unit === unit);
+        const last = i === units.length - 1;
+        let name = last && (inPlace || held === undefined) ? field : held?.name;
+        if (name === undefined || (!last && name === field)) {
+            const wanted = fillWord(words.word('group-field-name'), words.word(`group-unit-${unit}`), source.caption);
+            name = wanted;
+            for (let number = 2; taken.has(name); number++) name = `${wanted} ${number}`;
+            taken.add(name);
+        }
+        return { kind: 'date' as const, name, field, unit, ...(unit === 'day' && grouping.days !== undefined ? { days: grouping.days } : {}), ...bounds(grouping.start, grouping.end) };
+    }));
+}
+
+// The layout with each Value Field calculated in a Base Field that is gone, or against an Item it no longer has, showing
+// No Calculation: another Item would be another figure (ADR-0783).
+function withoutBaseField(layout: PivotLayout, name: string, named: (value: PivotValueField) => boolean): PivotLayout {
+    if (!layout.values.some(value => value.baseField === name && named(value))) return layout;
+    return withLayout(layout, {
+        values: Object.freeze(layout.values.map(value => {
+            if (value.baseField !== name || !named(value)) return value;
+            const { baseField: _field, baseItem: _item, showValuesAs: _shown, ...rest } = value;
+            return createPivotValueField(rest);
+        })),
+    });
+}
+
+// A field placed just before another of its Area, on the same side of Σ Values.
+function insertBefore(layout: PivotLayout, at: { readonly area: PivotArea; readonly index: number }, placement: PivotFieldPlacement): PivotLayout {
+    return insert(layout, at.area, placement, entriesIn(layout, at.area).findIndex(entry => entry.index === at.index));
 }
 
 // ---- The Layout menu (ADR-0061) -----------------------------------------------------------------

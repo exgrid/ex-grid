@@ -80,8 +80,15 @@ function record(id: number): Json[] {
 
 // ---- The question -------------------------------------------------------------------------------
 
+// A group of a number or a date field (ADR-0783): a batch may bring the first number that is not whole, or take the last.
+function groupOf(field: string): JsonObject {
+    if (field === 'When') return { name: field, field, kind: 'date', unit: pick(['year', 'quarter', 'month', 'day']), ...(chance(0.3) ? { start: '2025-06-01' } : {}) };
+    return { name: field, field, kind: 'range', width: pick([10, 1000, 0.5]), ...(chance(0.3) ? { start: 0 } : {}), ...(chance(0.3) ? { end: 100 } : {}) };
+}
+
 function question(): JsonObject {
     const free = [...fields];
+    const groups: JsonObject[] = [];
     const take = (): string => {
         const field = pick(free);
         free.splice(free.indexOf(field), 1);
@@ -89,6 +96,7 @@ function question(): JsonObject {
     };
     const placed = (): Json => {
         const field = take();
+        if (['Amount', 'Risk', 'Units', 'When'].includes(field) && chance(0.4)) groups.push(groupOf(field));
         if (!chance(0.25)) return field;
         return { field, hiddenItems: field === 'Region' || field === 'Product' ? [{ kind: 'text', value: pick(['East', 'Apples', 'West', 'Zeta']) }] : [{ kind: 'blank' }] };
     };
@@ -97,11 +105,10 @@ function question(): JsonObject {
         const parts = ['sum', 'extremes'].filter(() => chance(0.6));
         return parts.length === 0 && chance(0.5) ? field : { field, parts };
     });
+    const [rows, across, filters] = [Array.from({ length: int(3) }, placed), Array.from({ length: int(2) }, placed), Array.from({ length: int(2) }, placed)];
     return {
-        rows: Array.from({ length: int(3) }, placed),
-        columns: Array.from({ length: int(2) }, placed),
-        filters: Array.from({ length: int(2) }, placed),
-        values,
+        rows, columns: across, filters, values,
+        ...(groups.length === 0 ? {} : { groups }),
         ...(chance(0.1) ? { maxLeaves: 1 + int(12) } : {}),
     };
 }

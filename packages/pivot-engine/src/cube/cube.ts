@@ -5,7 +5,9 @@
 
 import { PartColumns, emptyValue, type AggregateValue } from '../aggregates/parts';
 import { fromPublicKey, itemValueOf, type ItemKey, type PivotItemKey } from '../items/item-key';
+import { metasUnder } from '../fields/grouped-fields';
 import type { FieldMeta, PivotOrderKeyValue } from '../fields/pivot-field';
+import { groupNamed, sameGroupOf, type PivotFieldGroup } from '../layout/field-group';
 import { hiddenPathsOf, samePaths, sameKeys, hidingFilters, levelQueryForLayout, levelsOfLayout, placedFields, sameLevels, type PivotQuery, type PivotQueryField } from './query';
 import { answerColumns, type PivotAnswer, type PivotAnswerAxis, type PivotRestSide } from './answer';
 import type { PivotLayout, PivotFieldPlacement } from '../layout/pivot-layout';
@@ -116,15 +118,27 @@ export interface CubeCells {
     read(row: number, column: number, source: number, aggregation: PivotAggregation): AggregateValue;
 }
 
+/** Every Item of a field a layout places, over all the data, and whether a grouped field's numbers are whole
+ * (ADR-0783). */
+export type AllItems = (field: string, groups: readonly PivotFieldGroup[] | undefined) => { readonly keys: readonly ItemKey[]; readonly wholeNumbers: boolean };
+
+/** The metas of the fields a layout places, over a cube's: a grouped field's as its groups make it (ADR-0783). */
+export function placedMetas(parts: CubeParts, layout: PivotLayout): ReadonlyMap<string, FieldMeta> {
+    return metasUnder(parts.meta, layout.groups, parts.wholeNumbers);
+}
+
 /** What the report reads of a cube: not part of the public surface. */
 export interface CubeParts {
+    /** The source's fields, none in its groups: a layout's are {@link placedMetas}. */
     readonly meta: ReadonlyMap<string, FieldMeta>;
+    /** The groups the source found to hold whole numbers alone, by name (ADR-0783). */
+    readonly wholeNumbers: ReadonlySet<string>;
     readonly rows: CubeAxis;
     readonly columns: CubeAxis;
     /** Each field in Values, by the answer's order. */
     readonly sources: readonly string[];
     /** Every Item of a field over all the data, where the cube was made from records it can read again. */
-    readonly allItems: ((field: string) => readonly ItemKey[]) | undefined;
+    readonly allItems: AllItems | undefined;
     readonly cells: CubeCells;
     /** The Sibling Windows a level answer holds, by their parent's row node id (ADR-0370 section 3). */
     readonly windows: ReadonlyMap<number, CubeWindow>;
@@ -252,6 +266,8 @@ export class PivotCube {
 
     // The fields, Hidden Items and parts the layout lays out.
     #holdsFields(layout: PivotLayout): boolean {
+        const asked = [...layout.rows, ...layout.columns, ...hidingFilters(layout.filters)];
+        if (!asked.every(placement => sameGroupOf(placement.field, layout.groups, this.query.groups))) return false;
         if (!sameFields(layout.rows, this.query.rows, true, layout)
             || !sameFields(layout.columns, this.query.columns, true, layout)
             || !sameFields(hidingFilters(layout.filters), this.query.filters.filter(f => f.hiddenItems.length > 0), false, layout)) {
@@ -310,8 +326,7 @@ export function cubeWith(cube: PivotCube, sourceVersion: string, included: numbe
 
 /** The cube of an answer to a question (ADR-0066): an answer to another question is refused by name, and so
  * is a field no declared Pivot Field names, or two leaves for one cell. */
-export function buildCube(query: PivotQuery, answer: PivotAnswer, meta: ReadonlyMap<string, FieldMeta>,
-    allItems?: (field: string) => readonly ItemKey[]): PivotCube {
+export function buildCube(query: PivotQuery, answer: PivotAnswer, meta: ReadonlyMap<string, FieldMeta>, allItems?: AllItems): PivotCube {
     return runWhole(buildCubeSteps(query, answer, meta, allItems));
 }
 
@@ -320,10 +335,10 @@ export function buildCube(query: PivotQuery, answer: PivotAnswer, meta: Readonly
  * caller to slice. The answer is only read. `made` is handed what the build made, for a computation that keeps
  * the cube up to date (ADR-0153). */
 export function* buildCubeSteps(query: PivotQuery, answer: PivotAnswer, meta: ReadonlyMap<string, FieldMeta>,
-    allItems?: (field: string) => readonly ItemKey[], made?: (build: CubeBuild) => void): Generator<void, PivotCube> {
+    allItems?: AllItems, made?: (build: CubeBuild) => void): Generator<void, PivotCube> {
     const mismatch = answer.mismatch(query);
     if (mismatch !== undefined) throw new Error(`The answer does not answer the question: ${mismatch} (ADR-0066).`);
-    for (const field of [...placedFields(query).map(f => f.field), ...query.values.map(v => v.field)]) {
+    for (const field of [...placedFields(query).map(f => groupNamed(query.groups, f.field)?.field ?? f.field), ...query.values.map(v => v.field)]) {
         if (!meta.has(field)) throw new Error(`The question names '${field}', and no Pivot Field of that name is declared (ADR-0060).`);
     }
     const leafCount = answer.leafCount;
@@ -432,6 +447,7 @@ export function* buildCubeSteps(query: PivotQuery, answer: PivotAnswer, meta: Re
     for (const columns of values) yield* inPieces(columns.count, 1, (from, to) => columns.canonicalize(from, to));
     const parts: CubeParts = Object.freeze({
         meta, sources, allItems,
+        wholeNumbers: new Set([...answer.rows, ...answer.columns].filter(axis => axis.wholeNumbers).map(axis => axis.field)),
         rows: new BuiltAxis(rowTree.nodes),
         columns: new BuiltAxis(columnTree.nodes),
         cells: new BuiltCells(cells, values),

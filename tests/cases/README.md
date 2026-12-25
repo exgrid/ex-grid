@@ -996,8 +996,9 @@ on the step before's. An edit is a Field List gesture or a Layout menu choice: `
 (with `area` and `index`), `move` (an entry `{area, index}` or `"values"`, the Σ Values field, with `to`,
 `index` and the `field` it is), `remove`, `setHiddenItems` (with `hidden` and `items`), `setSort` (`sort`),
 `setSubtotals` (`subtotals`), `setCollapsed` (`item`, `collapsed`), `setFieldCollapsed` (`collapsed`),
-`setValueField` (an index, with `value`) and `choose`. Each is answered by the `layout` it makes, `same` where
-it hands back the layout it was given, `refused` and the refusal's English `word` where it may be refused,
+`setValueField` (an index, with `value`), `setGrouping` (a field, with the `grouping` Group… sets, or `null` for
+Ungroup) and `choose`. Each is answered by the `layout` it makes, `same` where
+it hands back the layout it was given, the grouping Group… `opens` on for the field the edit names, `refused` and the refusal's English `word` where it may be refused,
 or a refusal; `menu` also reads the Layout menu's `chosen` and `enabled` choices, and `report` the report
 the layout makes. `pivotLayoutJson`: a saved layout `read` and written again, or what refuses it.
 
@@ -1027,6 +1028,9 @@ and `replies`, an answer document its server sends whatever it is asked. Each of
 
 A fetching source's every question and answer crosses `PivotJson`, written and read back, as a server's
 would, so each `fetch` case holds the wire too.
+
+A question's `groups` (ADR-0783), a page of Items' `group` and a page of records' `groups` are Field Groups as a saved
+layout writes them; an answer says `wholeNumbers` for a grouped field whose numbers are all whole.
 
 A page says `"version": "asked"` when it was answered under the version it was asked under. A source's
 refusal is `{"refused": kind, "field", "limit", "saying"}`, the version asked under written `{version}`.

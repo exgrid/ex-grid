@@ -1345,6 +1345,105 @@
       "layout": {"rows": [{"field": "Region"}, {"field": "Product"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "N0"}]},
       "options": {"maxLeaves": 2},
       "expect": {"refused": "source", "saying": "This layout needs more than 2 cells.", "source": "sourceRefused"}
+    },
+    {
+      "name": "ADR-0752 §6, ADR-0783: the months of a field of dates are names, not numbers",
+      "layout": {
+        "groups": [{"field": "TradeDate", "name": "TradeDate", "kind": "date", "unit": "month"}],
+        "rows": [{"field": "TradeDate"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "options": {"across": "values"},
+      "data": "trades",
+      "fields": [{"name": "TradeDate", "type": "date", "caption": "Trade date"}, {"name": "Amount", "type": "number"}],
+      "records": [
+        [{"date": "2026-01-05"}, {"decimal": "1"}],
+        [{"date": "2026-01-07"}, {"decimal": "2"}],
+        [{"date": "2026-01-13"}, {"decimal": "4"}],
+        [{"date": "2025-12-30"}, {"decimal": "8"}],
+        [{"date": "2026-03-02"}, {"decimal": "16"}]
+      ],
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Trade date", "labels": ["Jan", "Mar", "Dec"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [[0, 7, "7", "TradeDate=1", 0], [1, 16, "16", "TradeDate=3", 0], [2, 8, "8", "TradeDate=12", 0]]
+          }
+        ],
+        "notes": ["Placed by name: Trade date is in groups, which have no one value."]
+      }
+    },
+    {
+      "name": "ADR-0752 §6, ADR-0783: weeks are placed by their first days, and what lies outside the start and the end is counted",
+      "layout": {
+        "groups": [{"field": "TradeDate", "name": "Week", "kind": "date", "unit": "day", "days": 7, "start": "2026-01-05", "end": "2026-01-18"}],
+        "rows": [{"field": "Week"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "options": {"across": "values"},
+      "data": "trades",
+      "fields": [{"name": "TradeDate", "type": "date", "caption": "Trade date"}, {"name": "Amount", "type": "number"}],
+      "records": [
+        [{"date": "2026-01-05"}, {"decimal": "1"}],
+        [{"date": "2026-01-07"}, {"decimal": "2"}],
+        [{"date": "2026-01-13"}, {"decimal": "4"}],
+        [{"date": "2025-12-30"}, {"decimal": "8"}],
+        [{"date": "2026-03-02"}, {"decimal": "16"}]
+      ],
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "dates", "title": "Week"},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [[739620, 3, "3", "Week=2026-01-05T00:00:00", 0], [739627, 4, "4", "Week=2026-01-12T00:00:00", 0]]
+          }
+        ],
+        "notes": ["2 of 4 Items of Week have no date and are not drawn."]
+      }
+    },
+    {
+      "name": "ADR-0752 §6, ADR-0783: ranges of numbers are names",
+      "layout": {
+        "groups": [{"field": "Amount", "name": "Size", "kind": "range", "width": 10}],
+        "rows": [{"field": "Size"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "options": {"across": "values"},
+      "data": "trades",
+      "fields": [{"name": "TradeDate", "type": "date", "caption": "Trade date"}, {"name": "Amount", "type": "number"}],
+      "records": [
+        [{"date": "2026-01-05"}, {"decimal": "1"}],
+        [{"date": "2026-01-07"}, {"decimal": "2"}],
+        [{"date": "2026-01-13"}, {"decimal": "4"}],
+        [{"date": "2025-12-30"}, {"decimal": "8"}],
+        [{"date": "2026-03-02"}, {"decimal": "16"}]
+      ],
+      "expect": {
+        "title": "Sum of Amount",
+        "axis": {"values": "labels", "title": "Size", "labels": ["0-9", "10-19"]},
+        "series": [
+          {
+            "id": "0/",
+            "name": "Sum of Amount",
+            "kind": "amount",
+            "panel": "value 0",
+            "colour": "value 0",
+            "points": [[0, 15, "15", "Size=0", 0], [1, 16, "16", "Size=10", 0]]
+          }
+        ],
+        "notes": ["Placed by name: Size is in groups, which have no one value."]
+      }
     }
   ]
 }

@@ -29,7 +29,8 @@ export function* levelAnswerSteps(snapshot: Snapshot, bindings: ReadonlyMap<stri
     const pass = new AggregationPass(snapshot, bindings, query, false, true);
     for (let at = 0; at < pass.rowCount;) {
         const to = Math.min(pass.rowCount, at + chunkRows);
-        if (!pass.step(to)) throw new Error('Internal: the pass a level answer is merged from has no cap to pass.');
+        // It has no cap to pass, and is refused only for a value a grouped field's groups take none of (ADR-0783).
+        if (!pass.step(to)) return PivotAnswer.refused(defined(pass.refusal, 'a pass that stopped was refused'));
         at = to;
         yield;
     }
@@ -260,7 +261,7 @@ function answerOf(leaves: PivotAnswer, merged: Merged, planned: readonly Planned
             const item = elementAt(path, level);
             return item < 0 ? -1 : elementAt(renumbered, item);
         });
-        return { axis: new PivotAnswerAxis(axis.field, items, Object.freeze(itemOfCell)), renumbered };
+        return { axis: new PivotAnswerAxis(axis.field, items, Object.freeze(itemOfCell), axis.wholeNumbers), renumbered };
     });
     const axes = renumberings.map(r => r.axis);
     const answerValuesOf = leaves.values.map((value, v) => answerValues(value.field, elementAt(merged.values, v), count));

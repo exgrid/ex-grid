@@ -99,6 +99,30 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
 
     private readonly PivotLevels? _levels;
 
+    /// <summary>
+    /// The Field Groups among the fields placed (ADR-0783): each names the field it groups and the name it is placed under.
+    /// The source sorts its records into them, and answers with the groups as Items; one that does not says so
+    /// (<see cref="PivotSourceFeatures.GroupsFields"/>), and a question carrying them is not asked of it. A field in
+    /// <see cref="Values"/> is the source's own, whatever is grouped. Refuses a group of a name the question does not place.
+    /// </summary>
+    public IReadOnlyList<PivotFieldGroup> Groups
+    {
+        get => _groups;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value, nameof(Groups));
+            var groups = PivotFieldGroups.Checked(value, nameof(Groups));
+            foreach (var group in groups)
+            {
+                if (!Places(group.Name))
+                    throw new ArgumentException($"The question groups '{group.Field}' as '{group.Name}', and places no field of that name (ADR-0783).", nameof(Groups));
+            }
+            _groups = groups;
+        }
+    }
+
+    private readonly IReadOnlyList<PivotFieldGroup> _groups = [];
+
     // A row field's order names a field in Values whose parts its Aggregation reads; a column
     // field's names none, since only row sets are windowed; a window's parent names an Item of each
     // row field above the set.
@@ -154,8 +178,12 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
             }
         }
         Placements(layout.Filters);
+        var filters = Hiding(layout.Filters);
         return new PivotQuery(
-            Placements(layout.Rows), Placements(layout.Columns), Placements(Hiding(layout.Filters)), values, maxLeaves);
+            Placements(layout.Rows), Placements(layout.Columns), Placements(filters), values, maxLeaves)
+        {
+            Groups = [.. layout.Rows.Concat(layout.Columns).Concat(filters).Select(p => layout.Groups.Named(p.Field)).OfType<PivotFieldGroup>()],
+        };
     }
 
     /// <summary>
@@ -168,6 +196,7 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
         return new PivotQuery(query.Rows, query.Columns, query.Filters, query.Values, query.MaxLeaves)
         {
             Levels = PivotLevels.Of(layout),
+            Groups = query.Groups,
         };
     }
 
@@ -199,6 +228,7 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
                     && Rows.SequenceEqual(other.Rows)
                     && Columns.SequenceEqual(other.Columns)
                     && Filters.SequenceEqual(other.Filters)
+                    && Placed.All(field => PivotFieldGroups.Same(field.Field, Groups, other.Groups))
                     && Values.SequenceEqual(other.Values)));
 
     /// <inheritdoc />
@@ -221,6 +251,7 @@ public sealed class PivotQuery : IEquatable<PivotQuery>
     public override string ToString()
         => $"Rows [{string.Join(", ", Rows)}] Columns [{string.Join(", ", Columns)}] Filters [{string.Join(", ", Filters)}] "
             + $"Values [{string.Join(", ", Values)}] MaxLeaves {MaxLeaves}"
+            + (Groups.Count == 0 ? "" : $" Groups [{string.Join(", ", Groups)}]")
             + (Levels is null ? "" : $" Levels {Levels}");
 
     // Each path a field hides names one Item of each field of its axis down to it (ADR-0641).
@@ -737,6 +768,17 @@ public sealed record PivotItemsQuery
 
     /// <summary>The most Items the page holds.</summary>
     public int Max { get; }
+
+    /// <summary>The Field Group whose groups are listed as Items, where the field is one: <see cref="Field"/> is then its
+    /// name (ADR-0783). Null for the source's own field.</summary>
+    public PivotFieldGroup? Group
+    {
+        get => _group;
+        init => _group = value is null || value.Name == Field ? value
+            : throw new ArgumentException($"The Items of '{Field}' are asked for with the group '{value.Name}' (ADR-0783).", nameof(Group));
+    }
+
+    private readonly PivotFieldGroup? _group;
 }
 
 /// <summary>
@@ -818,6 +860,15 @@ public sealed class PivotDetailsQuery : IEquatable<PivotDetailsQuery>
 
     private readonly IReadOnlyList<IReadOnlyList<PivotFieldItem>> _hiddenPaths = [];
 
+    /// <summary>The Field Groups among the fields named, whose groups their Items are (ADR-0783). Empty for none.</summary>
+    public IReadOnlyList<PivotFieldGroup> Groups
+    {
+        get => _groups;
+        init => _groups = value is null ? throw new ArgumentNullException(nameof(Groups)) : PivotFieldGroups.Checked(value, nameof(Groups));
+    }
+
+    private readonly IReadOnlyList<PivotFieldGroup> _groups = [];
+
     /// <summary>The Source Version the records are asked under.</summary>
     public string SourceVersion { get; }
 
@@ -844,6 +895,7 @@ public sealed class PivotDetailsQuery : IEquatable<PivotDetailsQuery>
                     && RowItems.SequenceEqual(other.RowItems)
                     && ColumnItems.SequenceEqual(other.ColumnItems)
                     && HiddenItems.SequenceEqual(other.HiddenItems)
+                    && Groups.SequenceEqual(other.Groups)
                     && HiddenPaths.Count == other.HiddenPaths.Count
                     && HiddenPaths.Zip(other.HiddenPaths).All(pair => pair.First.SequenceEqual(pair.Second))));
 

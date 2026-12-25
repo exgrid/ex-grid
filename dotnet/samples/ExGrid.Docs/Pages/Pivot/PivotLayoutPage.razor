@@ -303,6 +303,68 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Group numbers and dates">
+        <p>
+            Excel's <em>Group…</em> turns a field of numbers into ranges, and a field of dates into years, quarters,
+            months, days, hours, minutes and seconds, without a change to your data. It is in the menu of a number or
+            date field placed in Rows or Columns, and in the Context Menu on its labels in the report.
+        </p>
+        <ul>
+            <li>
+                <strong>It opens on what the data holds</strong>: the smallest and the largest value, a width of 1, 10,
+                100 and so on that makes about ten ranges, and months for dates. They are the values as the panel opens.
+                A later value outside them stands in <code>&lt;0</code> or <code>&gt;100</code>, first or last, so no
+                record leaves the report. Empty a box for no start or no end.
+            </li>
+            <li>
+                <strong>Ranges</strong> are named as in Excel: <code>0-9</code>, <code>10-19</code> where the field's
+                numbers are all whole, and <code>0-10</code>, <code>10-20</code> where one is not. A number on a bound is
+                in the range that starts there, and the last range holds its end. Bounds are computed in decimal, so 0.3
+                by 0.1 is in the range that starts at 0.3.
+            </li>
+            <li>
+                <strong>Several units of a date</strong> are chosen together. The smallest takes the field's place, and
+                each larger one is a field of its own, <em>Years (Date)</em>, which the Field List offers and you drag as
+                any other. Months alone add up every January; put the years beside them to tell them apart.
+            </li>
+            <li>
+                <strong>Weeks</strong> are Days alone with a number of days, 7: <code>1/5/2026 - 1/11/2026</code>, counted
+                from the start.
+            </li>
+            <li>
+                <strong>The groups are Items.</strong> They sort by number or by the calendar, and are filtered, collapsed,
+                compared by Show Values As and opened by Show Details as any Items are. Grouping a field takes away the
+                filter and the collapsed Items it had, because they named Items it no longer has. <em>Ungroup</em> puts the
+                field back.
+            </li>
+            <li>
+                <strong>The Pivot Source groups the records</strong>, so a price with a million values is a handful of
+                ranges and never a million rows on the way. The sources ExPivot builds over records or a Snapshot do. A
+                server's source of your own says so in its features (<code>GroupsFields</code>,
+                <code>groupsFields</code>), and until it does <em>Group…</em> is disabled (ADR-0783).
+            </li>
+            <li>
+                <strong>Saved layouts.</strong> A layout that groups a field is layout JSON version 4, which an ExPivot
+                before this feature refuses rather than show every date.
+            </li>
+        </ul>
+        <p>
+            In code, a layout carries <code>Groups</code> (<code>groups</code> in TypeScript): each names the field it
+            groups, and the name Rows, Columns and Filters place it by, the field's own or another.
+            <code>PivotLayoutEdits.SetGrouping</code> (<code>setGrouping</code>) does what the panel's OK does. A field in
+            Values is always the source's own, so the sum of a field can stand beside its ranges. If you know which part of
+            a date your users want, you can still declare it as a field, as <em>Month</em> is in <code>Sales.cs</code>.
+        </p>
+        <DocsExample Builtin="typeof(SalesByMonth)" Mud="typeof(SalesByMonthMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            One date field in two groups: its months down the rows, its years across the columns. Open Date's menu in the
+            Field List and choose <em>Group…</em> to add quarters, or <em>Ungroup</em> to see every day.
+        </DocsExample>
+        <DocsExample Builtin="typeof(OrderSizes)" Mud="typeof(OrderSizesMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Orders by size: how many there are in each 2,000 of revenue, and what they add up to. Right-click a range and
+            choose <em>Group…</em> to change the width, the start or the end.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Find">
         <p>
             <kbd>Ctrl+F</kbd> in the report opens the report grid's find panel, as in

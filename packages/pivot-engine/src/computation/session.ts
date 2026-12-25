@@ -17,6 +17,7 @@ import { PivotAnswer, type PivotSourceRefusal } from '../cube/answer';
 import { buildCubeSteps, cubeParts, type CubeBuild, type PivotCube } from '../cube/cube';
 import { hiddenPathsName, levelQueryForLayout, queriesEqual, queryForLayout, type PivotLevelWindowInput, type PivotQuery } from '../cube/query';
 import { checkCubeHolds } from '../engine';
+import { metasUnder } from '../fields/grouped-fields';
 import { fieldMetas, type PivotField } from '../fields/pivot-field';
 import { writePivotLayoutJson } from '../layout/layout-json';
 import type { PivotItemKey } from '../items/item-key';
@@ -231,13 +232,13 @@ export class PivotComputationSession {
         const moved: Judged = { refusal: undefined, key, notices, sourceVersion: '', hidden: new Map(), valued: undefined, moved: true };
         const captured = link?.capture();
         for (const placement of filtered) {
-            const answer = await this.#ask(request, labelQuestion(placement.field, request.maxLeaves), captured);
+            const answer = await this.#ask(request, labelQuestion(placement.field, request.layout.groups, request.maxLeaves), captured);
             if (answer.refusal !== undefined) return { refusal: answer.refusal };
             // The data moved between two answers: nothing is kept, and the caller judges again.
             if (sourceVersion !== undefined && answer.sourceVersion !== sourceVersion) return moved;
             sourceVersion = answer.sourceVersion;
             const axis = elementAt(answer.rows, 0);
-            const meta = metas.get(placement.field);
+            const meta = metasUnder(metas, request.layout.groups, new Set(axis.wholeNumbers ? [axis.field] : [])).get(placement.field);
             if (meta === undefined) throw new Error(`The layout filters '${placement.field}', which the source does not declare.`);
             hidden.set(placement.field, failingItems(placement, axis.items, meta, request.options));
         }

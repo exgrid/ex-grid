@@ -357,8 +357,8 @@ public sealed class PivotAnswerAxis
 {
     private readonly PivotItemKey[] _items;
 
-    internal PivotAnswerAxis(string field, PivotItemKey[] items, int[] itemOfLeaf, int leafCount, bool levels = false)
-        : this(field, items, itemOfLeaf)
+    internal PivotAnswerAxis(string field, PivotItemKey[] items, int[] itemOfLeaf, int leafCount, bool levels = false, bool wholeNumbers = false)
+        : this(field, items, itemOfLeaf, wholeNumbers)
     {
         for (var leaf = 0; leaf < leafCount; leaf++)
         {
@@ -367,8 +367,9 @@ public sealed class PivotAnswerAxis
         }
     }
 
-    private PivotAnswerAxis(string field, PivotItemKey[] items, int[] itemOfLeaf)
+    private PivotAnswerAxis(string field, PivotItemKey[] items, int[] itemOfLeaf, bool wholeNumbers)
     {
+        WholeNumbers = wholeNumbers;
         Field = field;
         _items = items;
         ItemOfLeaf = itemOfLeaf;
@@ -377,7 +378,12 @@ public sealed class PivotAnswerAxis
     /// <summary>An axis the bundled source assembled, whose every leaf names one of
     /// <paramref name="items"/> by construction: not walked again to check it, which a source's
     /// answer read from elsewhere is.</summary>
-    internal static PivotAnswerAxis Made(string field, PivotItemKey[] items, int[] itemOfLeaf) => new(field, items, itemOfLeaf);
+    internal static PivotAnswerAxis Made(string field, PivotItemKey[] items, int[] itemOfLeaf, bool wholeNumbers) => new(field, items, itemOfLeaf, wholeNumbers);
+
+    /// <summary>Whether every number of the field is whole over all the data, for a field the question groups into ranges:
+    /// its labels are then <c>0-9</c> and not <c>0-10</c> (ADR-0783). False where it is not grouped so, or was not
+    /// said.</summary>
+    public bool WholeNumbers { get; }
 
     /// <summary>The Pivot Field's name.</summary>
     public string Field { get; }
@@ -503,6 +509,7 @@ public sealed class PivotAnswerBuilder
     private readonly Dictionary<LeafKey, int> _windowOf = [];
     private int[] _rests = new int[16];
     private bool? _levels;
+    private readonly HashSet<string> _wholeNumbers = new(StringComparer.Ordinal);
     private bool _built;
 
     /// <summary>Starts an answer to <paramref name="query"/> under a Source Version.</summary>
@@ -589,6 +596,20 @@ public sealed class PivotAnswerBuilder
                 absolutes[cell] = double.NaN;
         }
         return cell;
+    }
+
+    /// <summary>Says that every number of a field the question groups into ranges is whole over all the data, not over
+    /// the leaves alone (ADR-0783): its ranges are then labelled <c>0-9</c> and not <c>0-10</c>. Refuses a field the
+    /// question does not group so.</summary>
+    /// <param name="field">The name the group is placed under.</param>
+    public void SetWholeNumbers(string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (_built)
+            throw new InvalidOperationException("This answer has been built already.");
+        if (_query.Groups.Named(field) is not PivotRangeGroup || !_query.Rows.Concat(_query.Columns).Any(placed => placed.Field == field))
+            throw new ArgumentException($"The question groups no row or column field '{field}' into ranges (ADR-0783).", nameof(field));
+        _wholeNumbers.Add(field);
     }
 
     /// <summary>
@@ -782,7 +803,7 @@ public sealed class PivotAnswerBuilder
         for (var level = 0; level < _levelCount; level++)
         {
             var field = level < rows.Length ? _query.Rows[level].Field : _query.Columns[level - rows.Length].Field;
-            var axis = new PivotAnswerAxis(field, [.. _items[level]], _itemOfLeaf[level], LeafCount, levels);
+            var axis = new PivotAnswerAxis(field, [.. _items[level]], _itemOfLeaf[level], LeafCount, levels, _wholeNumbers.Contains(field));
             if (level < rows.Length)
                 rows[level] = axis;
             else

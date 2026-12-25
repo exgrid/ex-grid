@@ -3,7 +3,7 @@
 
 import { BoardRefusedError, isJsonObject, jsonMember, jsonMemberNames, shapeColumn, type DataShape, type JsonObject, type JsonValue } from '@ex-grid/data';
 import { aggregationTitle, type PivotAggregation, type PivotShowValuesAs } from '@ex-grid/pivot-engine';
-import type { BoardPivotView } from './board-spec';
+import { sourceField, type BoardPivotView } from './board-spec';
 
 /** How the chart of a Board's pivot is drawn (ADR-0895), every member as its default where the Board leaves it out. */
 export interface BoardPivotChartSpec {
@@ -56,7 +56,11 @@ export function checkPivotChart(spec: BoardPivotChartSpec, path: string, pivot: 
         if (row === undefined || rows.length > 1) {
             throw new BoardRefusedError(`${path}.across`, `Pivot '${pivot.id}' has ${rows.length === 0 ? 'no row field' : `${String(rows.length)} row fields`}, and only one can be placed by its values: leave out 'across'.`);
         }
-        const kind = shapeColumn(input, row.field)?.kind;
+        const group = pivot.layout.groups?.find(({ name }) => name === row.field);
+        if (group !== undefined && !(group.kind === 'date' && group.days !== undefined)) {
+            throw new BoardRefusedError(`${path}.across`, `Pivot '${pivot.id}' has groups of '${group.field}' in its rows, and only a run of days is placed by its value: leave out 'across'.`);
+        }
+        const kind = shapeColumn(input, sourceField(pivot.layout, row.field))?.kind;
         if (kind === 'text' || kind === 'boolean') {
             throw new BoardRefusedError(`${path}.across`, `Pivot '${pivot.id}' has '${row.field}' in its rows, a ${kind}, and only a date or a number is placed by its value: leave out 'across'.`);
         }

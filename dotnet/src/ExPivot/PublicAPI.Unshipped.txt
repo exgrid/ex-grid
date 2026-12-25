@@ -1,4 +1,7 @@
 #nullable enable
+const ExPivot.PivotCommandIds.Group = "group" -> string!
+const ExPivot.PivotCommandIds.Ungroup = "ungroup" -> string!
+ExPivot.Chrome.IPivotChrome.Group(ExPivot.Chrome.PivotGroupView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.PivotBaseChoiceView
 ExPivot.Chrome.PivotBaseChoiceView.<Clone>$() -> ExPivot.Chrome.PivotBaseChoiceView!
 ExPivot.Chrome.PivotBaseChoiceView.Choices.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>!
@@ -12,6 +15,57 @@ ExPivot.Chrome.PivotBaseChoiceView.Label.init -> void
 ExPivot.Chrome.PivotBaseChoiceView.Note.get -> string?
 ExPivot.Chrome.PivotBaseChoiceView.Note.init -> void
 ExPivot.Chrome.PivotBaseChoiceView.PivotBaseChoiceView(string! Label, string! Chosen, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>! Choices, string? Note) -> void
+ExPivot.Chrome.PivotGroupUnitView
+ExPivot.Chrome.PivotGroupUnitView.<Clone>$() -> ExPivot.Chrome.PivotGroupUnitView!
+ExPivot.Chrome.PivotGroupUnitView.Chosen.get -> bool
+ExPivot.Chrome.PivotGroupUnitView.Chosen.init -> void
+ExPivot.Chrome.PivotGroupUnitView.Deconstruct(out string! Label, out bool Chosen) -> void
+ExPivot.Chrome.PivotGroupUnitView.Equals(ExPivot.Chrome.PivotGroupUnitView? other) -> bool
+ExPivot.Chrome.PivotGroupUnitView.Label.get -> string!
+ExPivot.Chrome.PivotGroupUnitView.Label.init -> void
+ExPivot.Chrome.PivotGroupUnitView.PivotGroupUnitView(string! Label, bool Chosen) -> void
+ExPivot.Chrome.PivotGroupView
+ExPivot.Chrome.PivotGroupView.<Clone>$() -> ExPivot.Chrome.PivotGroupView!
+ExPivot.Chrome.PivotGroupView.BoundType.get -> string!
+ExPivot.Chrome.PivotGroupView.BoundType.init -> void
+ExPivot.Chrome.PivotGroupView.ByLabel.get -> string!
+ExPivot.Chrome.PivotGroupView.ByLabel.init -> void
+ExPivot.Chrome.PivotGroupView.CancelLabel.get -> string!
+ExPivot.Chrome.PivotGroupView.CancelLabel.init -> void
+ExPivot.Chrome.PivotGroupView.Dates.get -> bool
+ExPivot.Chrome.PivotGroupView.Dates.init -> void
+ExPivot.Chrome.PivotGroupView.Days.get -> string!
+ExPivot.Chrome.PivotGroupView.Days.init -> void
+ExPivot.Chrome.PivotGroupView.DaysEnabled.get -> bool
+ExPivot.Chrome.PivotGroupView.DaysEnabled.init -> void
+ExPivot.Chrome.PivotGroupView.DaysLabel.get -> string!
+ExPivot.Chrome.PivotGroupView.DaysLabel.init -> void
+ExPivot.Chrome.PivotGroupView.Deconstruct(out string! Title, out bool Dates, out string! BoundType, out string! StartLabel, out string! Start, out string! EndLabel, out string! End, out string! ByLabel, out string! Width, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotGroupUnitView!>! Units, out string! DaysLabel, out string! Days, out bool DaysEnabled, out string? Note, out string? Refusal, out string! FrameLabel, out string! OkLabel, out string! CancelLabel) -> void
+ExPivot.Chrome.PivotGroupView.End.get -> string!
+ExPivot.Chrome.PivotGroupView.End.init -> void
+ExPivot.Chrome.PivotGroupView.EndLabel.get -> string!
+ExPivot.Chrome.PivotGroupView.EndLabel.init -> void
+ExPivot.Chrome.PivotGroupView.Equals(ExPivot.Chrome.PivotGroupView? other) -> bool
+ExPivot.Chrome.PivotGroupView.FrameLabel.get -> string!
+ExPivot.Chrome.PivotGroupView.FrameLabel.init -> void
+ExPivot.Chrome.PivotGroupView.Note.get -> string?
+ExPivot.Chrome.PivotGroupView.Note.init -> void
+ExPivot.Chrome.PivotGroupView.OkLabel.get -> string!
+ExPivot.Chrome.PivotGroupView.OkLabel.init -> void
+ExPivot.Chrome.PivotGroupView.PivotGroupView(string! Title, bool Dates, string! BoundType, string! StartLabel, string! Start, string! EndLabel, string! End, string! ByLabel, string! Width, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotGroupUnitView!>! Units, string! DaysLabel, string! Days, bool DaysEnabled, string? Note, string? Refusal, string! FrameLabel, string! OkLabel, string! CancelLabel) -> void
+ExPivot.Chrome.PivotGroupView.Refusal.get -> string?
+ExPivot.Chrome.PivotGroupView.Refusal.init -> void
+ExPivot.Chrome.PivotGroupView.Start.get -> string!
+ExPivot.Chrome.PivotGroupView.Start.init -> void
+ExPivot.Chrome.PivotGroupView.StartLabel.get -> string!
+ExPivot.Chrome.PivotGroupView.StartLabel.init -> void
+ExPivot.Chrome.PivotGroupView.Title.get -> string!
+ExPivot.Chrome.PivotGroupView.Title.init -> void
+ExPivot.Chrome.PivotGroupView.Units.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotGroupUnitView!>!
+ExPivot.Chrome.PivotGroupView.Units.init -> void
+ExPivot.Chrome.PivotGroupView.Width.get -> string!
+ExPivot.Chrome.PivotGroupView.Width.init -> void
+ExPivot.Chrome.PivotScriptSlots.Group = 4096 -> ExPivot.Chrome.PivotScriptSlots
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.get -> ExPivot.Chrome.PivotBaseChoiceView?
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.init -> void
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.get -> ExPivot.Chrome.PivotBaseChoiceView?
@@ -19,5 +73,15 @@ ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.init -> void
 override ExPivot.Chrome.PivotBaseChoiceView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotBaseChoiceView.GetHashCode() -> int
 override ExPivot.Chrome.PivotBaseChoiceView.ToString() -> string!
+override ExPivot.Chrome.PivotGroupUnitView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotGroupUnitView.GetHashCode() -> int
+override ExPivot.Chrome.PivotGroupUnitView.ToString() -> string!
+override ExPivot.Chrome.PivotGroupView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotGroupView.GetHashCode() -> int
+override ExPivot.Chrome.PivotGroupView.ToString() -> string!
 static ExPivot.Chrome.PivotBaseChoiceView.operator !=(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
 static ExPivot.Chrome.PivotBaseChoiceView.operator ==(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
+static ExPivot.Chrome.PivotGroupUnitView.operator !=(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
+static ExPivot.Chrome.PivotGroupUnitView.operator ==(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
+static ExPivot.Chrome.PivotGroupView.operator !=(ExPivot.Chrome.PivotGroupView? left, ExPivot.Chrome.PivotGroupView? right) -> bool
+static ExPivot.Chrome.PivotGroupView.operator ==(ExPivot.Chrome.PivotGroupView? left, ExPivot.Chrome.PivotGroupView? right) -> bool

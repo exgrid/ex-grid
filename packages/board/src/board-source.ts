@@ -6,8 +6,9 @@
 import type { ChartSourceAnswer, ChartSourceQuery } from '@ex-grid/chart';
 import type { GridQuery } from '@ex-grid/core';
 import type { DataShape, ShapedSource, Snapshot } from '@ex-grid/data';
-import { pivotItemKeyAt, pivotItemKeyId, type PivotFieldItem, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
+import { pivotItemKeyAt, pivotItemKeyId, type PivotFieldGroup, type PivotFieldItem, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
 import type { BoardRange } from './board-range';
+import { sourceField } from './board-spec';
 import { LinkCondition, narrowedPositions, valueAt, type BoardValue } from './link-condition';
 
 /** The cells selected in a pivot, as its selection reads them: each cell's row and column Items, outermost
@@ -111,11 +112,19 @@ export interface BoardSource extends ShapedSource {
     under?(query: BoardCellsQuery, signal: AbortSignal): Promise<LinkCondition>;
 }
 
+/** A field a pivot's layout places, as its rows are read: the column it is read from, and the Field Group its values are
+ * in, where the layout groups it (ADR-0783). */
+interface PlacedColumn {
+    readonly column: Snapshot['columns'][number];
+    readonly group: PivotFieldGroup | undefined;
+}
+
 /**
  * The reference implementation of {@link BoardSource.under} (ADR-0345), and the reading the Board makes of a pivot
  * over a Snapshot: the values of `query.on` of every row of `data` the narrowing lets through and any of the cells
  * stands for. A cell is over the rows whose values are the Items its paths name, so a cell on a subtotal stands for
- * every Item below it and a grand total for every row; an Item the layout hides is under none. A cell naming a field,
+ * every Item below it and a grand total for every row; an Item the layout hides is under none, and one of a field the
+ * layout groups stands for every value in the group (ADR-0783). A cell naming a field,
  * or a link naming a column, that `data` does not hold is refused with a `TypeError`. The counterpart of C#'s
  * `BoardSource.ValuesUnder`.
  */
@@ -126,19 +135,25 @@ export function valuesUnder(data: Snapshot, query: BoardCellsQuery): LinkConditi
         return found;
     };
     const { layout } = query;
+    // A field the layout places: the column it is read from, and the group its values are in.
+    const placed = (name: string, what: string): PlacedColumn => {
+        const group = layout.groups?.find(each => each.name === name);
+        return { column: column(group === undefined ? name : group.field, what), group };
+    };
+    const itemId = ({ column: read, group }: PlacedColumn, row: number): string => pivotItemKeyId(pivotItemKeyAt(read, row, group));
     const hidden = layout.rows.concat(layout.columns, layout.filters)
-        .filter(field => field.hiddenItems.length > 0 && data.columns.some(c => c.name === field.field))
-        .map(field => ({ column: column(field.field, 'A field names'), hidden: new Set(field.hiddenItems.map(pivotItemKeyId)) }));
+        .filter(field => field.hiddenItems.length > 0 && data.columns.some(c => c.name === sourceField(layout, field.field)))
+        .map(field => ({ placed: placed(field.field, 'A field names'), hidden: new Set(field.hiddenItems.map(pivotItemKeyId)) }));
     // The cells grouped by the fields their paths name, each group a set of the Items they name there, so a row's keys
     // are read once and looked up, not compared with every cell. A step naming no column of the data would constrain
     // nothing, and so let through rows the cell does not stand for.
-    const groups = new Map<string, { readonly columns: ReturnType<typeof column>[]; readonly items: Set<string> }>();
+    const groups = new Map<string, { readonly fields: readonly PlacedColumn[]; readonly items: Set<string> }>();
     for (const cell of query.cells) {
         const steps = [...cell.row, ...cell.column];
         const fields = steps.map(step => step.field).join('\u001f');
         let group = groups.get(fields);
         if (group === undefined) {
-            group = { columns: steps.map(step => column(step.field, 'A cell names field')), items: new Set() };
+            group = { fields: steps.map(step => placed(step.field, 'A cell names field')), items: new Set() };
             groups.set(fields, group);
         }
         group.items.add(steps.map(step => pivotItemKeyId(step.item)).join('\u001f'));
@@ -147,8 +162,8 @@ export function valuesUnder(data: Snapshot, query: BoardCellsQuery): LinkConditi
     const groupList = [...groups.values()];
     const tuples: BoardValue[][] = [];
     const take = (row: number) => {
-        if (hidden.some(h => h.hidden.has(pivotItemKeyId(pivotItemKeyAt(h.column, row))))) return;
-        if (groupList.some(g => g.items.has(g.columns.map(c => pivotItemKeyId(pivotItemKeyAt(c, row))).join('\u001f')))) {
+        if (hidden.some(h => h.hidden.has(itemId(h.placed, row)))) return;
+        if (groupList.some(g => g.items.has(g.fields.map(field => itemId(field, row)).join('\u001f')))) {
             tuples.push(columns.map(c => valueAt(c, row)));
         }
     };

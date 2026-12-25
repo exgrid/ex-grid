@@ -109,18 +109,20 @@ export class ItemLabels {
         return label;
     }
 
-    /** The number a number Item's label shows, for its copy; `undefined` for any other, a date part's word
-     * included. */
+    /** The number a number Item's label shows, for its copy; `undefined` for any other, a date part's word and a
+     * group's included. */
     static numberOf(item: ItemRef, meta: FieldMeta): number | undefined {
         if (item.key.kind !== 'number') return undefined;
         const part = meta.field.datePart;
-        if (part !== undefined && datePartTakes(part, item.key.number)) return undefined;
+        if (meta.grouping !== undefined || (part !== undefined && datePartTakes(part, item.key.number))) return undefined;
         return item.key.number;
     }
 
     #compute(item: ItemRef, meta: FieldMeta): string {
         const culture = this.#options.culture;
         const key = item.key;
+        const group = meta.grouping?.labelOf(key, meta.wholeNumbers === true, culture, this.#options.label);
+        if (group !== undefined) return group;
         const part = meta.field.datePart;
         // A date part is labelled as Excel labels it, in the report's words: 2026, Qtr3, Sep.
         if (part !== undefined && key.kind === 'number' && datePartTakes(part, key.number)) {

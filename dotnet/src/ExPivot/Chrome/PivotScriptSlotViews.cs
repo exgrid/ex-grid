@@ -51,6 +51,9 @@ public enum PivotScriptSlots
     /// <summary>Value Filters… and Top 10…, through <see cref="IPivotChrome.ValueFilter(PivotValueFilterView)"/>
     /// (ADR-0641).</summary>
     ValueFilter = 2048,
+
+    /// <summary>Group…, through <see cref="IPivotChrome.Group(PivotGroupView)"/> (ADR-0783).</summary>
+    Group = 4096,
 }
 
 /// <summary>
@@ -84,8 +87,9 @@ public static class PivotScriptSlotAttributes
     /// would be moved around it by Blazor's diff.</summary>
     public const string Anchor = "data-ex-pivot-anchor";
 
-    /// <summary>On a panel's text field, or an element holding it: Filter…'s <c>search</c>, and Value Field
-    /// Settings…' <c>caption</c> and <c>number-format</c>. The script reads its text as it is typed, and writes the
+    /// <summary>On a panel's text field, or an element holding it: Filter…'s <c>search</c>, Value Field
+    /// Settings…' <c>caption</c> and <c>number-format</c>, and Group…'s <c>start</c>, <c>end</c>, <c>width</c> and
+    /// <c>days</c>. The script reads its text as it is typed, and writes the
     /// draft into it where the two differ, so draw it with the text its view opens with and no value bound after: a
     /// render arrives a round trip behind the typing.</summary>
     public const string Text = "data-ex-pivot-text";
@@ -102,7 +106,8 @@ public static class PivotScriptSlotAttributes
     public const string Value = "data-ex-pivot-value";
 
     /// <summary>On Filter…'s checkbox for one Item: the Item's index in <see cref="PivotItemFilterView.Items"/>. The
-    /// script ticks the Item the checkbox was drawn for.</summary>
+    /// script ticks the Item the checkbox was drawn for. On Group…'s checkbox for one unit of dates: the unit's index in
+    /// <see cref="PivotGroupView.Units"/>.</summary>
     public const string Item = "data-ex-pivot-item";
 
     /// <summary>On Filter…'s (Select All): a press ticks every Item listed, or unticks them while all are.</summary>
@@ -409,6 +414,60 @@ public sealed record PivotValueFilterView(
     string FrameLabel,
     string ValueFieldLabel,
     string BasisLabel,
+    string OkLabel,
+    string CancelLabel);
+
+/// <summary>One unit Group… offers a field of dates (ADR-0783).</summary>
+/// <param name="Label">What it is called: Years.</param>
+/// <param name="Chosen">Whether the draft groups by it.</param>
+public sealed record PivotGroupUnitView(string Label, bool Chosen);
+
+/// <summary>
+/// Group… when the Script Core draws the pivot (ADR-0783, ADR-0410): the draft as data, drawn again at each change. The
+/// Razor draws the start's text field, marked <see cref="PivotScriptSlotAttributes.Text"/> <c>start</c> and
+/// <see cref="PivotScriptSlotAttributes.First"/>, and the end's, marked <c>end</c>, both inputs of the type
+/// <see cref="BoundType"/>; for numbers the width's, marked <c>width</c>; for <see cref="Dates"/> a checkbox per unit,
+/// marked <see cref="PivotScriptSlotAttributes.Item"/> with its index, and the number of days' field, marked
+/// <c>days</c>; the note, the refusal; and OK and Cancel, marked <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Grouping (Age)</c>.</param>
+/// <param name="Dates">Whether the field holds dates: grouped by <paramref name="Units"/>, and not by a width.</param>
+/// <param name="BoundType">The type of the inputs the start and the end are typed in: <c>text</c>, <c>date</c> or
+/// <c>datetime-local</c>.</param>
+/// <param name="StartLabel">The start's words.</param>
+/// <param name="Start">The start its field opens with; the script writes the draft's after.</param>
+/// <param name="EndLabel">The end's words.</param>
+/// <param name="End">The end its field opens with; the script writes the draft's after.</param>
+/// <param name="ByLabel">The width's words, and the units'.</param>
+/// <param name="Width">The width its field opens with; the script writes the draft's after. Empty for dates.</param>
+/// <param name="Units">The units, the smallest first; empty for numbers.</param>
+/// <param name="DaysLabel">The number of days' words.</param>
+/// <param name="Days">The number of days its field opens with; the script writes the draft's after. Empty for
+/// numbers.</param>
+/// <param name="DaysEnabled">Whether the number of days may be set: Days is the one unit chosen.</param>
+/// <param name="Note">What is said of the start and the end while the field's smallest and largest value are asked for,
+/// and why they could not be told; <see langword="null"/> otherwise.</param>
+/// <param name="Refusal">Why OK last refused, in words, or <see langword="null"/>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Group…</c>.</param>
+/// <param name="OkLabel">OK's words.</param>
+/// <param name="CancelLabel">Cancel's words.</param>
+public sealed record PivotGroupView(
+    string Title,
+    bool Dates,
+    string BoundType,
+    string StartLabel,
+    string Start,
+    string EndLabel,
+    string End,
+    string ByLabel,
+    string Width,
+    IReadOnlyList<PivotGroupUnitView> Units,
+    string DaysLabel,
+    string Days,
+    bool DaysEnabled,
+    string? Note,
+    string? Refusal,
+    string FrameLabel,
     string OkLabel,
     string CancelLabel);
 

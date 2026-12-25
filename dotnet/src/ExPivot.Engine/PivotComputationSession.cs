@@ -205,7 +205,7 @@ internal sealed class PivotComputationSession : IDisposable
 
         foreach (var placement in filtered.Where(p => p.LabelFilter is not null))
         {
-            var query = PivotEffectiveLayout.Question(placement.Field, maxLeaves);
+            var query = PivotEffectiveLayout.Question(placement.Field, layout.Groups, maxLeaves);
             if (_source.Refusal(query) is { } unanswerable)
                 return (null, unanswerable);
             var answer = await AskAsync(query).ConfigureAwait(false);
@@ -215,7 +215,7 @@ internal sealed class PivotComputationSession : IDisposable
             if (sourceVersion is not null && answer.SourceVersion != sourceVersion)
                 return (null, null);
             sourceVersion = answer.SourceVersion;
-            if (!metas.TryGetValue(placement.Field, out var meta))
+            if (!FieldMeta.Under(metas, layout.Groups, _ => answer.Rows[0].WholeNumbers).TryGetValue(placement.Field, out var meta))
                 throw new InvalidOperationException($"The layout filters '{placement.Field}', which the source does not declare.");
             hidden[placement.Field] = PivotEffectiveLayout.Failing(placement, answer.Rows[0].Items, meta, options);
         }

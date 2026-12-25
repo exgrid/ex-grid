@@ -82,7 +82,7 @@ internal sealed class RecordPivotSource<TRecord> : PivotSource
         if (query.SourceVersion != SourceVersion)
             return PivotItemPage.Refused(PivotSourceRefusal.SourceVersionNotHeld(query.SourceVersion));
         var (snapshot, bindings) = await DataAsync(cancellationToken).ConfigureAwait(false);
-        var pass = new ItemsPass(snapshot, bindings[query.Field], _slicing.RowsRead);
+        var pass = new ItemsPass(snapshot, FieldBinding.Under(bindings, query.Group is { } group ? [group] : [])[query.Field], _slicing.RowsRead);
         await Slicer.Of(_slicing, cancellationToken).PassAsync(pass.RowCount, pass.Step).ConfigureAwait(false);
         return pass.Page(query, SourceVersion);
     }
@@ -102,14 +102,13 @@ internal sealed class RecordPivotSource<TRecord> : PivotSource
         return new PivotItemCounts(SourceVersion, counts);
     }
 
-    /// <summary>Every Item of a field over all the records, first spellings kept — for the
-    /// engine's own synchronous entry points.</summary>
-    public IReadOnlyList<ItemKey> AllItems(string field)
+    /// <summary>Every Item of a field over all the records, first spellings kept, in its groups where
+    /// <paramref name="groups"/> name it (ADR-0783) — for the engine's own synchronous entry points.</summary>
+    public FieldItems AllItems(string field, IReadOnlyList<PivotFieldGroup> groups)
     {
         var (snapshot, bindings) = Data();
-        var pass = new ItemsPass(snapshot, bindings[field], null);
-        pass.Step(0, pass.RowCount);
-        return pass.Keys();
+        var pass = new ItemsPass(snapshot, FieldBinding.Under(bindings, groups.Named(field) is { } group ? [group] : [])[field], null);
+        return pass.Step(0, pass.RowCount) ? new(pass.Keys(), pass.WholeNumbers, null) : new([], false, pass.Refusal);
     }
 
     public override async ValueTask<PivotDetailPage> DetailsAsync(PivotDetailsQuery query, CancellationToken cancellationToken = default)

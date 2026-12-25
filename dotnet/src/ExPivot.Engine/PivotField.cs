@@ -125,6 +125,15 @@ public class PivotField
     /// </summary>
     public Func<object, IComparable?>? OrderKey { get; init; }
 
+    /// <summary>The Field Group the field is in a layout (ADR-0783), or null: set by the engine on the field a group
+    /// makes (<see cref="PivotLayout.FieldsOf"/>), and by no declaration.</summary>
+    public PivotFieldGroup? Group { get; private init; }
+
+    /// <summary>The field as one of its groups makes it (ADR-0783): named and captioned as the group is, under the field's
+    /// own caption where the group has its name. The format, the declared order and the Order Key are of the field's own
+    /// Items, and stay behind.</summary>
+    internal PivotField In(PivotFieldGroup group) => new(group.Name, Type, group.Name == Name ? Caption : null) { Column = Column, Group = group };
+
     /// <summary>
     /// Declares a field as a part of a Date column (ADR-0060): its year, quarter or month, labelled
     /// <c>2026</c>, <c>Qtr3</c>, <c>Sep</c> in the report's words and ordered by the calendar.

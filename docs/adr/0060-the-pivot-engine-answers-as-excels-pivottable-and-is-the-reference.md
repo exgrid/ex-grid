@@ -150,7 +150,9 @@ quarter or its month.**
 
 This is the common case of Excel's automatic date grouping, declared rather than inferred. Excel's
 Group… command, which groups numbers into ranges and dates from within the report, is later
-(ADR-0059's table).
+(ADR-0059's table). *(Note, 2026-12-24: it is built, and its rules are
+[ADR-0783](./0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md)'s. A declared
+part stays, for a field a Consumer knows its users want.)*
 
 ## Hidden Items
 

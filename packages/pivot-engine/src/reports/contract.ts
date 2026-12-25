@@ -122,6 +122,9 @@ export interface PivotReportMetadata {
      * Items, and the Item paths a Value Filter below the outermost field of an axis hides; empty for a layout
      * with no filter. The engine judged them: the records behind a cell leave them out. */
     readonly filteredItems: readonly PivotQueryField[];
+    /** The fields in Rows and Columns in ranges of numbers the data holds only whole ones of, by the names the layout places
+     * them by (ADR-0783): such a range reads `20-29`, and any other `20-30`. Absent where the source says of none. */
+    readonly wholeNumbers?: readonly string[];
     /** The settings it was laid out under. */
     readonly settings: PivotReportSettings;
     /** The whole report's row count, rows outside the Window included. */

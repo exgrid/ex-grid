@@ -223,6 +223,7 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
             countsItems: false,
             answersLevels: false,
             excludesPaths: inner.features.excludesPaths,
+            groupsFields: inner.features.groupsFields,
         };
         const board = await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot, within: true } }), [], drawn.draw, collector);
         const trades = drawn.source('trades');

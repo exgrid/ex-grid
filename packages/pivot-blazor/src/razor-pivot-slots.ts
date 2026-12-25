@@ -8,7 +8,7 @@ import { drawnVersionAttribute, gridRazorSlotKinds, isGridRazorSlotName, RazorSl
 import type { GridChrome, GridHandle } from '@ex-grid/core';
 import type {
     PivotChoice, PivotChrome, PivotFieldSettingsSlotContext, PivotFieldSettingsView, PivotItemFilterSlotContext, PivotItemFilterView, PivotLabelFilterSlotContext,
-    PivotLabelFilterView, PivotMenuSlotContext, PivotValueFilterSlotContext, PivotValueFilterView,
+    PivotGroupSlotContext, PivotGroupView, PivotLabelFilterView, PivotMenuSlotContext, PivotValueFilterSlotContext, PivotValueFilterView,
     PivotMenuView, PivotPanelSlotContext, PivotPartRef, PivotReportFiltersSlotContext, PivotReportFiltersView, PivotStaleReportSlotContext,
     PivotStaleReportView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
     PivotDetailsDialogSlotContext, PivotDetailsDialogView, PivotDetailsTabsSlotContext, PivotDetailsTabsView, PivotFieldListEntryView,
@@ -61,8 +61,8 @@ export const pivotSlotAttributes = Object.freeze({
 });
 
 /** The pivot's slots a Razor Chrome fills, as the pivot names them. */
-export type PivotRazorSlotName = 'menu' | 'toolbar' | 'staleReport' | 'reportFilters' | 'fieldSettings' | 'valueFieldSettings' | 'labelFilter' | 'valueFilter' | 'itemFilter'
-    | 'fieldList' | 'detailsTabs' | 'detailsDialog';
+export type PivotRazorSlotName = 'menu' | 'toolbar' | 'staleReport' | 'reportFilters' | 'fieldSettings' | 'valueFieldSettings' | 'labelFilter' | 'valueFilter' | 'group'
+    | 'itemFilter' | 'fieldList' | 'detailsTabs' | 'detailsDialog';
 
 /** A menu's kind: its commands as data, each control taking its command's role and running the command drawn under its
  * index; the first enabled one takes the keyboard at each request of the pivot's. */
@@ -282,6 +282,45 @@ const valueFilterKind: RazorSlotKind<PivotValueFilterSlotContext, PivotValueFilt
     }),
 };
 
+/** Group…'s kind (ADR-0783): the draft as data; the start, the end, the width and the number of days typed and each unit
+ * ticked in the browser. */
+const groupKind: RazorSlotKind<PivotGroupSlotContext, PivotGroupView, PanelOpens> = {
+    takesKeyboard: true,
+    data: (panel, before) => {
+        const view = panel.view();
+        const opens = before ?? { start: view.start, end: view.end, width: view.width, days: view.days };
+        return {
+            json: JSON.stringify({
+                title: view.title, dates: view.dates, boundType: view.boundType, startLabel: view.startLabel, start: opens['start'], endLabel: view.endLabel, end: opens['end'],
+                byLabel: view.byLabel, width: opens['width'], units: view.units.map(unit => ({ label: unit.label, chosen: unit.chosen })),
+                daysLabel: view.daysLabel, days: opens['days'], daysEnabled: view.daysEnabled,
+                note: view.note === undefined ? null : view.note, refusal: view.refusal === undefined ? null : view.refusal,
+                words: wordsOf(panel, { label: 'group', ok: 'ok', cancel: 'cancel' }),
+            }),
+            drawn: view,
+            memo: opens,
+        };
+    },
+    subscribe: (panel, again) => panel.subscribe(again),
+    wire: (contents, panel, answered, drawn, later) => wirePanel(contents, panel, answered, later, {
+        text: (name, value) => {
+            if (name === 'start') panel.setStart(value);
+            else if (name === 'end') panel.setEnd(value);
+            else if (name === 'width') panel.setWidth(value);
+            else if (name === 'days') panel.setDays(value);
+            else throw new RangeError(`Group… has no text field '${name}'.`);
+        },
+        item: (index, chosen) => {
+            if (index >= drawn().units.length) throw new RangeError(`Group…'s checkbox is marked ${pivotSlotAttributes.item}="${String(index)}", which names no unit it was drawn with.`);
+            panel.setUnit(index, chosen);
+        },
+        texts: () => {
+            const { start, end, width, days } = panel.view();
+            return { start, end, width, days };
+        },
+    }),
+};
+
 /** Filter…' kind: the Items as data, the search typed and each Item ticked in the browser, against the Items the
  * contents were drawn with. */
 const itemFilterKind: RazorSlotKind<PivotItemFilterSlotContext, PivotItemFilterView, PanelOpens> = {
@@ -401,8 +440,8 @@ const detailsDialogKind: RazorSlotKind<PivotDetailsDialogSlotContext, PivotDetai
 // Every pivot slot a Razor Chrome fills has its kind: a name added to PivotRazorSlotName without one does not compile.
 const pivotKindsByName = {
     menu: menuKind, toolbar: toolbarKind, staleReport: staleReportKind, reportFilters: reportFiltersKind,
-    fieldSettings: fieldSettingsKind, valueFieldSettings: valueFieldSettingsKind, labelFilter: labelFilterKind, valueFilter: valueFilterKind, itemFilter: itemFilterKind, fieldList: fieldListKind,
-    detailsTabs: detailsTabsKind, detailsDialog: detailsDialogKind,
+    fieldSettings: fieldSettingsKind, valueFieldSettings: valueFieldSettingsKind, labelFilter: labelFilterKind, valueFilter: valueFilterKind, group: groupKind,
+    itemFilter: itemFilterKind, fieldList: fieldListKind, detailsTabs: detailsTabsKind, detailsDialog: detailsDialogKind,
 } satisfies Record<PivotRazorSlotName, HostedSlotKind>;
 
 /** The kinds of the pivot's slots a Razor Chrome fills, by name: for a host of a product that draws pivots, beside the
@@ -424,7 +463,7 @@ export function pivotSlotHostOptions(grids: PivotGrids): RazorSlotHostOptions {
             if (grid === undefined) void handling();
             else void grid.inOrder(handling);
         },
-        keyboardBack: slot => { grids.gridAround(slot)?.focus(); },
+        keyboardBack: slot => { grids.returnKeyboard(slot); },
     };
 }
 
@@ -498,6 +537,7 @@ export class RazorPivotSlots {
 export interface PivotGrids {
     gridAround(element: Element): GridHandle<unknown> | undefined;
     holdSettled(element: Element): () => void;
+    returnKeyboard(element: Element): void;
 }
 
 // A name the Razor wrote, as the context takes it: one of `names`, or refused by name.

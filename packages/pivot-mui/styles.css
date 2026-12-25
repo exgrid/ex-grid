@@ -84,6 +84,7 @@
 .mui-ex-pivot-panel { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
 .mui-ex-pivot-items { display: flex; flex-direction: column; max-height: 240px; min-height: 48px; overflow-y: auto; }
 .mui-ex-pivot-loading { display: flex; align-items: center; gap: 8px; }
+.mui-ex-pivot-units { display: grid; grid-template-columns: 1fr 1fr; }
 .mui-ex-pivot-actions { display: flex; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
 
 /* The Pivot Toolbar above the report (ADR-0061): the report filter band on its left; Layout ▾, Refresh and the Field

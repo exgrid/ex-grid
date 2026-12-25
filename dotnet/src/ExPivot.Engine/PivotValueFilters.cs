@@ -66,6 +66,7 @@ internal static class PivotValueFilters
             .ToArray();
         var layout = new PivotLayout
         {
+            Groups = working.Groups,
             Rows = step.Axis == PivotAxis.Rows ? own : across,
             Columns = step.Axis == PivotAxis.Rows ? across : own,
             Filters = filters,

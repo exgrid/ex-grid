@@ -4,7 +4,7 @@
 // Value Field shows it. The C# engine's ReportBuilder, CellReader, ValueCaptions, PivotReport and PivotRowKey.
 
 import type { PivotCube } from '../cube/cube';
-import { cubeParts, type AxisNode, type CubeAxis, type CubeWindow, type ItemRef } from '../cube/cube';
+import { cubeParts, placedMetas, type AxisNode, type CubeAxis, type CubeWindow, type ItemRef } from '../cube/cube';
 import { detailsHidingOf, everyRecord, pivotDetailsQuery, type PivotDetailsQuery, type PivotFieldItem } from '../cube/query';
 import type { FieldMeta } from '../fields/pivot-field';
 import { fromPublicKey, itemKeysEqual, itemKeyText, keyIdOf, publicKeyId, sameItem, type PivotItemKey } from '../items/item-key';
@@ -667,8 +667,9 @@ export class ReportBuilder {
         this.#labels = new ItemLabels(options);
         this.#rowPlacements = layout.rows;
         this.#columnPlacements = layout.columns;
+        const metas = placedMetas(cubeParts(cube), layout);
         const metaOf = (field: string): FieldMeta => {
-            const meta = cubeParts(cube).meta.get(field);
+            const meta = metas.get(field);
             if (meta === undefined) throw new Error(`Internal: '${field}' has no meta.`);
             return meta;
         };

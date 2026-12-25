@@ -13,7 +13,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import { MuiSizeContext, refuseThemeWithoutVariables, type MuiExGridSize } from '@ex-grid/mui';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -165,6 +165,33 @@ function MuiValueFilter({ context }: { readonly context: PivotValueFilterSlotCon
     return createElement('div', { className: 'mui-ex-pivot-panel' },
         createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
         ...lines,
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** Group…: the start, which takes the keyboard, the end, the width of a field of numbers, or the units of a field of
+ * dates and their number of days; what the pivot says of the boxes, and its refusal. */
+function MuiGroup({ context }: { readonly context: PivotGroupSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const { size } = useMuiSize();
+    const box = (key: string, label: string, type: string, value: string, change: (text: string) => void, more: { readonly disabled?: boolean; readonly inputRef?: typeof first } = {}): ReactElement =>
+        createElement(TextField, {
+            key, size, label, type, value, fullWidth: true, ...claimsNothing, ...more,
+            slotProps: { inputLabel: { shrink: true }, htmlInput: type === 'text' ? { inputMode: 'decimal' } : {} },
+            onChange: event => { change(event.target.value); },
+        });
+    return createElement('div', { className: 'mui-ex-pivot-panel' },
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
+        box('start', view.startLabel, view.boundType, view.start, context.setStart, { inputRef: first }),
+        box('end', view.endLabel, view.boundType, view.end, context.setEnd),
+        ...(view.dates
+            ? [
+                createElement('div', { key: 'units', role: 'group', 'aria-label': view.byLabel, className: 'mui-ex-pivot-units' }, ...view.units.map((unit, at) => labelled(unit.label,
+                    createElement(Checkbox, { size, checked: unit.chosen, onChange: event => { context.setUnit(at, event.target.checked); } }), size, claimsNothing, at))),
+                box('days', view.daysLabel, 'text', view.days, context.setDays, { disabled: !view.daysEnabled }),
+            ]
+            : [box('width', view.byLabel, 'text', view.width, context.setWidth)]),
+        view.note === undefined ? null : createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary' }, view.note),
         view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
         panelActions(context, size));
 }
@@ -434,6 +461,7 @@ export const muiPivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     fieldSettings: (context: PivotFieldSettingsSlotContext) => createElement(MuiFieldSettings, { context }),
     labelFilter: (context: PivotLabelFilterSlotContext) => createElement(MuiLabelFilter, { context }),
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MuiValueFilter, { context }),
+    group: (context: PivotGroupSlotContext) => createElement(MuiGroup, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MuiValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MuiPivotToolbar, { context }),
     reportFilters: (context: PivotReportFiltersSlotContext) => createElement(MuiReportFilters, { context }),

@@ -106,6 +106,18 @@
             and scroll it: the server answered the Leaf Aggregates once, and the report is built whole in the browser,
             so a scroll asks it nothing.
         </DocsExample>
+        <p>
+            A layout that <a href="expivot/layout#group-numbers-and-dates">groups a field</a> asks for the groups themselves:
+            <code>PivotQuery.Groups</code> names each grouped field with its ranges or its unit of dates, and your server
+            answers with them as Items, a <code>GROUP BY</code> over a <code>CASE</code> and a <code>FLOOR</code> or a
+            <code>DATEPART</code>, where it would have answered every distinct value. An Item is a number or a date under any
+            culture: a range by its start, a unit by its number (<code>2026</code>, <code>9</code>), a range of days by its
+            first day, and what lies outside by a step before the first group or after the last;
+            <code>PivotItemKey.For(value, group)</code> says which. Declare it with
+            <code>groupsFields: true</code>; a source that does not is never asked, and the menu's <em>Group…</em> is
+            disabled over it. In <code>@@ex-grid/pivot-engine</code> it is <code>PivotSourceFeatures</code>' last argument
+            and a question's <code>groups</code> (ADR-0783).
+        </p>
     </DocsSection>
 
     <DocsSection Title="The shape before the report">

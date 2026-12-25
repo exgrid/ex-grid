@@ -188,7 +188,7 @@ internal sealed class PivotReport
             ? []
             : ColumnPath(valueColumn).Select(step => new PivotFieldItem(step.Field, step.Item)).ToArray();
         var (hidden, paths) = PivotValueFilters.DetailsHiding(Cube.Query);
-        return new PivotDetailsQuery(Cube.SourceVersion, rowItems, columnItems, hidden, start, count) { HiddenPaths = paths };
+        return new PivotDetailsQuery(Cube.SourceVersion, rowItems, columnItems, hidden, start, count) { HiddenPaths = paths, Groups = Cube.Query.Groups };
     }
 
     /// <summary>The Value Field a cell of <paramref name="row"/> in <paramref name="valueColumn"/>

@@ -9,6 +9,7 @@ import {
     pivotTakesBaseField, pivotTakesBaseItem, showValuesAsTitle, type PivotAggregation, type PivotArea, type PivotAxis, type PivotLabelComparison,
     type PivotReportForm, type PivotShowValuesAs, type PivotSortDirection, type PivotTopBasis, type PivotValueComparison,
 } from './pivot-enums';
+import { pivotFieldGroups, type PivotFieldGroup, type PivotFieldGroupInput } from './field-group';
 
 /** An Item order: by label, ascending or descending, or by a Value Field's value at each Item's total;
  * `(blank)` is last either way (ADR-0060). */
@@ -118,6 +119,9 @@ export interface PivotLayout {
     readonly grandTotalColumn: boolean;
     /** Whether every row of the Outline and Tabular forms repeats its outer Items' labels. */
     readonly repeatItemLabels: boolean;
+    /** The Field Groups (ADR-0783): each a field in ranges of numbers or in a unit of dates, placed by its name, which is
+     * the field's own or another. A field in Values is always the source's own. Absent for none. */
+    readonly groups?: readonly PivotFieldGroup[];
 }
 
 /** A placement's settings, each its default when left out: by label ascending, nothing hidden, subtotals
@@ -186,6 +190,8 @@ export interface PivotLayoutInput {
     readonly grandTotalColumn?: boolean;
     /** Whether the Outline and Tabular forms repeat outer labels. */
     readonly repeatItemLabels?: boolean;
+    /** The Field Groups; none when left out (ADR-0783). */
+    readonly groups?: readonly PivotFieldGroupInput[];
 }
 
 const ascending: PivotSort = Object.freeze({ direction: 'ascending' });
@@ -332,7 +338,7 @@ export function createPivotValueField(input: string | PivotValueFieldInput): Piv
  * {@link createPivotFieldPlacement} and {@link createPivotValueField}. */
 export function createPivotLayout({
     filters = [], rows = [], columns = [], values = [], valuesAxis = 'columns', valuesPosition, form = 'compact', subtotalsAtTop = true,
-    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false,
+    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false, groups = [],
 }: PivotLayoutInput = {}): PivotLayout {
     return Object.freeze({
         filters: Object.freeze(filters.map(createPivotFieldPlacement)),
@@ -346,6 +352,7 @@ export function createPivotLayout({
         grandTotalRow,
         grandTotalColumn,
         repeatItemLabels,
+        ...(groups.length === 0 ? {} : { groups: pivotFieldGroups(groups) }),
     });
 }
 

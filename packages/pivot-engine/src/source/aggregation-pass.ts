@@ -13,7 +13,7 @@ import { partBits, type PivotQuery } from '../cube/query';
 import { ItemKeys, fromPublicKey, keyIdOf, textItemKey, toPublicKey, type ItemKey, type PivotItemKey } from '../items/item-key';
 import { foldedText } from '../text/casing';
 import { elementAt, unreachable } from '../must';
-import { datePartOfTicks, type FieldBinding } from './binding';
+import { bindingsUnder, datePartOfTicks, ungroupedKeyAt, type FieldBinding } from './binding';
 import { runWhole } from './slicing';
 
 /** The most rows read column by column at once, as C#'s pass reads them. */
@@ -29,7 +29,7 @@ export const noFirstRow = 0x7fffffff;
  * case: the column's dictionary is folded, every code of one Item mapping to it, and the Item is spelled by
  * the lowest of its codes some row carries. A number is its value — an Integer 1, a Decimal 1.0 and a Double
  * 1 are one Item — and a non-finite Double is #NUM!. A date is its clock value, a date part the part's
- * number. Item indexes are handed out as Items are first met.
+ * number, and a field in groups the group's (ADR-0783). Item indexes are handed out as Items are first met.
  */
 export class ItemSpace {
     #binding: FieldBinding;
@@ -52,6 +52,9 @@ export class ItemSpace {
     #false = -1;
     #true = -1;
     #noting = false;
+    // How many rows of a field in ranges hold a number that is not whole, which its ranges' labels turn on (ADR-0783).
+    #fractions = 0;
+    #ungroupable: number | undefined;
     /** The text Items whose rows a Change Batch took away or brought since {@link clearChanges}, whose
      * spelling may have changed with them (ADR-0153). */
     readonly changedItems = new Set<number>();
@@ -85,6 +88,16 @@ export class ItemSpace {
         this.#fold();
     }
 
+    /** Whether every number of the rows held is whole, for a field in ranges: `0-9` and not `0-10` (ADR-0783). */
+    get wholeNumbers(): boolean {
+        return this.#binding.grouping?.takes('number') === true && this.#fractions === 0;
+    }
+
+    /** The first row of those last mapped that holds a value the field's groups take none of, or `undefined`. */
+    get ungroupable(): number | undefined {
+        return this.#ungroupable;
+    }
+
     /** Whether the field is one Text column's, whose Items are its dictionary's spellings and (blank). */
     get isText(): boolean {
         return this.#textColumn !== undefined && this.#binding.single !== undefined;
@@ -98,6 +111,7 @@ export class ItemSpace {
     /** Takes a row away from the spellings counted (ADR-0067): the row is no longer held, and a spelling no
      * row carries any more no longer labels its Item. Read in the version the row was held in. */
     unmap(row: number): void {
+        if (this.#binding.grouping?.takes('number') === true && isFraction(this.#binding, row)) this.#fractions--;
         const column = this.#textColumn;
         if (column === undefined) return;
         const code = column.codeAt(row);
@@ -175,6 +189,7 @@ export class ItemSpace {
 
     /** The Items of rows [`from`, `from + items.length`), each text code counted. */
     map(from: number, items: Int32Array): void {
+        this.#ungroupable = undefined;
         const single = this.binding.single;
         if (single !== undefined) {
             this.#mapColumn(single, from, items, true);
@@ -196,6 +211,10 @@ export class ItemSpace {
                     if (blanks) items[i] = this.#blankItem();
                     continue;
                 }
+                if (this.#binding.grouping !== undefined) {
+                    items[i] = this.#noGroup(row);
+                    continue;
+                }
                 const item = elementAt(this.#itemOfCode, code);
                 items[i] = item;
                 this.#presence[code] = elementAt(this.#presence, code) + 1;
@@ -211,13 +230,27 @@ export class ItemSpace {
         }
     }
 
+    // A value the groups take none of has no Item: the row is told, and the question refused (ADR-0783).
+    #noGroup(row: number): number {
+        if (this.#ungroupable === undefined || row < this.#ungroupable) this.#ungroupable = row;
+        return this.#blankItem();
+    }
+
     #itemOfValue(column: SnapshotColumn, row: number): number {
+        const grouping = this.#binding.grouping;
+        if (grouping !== undefined && !grouping.takes(column.kind === 'date' || column.kind === 'text' || column.kind === 'boolean' ? column.kind : 'number')) {
+            return this.#noGroup(row);
+        }
         switch (column.kind) {
             case 'decimal': return this.#number(decimalToNumber(present(column.valueAt(row))));
             case 'integer': return this.#number(Number(present(column.valueAt(row))));
             case 'double': return this.#number(present(column.valueAt(row)));
             case 'date': {
                 const ticks = present(column.valueAt(row));
+                if (grouping !== undefined) {
+                    const group = grouping.itemOfDate(ticks);
+                    return typeof group === 'number' ? this.#part(group) : this.#date(group);
+                }
                 const part = this.binding.part;
                 return part === undefined ? this.#date(ticks) : this.#part(datePartOfTicks(part, ticks));
             }
@@ -246,7 +279,9 @@ export class ItemSpace {
             if (this.#error < 0) this.#error = this.#add(ItemKeys.error);
             return this.#error;
         }
-        const number = value === 0 ? 0 : value;
+        const grouping = this.#binding.grouping;
+        if (grouping !== undefined && !Number.isInteger(value)) this.#fractions++;
+        const number = grouping === undefined ? (value === 0 ? 0 : value) : grouping.itemOfNumber(value);
         let item = this.#numbers.get(number);
         if (item === undefined) {
             item = this.#add(ItemKeys.number(number));
@@ -287,7 +322,15 @@ function exactColumnOf(binding: FieldBinding): DecimalColumn | IntegerColumn | u
     return single !== undefined && (single.kind === 'decimal' || single.kind === 'integer') && binding.part === undefined ? single : undefined;
 }
 
+// Whether a row holds a number that is not whole.
+function isFraction(binding: FieldBinding, row: number): boolean {
+    const key = ungroupedKeyAt(binding, row);
+    return key.kind === 'number' && !Number.isInteger(key.number);
+}
+
+// A field in groups has no text Items: its dictionary is not read.
 function textColumnOf(binding: FieldBinding): TextColumn | undefined {
+    if (binding.grouping !== undefined) return undefined;
     let text: TextColumn | undefined;
     for (const column of binding.columns) {
         if (column.kind === 'text') text = column;
@@ -728,12 +771,13 @@ export class AggregationPass {
         if (levels && keepRows) throw new Error('Internal: the pass a level answer is merged from is not kept.');
         this.query = query;
         this.#snapshot = snapshot;
-        this.#axis = [...query.rows, ...query.columns].map(f => new ItemSpace(boundIn(bindings, f.field), f.hiddenItems));
+        const placed = bindingsUnder(bindings, query.groups);
+        this.#axis = [...query.rows, ...query.columns].map(f => new ItemSpace(boundIn(placed, f.field), f.hiddenItems));
         // A field's hidden Item paths, by the levels of its axis they read (ADR-0641).
         this.#paths = [...query.rows.map((f, level) => [f, 0, level] as const), ...query.columns.map((f, level) => [f, query.rows.length, query.rows.length + level] as const)]
             .filter(([f]) => f.hiddenPaths !== undefined && f.hiddenPaths.length > 0)
             .map(([f, first, last]) => ({ first, last, ids: new Set((f.hiddenPaths ?? []).map(path => path.map(key => keyIdOf(fromPublicKey(key))).join('\u0000'))) })); // oxlint-disable-line ex-grid/no-stand-in-default -- filtered above to the fields that hide paths
-        this.#filters = query.filters.filter(f => f.hiddenItems.length > 0).map(f => new ItemSpace(boundIn(bindings, f.field), f.hiddenItems));
+        this.#filters = query.filters.filter(f => f.hiddenItems.length > 0).map(f => new ItemSpace(boundIn(placed, f.field), f.hiddenItems));
         this.#values = query.values.map(v => new ValueAccumulator(boundIn(bindings, v.field), partBits(v.parts), levels));
         this.#leaves = new LeafIndex(this.#axis.length, levels ? Number.POSITIVE_INFINITY : query.maxLeaves);
         if (keepRows) {
@@ -832,6 +876,8 @@ export class AggregationPass {
 
     #chunk(at: number, n: number): boolean {
         const { items, leaves, refused } = this.#assign(at, n, true);
+        this.#refusal = this.#ungroupable();
+        if (this.#refusal !== undefined) return false;
         if (refused) {
             this.#refusal = PivotRefusals.tooManyLeaves(this.query.maxLeaves);
             return false;
@@ -842,6 +888,12 @@ export class AggregationPass {
             values.accumulate(at, leaves);
         }
         return true;
+    }
+
+    // The refusal of a field whose rows last mapped hold a value its groups take none of (ADR-0783).
+    #ungroupable(): PivotSourceRefusal | undefined {
+        const space = [...this.#axis, ...this.#filters].find(each => each.ungroupable !== undefined);
+        return space?.ungroupable === undefined ? undefined : ungroupableValue(space.binding, space.ungroupable);
     }
 
     // The Items and the leaves of rows [at, at + n): each placed field's Items, the rows a Hidden Item leaves
@@ -905,10 +957,12 @@ export class AggregationPass {
         const marked = this.#values.map(() => new Set<number>());
         const touched = new Set<number>();
         const records = this.#leaves.records;
+        const spaces = [...this.#axis, ...this.#filters];
+        const whole = spaces.map(space => space.wholeNumbers);
 
         // 1. The rows removed, read in the version before.
         for (const row of change.removed) {
-            for (const space of [...this.#axis, ...this.#filters]) space.unmap(row);
+            for (const space of spaces) space.unmap(row);
             const leaf = leafOf === undefined ? -1 : elementAt(leafOf, row);
             if (leaf < 0) continue;
             records[leaf] = elementAt(records, leaf) - 1;
@@ -922,8 +976,8 @@ export class AggregationPass {
 
         // 2. The rows of the next version.
         const after = change.after;
-        for (const space of this.#axis) space.rebind(boundIn(bindings, space.binding.field.name));
-        for (const space of this.#filters) space.rebind(boundIn(bindings, space.binding.field.name));
+        const placed = bindingsUnder(bindings, this.query.groups);
+        for (const space of spaces) space.rebind(boundIn(placed, space.binding.field.name));
         for (const values of this.#values) values.rebind(boundIn(bindings, values.field));
         const rowCount = after.rowCount;
         const nextLeafOf = leafOf === undefined ? undefined : new Int32Array(rowCount);
@@ -977,6 +1031,7 @@ export class AggregationPass {
             const at = elementAt(added, first);
             const n = end - first;
             const { items, leaves } = this.#assign(at, n, false);
+            if (this.#ungroupable() !== undefined) return false;
             this.#keep(at, items, leaves);
             for (const leaf of leaves) {
                 if (leaf < 0) continue;
@@ -1005,6 +1060,8 @@ export class AggregationPass {
         this.#read = rowCount;
         this.#folded = true;
         if (this.#leaves.passesCap) return false;
+        // The first fraction to come, or the last to leave, renames every range (ADR-0783): the question is asked afresh.
+        if (spaces.some((space, i) => space.wholeNumbers !== whole[i])) return false;
 
         // 3. The leaves whose parts subtraction cannot keep as a fresh pass makes them.
         this.#values.forEach((values, v) => {
@@ -1076,7 +1133,7 @@ export class AggregationPass {
             }
             yield;
             const field = space.binding.field.name;
-            axes.push(new PivotAnswerAxis(field, keys, order.map(leaf => elementAt(renumbered, elementAt(itemOfLeaf, leaf)))));
+            axes.push(new PivotAnswerAxis(field, keys, order.map(leaf => elementAt(renumbered, elementAt(itemOfLeaf, leaf))), space.wholeNumbers));
             yield;
         }
         const records = order.map(leaf => elementAt(this.#leaves.records, leaf));
@@ -1136,20 +1193,37 @@ function exclude(space: ItemSpace, items: Int32Array, excluded: Uint8Array): voi
     }
 }
 
+// A value a field's groups take none of, as the question is refused for it (ADR-0783).
+function ungroupableValue(binding: FieldBinding, row: number): PivotSourceRefusal {
+    const group = defined(binding.grouping).group;
+    const value = toPublicKey(ungroupedKeyAt(binding, row)).value;
+    return PivotRefusals.fieldNotGroupable(group.field, group.kind === 'range'
+        ? `'${group.field}' holds '${String(value)}', which is not a number, and only numbers are grouped into ranges (ADR-0783).`
+        : `'${group.field}' holds '${String(value)}', which is not a date, and only dates are grouped by ${group.unit} (ADR-0783).`);
+}
+
+/** Every Item of a field, with what its labels turn on, or why its values are in no groups (ADR-0783). */
+export interface FieldItems {
+    readonly keys: readonly ItemKey[];
+    readonly wholeNumbers: boolean;
+    readonly refusal: PivotSourceRefusal | undefined;
+}
+
 /** A field's Items over all the data a Snapshot holds (ADR-0060/0066): every row's Item, not narrowed by any
  * Hidden Item, in the order they were met, a text Item spelled by its first spelling. */
-export function itemsOfField(snapshot: Snapshot, binding: FieldBinding): readonly ItemKey[] {
+export function itemsOfField(snapshot: Snapshot, binding: FieldBinding): FieldItems {
     return runWhole(itemsOfFieldSteps(snapshot, binding));
 }
 
 /** {@link itemsOfField}, yielding after each chunk of rows (PV-40). */
-export function* itemsOfFieldSteps(snapshot: Snapshot, binding: FieldBinding): Generator<void, readonly ItemKey[]> {
+export function* itemsOfFieldSteps(snapshot: Snapshot, binding: FieldBinding): Generator<void, FieldItems> {
     const space = new ItemSpace(binding, undefined);
     const rows: number[] = [];
     for (let at = 0; at < snapshot.rowCount; at += chunkRows) {
         const n = Math.min(chunkRows, snapshot.rowCount - at);
         const items = new Int32Array(n);
         space.map(at, items);
+        if (space.ungroupable !== undefined) return { keys: [], wholeNumbers: false, refusal: ungroupableValue(binding, space.ungroupable) };
         for (const item of items) rows[item] = (rows[item] ?? 0) + 1; // oxlint-disable-line ex-grid/no-stand-in-default -- an Item not met yet has no row
         yield;
     }
@@ -1157,5 +1231,5 @@ export function* itemsOfFieldSteps(snapshot: Snapshot, binding: FieldBinding): G
     for (let item = 0; item < space.count; item++) {
         if ((rows[item] ?? 0) > 0) keys.push(space.spelledKeyOf(item)); // oxlint-disable-line ex-grid/no-stand-in-default -- an Item no row carries has no row
     }
-    return keys;
+    return { keys, wholeNumbers: space.wholeNumbers, refusal: undefined };
 }

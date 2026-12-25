@@ -472,7 +472,7 @@ public static partial class BoardSpec
                     throw new BoardRefusedException($"{path}.on[{c}]", $"The link compares column '{on[c]}', which input '{fromData}' of view '{fromId}' does not declare.");
                 // A pivot's cell names the Items of its rows and columns, never of a value or a filter:
                 // a link on one would narrow by nothing the cell says (ADR-0340, Q5).
-                if (from is BoardPivotView fromPivot && !fromPivot.Layout.Rows.Concat(fromPivot.Layout.Columns).Any(f => f.Field == on[c]))
+                if (from is BoardPivotView fromPivot && !fromPivot.Layout.Rows.Concat(fromPivot.Layout.Columns).Any(f => BoardDiff.SourceField(fromPivot.Layout, f.Field) == on[c]))
                 {
                     throw new BoardRefusedException($"{path}.on[{c}]", $"The link compares field '{on[c]}', which pivot '{fromId}' does not place in its rows or columns; "
                         + "a pivot's cell names the items of its rows and columns.");
@@ -599,8 +599,23 @@ public static partial class BoardSpec
         {
             throw new BoardRefusedException($"{path}.layout", $"The pivot's layout cannot be read: {e.Message}");
         }
-        var placed = layout.Filters.Select(f => f.Field).Concat(layout.Rows.Select(f => f.Field))
-            .Concat(layout.Columns.Select(f => f.Field)).Concat(layout.Values.Select(v => v.Field));
+        foreach (var group in layout.Groups)
+        {
+            if (!declared.TryGetColumn(group.Field, out var column))
+                throw new BoardRefusedException($"{path}.layout", $"The pivot groups field '{group.Field}', which input '{data}' does not declare.");
+            var taken = group is PivotRangeGroup ? column.Kind is SnapshotKind.Decimal or SnapshotKind.Double or SnapshotKind.Integer : column.Kind == SnapshotKind.Date;
+            if (!taken)
+            {
+                throw new BoardRefusedException($"{path}.layout", $"The pivot groups field '{group.Field}' {(group is PivotRangeGroup ? "in ranges of numbers" : "by a unit of dates")}, "
+                    + $"which input '{data}' declares {BoardInput.NameOf(column.Kind)}.");
+            }
+            if (group.Name != group.Field && declared.TryGetColumn(group.Name, out _))
+            {
+                throw new BoardRefusedException($"{path}.layout", $"The pivot groups field '{group.Field}' as '{group.Name}', which is a column of input '{data}'; "
+                    + "a group takes the name of its own field, or one no column has.");
+            }
+        }
+        var placed = layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Select(f => BoardDiff.SourceField(layout, f.Field)).Concat(layout.Values.Select(v => v.Field));
         foreach (var field in placed)
         {
             if (!declared.TryGetColumn(field, out _))
@@ -619,7 +634,7 @@ public static partial class BoardSpec
         }
         foreach (var value in layout.Values)
         {
-            if (value.ShowValuesAs.TakesBaseField() && value.BaseField is { } baseField && !declared.TryGetColumn(baseField, out _))
+            if (value.ShowValuesAs.TakesBaseField() && value.BaseField is { } baseField && !declared.TryGetColumn(BoardDiff.SourceField(layout, baseField), out _))
                 throw new BoardRefusedException($"{path}.layout", $"The pivot is calculated in the Base Field '{baseField}', which input '{data}' does not declare.");
         }
         return new BoardPivotView(id, title, data, layout);

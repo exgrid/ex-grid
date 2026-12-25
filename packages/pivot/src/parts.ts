@@ -30,6 +30,8 @@ export class PartElements {
     // note of 2026-11-01): a pivot owing nothing listens to nothing outside itself.
     #owed: string | undefined;
     #listening: AbortController | undefined;
+    // The pivot itself is moving the keyboard, which ends nothing owed.
+    #handingBack = false;
 
     constructor(root: HTMLElement) {
         this.#root = root;
@@ -45,9 +47,20 @@ export class PartElements {
         this.#owed = name;
         if (this.#listening !== undefined) return;
         this.#listening = new AbortController();
-        const settled = (): void => { this.#settle(); };
+        const settled = (): void => { if (!this.#handingBack) this.#settle(); };
         for (const type of ['focusin', 'pointerdown']) {
             this.#root.ownerDocument.addEventListener(type, settled, { capture: true, signal: this.#listening.signal });
+        }
+    }
+
+    /** Runs `handBack`, which gives the keyboard to a grid of the pivot's as contents that held it go, and leaves what is owed
+     * owed: the grid holds the keys typed meanwhile, and the control takes the keyboard once it stands (ADR-0410 section 5). */
+    keepingOwed(handBack: () => void): void {
+        this.#handingBack = true;
+        try {
+            handBack();
+        } finally {
+            this.#handingBack = false;
         }
     }
 

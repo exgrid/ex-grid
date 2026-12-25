@@ -4,8 +4,8 @@
 // view, marked as updating, as the Razor component's does (ADR-0066 refined). A source that cannot list them says
 // why, never an empty list in its place.
 
-import type {
-    LocalPivotReportSource, PivotItemInfo, PivotReportItemsResult, PivotReportRefusal, PivotReportSettings, PivotSort,
+import {
+    fieldGroupsEqual, type LocalPivotReportSource, type PivotFieldGroup, type PivotItemInfo, type PivotReportItemsResult, type PivotReportRefusal, type PivotReportSettings, type PivotSort,
 } from '@ex-grid/pivot-engine';
 import type { PivotScreenWords } from './words';
 
@@ -39,6 +39,8 @@ export interface ItemsUnder {
     readonly version: string;
     readonly sourceVersion: string;
     readonly settings: PivotReportSettings;
+    /** The group the layout has the field in, whose Items are listed; none for the field's own (ADR-0783). */
+    readonly group: PivotFieldGroup | undefined;
     /** The field's order, which the Items are listed in. */
     readonly sort: PivotSort | undefined;
 }
@@ -57,11 +59,16 @@ interface Load {
     shown: FieldItems | undefined;
 }
 
-// Whether two listings are of the same Items in the same order: the same source, Source Version, settings and order.
+// Whether two listings are of one field in the same group, or in none.
+function sameGroup(a: ItemsUnder, b: ItemsUnder): boolean {
+    return a.group === undefined || b.group === undefined ? a.group === b.group : fieldGroupsEqual(a.group, b.group);
+}
+
+// Whether two listings are of the same Items in the same order: the same source, Source Version, settings, group and order.
 // An order by a Value Field is the report's, which any change of the layout may change: such a listing is the report's
 // alone.
 function sameListing(a: ItemsUnder, b: ItemsUnder): boolean {
-    return a.reportSource === b.reportSource && a.sourceVersion === b.sourceVersion && a.settings === b.settings
+    return a.reportSource === b.reportSource && a.sourceVersion === b.sourceVersion && a.settings === b.settings && sameGroup(a, b)
         && a.sort?.direction === b.sort?.direction && a.sort?.byValue === b.sort?.byValue
         && (a.sort?.byValue === undefined || a.version === b.version);
 }
@@ -91,6 +98,8 @@ export class ItemListings {
         if (load === undefined || !sameListing(load.under, under)) {
             // A listing asked over is stopped: its Items would be shown only until the newer one's land.
             if (load?.shown === undefined) load?.controller.abort();
+            // A field grouped, or in other groups, has other Items: the ones before are no earlier listing of them.
+            if (load !== undefined && !sameGroup(load.under, under)) this.#answered.delete(field);
             load = { under, controller: new AbortController(), shown: undefined };
             this.#loads.set(field, load);
             void this.#list(field, load);

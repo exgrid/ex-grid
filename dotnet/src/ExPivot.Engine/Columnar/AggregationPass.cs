@@ -82,8 +82,9 @@ internal sealed class AggregationPass
         _query = query;
         _keepRows = keepRows;
         _rowsRead = rowsRead;
-        _axis = [.. query.Rows.Concat(query.Columns).Select(f => new ItemSpace(bindings[f.Field], snapshot, f.HiddenItems))];
-        _filters = [.. query.Filters.Where(f => f.HiddenItems.Count > 0).Select(f => new ItemSpace(bindings[f.Field], snapshot, f.HiddenItems))];
+        var placed = FieldBinding.Under(bindings, query.Groups);
+        _axis = [.. query.Rows.Concat(query.Columns).Select(f => new ItemSpace(placed[f.Field], snapshot, f.HiddenItems))];
+        _filters = [.. query.Filters.Where(f => f.HiddenItems.Count > 0).Select(f => new ItemSpace(placed[f.Field], snapshot, f.HiddenItems))];
         _paths = [.. query.Rows.Select((f, level) => (f, First: 0, Last: level))
             .Concat(query.Columns.Select((f, level) => (f, First: query.Rows.Count, Last: query.Rows.Count + level)))
             .Where(each => each.f.HiddenPaths.Count > 0)
@@ -117,7 +118,8 @@ internal sealed class AggregationPass
     /// <summary>The rows the Snapshot stores, held or not: what the pass steps over.</summary>
     public long RowCount { get; }
 
-    /// <summary>The refusal, when the answer would pass the question's cap on leaves.</summary>
+    /// <summary>The refusal, when the answer would pass the question's cap on leaves, or a grouped field holds a value its
+    /// groups take none of (ADR-0783).</summary>
     public PivotSourceRefusal? Refusal { get; private set; }
 
     /// <summary>The leaves, for the tests.</summary>
@@ -227,7 +229,7 @@ internal sealed class AggregationPass
             }).ConfigureAwait(false);
             var field = level < _query.Rows.Count ? _query.Rows[level].Field : _query.Columns[level - _query.Rows.Count].Field;
             // Every leaf names one of the Items just listed, by construction.
-            axes[level] = PivotAnswerAxis.Made(field, [.. keys], leaves);
+            axes[level] = PivotAnswerAxis.Made(field, [.. keys], leaves, space.WholeNumbers);
         }
         var counts = new long[leafCount];
         await slicer.ForAsync(leafCount, (from, to) =>
@@ -320,6 +322,11 @@ internal sealed class AggregationPass
             var leaves = _leafBuffer.AsSpan(0, n);
             var consumed = Assign(slice, at, leaves, removed, out var refused);
             _rowsRead?.Invoke(refused ? consumed + 1 : consumed);
+            if (Ungroupable(slice) is { } ungroupable)
+            {
+                Refusal = ungroupable;
+                return false;
+            }
             if (refused)
             {
                 Refusal = PivotSourceRefusal.TooManyLeaves(_query.MaxLeaves);
@@ -343,6 +350,20 @@ internal sealed class AggregationPass
             done += n;
         }
         return true;
+    }
+
+    // The refusal of a field whose rows last mapped hold a value its groups take none of (ADR-0783).
+    private PivotSourceRefusal? Ungroupable(in SnapshotSlice slice)
+    {
+        foreach (var spaces in new[] { _axis, _filters })
+        {
+            foreach (var space in spaces)
+            {
+                if (space.Ungroupable is { } offset)
+                    return RowValues.Ungroupable(space.Binding, _snapshot, slice, offset);
+            }
+        }
+        return null;
     }
 
     // Remembers the leaves of rows numbered from `first`, and chains them when the chains are made.
@@ -506,6 +527,8 @@ internal sealed class AggregationPass
         for (var v = 0; v < _values.Length; v++)
             marked[v] = [];
         RecomputedRows = 0;
+        ItemSpace[] spaces = [.. _axis, .. _filters];
+        var whole = Array.ConvertAll(spaces, space => space.WholeNumbers);
 
         // 1. What the batch removed, read in Before.
         foreach (var row in change.Removed)
@@ -560,6 +583,14 @@ internal sealed class AggregationPass
         }
 
         ChangedLeaves.UnionWith(added);
+
+        // The first number that is not whole to come, or the last to leave, renames every range (ADR-0783): the question
+        // is asked afresh.
+        for (var i = 0; i < spaces.Length; i++)
+        {
+            if (spaces[i].WholeNumbers != whole[i])
+                return false;
+        }
 
         // 3. The leaves whose parts cannot be subtracted, from their rows. An exact sum is an
         // integer, which subtraction and addition keep exactly; one past 128 bits is a double,
