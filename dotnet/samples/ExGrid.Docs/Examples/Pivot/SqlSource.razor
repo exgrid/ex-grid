@@ -1,0 +1,25 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="340" />
+<pre style="margin: 8px 0 0; height: 260px; overflow: auto; font-size: 12px">@_statement</pre>
+
+@code {
+    private FetchingPivotSource _source = default!;
+    private string _statement = "";
+
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Region")],
+        Columns = [new PivotFieldPlacement("Year")],
+        Filters = [new PivotFieldPlacement("Channel") { HiddenItems = [PivotItemKey.Text("Direct")] }],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+
+    // Over a database this is new SqlPivotSource(…) on the server; here the page answers, and shows what would be sent.
+    protected override void OnInitialized() => _source = SqlSalesInPage.Source(statement => InvokeAsync(() =>
+    {
+        _statement = statement;
+        StateHasChanged();
+    }));
+}

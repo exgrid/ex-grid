@@ -23,6 +23,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The Docs Site's sample of a database that aggregates, run as the page shows it. -->
+    <Compile Include="..\..\samples\ExGrid.Docs\Examples\Pivot\SqlPivotSource.cs" Link="Docs\SqlPivotSource.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The one project that references the demo server (ADR-0019, ADR-0069). -->
     <ProjectReference Include="..\..\samples\ExGrid.DemoApi\ExGrid.DemoApi.csproj" />
   </ItemGroup>
