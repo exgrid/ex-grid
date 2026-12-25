@@ -211,8 +211,8 @@ jobs:
       # run before it, and of 28 changes to a spec file that went into main on 2026-12-24 and 25, eleven had never been
       # repeated as they were (ADR-0056 rule 4). Nor is it every one the pull request changes: on #42 that was 17 files
       # and 1158 tests on every push, longer than the full run (run 36952902974). Read here, once, so that a push with
-      # nothing to repeat starts no runner to say so.
-      - name: The spec files to repeat
+      # nothing to repeat starts no runner to say so. judged-by.mjs believes a run by this step's name.
+      - name: The spec files still to repeat
         id: specs
         if: github.event_name == 'pull_request' && steps.which.outputs.layer3 == 'true'
         env:

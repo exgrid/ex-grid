@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { groupOf, HOSTS, lookAtPull, lookInQueue, REPEATS, repeatedUpTo, repeatsPassed, waitForTop } from './judged-by.mjs';
+import { groupOf, HOSTS, LEFT, lookAtPull, lookInQueue, REPEATS, repeatedUpTo, repeatsPassed, waitForTop } from './judged-by.mjs';
 
 const UNFINISHED = 5; // the groups GitHub has under way at once, by main's ruleset
 
@@ -241,9 +241,9 @@ await test('ADR-0056: changed specs are repeated from the newest commit whose re
 
 /** The jobs of a run whose hosts ended so, and whose repeats did. @param {string} hosts @param {string[]} repeats */
 const ended = (hosts, ...repeats) => [
-    { name: 'What the change touches', conclusion: 'success' },
-    { name: `${HOSTS} in Release`, conclusion: hosts },
-    ...repeats.map((conclusion) => ({ name: `${REPEATS}, against a host`, conclusion })),
+    { name: 'What the change touches', conclusion: 'success', steps: [{ name: LEFT, conclusion: 'success' }] },
+    { name: `${HOSTS} in Release`, conclusion: hosts, steps: [] },
+    ...repeats.map((conclusion) => ({ name: `${REPEATS}, against a host`, conclusion, steps: [] })),
 ];
 
 await test('ADR-0056: a run counts as having repeated its specs only where they passed, or it had none and had built the hosts', () => {
@@ -257,6 +257,15 @@ await test('ADR-0056: a run counts as having repeated its specs only where they 
     assert.equal(repeatsPassed(ended('success')), false);
     const workflow = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
     for (const name of [HOSTS, REPEATS]) assert.match(workflow, new RegExp(`^    name: ${name}`, 'm'));
+    assert.match(workflow, new RegExp(`^      - name: ${LEFT}$`, 'm'));
+});
+
+await test('ADR-0056: a run that repeated what one push had changed says nothing of the other specs, however green it is', () => {
+    // As #787's on 2026-12-25 (run 51731536811): the top of a stack that changed five, and it repeated one.
+    const [changes, ...others] = ended('success', 'success', 'success', 'success');
+    assert.equal(repeatsPassed([{ ...changes, steps: [{ name: 'The spec files to repeat', conclusion: 'success' }] }, ...others]), false);
+    // A run that has nothing for layer 3 to judge leaves the step out.
+    assert.equal(repeatsPassed([{ ...changes, steps: [{ name: LEFT, conclusion: 'skipped' }] }, ...others]), false);
 });
 
 await test('ADR-0920: a group is named for its pull request and the commit it stands on, and nothing else is read as one', () => {

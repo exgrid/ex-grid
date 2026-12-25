@@ -38,7 +38,8 @@ import { fileURLToPath } from 'node:url';
  * @property {(branch: string) => Promise<string | null>} repeated the newest commit of a branch whose run on its pull request ended with the repeats passed
  */
 
-/** @typedef {{ name: string, conclusion: string | null }} Job */
+/** @typedef {{ name: string, conclusion: string | null }} Step */
+/** @typedef {Step & { steps: Step[] }} Job */
 
 /**
  * The pull request that judges `number` in the queue: the one standing on it, where that was in the queue before the run
@@ -118,20 +119,24 @@ export async function repeatedUpTo(github, number) {
     return null;
 }
 
-/** How ci.yml begins the names of the two jobs that `repeatsPassed` reads. */
+/** How ci.yml begins the names of the two jobs that `repeatsPassed` reads, and what it names the step that asks `repeated`. */
 export const HOSTS = "Layer 3's hosts, published";
 export const REPEATS = 'Changed specs, three times';
+export const LEFT = 'The spec files still to repeat';
 
 /**
- * Whether a run's repeats passed, or it had nothing to repeat: they are then skipped with the hosts built. Skipped
- * without the hosts, they were never asked for: the run failed before them, or left its judging to another.
+ * Whether every spec file changed up to a run's commit has passed its repeats: this run's passed, or it had none left to
+ * repeat, and they are then skipped with the hosts built. Skipped without the hosts, they were never asked for: the run
+ * failed before them, or left its judging to another. A run without the step `LEFT` is from before 2026-12-25 and says
+ * nothing of the others: it repeated what one push had changed.
  * @param {Job[]} jobs
  */
 export function repeatsPassed(jobs) {
     const repeats = jobs.filter((job) => job.name.startsWith(REPEATS));
     return repeats.length > 0
         && repeats.every((job) => job.conclusion === 'success' || job.conclusion === 'skipped')
-        && jobs.some((job) => job.name.startsWith(HOSTS) && job.conclusion === 'success');
+        && jobs.some((job) => job.name.startsWith(HOSTS) && job.conclusion === 'success')
+        && jobs.some((job) => job.steps.some((step) => step.name === LEFT && step.conclusion === 'success'));
 }
 
 /**
@@ -224,7 +229,8 @@ function gitHub(repository) {
                 '.workflow_runs[] | select(.head_repository.id == .repository.id and (.conclusion == "success" or .conclusion == "failure")) | {id, sha: .head_sha}',
             );
             for (const { id, sha } of runs.slice(0, 10)) {
-                if (repeatsPassed(await ask(`actions/runs/${id}/jobs?per_page=100`, '.jobs[] | {name, conclusion}'))) return sha;
+                const jobs = await ask(`actions/runs/${id}/jobs?per_page=100`, '.jobs[] | {name, conclusion, steps: [.steps[]? | {name, conclusion}]}');
+                if (repeatsPassed(jobs)) return sha;
             }
             return null;
         },

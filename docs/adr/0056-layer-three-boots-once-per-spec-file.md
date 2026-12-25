@@ -227,12 +227,16 @@ where a test reads, never what it accepts. No requirement and no threshold is re
      repeated in the push that changes it.
    - *Changed on 2026-12-25; merging it is the user's decision.* It was not always repeated: a push
      calls off the run before it, and what that run was to repeat was asked for by no later one. A
-     rebase is such a push. Of the 28 changes to a spec file that went into `main` on 2026-12-24 and
-     25, eleven had never been repeated as they were. What is repeated now is what differs from the
-     newest commit whose repeats passed, on the pull request's branch or on the nearest one it stands
-     on (`tools/scripts/judged-by.mjs repeated`). Once they have passed, a push that changes no spec
-     file still repeats none. Repeats that failed are run again, where a push that mended the product
-     alone went in without them.
+     rebase is such a push. And a stack pushed as a whole is judged at its top alone (ADR-0920
+     section 8), which repeated what the top itself changes: one file of the five that the stack
+     under #787 changed (run 51731536811). Of the 28 changes to a spec file that went into `main` on
+     2026-12-24 and 25, eleven had never been repeated as they were. What is repeated now is what
+     differs from the newest commit whose repeats passed, on the pull request's branch or on the
+     nearest one it stands on (`tools/scripts/judged-by.mjs repeated`). Once they have passed, a
+     push that changes no spec file still repeats none. Repeats that failed are run again, where a
+     push that mended the product alone went in without them. A run from before this rule is not
+     believed, since it had repeated only what one push changed: the next run of each pull request
+     open that day repeats all that it changes.
 
 5. **A wait's bound tells a hang, never a speed** *(2026-10-08, decided with the user)*.
    Performance never gates (CLAUDE.md), so a test fails on what the app did, never on how long it
