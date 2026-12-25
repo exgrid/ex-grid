@@ -58,6 +58,10 @@ env:
   # Coverage is measured where it is read, on main for the badges, and on the weekly run or a dispatch: it gates
   # nothing, and on a pull request it took five minutes of runners to report (ADR-0920).
   COVERAGE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && !inputs.version }}
+  # A checkout that goes silent is given up after half a minute, and tried again by the action itself: git waits for a
+  # server without an end, and a checkout that hangs holds up its whole run (ADR-0920 section 9).
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '30'
 
 jobs:
   # What this run has to judge. Everything, unless a run has judged this very tree green already (ADR-0920

@@ -278,6 +278,10 @@ from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minu
 - **A download cut off half way is tried again**, in the .NET action and the Upstream Watch, and the check that installs
   the packages asks the registry for what it held an hour ago. A run turned red on each of these in the week of 2026-12-18
   and green when it was run again.
+- **A checkout that goes silent is given up after half a minute and tried again** (added after 0.7.0). Git waits for a
+  server without an end: three checkouts of 2026-12-25 stood for ten minutes or more without a word, and each held up its
+  whole run. A sound one takes two to fifteen seconds. `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, at the top
+  of the workflow, end such a transfer, and actions/checkout tries three times by itself.
 
 **What it costs.** A run asks for seventeen of the organization's twenty runners at once, where it asked for ten, and for
 some ten runner minutes more. Two that start together therefore wait for each other, and the pair ends about when it did
