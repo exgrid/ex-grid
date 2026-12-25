@@ -21,7 +21,9 @@
 # - Not here, each moved by hand under its own rule: Node (.node-version, the flake and the engines
 #   ranges move together, AGENTS.md), the flake's inputs (the SDK input carries the runtime and the
 #   ICU the differential oracles run on), global.json (it names a feature band's first SDK and rolls
-#   forward).
+#   forward). The NuGet updater downloads the SDK global.json names and looks for the tool manifest in
+#   dotnet/.config alone: where either is not there for it, it moves no .NET pin and says so in its own
+#   log only (ADR-0530's note of 2026-12-25).
 version: 2
 
 updates:

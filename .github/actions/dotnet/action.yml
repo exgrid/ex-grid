@@ -33,13 +33,17 @@ runs:
   steps:
     # The newest of the channel is what global.json accepts only while it rolls forward across
     # feature bands.
-    - name: global.json rolls forward across feature bands
+    - name: global.json rolls forward across feature bands, from an SDK there is
       shell: bash
       working-directory: dotnet
       run: |
         set -euo pipefail
         roll=$(jq -r '.sdk.rollForward' global.json)
         [[ "$roll" == latestFeature ]] || { echo "::error::global.json rolls forward by '$roll': .github/actions/dotnet installs the newest SDK of its major.minor, which only latestFeature accepts."; exit 1; }
+        # Dependabot's NuGet updater downloads exactly the SDK named there, and gave up on every run where that was
+        # 11.0.100-rc.1, which no server has (ADR-0530's note of 2026-12-25).
+        named=$(jq -r '.sdk.version' global.json)
+        [[ "$named" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+\.[0-9]+\.[0-9]+)?$ ]] || { echo "::error::global.json names the SDK '$named', which cannot be downloaded: a prerelease is named with its build, as 11.0.100-rc.1.26425.128 is."; exit 1; }
 
     - id: install
       shell: bash

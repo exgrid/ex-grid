@@ -248,6 +248,15 @@ seen on the hosts, which CI does not run on it.
   which have no lock, whether its NuGet updater reaches the Blazor template's project under `dotnet/starters` (whose MudBlazor
   moves with the samples'), and how it reads the solution from `/dotnet`. Its
   alerts and security updates are switched on in the repository's settings, not by the file.
+  *(2026-12-25. **Nobody had read them, and the NuGet updater had moved nothing.** Each of its six runs since
+  2026-12-12 ended with "Missing SDK". It downloads exactly the SDK `global.json` names, and `11.0.100-rc.1` is the
+  name of a release, which the download server has under its build only. `global.json` names the same SDK by its build
+  now, `11.0.100-rc.1.26425.128`, the one the flake carries, and `.github/actions/dotnet` refuses the other kind of
+  name in every job. The same log says that there is no tool manifest: the updater looks for `.config/dotnet-tools.json`
+  alone, so the manifest moves there from beside the solution, where `dotnet` finds it as well. What the updater makes
+  of the solution and of `dotnet/starters` is read from its first run after this. A bot's failed run is no check of any
+  pull request, so the morning reading takes it in
+  ([ADR-0451](./0451-layer-three-reds-are-fixed-by-their-cause-and-the-cause-is-guarded.md) section 4).)*
 - A new family of npm packages with a peer of its own (a third design system) adds its upstream to
   `upstream.mjs` and its ranges to `check.mjs`; a package that declares a peer no upstream there names
   refuses the package check.
