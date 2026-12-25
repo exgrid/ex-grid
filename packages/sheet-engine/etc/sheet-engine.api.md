@@ -942,6 +942,32 @@ export type NumberFormatReading = {
 };
 
 // @public
+export class OutlineLevels {
+    at(position: number): OutlineRun | undefined;
+    // @internal
+    deleted(start: number, count: number): OutlineLevels;
+    equals(other: OutlineLevels): boolean;
+    // @internal
+    inserted(start: number, count: number): OutlineLevels;
+    get isEmpty(): boolean;
+    levelAt(position: number): number;
+    static readonly none: OutlineLevels;
+    static of(runs: readonly OutlineRun[], summaryBefore?: boolean): OutlineLevels;
+    readonly runs: readonly OutlineRun[];
+    readonly summaryBefore: boolean;
+    // @internal
+    within(last: number): OutlineLevels;
+}
+
+// @public
+export interface OutlineRun {
+    readonly collapsed: boolean;
+    readonly first: number;
+    readonly last: number;
+    readonly level: number;
+}
+
+// @public
 export interface PointSite {
     readonly length: number;
     readonly start: number;
@@ -1084,6 +1110,7 @@ export class Sheet {
     static readonly columnCount = 16384;
     // @internal
     columnHoldsRefusal(name: string, column: string): boolean;
+    get columnOutline(): OutlineLevels;
     // @internal
     columnWidthsNow(): Map<number, SheetColumnWidth>;
     complete(text: string, caret: number): FormulaCompletion | undefined;
@@ -1275,6 +1302,7 @@ export class Sheet {
     // @internal
     revise(document: SheetDocument): SheetStep;
     static readonly rowCount = 1048576;
+    get rowOutline(): OutlineLevels;
     // @internal
     ruleAnswer(formula: Node_2, at: CellAddress, rows: number, columns: number): Value | undefined;
     // Warning: (ae-forgotten-export) The symbol "SheetRules" needs to be exported by the entry point index.d.ts
@@ -1461,6 +1489,7 @@ export class SheetDocument {
     // @internal
     static cellJson(cell: SheetDocumentCell): string;
     readonly cells: readonly SheetDocumentCell[];
+    readonly columnOutline: OutlineLevels;
     readonly columns: readonly SheetDocumentAxisFormat[];
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly conditionalFormats: readonly ConditionalFormat[];
@@ -1487,6 +1516,7 @@ export class SheetDocument {
     static readTables(array: JsonElement, version: number): SheetDocumentTable[];
     // @internal
     static resolveCulture(name: string): Culture;
+    readonly rowOutline: OutlineLevels;
     readonly rows: readonly SheetDocumentAxisFormat[];
     readonly tabColour: string | undefined;
     toJson(): string;
@@ -1550,6 +1580,7 @@ export class SheetDocumentError extends Error {
 export interface SheetDocumentLayout {
     readonly annotations?: readonly AnnotatedCell[];
     readonly autoFilter?: SheetAutoFilter | undefined;
+    readonly columnOutline?: OutlineLevels;
     readonly columns?: readonly SheetDocumentAxisFormat[];
     readonly columnWidths?: readonly SheetDocumentColumnWidth[];
     readonly conditionalFormats?: readonly ConditionalFormat[];
@@ -1561,6 +1592,7 @@ export interface SheetDocumentLayout {
     readonly hiddenRows?: HiddenPositions;
     readonly isHidden?: boolean;
     readonly isProtected?: boolean;
+    readonly rowOutline?: OutlineLevels;
     readonly rows?: readonly SheetDocumentAxisFormat[];
     readonly tabColour?: string | undefined;
 }

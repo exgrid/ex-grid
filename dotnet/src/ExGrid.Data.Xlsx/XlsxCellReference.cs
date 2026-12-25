@@ -8,6 +8,9 @@ public static class XlsxCellReference
     /// <summary>The rows a worksheet has: 1,048,576.</summary>
     public const int MaxRows = 1_048_576;
 
+    /// <summary>The deepest a worksheet's rows or columns are grouped (ECMA-376 Part 1, §18.3.1.73 and §18.3.1.13).</summary>
+    internal const int MaxOutlineLevel = 7;
+
     /// <summary>The columns a worksheet has: 16,384 (A to XFD).</summary>
     public const int MaxColumns = 16_384;
 

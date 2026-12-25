@@ -7,7 +7,7 @@ import { grouped, parseHex32 } from './invariant';
 import { formatCell } from './cell-reference';
 import type { XlsxCommentsRead } from './comments';
 import { readComments } from './comments-read';
-import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxRow, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility } from './model';
+import type { XlsxCell, XlsxColumn, XlsxDefinedName, XlsxElement, XlsxOutlineRun, XlsxRow, XlsxRowRun, XlsxSheetInfo, XlsxSheetVisibility } from './model';
 import {
     binaryContent, drawingNamespace, relationshipsNamespace, sharedStringsType, sheetMetadataType, strictPrefix, stylesType, templateContent,
     themeType, vbaProjectContent, workbookContent, worksheetType,
@@ -49,6 +49,8 @@ export interface XlsxWorksheet {
     /** The runs of rows hidden, in order: those marked hidden, and, where the sheet hides rows by default, those it does
      * not list. */
     readonly hiddenRowRuns: readonly XlsxRowRun[];
+    /** The rows in a group, or that mark one collapsed, as runs in order; empty for none. */
+    readonly rowOutlineRuns: readonly XlsxOutlineRun[];
     /** Whether the sheet's view freezes panes. */
     readonly frozenPanes: boolean;
 }
@@ -248,6 +250,7 @@ class WorkbookReader implements XlsxReader {
                 customRowHeights: reader.customRowHeights,
                 hiddenRows: reader.hiddenRows,
                 hiddenRowRuns: Object.freeze([...reader.hiddenRowRuns]),
+                rowOutlineRuns: Object.freeze([...reader.rowOutlineRuns]),
                 frozenPanes: reader.frozenPanes,
             });
         } finally {

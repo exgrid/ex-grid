@@ -10,8 +10,8 @@ namespace ExSheet.Engine;
 /// name (ADR-0046), the Linked Tables declared on it — each one's name, column names and key, never
 /// its rows (ADR-0049) — its Entries — constants already parsed, Formulas in invariant syntax — the
 /// Cell Formats recorded on its columns, rows and cells (ADR-0047, ADR-0071) and the widths set on
-/// its columns (ADR-0046), whether it is protected (ADR-0650), its Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731)
-/// its Conditional Formats (ADR-0770) its Data Validations (ADR-0773) and its Annotations (ADR-0776), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
+/// its columns (ADR-0046), whether it is protected (ADR-0650), its Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731),
+/// the groups of its rows and columns (ADR-0820), its Conditional Formats (ADR-0770), its Data Validations (ADR-0773) and its Annotations (ADR-0776), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
 /// </summary>
 /// <remarks>
 /// The document is a format with a version. A reader meeting a version it does not know refuses
@@ -34,6 +34,7 @@ namespace ExSheet.Engine;
 /// row or column, and a Sheet opened from one hides none (ADR-0731); versions 1 to 12 recorded no
 /// AutoFilter, and a Sheet opened from one has none (ADR-0733); versions 1 to 13 recorded no tab colour
 /// and no hidden Sheet, and a Sheet opened from one has no colour and is not hidden (ADR-0735);
+/// versions 1 to 14 recorded no groups of rows or columns, and a Sheet opened from one has none (ADR-0820);
 /// versions 1 to 15 recorded no Conditional Format, and a Sheet opened from one has none (ADR-0770);
 /// versions 1 to 16 recorded no Data Validation, and a Sheet opened from one has none (ADR-0773);
 /// versions 1 to 17 recorded no Annotation, and a Sheet opened from one has none (ADR-0776).
@@ -175,6 +176,32 @@ public sealed class SheetDocument
         init => field = CheckHidden(value, Sheet.ColumnCount, "columns");
     } = HiddenPositions.None;
 
+    /// <summary>The groups of the rows (ADR-0820): none, and none for a document read from versions 1 to 14.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to groups that run past the Sheet's rows.</exception>
+    public OutlineLevels RowOutline
+    {
+        get;
+        init => field = CheckOutline(value, Sheet.RowCount, "rows");
+    } = OutlineLevels.None;
+
+    /// <summary>The groups of the columns (ADR-0820): none, and none for a document read from versions 1 to 14.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Set to groups that run past the Sheet's columns.</exception>
+    public OutlineLevels ColumnOutline
+    {
+        get;
+        init => field = CheckOutline(value, Sheet.ColumnCount, "columns");
+    } = OutlineLevels.None;
+
+    private static OutlineLevels CheckOutline(OutlineLevels outline, int edge, string axis)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        return OutlineProblem(outline, edge, axis) is { } problem ? throw new ArgumentOutOfRangeException(nameof(outline), problem) : outline;
+    }
+
+    /// <summary>What is wrong with <paramref name="outline"/> on an axis of <paramref name="edge"/> positions, or <see langword="null"/> (ADR-0820).</summary>
+    private static string? OutlineProblem(OutlineLevels outline, int edge, string axis) =>
+        outline.Runs.Count > 0 && outline.Runs[^1].Last >= edge ? $"A Sheet has {edge} {axis}, and the groups of its {axis} run past them." : null;
+
     private static HiddenPositions CheckHidden(HiddenPositions hidden, int edge, string axis)
     {
         ArgumentNullException.ThrowIfNull(hidden);
@@ -293,7 +320,7 @@ public sealed class SheetDocument
         new(Culture, Name, linkedTables, cells)
         {
             Columns = Columns, Rows = Rows, ColumnWidths = ColumnWidths, IsProtected = IsProtected, FrozenRows = FrozenRows, FrozenColumns = FrozenColumns,
-            HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
+            HiddenRows = HiddenRows, HiddenColumns = HiddenColumns, RowOutline = RowOutline, ColumnOutline = ColumnOutline, AutoFilter = AutoFilter, FilteredRows = FilteredRows,
             TabColour = TabColour, IsHidden = IsHidden, ConditionalFormats = ConditionalFormats, DataValidations = DataValidations, Annotations = Annotations,
         };
 
@@ -363,6 +390,14 @@ public sealed class SheetDocument
             json.WriteStartObject("hidden");
             WriteRuns(json, "rows", HiddenRows, run => $"{run.First + 1}:{run.Last + 1}");
             WriteRuns(json, "columns", HiddenColumns, run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
+            json.WriteEndObject();
+        }
+        // Written only where a row or a column is grouped, or a summary stands before its group (version 15; ADR-0820).
+        if (!RowOutline.IsEmpty || !ColumnOutline.IsEmpty)
+        {
+            json.WriteStartObject("outline");
+            WriteOutline(json, "rows", RowOutline, "summaryAbove", run => $"{run.First + 1}:{run.Last + 1}");
+            WriteOutline(json, "columns", ColumnOutline, "summaryLeft", run => CellAddress.ColumnName(run.First) + ":" + CellAddress.ColumnName(run.Last));
             json.WriteEndObject();
         }
         if (AutoFilter is { } filter) WriteAutoFilter(json, filter, FilteredRows);
@@ -540,6 +575,7 @@ public sealed class SheetDocument
         var isProtected = false;
         var frozen = (Rows: 0, Columns: 0);
         var hidden = (Rows: HiddenPositions.None, Columns: HiddenPositions.None);
+        var outline = (Rows: OutlineLevels.None, Columns: OutlineLevels.None);
         (SheetAutoFilter Filter, HiddenPositions Filtered)? autoFilter = null;
         string? tabColour = null;
         var isHidden = false;
@@ -572,6 +608,9 @@ public sealed class SheetDocument
                     break;
                 case "hidden" when number >= 12:
                     hidden = ReadHidden(property.Value);
+                    break;
+                case "outline" when number >= 15:
+                    outline = ReadOutline(property.Value);
                     break;
                 case "autoFilter" when number >= 13:
                     autoFilter = ReadAutoFilter(property.Value);
@@ -634,6 +673,7 @@ public sealed class SheetDocument
         {
             Columns = columns, Rows = rows, ColumnWidths = widths, IsProtected = isProtected, FrozenRows = frozen.Rows, FrozenColumns = frozen.Columns,
             HiddenRows = Checked(hidden.Rows, Sheet.RowCount, "rows"), HiddenColumns = Checked(hidden.Columns, Sheet.ColumnCount, "columns"),
+            RowOutline = CheckedOutline(outline.Rows, Sheet.RowCount, "rows"), ColumnOutline = CheckedOutline(outline.Columns, Sheet.ColumnCount, "columns"),
             AutoFilter = autoFilter?.Filter, FilteredRows = autoFilter is { } read ? read.Filtered : HiddenPositions.None,
             TabColour = tabColour, IsHidden = isHidden, ConditionalFormats = conditionalFormats, DataValidations = dataValidations, Annotations = annotations,
         };
@@ -864,6 +904,115 @@ public sealed class SheetDocument
         }
         if (rows is null && columns is null) throw new SheetDocumentException("The hidden rows and columns name neither; a Sheet with none records none.");
         return (rows ?? HiddenPositions.None, columns ?? HiddenPositions.None);
+    }
+
+    private static OutlineLevels CheckedOutline(OutlineLevels outline, int edge, string axis) =>
+        OutlineProblem(outline, edge, axis) is { } problem ? throw new SheetDocumentException(problem) : outline;
+
+    private static void WriteOutline(Utf8JsonWriter json, string name, OutlineLevels outline, string summary, Func<OutlineRun, string> at)
+    {
+        if (outline.IsEmpty) return;
+        json.WriteStartObject(name);
+        if (outline.Runs.Count > 0)
+        {
+            json.WriteStartArray("levels");
+            foreach (var run in outline.Runs)
+            {
+                json.WriteStartObject();
+                json.WriteString("at", at(run));
+                if (run.Level > 0) json.WriteNumber("level", run.Level);
+                if (run.Collapsed) json.WriteBoolean("collapsed", true);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
+        if (outline.SummaryBefore) json.WriteBoolean(summary, true);
+        json.WriteEndObject();
+    }
+
+    /// <summary>
+    /// A Sheet's <c>"outline"</c>: <c>rows</c> and <c>columns</c>, at least one, each with its <c>levels</c>, runs such as
+    /// <c>{"at": "2:4", "level": 1}</c> in order, and <c>summaryAbove</c> or <c>summaryLeft</c> where a summary stands before its group (ADR-0820).
+    /// </summary>
+    private static (OutlineLevels Rows, OutlineLevels Columns) ReadOutline(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{element.GetRawText()}' does not say how rows and columns are grouped.");
+        OutlineLevels? rows = null;
+        OutlineLevels? columns = null;
+        foreach (var property in element.EnumerateObject())
+        {
+            if (property.Name == "rows" && rows is null)
+            {
+                rows = ReadLevels(property.Value, "row", "summaryAbove", text => CellRange.TryParse(text, out var r) && r.IsWholeRows ? (r.First.Row, r.Last.Row) : null);
+            }
+            else if (property.Name == "columns" && columns is null)
+            {
+                columns = ReadLevels(property.Value, "column", "summaryLeft", text => CellRange.TryParse(text, out var r) && r.IsWholeColumns ? (r.First.Column, r.Last.Column) : null);
+            }
+            else
+            {
+                throw new SheetDocumentException($"'{property.Name}' is not part of the groups of a Sheet's rows and columns.");
+            }
+        }
+        if (rows is null && columns is null) throw new SheetDocumentException("The groups name neither rows nor columns; a Sheet with none records none.");
+        return (rows ?? OutlineLevels.None, columns ?? OutlineLevels.None); // an axis not recorded groups nothing
+    }
+
+    private static OutlineLevels ReadLevels(JsonElement element, string what, string summary, Func<string, (int First, int Last)?> parse)
+    {
+        if (element.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{element.GetRawText()}' does not say how {what}s are grouped.");
+        var runs = new List<OutlineRun>();
+        var summaryBefore = false;
+        foreach (var property in element.EnumerateObject())
+        {
+            if (property.Name == "levels" && runs.Count == 0)
+            {
+                if (property.Value.ValueKind != JsonValueKind.Array || property.Value.GetArrayLength() == 0) throw new SheetDocumentException($"The {what} levels are not an array of runs.");
+                foreach (var item in property.Value.EnumerateArray()) runs.Add(ReadLevel(item, what, runs.Count > 0 ? runs[^1].Last : -1, parse));
+            }
+            else if (property.Name == summary && property.Value.ValueKind == JsonValueKind.True)
+            {
+                summaryBefore = true;
+            }
+            else
+            {
+                throw new SheetDocumentException($"'{property.Name}' is not part of how {what}s are grouped, or not as written.");
+            }
+        }
+        if (runs.Count == 0 && !summaryBefore) throw new SheetDocumentException($"The groups of the {what}s hold none; a Sheet with none records none.");
+        return OutlineLevels.Of(runs, summaryBefore);
+    }
+
+    private static OutlineRun ReadLevel(JsonElement item, string what, int before, Func<string, (int First, int Last)?> parse)
+    {
+        if (item.ValueKind != JsonValueKind.Object) throw new SheetDocumentException($"'{item.GetRawText()}' is not a run of {what}s and their level.");
+        (int First, int Last)? at = null;
+        var level = 0;
+        var collapsed = false;
+        foreach (var property in item.EnumerateObject())
+        {
+            if (property.Name == "at" && property.Value.ValueKind == JsonValueKind.String)
+            {
+                at = parse(property.Value.GetString()!);
+            }
+            else if (property.Name == "level")
+            {
+                if (property.Value.ValueKind != JsonValueKind.Number || !property.Value.TryGetInt32(out level) || level is < 1 or > OutlineLevels.DeepestLevel)
+                    throw new SheetDocumentException($"'{property.Value.GetRawText()}' is not an outline level, 1 to 7.");
+            }
+            else if (property.Name == "collapsed" && property.Value.ValueKind == JsonValueKind.True)
+            {
+                collapsed = true;
+            }
+            else
+            {
+                throw new SheetDocumentException($"'{property.Name}' is not part of a run of {what}s and their level, or not as written.");
+            }
+        }
+        if (at is not { } run) throw new SheetDocumentException($"'{item.GetRawText()}' does not name a {what} or a run of them.");
+        if (level == 0 && !collapsed) throw new SheetDocumentException($"'{item.GetRawText()}' names neither a level nor a collapsed group.");
+        if (run.First <= before) throw new SheetDocumentException($"'{item.GetRawText()}' does not come after the {what}s before it.");
+        return new OutlineRun(run.First, run.Last, level, collapsed);
     }
 
     private static HiddenPositions ReadRuns(JsonElement array, string what, Func<string, (int First, int Last)?> parse)

@@ -45,6 +45,7 @@ import { distinctAddresses, distinctNumbers, RepeatedKeyError, SheetChange, Shee
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentTable } from './sheet-document-parts';
 import type { SheetEdit } from './sheet-edit';
 import { HiddenPositions } from './hidden-positions';
+import { OutlineLevels } from './outline-levels';
 import { SheetAutoFilter, type AutoFilterCell } from './auto-filter';
 import { parseNumber } from './constant-parser';
 import type { SheetDocument } from './sheet-document';
@@ -275,6 +276,8 @@ export interface StructuralOutcome {
     /** The hidden positions of the edit's axis before the edit and after it (ADR-0731 section 2). */
     readonly hiddenBefore: HiddenPositions;
     readonly hiddenAfter: HiddenPositions;
+    /** The groups of the edit's axis before the edit (ADR-0820 section 3). */
+    readonly outlineBefore: OutlineLevels;
     /** The AutoFilter and the rows it filters before the edit and after it (ADR-0733 section 5). */
     readonly autoFilterBefore: AutoFilterState;
     readonly autoFilterAfter: AutoFilterState;
@@ -722,6 +725,10 @@ export class Sheet {
     #hiddenRows = HiddenPositions.none;
     #hiddenColumns = HiddenPositions.none;
 
+    /** The groups of the rows and of the columns (ADR-0820). */
+    #rowOutline = OutlineLevels.none;
+    #columnOutline = OutlineLevels.none;
+
     /** The AutoFilter and the rows it leaves out (ADR-0733). */
     #autoFilter: SheetAutoFilter | undefined;
     #filteredRows = HiddenPositions.none;
@@ -753,6 +760,8 @@ export class Sheet {
         this.#frozenColumns = document.frozenColumns;
         this.#hiddenRows = document.hiddenRows;
         this.#hiddenColumns = document.hiddenColumns;
+        this.#rowOutline = document.rowOutline;
+        this.#columnOutline = document.columnOutline;
         this.#autoFilter = document.autoFilter;
         this.#filteredRows = document.filteredRows;
         this.#conditionalFormats = document.conditionalFormats.map(rule => rule.openedIn(this.culture));
@@ -1647,6 +1656,32 @@ export class Sheet {
     // The edit's axis's hidden positions after `edit` (ADR-0731 section 2).
     #hiddenAfter(edit: StructuralEdit): HiddenPositions {
         const now = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
+        return edit.isInsert ? now.inserted(edit.start, edit.count).within(this.#edgeOf(edit.axis)) : now.deleted(edit.start, edit.count);
+    }
+
+    // ---- The groups of rows and columns (Sheet.Outline.cs; ADR-0820) ----
+
+    /**
+     * The groups of the Sheet's rows (CONTEXT.md, Outline Level; ADR-0820), as runs: none unless its document records them,
+     * as one opened from an `.xlsx` file with Excel's groups does. ExSheet carries them and draws no outline.
+     */
+    get rowOutline(): OutlineLevels {
+        return this.#rowOutline;
+    }
+
+    /** The groups of the Sheet's columns (ADR-0820), as runs: none unless its document records them. */
+    get columnOutline(): OutlineLevels {
+        return this.#columnOutline;
+    }
+
+    #setOutline(axis: 'rows' | 'columns', outline: OutlineLevels): void {
+        if (axis === 'rows') this.#rowOutline = outline;
+        else this.#columnOutline = outline;
+    }
+
+    // The edit's axis's groups after `edit` (ADR-0820 section 3).
+    #outlineAfter(edit: StructuralEdit): OutlineLevels {
+        const now = edit.axis === 'rows' ? this.#rowOutline : this.#columnOutline;
         return edit.isInsert ? now.inserted(edit.start, edit.count).within(this.#edgeOf(edit.axis)) : now.deleted(edit.start, edit.count);
     }
 
@@ -3290,6 +3325,7 @@ export class Sheet {
         const widthsBefore = this.columnWidthsNow();
         const frozenBefore = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenBefore = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
+        const outlineBefore = edit.axis === 'rows' ? this.#rowOutline : this.#columnOutline;
         const autoFilterBefore = this.autoFilterState;
         const rulesBefore = this.#restructureRules(edit);
         const dropped: AddressedState[] = [];
@@ -3340,6 +3376,7 @@ export class Sheet {
         [this.#frozenRows, this.#frozenColumns] = frozenAfter;
         const hiddenAfter = this.#hiddenAfter(edit);
         this.setHidden(edit.axis, hiddenAfter);
+        this.#setOutline(edit.axis, this.#outlineAfter(edit));
         const autoFilterAfter = this.#autoFilterAfter(edit);
         this.setAutoFilterState(autoFilterAfter);
         this.rebuildDependencies();
@@ -3356,7 +3393,7 @@ export class Sheet {
         return {
             change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
             rewrittenElsewhere: elsewhere.rewritten.map(r => ({ sheet: r.sheet, address: r.address, entry: r.before })),
-            frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, autoFilterBefore, autoFilterAfter, rulesBefore,
+            frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore,
         };
     }
 
@@ -3493,6 +3530,8 @@ export class Sheet {
             ? outcome.frozenBefore : frozenNow;
         // So do the hidden positions, where no Hide or Unhide has changed them since (ADR-0731 section 2).
         this.setHidden(edit.axis, hiddenNow.equals(outcome.hiddenAfter) ? outcome.hiddenBefore : hiddenNow);
+        // The groups change with the rows and columns alone (ADR-0820 section 3).
+        this.#setOutline(edit.axis, outcome.outlineBefore);
         // And the AutoFilter, where no filtering has changed it since (ADR-0733 section 5).
         this.setAutoFilterState(sameAutoFilterState(autoFilterNow, outcome.autoFilterAfter) ? outcome.autoFilterBefore : autoFilterNow);
         this.#rowFormats = new Map(outcome.rowsBefore);

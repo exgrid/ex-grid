@@ -1,0 +1,80 @@
+{
+  "about": "The groups of a Sheet's rows and columns (ADR-0820, SH-120), as Excel's Group makes them and an .xlsx file carries them: what the Sheet Document of version 15 records, what an insertion or a deletion does to them and what its undo puts back. `outline` reads them: each run as `2:4 level 1`, `5:5 collapsed`, or both, and on which side of a group its summary stands. ExSheet draws no outline, so nothing here is asked of Excel; the rule for an inserted row is ExSheet's own, decided in ADR-0820.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0820 (SH-120): a Sheet Document of version 15 records the groups after the hidden runs, only where one is, and opens with them",
+      "steps": [
+        {"read": true, "expect": {"outline": {"rows": [], "columns": [], "summary": ["below", "right"]}, "documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"2:3\"]},\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:3\",\"level\":2},{\"at\":\"4:4\",\"level\":1,\"collapsed\":true},{\"at\":\"5:6\",\"level\":1},{\"at\":\"7:7\",\"collapsed\":true}]},\"columns\":{\"levels\":[{\"at\":\"B:D\",\"level\":1}],\"summaryLeft\":true}},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}, "expect": {"outline": {"rows": ["2:3 level 2", "4:4 level 1 collapsed", "5:6 level 1", "7:7 collapsed"], "columns": ["B:D level 1"], "summary": ["below", "left"]}, "documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"hidden\":{\"rows\":[\"2:3\"]},\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:3\",\"level\":2},{\"at\":\"4:4\",\"level\":1,\"collapsed\":true},{\"at\":\"5:6\",\"level\":1},{\"at\":\"7:7\",\"collapsed\":true}]},\"columns\":{\"levels\":[{\"at\":\"B:D\",\"level\":1}],\"summaryLeft\":true}},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
+        {"reopen": "json", "expect": {"outline": {"rows": ["2:3 level 2", "4:4 level 1 collapsed", "5:6 level 1", "7:7 collapsed"], "columns": ["B:D level 1"], "summary": ["below", "left"]}}},
+        {"reopen": "document", "expect": {"outline": {"rows": ["2:3 level 2", "4:4 level 1 collapsed", "5:6 level 1", "7:7 collapsed"], "columns": ["B:D level 1"], "summary": ["below", "left"]}}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"outline": {"rows": ["2:3 level 2", "4:4 level 1 collapsed", "5:6 level 1", "7:7 collapsed"], "columns": ["B:D level 1"], "summary": ["below", "left"]}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"summaryAbove\":true}},\"cells\":[]}"}, "expect": {"outline": {"rows": [], "columns": [], "summary": ["above", "right"]}, "documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"summaryAbove\":true}},\"cells\":[]}"}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:3\",\"level\":1},{\"at\":\"4:6\",\"level\":1}]}},\"cells\":[]}"}, "expect": {"outline": {"rows": ["2:6 level 1"], "columns": [], "summary": ["below", "right"]}, "documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:6\",\"level\":1}]}},\"cells\":[]}"}}
+      ]
+    },
+    {
+      "name": "ADR-0820 (SH-120), ADR-0048: a document of version 14 groups nothing and one that says outline is refused, as is a version 15 document whose groups cannot be",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":14,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}, "expect": {"outline": {"rows": [], "columns": [], "summary": ["below", "right"]}, "documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[]}"}},
+        {"reopen": {"sheetJson": "{\"version\":14,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:3\",\"level\":1}]}},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "The groups name neither rows nor columns; a Sheet with none records none."}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"cells\":{}},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'cells' is not part of the groups of a Sheet's rows and columns."}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{}},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "The groups of the rows hold none; a Sheet with none records none."}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[]}},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "The row levels are not an array of runs."}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:3\",\"level\":1}],\"summaryLeft\":true}},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'summaryLeft' is not part of how rows are grouped, or not as written."}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"C:C\",\"level\":1}]}},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'{\"at\":\"C:C\",\"level\":1}' does not name a row or a run of them."}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"columns\":{\"levels\":[{\"at\":\"B:B\",\"level\":8}]}},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'8' is not an outline level, 1 to 7."}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:3\"}]}},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'{\"at\":\"2:3\"}' names neither a level nor a collapsed group."}}},
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:4\",\"level\":1},{\"at\":\"4:5\",\"level\":2}]}},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document", "saying": "'{\"at\":\"4:5\",\"level\":2}' does not come after the rows before it."}}}
+      ]
+    },
+    {
+      "name": "ADR-0820 (SH-120): a row inserted between two rows of a group is in it, one inserted at a group's edge is not, and undoing puts back the groups it found",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:3\",\"level\":2},{\"at\":\"4:6\",\"level\":1},{\"at\":\"7:7\",\"collapsed\":true}]}},\"cells\":[]}"}, "expect": {"outline": {"rows": ["2:3 level 2", "4:6 level 1", "7:7 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"do": {"insertRows": [0, 1]}, "expect": {"outline": {"rows": ["3:4 level 2", "5:7 level 1", "8:8 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"do": {"insertRows": [3, 1]}, "expect": {"outline": {"rows": ["3:5 level 2", "6:8 level 1", "9:9 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"do": {"insertRows": [5, 1]}, "expect": {"outline": {"rows": ["3:5 level 2", "6:9 level 1", "10:10 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"do": {"insertRows": [9, 2]}, "expect": {"outline": {"rows": ["3:5 level 2", "6:9 level 1", "12:12 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"do": {"insertColumns": [0, 1]}, "expect": {"outline": {"rows": ["3:5 level 2", "6:9 level 1", "12:12 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"undo": 4},
+        {"undo": 3, "expect": {"outline": {"rows": ["3:5 level 2", "6:9 level 1", "10:10 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"undo": 2},
+        {"undo": 1},
+        {"undo": 0, "expect": {"outline": {"rows": ["2:3 level 2", "4:6 level 1", "7:7 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"redo": 0, "expect": {"outline": {"rows": ["3:4 level 2", "5:7 level 1", "8:8 collapsed"], "columns": [], "summary": ["below", "right"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0820 (SH-120): a grouped row deleted is gone, those below move up, and undoing puts back the groups it found",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:3\",\"level\":2},{\"at\":\"4:6\",\"level\":1},{\"at\":\"7:7\",\"collapsed\":true}]}},\"cells\":[]}"}, "expect": {"outline": {"rows": ["2:3 level 2", "4:6 level 1", "7:7 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"do": {"deleteRows": [2, 2]}, "expect": {"outline": {"rows": ["2:2 level 2", "3:4 level 1", "5:5 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"do": {"deleteRows": [1, 3]}, "expect": {"outline": {"rows": ["2:2 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"undo": 1, "expect": {"outline": {"rows": ["2:2 level 2", "3:4 level 1", "5:5 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"undo": 0, "expect": {"outline": {"rows": ["2:3 level 2", "4:6 level 1", "7:7 collapsed"], "columns": [], "summary": ["below", "right"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0820 (SH-120): columns are grouped as rows are, and a row pushed past Excel's edge takes its level with it",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"1048575:1048576\",\"level\":1}]},\"columns\":{\"levels\":[{\"at\":\"B:C\",\"level\":1},{\"at\":\"D:D\",\"collapsed\":true}]}},\"cells\":[]}"}, "expect": {"outline": {"rows": ["1048575:1048576 level 1"], "columns": ["B:C level 1", "D:D collapsed"], "summary": ["below", "right"]}}},
+        {"do": {"insertColumns": [2, 1]}, "expect": {"outline": {"rows": ["1048575:1048576 level 1"], "columns": ["B:D level 1", "E:E collapsed"], "summary": ["below", "right"]}}},
+        {"do": {"deleteColumns": [1, 1]}, "expect": {"outline": {"rows": ["1048575:1048576 level 1"], "columns": ["B:C level 1", "D:D collapsed"], "summary": ["below", "right"]}}},
+        {"do": {"insertRows": [0, 1]}, "expect": {"outline": {"rows": ["1048576:1048576 level 1"], "columns": ["B:C level 1", "D:D collapsed"], "summary": ["below", "right"]}}}
+      ]
+    },
+    {
+      "name": "ADR-0820 (SH-120), ADR-0331: a copy of a Sheet has the groups its original has, and an edit on one leaves the other's",
+      "steps": [
+        {"reopen": {"sheetJson": "{\"version\":15,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"outline\":{\"rows\":{\"levels\":[{\"at\":\"2:3\",\"level\":2},{\"at\":\"4:6\",\"level\":1},{\"at\":\"7:7\",\"collapsed\":true}]}},\"cells\":[]}"}, "expect": {"outline": {"rows": ["2:3 level 2", "4:6 level 1", "7:7 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"do": {"copySheet": true}, "expect": {"stepSheet": "Sheet1 (2)"}},
+        {"on": "Sheet1 (2)", "do": {"deleteRows": [0, 1]}, "expect": {"outline": {"rows": ["1:2 level 2", "3:5 level 1", "6:6 collapsed"], "columns": [], "summary": ["below", "right"]}}},
+        {"on": "Sheet1", "read": true, "expect": {"outline": {"rows": ["2:3 level 2", "4:6 level 1", "7:7 collapsed"], "columns": [], "summary": ["below", "right"]}}}
+      ]
+    }
+  ]
+}

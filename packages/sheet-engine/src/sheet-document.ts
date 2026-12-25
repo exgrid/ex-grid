@@ -20,6 +20,7 @@ import { NumberFormat } from './number-format';
 import { Sheet } from './sheet';
 import { checkFrozenPanes, SheetSize } from './sheet-size';
 import { HiddenPositions, type HiddenRun } from './hidden-positions';
+import { OutlineLevels, type OutlineRun } from './outline-levels';
 import { autoFilterOperators, SheetAutoFilter, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterOperator } from './auto-filter';
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
@@ -43,6 +44,10 @@ export interface SheetDocumentLayout {
     readonly hiddenRows?: HiddenPositions;
     /** The columns hidden (ADR-0731); none unless given. */
     readonly hiddenColumns?: HiddenPositions;
+    /** The groups of the rows (ADR-0820); none unless given. */
+    readonly rowOutline?: OutlineLevels;
+    /** The groups of the columns (ADR-0820); none unless given. */
+    readonly columnOutline?: OutlineLevels;
     /** The AutoFilter (ADR-0733); none unless given. */
     readonly autoFilter?: SheetAutoFilter | undefined;
     /** The rows the AutoFilter leaves out (ADR-0733); none unless given, and none without an AutoFilter. */
@@ -63,7 +68,8 @@ export interface SheetDocumentLayout {
  * The serialisable form of a Sheet (CONTEXT.md, ADR-0048): its culture, its name (ADR-0046), the Linked Tables declared
  * on it — names, columns and keys, never rows (ADR-0049) — its Entries, the Cell Formats recorded on its columns, rows
  * and cells (ADR-0047, ADR-0071), the widths set on its columns (ADR-0046), whether it is protected (ADR-0650), its
- * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731), its AutoFilter (ADR-0733), its tab colour and whether
+ * Frozen Panes (ADR-0730), its hidden rows and columns (ADR-0731), the groups of its rows and columns (ADR-0820), its
+ * AutoFilter (ADR-0733), its tab colour and whether
  * it is hidden (ADR-0735), its Conditional Formats (ADR-0770), its Data Validations (ADR-0773), its Annotations (ADR-0776), and never a Value: opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
@@ -113,6 +119,12 @@ export class SheetDocument {
     /** The columns hidden (ADR-0731): none, and none for a document read from versions 1 to 11. */
     readonly hiddenColumns: HiddenPositions;
 
+    /** The groups of the rows (ADR-0820): none, and none for a document read from versions 1 to 14. */
+    readonly rowOutline: OutlineLevels;
+
+    /** The groups of the columns (ADR-0820): none, and none for a document read from versions 1 to 14. */
+    readonly columnOutline: OutlineLevels;
+
     /** The AutoFilter (ADR-0733): none, and none for a document read from versions 1 to 12. */
     readonly autoFilter: SheetAutoFilter | undefined;
 
@@ -155,6 +167,8 @@ export class SheetDocument {
         checkFrozenPanes(this.frozenRows, this.frozenColumns);
         this.hiddenRows = checkHidden(layout.hiddenRows, SheetSize.excel.rows, 'rows');
         this.hiddenColumns = checkHidden(layout.hiddenColumns, SheetSize.excel.columns, 'columns');
+        this.rowOutline = checkOutline(layout.rowOutline, SheetSize.excel.rows, 'rows');
+        this.columnOutline = checkOutline(layout.columnOutline, SheetSize.excel.columns, 'columns');
         this.autoFilter = layout.autoFilter;
         this.filteredRows = checkFiltered(layout.autoFilter, layout.filteredRows);
         this.tabColour = checkTabColour(layout.tabColour);
@@ -240,6 +254,13 @@ export class SheetDocument {
             json.startObject('hidden');
             writeRuns(json, 'rows', this.hiddenRows, run => `${String(run.first + 1)}:${String(run.last + 1)}`);
             writeRuns(json, 'columns', this.hiddenColumns, run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
+            json.endObject();
+        }
+        // Written only where a row or a column is grouped, or a summary stands before its group (version 15; ADR-0820).
+        if (!this.rowOutline.isEmpty || !this.columnOutline.isEmpty) {
+            json.startObject('outline');
+            writeOutline(json, 'rows', this.rowOutline, 'summaryAbove', run => `${String(run.first + 1)}:${String(run.last + 1)}`);
+            writeOutline(json, 'columns', this.columnOutline, 'summaryLeft', run => `${CellAddress.columnName(run.first)}:${CellAddress.columnName(run.last)}`);
             json.endObject();
         }
         // Written only where the Sheet has an AutoFilter (version 13; ADR-0733).
@@ -351,7 +372,7 @@ export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTabl
     const parts = sheet.toDocumentParts();
     return new SheetDocument(sheet.culture.name, sheet.name, tables, parts.cells,
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
-          hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns,
+          hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns, rowOutline: sheet.rowOutline, columnOutline: sheet.columnOutline,
           ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
           tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations });
 }
@@ -438,6 +459,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let isProtected = false;
     let frozen: readonly [number, number] = [0, 0];
     let hidden: readonly [HiddenPositions, HiddenPositions] = [HiddenPositions.none, HiddenPositions.none];
+    let outline: readonly [OutlineLevels, OutlineLevels] = [OutlineLevels.none, OutlineLevels.none];
     let autoFilter: { readonly filter: SheetAutoFilter; readonly filtered: HiddenPositions } | undefined;
     let tabColour: string | undefined;
     let isHidden = false;
@@ -463,6 +485,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             frozen = readFrozen(value);
         } else if (key === 'hidden' && number >= 12) {
             hidden = readHidden(value);
+        } else if (key === 'outline' && number >= 15) {
+            outline = readOutline(value);
         } else if (key === 'autoFilter' && number >= 13) {
             autoFilter = readAutoFilter(value);
         } else if (key === 'tabColour' && number >= 14) {
@@ -512,7 +536,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     cells.sort((a, b) => a.address.compareTo(b.address));
     return new SheetDocument(culture, name ?? Sheet.defaultName, tables, cells,
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
-          hiddenRows: hidden[0], hiddenColumns: hidden[1],
+          hiddenRows: hidden[0], hiddenColumns: hidden[1], rowOutline: outline[0], columnOutline: outline[1],
           ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
           tabColour, isHidden, conditionalFormats, dataValidations, annotations });
 }
@@ -727,6 +751,101 @@ function readHidden(element: JsonElement): readonly [HiddenPositions, HiddenPosi
     }
     if (rows === undefined && columns === undefined) throw new SheetDocumentError('The hidden rows and columns name neither; a Sheet with none records none.');
     return [rows ?? HiddenPositions.none, columns ?? HiddenPositions.none]; // an axis not recorded hides nothing
+}
+
+/** The groups of rows or columns a document gives, checked inside Excel's `edge` (ADR-0820). */
+function checkOutline(outline: OutlineLevels | undefined, edge: number, axis: string): OutlineLevels {
+    if (outline === undefined) return OutlineLevels.none;
+    const last = outline.runs.at(-1);
+    if (last !== undefined && last.last >= edge) throw new SheetDocumentError(`A Sheet has ${String(edge)} ${axis}, and the groups of its ${axis} run past them.`);
+    return outline;
+}
+
+function writeOutline(json: JsonWriter, name: string, outline: OutlineLevels, summary: string, at: (run: OutlineRun) => string): void {
+    if (outline.isEmpty) return;
+    json.startObject(name);
+    if (outline.runs.length > 0) {
+        json.startArray('levels');
+        for (const run of outline.runs) {
+            json.startObject();
+            json.string('at', at(run));
+            if (run.level > 0) json.number('level', run.level);
+            if (run.collapsed) json.boolean('collapsed', true);
+            json.endObject();
+        }
+        json.endArray();
+    }
+    if (outline.summaryBefore) json.boolean(summary, true);
+    json.endObject();
+}
+
+/**
+ * A Sheet's `"outline"`: `rows` and `columns`, at least one, each with its `levels`, runs such as
+ * `{"at": "2:4", "level": 1}` in order, and `summaryAbove` or `summaryLeft` where a summary stands before its group (ADR-0820).
+ */
+function readOutline(element: JsonElement): readonly [OutlineLevels, OutlineLevels] {
+    if (element.kind !== 'object') throw new SheetDocumentError(`'${jsonText(element)}' does not say how rows and columns are grouped.`);
+    let rows: OutlineLevels | undefined;
+    let columns: OutlineLevels | undefined;
+    for (const [key, value] of element.properties) {
+        if (key === 'rows' && rows === undefined) {
+            rows = readLevels(value, 'row', 'summaryAbove', text => {
+                const r = CellRange.tryParse(text);
+                return r?.isWholeRows === true ? [r.first.row, r.last.row] : undefined;
+            });
+        } else if (key === 'columns' && columns === undefined) {
+            columns = readLevels(value, 'column', 'summaryLeft', text => {
+                const r = CellRange.tryParse(text);
+                return r?.isWholeColumns === true ? [r.first.column, r.last.column] : undefined;
+            });
+        } else {
+            throw new SheetDocumentError(`'${key}' is not part of the groups of a Sheet's rows and columns.`);
+        }
+    }
+    if (rows === undefined && columns === undefined) throw new SheetDocumentError('The groups name neither rows nor columns; a Sheet with none records none.');
+    return [rows ?? OutlineLevels.none, columns ?? OutlineLevels.none]; // an axis not recorded groups nothing
+}
+
+function readLevels(element: JsonElement, what: string, summary: string, parse: (text: string) => readonly [number, number] | undefined): OutlineLevels {
+    if (element.kind !== 'object') throw new SheetDocumentError(`'${jsonText(element)}' does not say how ${what}s are grouped.`);
+    const runs: OutlineRun[] = [];
+    let summaryBefore = false;
+    for (const [key, value] of element.properties) {
+        if (key === 'levels' && runs.length === 0) {
+            if (value.kind !== 'array' || value.items.length === 0) throw new SheetDocumentError(`The ${what} levels are not an array of runs.`);
+            for (const item of value.items) runs.push(readLevel(item, what, runs.at(-1), parse));
+        } else if (key === summary && value.kind === 'true') {
+            summaryBefore = true;
+        } else {
+            throw new SheetDocumentError(`'${key}' is not part of how ${what}s are grouped, or not as written.`);
+        }
+    }
+    if (runs.length === 0 && !summaryBefore) throw new SheetDocumentError(`The groups of the ${what}s hold none; a Sheet with none records none.`);
+    return OutlineLevels.of(runs, summaryBefore);
+}
+
+function readLevel(item: JsonElement, what: string, before: OutlineRun | undefined, parse: (text: string) => readonly [number, number] | undefined): OutlineRun {
+    if (item.kind !== 'object') throw new SheetDocumentError(`'${jsonText(item)}' is not a run of ${what}s and their level.`);
+    let at: readonly [number, number] | undefined;
+    let level = 0;
+    let collapsed = false;
+    for (const [key, value] of item.properties) {
+        if (key === 'at' && value.kind === 'string') {
+            at = parse(value.value);
+        } else if (key === 'level') {
+            const given = jsonInt32(value);
+            if (given === undefined || given < 1 || given > 7) throw new SheetDocumentError(`'${jsonText(value)}' is not an outline level, 1 to 7.`);
+            level = given;
+        } else if (key === 'collapsed' && value.kind === 'true') {
+            collapsed = true;
+        } else {
+            throw new SheetDocumentError(`'${key}' is not part of a run of ${what}s and their level, or not as written.`);
+        }
+    }
+    if (at === undefined) throw new SheetDocumentError(`'${jsonText(item)}' does not name a ${what} or a run of them.`);
+    if (level === 0 && !collapsed) throw new SheetDocumentError(`'${jsonText(item)}' names neither a level nor a collapsed group.`);
+    if (before !== undefined && at[0] <= before.last) throw new SheetDocumentError(`'${jsonText(item)}' does not come after the ${what}s before it.`);
+    return { first: at[0], last: at[1], level, collapsed };
 }
 
 function readRuns(array: JsonElement, what: string, parse: (text: string) => readonly [number, number] | undefined): HiddenPositions {

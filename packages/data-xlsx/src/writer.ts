@@ -3,7 +3,7 @@
 // that need every sheet — the shared strings, the styles, the workbook part, the relationships and the content types —
 // at `complete`. Each part is deflated as it is written, so the package waits in memory compressed.
 
-import { columnName, formatCell, maxColumns, maxRows } from './cell-reference';
+import { columnName, formatCell, maxColumns, maxOutlineLevel, maxRows } from './cell-reference';
 import { standsInExtension, type XlsxConditionalFormat, type XlsxDifferentialFormat } from './conditional-format';
 import { checkedConditionalFormat, writeConditionalFormats, writeDifferentialFormat, writeExtensionConditionalFormats, type PlacedConditionalFormat } from './conditional-format-write';
 import type { XlsxCommentThread, XlsxNote } from './comments';
@@ -15,7 +15,7 @@ import { checkedDataValidation, writeDataValidations, writeExtensionDataValidati
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
     autoFilterReference, isValidTableName, tableReference,
-    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
+    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
 } from './model';
 import {
     commentsContent, commentsType, contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace,
@@ -127,9 +127,11 @@ export interface XlsxWriter {
      * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
      * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
      * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
+     * @param outline - The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. A
+     * grouped row is written whether or not it holds a cell.
      */
     addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes,
-        hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor): XlsxSheetWriter;
+        hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline): XlsxSheetWriter;
     /** Ends the last worksheet, writes the parts that need every sheet, and returns the package. The workbook needs a sheet,
      * and the options' active sheet must name one of them. */
     complete(): Promise<Blob>;
@@ -326,9 +328,11 @@ class WorkbookWriter implements XlsxWriter {
      * is written whether or not it holds a cell; where more rows are hidden than shown, the sheet hides its rows by default
      * (`zeroHeight`) and lists those shown instead, as Excel writes a sheet whose unused rows are hidden.
      * @param tabColor - The colour of the sheet's tab (`<sheetPr><tabColor>`); none when left out.
+     * @param outline - The groups of the sheet's rows, and on which side of a group its summary stands; none when left out. A
+     * grouped row is written whether or not it holds a cell.
      */
     addSheet(name: string, columns: readonly XlsxColumnInput[] = [], visibility: XlsxSheetVisibility = 'visible', frozen?: XlsxFrozenPanes,
-        hiddenRows: readonly XlsxRowRun[] = [], tabColor?: XlsxColor): XlsxSheetWriter {
+        hiddenRows: readonly XlsxRowRun[] = [], tabColor?: XlsxColor, outline?: XlsxOutline): XlsxSheetWriter {
         this.#checkOpen();
         this.#checkName(name);
         if (frozen !== undefined) {
@@ -348,6 +352,18 @@ class WorkbookWriter implements XlsxWriter {
             }
             hiddenLast = run.last;
         }
+        // A copy, so that a list the caller changes afterwards cannot change what is written.
+        const rowOutline = outline?.rows === undefined ? [] : outline.rows.map(run => Object.freeze({ ...run }));
+        let outlineLast = -1;
+        for (const run of rowOutline) {
+            const range = `${String(run.first)} to ${String(run.last)}`;
+            if (!Number.isInteger(run.first) || !Number.isInteger(run.last) || run.first < 0 || run.last < run.first || run.last >= maxRows) {
+                throw new TypeError(`The grouped rows ${range} lie outside the sheet's rows.`);
+            }
+            if (run.first <= outlineLast) throw new TypeError(`The grouped rows ${range} come before or overlap others, which end at ${String(outlineLast)}.`);
+            checkLevel(run.level, `The grouped rows ${range} are`);
+            outlineLast = run.last;
+        }
         const sorted = columns.toSorted((a, b) => a.first - b.first);
         let last = -1;
         for (const c of sorted) {
@@ -360,6 +376,7 @@ class WorkbookWriter implements XlsxWriter {
             if (!Number.isInteger(style) || style < 0 || style >= this.#styles.cellFormats.length) {
                 throw new TypeError(`The column range ${range} names the cell format ${String(style)}, which the styles do not hold.`);
             }
+            if (c.outlineLevel !== undefined) checkLevel(c.outlineLevel, `The column range ${range} is`);
             last = c.last;
         }
         this.#endCurrent();
@@ -367,7 +384,7 @@ class WorkbookWriter implements XlsxWriter {
         this.#sheets.push({ name, visibility });
         const part = `xl/worksheets/sheet${String(index + 1)}.xml`;
         this.#current = new SheetWriter(this.#side, index, name, part, this.#zip.entry(part), sorted, index === this.#activeSheet, frozen,
-            Object.freeze([...hiddenRows]), tabColor, closing => this.#closing.push(closing));
+            Object.freeze([...hiddenRows]), tabColor, { rows: rowOutline, summaryAbove: outline?.summaryAbove === true, summaryLeft: outline?.summaryLeft === true }, closing => this.#closing.push(closing));
         return this.#current;
     }
 
@@ -848,6 +865,17 @@ function validateNames(names: readonly XlsxDefinedNameInput[]): void {
     }
 }
 
+/** The outline level a column range is written at. */
+function levelOf(column: XlsxColumnInput): number {
+    return column.outlineLevel === undefined ? 0 : column.outlineLevel;
+}
+
+function checkLevel(level: number, what: string): void {
+    if (!Number.isInteger(level) || level < 0 || level > maxOutlineLevel) {
+        throw new TypeError(`${what} at the outline level ${String(level)}; a sheet has the levels 0 to ${String(maxOutlineLevel)}.`);
+    }
+}
+
 class SheetWriter implements XlsxSheetWriter {
     readonly #owner: WorkbookSide;
     readonly #index: number;
@@ -872,16 +900,21 @@ class SheetWriter implements XlsxSheetWriter {
     readonly #zeroHeight: boolean;
     /** The first run that does not end before the row being begun: rows are begun in order, so it only moves on. */
     #runAt = 0;
+    /** The rows grouped, or that mark a group collapsed, as runs in order. */
+    readonly #outline: readonly XlsxOutlineRun[];
+    /** The first of them that does not end before the row being begun. */
+    #outlineAt = 0;
 
     /** The sheet's name. */
     readonly name: string;
 
     constructor(owner: WorkbookSide, index: number, name: string, part: string, entry: ZipEntryWriter, columns: readonly XlsxColumnInput[],
         active: boolean, frozen: XlsxFrozenPanes | undefined, hidden: readonly XlsxRowRun[], tabColor: XlsxColor | undefined,
-        closed: (closing: Promise<void>) => void) {
+        outline: Required<XlsxOutline>, closed: (closing: Promise<void>) => void) {
         this.#owner = owner;
         this.#columns = columns;
         this.#hidden = hidden;
+        this.#outline = outline.rows;
         const hiddenCount = hidden.reduce((sum, run) => sum + run.last - run.first + 1, 0);
         this.#zeroHeight = hiddenCount > maxRows - hiddenCount;
         this.#index = index;
@@ -893,10 +926,16 @@ class SheetWriter implements XlsxSheetWriter {
         xml.startDocument();
         xml.start('worksheet', mainNamespace);
         xml.attribute('xmlns:r', relationshipsNamespace);
-        if (tabColor !== undefined) {
+        if (tabColor !== undefined || outline.summaryAbove || outline.summaryLeft) {
             // The sheet's properties come first of its elements (ECMA-376 Part 1, §18.3.1.82).
             xml.start('sheetPr');
-            writeColor(xml, 'tabColor', tabColor);
+            if (tabColor !== undefined) writeColor(xml, 'tabColor', tabColor);
+            if (outline.summaryAbove || outline.summaryLeft) {
+                xml.start('outlinePr');
+                if (outline.summaryAbove) xml.attribute('summaryBelow', '0');
+                if (outline.summaryLeft) xml.attribute('summaryRight', '0');
+                xml.end();
+            }
             xml.end();
         }
         xml.start('sheetViews');
@@ -923,6 +962,11 @@ class SheetWriter implements XlsxSheetWriter {
         xml.start('sheetFormatPr');
         xml.attribute('defaultRowHeight', '15');
         if (this.#zeroHeight) xml.attribute('zeroHeight', '1');
+        // The deepest levels, which size the margins Excel draws the outline in.
+        const deepestRow = outline.rows.reduce((most, run) => Math.max(most, run.level), 0);
+        const deepestColumn = columns.reduce((most, c) => Math.max(most, levelOf(c)), 0);
+        if (deepestRow > 0) xml.attribute('outlineLevelRow', String(deepestRow));
+        if (deepestColumn > 0) xml.attribute('outlineLevelCol', String(deepestColumn));
         xml.end();
         if (columns.length > 0) {
             xml.start('cols');
@@ -937,6 +981,8 @@ class SheetWriter implements XlsxSheetWriter {
                 }
                 if (c.styleIndex !== undefined && c.styleIndex !== 0) xml.attribute('style', String(c.styleIndex));
                 if (c.hidden === true) xml.attribute('hidden', '1');
+                if (levelOf(c) > 0) xml.attribute('outlineLevel', String(levelOf(c)));
+                if (c.collapsed === true) xml.attribute('collapsed', '1');
                 xml.end();
             }
             xml.end();
@@ -1057,7 +1103,7 @@ class SheetWriter implements XlsxSheetWriter {
         xml.attribute('r', String(row.row + 1));
         xml.attribute('s', String(row.styleIndex));
         xml.attribute('customFormat', '1');
-        if (this.#isHidden(row.row)) xml.attribute('hidden', '1');
+        this.#rowState(row.row);
         this.#rowOpen = true;
         this.#row = row.row;
         this.#column = -1;
@@ -1105,7 +1151,7 @@ class SheetWriter implements XlsxSheetWriter {
             this.#fillTo(cell.row);
             xml.start('row');
             xml.attribute('r', String(cell.row + 1));
-            if (this.#isHidden(cell.row)) xml.attribute('hidden', '1');
+            this.#rowState(cell.row);
             this.#rowOpen = true;
             this.#row = cell.row;
         }
@@ -1194,43 +1240,51 @@ class SheetWriter implements XlsxSheetWriter {
         return this.#hidden.at(this.#runAt);
     }
 
-    #isHidden(row: number): boolean {
-        const run = this.#runFrom(row);
-        return run !== undefined && run.first <= row;
+    /** The first grouped run that does not end before `row`, as `#runFrom` finds a hidden one. */
+    #outlineFrom(row: number): XlsxOutlineRun | undefined {
+        while (this.#outlineAt < this.#outline.length && elementAt(this.#outline, this.#outlineAt).last < row) this.#outlineAt++;
+        return this.#outline.at(this.#outlineAt);
+    }
+
+    /** Writes on the row element open what of `row` is the sheet's and no cell's: whether it is hidden, and how it is grouped. */
+    #rowState(row: number): void {
+        const xml = this.#xml;
+        const hidden = this.#runFrom(row);
+        if (hidden !== undefined && hidden.first <= row) xml.attribute('hidden', '1');
+        const outline = this.#outlineFrom(row);
+        if (outline === undefined || outline.first > row) return;
+        if (outline.level > 0) xml.attribute('outlineLevel', String(outline.level));
+        if (outline.collapsed) xml.attribute('collapsed', '1');
     }
 
     /**
      * Ends the row open, and writes the rows after the last one begun and before `end` that hold no cell but must be
-     * listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones.
+     * listed: the hidden ones, marked so, or, where the sheet hides rows by default, the shown ones; and those grouped.
      */
     #fillTo(end: number): void {
         const xml = this.#xml;
         if (this.#rowOpen) xml.end();
         this.#rowOpen = false;
-        if (this.#hidden.length === 0) return;
         let row = this.#row + 1;
         while (row < end) {
-            const run = this.#runFrom(row);
-            if (this.#zeroHeight) {
-                const shownEnd = Math.min(end, run === undefined ? maxRows : run.first);
-                for (; row < shownEnd; row++) this.#listRow(row, false);
-                if (run === undefined) return;
-                row = Math.max(row, run.last + 1);
-            } else {
-                if (run === undefined) return;
-                const last = Math.min(end - 1, run.last);
-                for (let hidden = Math.max(row, run.first); hidden <= last; hidden++) this.#listRow(hidden, true);
-                row = run.last + 1;
-            }
+            // The rows from here to where a run begins or ends are all listed, or none of them is.
+            const hidden = this.#runFrom(row);
+            const outline = this.#outlineFrom(row);
+            const inHidden = hidden !== undefined && hidden.first <= row;
+            const inGrouped = outline !== undefined && outline.first <= row;
+            const until = Math.min(end, hidden === undefined ? maxRows : inHidden ? hidden.last + 1 : hidden.first,
+                outline === undefined ? maxRows : inGrouped ? outline.last + 1 : outline.first);
+            if (inHidden !== this.#zeroHeight || inGrouped) for (; row < until; row++) this.#listRow(row);
+            row = until;
         }
     }
 
-    /** Writes `row` with no cell: hidden, or listed as shown where the sheet hides rows by default. */
-    #listRow(row: number, hidden: boolean): void {
+    /** Writes `row` with no cell, for what is the sheet's of it. */
+    #listRow(row: number): void {
         const xml = this.#xml;
         xml.start('row');
         xml.attribute('r', String(row + 1));
-        if (hidden) xml.attribute('hidden', '1');
+        this.#rowState(row);
         xml.end();
         this.#spill();
     }

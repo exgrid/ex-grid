@@ -248,6 +248,14 @@ million `<row>` elements. Before, each opened shown with a `hiddenRows` or `hidd
 those kinds are said only of a file that hides every row or every column, which a Sheet cannot show, and which opens
 with them shown.
 
+## Groups of rows and columns are carried *(2026-12-24)*
+
+[ADR-0820](./0820-an-xlsx-files-groups-of-rows-and-columns-are-carried-and-exsheet-draws-no-outline.md) section 2: the
+outline levels of a file's rows and columns, the marks that a group is collapsed and the side its summary stands on
+open with the Sheet and are written again. Before, they were dropped and the Open Report did not say so, which section 4
+above does not allow: rows a folded group hid came back hidden with nothing in Excel to open them by. What is still
+not carried is `showOutlineSymbols="0"`, said as `view`.
+
 ## A `LAMBDA`'s prefixes are carried *(2026-12-24)*
 
 [ADR-0845](./0845-a-lambda-is-a-value-a-formula-calls-and-what-microsofts-pages-leave-open-is-refused.md): beside `_xlpm.`, a

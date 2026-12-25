@@ -3,13 +3,13 @@
 // yields once a slice has spent its budget. The worksheet is never held as a document; only the batch at hand is, and
 // the text it was read from.
 
-import { formatCell, maxColumns, maxRows, parseCell } from './cell-reference';
+import { formatCell, maxColumns, maxOutlineLevel, maxRows, parseCell } from './cell-reference';
 import { parseDigits } from './invariant';
 import { elementAt, unreachable } from './must';
 import {
     elementMaxChildren, elementMaxDepth, elementMaxText,
     type XlsxCell, type XlsxCellType, type XlsxColumn, type XlsxElement, type XlsxFormula, type XlsxFormulaKind, type XlsxRow,
-    type XlsxAutoFilterRead, type XlsxRowRun, type XlsxSheetInfo,
+    type XlsxAutoFilterRead, type XlsxOutlineRun, type XlsxRowRun, type XlsxSheetInfo,
 } from './model';
 import { autoFilterRead } from './auto-filter-read';
 import type { XlsxConditionalFormatsRead } from './conditional-format';
@@ -78,6 +78,10 @@ export interface XlsxSheetReader {
     /** The runs of rows hidden, read so far, in order and none touching the next: the rows marked hidden, and, where the
      * sheet hides its rows by default (`zeroHeight`), every row it does not list. Complete once `read` has returned false. */
     readonly hiddenRowRuns: readonly XlsxRowRun[];
+    /** The rows read so far that are in a group (`outlineLevel`) or mark one collapsed (`collapsed`), as runs in order, two
+     * that touch differing in one or the other. On which side of a group its summary stands is `sheetPr`'s `outlinePr`,
+     * among `otherElements`. */
+    readonly rowOutlineRuns: readonly XlsxOutlineRun[];
     /** Whether the sheet's view freezes panes; known once the first `read` has returned. */
     readonly frozenPanes: boolean;
     /** The worksheet's AutoFilter, read whole, or null where it has none; complete once `read` has returned false. Its
@@ -106,6 +110,7 @@ export class SheetReader implements XlsxSheetReader {
     readonly #rows: XlsxRow[] = [];
     readonly #other: XlsxElement[] = [];
     readonly #hiddenRuns: XlsxRowRun[] = [];
+    readonly #outlineRuns: XlsxOutlineRun[] = [];
     #zeroHeight = false;
     #state: State = 'start';
     #row = -1;
@@ -173,6 +178,13 @@ export class SheetReader implements XlsxSheetReader {
      * sheet hides its rows by default (`zeroHeight`), every row it does not list. Complete once `read` has returned false. */
     get hiddenRowRuns(): readonly XlsxRowRun[] {
         return this.#hiddenRuns;
+    }
+
+    /** The rows read so far that are in a group (`outlineLevel`) or mark one collapsed (`collapsed`), as runs in order, two
+     * that touch differing in one or the other. On which side of a group its summary stands is `sheetPr`'s `outlinePr`,
+     * among `otherElements`. */
+    get rowOutlineRuns(): readonly XlsxOutlineRun[] {
+        return this.#outlineRuns;
     }
 
     /** The worksheet's AutoFilter, read whole, or null where it has none; complete once `read` has returned false. Its
@@ -254,6 +266,8 @@ export class SheetReader implements XlsxSheetReader {
         const other = this.#other.length;
         const hidden = this.#hiddenRuns.length;
         const lastHidden = this.#hiddenRuns.at(-1);
+        const outline = this.#outlineRuns.length;
+        const lastOutline = this.#outlineRuns.at(-1);
         const flags = [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] as const;
         const autoFilter = this.#autoFilter;
         const conditional = this.#conditional.mark;
@@ -269,6 +283,8 @@ export class SheetReader implements XlsxSheetReader {
             this.#other.length = other;
             this.#hiddenRuns.length = hidden;
             if (lastHidden !== undefined) this.#hiddenRuns[hidden - 1] = lastHidden;
+            this.#outlineRuns.length = outline;
+            if (lastOutline !== undefined) this.#outlineRuns[outline - 1] = lastOutline;
             [this.#customRowHeights, this.#hiddenRows, this.#frozenPanes, this.#zeroHeight] = flags;
             this.#autoFilter = autoFilter;
             this.#conditional.rewind(conditional);
@@ -360,6 +376,27 @@ export class SheetReader implements XlsxSheetReader {
         else this.#hiddenRuns.push(Object.freeze({ first, last }));
     }
 
+    /** An outline level as the file writes it, 0 when it writes none: a whole number from 0 to 7 (ECMA-376 Part 1, §18.3.1.73). */
+    #levelOf(text: string | undefined, what: string): number {
+        if (text === undefined) return 0;
+        const level = int(text, this.#where());
+        if (level < 0 || level > maxOutlineLevel) {
+            throw new XlsxError('malformed', `${what} at the outline level ${String(level)}, and a worksheet has the levels 0 to ${String(maxOutlineLevel)}.`, this.#where());
+        }
+        return level;
+    }
+
+    /** Records how `row` is grouped, joining the run before where the two touch and are grouped alike. */
+    #group(row: number, level: number, collapsed: boolean): void {
+        if (level === 0 && !collapsed) return;
+        const before = this.#outlineRuns.at(-1);
+        if (before !== undefined && before.last === row - 1 && before.level === level && before.collapsed === collapsed) {
+            this.#outlineRuns[this.#outlineRuns.length - 1] = Object.freeze({ ...before, last: row });
+        } else {
+            this.#outlineRuns.push(Object.freeze({ first: row, last: row, level, collapsed }));
+        }
+    }
+
     /** Ends the rows: a sheet that hides its rows by default hides those after the last it lists. */
     #endRows(): void {
         if (this.#zeroHeight && this.#row < maxRows - 1) this.#hide(this.#row + 1, maxRows - 1);
@@ -387,6 +424,7 @@ export class SheetReader implements XlsxSheetReader {
                 const w = xml.getAttribute('width');
                 const width = w === undefined ? null : double(w, part);
                 const hidden = bool(xml.getAttribute('hidden'));
+                const outlineLevel = this.#levelOf(xml.getAttribute('outlineLevel'), `The columns ${String(min)} to ${String(max)} are`);
                 const s = xml.getAttribute('style');
                 const style = s === undefined ? 0 : int(s, { part, sheet });
                 if (style < 0 || style >= this.#owner.styles.cellFormats.length) {
@@ -396,6 +434,7 @@ export class SheetReader implements XlsxSheetReader {
                 this.#columns.push(Object.freeze({
                     first: min - 1, last: max - 1, width, hidden, styleIndex: style, bestFit: bool(xml.getAttribute('bestFit')),
                     customWidth: width === null || bool(xml.getAttribute('customWidth')),
+                    outlineLevel, collapsed: bool(xml.getAttribute('collapsed')),
                 }));
             }
             if (xml.nodeType() === 'element') xml.skip();
@@ -506,6 +545,8 @@ export class SheetReader implements XlsxSheetReader {
         let style: string | undefined;
         let customFormat = false;
         let hidden = false;
+        let outlineLevel: string | undefined;
+        let collapsed = false;
         for (const attribute of xml.attributes()) {
             switch (attribute.localName) {
                 case 'r':
@@ -516,6 +557,12 @@ export class SheetReader implements XlsxSheetReader {
                     break;
                 case 'hidden':
                     hidden = bool(attribute.value);
+                    break;
+                case 'outlineLevel':
+                    outlineLevel = attribute.value;
+                    break;
+                case 'collapsed':
+                    collapsed = bool(attribute.value);
                     break;
                 case 's':
                     style = attribute.value;
@@ -534,6 +581,7 @@ export class SheetReader implements XlsxSheetReader {
         // Where rows are hidden by default, those the sheet skips are; a row it lists is hidden where it says so.
         if (this.#zeroHeight && r > this.#row + 1) this.#hide(this.#row + 1, r - 1);
         if (hidden) this.#hide(r, r);
+        this.#group(r, this.#levelOf(outlineLevel, `Row ${String(r + 1)} is`), collapsed);
         this.#row = r;
         this.#column = -1;
         if (!customFormat) return;

@@ -1,8 +1,9 @@
-import { Sheet, type CellAddress, type SheetDocument, type SheetDocumentAxisFormat, type SheetDocumentColumnWidth } from '@ex-grid/sheet-engine';
+import { Sheet, type CellAddress, type OutlineRun, type SheetDocument, type SheetDocumentAxisFormat, type SheetDocumentColumnWidth } from '@ex-grid/sheet-engine';
 import type { XlsxColumnInput } from '@ex-grid/data-xlsx';
 import { widthToFile } from './column-width-unit';
 import { defaultFormat, FormatParts } from './format-parts';
 import { elementAt } from './must';
+import { marksInFile } from './outline-file';
 import type { StyleTable } from './style-table';
 
 // What a worksheet writes for a Sheet's Cell Formats and column widths (ADR-0330 §4, ADR-0046, ADR-0047, ADR-0071), as
@@ -165,7 +166,7 @@ export class SheetFormatPlan {
         return undefined;
     }
 
-    /** The columns' widths, formats and hiding as ranges: a range wherever all three stay the same (ADR-0731 §1). */
+    /** The columns' widths, formats, hiding and groups as ranges: a range wherever all of them stay the same (ADR-0731 §1, ADR-0820 §2). */
     #columnRanges(styles: StyleTable): XlsxColumnInput[] {
         const widths = new Map<number, SheetDocumentColumnWidth>();
         for (const run of this.#sheet.columnWidths) {
@@ -175,8 +176,12 @@ export class SheetFormatPlan {
         for (const run of this.#sheet.hiddenColumns.runs) {
             for (let c = run.first; c <= run.last; c++) hiddenColumns.add(c);
         }
-        const ranges: { first: number; last: number; width: number; styleIndex: number; bestFit: boolean; customWidth: boolean; hidden: boolean }[] = [];
-        for (const column of [...new Set([...widths.keys(), ...this.#columnLevels.keys(), ...hiddenColumns])].toSorted((a, b) => a - b)) {
+        const grouped = new Map<number, OutlineRun>();
+        for (const run of marksInFile(this.#sheet.columnOutline, this.#sheet.hiddenColumns).runs) {
+            for (let c = run.first; c <= run.last; c++) grouped.set(c, run);
+        }
+        const ranges: { first: number; last: number; width: number; styleIndex: number; bestFit: boolean; customWidth: boolean; hidden: boolean; outlineLevel: number; collapsed: boolean }[] = [];
+        for (const column of [...new Set([...widths.keys(), ...this.#columnLevels.keys(), ...hiddenColumns, ...grouped.keys()])].toSorted((a, b) => a - b)) {
             // A column that records a format and no width of its own is written at the default width, not marked as set: a
             // <col> with no width is believed to be read by Excel as a width of 0, which hides the column.
             const w = widths.get(column);
@@ -185,12 +190,16 @@ export class SheetFormatPlan {
             const level = this.#columnLevels.get(column);
             const styleIndex = level === undefined ? 0 : styles.index(level.over(defaultFormat));
             const hidden = hiddenColumns.has(column);
+            const group = grouped.get(column);
+            const outlineLevel = group === undefined ? 0 : group.level;
+            const collapsed = group?.collapsed === true;
             const last = ranges.at(-1);
             if (last !== undefined && last.last === column - 1 && last.width === width && last.styleIndex === styleIndex
-                && last.bestFit === bestFit && last.customWidth === (w !== undefined) && last.hidden === hidden) {
+                && last.bestFit === bestFit && last.customWidth === (w !== undefined) && last.hidden === hidden
+                && last.outlineLevel === outlineLevel && last.collapsed === collapsed) {
                 last.last = column;
             } else {
-                ranges.push({ first: column, last: column, width, styleIndex, bestFit, customWidth: w !== undefined, hidden });
+                ranges.push({ first: column, last: column, width, styleIndex, bestFit, customWidth: w !== undefined, hidden, outlineLevel, collapsed });
             }
         }
         return ranges;

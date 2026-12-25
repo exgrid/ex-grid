@@ -227,10 +227,12 @@ export type XlsxColorScalePointType = 'num' | 'percent' | 'max' | 'min' | 'formu
 // @public
 export interface XlsxColumn {
     readonly bestFit: boolean;
+    readonly collapsed: boolean;
     readonly customWidth: boolean;
     readonly first: number;
     readonly hidden: boolean;
     readonly last: number;
+    readonly outlineLevel: number;
     readonly styleIndex: number;
     readonly width: number | null;
 }
@@ -238,10 +240,12 @@ export interface XlsxColumn {
 // @public
 export interface XlsxColumnInput {
     readonly bestFit?: boolean;
+    readonly collapsed?: boolean;
     readonly customWidth?: boolean;
     readonly first: number;
     readonly hidden?: boolean;
     readonly last: number;
+    readonly outlineLevel?: number;
     readonly styleIndex?: number;
     readonly width?: number | null;
 }
@@ -582,6 +586,21 @@ export interface XlsxNote {
 }
 
 // @public
+export interface XlsxOutline {
+    readonly rows?: readonly XlsxOutlineRun[];
+    readonly summaryAbove?: boolean;
+    readonly summaryLeft?: boolean;
+}
+
+// @public
+export interface XlsxOutlineRun {
+    readonly collapsed: boolean;
+    readonly first: number;
+    readonly last: number;
+    readonly level: number;
+}
+
+// @public
 export interface XlsxPerson {
     readonly name: string;
     readonly providerId?: string;
@@ -721,6 +740,7 @@ export interface XlsxSheetReader {
     readonly hiddenRows: boolean;
     readonly otherElements: readonly XlsxElement[];
     read(): Promise<boolean>;
+    readonly rowOutlineRuns: readonly XlsxOutlineRun[];
     readonly rows: readonly XlsxRow[];
     readonly sheet: XlsxSheetInfo;
 }
@@ -797,6 +817,7 @@ export interface XlsxWorksheet {
     readonly hiddenRowRuns: readonly XlsxRowRun[];
     readonly hiddenRows: boolean;
     readonly otherElements: readonly XlsxElement[];
+    readonly rowOutlineRuns: readonly XlsxOutlineRun[];
     readonly rows: readonly XlsxRow[];
     readonly sheet: XlsxSheetInfo;
 }
@@ -814,7 +835,7 @@ export interface XlsxWriteOptions {
 // @public
 export interface XlsxWriter {
     abandon(): Promise<void>;
-    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes, hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor): XlsxSheetWriter;
+    addSheet(name: string, columns?: readonly XlsxColumnInput[], visibility?: XlsxSheetVisibility, frozen?: XlsxFrozenPanes, hiddenRows?: readonly XlsxRowRun[], tabColor?: XlsxColor, outline?: XlsxOutline): XlsxSheetWriter;
     complete(): Promise<Blob>;
 }
 
