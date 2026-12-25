@@ -36,7 +36,7 @@ import { SheetSource } from './sheet-source';
 import { SheetPlaces } from './sheet-places';
 import { absoluteText, nameOfRange, readNameBoxPlace, tableData, type NameBoxPlace } from './name-box-text';
 import { SheetEdges } from './sheet-edges';
-import { SheetWords, type SheetAnnotationRefusal, type SheetLabel, type SheetRulePreset, type SheetRulesChoice, type SheetRuleType, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
+import { SheetWords, type SheetAnnotationRefusal, type SheetLabel, type SheetRulePreset, type SheetRulesChoice, type SheetRuleType, type SheetMergeChoice, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
 import { currentRegion, guessesHeader, sortTargetOf } from './sheet-sort';
 import { SheetFilterPanel } from './sheet-filter-panel';
 import { sheetFilterKeyOf, sheetFilterKeysDeclared } from './sheet-filter-keys';
@@ -899,7 +899,8 @@ class SheetView {
     #nameBoxLabel = this.#nameBoxLabelNow();
     #nameBoxLabelNow(): (focus: CellPosition, range?: SelectionRange) => string {
         return (focus, range) => {
-            const named = range === undefined ? undefined : nameOfRange(this.#workbook, this.#source.sheet, this.#rangeOf(range));
+            const nameOf = (covered: CellRange): string | undefined => nameOfRange(this.#workbook, this.#source.sheet, covered);
+            const named = range === undefined ? undefined : nameOf(this.#namedBy(range)) ?? nameOf(this.#rangeOf(range));
             return named === undefined ? this.#source.places.address(focus).toString() : named;
         };
     }
@@ -907,6 +908,13 @@ class SheetView {
     #namesLabelled: Workbook['heldNames'] | undefined;
     // The Sheet's range a grid rectangle covers, through the rows and columns the grid shows (ADR-0731 section 3).
     readonly #rangeOf = (range: SelectionRange): CellRange => this.#source.places.range(range);
+    // What a name given to a Selection stands for: one Merged Cell selected is its first cell, which holds its Entry
+    // (ADR-0877 section 6), and every other range is itself.
+    #namedBy(range: SelectionRange): CellRange {
+        const covered = this.#rangeOf(range);
+        const merged = this.#source.sheet.mergedCells.at(covered.first);
+        return merged?.contains(covered.last) === true ? new CellRange(merged.first) : covered;
+    }
     #columns: SheetColumns;
     // The Cell Metrics the columns are measured with: compared with the next, so a face that loads measures them again
     // only where its widths moved.
@@ -1592,6 +1600,16 @@ class SheetView {
         return this.#source.places.hiddenRows.shownRowsOf(range);
     }
 
+    // Those runs where each cell of `range` takes the same: a Merged Cell a part of which is shown holds its Entry in its first
+    // cell, whose row may be left out, so that cell is written too (ADR-0877 section 6).
+    #filledRunsOf(range: CellRange): readonly CellRange[] {
+        const runs = this.#writtenRunsOf(range);
+        const { places, sheet } = this.#source;
+        const firsts = sheet.mergedCells.touching(range).map(({ first }) => first)
+            .filter(first => range.contains(first) && !runs.some(run => run.contains(first)) && places.position(first) !== undefined);
+        return [...runs, ...firsts.map(first => new CellRange(first))];
+    }
+
     // The user's Hide or Unhide over the Sheet's `ranges`, from the Context Menu or a key (ADR-0731 section 5): refused
     // while an edit is open, over a Protected Sheet, and where it would hide every row or column, the notice saying why.
     #hideByUser(rows: boolean, hide: boolean, ranges: readonly CellRange[]): void {
@@ -1623,7 +1641,7 @@ class SheetView {
         }
         const selection = this.#grid?.readView().selection;
         if (selection === undefined || selection.isEmpty) return;
-        this.#hideByUser(kind !== 'hideColumns', kind !== 'unhideRows', selection.ranges.map(this.#rangeOf));
+        this.#hideByUser(kind !== 'hideColumns', kind !== 'unhideRows', selection.ranges.map(range => this.#source.places.span(range)));
     }
 
     // Rows or columns of `sheet` hidden or shown, run by run (ADR-0731 sections 1 and 3): no step, and the undo stack
@@ -1929,7 +1947,7 @@ class SheetView {
         this.#alive();
         // The key is the Sheet as a Workbook tells it apart, and the cell; read by the row the grid paints.
         const messages = new Map(marks.map(({ sheet, at, message }) => [`${at}!${sheet.toUpperCase()}`, message]));
-        const of = (row: SheetRow, column: GridColumn<SheetRow>): string | undefined => messages.get(`${row.addressAt(indexOf(column))}!${this.#source.sheet.name.toUpperCase()}`);
+        const of = (row: SheetRow, column: GridColumn<SheetRow>): string | undefined => messages.get(`${row.placeAt(indexOf(column)).toString()}!${this.#source.sheet.name.toUpperCase()}`);
         this.#marks = messages.size === 0 ? undefined : { cellState: (row, column) => (of(row, column) === undefined ? 'normal' : 'modified'), cellMessage: of };
         this.#grid?.update(this.#gridOptions());
     }
@@ -2384,7 +2402,7 @@ class SheetView {
             this.#showSheet(intent.row.sheet);
             this.#raiseDocument();
         }
-        const address = new CellAddress(intent.row.index, column);
+        const address = intent.row.placeAt(column);
         try {
             const cell = [new CellRange(address)];
             this.#perform(SheetEdit.enter(address, intent.value), undefined, cell, undefined, cell);
@@ -2460,14 +2478,16 @@ class SheetView {
         if (intent.enteredAt !== undefined) {
             const at = intent.enteredAt;
             // Into the shown cells only, as Excel's Ctrl+Enter writes a filtered range (ADR-0733 section 5).
-            const targets = intent.plan.targets.map(this.#rangeOf).flatMap(range => this.#writtenRunsOf(range));
+            const targets = intent.plan.targets.map(this.#rangeOf).flatMap(range => this.#filledRunsOf(range));
             this.#performRefusing(intent, () => SheetEdit.enterInto(targets, this.#source.places.address(at), intent.valueFor(at)), undefined, targets);
             return;
         }
         const targets = this.#pasteTargets(intent);
         // Over rows the AutoFilter leaves out, the block's rows are laid onto the rows shown, one after another, and nothing
         // is written where nobody can see it (ADR-0733 section 5).
-        const written = targets.map(range => this.#writtenRunsOf(range));
+        // One value pasted over a range goes into each cell once, so a Merged Cell takes it in its first (ADR-0877 section 6).
+        const oneValue = intent.values.length === 1 && intent.values[0]?.length === 1;
+        const written = targets.map(range => (oneValue ? this.#filledRunsOf(range) : this.#writtenRunsOf(range)));
         // The grid judged the shape by the rows and columns it shows; over hidden ones the Sheet's range is larger, and a
         // block that does not repeat over it whole would leave a cell of the Selection unwritten: refused in the words of
         // any other shape that does not fit (ADR-0014, ADR-0731 section 4).
@@ -2506,6 +2526,7 @@ class SheetView {
                     const field = elementAt(elementAt(intent.values, from.row), from.column);
                     const origin = elementAt(elementAt(intent.origins, from.row), from.column);
                     const address = new CellAddress(row, column);
+                    if (oneValue && sheet.mergedCells.isCovered(address)) continue;
                     const number = exactNumberFor(field, origin);
                     if (number !== undefined) {
                         exact.push([address, Entry.fromValue(Value.fromNumber(number))]);
@@ -2591,7 +2612,7 @@ class SheetView {
         // formats stay, as Excel's Delete leaves them. A Delete that would clear nothing is no step.
         const sheet = this.#source.sheet;
         // Delete clears the shown cells only, as Excel's does over a filtered range (ADR-0733 section 5).
-        const ranges = intent.targets.map(this.#rangeOf).flatMap(range => this.#writtenRunsOf(range));
+        const ranges = intent.targets.map(this.#rangeOf).flatMap(range => this.#filledRunsOf(range));
         const edit = SheetEdit.clear(ranges);
         const refusal = this.#workbook.check(sheet.name, edit);
         if (refusal !== undefined) {
@@ -2692,7 +2713,7 @@ class SheetView {
             return 'answered';
         }
         this.#clearNotice();
-        this.#structureCommand(SheetEdit.defineName(name, `=${absoluteText(this.#rangeOf(only))}`));
+        this.#structureCommand(SheetEdit.defineName(name, `=${absoluteText(this.#namedBy(only))}`));
         return 'answered';
     }
 
@@ -2760,9 +2781,12 @@ class SheetView {
         // Read over the cells the grid shows, as the arrows move (ADR-0731 section 4; what Excel does beside a hidden run is
         // asked of Excel).
         const places = this.#source.places;
-        const at = places.position(this.#edges.find(places.address(from), direction, this.#workbook.size, places.hiddenRows, places.hiddenColumns));
-        if (at === undefined) throw new Error('Internal: Ctrl+arrow stopped on a cell the Sheet does not show.');
-        return at;
+        const at = this.#edges.find(places.place(from), direction, this.#workbook.size, places.hiddenRows, places.hiddenColumns, places.mergedCells);
+        // The cell it stopped on, itself: a covered cell of a Merged Cell has no position of its own, and its row and column have.
+        const row = places.gridRow(at.row);
+        const column = places.gridColumn(at.column);
+        if (row === undefined || column === undefined) throw new Error('Internal: Ctrl+arrow stopped on a cell the Sheet does not show.');
+        return { row, column };
     };
 
     // Places the Selection on `range`, its Focus on its first shown cell, against the rows shown now (ADR-0050, item 4);
@@ -3134,7 +3158,7 @@ class SheetView {
         const focus = this.#grid?.readView().selection.focus;
         const format = focus === undefined ? undefined : this.#source.sheet.getCellFormat(this.#source.places.address(focus));
         const words = this.#words;
-        const item = (key: SheetToolbarCommand, icon: SheetToolbarIcon | undefined, act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | 'filter' | undefined,
+        const item = (key: SheetToolbarCommand, icon: SheetToolbarIcon | undefined, act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | 'filter' | 'merge' | undefined,
             { pressed, shortcut, disabledReason, list, text, swatch }: {
                 readonly pressed?: boolean; readonly shortcut?: string; readonly disabledReason?: string | undefined;
                 // A split control's list, or a menu's, which has no `act`.
@@ -3215,6 +3239,11 @@ class SheetView {
             decreaseIndent: item('decreaseIndent', 'decreaseIndent', () => new CellFormatChange({ indentBy: -1 })),
             increaseIndent: item('increaseIndent', 'increaseIndent', () => new CellFormatChange({ indentBy: 1 })),
             wrapText: item('wrapText', 'wrapText', focused => new CellFormatChange({ wrap: !focused.placement.wrap }), { pressed: format?.placement.wrap === true }),
+            // Merge & Centre, a press of which on a Merged Cell unmerges it, and Excel's four choices (ADR-0877 section 2). Any of
+            // them may ask first, in the list's place.
+            mergeCells: item('mergeCells', 'mergeCells', 'merge', {
+                list: () => mergeChoices.map(kind => this.#choice(words.mergeChoice(kind), () => { this.#mergeByUser(kind); }, { opensPopover: true })),
+            }),
             numberFormat: item('numberFormat', undefined, undefined, {
                 text: words.categoryName(shown),
                 list: () => this.#numberFormatChoices(shown),
@@ -3890,6 +3919,49 @@ class SheetView {
         ];
     }
 
+    #focusIsMerged(): boolean {
+        const focus = this.#grid?.readView().selection.focus;
+        const { places, sheet } = this.#source;
+        return focus !== undefined && sheet.mergedCells.at(places.place(focus)) !== undefined;
+    }
+
+    // Cells the user merges or unmerges from the toolbar or the Context Menu (ADR-0877 section 2), over each range of the Selection.
+    #mergeByUser(kind: SheetMergeChoice): void {
+        const selection = this.#grid?.readView().selection;
+        if (selection === undefined || selection.isEmpty) return;
+        if (this.#editing) {
+            this.#tell(this.#words.toolbarWhileEditing);
+            return;
+        }
+        this.#merge(kind, selection.ranges.map(this.#rangeOf));
+    }
+
+    // `ranges` merged or unmerged as one step, after the change of their formats `first` where one is made with it. A merge that
+    // would discard values is asked about first, in Excel's words, and one refused says why; neither changes anything.
+    #merge(kind: SheetMergeChoice, ranges: readonly CellRange[], first?: { readonly change: CellFormatChange; readonly widenOver: readonly CellRange[] | undefined }): void {
+        const { sheet } = this.#source;
+        const across = kind === 'mergeAcross';
+        const center = kind === 'mergeCenter';
+        const editFor = (discardOthers: boolean): SheetEdit => (kind === 'unmergeCells' ? SheetEdit.unmergeCells(ranges) : SheetEdit.mergeCells(ranges, { across, center, discardOthers }));
+        const done = (edit: SheetEdit): void => {
+            this.#performAll(first === undefined ? [edit] : [SheetEdit.setCellFormat(ranges, first.change), edit], first?.widenOver, sheet);
+        };
+        const refusal = this.#workbook.check(sheet.name, editFor(false));
+        if (refusal === undefined) {
+            done(editFor(false));
+            return;
+        }
+        if (refusal.reason !== 'mergeWouldDiscard') {
+            this.#tell(this.#refusalWords(refusal));
+            return;
+        }
+        this.#openChoices(this.#words.mergeWarning('title'), [
+            this.#choice(this.#words.mergeWarning('merge'), () => { done(editFor(true)); }, { selected: true }),
+            this.#choice(this.#words.mergeWarning('cancel'), () => { /* nothing is merged */ }),
+        ], undefined);
+        this.#tell(this.#words.mergeWarningSaid(discardedBy(sheet, ranges, across)));
+    }
+
     // A sort the user asks for from the toolbar or the Context Menu (ADR-0732 sections 3 and 4): over one range of the
     // Selection, from one cell its current region, the first row a header where it looks like one; the Sort Warning
     // first where data stands beside a range of more than one cell; Custom Sort… opens the Sort dialog on what it found.
@@ -4089,13 +4161,14 @@ class SheetView {
     // A Toolbar Item pressed: its change of the Focus cell's format on the Selection, widening as Excel's Home tab
     // buttons do, or Format Cells… opened. An edit open at the press, whatever the last pass showed, changes nothing,
     // and the notice says why.
-    #toolbarPressed(act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | 'filter'): void {
+    #toolbarPressed(act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | 'filter' | 'merge'): void {
         if (this.#editing) {
             this.#tell(this.#words.toolbarWhileEditing);
             return;
         }
         if (act === 'formatCells') this.#openFormatCells();
         else if (act === 'filter') this.#toggleAutoFilterByUser();
+        else if (act === 'merge') this.#mergeByUser(this.#focusIsMerged() ? 'unmergeCells' : 'mergeCenter');
         else this.#formatByUser(act, widensAsAHomeTabButtonDoes);
     }
 
@@ -4392,14 +4465,17 @@ class SheetView {
         const standing = this.#formatCells;
         if (standing?.panel !== panel) return true;
         if (standing.draft.refusal !== undefined) return false;
-        const change = standing.draft.change;
+        const { change, mergeChange } = standing.draft;
         this.#endFormatCells();
-        if (change.isEmpty || standing.sheet !== this.#source.sheet) return true;
+        if ((change.isEmpty && mergeChange === undefined) || standing.sheet !== this.#source.sheet) return true;
         if (this.#editing) {
             this.#tell(this.#words.formatKeyWhileEditing);
             return true;
         }
-        this.#perform(SheetEdit.setCellFormat(standing.ranges, change), undefined, widensAsFormatCellsOkDoes(change) ? standing.ranges : undefined);
+        const widenOver = widensAsFormatCellsOkDoes(change) ? standing.ranges : undefined;
+        // Merge cells is set with the formats, as one step (ADR-0877 section 2).
+        if (mergeChange === undefined) this.#perform(SheetEdit.setCellFormat(standing.ranges, change), undefined, widenOver);
+        else this.#merge(mergeChange ? 'mergeCells' : 'unmergeCells', standing.ranges, change.isEmpty ? undefined : { change, widenOver });
         return true;
     }
 
@@ -4652,6 +4728,7 @@ class SheetView {
     readonly #contextCommands = (context: GridContextMenuContext<SheetRow>): readonly GridCommand[] => sheetContextCommands(context.selection, this.#extent, this.#source.places, {
         structure: edit => { this.#structureCommand(edit); },
         hide: (rows, hide, ranges) => { this.#hideByUser(rows, hide, ranges); },
+        merge: kind => { this.#mergeByUser(kind); },
         sort: kind => { this.#sortByUser(kind); },
         formatCells: () => { this.#formatCellsByUser(); },
         annotation: this.#annotationActions(),
@@ -4692,7 +4769,7 @@ class SheetView {
         }
         const selection = this.#grid?.readView().selection;
         if (selection === undefined || selection.isEmpty) return;
-        const edit = sheetStructureEditFor(kind, selection, this.#extent, this.#rangeOf);
+        const edit = sheetStructureEditFor(kind, selection, this.#extent, range => this.#source.places.span(range));
         if (edit === undefined) {
             this.#tell(this.#words.structureKeyNeedsWholeRowsOrColumns(insert));
             return;
@@ -5589,7 +5666,7 @@ function pointingSheet(
 const sheetFindMatch = (row: SheetRow, column: GridColumn<SheetRow>, pattern: GridFindPattern): boolean => {
     const at = CellAddress.tryParseColumn(column.name);
     if (at === undefined) throw new Error(`Internal: '${column.name}' is not one of the Sheet's columns.`);
-    return sheetCellMatches(row.sheet, new CellAddress(row.index, at), pattern, row.at(at)?.text);
+    return sheetCellMatches(row.sheet, row.placeAt(at), pattern, row.at(at)?.text);
 };
 
 /** A cell a Replace All over the Workbook could not write, as the find panel names it: by its Sheet and column. */
@@ -5670,7 +5747,7 @@ const hasDropDown = (validation: DataValidation | undefined): boolean =>
 const toolbarKeyTips: Readonly<Record<SheetToolbarCommand, string>> = {
     fontName: 'FF', fontSize: 'FS', increaseFontSize: 'FG', decreaseFontSize: 'FK', bold: '1', italic: '2', underline: '3', strikethrough: '4', fontColour: 'FC', fill: 'H', borders: 'B',
     alignTop: 'AT', alignMiddle: 'AM', alignBottom: 'AB', alignLeft: 'AL', alignCenter: 'AC', alignRight: 'AR',
-    decreaseIndent: '5', increaseIndent: '6', wrapText: 'W', numberFormat: 'N', percent: 'P', comma: 'K', formatCells: 'OE',
+    decreaseIndent: '5', increaseIndent: '6', wrapText: 'W', mergeCells: 'M', numberFormat: 'N', percent: 'P', comma: 'K', formatCells: 'OE',
     // Excel's View tab's, reached by Alt, W, F (ADR-0730 section 4): a row of the Consumer's keyed W holds it.
     freezePanes: 'F',
     // Excel's Home tab's Sort & Filter, Alt, H, S (ADR-0732 section 5).
@@ -5911,3 +5988,27 @@ function contains(range: SelectionRange, at: CellPosition): boolean {
     return at.row >= range.topRow && at.row < range.topRow + range.rowCount && at.column >= range.leftColumn && at.column < range.leftColumn + range.columnCount;
 }
 
+// The Merge & Centre list, in Excel's order (ADR-0877 section 2).
+const mergeChoices: readonly SheetMergeChoice[] = ['mergeCenter', 'mergeAcross', 'mergeCells', 'unmergeCells'];
+
+// How many cells of `ranges` would lose what they hold: every one that holds something or has an Annotation, but the first of
+// its range, or, across, of its row, and the cell of the Annotation kept (ADR-0877 section 2).
+function discardedBy(sheet: Sheet, ranges: readonly CellRange[], across: boolean): number {
+    let discarded = 0;
+    for (const range of ranges) {
+        const groups = new Map<number, { readonly held: CellAddress[]; readonly annotated: CellAddress[] }>();
+        const groupOf = ({ row }: CellAddress): { readonly held: CellAddress[]; readonly annotated: CellAddress[] } => {
+            const at = across ? row : range.first.row;
+            const group = groups.get(at) ?? { held: [], annotated: [] };
+            groups.set(at, group);
+            return group;
+        };
+        for (const address of sheet.entryAddressesIn(range)) groupOf(address).held.push(address);
+        for (const { address } of sheet.annotations) if (range.contains(address)) groupOf(address).annotated.push(address);
+        for (const { held: [kept, ...others], annotated } of groups.values()) {
+            const note = annotated.find(address => kept?.equals(address) === true) ?? annotated[0];
+            discarded += new Set([...others, ...annotated.filter(address => address !== note)].map(address => address.key)).size;
+        }
+    }
+    return discarded;
+}

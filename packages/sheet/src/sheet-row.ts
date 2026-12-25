@@ -9,7 +9,7 @@
 
 import type { CellAlign, CellAppearance, CellBar, CellBorder, CellState, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridCellLayout } from '@ex-grid/core';
 import {
-    CellAddress, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet, TextPlacement,
+    CellAddress, CellBorders, CellRange, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet, TextPlacement,
     type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NormalFont, type NumberFormatColour, type NumberFormatFill, type ShownDataBar, type UnreadMark, type Value,
 } from '@ex-grid/sheet-engine';
 import { unreachable } from './must';
@@ -101,6 +101,8 @@ export class SheetRow {
     // The runs of cells that hold nothing asked about so far, each from its first column to the next cell that holds
     // something, or none (ADR-0874): a row is walked once, however often the grid asks.
     readonly #blanks: { readonly first: number; readonly next: number | undefined }[] = [];
+    // How many columns the row's Merged Cells reach, once asked.
+    #mergedColumnCount: number | undefined;
     // The last column of each cell centred across others, since a whole row may be aligned so.
     readonly #centered = new Map<number, number>();
 
@@ -115,6 +117,14 @@ export class SheetRow {
     /** The row's position on the Sheet, from 0 (row `1` is 0). */
     get index(): number { return this.#index; }
 
+    /** The cell the grid's cell in `column` stands for: its own, or, in a Merged Cell, the first of it, which holds what the
+     * whole shows (ADR-0877). */
+    placeAt(column: number): CellAddress {
+        const address = new CellAddress(this.#index, column);
+        const merged = this.#sheet.mergedCells.at(address);
+        return merged === undefined ? address : merged.first;
+    }
+
     /** What the cell in `column` shows, or undefined for a blank cell. */
     at(column: number): SheetCellText | undefined {
         if (this.#cells.has(column)) return this.#cells.get(column);
@@ -124,7 +134,7 @@ export class SheetRow {
     }
 
     #read(column: number): SheetCellText | undefined {
-        const address = new CellAddress(this.#index, column);
+        const address = this.placeAt(column);
         return cellTextOf(this.#sheet.getDisplay(address), this.#sheet.getValue(address), this.#sheet.getAlignment(address));
     }
 
@@ -145,13 +155,13 @@ export class SheetRow {
 
     // Whether the cell's text holds General, which is fitted to the width: its Conditional Formats' Number Format over its own (ADR-0770).
     #fitsNumbers(column: number): boolean {
-        const address = new CellAddress(this.#index, column);
+        const address = this.placeAt(column);
         return (this.#sheet.getLook(address).numberFormat ?? this.#sheet.getNumberFormat(address)).fitsNumbers;
     }
 
     // Whether a Data Bar or an Icon Set stands on the cell without its number (ADR-0772 section 4).
     #isHidden(column: number): boolean {
-        return this.#sheet.getShownDrawing(new CellAddress(this.#index, column))?.showsValue === false;
+        return this.#sheet.getShownDrawing(this.placeAt(column))?.showsValue === false;
     }
 
     /**
@@ -170,7 +180,7 @@ export class SheetRow {
         const fits = this.#fitsNumbers(column);
         const hidden = this.#isHidden(column);
         const { text, fill } = shown.type === 'number' && fits && !hidden
-            ? this.#fittedGeneral(new CellAddress(this.#index, column), contentWidthPx, metrics)
+            ? this.#fittedGeneral(this.placeAt(column), contentWidthPx, metrics)
             : shown;
         const painted = hidden ? ''
             : fill !== undefined ? Object.freeze({ before: text.slice(0, fill.at), repeated: fill.character, after: text.slice(fill.at) })
@@ -209,8 +219,8 @@ export class SheetRow {
         }
         const cached = this.#appearances.get(column);
         if (cached !== undefined) return cached;
-        const address = new CellAddress(this.#index, column);
-        const looks = appearanceOf(this.#sheet.getShownFormat(address), this.at(column)?.colour, this.#sheet.workbook.normalFont, fonts);
+        const address = this.placeAt(column);
+        const looks = appearanceOf(this.#shownIn(column), this.at(column)?.colour, this.#sheet.workbook.normalFont, fonts);
         const drawing = this.#sheet.getShownDrawing(address);
         const annotation = this.#sheet.annotationAt(address);
         const appearance = drawing === undefined && annotation === undefined ? looks : Object.freeze({
@@ -223,20 +233,40 @@ export class SheetRow {
         return appearance;
     }
 
+    // What the grid's cell in `column` is shown under: its format, or, in a Merged Cell, the first cell's with the Borders of its
+    // own that are on the Merged Cell's outer edge, since none is drawn inside it (ADR-0877 section 5).
+    #shownIn(column: number): Pick<CellFormat, 'font' | 'fill' | 'borders'> {
+        const place = new CellAddress(this.#index, column);
+        const merged = this.#sheet.mergedCells.at(place);
+        if (merged === undefined) return this.#sheet.getShownFormat(place);
+        const { font, fill } = this.#sheet.getShownFormat(merged.first);
+        return { font, fill, borders: outerBordersOf(this.#sheet.getShownFormat(place).borders, place, merged) };
+    }
+
     /** The cell's Font and Fill as the Cell Editor takes them: the Font's own colour, never a Number Format's
      * (ticket 88), and the recorded ones, since what a rule shows is of the Value being replaced (ADR-0770). */
     editorAppearanceAt(column: number, fonts: SheetFonts): CellAppearance {
-        return appearanceOf(this.#sheet.getCellFormat(new CellAddress(this.#index, column)), undefined, this.#sheet.workbook.normalFont, fonts);
+        return appearanceOf(this.#sheet.getCellFormat(this.placeAt(column)), undefined, this.#sheet.workbook.normalFont, fonts);
     }
 
+    // A Merged Cell stands in the way of a text beside it whether or not it holds anything (ADR-0877).
     #holds(column: number): boolean {
-        return this.#sheet.getValue(new CellAddress(this.#index, column)) !== undefined;
+        const address = new CellAddress(this.#index, column);
+        return this.#sheet.mergedCells.at(address) !== undefined || this.#sheet.getValue(address) !== undefined;
+    }
+
+    // How many of the row's columns may hold something.
+    #heldColumnCount(): number {
+        const merged = this.#sheet.mergedCells;
+        if (merged.isEmpty) return this.#sheet.valueColumnCount;
+        this.#mergedColumnCount ??= merged.touching(CellRange.wholeRows(this.#index, this.#index)).reduce((most, range) => Math.max(most, range.last.column + 1), 0);
+        return Math.max(this.#sheet.valueColumnCount, this.#mergedColumnCount);
     }
 
     /** The nearest column at `column`, or beyond it `toward` the left or the right, whose cell in the row holds a Value: what
      * stops a text running over the cells beside it (ADR-0874). A Formula that gives an empty text holds one. */
     heldAt(column: number, toward: 'left' | 'right'): number | undefined {
-        const count = this.#sheet.valueColumnCount;
+        const count = this.#heldColumnCount();
         if (column < 0 || (column >= count && toward === 'right')) return undefined;
         const from = Math.min(column, count - 1);
         if (from < 0) return undefined;
@@ -269,7 +299,7 @@ export class SheetRow {
 
     /** Where the cell's text stands in its row (ADR-0873): under General and Center an indent moves nothing. */
     layoutAt(column: number, indentStepPx: number): GridCellLayout {
-        const address = new CellAddress(this.#index, column);
+        const address = this.placeAt(column);
         const placement = this.#sheet.getTextPlacement(address);
         if (placement === TextPlacement.default) return plainLayout;
         const { verticalAlignment, wrap, indent } = placement;
@@ -279,12 +309,12 @@ export class SheetRow {
 
     /** The cell's Entry as the Cell Editor opens on it (ADR-0051). */
     entryTextAt(column: number): string {
-        return this.#sheet.getEntryText(new CellAddress(this.#index, column));
+        return this.#sheet.getEntryText(this.placeAt(column));
     }
 
     /** For a cell an array spills into, its Anchor's Formula, which the Formula Bar shows dimmed (ADR-0125). */
     spilledFormulaAt(column: number): string | undefined {
-        const anchor = this.#sheet.spilledFrom(new CellAddress(this.#index, column));
+        const anchor = this.#sheet.spilledFrom(this.placeAt(column));
         return anchor === undefined ? undefined : this.#sheet.getEntryText(anchor);
     }
 
@@ -339,7 +369,7 @@ export class SheetRow {
  * section that shows its Value, where it names one, in place of the Font's colour (the eleventh Windows run, case 2).
  * Each side is the edge as shown from both cells, so the core is never left to draw one cell's record of it alone.
  */
-function appearanceOf({ font, fill: { colour: fill }, borders }: CellFormat, numberFormatColour: NumberFormatColour | undefined, normalFont: NormalFont, fonts: SheetFonts): CellAppearance {
+function appearanceOf({ font, fill: { colour: fill }, borders }: Pick<CellFormat, 'font' | 'fill' | 'borders'>, numberFormatColour: NumberFormatColour | undefined, normalFont: NormalFont, fonts: SheetFonts): CellAppearance {
     const own = fonts.of(font, normalFont);
     const fontColour = numberFormatColour === undefined ? rgbOf(font.colour) : numberFormatColourRgb(numberFormatColour);
     const fillRgb = fill === undefined ? undefined : rgbOf(fill);
@@ -366,6 +396,16 @@ function barOf({ from, to, colour, fade, borderColour, axis }: ShownDataBar): Ce
         ...(borderColour === undefined ? {} : { borderColour: borderColour.rgb }),
         ...(axis === undefined ? {} : { axis: { at: axis.at, colour: axis.colour.rgb } }),
     };
+}
+
+/** The sides of `borders`, the cell at `place`'s, that are on the outer edge of the Merged Cell `merged` it is in. */
+function outerBordersOf(borders: CellBorders, place: CellAddress, merged: CellRange): CellBorders {
+    return new CellBorders({
+        ...(place.row === merged.first.row ? { top: borders.top } : {}),
+        ...(place.column === merged.last.column ? { right: borders.right } : {}),
+        ...(place.row === merged.last.row ? { bottom: borders.bottom } : {}),
+        ...(place.column === merged.first.column ? { left: borders.left } : {}),
+    });
 }
 
 /** A recorded colour as the core paints it; undefined for Automatic. */

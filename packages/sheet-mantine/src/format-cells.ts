@@ -128,7 +128,7 @@ function dropdown<T extends string>(label: string, size: MantineSize, value: T, 
     });
 }
 
-// The Alignment tab: the horizontal alignment, and the cell's Text Placement (ADR-0873).
+// The Alignment tab: the horizontal alignment, the cell's Text Placement (ADR-0873), and whether its cells are merged (ADR-0877).
 function AlignmentTab({ draft, words, size, set }: TabProps): ReactElement {
     return createElement('div', { className: 'mantine-ex-sheet-format-cells-options' },
         dropdown(words.formatCellsLabel('horizontal'), size, draft.alignment,
@@ -146,6 +146,10 @@ function AlignmentTab({ draft, words, size, set }: TabProps): ReactElement {
         createElement(Checkbox, {
             size, label: words.formatCellsLabel('wrap'), checked: draft.wrap === true, indeterminate: draft.wrap === undefined,
             onChange: event => { const { checked } = event.currentTarget; set(each => { each.setWrap(checked); }); },
+        }),
+        createElement(Checkbox, {
+            size, label: words.formatCellsLabel('merge'), checked: draft.merged === true, indeterminate: draft.merged === undefined,
+            onChange: event => { const { checked } = event.currentTarget; set(each => { each.setMerged(checked); }); },
         }));
 }
 

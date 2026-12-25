@@ -147,7 +147,7 @@ public class ShippedStylesheetTests
         // Every band of the row's rule reads it: at 1.5 device pixels Chrome's software rasteriser
         // drew two rows where its GPU one drew one, which a Mac never shows.
         var bands = Regex.Matches(css, @"linear-gradient\(to top, var\(--ex-row-rule-color[^;]*");
-        Assert.Equal(3, bands.Count);
+        Assert.Equal(4, bands.Count);
         Assert.All(bands, band =>
         {
             Assert.Contains("0 var(--ex-rule-dp, 1px), transparent var(--ex-rule-dp, 1px))", band.Value, StringComparison.Ordinal);

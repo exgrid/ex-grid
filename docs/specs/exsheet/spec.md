@@ -282,7 +282,7 @@ find and replace, protecting cells, and `.xlsx`. Also:
   since 2026-09-30 (ADR-0071); the measurement now decides only how they are painted. Still out:
   ~~font size, typeface,~~ (in, ADR-0875) wrapped text, vertical alignment, rotation, diagonal borders, rich text,
   pattern fills, theme colours, ~~conditional formatting~~ (in since 2026-12-24, ADR-0770), Paste Special and the Format Painter.
-- **Merged cells and per-row heights**: not supported (ADR-0046). *(2026-12-24: per-row heights are in, ADR-0873.)*
+- **Merged cells and per-row heights**: not supported (ADR-0046). *(2026-12-24: both are in, ADR-0873 and ADR-0877.)*
 - **Partial, paged or server-aggregated Linked Tables**, another ExSheet as a source, and writing
   back to a Linked Table (ADR-0049).
 - **Localised formula syntax** (ADR-0047).

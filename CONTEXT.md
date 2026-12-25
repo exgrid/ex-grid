@@ -1062,6 +1062,14 @@ something, as ExSheet does. The cells under it stay empty: it is a picture, not 
 ([ADR-0874](./docs/adr/0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md)).
 _Avoid_: overflow (that is not fitting, whatever is then shown), spill (that is a Formula's array), merged cell
 
+**Merged Cell**:
+A rectangle of two or more of a Sheet's cells that is one cell: to select, to edit, to paint. Its **first cell**, at the top left,
+holds its Entry, its Cell Format and its Annotation; the others are **covered**, and hold none. A range of cells holds it whole or
+not at all. To the grid it is a rectangle the Grid Source hands with its rows
+([ADR-0877](./docs/adr/0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md)).
+_Avoid_: merged range, span (what a cell of an HTML table has), master cell, slave cell, hidden cell (a covered one: hidden is what a row or
+a column is)
+
 **Prerendered**:
 A grid painted before it can hear what it will hear — its rows are on screen, but a key pressed
 into it would be lost: a server's prerender, and the moment after it before the grid is listening. It shows it is not ready rather than looking live

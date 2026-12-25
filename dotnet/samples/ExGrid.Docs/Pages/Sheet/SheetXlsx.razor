@@ -77,7 +77,7 @@
                 does not match its checksum is refused there as a part that cannot be inflated, where .NET 10 reads it.
             </li>
             <li>
-                <b>The Open Report</b> lists what was not carried — merged cells,
+                <b>The Open Report</b> lists what was not carried —
                 hyperlinks, a split window and the rest — and the cells whose Formulas name a
                 function ExSheet does not support, which open as <code>#NAME?</code>, and the cells it marked. ExSheet shows no list of its own; the
                 Example below lists it. Saving again loses what it lists.
@@ -107,6 +107,11 @@
                 vertical alignment and the indent. A height Excel only fitted to the text is not read: the row is fitted
                 here, in the font it is shown in, and Excel fits it again when it opens the file. Text justified or
                 distributed opens wrapped, and the Open Report says so.
+            </li>
+            <li>
+                <b>Merged cells are carried</b>, and open <a href="exsheet/formatting#merged-cells">merged</a>. Excel can leave values
+                under a merged cell, where every formula counts them and nobody sees them. Cells merged over such values, or over notes, open unmerged, each value
+                in its own cell, and the Open Report names the first.
             </li>
             <li>
                 <b>Center Across Selection is carried</b>, and a long title stands

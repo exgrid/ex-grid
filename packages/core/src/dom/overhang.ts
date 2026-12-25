@@ -37,8 +37,8 @@ export interface OverhangTerms<Row> {
      * the font was measured. */
     readonly widths: CellWidths;
     /** Whether the row's cell in the column wraps (ADR-0873), or holds more than its text: a toggle, a button, an icon, a
-     * Cell State. The text of such a cell stays in it. */
-    readonly staysIn: (row: Row, column: ResolvedColumn<Row>) => boolean;
+     * Cell State, or is merged with others (ADR-0877). The text of such a cell stays in it. */
+    readonly staysIn: (row: Row, column: ResolvedColumn<Row>, at: number) => boolean;
 }
 
 interface Span {
@@ -135,7 +135,7 @@ function piecesOfCell<Row>(
     const align = across !== undefined ? 'center' : declared === 'auto' ? 'left' : declared;
     const free = (align !== 'right' && next !== at + 1 && at + 1 < columns.length) || (align !== 'left' && before !== at - 1 && at > 0);
     if (last === at && !free) return;
-    if (staysIn(row, resolved)) return;
+    if (staysIn(row, resolved, at)) return;
 
     const appearance = cellPaint.cellAppearance?.(row, column);
     const own = widths.of(appearance);

@@ -242,11 +242,12 @@ export class RowFitting<Row> implements GridRowFit<Row> {
 
     /** The lines a cell that wraps paints in a row of `heightPx`, how far apart they stand, how far down they start, and how
      * much of that is by the cell's own word (ADR-0873); `undefined` for a cell that does not wrap: a number among text is
-     * shown whole or as `####` (ADR-0016). */
-    linesOf(row: Row, column: string, heightPx: number): (PaintedLines & { readonly pitchPx: number; readonly topPx: number; readonly shiftPx: number }) | undefined {
+     * shown whole or as `####` (ADR-0016). `widthPx` is the width a Merged Cell stands in, over its column's (ADR-0877). */
+    linesOf(row: Row, column: string, heightPx: number, widthPx?: number): (PaintedLines & { readonly pitchPx: number; readonly topPx: number; readonly shiftPx: number }) | undefined {
         // A row lower than the grid's is lower by its user's or its source's word, and shows one line as its other cells do.
         if (heightPx < this.terms.rowHeightPx) return undefined;
-        const wrapped = this.#column(column);
+        const known = this.#column(column);
+        const wrapped = known === undefined || widthPx === undefined ? known : { ...known, roomPx: this.#given.cellMetrics.contentWidthPx(widthPx) - edgePx };
         const cell = wrapped === undefined ? undefined : this.#cellOf(row, wrapped);
         if (cell === undefined) return undefined;
         const { lines } = cell;

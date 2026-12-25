@@ -635,6 +635,7 @@ internal sealed class Run(CultureInfo culture)
         ["columns"] = SheetCases.Numbers(change.Columns),
         ["reformatsUnnamedRows"] = change.ReformatsUnnamedRows,
         ["resizesRows"] = change.ResizesRows,
+        ["mergesCells"] = change.MergesCells,
     };
 
     /// <summary>
@@ -1047,6 +1048,15 @@ internal sealed class Run(CultureInfo culture)
                 return SheetEdit.SetAutomaticColumnWidth(CellRange.Parse((string)argument["columns"]!), SheetCases.Number(argument["width"]!));
             case "setRowHeight":
                 return SheetEdit.SetRowHeights(argument["rows"]!.AsArray().Select(r => CellRange.Parse((string)r!)), argument["height"] is { } height ? SheetCases.Number(height) : null);
+            case "mergeCells":
+                return SheetEdit.MergeCells(argument["ranges"]!.AsArray().Select(r => CellRange.Parse((string)r!)), new MergeOptions
+                {
+                    Across = argument["across"] is { } across && (bool)across,
+                    Center = argument["center"] is { } center && (bool)center,
+                    DiscardOthers = argument["discardOthers"] is { } discard && (bool)discard,
+                });
+            case "unmergeCells":
+                return SheetEdit.UnmergeCells(argument.AsArray().Select(r => CellRange.Parse((string)r!)));
             case "fill":
             case "fillCopy":
             {
@@ -1187,7 +1197,7 @@ internal sealed class Run(CultureInfo culture)
                 ? new TextPlacement(SheetCases.Enum<VerticalAlignment>(placement["verticalAlignment"]!), (bool)placement["wrap"]!, (int)placement["indent"]!)
                 : null))], new SheetRules(
             node["conditionalFormats"] is { } rules ? Rules(rules) : [], node["dataValidations"] is { } validations ? Validations(validations) : [],
-            Annotations.Of(node["annotations"] is { } annotations ? AnnotatedCells(annotations) : [])));
+            Annotations.Of(node["annotations"] is { } annotations ? AnnotatedCells(annotations) : [])), [.. (node["mergedCells"]?.AsArray() ?? []).Select(r => CellRange.Parse((string)r!))]);
     }
 
     /// <summary>A row or column and a count, as <c>[2]</c> or <c>[2, 3]</c>; the count left out is one.</summary>
@@ -1451,6 +1461,10 @@ internal sealed class Run(CultureInfo culture)
             case "rowHeights":
                 // The heights set by hand as runs (ADR-0873): {"5:6": 30}.
                 actual = new JsonObject(sheet.RowHeights.Runs.Select(run => KeyValuePair.Create($"{run.First + 1}:{run.Last + 1}", (JsonNode?)run.Height)));
+                break;
+            case "mergedCells":
+                // The Merged Cells in reading order (ADR-0877): ["A1:C1"].
+                actual = new JsonArray([.. sheet.MergedCells.Ranges.Select(range => (JsonNode?)range.ToString())]);
                 break;
             case "firstLocked":
                 actual = PerRange(expected, r => sheet.FirstLockedIn(r)?.ToString());

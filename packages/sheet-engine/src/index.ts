@@ -56,7 +56,8 @@ export { whyNotADefinedName, whyNotStoodFor } from './formulas/defined-name';
 export type { ArgumentValue } from './formulas/function-definition';
 export { NumberFormat, numberFormatColourRgb, type NumberFormatColour, type NumberFormatFill, type NumberFormatReading } from './number-format';
 export { maxRowHeight, SheetRowHeights, type SheetRowHeightRun } from './row-heights';
-export { LinkedTable, Sheet, SheetBlock, SheetCopy, SheetStep, type EntryOfCell, type FillDirection, type TypedCell, type ValidationChoice } from './sheet';
+export { MergedCells } from './merged-cells';
+export { LinkedTable, Sheet, SheetBlock, SheetCopy, SheetStep, type EntryOfCell, type FillDirection, type MergeOptions, type TypedCell, type ValidationChoice } from './sheet';
 export {
     RepeatedKeyError, SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError,
     type SheetColumnWidthKind, type SheetRefusalReason,

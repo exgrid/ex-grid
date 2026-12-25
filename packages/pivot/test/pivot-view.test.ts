@@ -116,7 +116,7 @@ const askedMore = (): never => { throw new Error('The pivot asks a Selection not
 function selectionAt(focus: CellPosition | undefined): GridSelection {
     const range = focus === undefined ? undefined : { topRow: focus.row, leftColumn: focus.column, rowCount: 1, columnCount: 1 };
     return {
-        ranges: range === undefined ? [] : [range], isEmpty: focus === undefined, focus, extent: focus, focusRange: range, cellCount: focus === undefined ? 0 : 1,
+        ranges: range === undefined ? [] : [range], isEmpty: focus === undefined, focus, extent: focus, focusRange: range, focusSpan: undefined, cellCount: focus === undefined ? 0 : 1,
         contains: askedMore, coversColumn: askedMore, coversRow: askedMore, wholeColumns: askedMore, equals: askedMore,
     };
 }

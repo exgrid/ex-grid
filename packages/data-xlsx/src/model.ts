@@ -296,6 +296,26 @@ export function autoFilterReference(filter: XlsxAutoFilter): string {
     return `${formatCell(filter.headerRow, filter.firstColumn)}:${formatCell(filter.lastRow, filter.lastColumn)}`;
 }
 
+/**
+ * A Merged Cell of a worksheet (ECMA-376 Part 1, §18.3.1.54, CT_MergeCell): the range shown as one cell, its corners from
+ * zero and all inside it. The cell at its first row and column is the one Excel shows; what the others hold is hidden.
+ */
+export interface XlsxMergedCell {
+    /** The first row, from zero. */
+    readonly firstRow: number;
+    /** The first column, from zero. */
+    readonly firstColumn: number;
+    /** The last row, from zero, not before the first. */
+    readonly lastRow: number;
+    /** The last column, from zero, not before the first. */
+    readonly lastColumn: number;
+}
+
+/** The cells a Merged Cell covers, its first included, as `A1:C1`. */
+export function mergedCellReference(cell: XlsxMergedCell): string {
+    return `${formatCell(cell.firstRow, cell.firstColumn)}:${formatCell(cell.lastRow, cell.lastColumn)}`;
+}
+
 /** What kind of sheet a workbook lists. */
 export type XlsxSheetKind =
     /** A worksheet of cells. */

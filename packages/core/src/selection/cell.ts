@@ -1,3 +1,5 @@
+import type { MergedRanges } from './merged-ranges';
+
 /**
  * A cell named by its position in the current order: the row's position in the filtered and sorted
  * sequence, from 0, and the visible column's index, from 0. Never by identity: the grid does not know
@@ -23,6 +25,8 @@ export interface GridExtent {
     readonly rowCount: number;
     /** The visible column count. */
     readonly columnCount: number;
+    /** The cells merged among them, each one cell to a transition (ADR-0877). Absent where none is. */
+    readonly mergedCells?: MergedRanges;
 }
 
 /**

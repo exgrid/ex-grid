@@ -82,6 +82,7 @@ public sealed partial class Sheet
         var shownBefore = ShownSnapshot();
         var widthsBefore = ColumnWidthsNow();
         var heightsBefore = RowHeights;
+        var mergedNow = MergedCells;
         var frozenNow = (FrozenRows, FrozenColumns);
         var hiddenNow = edit.Axis == Formulas.SheetAxis.Rows ? HiddenRows : HiddenColumns;
         var autoFilterNow = CurrentAutoFilterState;
@@ -100,6 +101,7 @@ public sealed partial class Sheet
         _columnFormats = new Dictionary<int, AxisFormat>(outcome.ColumnsBefore);
         _columnWidths = new Dictionary<int, SheetColumnWidth>(outcome.WidthsBefore);
         RowHeights = outcome.HeightsBefore;
+        recalculated.AddRange(PutMergedCells(outcome.MergedBefore).Recalculated);
         var states = new List<(CellAddress, CellState)>();
         foreach (var (address, entry) in outcome.Rewritten) states.Add((address, StateOf(address).Recorded with { Entry = entry }));
         states.AddRange(outcome.Dropped.Select(d => (d.Address, d.State.Recorded)));
@@ -109,7 +111,8 @@ public sealed partial class Sheet
         foreach (var (sheet, rules) in rulesNow.Concat(outcome.RulesBefore)) Workbook.Collect(sheet, sheet.PutRules(rules));
         recalculated.AddRange(Workbook.SetNames(this, outcome.NamesBefore).Recalculated);
         return SheetChange.Merge([Diff(before, recalculated, shownBefore), new SheetChange([], [], [], WidthsChangedSince(widthsBefore)),
-            RowHeights.Equals(heightsBefore) ? SheetChange.None : SheetChange.RowsResized])
+            RowHeights.Equals(heightsBefore) ? SheetChange.None : SheetChange.RowsResized,
+            MergedCells.Equals(mergedNow) ? SheetChange.None : SheetChange.CellsMerged])
             .ReformattingUnnamedRows();
     }
 }

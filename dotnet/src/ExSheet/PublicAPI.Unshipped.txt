@@ -8,12 +8,14 @@ const ExSheet.SheetCommandIds.HideRows = "exsheet.hide-rows" -> string!
 const ExSheet.SheetCommandIds.NewComment = "exsheet.new-comment" -> string!
 const ExSheet.SheetCommandIds.NewNote = "exsheet.new-note" -> string!
 const ExSheet.SheetCommandIds.ReplyToComment = "exsheet.reply-to-comment" -> string!
+const ExSheet.SheetCommandIds.MergeCells = "exsheet.merge-cells" -> string!
 const ExSheet.SheetCommandIds.SortAscending = "exsheet.sort-ascending" -> string!
 const ExSheet.SheetCommandIds.SortDescending = "exsheet.sort-descending" -> string!
 const ExSheet.SheetCommandIds.UnhideColumns = "exsheet.unhide-columns" -> string!
 const ExSheet.SheetCommandIds.UnhideRows = "exsheet.unhide-rows" -> string!
 ExSheet.CommentsItem
 ExSheet.CommentsItem.CommentsItem() -> void
+const ExSheet.SheetCommandIds.UnmergeCells = "exsheet.unmerge-cells" -> string!
 ExSheet.AlignBottomItem
 ExSheet.AlignBottomItem.AlignBottomItem() -> void
 ExSheet.AlignMiddleItem
@@ -95,6 +97,8 @@ ExSheet.IncreaseFontSizeItem
 ExSheet.IncreaseFontSizeItem.IncreaseFontSizeItem() -> void
 ExSheet.IncreaseIndentItem
 ExSheet.IncreaseIndentItem.IncreaseIndentItem() -> void
+ExSheet.MergeCellsItem
+ExSheet.MergeCellsItem.MergeCellsItem() -> void
 ExSheet.SheetFormatCellsFont.NameRefusal.get -> string?
 ExSheet.SheetFormatCellsFont.NameRefusal.init -> void
 ExSheet.SheetFormatCellsFont.Names.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -113,12 +117,16 @@ ExSheet.SheetFormatCellsLabels.FontSizes.get -> string!
 ExSheet.SheetFormatCellsLabels.FontSizes.init -> void
 ExSheet.SheetFormatCellsLabels.Indent.get -> string!
 ExSheet.SheetFormatCellsLabels.Indent.init -> void
+ExSheet.SheetFormatCellsLabels.Merge.get -> string!
+ExSheet.SheetFormatCellsLabels.Merge.init -> void
 ExSheet.SheetFormatCellsLabels.Vertical.get -> string!
 ExSheet.SheetFormatCellsLabels.Vertical.init -> void
 ExSheet.SheetFormatCellsLabels.Wrap.get -> string!
 ExSheet.SheetFormatCellsLabels.Wrap.init -> void
 ExSheet.SheetFormatCellsView.Indent.get -> int
 ExSheet.SheetFormatCellsView.Indent.init -> void
+ExSheet.SheetFormatCellsView.Merged.get -> bool?
+ExSheet.SheetFormatCellsView.Merged.init -> void
 ExSheet.SheetFormatCellsView.VerticalAlignments.get -> System.Collections.Generic.IReadOnlyList<ExSheet.SheetFormatCellsChoice!>!
 ExSheet.SheetFormatCellsView.VerticalAlignments.init -> void
 ExSheet.SheetFormatCellsView.Wrap.get -> bool?
@@ -142,6 +150,7 @@ ExSheet.ToolbarIcon.DecreaseFontSize = 21 -> ExSheet.ToolbarIcon
 ExSheet.ToolbarIcon.DecreaseIndent = 17 -> ExSheet.ToolbarIcon
 ExSheet.ToolbarIcon.IncreaseFontSize = 20 -> ExSheet.ToolbarIcon
 ExSheet.ToolbarIcon.IncreaseIndent = 18 -> ExSheet.ToolbarIcon
+ExSheet.ToolbarIcon.MergeCells = 22 -> ExSheet.ToolbarIcon
 ExSheet.ToolbarIcon.WrapText = 19 -> ExSheet.ToolbarIcon
 ExSheet.WrapTextItem
 ExSheet.WrapTextItem.WrapTextItem() -> void

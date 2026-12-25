@@ -143,7 +143,7 @@ public static class SheetWire
                     JsonValueKind.False => false,
                     _ => throw new FormatException("'reformatsUnnamedRows' is a Boolean."),
                 },
-                Bool(Member(change, "resizesRows"))));
+                Bool(Member(change, "resizesRows")), Bool(Member(change, "mergesCells"))));
     }
 
     internal static void WriteAddresses(Utf8JsonWriter json, string name, IEnumerable<CellAddress> addresses)
@@ -227,6 +227,7 @@ public static class SheetWire
     {
         json.WriteStartObject(name);
         json.WriteString("source", RangeText(block.Source));
+        if (block.MergedCells.Count > 0) WriteRanges(json, "mergedCells", block.MergedCells);
         json.WriteStartArray("cells");
         for (var row = 0; row < block.RowCount; row++)
         {

@@ -50,6 +50,11 @@ public sealed record SheetFormatCellsView(
     /// <summary>The Alignment tab's Wrap text (ADR-0873): whether the draft holds it, or <c>null</c> while it differs
     /// across the Selection and the user has not set it. Its control is a checkbox marked <c>wrap</c>.</summary>
     public bool? Wrap { get; init; } = false;
+
+    /// <summary>The Alignment tab's Merge cells (ADR-0877): whether every range of the Selection is one Merged Cell, or
+    /// <c>null</c> while only a part of it is merged and the user has not set it. Its control is a checkbox marked
+    /// <c>merged</c>.</summary>
+    public bool? Merged { get; init; } = false;
 }
 
 /// <summary>One choice Format Cells offers (ADR-0071).</summary>
@@ -131,6 +136,9 @@ public sealed record SheetFormatCellsLabels(
 
     /// <summary>Wrap text (ADR-0873).</summary>
     public string Wrap { get; init; } = "Wrap text";
+
+    /// <summary>Merge cells (ADR-0877).</summary>
+    public string Merge { get; init; } = "Merge cells";
 }
 
 /// <summary>The Number tab (ADR-0071): its categories, and the options the category chosen takes.</summary>

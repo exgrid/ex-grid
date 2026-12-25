@@ -42,13 +42,14 @@ import { ValueArray } from './formulas/value-array';
 import { defined, elementAt, unreachable } from './must';
 import { abbreviatedMonthNamesOf, NumberFormat } from './number-format';
 import { generalFitted, generalLimit, isGeneralScientific } from './number-text';
-import { overlap, type Judging } from './ranged-rule';
+import { overlap, type Judging, type PastedPart } from './ranged-rule';
 import { SheetCell, SheetCellMap, SheetCellSet } from './sheet-cell';
 import { distinctAddresses, distinctNumbers, RepeatedKeyError, SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentTable } from './sheet-document-parts';
 import type { SheetEdit } from './sheet-edit';
 import { HiddenPositions } from './hidden-positions';
 import { OutlineLevels } from './outline-levels';
+import { MergedCells } from './merged-cells';
 import { SheetRowHeights } from './row-heights';
 import { SheetAutoFilter, type AutoFilterCell } from './auto-filter';
 import { parseNumber } from './constant-parser';
@@ -285,6 +286,8 @@ export interface StructuralOutcome {
     readonly widthsBefore: ReadonlyMap<number, SheetColumnWidth>;
     /** The heights set by hand before the edit (ADR-0873). */
     readonly heightsBefore: SheetRowHeights;
+    /** The Merged Cells before the edit (ADR-0877). */
+    readonly mergedBefore: MergedCells;
     readonly rewrittenElsewhere: readonly RewrittenEntry[];
     /** The Frozen Panes before the edit and after it, as rows then columns (ADR-0730 section 2). */
     readonly frozenBefore: readonly [number, number];
@@ -325,7 +328,6 @@ export interface FillLevels {
     readonly levels: readonly { readonly index: number; readonly level: AxisFormat }[];
 }
 
-/** What a fill writes, or why it is refused, and then nothing. @internal */
 /** What a sort writes, or why it is refused (ADR-0732). @internal */
 export interface SortPlan {
     readonly refusal: SheetRefusal | undefined;
@@ -334,10 +336,43 @@ export interface SortPlan {
     readonly rows: ReadonlyMap<number, number>;
 }
 
+/** What a fill writes, or why it is refused, and then nothing. @internal */
 export interface FillPlan {
     readonly refusal: SheetRefusal | undefined;
     readonly states: readonly AddressedState[];
     readonly levels: FillLevels | undefined;
+    /** The Sheet's Merged Cells once it is filled (ADR-0877). */
+    readonly merged: MergedCells;
+}
+
+/** What a paste of a block writes, or why it is refused, and then nothing (ADR-0877). @internal */
+export interface PastePlan {
+    readonly refusal: SheetRefusal | undefined;
+    readonly states: readonly AddressedState[];
+    /** The Sheet's Merged Cells once it is pasted. */
+    readonly merged: MergedCells;
+}
+
+/** How a merge is made (ADR-0877). */
+export interface MergeOptions {
+    /** Whether each row of a range is merged by itself, Excel's Merge Across; not, unless `true`. */
+    readonly across?: boolean;
+    /** Whether what each range shows is centred, as Excel's Merge & Center does; not, unless `true`. */
+    readonly center?: boolean;
+    /** Whether every Entry and Annotation but the ones kept may go; a merge that would discard one is refused (`mergeWouldDiscard`) unless `true`. */
+    readonly discardOthers?: boolean;
+}
+
+/** What a merge does, or why it is refused, and then nothing (ADR-0877). @internal */
+export interface MergePlan {
+    readonly refusal: SheetRefusal | undefined;
+    /** What each range is given of a Cell Format: the look of the cell kept, on every cell of it. */
+    readonly formats: readonly { readonly range: CellRange; readonly change: CellFormatChange }[];
+    readonly entries: readonly EntryOfCell[];
+    /** The Sheet's Merged Cells once they are merged. */
+    readonly merged: MergedCells;
+    /** Its Annotations then: the one each Merged Cell keeps, on its first cell. */
+    readonly annotations: Annotations;
 }
 
 /**
@@ -407,13 +442,17 @@ export class SheetBlock {
     /** The Annotations on the cells of the range at the copy (ADR-0776 section 2). */
     readonly annotations: readonly AnnotatedCell[];
 
+    /** The Merged Cells that lay wholly inside it, where they stood (ADR-0877): a paste makes them again. */
+    readonly mergedCells: readonly CellRange[];
+
     /** @internal */
-    constructor(source: CellRange, cells: readonly CellState[], rules: SheetRules = { formats: [], validations: [], annotations: Annotations.none }) {
+    constructor(source: CellRange, cells: readonly CellState[], rules: SheetRules = { formats: [], validations: [], annotations: Annotations.none }, mergedCells: readonly CellRange[] = []) {
         this.source = source;
         this.#cells = cells;
         this.conditionalFormats = rules.formats;
         this.dataValidations = rules.validations;
         this.annotations = rules.annotations.list;
+        this.mergedCells = mergedCells;
     }
 
 /** How many rows the block holds. */
@@ -734,6 +773,9 @@ export class Sheet {
     /** The heights set by hand on rows (ADR-0873). */
     #rowHeights = SheetRowHeights.none;
 
+    /** The Merged Cells (ADR-0877). */
+    #merged = MergedCells.none;
+
     /** The Formula cells that call a volatile function. */
     readonly #volatileFormulas = new Set<number>();
 
@@ -824,6 +866,7 @@ export class Sheet {
         this.#dataValidations = document.dataValidations;
         this.#annotations = Annotations.of(document.annotations);
         this.#rowHeights = document.rowHeights;
+        this.#merged = document.mergedCells;
         for (const run of document.columns) {
             for (let column = run.first; column <= run.last; column++) this.#columnFormats.set(column, this.#opened(run.level));
         }
@@ -978,9 +1021,11 @@ export class Sheet {
     /** Excel's Ctrl+Enter (ADR-0050 item 5): `typed` read as entered in `enteredAt`, written into every cell of `cells`. @internal */
     enterInto(cells: readonly CellAddress[], enteredAt: CellAddress, typed: string): SheetChange {
         const entered = this.#readTyped(enteredAt, typed, false).entry;
-        if (entered?.isFormula !== true) return this.enterMany(cells.map(cell => [cell, typed] as const), false);
+        // Of a Merged Cell, its first cell (ADR-0877).
+        const written = cells.filter(cell => !this.#merged.isCovered(cell));
+        if (entered?.isFormula !== true) return this.enterMany(written.map(cell => [cell, typed] as const), false);
         const entries: [CellAddress, Entry | undefined][] = [];
-        for (const cell of cells) entries.push([cell, entered.movedBy(cell.row - enteredAt.row, cell.column - enteredAt.column)]);
+        for (const cell of written) entries.push([cell, entered.movedBy(cell.row - enteredAt.row, cell.column - enteredAt.column)]);
         return this.#writeTyped(entries, []);
     }
 
@@ -2851,6 +2896,10 @@ export class Sheet {
                 const spill = new CellRange(origin, new CellAddress(origin.row + array.rows - 1, origin.column + array.columns - 1));
                 blocked = this.workbook.heldNames.tables.some(t => t.sheet === this && overlaps(t.range, spill));
             }
+            // An array of several cells lies over no Merged Cell, its Anchor's among them (ADR-0877).
+            if (!blocked && !this.#merged.isEmpty && (array.rows > 1 || array.columns > 1)) {
+                blocked = this.#merged.touching(new CellRange(origin, new CellAddress(origin.row + array.rows - 1, origin.column + array.columns - 1))).length > 0;
+            }
             for (let r = 0; r < array.rows && !blocked; r++) {
                 for (let c = 0; c < array.columns && !blocked; c++) {
                     if (r === 0 && c === 0) continue;
@@ -3612,6 +3661,265 @@ export class Sheet {
         return edit.isInsert ? now.inserted(edit.start, edit.count, formatInserted).within(rowCount - 1) : now.deleted(edit.start, edit.count);
     }
 
+    // ---- Merged Cells (Sheet.Merge.cs; ADR-0877) ----
+
+    /**
+     * The Sheet's Merged Cells (CONTEXT.md, Merged Cell; ADR-0877): none unless merged. `SheetEdit.mergeCells` and
+     * `SheetEdit.unmergeCells` change them, insertions and deletions move them, and the Sheet Document records them.
+     */
+    get mergedCells(): MergedCells {
+        return this.#merged;
+    }
+
+    /** Puts the Merged Cells to `merged`, every spilled array laid out again against them, and says what that changed. @internal */
+    putMergedCells(merged: MergedCells): SheetChange {
+        if (this.#merged.equals(merged)) return SheetChange.none;
+        this.#merged = merged;
+        const anchors = new SheetCellSet(this.anchors);
+        return anchors.size === 0 ? SheetChange.cellsMerged : SheetChange.merge([this.recalculateCells(anchors), SheetChange.cellsMerged]);
+    }
+
+    // The Merged Cells after an insertion or deletion.
+    #mergedAfter(edit: StructuralEdit): MergedCells {
+        return edit.isInsert ? this.#merged.inserted(edit.axis, edit.start, edit.count, this.#edgeOf(edit.axis)) : this.#merged.deleted(edit.axis, edit.start, edit.count);
+    }
+
+    /** The refusal of an Entry written into the first of `cells` that is covered, or `undefined` where none is. @internal */
+    coveredRefusal(cells: Iterable<CellAddress>): SheetRefusal | undefined {
+        if (this.#merged.isEmpty) return undefined;
+        for (const cell of cells) {
+            const merged = this.#merged.at(cell);
+            if (merged !== undefined && !merged.first.equals(cell)) {
+                return new SheetRefusal('mergedCellCovered', `${cell.toString()} is covered by the Merged Cell ${merged.toString()}, which holds its Entry in ${merged.first.toString()}.`, cell);
+            }
+        }
+        return undefined;
+    }
+
+    // Why `range` cannot be written over: it holds a part of a Merged Cell and not the whole.
+    static #cutRefusal(merged: MergedCells, range: CellRange, what: string): SheetRefusal | undefined {
+        const cut = merged.cutBy(range);
+        return cut === undefined ? undefined : new SheetRefusal('cutsMergedCell', `${what} ${range.toString()} would cut the Merged Cell ${cut.toString()}.`);
+    }
+
+    // Why the Merged Cells `made` cannot be made: one lies over a Sheet Table's cells, each of which is a field of a record
+    // (ADR-0877 section 2, ADR-0833).
+    #tableRefusal(made: readonly CellRange[], what: string): SheetRefusal | undefined {
+        for (const { name, sheet, range } of made.length === 0 ? [] : this.workbook.heldNames.tables) {
+            const over = sheet === this ? made.find(each => overlaps(each, range)) : undefined;
+            if (over !== undefined) return new SheetRefusal('mergeOverTable', `${what} would make the Merged Cell ${over.toString()} over the table '${name}', whose cells stay apart.`);
+        }
+        return undefined;
+    }
+
+    // Why the Merged Cells `made` cannot be made by an edit that merges as it writes: one lies over a table, or would cover
+    // an Annotation, which no reader would then see (ADR-0877 section 1, ADR-0776).
+    #madeRefusal(made: readonly CellRange[], what: string): SheetRefusal | undefined {
+        const overTable = this.#tableRefusal(made, what);
+        if (overTable !== undefined) return overTable;
+        const { list } = this.#annotations;
+        for (const { address } of made.length === 0 ? [] : list) {
+            const over = made.find(range => range.contains(address) && !range.first.equals(address));
+            if (over !== undefined) return new SheetRefusal('mergeWouldDiscard', `${what} would cover the Annotation on ${address.toString()} with the Merged Cell ${over.toString()}.`, address);
+        }
+        return undefined;
+    }
+
+    /** What merging `ranges` does (ADR-0877), or why it is refused. @internal */
+    planMerge(ranges: readonly CellRange[], options: MergeOptions): MergePlan {
+        const refused = (refusal: SheetRefusal): MergePlan => ({ refusal, formats: [], entries: [], merged: this.#merged, annotations: this.#annotations });
+        const formats: { range: CellRange; change: CellFormatChange }[] = [];
+        const entries: EntryOfCell[] = [];
+        const lost: CellAddress[] = [];
+        const notes: AnnotatedCell[] = [];
+        let losesNote = false;
+        const given = options.across === true ? ranges.flatMap(range => this.#rowsAcross(range)) : ranges;
+        const shared = MergedCells.sharing(given);
+        if (shared !== undefined) return refused(new SheetRefusal('cutsMergedCell', `${shared[0].toString()} and ${shared[1].toString()} share a cell, and both cannot be merged.`));
+        for (const range of given) {
+            const cut = Sheet.#cutRefusal(this.#merged, range, 'Merging');
+            if (cut !== undefined) return refused(cut);
+            const held = this.#entriesAndSpills(range);
+            if (range.cellCount > 1 && held.spilled !== undefined) {
+                return refused(new SheetRefusal('mergeCutsArray', `${held.spilled.toString()} is part of a Spill Range; you can't merge a part of an array.`));
+            }
+            const overTable = this.#tableRefusal(range.cellCount > 1 ? [range] : [], 'Merging it');
+            if (overTable !== undefined) return refused(overTable);
+            const [kept, ...others] = held.entries;
+            const look = this.#ownFormat(kept ?? range.first);
+            if (range.cellCount > 1) {
+                const { font, placement } = look;
+                formats.push({ range, change: new CellFormatChange({
+                    numberFormat: look.numberFormat, alignment: options.center === true ? 'center' : look.alignment, fontColour: font.colour, bold: font.bold, italic: font.italic,
+                    underline: font.underline, strikethrough: font.strikethrough, fontName: font.name ?? this.workbook.normalFont.name, fontSize: font.size ?? this.workbook.normalFont.size,
+                    fill: look.fill, locked: look.locked, verticalAlignment: placement.verticalAlignment, wrap: placement.wrap, indent: placement.indent,
+                }) });
+                // The Annotation of the Entry kept goes with it; without one, the first there is stays (ADR-0776).
+                const annotated = this.#annotations.within(range).list;
+                const note = annotated.find(({ address }) => kept?.equals(address) === true) ?? annotated[0];
+                if (note !== undefined) notes.push({ address: range.first, annotation: note.annotation });
+                losesNote ||= annotated.length > 1;
+                const losing = new Map([...others, ...annotated.filter(each => each !== note).map(({ address }) => address)].map(address => [address.key, address]));
+                lost.push(...[...losing.values()].toSorted((a, b) => a.compareTo(b)));
+                if (kept !== undefined && !kept.equals(range.first)) entries.push([kept, undefined], [range.first, this.getEntry(kept)]);
+                for (const other of others) entries.push([other, undefined]);
+            } else if (options.center === true) {
+                formats.push({ range, change: new CellFormatChange({ alignment: 'center' }) });
+            }
+        }
+        const [first] = lost;
+        if (first !== undefined && options.discardOthers !== true) {
+            const holds = `A Merged Cell holds one Entry${losesNote ? ' and one Annotation' : ''}`;
+            return refused(new SheetRefusal('mergeWouldDiscard', lost.length === 1
+                ? `${holds}, and merging would discard the one in ${first.toString()}.`
+                : `${holds}, and merging would discard ${String(lost.length)}, the first in ${first.toString()}.`, first));
+        }
+        const merging = given.filter(range => range.cellCount > 1);
+        return { refusal: undefined, formats, entries, merged: this.#merged.without(given).adding(merging), annotations: this.#annotations.without(merging).with(notes) };
+    }
+
+    // Each row of `range` by itself: down to the last row that holds anything where it is whole columns, as a sort's rows end (ADR-0732).
+    #rowsAcross(range: CellRange): CellRange[] {
+        let last = range.last.row;
+        if (range.isWholeColumns) {
+            last = -1;
+            for (const cell of this.#cells.values()) if (range.contains(cell.address)) last = Math.max(last, cell.address.row);
+        }
+        const rows: CellRange[] = [];
+        for (let row = range.first.row; row <= last; row++) rows.push(new CellRange(new CellAddress(row, range.first.column), new CellAddress(row, range.last.column)));
+        return rows;
+    }
+
+    // The cells of `range` that hold an Entry, in reading order, and the first of its cells that is part of a Spill Range.
+    #entriesAndSpills(range: CellRange): { readonly entries: readonly CellAddress[]; readonly spilled: CellAddress | undefined } {
+        const entries: CellAddress[] = [];
+        let spilled: CellAddress | undefined;
+        for (const address of this.cellsIn(new Area(range.first.row, range.first.column, range.last.row, range.last.column))) {
+            const cell = defined(this.#cells.get(address.key), 'a held cell');
+            const array = cell.array;
+            if ((cell.spilledFrom !== undefined || (array !== undefined && !cell.spillBlocked && (array.rows > 1 || array.columns > 1)))
+                && (spilled === undefined || address.compareTo(spilled) < 0)) spilled = address;
+            if (cell.entry !== undefined) entries.push(address);
+        }
+        return { entries: entries.toSorted((a, b) => a.compareTo(b)), spilled };
+    }
+
+    /**
+     * What pasting `block` over each of `targets`, whole multiples of it, writes (ADR-0877), or why it is refused. A target
+     * is one range, or with `leavesOut` the runs of its rows shown, the others left out (ADR-0733 section 5). @internal
+     */
+    planPaste(block: SheetBlock, targets: readonly (readonly CellRange[])[], leavesOut = false): PastePlan {
+        const refused = (refusal: SheetRefusal): PastePlan => ({ refusal, states: [], merged: this.#merged });
+        let merged = this.#merged;
+        // A later range's state replaces an earlier one's where it stood.
+        const states = new Map<number, AddressedState>();
+        const single = block.source.cellCount === 1;
+        for (const given of targets) {
+            let target = given;
+            const [only] = given;
+            if (single && given.length === 1 && only?.cellCount === 1) {
+                // One cell goes into the Merged Cells it is pasted over, and they stay as they are.
+                const at = merged.at(only.first);
+                if (at !== undefined) {
+                    const covered = this.coveredRefusal([only.first]);
+                    if (covered !== undefined) return refused(covered);
+                    target = [at];
+                }
+            }
+            for (const run of target) {
+                const cut = merged.touching(run).find(each => !holdsRange(run, each) && !(single && leavesOut && this.#takesInFirst(target, each)));
+                if (cut !== undefined) return refused(Sheet.#cutRefusal(merged, run, 'Pasting over') ?? Sheet.#leftOutCut(`Pasting over ${run.toString()}`, cut));
+            }
+            if (single) {
+                for (const placed of target.flatMap(run => [...tiles(block, run)])) {
+                    const state = Sheet.#placedState(block, placed);
+                    states.set(placed.key, { address: placed, state: merged.isCovered(placed) ? state.withEntry(undefined) : state });
+                }
+                continue;
+            }
+            for (const run of target) merged = merged.cleared(run);
+            const made: CellRange[] = [];
+            for (const part of partsOver(block, target)) {
+                const { source, origin } = part;
+                for (const placed of Sheet.#placePart(block, part)) states.set(placed.address.key, placed);
+                for (const each of block.mergedCells) {
+                    if (each.last.row < source.first.row || each.first.row > source.last.row) continue;
+                    if (!holdsRange(source, each)) return refused(Sheet.#leftOutCut('Pasting it', each));
+                    made.push(movedBy(each, origin.row - source.first.row, origin.column - source.first.column));
+                }
+            }
+            const whyNot = this.#madeRefusal(made, `Pasting over ${target.join(', ')}`);
+            if (whyNot !== undefined) return refused(whyNot);
+            merged = merged.adding(made);
+        }
+        return { refusal: undefined, states: [...states.values()], merged };
+    }
+
+    // Whether one Value pasted over the runs `target` goes into the Merged Cell `merged` once, in its first cell: every row of
+    // it that is not written is one nobody sees (ADR-0877 section 6).
+    #takesInFirst(target: readonly CellRange[], merged: CellRange): boolean {
+        return target.some(run => run.contains(merged.first))
+            && this.#hiddenRows.shownRowsOf(merged).flatMap(rows => this.#filteredRows.shownRowsOf(rows)).every(rows => target.some(run => holdsRange(run, rows)));
+    }
+
+    // Refused by name where a Merged Cell's rows would come apart over rows an AutoFilter leaves out (ADR-0733 section 5).
+    static #leftOutCut(what: string, merged: CellRange): SheetRefusal {
+        return new SheetRefusal('cutsMergedCell', `${what} would cut the Merged Cell ${merged.toString()}, some of whose rows are left out.`);
+    }
+
+    // The states one part of a pasted block writes.
+    static *#placePart(block: SheetBlock, { source, origin }: PastedPart): Generator<AddressedState> {
+        const { first } = block.source;
+        const rows = origin.row - source.first.row;
+        const columns = origin.column - source.first.column;
+        for (let row = source.first.row; row <= source.last.row; row++) {
+            for (let column = source.first.column; column <= source.last.column; column++) {
+                const state = block.at(row - first.row, column - first.column);
+                yield { address: new CellAddress(row + rows, column + columns), state: state.withEntry(state.entry?.movedBy(rows, columns)) };
+            }
+        }
+    }
+
+    // The one cell of a block of one, as a paste writes it at `at`.
+    static #placedState(block: SheetBlock, at: CellAddress): CellState {
+        const state = block.at(0, 0);
+        return state.withEntry(state.entry?.movedBy(at.row - block.source.first.row, at.column - block.source.first.column));
+    }
+
+    // The Merged Cells once `source` is filled over `target`, `length` rows or columns at a time (ADR-0877), or why it is refused.
+    // One in the rows `leftOut` is neither made nor taken away, and one partly in them would be cut.
+    #mergedByFill(source: CellRange, target: CellRange, vertical: boolean, length: number, leftOut: HiddenPositions): MergedCells | SheetRefusal {
+        if (this.#merged.isEmpty) return this.#merged;
+        const cut = Sheet.#cutRefusal(this.#merged, source, 'Filling from') ?? Sheet.#cutRefusal(this.#merged, target, 'Filling');
+        if (cut !== undefined) return cut;
+        const made: CellRange[] = [];
+        const first = vertical ? target.first.row - source.first.row : target.first.column - source.first.column;
+        const count = vertical ? target.rowCount : target.columnCount;
+        const patterns = this.#merged.touching(source);
+        const start = vertical ? source.first.row : source.first.column;
+        for (let by = Math.floor(first / length) * length; by < first + count; by += length) {
+            for (const pattern of patterns) {
+                // Where its copy lies along the fill, counted from the target's first row or column.
+                const from = (vertical ? pattern.first.row : pattern.first.column) - start + by - first;
+                const to = (vertical ? pattern.last.row : pattern.last.column) - start + by - first;
+                if (to < 0 || from >= count) continue;
+                if (from < 0 || to >= count) {
+                    return new SheetRefusal('cutsMergedCell', `Filling ${target.toString()} would cut the Merged Cell ${pattern.toString()} it repeats: fill whole copies of ${source.toString()}.`);
+                }
+                const copy = movedBy(pattern, vertical ? by : 0, vertical ? 0 : by);
+                if (leftOut.hasAll(copy.first.row, copy.last.row)) continue;
+                if (leftOut.hasAny(copy.first.row, copy.last.row)) return Sheet.#leftOutCut(`Filling ${target.toString()}`, copy);
+                made.push(copy);
+            }
+        }
+        const kept = new Set(made.map(String));
+        const other = this.#merged.touching(target).find(merged => !kept.has(merged.toString()) && !leftOut.hasAll(merged.first.row, merged.last.row));
+        if (other !== undefined) {
+            return new SheetRefusal('cutsMergedCell', `Filling ${target.toString()} would go over the Merged Cell ${other.toString()}, which ${source.toString()} does not repeat.`);
+        }
+        return this.#madeRefusal(made, `Filling ${target.toString()}`) ?? this.#merged.without(made).adding(made);
+    }
+
     // ---- Insertion and deletion (Sheet.Structure.cs) ----
 
     /** Inserts `count` rows at `row` (ADR-0046/0047). @internal */
@@ -3688,6 +3996,7 @@ export class Sheet {
         const columnsBefore = new Map(this.#columnFormats);
         const widthsBefore = this.columnWidthsNow();
         const heightsBefore = this.#rowHeights;
+        const mergedBefore = this.#merged;
         const frozenBefore = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenBefore = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         const outlineBefore = edit.axis === 'rows' ? this.#rowOutline : this.#columnOutline;
@@ -3746,6 +4055,7 @@ export class Sheet {
         this.#shiftAxisFormats(edit, formatInserted);
         this.#shiftColumnWidths(edit, formatInserted);
         const resized = this.putRowHeights(this.#heightsAfter(edit, formatInserted));
+        this.#merged = this.#mergedAfter(edit);
         const frozenAfter = this.#frozenAfter(edit);
         [this.#frozenRows, this.#frozenColumns] = frozenAfter;
         const hiddenAfter = this.#hiddenAfter(edit);
@@ -3763,10 +4073,11 @@ export class Sheet {
         // The Formulas rewritten on another Sheet changed there, whatever their Values did.
         for (const [other, snapshot] of elsewhereBefore) this.workbook.collect(other, other.diff(snapshot, []));
         // Rows and columns moved: two cells' sides meet on a new edge, from cells that may hold nothing.
-        const change = SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore)), resized])
+        const change = SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore)), resized,
+            this.#merged.equals(mergedBefore) ? SheetChange.none : SheetChange.cellsMerged])
             .reformattingUnnamedRows();
         return {
-            change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore, heightsBefore,
+            change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore, heightsBefore, mergedBefore,
             rewrittenElsewhere: elsewhere.rewritten.map(r => ({ sheet: r.sheet, address: r.address, entry: r.before })),
             frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore, namesBefore,
         };
@@ -3901,6 +4212,7 @@ export class Sheet {
         const shownBefore = this.#shownSnapshot();
         const widthsBefore = this.columnWidthsNow();
         const heightsBefore = this.#rowHeights;
+        const mergedNow = this.#merged;
         const frozenNow = [this.#frozenRows, this.#frozenColumns] as const;
         const hiddenNow = edit.axis === 'rows' ? this.#hiddenRows : this.#hiddenColumns;
         const autoFilterNow = this.autoFilterState;
@@ -3920,6 +4232,7 @@ export class Sheet {
         this.#columnFormats = new Map(outcome.columnsBefore);
         this.#columnWidths = new Map(outcome.widthsBefore);
         this.#rowHeights = outcome.heightsBefore;
+        recalculated.push(...this.putMergedCells(outcome.mergedBefore).recalculated);
         const states: AddressedState[] = [];
         for (const { address, entry } of outcome.rewritten) states.push({ address, state: this.#stateAt(address).recorded.withEntry(entry) });
         for (const d of outcome.dropped) states.push({ address: d.address, state: d.state.recorded });
@@ -3929,7 +4242,8 @@ export class Sheet {
         for (const { sheet, rules } of [...rulesNow, ...outcome.rulesBefore]) this.workbook.collect(sheet, sheet.putRules(rules));
         recalculated.push(...this.workbook.setNames(this, outcome.namesBefore).recalculated);
         return SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore)),
-            this.#rowHeights.equals(heightsBefore) ? SheetChange.none : SheetChange.rowsResized])
+            this.#rowHeights.equals(heightsBefore) ? SheetChange.none : SheetChange.rowsResized,
+            this.#merged.equals(mergedNow) ? SheetChange.none : SheetChange.cellsMerged])
             .reformattingUnnamedRows();
     }
 
@@ -3947,6 +4261,8 @@ export class Sheet {
             return new SheetCopy(new SheetRefusal('waitingForData',
                 `${waiting.toString()} is waiting for a Linked Table's data (#GETTING_DATA); a copy would carry a wait that means nothing where it lands.`), undefined, undefined, undefined);
         }
+        const mergedCells = this.#merged.touching(range).filter(merged => range.contains(merged.first) && range.contains(merged.last));
+        const firsts = new Map(mergedCells.map(merged => [merged.first.key, merged] as const));
         const states: CellState[] = [];
         let text = '';
         let html = `<table ${excelNamespace}>`;
@@ -3961,7 +4277,10 @@ export class Sheet {
                 const display = this.getDisplay(address);
                 // What a cell that cannot be shown holds is its Value, never the #### it paints (ADR-0016).
                 text += quoteForTsv(display.cannotShow ? raw : display.text);
-                html += cellHtml(value, raw, this.getNumberFormat(address));
+                // A covered cell is part of the one whose span reaches it, and has no cell of its own in the table (ADR-0877).
+                const over = firsts.size === 0 || firsts.has(address.key) ? undefined : this.#merged.at(address);
+                if (over !== undefined && firsts.has(over.first.key)) continue;
+                html += cellHtml(value, raw, this.getNumberFormat(address), firsts.get(address.key));
             }
             text += '\r\n';
             html += '</tr>';
@@ -3969,7 +4288,7 @@ export class Sheet {
         html += '</table>';
         const inRange = (rule: { readonly ranges: readonly CellRange[] }): boolean => rule.ranges.some(each => overlap(each, range) !== undefined);
         const rules = { formats: this.#conditionalFormats.filter(inRange), validations: this.#dataValidations.filter(inRange), annotations: this.#annotations.within(range) };
-        return new SheetCopy(undefined, new SheetBlock(range, states, rules), text, html);
+        return new SheetCopy(undefined, new SheetBlock(range, states, rules, mergedCells), text, html);
     }
 
     /** A spilled cell as a copy carries it (ADR-0125); `undefined` for a cell no array spills into. */
@@ -4052,6 +4371,10 @@ export class Sheet {
         if (rows.length === 0) {
             return { refusal: new SheetRefusal('sortRangeEmpty', `${range.toString()} holds nothing to sort.`), states: [], rows: new Map() };
         }
+        const sorted = this.#merged.touching(new CellRange(new CellAddress(top, range.first.column), new CellAddress(lastRow, range.last.column)))[0];
+        if (sorted !== undefined) {
+            return { refusal: new SheetRefusal('cutsMergedCell', `${range.toString()} holds the Merged Cell ${sorted.toString()}, and a sort would move its rows apart.`), states: [], rows: new Map() };
+        }
         const keys = levels.map(level => ({ values: rows.map(row => this.getValue(new CellAddress(row, level.column))), descending: level.descending }));
         for (const [i, { values }] of keys.entries()) {
             const at = values.findIndex(value => value?.isError === true && value.error === '#GETTING_DATA');
@@ -4086,7 +4409,7 @@ export class Sheet {
         const fillTarget = Sheet.fillTargetOf(source, target, direction);
         // A fill dragged as far as the edge stops there; one asked past it is refused, never cut (ADR-0460).
         const pastEdge = this.pastSize([fillTarget]);
-        if (pastEdge !== undefined) return { refusal: pastEdge, states, levels: undefined };
+        if (pastEdge !== undefined) return { refusal: pastEdge, states, levels: undefined, merged: this.#merged };
         const adjacent = vertical
             ? fillTarget.first.column === source.first.column && fillTarget.last.column === source.last.column
               && (forward ? fillTarget.first.row === source.last.row + 1 : fillTarget.last.row === source.first.row - 1)
@@ -4095,7 +4418,7 @@ export class Sheet {
         if (!adjacent) {
             return {
                 refusal: new SheetRefusal('fillShapeNotSupported', `A fill ${direction} from ${source.toString()} extends it along one axis; ${fillTarget.toString()} does not.`),
-                states, levels: undefined,
+                states, levels: undefined, merged: this.#merged,
             };
         }
 
@@ -4103,21 +4426,25 @@ export class Sheet {
         const count = vertical ? fillTarget.rowCount : fillTarget.columnCount;
         // Lines that run the whole axis: a fill down from whole rows, or across from whole columns.
         const wholeAxis = vertical ? source.isWholeRows : source.isWholeColumns;
-        const single = source.first.equals(source.last);
-        const held: Cell[] = [];
+        const merged = this.#mergedByFill(source, fillTarget, vertical, length, leftOut);
+        if (merged instanceof SheetRefusal) return { refusal: merged, states, levels: undefined, merged: this.#merged };
+        // One Merged Cell is one cell of the pattern, whatever it spans (ADR-0877).
+        const single = source.first.equals(source.last) || this.#merged.at(source.first)?.equals(source) === true;
+        const filled: Cell[] = [];
         for (const cell of this.#cells.values()) {
             if (cell.entry !== undefined && source.contains(cell.address)) {
-                held.push(cell);
-                if (held.length === 2) break;
+                filled.push(cell);
+                if (filled.length === 2) break;
             }
         }
         // The source's one Entry, a number: it goes on as a series from a source of several cells.
-        const loneNumber = !single && held.length === 1 && held[0]?.entry?.constant?.kind === 'number';
+        const loneNumber = !single && filled.length === 1 && filled[0]?.entry?.constant?.kind === 'number';
         // Every cell of a source of several cells holds a number, so a line of one cell copies its own.
         let allNumbers = !single && !wholeAxis;
         for (let r = 0; r < source.rowCount && allNumbers; r++) {
             for (let c = 0; c < source.columnCount && allNumbers; c++) {
-                allNumbers = this.#stateAt(new CellAddress(source.first.row + r, source.first.column + c)).recorded.entry?.constant?.kind === 'number';
+                const at = new CellAddress(source.first.row + r, source.first.column + c);
+                allNumbers = this.#merged.isCovered(at) || this.#stateAt(at).recorded.entry?.constant?.kind === 'number';
             }
         }
         for (const line of this.#linesToFill(source, fillTarget, vertical, wholeAxis)) {
@@ -4127,8 +4454,11 @@ export class Sheet {
                 : new CellAddress(source.first.row + line, source.first.column + i);
             // Position along the axis relative to the source's first cell: 0..length-1 is the source.
             const cells = Array.from({ length }, (_, i) => this.#carriedState(sourceAt(i)));
-            const { rule, refusal } = this.#fillRule(cells, sourceAt, copyOnly, wholeAxis, single, loneNumber, allNumbers);
-            if (refusal !== undefined) return { refusal, states: [], levels: undefined };
+            // The pattern is the line's cells less the covered ones, which take nothing but a Cell Format (ADR-0877).
+            const held = cells.map((_, i) => i).filter(i => !this.#merged.isCovered(sourceAt(i)));
+            const places = new Map(held.map((i, place) => [i, place] as const));
+            const { rule, refusal } = this.#fillRule(held.map(i => elementAt(cells, i)), place => sourceAt(elementAt(held, place)), copyOnly, wholeAxis, single, loneNumber, allNumbers);
+            if (refusal !== undefined) return { refusal, states: [], levels: undefined, merged: this.#merged };
             for (let k = 0; k < count; k++) {
                 const x = forward ? length + k : -1 - k;
                 if (vertical && leftOut.has(source.first.row + x)) continue;
@@ -4136,10 +4466,12 @@ export class Sheet {
                     ? new CellAddress(source.first.row + x, source.first.column + line)
                     : new CellAddress(source.first.row + line, source.first.column + x);
                 const i = ((x % length) + length) % length;
-                states.push({ address: at, state: defined(cells[i], 'a source cell').withEntry(rule(x, i, at)) });
+                const place = places.get(i);
+                const entry = place === undefined ? undefined : rule(Math.floor(x / length) * held.length + place, place, at);
+                states.push({ address: at, state: defined(cells[i], 'a source cell').withEntry(entry) });
             }
         }
-        return { refusal: undefined, states, levels: wholeAxis ? this.#levelsOf(source, vertical, forward, length, count, leftOut) : undefined };
+        return { refusal: undefined, states, levels: wholeAxis ? this.#levelsOf(source, vertical, forward, length, count, leftOut) : undefined, merged };
     }
 
     /** The cells a fill writes: `target` may be given as the extension alone, or as the whole extended range. @internal */
@@ -4357,6 +4689,38 @@ function settled(state: CellState, inherited: CellFormat): CellState {
         locked: state.locked !== undefined && state.locked === inherited.locked ? undefined : state.locked,
         placement: state.placement?.equals(inherited.placement) === true ? undefined : state.placement,
     });
+}
+
+/** The top-left cell of each copy of `block` that fills `target`. @internal */
+export function* tiles(block: SheetBlock, target: CellRange): Generator<CellAddress> {
+    for (let row = target.first.row; row <= target.last.row; row += block.rowCount) {
+        for (let column = target.first.column; column <= target.last.column; column += block.columnCount) yield new CellAddress(row, column);
+    }
+}
+
+/** The parts of `block` laid over one target, the runs of rows it writes (ADR-0733 section 5): the whole block each time, but
+ * where a run ends inside it. @internal */
+export function* partsOver(block: SheetBlock, target: readonly CellRange[]): Generator<PastedPart> {
+    const { first: corner, last: end } = block.source;
+    let laid = 0;
+    for (const { first, last } of target) {
+        for (let row = first.row; row <= last.row;) {
+            const from = laid % block.rowCount;
+            const rows = Math.min(block.rowCount - from, last.row - row + 1);
+            const source = new CellRange(new CellAddress(corner.row + from, corner.column), new CellAddress(corner.row + from + rows - 1, end.column));
+            for (let column = first.column; column <= last.column; column += block.columnCount) yield { source, origin: new CellAddress(row, column) };
+            row += rows;
+            laid += rows;
+        }
+    }
+}
+
+function holdsRange(outer: CellRange, inner: CellRange): boolean {
+    return outer.contains(inner.first) && outer.contains(inner.last);
+}
+
+function movedBy(range: CellRange, rows: number, columns: number): CellRange {
+    return new CellRange(new CellAddress(range.first.row + rows, range.first.column + columns), new CellAddress(range.last.row + rows, range.last.column + columns));
 }
 
 function resolveAlignment(alignment: HorizontalAlignment, kind: ValueKind | undefined): Exclude<HorizontalAlignment, 'general'> {
@@ -4661,8 +5025,10 @@ function readsOwnPlace(formula: Node): boolean {
  * One cell of the `text/html` flavour, in Excel's own markup (ADR-0048): a number carries its unformatted Value in
  * `x:num`, and a cell whose format is not General carries the format code in `mso-number-format`.
  */
-function cellHtml(value: Value | undefined, raw: string, format: NumberFormat): string {
+function cellHtml(value: Value | undefined, raw: string, format: NumberFormat, merged: CellRange | undefined): string {
     let html = '<td';
+    if (merged !== undefined && merged.columnCount > 1) html += ` colspan="${String(merged.columnCount)}"`;
+    if (merged !== undefined && merged.rowCount > 1) html += ` rowspan="${String(merged.rowCount)}"`;
     if (value?.kind === 'number') html += ` x:num="${raw}"`;
     if (!format.isGeneral && !format.isUnread) html += ` style='mso-number-format:"${cssFormatCode(format.code)}"'`;
     return `${html}>${escapeHtml(raw)}</td>`;

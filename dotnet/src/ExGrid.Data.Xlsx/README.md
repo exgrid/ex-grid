@@ -55,7 +55,7 @@ while (await sheet.ReadAsync())
 the defined names), the shared strings, the styles and the theme. `OpenSheet` then reads one
 worksheet's cells: its column widths come first, `ConditionalFormats` holds its conditional
 formatting and `DataValidations` its data validation once every cell is read, and `OtherElements` lists what else it holds
-(merged cells, hyperlinks, print settings, extensions and the rest), none of which
+(hyperlinks, print settings, extensions and the rest), none of which
 is read: each comes as an `XlsxElement` with its attributes, its text and its first children, enough
 for the program reading the file to judge whether it holds anything that matters to it.
 `ReadTables` answers a worksheet's Excel Tables: each one's name, range, columns, totals row and style.

@@ -249,6 +249,7 @@ public static partial class XlsxWorkbookWriter
                 if (sheet.Document.IsProtected) added.Protect();
                 foreach (var table in SheetTables(sheet, snapshot, spills, written)) added.AddTable(table);
                 if (document.AutoFilter is { } autoFilter && !document.Tables.Any(t => FileTables.IsFilterOf(autoFilter, t))) added.AutoFilter(AutoFilterFile.ToFile(autoFilter, snapshot.Culture));
+                if (!document.MergedCells.IsEmpty) added.MergeCells(MergedCellsFile.ToFile(document.MergedCells));
                 await WriteSheetAsync(added, sheet, snapshot, plan, recorded, spills, written, pacer).ConfigureAwait(false);
                 (string Text, bool NamesSheet) OfRule(string formula, CellAddress corner) =>
                     (Stored(RuleParts.FormulaEntry(formula), snapshot, written, "The Formula", sheet.Name, corner.ToString(), out var namesSheet), namesSheet);

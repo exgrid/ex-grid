@@ -22,7 +22,7 @@ import { itemAt, unreachable } from '../must';
 import type { CellPosition } from '../selection/cell';
 import type { FillHandleCorner } from '../selection/fill-rules';
 import { selectionHandleCell, type SelectionHandleCorner } from '../selection/selection-handle';
-import { bottomRow, rangeCellCount, rangeContains, rightColumn, selectionRange, type SelectionRange } from '../selection/range';
+import { bottomRow, rangeContains, rightColumn, sameRange, selectionRange, type SelectionRange } from '../selection/range';
 import type { RowPlacement } from '../viewport/row-heights';
 import type { RowRange } from '../viewport/row-range';
 
@@ -78,6 +78,13 @@ export function cellRange(cell: CellPosition): SelectionRange {
     return selectionRange(cell.row, cell.column, 1, 1);
 }
 
+/** The cells the Focus takes: its own, or those of the Merged Cell it is on (ADR-0877). */
+export type FocusCells = CellPosition | SelectionRange;
+
+function cellsOf(focus: FocusCells): SelectionRange {
+    return 'topRow' in focus ? focus : cellRange(focus);
+}
+
 /**
  * A selected range's box as one layer paints it (ADR-0008; ADR-0206): the element that keeps the class
  * `ex-range` and draws the outline, or `undefined` when the layer holds no part of the range, and for a
@@ -87,10 +94,10 @@ export function cellRange(cell: CellPosition): SelectionRange {
  * than any outline is wide.
  */
 export function box(
-    range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange,
+    range: SelectionRange, focus: FocusCells, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange,
     band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
-    if (rangeCellCount(range) === 1 && rangeContains(range, focus)) return undefined;
+    if (sameRange(range, cellsOf(focus))) return undefined;
     const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
     const side = sideOf(range, columns, band);
     if (style === undefined || side === undefined) return undefined;
@@ -105,21 +112,27 @@ export function box(
  * Focus's row is not among the painted rows.
  */
 export function tint(
-    range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange,
+    range: SelectionRange, focus: FocusCells, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange,
     band: ColumnBand,
 ): string | undefined {
     const side = sideOf(range, columns, band);
-    if (side === undefined || focusAlone(range, side, focus)) return undefined;
+    const cells = cellsOf(focus);
+    if (side === undefined || focusAlone(range, side, cells)) return undefined;
     const rows = clip(range, painted);
     if (rows === undefined) return undefined;
     const leftPx = columns.offsetPxOf(side.first);
     let style = rect(leftPx + columns.heldOriginPx(band), columns.offsetPxOf(side.last + 1) - leftPx, rows, placement, painted.start);
-    if (rangeContains(range, focus) && sideOf(cellRange(focus), columns, band) !== undefined
-        && focus.row >= rows.top && focus.row < rows.top + rows.count) {
-        const holeLeftPx = columns.offsetPxOf(focus.column) - leftPx;
-        const holeRightPx = columns.offsetPxOf(focus.column + 1) - leftPx;
-        const holeTopPx = placement.spanPx(rows.top, focus.row);
-        const holeBottomPx = holeTopPx + placement.throughPx(focus.row, focus.row);
+    // The part of the Focus's cells in this layer: a Merged Cell may lie on both sides of the boundary, and whole columns may
+    // hold a part of one (ADR-0877).
+    const first = Math.max(cells.leftColumn, side.first);
+    const last = Math.min(rightColumn(cells), side.last);
+    const top = Math.max(cells.topRow, rows.top);
+    const bottom = Math.min(bottomRow(cells), rows.top + rows.count - 1);
+    if (rangeContains(range, { row: cells.topRow, column: cells.leftColumn }) && first <= last && top <= bottom) {
+        const holeLeftPx = columns.offsetPxOf(first) - leftPx;
+        const holeRightPx = columns.offsetPxOf(last + 1) - leftPx;
+        const holeTopPx = placement.spanPx(rows.top, top);
+        const holeBottomPx = holeTopPx + placement.throughPx(top, bottom);
         // evenodd: the box, then the Focus's cell inside it, is the box less the cell.
         style += `; --ex-range-hole: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${holeLeftPx}px ${holeTopPx}px, `
             + `${holeRightPx}px ${holeTopPx}px, ${holeRightPx}px ${holeBottomPx}px, ${holeLeftPx}px ${holeBottomPx}px, ${holeLeftPx}px ${holeTopPx}px)`;
@@ -129,9 +142,9 @@ export function tint(
 
 /** Whether one layer paints a tint for a selected range, exactly when {@link tint} answers one: what
  * decides whether the pinned shade layer is emitted at all (ADR-0206). */
-export function tinted(range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, painted: RowRange, band: ColumnBand): boolean {
+export function tinted(range: SelectionRange, focus: FocusCells, columns: ColumnGeometry, painted: RowRange, band: ColumnBand): boolean {
     const side = sideOf(range, columns, band);
-    return side !== undefined && !focusAlone(range, side, focus) && clip(range, painted) !== undefined;
+    return side !== undefined && !focusAlone(range, side, cellsOf(focus)) && clip(range, painted) !== undefined;
 }
 
 /** Whether a rectangle has a part in one layer among the painted rows. */
@@ -176,14 +189,17 @@ export function copied(
     return style + outlineSides(range.topRow, side.first, columns, band, cover, false);
 }
 
-/** The Focus as one layer paints it: its cell, cut to the layer's side, with the sides of its outline that
- * stay inside the cell; `undefined` when the layer holds no part of it. */
+/** The Focus as one layer paints it: its cell, with the sides of its outline that stay inside the cell; `undefined` when
+ * the layer holds no part of it. A Merged Cell on both sides of the pinned boundary is outlined whole in both layers, each
+ * clipped to its own, as a range's box is (ADR-0877). */
 export function focusStyle(
-    focus: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand, cover: OutlineCover,
+    focus: FocusCells, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
-    const style = part(cellRange(focus), columns, placement, painted, band);
-    if (style === undefined) return undefined;
-    return style + outlineSides(focus.row, focus.column, columns, band, cover, true);
+    const cells = cellsOf(focus);
+    const style = whole(cells, columns, placement, painted, band, placement.baseRowHeightPx);
+    const side = sideOf(cells, columns, band);
+    if (style === undefined || side === undefined) return undefined;
+    return style + outlineSides(cells.topRow, side.first, columns, band, cover, true);
 }
 
 /** Where a Reference Outline is grabbed (ADR-0480): an edge, which moves the Reference, or a corner square, which
@@ -408,18 +424,21 @@ export function selectionActions(
  * The place of a Cell Button that stands beside the Focus (ADR-0774): a square of `sizePx`, down the middle of the cell's
  * row, its left at the cell's right edge, over the next cell's left end, as Excel's drop-down stands. `rightPx` is where
  * the readable area ends in the layer's coordinates: past it, past the last column, or where the trailing Pinned Columns
- * begin (ADR-0857), the button is held inside, over its own cell. In the layer of the cell's column; `undefined` for the other layer and while the cell's row is not painted.
+ * begin (ADR-0857), the button is held inside, over its own cell. Beside a Merged Cell it stands at the middle of the whole, by its right edge (ADR-0877).
+ * In the layer of the column at that edge; `undefined` for the other layers, and while no row of the cell is painted.
  */
 export function buttonBesideCell(
-    cell: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, sizePx: number, band: ColumnBand, rightPx: number,
+    at: FocusCells, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, sizePx: number, band: ColumnBand, rightPx: number,
 ): string | undefined {
-    if (sideOf(cellRange(cell), columns, band) === undefined) return undefined;
-    if (cell.row < painted.start || cell.row >= painted.start + painted.count) return undefined;
+    const cells = cellsOf(at);
+    const column = rightColumn(cells);
+    if (sideOf(cellRange({ row: cells.topRow, column }), columns, band) === undefined) return undefined;
+    if (bottomRow(cells) < painted.start || cells.topRow >= painted.start + painted.count) return undefined;
     const originPx = columns.heldOriginPx(band);
-    const besidePx = columns.offsetPxOf(cell.column + 1) + originPx;
-    const endPx = cell.column === columns.count - 1 || cell.column === columns.firstTrailing - 1 ? besidePx : rightPx;
-    const leftPx = Math.max(Math.min(besidePx, endPx - sizePx), columns.offsetPxOf(cell.column) + originPx);
-    const topPx = placement.spanPx(painted.start, cell.row) + ((placement.throughPx(cell.row, cell.row) - sizePx) / 2);
+    const besidePx = columns.offsetPxOf(column + 1) + originPx;
+    const endPx = column === columns.count - 1 || column === columns.firstTrailing - 1 ? besidePx : rightPx;
+    const leftPx = Math.max(Math.min(besidePx, endPx - sizePx), columns.offsetPxOf(column) + originPx);
+    const topPx = placement.spanPx(painted.start, cells.topRow) + ((placement.throughPx(cells.topRow, bottomRow(cells)) - sizePx) / 2);
     return `left: ${String(leftPx)}px; top: ${String(topPx)}px`;
 }
 
@@ -466,9 +485,9 @@ function outlineSides(topRow: number, firstColumn: number, columns: ColumnGeomet
     return itemAt(outlineSideStyles, flags);
 }
 
-// Whether a range's part on one side of the boundary is the Focus's cell and nothing else.
-function focusAlone(range: SelectionRange, side: Side, focus: CellPosition): boolean {
-    return range.rowCount === 1 && side.first === side.last && focus.row === range.topRow && focus.column === side.first;
+// Whether a range's part on one side of the boundary is the Focus's cells and nothing else.
+function focusAlone(range: SelectionRange, side: Side, focus: SelectionRange): boolean {
+    return focus.topRow <= range.topRow && bottomRow(focus) >= bottomRow(range) && focus.leftColumn <= side.first && rightColumn(focus) >= side.last;
 }
 
 /** A rectangle's part in one band, cut at the band's edges, or `undefined` where it has none among the painted

@@ -17,7 +17,7 @@ ExSheet.Engine.AnnotatedCell.Equals(ExSheet.Engine.AnnotatedCell? other) -> bool
 ExSheet.Engine.AnyValueRule
 ExSheet.Engine.AnyValueRule.AnyValueRule() -> void
 ExSheet.Engine.AnyValueRule.Equals(ExSheet.Engine.AnyValueRule? other) -> bool
-const ExSheet.Engine.SheetDocument.CurrentVersion = 21 -> int
+const ExSheet.Engine.SheetDocument.CurrentVersion = 22 -> int
 const ExSheet.Engine.SheetRowHeights.MaxHeight = 409.5 -> double
 const ExSheet.Engine.TextPlacement.MaxIndent = 250 -> int
 ExSheet.Engine.AutoFilterChoices
@@ -499,6 +499,24 @@ ExSheet.Engine.NumberFormatFill.Equals(ExSheet.Engine.NumberFormatFill other) ->
 ExSheet.Engine.NumberFormatFill.NumberFormatFill() -> void
 ExSheet.Engine.NumberFormatFill.NumberFormatFill(int At, char Character) -> void
 ExSheet.Engine.HorizontalAlignment.CenterAcross = 4 -> ExSheet.Engine.HorizontalAlignment
+ExSheet.Engine.MergedCells
+ExSheet.Engine.MergedCells.At(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.CellRange?
+ExSheet.Engine.MergedCells.CutBy(ExSheet.Engine.CellRange range) -> ExSheet.Engine.CellRange?
+ExSheet.Engine.MergedCells.Equals(ExSheet.Engine.MergedCells? other) -> bool
+ExSheet.Engine.MergedCells.IsCovered(ExSheet.Engine.CellAddress address) -> bool
+ExSheet.Engine.MergedCells.IsEmpty.get -> bool
+ExSheet.Engine.MergedCells.Ranges.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CellRange>!
+ExSheet.Engine.MergedCells.Touching(ExSheet.Engine.CellRange range) -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CellRange>!
+ExSheet.Engine.MergeOptions
+ExSheet.Engine.MergeOptions.<Clone>$() -> ExSheet.Engine.MergeOptions!
+ExSheet.Engine.MergeOptions.Across.get -> bool
+ExSheet.Engine.MergeOptions.Across.init -> void
+ExSheet.Engine.MergeOptions.Center.get -> bool
+ExSheet.Engine.MergeOptions.Center.init -> void
+ExSheet.Engine.MergeOptions.DiscardOthers.get -> bool
+ExSheet.Engine.MergeOptions.DiscardOthers.init -> void
+ExSheet.Engine.MergeOptions.Equals(ExSheet.Engine.MergeOptions? other) -> bool
+ExSheet.Engine.MergeOptions.MergeOptions() -> void
 ExSheet.Engine.NormalFont
 ExSheet.Engine.NormalFont.<Clone>$() -> ExSheet.Engine.NormalFont!
 ExSheet.Engine.NormalFont.Equals(ExSheet.Engine.NormalFont? other) -> bool
@@ -523,6 +541,7 @@ ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HintAt(string! text, int caret) -> ExSheet.Engine.ArgumentHint?
 ExSheet.Engine.Sheet.IsHidden.get -> bool
 ExSheet.Engine.Sheet.LargestFontSizes(System.Collections.Generic.IReadOnlySet<int>? rows = null) -> System.Collections.Generic.IReadOnlyDictionary<int, double>!
+ExSheet.Engine.Sheet.MergedCells.get -> ExSheet.Engine.MergedCells!
 ExSheet.Engine.Sheet.RowHeights.get -> ExSheet.Engine.SheetRowHeights!
 ExSheet.Engine.Sheet.TabColour.get -> string?
 ExSheet.Engine.Sheet.ValidationChoices(ExSheet.Engine.CellAddress address) -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ValidationChoice!>?
@@ -539,6 +558,8 @@ ExSheet.Engine.SheetBlock.ConditionalFormats.get -> System.Collections.Generic.I
 ExSheet.Engine.SheetBlock.DataValidations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DataValidation!>!
 ExSheet.Engine.SheetDocument.Annotations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.AnnotatedCell!>!
 ExSheet.Engine.SheetDocument.Annotations.init -> void
+ExSheet.Engine.SheetBlock.MergedCells.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.CellRange>!
+ExSheet.Engine.SheetChange.MergesCells.get -> bool
 ExSheet.Engine.SheetChange.ResizesRows.get -> bool
 ExSheet.Engine.SheetDocument.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
 ExSheet.Engine.SheetDocument.AutoFilter.init -> void
@@ -560,6 +581,8 @@ ExSheet.Engine.SheetDocument.IsHidden.get -> bool
 ExSheet.Engine.SheetDocument.IsHidden.init -> void
 ExSheet.Engine.SheetDocument.Names.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DefinedName!>!
 ExSheet.Engine.SheetDocument.Names.init -> void
+ExSheet.Engine.SheetDocument.MergedCells.get -> ExSheet.Engine.MergedCells!
+ExSheet.Engine.SheetDocument.MergedCells.init -> void
 ExSheet.Engine.SheetDocument.NormalFont.get -> ExSheet.Engine.NormalFont!
 ExSheet.Engine.SheetDocument.NormalFont.init -> void
 ExSheet.Engine.SheetDocument.RowHeights.get -> ExSheet.Engine.SheetRowHeights!
@@ -572,6 +595,11 @@ ExSheet.Engine.SheetDocumentAxisFormat.Placement.get -> ExSheet.Engine.TextPlace
 ExSheet.Engine.SheetDocumentAxisFormat.Placement.init -> void
 ExSheet.Engine.SheetDocumentCell.Placement.get -> ExSheet.Engine.TextPlacement?
 ExSheet.Engine.SheetDocumentCell.Placement.init -> void
+ExSheet.Engine.SheetRefusalReason.CutsMergedCell = 24 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.MergeCutsArray = 22 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.MergedCellCovered = 23 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.MergeOverTable = 25 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.MergeWouldDiscard = 21 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.SortCutsArray = 14 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.SortRangeEmpty = 13 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.ShownDataBar
@@ -859,6 +887,11 @@ override ExSheet.Engine.ScalePlace.GetHashCode() -> int
 override ExSheet.Engine.ScalePlace.ToString() -> string!
 override ExSheet.Engine.SetIcon.GetHashCode() -> int
 override ExSheet.Engine.NumberFormatFill.GetHashCode() -> int
+override ExSheet.Engine.MergedCells.Equals(object? obj) -> bool
+override ExSheet.Engine.MergedCells.GetHashCode() -> int
+override ExSheet.Engine.MergeOptions.Equals(object? obj) -> bool
+override ExSheet.Engine.MergeOptions.GetHashCode() -> int
+override ExSheet.Engine.MergeOptions.ToString() -> string!
 override ExSheet.Engine.NormalFont.Equals(object? obj) -> bool
 override ExSheet.Engine.NormalFont.GetHashCode() -> int
 override ExSheet.Engine.NormalFont.ToString() -> string!
@@ -1019,6 +1052,11 @@ static ExSheet.Engine.SetIcon.operator !=(ExSheet.Engine.SetIcon left, ExSheet.E
 static ExSheet.Engine.SetIcon.operator ==(ExSheet.Engine.SetIcon left, ExSheet.Engine.SetIcon right) -> bool
 static ExSheet.Engine.NumberFormatFill.operator !=(ExSheet.Engine.NumberFormatFill left, ExSheet.Engine.NumberFormatFill right) -> bool
 static ExSheet.Engine.NumberFormatFill.operator ==(ExSheet.Engine.NumberFormatFill left, ExSheet.Engine.NumberFormatFill right) -> bool
+static ExSheet.Engine.MergedCells.None.get -> ExSheet.Engine.MergedCells!
+static ExSheet.Engine.MergedCells.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges) -> ExSheet.Engine.MergedCells!
+static ExSheet.Engine.MergedCells.Sharing(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges) -> (ExSheet.Engine.CellRange First, ExSheet.Engine.CellRange Second)?
+static ExSheet.Engine.MergeOptions.operator !=(ExSheet.Engine.MergeOptions? left, ExSheet.Engine.MergeOptions? right) -> bool
+static ExSheet.Engine.MergeOptions.operator ==(ExSheet.Engine.MergeOptions? left, ExSheet.Engine.MergeOptions? right) -> bool
 static ExSheet.Engine.NormalFont.Default.get -> ExSheet.Engine.NormalFont!
 static ExSheet.Engine.NormalFont.operator !=(ExSheet.Engine.NormalFont? left, ExSheet.Engine.NormalFont? right) -> bool
 static ExSheet.Engine.NormalFont.operator ==(ExSheet.Engine.NormalFont? left, ExSheet.Engine.NormalFont? right) -> bool
@@ -1036,6 +1074,7 @@ static ExSheet.Engine.SheetEdit.SetDataValidation(ExSheet.Engine.DataValidation!
 static ExSheet.Engine.SheetEdit.SetDataValidations(System.Collections.Generic.IEnumerable<ExSheet.Engine.DataValidation!>! validations) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.DefineName(string! name, string! refersTo, bool ofSheet = false) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.DeleteName(string! name, bool ofSheet = false) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.MergeCells(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges, ExSheet.Engine.MergeOptions? options = null) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.SetRowHeight(ExSheet.Engine.CellRange rows, double? height) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.SetRowHeights(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! rows, double? height) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.Sort(ExSheet.Engine.CellRange range, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SortLevel!>! levels, ExSheet.Engine.SortOptions? options = null) -> ExSheet.Engine.SheetEdit!
@@ -1044,6 +1083,7 @@ static ExSheet.Engine.ShownDataBar.operator !=(ExSheet.Engine.ShownDataBar? left
 static ExSheet.Engine.ShownDataBar.operator ==(ExSheet.Engine.ShownDataBar? left, ExSheet.Engine.ShownDataBar? right) -> bool
 static ExSheet.Engine.ShownDrawing.operator !=(ExSheet.Engine.ShownDrawing? left, ExSheet.Engine.ShownDrawing? right) -> bool
 static ExSheet.Engine.ShownDrawing.operator ==(ExSheet.Engine.ShownDrawing? left, ExSheet.Engine.ShownDrawing? right) -> bool
+static ExSheet.Engine.SheetEdit.UnmergeCells(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetRowHeightRun.operator !=(ExSheet.Engine.SheetRowHeightRun left, ExSheet.Engine.SheetRowHeightRun right) -> bool
 static ExSheet.Engine.SheetRowHeightRun.operator ==(ExSheet.Engine.SheetRowHeightRun left, ExSheet.Engine.SheetRowHeightRun right) -> bool
 static ExSheet.Engine.SheetRowHeights.None.get -> ExSheet.Engine.SheetRowHeights!

@@ -17,9 +17,9 @@ export type { XlsxDataValidation, XlsxDataValidationErrorStyle, XlsxDataValidati
 export type { XlsxComment, XlsxCommentsRead, XlsxCommentThread, XlsxNote, XlsxPerson } from './comments';
 export { columnName, formatCell, maxColumns, maxRows, parseCell, type XlsxPlaceOfCell } from './cell-reference';
 export {
-    autoFilterReference, elementMaxChildren, elementMaxDepth, elementMaxText, isValidTableName, referenceOf, tableReference,
+    autoFilterReference, elementMaxChildren, elementMaxDepth, elementMaxText, isValidTableName, mergedCellReference, referenceOf, tableReference,
     type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxCell, type XlsxCustomFilter, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxCellInput, type XlsxCellType, type XlsxColumn, type XlsxColumnInput, type XlsxDefinedName, type XlsxElement,
-    type XlsxFormula, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetInfo, type XlsxSheetKind,
+    type XlsxFormula, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxFrozenPanes, type XlsxMergedCell, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetInfo, type XlsxSheetKind,
     type XlsxSheetVisibility, type XlsxTable, type XlsxTableFormula, type XlsxTableRead, type XlsxTableStyle, type XlsxTableTotal, type XlsxTotalFunction,
 } from './model';
 export {

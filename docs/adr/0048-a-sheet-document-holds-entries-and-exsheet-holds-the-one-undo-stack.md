@@ -168,6 +168,12 @@ and Border to a Sheet's Cell Format.
 [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md): **the Sheet Document is at version 21.** A Font writes `"name"` and `"size"` beside its colour and emphasis, each only where it is not the Normal Font's, and a Workbook in another Normal Font than Calibri 11 writes `"normalFont": {"name": "Arial", "size": 10}` once, a Sheet's own document
 included. An earlier version reads with neither and in Calibri 11, and one of an earlier version that says either is refused. Setting them is a step as any part of a Cell Format is; the Normal Font comes from the document or the file, and nothing in ExSheet sets it, so no step holds it.
 
+## The Sheet Document records Merged Cells, and merging is a step *(2026-12-24)*
+
+[ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md): **the Sheet Document is at version 22**, with `"mergedCells": ["A1:C1", "A4:A6"]` on a Sheet that has any, in row order. An earlier
+version reads with none, and one of an earlier version that says them is refused, as is a document where two share a cell, one is a single cell, or a covered cell holds an Entry. Merging and unmerging are each a step; one that discards Entries gives them back when it is undone. Where the range pasted over takes
+the copy's Merged Cells, they are part of the paste's step.
+
 ## The Sheet Document records Frozen Panes, and freezing is no step *(2026-12-22)*
 
 [ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md) adds a Sheet's Frozen Panes.

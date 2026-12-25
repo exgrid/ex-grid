@@ -64,7 +64,7 @@
       "name": "ADR-0873, ADR-0048 (SH-211): the Sheet Document of version 20 records the heights as runs, and opens with them",
       "steps": [
         {"do": {"setRowHeight": {"rows": ["3:5"], "height": 30}}},
-        {"do": {"setRowHeight": {"rows": ["7:7"], "height": 12.75}}, "expect": {"documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[{\"at\":\"3:5\",\"height\":30},{\"at\":\"7:7\",\"height\":12.75}],\"cells\":[]}"}},
+        {"do": {"setRowHeight": {"rows": ["7:7"], "height": 12.75}}, "expect": {"documentJson": "{\"version\":22,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[{\"at\":\"3:5\",\"height\":30},{\"at\":\"7:7\",\"height\":12.75}],\"cells\":[]}"}},
         {"reopen": {"sheet": "Sheet1"}, "expect": {"rowHeights": {"3:5": 30, "7:7": 12.75}}},
         {"reopen": {"sheetJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[{\"at\":\"7:7\",\"height\":12.75},{\"at\":\"3:4\",\"height\":30}],\"cells\":[]}"}, "expect": {"rowHeights": {"3:4": 30, "7:7": 12.75}}},
         {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"rowHeights\":[],\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},

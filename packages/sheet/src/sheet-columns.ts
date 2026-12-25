@@ -310,7 +310,7 @@ export class SheetColumns {
             header: name,
             type: 'text',
             queryable: false,
-            editable: asks ? (row: SheetRow): boolean => !row.sheet.getLocked(new CellAddress(row.index, index)) : true,
+            editable: asks ? (row: SheetRow): boolean => !row.sheet.getLocked(row.placeAt(index)) : true,
             headerAlign: 'center',
             width: Object.freeze({ px: widthPx, minPx: Math.min(defaultMinWidthPx, widthPx) }),
             value: (row: SheetRow): SheetCellText | undefined => row.at(index),

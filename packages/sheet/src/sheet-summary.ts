@@ -91,7 +91,10 @@ export function walkSheetSummary(sheet: Sheet, request: GridSummaryRequest, sink
     const focus = request.focus;
     const focusName = focus === undefined ? undefined : request.columns[focus.column];
     const focusColumn = focusName === undefined ? undefined : CellAddress.tryParseColumn(focusName);
-    return Object.freeze({ kind: 'cells', focus: focus === undefined || focusColumn === undefined ? undefined : new CellAddress(places.sheetRow(focus.row), focusColumn) });
+    if (focus === undefined || focusColumn === undefined) return Object.freeze({ kind: 'cells', focus: undefined });
+    const at = new CellAddress(places.sheetRow(focus.row), focusColumn);
+    const merged = sheet.mergedCells.at(at);
+    return Object.freeze({ kind: 'cells', focus: merged === undefined ? at : merged.first });
 }
 
 /** The cells a request names over a Sheet, as a Selection Summary reads them (ADR-0130). */

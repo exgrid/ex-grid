@@ -25,7 +25,7 @@ describe('a whole number where C# takes an int', () => {
     it('ADR-0050 / ADR-0055: a placed or found Focus is a whole cell', () => {
         expect(() => Selection.empty.place(selectionRange(0, 0, 3, 3), cell(1.5, 1), grid)).toThrow(RangeError);
         const selected = Selection.empty.click(cell(0, 0), grid).extendTo(cell(3, 3), grid);
-        expect(() => selected.focusOn(cell(1, Number.NaN))).toThrow(RangeError);
+        expect(() => selected.focusOn(cell(1, Number.NaN), grid)).toThrow(RangeError);
     });
 
     it('ADR-0011 / ADR-0012: an extent, a page and a Viewport of rows are whole', () => {

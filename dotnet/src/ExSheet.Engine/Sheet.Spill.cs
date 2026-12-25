@@ -40,6 +40,9 @@ public sealed partial class Sheet
             var array = anchor.Array!;
             var origin = anchor.Address;
             var blocked = origin.Row + array.Rows > RowCount || origin.Column + array.Columns > ColumnCount;
+            // An array of several cells lies over no Merged Cell, its Anchor's among them (ADR-0877).
+            if (!blocked && !MergedCells.IsEmpty && (array.Rows > 1 || array.Columns > 1))
+                blocked = MergedCells.Touching(new CellRange(origin, new CellAddress(origin.Row + array.Rows - 1, origin.Column + array.Columns - 1))).Count > 0;
             for (var r = 0; r < array.Rows && !blocked; r++)
             {
                 for (var c = 0; c < array.Columns && !blocked; c++)

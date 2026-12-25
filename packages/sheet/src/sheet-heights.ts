@@ -147,6 +147,8 @@ function heightsAsked(sheet: Sheet, fit: GridRowFit<SheetRow>, fonts: SheetFonts
 function wrappedColumns(sheet: Sheet, rows: ReadonlySet<number> | undefined): Map<number, string[]> {
     const columns = new Map<number, string[]>();
     for (const { address } of sheet.wrappedTexts(rows)) {
+        // A Merged Cell's text stands in more than its first cell, and asks for no height, as in Excel (ADR-0877 section 6).
+        if (sheet.mergedCells.at(address) !== undefined) continue;
         const name = CellAddress.columnName(address.column);
         const known = columns.get(address.row);
         if (known === undefined) columns.set(address.row, [name]);

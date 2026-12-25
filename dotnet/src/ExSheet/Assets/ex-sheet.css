@@ -125,7 +125,7 @@
    its group, which holds the rows and the pinned cells:
    - in the scrollable layer, each tint, and each band. The layer gives up its z-index here, so it is
      no group of its own, and each rectangle in it takes the layer's instead: above every cell, one that
-     holds a piece of a text wider than itself being positioned (ADR-0874), and below the
+     holds a piece of a text wider than itself being positioned (ADR-0874, ADR-0877), and below the
      Pinned Columns (z-index 2) and the editor (3);
    - over the Pinned Columns, the pinned shade layer itself: a later sibling in the Viewport, it blends
      as one group with everything painted before it, the pinned cells included. Its bands and tints

@@ -425,7 +425,7 @@ that collide at one level are refused when the toolbar renders. ExSheet's items 
 `AlignLeftItem`, `AlignCenterItem`, `AlignRightItem`, `NumberFormatItem`, `PercentItem`,
 `CommaItem`, `FormatCellsItem` and `ToolbarSeparator`, and, left out of the default row for its width, `FontNameItem`,
 `FontSizeItem`, `IncreaseFontSizeItem`, `DecreaseFontSizeItem`, `AlignTopItem`, `AlignMiddleItem`, `AlignBottomItem`,
-`DecreaseIndentItem`, `IncreaseIndentItem`, `WrapTextItem` and `FreezePanesItem`.
+`DecreaseIndentItem`, `IncreaseIndentItem`, `WrapTextItem`, `MergeCellsItem` and `FreezePanesItem`.
 
 - **The look is the Chrome's.** The built-in Chrome draws plain buttons with inline-SVG pictures.
   `MudSheetChrome` draws MudBlazor's controls. A Chrome of your own implements `ISheetChrome`, names

@@ -170,6 +170,34 @@
       "expect": [
         {"static": "parseBlock", "args": ["<table><tr><td data-ex-mark=\"exsheet-refused:C1\">#VALUE!</td></tr></table>", null], "is": {"isFromTable": true, "values": [["#VALUE!"]], "origins": [["shownText"]], "marks": null}}
       ]
+    },
+    {
+      "name": "ADR-0005 / CP-37 / ADR-0877: a cell that spans columns covers them, so the fields after it stand in their own columns, as Excel's merged heading does",
+      "expect": [
+        {"static": "parse", "args": ["<table><tr><td colspan=2 class=xl65>Sales</td><td>Note</td></tr><tr><td>1</td><td>2</td><td>x</td></tr></table>", null], "is": [["Sales", "", "Note"], ["1", "2", "x"]]},
+        {"static": "parse", "args": ["<table><tr><td COLSPAN=\"3\">Sales</td></tr></table>", null], "is": [["Sales", "", ""]]}
+      ]
+    },
+    {
+      "name": "ADR-0005 / CP-37 / ADR-0877: a cell that spans rows covers its place in the rows below, one that holds no cell of its own included",
+      "expect": [
+        {"static": "parse", "args": ["<table><tr><td rowspan=3>Q1</td><td>Jan</td><td rowspan='2'>x</td></tr><tr><td>Feb</td></tr><tr><td>Mar</td><td>y</td></tr></table>", null], "is": [["Q1", "Jan", "x"], ["", "Feb", ""], ["", "Mar", "y"]]},
+        {"static": "parse", "args": ["<table><tr><td rowspan=2 colspan=2>Both</td></tr><tr></tr><tr><td>a</td><td>b</td></tr></table>", null], "is": [["Both", ""], ["", ""], ["a", "b"]]}
+      ]
+    },
+    {
+      "name": "ADR-0005 / CP-37 / ADR-0877: what a span covers past the last cell is a row's own width, and a span past the table's last row covers nothing more",
+      "expect": [
+        {"static": "parse", "args": ["<table><tr><td>a</td><td rowspan=9>b</td></tr><tr><td>c</td></tr></table>", null], "is": [["a", "b"], ["c", ""]]},
+        {"static": "parse", "args": ["<table><tr><td>a</td><td>b</td><td rowspan=2>c</td></tr><tr><td>d</td></tr></table>", null], "is": [["a", "b", "c"], ["d", "", ""]]},
+        {"static": "parse", "args": ["<table><tr><td colspan=0>a</td><td colspan=\"\">b</td></tr></table>", null], "is": [["a", "b"]]}
+      ]
+    },
+    {
+      "name": "ADR-0050 item 10 / ADR-0877: a covered place of the family's own table is as invariant as the rest of it",
+      "expect": [
+        {"static": "parseBlock", "args": ["<table data-ex-grid=\"invariant\"><tr><td colspan=\"2\">1.5</td></tr></table>", null], "is": {"isFromTable": true, "values": [["1.5", ""]], "origins": [["invariant", "invariant"]], "marks": null}}
+      ]
     }
   ]
 }

@@ -3,6 +3,7 @@
 
 import { CellAddress } from './cell-address';
 import type { CellRange } from './cell-range';
+import type { MergedCells } from './merged-cells';
 import type { PastedPart } from './ranged-rule';
 
 /** Who wrote a Comment (ADR-0776): a name, and the account behind it where a file or the Consumer has one. */
@@ -174,6 +175,11 @@ export class Annotations {
     /** The ones on a cell of `range`. */
     within(range: CellRange): Annotations {
         return this.#kept(this.list.filter(({ address }) => range.contains(address)));
+    }
+
+    /** These without the ones on a cell `merged` covers, where no reader would see them (ADR-0877). */
+    uncovered(merged: MergedCells): Annotations {
+        return merged.isEmpty ? this : this.#kept(this.list.filter(({ address }) => !merged.isCovered(address)));
     }
 
     /** Whether `other` says the same of the same cells. */

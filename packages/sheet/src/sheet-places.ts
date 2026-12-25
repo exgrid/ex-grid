@@ -1,10 +1,11 @@
 // Where a Sheet's rows and columns stand in the grid (ADR-0731 section 3): the grid is shown the rows and columns the
 // Sheet does not hide, in order, so grid row i is the i-th row not hidden and grid column j the j-th column not
 // hidden. Every place ExSheet turns a grid position into a Sheet address, or back, goes through this one mapping. Where
-// nothing is hidden it is the identity, and a Sheet reads as it always has.
+// nothing is hidden it is the identity, and a Sheet reads as it always has. Where cells are merged, the place of any of them
+// is the Merged Cell's (ADR-0877): its address is the first cell's, and it stands where the part of it not hidden does.
 
-import type { CellPosition, HeadingGap, SelectionRange } from '@ex-grid/core';
-import { CellAddress, CellRange, HiddenPositions, type FillDirection, type Sheet } from '@ex-grid/sheet-engine';
+import { MergedRanges, type CellPosition, type HeadingGap, type SelectionRange } from '@ex-grid/core';
+import { CellAddress, CellRange, HiddenPositions, type FillDirection, type MergedCells, type Sheet } from '@ex-grid/sheet-engine';
 
 /** The grid's rows and columns of one Sheet as it stands: those it does not hide. */
 export class SheetPlaces {
@@ -12,17 +13,20 @@ export class SheetPlaces {
     readonly #columns: HiddenPositions;
     readonly #sheetRows: number;
     readonly #sheetColumns: number;
+    readonly #merged: MergedCells;
+    #mergedRanges: MergedRanges | undefined;
 
     /** The rows the grid shows. */
     readonly rowCount: number;
     /** The columns the grid shows. */
     readonly columnCount: number;
 
-    private constructor(rows: HiddenPositions, columns: HiddenPositions, sheetRows: number, sheetColumns: number) {
+    private constructor(rows: HiddenPositions, columns: HiddenPositions, sheetRows: number, sheetColumns: number, merged: MergedCells) {
         this.#rows = rows;
         this.#columns = columns;
         this.#sheetRows = sheetRows;
         this.#sheetColumns = sheetColumns;
+        this.#merged = merged;
         this.rowCount = sheetRows - rows.hiddenBefore(sheetRows);
         this.columnCount = sheetColumns - columns.hiddenBefore(sheetColumns);
     }
@@ -30,10 +34,15 @@ export class SheetPlaces {
     /** The places of `sheet` as it stands, inside its Workbook's size (ADR-0460). */
     static of(sheet: Sheet): SheetPlaces {
         const { rows, columns } = sheet.workbook.size;
-        return new SheetPlaces(rowsNotShown(sheet), sheet.hiddenColumns, rows, columns);
+        return new SheetPlaces(rowsNotShown(sheet), sheet.hiddenColumns, rows, columns, sheet.mergedCells);
     }
 
-    /** Whether these are the places of `sheet` as it stands now. */
+    /** These places, with the cells `merged` says are merged. */
+    withMerged(merged: MergedCells): SheetPlaces {
+        return merged === this.#merged ? this : new SheetPlaces(this.#rows, this.#columns, this.#sheetRows, this.#sheetColumns, merged);
+    }
+
+    /** Whether these are the places of `sheet` as it stands now: which cells are merged aside, which moves no row and no column. */
     isOf(sheet: Sheet): boolean {
         const { rows, columns } = sheet.workbook.size;
         return rows === this.#sheetRows && columns === this.#sheetColumns
@@ -53,6 +62,20 @@ export class SheetPlaces {
     /** The columns the Sheet hides. */
     get hiddenColumns(): HiddenPositions {
         return this.#columns;
+    }
+
+    /** The Sheet's Merged Cells. */
+    get mergedCells(): MergedCells {
+        return this.#merged;
+    }
+
+    /** The Merged Cells as the grid is told them: the part of each it shows, where that is more than one cell. */
+    get mergedRanges(): MergedRanges {
+        this.#mergedRanges ??= this.#merged.isEmpty ? MergedRanges.none : MergedRanges.of(this.#merged.ranges.flatMap(range => {
+            const shown = this.#shownOf(range);
+            return shown === undefined || (shown.rowCount === 1 && shown.columnCount === 1) ? [] : [shown];
+        }));
+        return this.#mergedRanges;
     }
 
     /** The Sheet row the grid shows at `row`. */
@@ -92,13 +115,26 @@ export class SheetPlaces {
         return this.#columns.has(column) ? undefined : this.#columns.shownIndexOf(column);
     }
 
-    /** The Sheet address of the grid's cell at `position`. */
+    /** The Sheet address of the grid's cell at `position`: of a Merged Cell, its first cell's, whichever of its cells it is. */
     address(position: CellPosition): CellAddress {
+        const at = this.place(position);
+        const merged = this.#merged.at(at);
+        return merged === undefined ? at : merged.first;
+    }
+
+    /** The Sheet's own row and column at `position`, a cell another covers included. */
+    place(position: CellPosition): CellAddress {
         return new CellAddress(this.sheetRow(position.row), this.sheetColumn(position.column));
     }
 
-    /** The grid's cell that shows `address`, or `undefined` where its row or its column is hidden. */
+    /** The grid's cell that shows `address`, or `undefined` where its row or its column is hidden. A Merged Cell stands where
+     * the first cell of it that is not hidden does. */
     position(address: CellAddress): CellPosition | undefined {
+        const merged = this.#merged.at(address);
+        if (merged !== undefined) {
+            const shown = this.#shownOf(merged);
+            return shown === undefined ? undefined : { row: shown.topRow, column: shown.leftColumn };
+        }
         const row = this.gridRow(address.row);
         const column = this.gridColumn(address.column);
         return row === undefined || column === undefined ? undefined : { row, column };
@@ -107,12 +143,30 @@ export class SheetPlaces {
     /**
      * The Sheet's range a grid rectangle covers: from the Sheet cell of its top-left to that of its bottom-right, the
      * hidden rows and columns between included, as Excel's selection of rows 4 to 7 over hidden 5 and 6 is 4:7
-     * (ADR-0731 section 3).
+     * (ADR-0731 section 3). A Merged Cell whose first or last rows or columns are hidden is covered whole where the rectangle
+     * covers all that is shown of it (ADR-0877).
      */
     range(range: SelectionRange): CellRange {
-        return new CellRange(
-            new CellAddress(this.sheetRow(range.topRow), this.sheetColumn(range.leftColumn)),
-            new CellAddress(this.sheetRow(range.topRow + range.rowCount - 1), this.sheetColumn(range.leftColumn + range.columnCount - 1)));
+        const covered = this.span(range);
+        if (this.showsAll || this.#merged.isEmpty) return covered;
+        let { row: top, column: left } = covered.first;
+        let { row: bottom, column: right } = covered.last;
+        for (const merged of this.#merged.touching(covered)) {
+            const shown = this.#shownOf(merged);
+            if (shown === undefined || shown.topRow < range.topRow || shown.leftColumn < range.leftColumn
+                || shown.topRow + shown.rowCount > range.topRow + range.rowCount || shown.leftColumn + shown.columnCount > range.leftColumn + range.columnCount) continue;
+            top = Math.min(top, merged.first.row);
+            left = Math.min(left, merged.first.column);
+            bottom = Math.max(bottom, merged.last.row);
+            right = Math.max(right, merged.last.column);
+        }
+        return new CellRange(new CellAddress(top, left), new CellAddress(bottom, right));
+    }
+
+    /** The Sheet's rows and columns a grid rectangle spans, whatever is merged there: what a command on whole rows or columns acts on. */
+    span(range: SelectionRange): CellRange {
+        return new CellRange(this.place({ row: range.topRow, column: range.leftColumn }),
+            this.place({ row: range.topRow + range.rowCount - 1, column: range.leftColumn + range.columnCount - 1 }));
     }
 
     /**
@@ -133,9 +187,14 @@ export class SheetPlaces {
     /**
      * The grid rectangle that shows `range`: from its first shown row and column to its last, or `undefined` where every
      * row or every column of it is hidden. A whole row or column runs over Excel's size, and is shown as far as the Sheet
-     * Size's own edge (ADR-0460).
+     * Size's own edge (ADR-0460). A range inside a Merged Cell is shown as the whole of it (ADR-0877).
      */
     selection(range: CellRange): SelectionRange | undefined {
+        const merged = this.#merged.at(range.first);
+        return this.#shownOf(merged !== undefined && merged.last.row >= range.last.row && merged.last.column >= range.last.column ? merged : range);
+    }
+
+    #shownOf(range: CellRange): SelectionRange | undefined {
         const top = this.#rows.shownIndexOf(range.first.row);
         const bottom = Math.min(this.#rows.shownIndexOf(range.last.row + 1), this.rowCount) - 1;
         const left = this.#columns.shownIndexOf(range.first.column);

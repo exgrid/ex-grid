@@ -14,8 +14,8 @@ import {
 import { checkedDataValidation, writeDataValidations, writeExtensionDataValidations, type XlsxDataValidation } from './data-validation';
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
-    autoFilterReference, isValidTableName, tableLastDataRow, tableLastRow, tableReference,
-    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable, type XlsxTableStyle,
+    autoFilterReference, isValidTableName, mergedCellReference, tableLastDataRow, tableLastRow, tableReference,
+    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxMergedCell, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable, type XlsxTableStyle,
 } from './model';
 import {
     commentsContent, commentsType, contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace,
@@ -23,6 +23,7 @@ import {
     sheetMetadataType, stylesContent, stylesType, tableContent, tableType, threadedCommentsContent, threadedCommentType, vmlDrawingContent,
     vmlDrawingType, workbookContent, worksheetContent, worksheetType,
 } from './names';
+import { checkMergedCells, writeMergedCells } from './merged-cells';
 import { defaultMaxUncompressedBytes } from './pacer';
 import { defaultStyles, firstCustomNumberFormat, type XlsxColor, type XlsxStyles } from './styles';
 import { writeText } from './string-item';
@@ -209,6 +210,13 @@ export interface XlsxSheetWriter {
      * moment, an id that is no GUID in braces or is another comment's in the workbook, or what `addNote` refuses is refused.
      */
     addCommentThread(thread: XlsxCommentThread): void;
+    /**
+     * Gives the sheet its Merged Cells, all of them, at any time before it ends (ECMA-376 Part 1, §18.3.1.55): a `mergeCells`
+     * element after the cells. What the cells beneath one hold is written as any cell's, and Excel hides it. A second list, a
+     * Merged Cell of one cell or outside the sheet, two that share a cell, or one over an Excel Table of the sheet is refused:
+     * Excel repairs such a file by dropping them.
+     */
+    mergeCells(cells: readonly XlsxMergedCell[]): void;
     /** Begins `row` with the cell format of its own that its empty cells take (`customFormat`), after every row written
      * before it; the row's cells, if any, are then written as any others. A row written before, or one that already holds
      * a cell, is refused. */
@@ -1005,6 +1013,7 @@ class SheetWriter implements XlsxSheetWriter {
     readonly #columns: readonly XlsxColumnInput[];
     readonly #comments: PlacedComment[] = [];
     readonly #commented = new Set<string>();
+    #merged: readonly XlsxMergedCell[] | undefined;
     #rowOpen = false;
     #ended = false;
     #row = -1;
@@ -1181,6 +1190,13 @@ class SheetWriter implements XlsxSheetWriter {
         this.#owner.takeCommentIds(ids, `${at} of the sheet '${this.name}'`);
         this.#commented.add(at);
         this.#comments.push(placed);
+    }
+    mergeCells(cells: readonly XlsxMergedCell[]): void {
+        this.#checkOpen();
+        if (this.#merged !== undefined) throw new Error(`The sheet '${this.name}' already has its Merged Cells; they are given at once.`);
+        const copy = Object.freeze(cells.map(cell => Object.freeze({ ...cell })));
+        checkMergedCells(copy);
+        this.#merged = copy;
     }
 
     #checkOpen(): void {
@@ -1466,6 +1482,14 @@ class SheetWriter implements XlsxSheetWriter {
         if (filter !== undefined && covered !== undefined) {
             throw new Error(`The AutoFilter of the sheet '${this.name}' (${autoFilterReference(filter)}) covers the table '${covered.table.name}' (${tableReference(covered.table)}), which has its own.`);
         }
+        const merged = this.#merged === undefined ? [] : this.#merged;
+        for (const { table } of this.#tables) {
+            const over = merged.find(cell => cell.firstRow <= table.headerRow + table.dataRows && table.headerRow <= cell.lastRow
+                && cell.firstColumn < table.firstColumn + table.columns.length && table.firstColumn <= cell.lastColumn);
+            if (over !== undefined) {
+                throw new Error(`The Merged Cell ${mergedCellReference(over)} of the sheet '${this.name}' covers cells of the table '${table.name}' (${tableReference(table)}), which holds none.`);
+            }
+        }
         this.#ended = true;
         const xml = this.#xml;
         this.#fillTo(maxRows);
@@ -1486,6 +1510,7 @@ class SheetWriter implements XlsxSheetWriter {
             xml.attribute('r:id', this.#owner.addComments({ sheet: this.#index, placed: this.#comments, columns: this.#columns, hiddenRows: this.#hidden }));
             xml.end();
         }
+        if (merged.length > 0) writeMergedCells(xml, merged);
         if (this.#tables.length > 0) {
             xml.start('tableParts');
             xml.attribute('count', String(this.#tables.length));

@@ -174,7 +174,6 @@ export function elementNotCarried(element: XlsxElement): ElementNotCarried[] {
                 for (const held of extension.children) kinds.push(...elementNotCarried(held));
             }
             break;
-        case 'mergeCells': add('mergedCells'); break;
         case 'hyperlinks': add('hyperlinks'); break;
         case 'drawing':
         case 'picture':

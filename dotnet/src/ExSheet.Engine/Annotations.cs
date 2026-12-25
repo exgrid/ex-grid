@@ -41,6 +41,9 @@ internal sealed class Annotations
     /// <summary>The ones on a cell of <paramref name="range"/>.</summary>
     public Annotations Within(CellRange range) => Of(List.Where(cell => range.Contains(cell.Address)));
 
+    /// <summary>These without the ones on a cell <paramref name="merged"/> covers, where no reader would see them (ADR-0877).</summary>
+    public Annotations Uncovered(MergedCells merged) => merged.IsEmpty ? this : Of(List.Where(cell => !merged.IsCovered(cell.Address)));
+
     /// <summary>Whether <paramref name="other"/> says the same of the same cells.</summary>
     public bool IsSameAs(Annotations other) => ReferenceEquals(this, other) || List.SequenceEqual(other.List);
 

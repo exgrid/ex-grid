@@ -8724,12 +8724,6 @@
               "customRowHeights": true,
               "hiddenRows": true,
               "frozenPanes": false,
-              "hiddenRowRuns": [
-                [
-                  3,
-                  4
-                ]
-              ],
               "rowHeights": [
                 [
                   0,
@@ -8745,6 +8739,12 @@
                   5,
                   5,
                   409.5
+                ]
+              ],
+              "hiddenRowRuns": [
+                [
+                  3,
+                  4
                 ]
               ]
             },
@@ -8884,6 +8884,412 @@
           },
           null,
           null
+        ]
+      }
+    },
+    {
+      "name": "ADR-0877 §7: Merged Cells are written after the cells, the protection and the AutoFilter, as Excel writes them, and read back",
+      "steps": [
+        {
+          "addSheet": "Report",
+          "protected": true
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "inlineString",
+            "text": "Limits"
+          }
+        },
+        {
+          "mergeCells": [
+            [
+              0,
+              0,
+              0,
+              2
+            ],
+            [
+              1,
+              1,
+              3,
+              1
+            ],
+            [
+              4,
+              0,
+              1048575,
+              0
+            ]
+          ]
+        },
+        {
+          "autoFilter": {
+            "headerRow": 5,
+            "firstColumn": 3,
+            "lastRow": 8,
+            "lastColumn": 4,
+            "columns": []
+          }
+        },
+        {
+          "addSheet": "None"
+        },
+        {
+          "mergeCells": []
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "read": [
+        "sheets"
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Limits</t></is></c></row></sheetData><sheetProtection sheet=\"1\" objects=\"1\" scenarios=\"1\" /><autoFilter ref=\"D6:E9\" /><mergeCells count=\"3\"><mergeCell ref=\"A1:C1\" /><mergeCell ref=\"B2:B4\" /><mergeCell ref=\"A5:A1048576\" /></mergeCells></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /></worksheet>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Report\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"None\" sheetId=\"2\" r:id=\"rId2\" /></sheets><definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'Report'!$D$6:$E$9</definedName></definedNames><calcPr calcId=\"191029\" /></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /></Types>"
+          ]
+        ],
+        "read": {
+          "sheets": [
+            {
+              "columns": [],
+              "rows": [],
+              "cells": [
+                {
+                  "at": "A1",
+                  "type": "inlineString",
+                  "value": null,
+                  "text": "Limits"
+                }
+              ],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "tabSelected": "1",
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "15"
+                  }
+                },
+                {
+                  "name": "sheetProtection",
+                  "attributes": {
+                    "sheet": "1",
+                    "objects": "1",
+                    "scenarios": "1"
+                  }
+                }
+              ],
+              "customRowHeights": false,
+              "hiddenRows": false,
+              "frozenPanes": false,
+              "autoFilter": {
+                "reference": "D6:E9",
+                "filter": {
+                  "headerRow": 5,
+                  "firstColumn": 3,
+                  "lastRow": 8,
+                  "lastColumn": 4,
+                  "columns": []
+                },
+                "notRead": []
+              },
+              "mergedCells": [
+                "A1:C1",
+                "B2:B4",
+                "A5:A1048576"
+              ]
+            },
+            {
+              "columns": [],
+              "rows": [],
+              "cells": [],
+              "otherElements": [
+                {
+                  "name": "sheetViews",
+                  "children": [
+                    {
+                      "name": "sheetView",
+                      "attributes": {
+                        "workbookViewId": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "sheetFormatPr",
+                  "attributes": {
+                    "defaultRowHeight": "15"
+                  }
+                }
+              ],
+              "customRowHeights": false,
+              "hiddenRows": false,
+              "frozenPanes": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0877 §7: a Merged Cell of one cell, reversed or outside the sheet, two that share a cell, or a second list is refused; merges side by side and one above another are not",
+      "steps": [
+        {
+          "addSheet": "Report"
+        },
+        {
+          "mergeCells": [
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "mergeCells": [
+            [
+              2,
+              0,
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "mergeCells": [
+            [
+              0,
+              -1,
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "mergeCells": [
+            [
+              0,
+              16383,
+              0,
+              16384
+            ]
+          ]
+        },
+        {
+          "mergeCells": [
+            [
+              0,
+              0,
+              1,
+              1
+            ],
+            [
+              1,
+              1,
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "mergeCells": [
+            [
+              5,
+              0,
+              9,
+              0
+            ],
+            [
+              0,
+              2,
+              8,
+              3
+            ],
+            [
+              7,
+              0,
+              7,
+              2
+            ]
+          ]
+        },
+        {
+          "mergeCells": [
+            [
+              4,
+              1,
+              4,
+              9
+            ],
+            [
+              0,
+              0,
+              9,
+              0
+            ],
+            [
+              0,
+              1,
+              3,
+              4
+            ],
+            [
+              0,
+              5,
+              3,
+              5
+            ],
+            [
+              5,
+              1,
+              5,
+              2
+            ]
+          ]
+        },
+        {
+          "mergeCells": []
+        },
+        {
+          "complete": true
+        }
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          {
+            "kind": "argument",
+            "message": "A Merged Cell of rows 0 to 0 and columns 0 to 0 is not two cells or more inside the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "A Merged Cell of rows 2 to 1 and columns 0 to 1 is not two cells or more inside the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "A Merged Cell of rows 0 to 0 and columns -1 to 1 is not two cells or more inside the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "A Merged Cell of rows 0 to 0 and columns 16383 to 16384 is not two cells or more inside the sheet."
+          },
+          {
+            "kind": "argument",
+            "message": "The Merged Cells A1:B2 and B2:C3 share a cell."
+          },
+          {
+            "kind": "argument",
+            "message": "The Merged Cells A6:A10 and A8:C8 share a cell."
+          },
+          null,
+          {
+            "kind": "invalidOperation",
+            "message": "The sheet 'Report' already has its Merged Cells; they are given at once."
+          },
+          null
+        ]
+      }
+    },
+    {
+      "name": "ADR-0877 §7: a Merged Cell over an Excel Table of the sheet is refused as the sheet ends",
+      "steps": [
+        {
+          "addSheet": "Trades"
+        },
+        {
+          "addTable": {
+            "name": "Positions",
+            "headerRow": 1,
+            "firstColumn": 1,
+            "columns": [
+              "Desk"
+            ],
+            "dataRows": 2
+          }
+        },
+        {
+          "write": {
+            "at": "B2",
+            "type": "sharedString",
+            "text": "Desk"
+          }
+        },
+        {
+          "mergeCells": [
+            [
+              3,
+              0,
+              5,
+              1
+            ]
+          ]
+        },
+        {
+          "complete": true
+        }
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          {
+            "kind": "invalidOperation",
+            "message": "The Merged Cell A4:B6 of the sheet 'Trades' covers cells of the table 'Positions' (B2:B4), which holds none."
+          }
         ]
       }
     }

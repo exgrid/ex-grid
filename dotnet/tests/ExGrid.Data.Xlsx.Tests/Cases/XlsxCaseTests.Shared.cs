@@ -72,6 +72,9 @@ public partial class XlsxCaseTests
             case "commentThread":
                 Last(writer).AddCommentThread(ThreadInput(argument!.AsObject()));
                 return false;
+            case "mergeCells":
+                Last(writer).MergeCells([.. argument!.AsArray().Select(corners => new XlsxMergedCell((int)corners![0]!, (int)corners[1]!, (int)corners[2]!, (int)corners[3]!))]);
+                return false;
             case "flush":
                 await Last(writer).FlushAsync(Token);
                 return false;
@@ -879,6 +882,11 @@ public partial class XlsxCaseTests
                     // The data validations, only where the sheet has some.
                     if (sheet.DataValidations is { } validations && (validations.Validations.Count > 0 || validations.NotRead.Count > 0))
                         shown["dataValidations"] = DataValidationsAnswer(validations);
+                    // The Merged Cells, and the references of one that name no range, only where the sheet has one, for the same reason.
+                    if (sheet.MergedCells.Count > 0)
+                        shown["mergedCells"] = new JsonArray([.. sheet.MergedCells.Select(cell => (JsonNode)cell.Reference)]);
+                    if (sheet.MergedCellsNotRead.Count > 0)
+                        shown["mergedCellsNotRead"] = new JsonArray([.. sheet.MergedCellsNotRead.Select(reference => (JsonNode)reference)]);
                     sheets.Add(shown);
                     everyBatch.Add(batches);
                 }

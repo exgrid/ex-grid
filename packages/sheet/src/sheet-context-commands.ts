@@ -20,6 +20,8 @@ export const sheetCommandIds: Readonly<Record<SheetContextCommand, string>> = Ob
     unhideRows: 'exsheet.unhide-rows',
     hideColumns: 'exsheet.hide-columns',
     unhideColumns: 'exsheet.unhide-columns',
+    mergeCells: 'exsheet.merge-cells',
+    unmergeCells: 'exsheet.unmerge-cells',
     sortAscending: 'exsheet.sort-ascending',
     sortDescending: 'exsheet.sort-descending',
     customSort: 'exsheet.custom-sort',
@@ -33,8 +35,8 @@ export const sheetCommandIds: Readonly<Record<SheetContextCommand, string>> = Ob
 });
 
 const commands: readonly SheetContextCommand[] = [
-    'insertRows', 'deleteRows', 'insertColumns', 'deleteColumns', 'hideRows', 'unhideRows', 'hideColumns', 'unhideColumns', 'sortAscending',
-    'sortDescending', 'customSort', 'newComment', 'newNote', 'replyToComment', 'deleteComment', 'editNote', 'deleteNote', 'formatCells',
+    'insertRows', 'deleteRows', 'insertColumns', 'deleteColumns', 'hideRows', 'unhideRows', 'hideColumns', 'unhideColumns', 'mergeCells', 'unmergeCells',
+    'sortAscending', 'sortDescending', 'customSort', 'newComment', 'newNote', 'replyToComment', 'deleteComment', 'editNote', 'deleteNote', 'formatCells',
 ];
 const commandOfId: ReadonlyMap<string, SheetContextCommand> = new Map(commands.map(command => [sheetCommandIds[command], command]));
 
@@ -55,6 +57,8 @@ export function sheetCommandWord(words: SheetWords, id: string): string | undefi
 export interface SheetContextActions {
     readonly structure: (edit: SheetEdit) => void;
     readonly hide: (rows: boolean, hide: boolean, ranges: readonly CellRange[]) => void;
+    /** Merge Cells or Unmerge Cells over the Selection, as the toolbar's list does it (ADR-0877). */
+    readonly merge: (kind: 'mergeCells' | 'unmergeCells') => void;
     /** Sort A to Z, Sort Z to A or Custom Sort… over the Selection, as the toolbar's Sort menu does it (ADR-0732). */
     readonly sort: (kind: SheetSortChoice) => void;
     readonly formatCells: () => void;
@@ -79,7 +83,7 @@ export function sheetContextCommands(selection: readonly SelectionRange[], exten
         enabled: span !== undefined,
         invoke: () => {
             if (span === undefined) throw new Error('Internal: a disabled command is never run.');
-            actions.structure(edit(places.range(span)));
+            actions.structure(edit(places.span(span)));
         },
     });
     const hiding = (rows: boolean): readonly GridCommand[] => {
@@ -87,10 +91,21 @@ export function sheetContextCommands(selection: readonly SelectionRange[], exten
             ? range.leftColumn === 0 && range.columnCount === extent.columnCount
             : range.topRow === 0 && range.rowCount === extent.rowCount);
         if (!whole) return [];
-        const ranges = selection.map(range => places.range(range));
+        const ranges = selection.map(range => places.span(range));
         return [
             { id: rows ? sheetCommandIds.hideRows : sheetCommandIds.hideColumns, enabled: true, invoke: () => { actions.hide(rows, true, ranges); } },
             { id: rows ? sheetCommandIds.unhideRows : sheetCommandIds.unhideColumns, enabled: true, invoke: () => { actions.hide(rows, false, ranges); } },
+        ];
+    };
+    // Merge Cells where a range is more than the one cell a Merged Cell is, Unmerge Cells where one is merged (ADR-0877 section 2).
+    const merging = (): readonly GridCommand[] => {
+        const merged = places.mergedCells;
+        const ranges = selection.map(range => places.range(range));
+        const merge = ranges.some(range => range.cellCount > 1 && merged.at(range.first)?.equals(range) !== true);
+        const unmerge = ranges.some(range => merged.touching(range).length > 0);
+        return [
+            ...(merge ? [{ id: sheetCommandIds.mergeCells, enabled: true, invoke: () => { actions.merge('mergeCells'); } }] : []),
+            ...(unmerge ? [{ id: sheetCommandIds.unmergeCells, enabled: true, invoke: () => { actions.merge('unmergeCells'); } }] : []),
         ];
     };
     return [
@@ -100,6 +115,7 @@ export function sheetContextCommands(selection: readonly SelectionRange[], exten
         structure(sheetCommandIds.deleteColumns, r => SheetEdit.deleteColumns(r.first.column, r.columnCount)),
         ...hiding(true),
         ...hiding(false),
+        ...merging(),
         // Excel's Sort submenu, flat (ADR-0732 section 5): several ranges are refused when it runs, in Excel's words.
         { id: sheetCommandIds.sortAscending, enabled: selection.length > 0, invoke: () => { actions.sort('ascending'); } },
         { id: sheetCommandIds.sortDescending, enabled: selection.length > 0, invoke: () => { actions.sort('descending'); } },

@@ -111,6 +111,7 @@ export const sheetToolbarPictures: Readonly<Record<SheetToolbarIcon, string>> = 
     decreaseIndent: '<path stroke-width="1.5" d="M2 3h12M8.5 6.5H14M8.5 10H14M2 13.5h12M5 6 2.5 8.25 5 10.5"/>',
     increaseIndent: '<path stroke-width="1.5" d="M2 3h12M8.5 6.5H14M8.5 10H14M2 13.5h12M2.5 6 5 8.25 2.5 10.5"/>',
     wrapText: '<path stroke-width="1.5" d="M2 3h12M2 7.5h9.75a2.25 2.25 0 0 1 0 4.5H8.5M2 12h3.5M10.25 10 8.25 12l2 2"/>',
+    mergeCells: '<path stroke-width="1.5" d="M2 2.5h12v11H2zM2 5.5h12M2 10.5h12M8 2.5v3M8 10.5v3M4 8h2.5M12 8H9.5M5.5 6.9 6.75 8 5.5 9.1M10.5 6.9 9.25 8l1.25 1.1"/>',
     percent: '<path stroke-width="1.5" d="M3 13 13 3"/><circle cx="4.5" cy="4.5" r="1.75" stroke-width="1.25"/><circle cx="11.5" cy="11.5" r="1.75" stroke-width="1.25"/>',
     formatCells: '<path stroke-width="1.25" d="M2 2.5h12v11H2zM2 5.5h12M5 5.5v8"/><path stroke-width="1.25" d="M8 9h4M8 11.5h3"/>',
     comma: '<circle cx="8" cy="9" r="1.5" fill="currentColor" stroke="none"/><path stroke-width="1.5" d="M9.4 9.2c0 2.2-.8 3.6-2.4 4.6"/>',

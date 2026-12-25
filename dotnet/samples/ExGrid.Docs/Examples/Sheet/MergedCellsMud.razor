@@ -1,0 +1,40 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => Change(SheetEdit.UnmergeCells(Desk))">Unmerge A4:A6</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => Change(SheetEdit.MergeCells(Desk))">Merge A4:A6</MudButton>
+    <MudText Typo="Typo.body2">@Merged</MudText>
+</MudStack>
+
+@* Merge & Centre is not in the default row: a row of its own holds it beside that one. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true" Chrome="MudSheetChrome.Default"
+             ViewportHeight="470" ViewportWidth="ViewportSize.Stretch">
+        <ToolbarContent>
+            <DefaultToolbarRow />
+            <ToolbarRow Label="Cells" KeyTip="C">
+                <MergeCellsItem />
+                <ToolbarSeparator />
+                <WrapTextItem />
+            </ToolbarRow>
+        </ToolbarContent>
+    </ExSheet>
+</MudExGridPaper>
+
+@code {
+    private static readonly CellRange[] Desk = [CellRange.Parse("A4:A6")];
+
+    private ExSheet? _sheet;
+
+    private SheetDocument _document = LimitReport.Document();
+
+    // What the document records: a merged cell is its range, and its first cell holds its value.
+    private string Merged => $"Merged: {string.Join(", ", _document.MergedCells.Ranges)}.";
+
+    private void Changed(SheetDocument document) => _document = document;
+
+    private Task Change(SheetEdit edit) => _sheet!.DoAsync(edit);
+}

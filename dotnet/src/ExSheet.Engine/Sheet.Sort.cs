@@ -39,6 +39,9 @@ public sealed partial class Sheet
             if (!HiddenRows.Has(row) && !FilteredRows.Has(row)) rows.Add(row);
         }
         if (rows.Count == 0) return new SortPlan(new SheetRefusal(SheetRefusalReason.SortRangeEmpty, $"{range} holds nothing to sort."), [], new Dictionary<int, int>());
+        var sorted = MergedCells.Touching(new CellRange(new CellAddress(top, range.First.Column), new CellAddress(lastRow, range.Last.Column)));
+        if (sorted.Count > 0)
+            return new SortPlan(new SheetRefusal(SheetRefusalReason.CutsMergedCell, $"{range} holds the Merged Cell {sorted[0]}, and a sort would move its rows apart."), [], new Dictionary<int, int>());
         List<(IReadOnlyList<Value?> Values, bool Descending)> keys = [.. levels.Select(level =>
             ((IReadOnlyList<Value?>)[.. rows.Select(row => GetValue(new CellAddress(row, level.Column)))], level.Descending))];
         for (var i = 0; i < keys.Count; i++)

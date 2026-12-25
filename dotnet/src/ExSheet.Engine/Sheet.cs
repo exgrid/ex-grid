@@ -102,6 +102,7 @@ public sealed partial class Sheet
         _dataValidations = document.DataValidations;
         _annotations = ExSheet.Engine.Annotations.Of(document.Annotations);
         RowHeights = document.RowHeights;
+        MergedCells = document.MergedCells;
         foreach (var run in document.Columns)
         {
             for (var column = run.First; column <= run.Last; column++) _columnFormats[column] = Opened(run.Level);
@@ -177,6 +178,7 @@ public sealed partial class Sheet
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),
             RowHeights = RowHeights,
+            MergedCells = MergedCells,
             NormalFont = Workbook.NormalFont,
         };
 
@@ -309,12 +311,14 @@ public sealed partial class Sheet
     internal SheetChange EnterInto(IReadOnlyList<CellAddress> cells, CellAddress enteredAt, string typed)
     {
         var (entered, _) = ReadTyped(enteredAt, typed, pasted: false);
+        // Of a Merged Cell, its first cell (ADR-0877).
+        List<CellAddress> written = [.. cells.Where(cell => !MergedCells.IsCovered(cell))];
         if (entered is not { IsFormula: true })
         {
-            return Enter(cells.Select(cell => new KeyValuePair<CellAddress, string>(cell, typed)), pasted: false);
+            return Enter(written.Select(cell => new KeyValuePair<CellAddress, string>(cell, typed)), pasted: false);
         }
-        var entries = new List<KeyValuePair<CellAddress, Entry?>>(cells.Count);
-        foreach (var cell in cells)
+        var entries = new List<KeyValuePair<CellAddress, Entry?>>(written.Count);
+        foreach (var cell in written)
         {
             entries.Add(new(cell, ReferenceShift.Shift(entered, cell.Row - enteredAt.Row, cell.Column - enteredAt.Column)));
         }

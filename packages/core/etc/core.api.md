@@ -1406,6 +1406,7 @@ export interface GridErrorStepRequest {
 // @public
 export interface GridExtent {
     readonly columnCount: number;
+    readonly mergedCells?: MergedRanges;
     readonly rowCount: number;
 }
 
@@ -2370,6 +2371,7 @@ export interface GridSelection {
     readonly extent: CellPosition | undefined;
     readonly focus: CellPosition | undefined;
     readonly focusRange: SelectionRange | undefined;
+    readonly focusSpan: SelectionRange | undefined;
     readonly isEmpty: boolean;
     readonly ranges: readonly SelectionRange[];
     wholeColumns(extent: GridExtent): readonly number[];
@@ -2457,6 +2459,7 @@ export interface GridSourceState<Row> {
     readonly groupSpans?: GroupSpans<Row>;
     readonly lastError?: unknown;
     readonly loading: boolean;
+    readonly mergedCells?: MergedRanges;
     readonly pinned?: readonly BeyondRow<Row>[];
     readonly restored?: GridRestored<Row>;
     readonly rowHeights?: RowHeights;
@@ -2854,6 +2857,18 @@ export interface MenuKey {
 
 // @public
 export type MenuKeyKind = 'none' | 'move' | 'run' | 'close' | 'filterFirst' | 'filterLast' | 'filterSearch';
+
+// @public
+export class MergedRanges {
+    at(position: CellPosition): SelectionRange | undefined;
+    equals(other: MergedRanges): boolean;
+    grown(range: SelectionRange): SelectionRange;
+    get isEmpty(): boolean;
+    static readonly none: MergedRanges;
+    static of(ranges: Iterable<SelectionRange>): MergedRanges;
+    readonly ranges: readonly SelectionRange[];
+    touching(range: SelectionRange): readonly SelectionRange[];
+}
 
 // @public
 export const nameBoxFieldAttribute = "data-ex-name-box-field";

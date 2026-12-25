@@ -461,7 +461,7 @@ describe('edits, Cell Formats and Linked Tables across the bridge (ADR-0370 sect
         if (!('thrown' in refused) || refused.thrown.kind !== 'repeatedKey') throw new Error(`The snapshot was not refused: ${JSON.stringify(refused)}`);
         expect(JSON.parse(refused.thrown.repeatedKey)).toMatchObject({
             table: 'Rates', keyColumns: ['Code'], keys: ['USD'], repeats: ['usd'], firstRow: 0, secondRow: 1,
-            change: { valueChanges: [], recalculated: [], rows: [], columns: [], reformatsUnnamedRows: false, resizesRows: false },
+            change: { valueChanges: [], recalculated: [], rows: [], columns: [], reformatsUnnamedRows: false, resizesRows: false, mergesCells: false },
         });
         expect(sheet.linkedTables()).toMatchObject([{ isWaiting: true }]);
         expect(sheet.pushLinkedTable('Nothing', '[]')).toMatchObject({ thrown: { kind: 'invalidOperation' } });
@@ -685,7 +685,7 @@ describe('words across the bridge (ADR-0370 section 10, ADR-0036)', () => {
         expect(ids).toContain(gridCommandIds.copy);
         expect(ids).toEqual(expect.arrayContaining([
             'exsheet.insert-rows', 'exsheet.delete-rows', 'exsheet.insert-columns', 'exsheet.delete-columns', 'exsheet.hide-rows',
-            'exsheet.unhide-rows', 'exsheet.hide-columns', 'exsheet.unhide-columns', 'exsheet.sort-ascending', 'exsheet.sort-descending',
+            'exsheet.unhide-rows', 'exsheet.hide-columns', 'exsheet.unhide-columns', 'exsheet.merge-cells', 'exsheet.unmerge-cells', 'exsheet.sort-ascending', 'exsheet.sort-descending',
             'exsheet.custom-sort', 'exsheet.new-comment', 'exsheet.new-note', 'exsheet.reply-to-comment', 'exsheet.delete-comment', 'exsheet.edit-note',
             'exsheet.delete-note', 'exsheet.format-cells', 'exsheet.summary-refused',
         ]));
@@ -903,7 +903,8 @@ function formatCellsContents(view: WireFormatCells): HTMLElement {
     const places = view.number.takesDecimalPlaces ? '<input type="number" min="0" max="30" required data-ex-format-set="places">' : '';
     const swatches = view.swatches.flat().map(swatch => `<input type="radio" name="fill" aria-label="${swatch.name}" data-ex-format-set="colour" data-ex-format-value="fill:${String(swatch.index)}">`).join('');
     const placement = '<select data-ex-format-set="verticalAlignment"><option value="top"></option><option value="center"></option><option value="bottom"></option></select>'
-        + '<input type="number" min="0" max="250" required data-ex-format-set="indent"><input type="checkbox" data-ex-format-set="wrap">';
+        + '<input type="number" min="0" max="250" required data-ex-format-set="indent"><input type="checkbox" data-ex-format-set="wrap">'
+        + '<input type="checkbox" data-ex-format-set="merged">';
     const font = listed('fontName', view.font.names) + listed('fontSize', view.font.sizes);
     contents.innerHTML = `<form novalidate data-ex-format-form>${tabs}${panel('number', categories + places)}${panel('alignment', placement)}${panel('font', font)}`
         + `${panel('border', '')}${panel('fill', `${swatches}<input type="text" data-ex-format-set="colourText" data-ex-format-value="fill">`)}`
@@ -968,6 +969,27 @@ describe('Format Cells filled with Razor (ADR-0410, ADR-0071)', () => {
         if (!('done' in format)) throw new Error(`The Cell Format was not read: ${JSON.stringify(format)}`);
         expect(JSON.parse(format.done)).toMatchObject({
             numberFormat: '0.000', fill: '#FF0000', locked: false, alignment: 'left', placement: { verticalAlignment: 'top', wrap: true, indent: 2 },
+        });
+    });
+
+    it('ADR-0877: Merge cells is drawn as the draft reads the Selection, and OK merges it', async () => {
+        const { element, sheet, dotnet } = await razorSheet(['formatCells']);
+        const merged = async (): Promise<HTMLInputElement> => {
+            expect(sheet.openFormatCells()).toEqual({ done: true });
+            const drawn = render(sheet, dotnet, (_name, json) => formatCellsContents(JSON.parse(json) as WireFormatCells)).at(-1);
+            const box = drawn?.contents.querySelector<HTMLInputElement>('[data-ex-format-set="merged"]');
+            if (box === null || box === undefined) throw new Error('Format Cells drew no Merge cells.');
+            await vi.waitFor(() => { expect(document.activeElement?.getAttribute('data-ex-format-tab')).toBe('number'); });
+            return box;
+        };
+        select(element, 'B2:C3');
+        const box = await merged();
+        expect([box.checked, box.indeterminate]).toEqual([false, false]);
+        box.click();
+        box.form?.querySelector<HTMLElement>('button[type="submit"]')?.click();
+        await vi.waitFor(() => {
+            const cell = element.querySelector('.ex-rows [aria-colspan]');
+            expect([cell?.getAttribute('aria-colspan'), cell?.getAttribute('aria-rowspan'), cell?.getAttribute('aria-colindex')]).toEqual(['2', '2', '2']);
         });
     });
 

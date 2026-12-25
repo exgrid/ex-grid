@@ -36,7 +36,7 @@ public sealed partial class Workbook
 
     /// <summary>
     /// Why no table can be <paramref name="table"/>, or <see langword="null"/> when one can: its name is no table's, or
-    /// something else has it, its range is no table's, or it shares cells with another table or an array's.
+    /// something else has it, its range is no table's, or it shares cells with another table, a Merged Cell or an array's.
     /// <paramref name="replacing"/> is the table whose place it takes.
     /// </summary>
     internal string? WhyNotTable(HeldTable table, HeldTable? replacing = null)
@@ -49,6 +49,7 @@ public sealed partial class Workbook
         if (LinkedStates.ContainsKey(name)) return $"'{name}' is a Linked Table's name.";
         if (SheetTables.WhyNotATable(table.Range, table.Columns, table.Table.HasHeaders, table.Table.HasTotals) is { } whyNot) return whyNot;
         if (others.Find(t => t.Sheet == table.Sheet && SheetTables.Overlap(t.Range, table.Range)) is { } other) return $"{table.Range} shares cells with the table '{other.Name}'.";
+        if (table.Sheet.MergedCells.Touching(table.Range) is [var merged, ..]) return $"{table.Range} holds a part of the Merged Cell {merged}, which a table does not (ADR-0877).";
         return table.Sheet.HoldsSpill(table.Range) ? $"{table.Range} holds a Formula's array, which a table does not." : null;
     }
 
@@ -179,7 +180,8 @@ public sealed partial class Workbook
     {
         var sheet = table.Sheet;
         var (first, last) = (table.Range.First, table.Range.Last);
-        bool Free(CellRange range) => !_held.Tables.Any(t => !ReferenceEquals(t, table) && t.Sheet == sheet && SheetTables.Overlap(t.Range, range)) && !sheet.HoldsSpill(range);
+        bool Free(CellRange range) => !_held.Tables.Any(t => !ReferenceEquals(t, table) && t.Sheet == sheet && SheetTables.Overlap(t.Range, range))
+            && sheet.MergedCells.Touching(range).Count == 0 && !sheet.HoldsSpill(range);
         CellRange Row(int at) => new(new CellAddress(at, first.Column), new CellAddress(at, last.Column));
         CellRange Column(int at) => new(new CellAddress(first.Row, at), new CellAddress(last.Row, at));
         var rows = 0;

@@ -180,6 +180,52 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Merged cells">
+        <p>
+            <b>Several cells can be one</b>, as a title over a table or a desk's name beside its books. Select them and choose
+            <b>Merge cells</b> in the Context Menu, or check it on Format Cells' Alignment tab (Ctrl+1), and <b>Unmerge cells</b> to have them back.
+            A merged cell is one cell to select, to type in and to copy, as Excel's is, and its first cell, at the top left, names it.
+        </p>
+        <ul>
+            <li>
+                <b>It holds one value, and hides none.</b> Merging cells that hold several keeps the first, and asks before the others are discarded,
+                saying how many. Nothing can be typed, pasted or filled under a merged cell afterwards, so no <code>SUM</code> counts a figure you
+                cannot see. A note or a comment is held to the same: the merged cell keeps one, that of the value it keeps.
+            </li>
+            <li>
+                <b>A selection takes it whole.</b> A drag, Shift with an arrow or a name typed in the Name Box that would cut one grows
+                until it does not. A press on a Column Heading takes that column alone, so a title over six columns does not
+                make each of them six wide.
+            </li>
+            <li>
+                <b>Rows and columns still come and go.</b> Inserted inside one, they make it larger; deleted, smaller. With its first row
+                hidden or filtered out, the part on screen shows its value. A Sort over merged cells, and a paste or a fill that would cut one,
+                is refused, saying so.
+            </li>
+            <li>
+                <b>Its text wraps in the room it has.</b> The rows do not grow to it, as in Excel: give them the height it needs. For a heading over
+                columns you go on to select one by one, <a href="exsheet/formatting#text-over-empty-cells">Centre Across Selection</a>
+                looks the same and merges nothing.
+            </li>
+            <li>
+                <b>On the Sheet Toolbar</b>, <code>MergeCellsItem</code> (<code>'mergeCells'</code> under React) is Excel's Merge &amp; Centre, with Merge
+                Across, Merge Cells and Unmerge Cells under its arrow, for a row of your own.
+            </li>
+            <li>
+                <b>From code</b>, <code>SheetEdit.MergeCells(ranges, across, center, discardOthers)</code> and
+                <code>SheetEdit.UnmergeCells(ranges)</code> through <code>DoAsync</code>
+                (<code>SheetEdit.mergeCells(ranges, { across, center, discardOthers })</code> and <code>do</code> under React). A merge that would discard a value or a note is
+                refused with <code>MergeWouldDiscard</code> unless you say that the others may go.
+                <code>SheetDocument.MergedCells</code> lists them, and an <code>.xlsx</code> <a href="exsheet/xlsx">carries them</a>.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(MergedCells)" Mud="typeof(MergedCellsMud)" CodeOpen="true" Files="@(["Examples/Sheet/LimitReport.cs"])">
+            Press any part of the title and all of it is selected; press D3, then Up twice and Down twice, and the Focus passes the two headings above as one cell each and is back in D3. Select C4:D5 and choose
+            Merge Cells from the arrow on the row named Cells: four figures would become one, so it asks. Hide row 4 and
+            <b>Rates</b> stands beside the rows left. The two buttons unmerge A4:A6 from code and merge it again.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Row heights and wrapped text">
         <p>
             <b>A row is as tall as the wrapped text in it.</b> Turn on Wrap Text for a cell, a column or a row, and its text stands on
@@ -540,7 +586,8 @@
             <code>FreezePanesItem</code> (<code>'freezePanes'</code>), Excel's View tab's Freeze Panes, for a row of
             your own keyed W (<a href="exsheet/workbook#frozen-panes">Frozen Panes</a>). The Home tab's vertical alignments, indents and
             Wrap Text are items too, left out of the default row for its width
-            (<a href="exsheet/formatting#row-heights-and-wrapped-text">Row heights and wrapped text</a>), and so are its Font, Font Size, and
+            (<a href="exsheet/formatting#row-heights-and-wrapped-text">Row heights and wrapped text</a>), and so are Merge &amp; Centre
+            (<a href="exsheet/formatting#merged-cells">Merged cells</a>) and its Font, Font Size, and
             Increase and Decrease Font Size (<a href="exsheet/formatting#typefaces-and-sizes">Typefaces and sizes</a>).
             <code>ConditionalFormatItem</code> (<code>'conditionalFormat'</code>) is on Excel's Home tab, KeyTip L,
             and the default row leaves it out too, because its rules are kept with the Sheet: you place it where you

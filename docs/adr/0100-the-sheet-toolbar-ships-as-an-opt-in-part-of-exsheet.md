@@ -485,6 +485,11 @@ lose Comma and Format Cells. A Consumer places them, in a second row or in a wid
 [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md) adds four items of Excel's Font group: `fontName` and `fontSize`, menus whose face shows the Focus cell's, and `increaseFontSize` and `decreaseFontSize` (`FontNameItem` and the rest in Blazor), with Excel's KeyTips FF, FS, FG and FK. They are on the Home tab, and **not in the default row**, for the same
 width. Unlike Excel's two boxes, a name or a size that is not listed is typed in Format Cells and not on the toolbar's face: a Toolbar Item is a button, a toggle or a menu.
 
+### Merge & Centre *(2026-12-24)*
+
+[ADR-0877](./0877-a-sheets-merged-cells-are-one-cell-to-select-edit-and-paint-and-hold-one-entry.md) adds `mergeCells` (`MergeCellsItem` in Blazor), Excel's split button with its KeyTip M: the face merges and centres, or unmerges where the Focus is
+in a Merged Cell, and the list holds Excel's four. It is not in the default row, as the Alignment group's others are not. Excel shows its face pressed on a merged cell; this one's name says what a press does, and a pressed "Merge & Centre" that unmerges would say the opposite.
+
 ## Considered options
 
 - **A DemoHost sample only** (ADR-0071 as first written). Rejected. Its reasons are answered above.

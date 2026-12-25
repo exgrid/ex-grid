@@ -45,6 +45,18 @@ const face = (root: HTMLElement, row: number, column: number): string | undefine
 const big: CellAppearance = { font: { sizePx: 28 } };
 const refused = (look: unknown): (() => unknown) => () => grid(sourceOf([note(0, 'a')]), { A: look as CellAppearance });
 
+// The box of the editor of one line in the large font, over a row of 80px.
+async function editorOver(verticalAlign: 'top' | 'bottom'): Promise<string[]> {
+    const { root, view } = grid(sourceOf([note(0, 'a', { tall: 80 })], tall), { A: big }, { A: { verticalAlign } }, { onEdit: () => { /* nothing is committed here */ } });
+    root.focus();
+    view.placeSelection(selectionRange(0, 0, 1, 1), cell(0, 0), view.readView().rowSequenceVersion);
+    await painted();
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true }));
+    await painted();
+    const { style } = q(root, '.ex-viewport .ex-editor');
+    return [style.height, style.lineHeight, style.paddingTop, style.paddingBottom];
+}
+
 describe('A cell in a font of its own (ADR-0875)', () => {
     it('ADR-0875: is painted in its size and its family, each the grid\'s own where it names none, by one class however many cells wear it', async () => {
         const { root } = grid(sourceOf([note(0, 'a', { b: 'b' }), note(1, 'a', { b: 'b' })]), { A: big, B: { font: { family: '"Times New Roman", serif' }, bold: true } });
@@ -190,6 +202,11 @@ describe('A cell in a font of its own (ADR-0875)', () => {
         expect(await styleAt(1)).toEqual(['true', '43px', '43px', '']);
         expect(await styleAt(5)).toEqual(['true', '43px', '43px', '-15px']);
         expect(adoptedRules(root)).toContain(`.ex-editor.${String(face(root, 1, 0))}`);
+    });
+
+    it('ADR-0875 section 4: in a row taller than a line of its font the one-line editor keeps the whole line, at the top as at the bottom', async () => {
+        expect(await editorOver('top')).toEqual(['80px', '43px', '', '37px']);
+        expect(await editorOver('bottom')).toEqual(['80px', '43px', '37px', '0px']);
     });
 
     it('ADR-0875 / ADR-0879: an editor of lines breaks and stands them as its cell does, in its font', async () => {

@@ -882,20 +882,6 @@
                 ]
               },
               {
-                "name": "mergeCells",
-                "attributes": {
-                  "count": "1"
-                },
-                "children": [
-                  {
-                    "name": "mergeCell",
-                    "attributes": {
-                      "ref": "A1:B1"
-                    }
-                  }
-                ]
-              },
-              {
                 "name": "pageMargins",
                 "attributes": {
                   "left": "0.7",
@@ -916,18 +902,21 @@
             "customRowHeights": true,
             "hiddenRows": true,
             "frozenPanes": true,
-            "hiddenRowRuns": [
-              [
-                2,
-                2
-              ]
-            ],
             "rowHeights": [
               [
                 0,
                 0,
                 30
               ]
+            ],
+            "hiddenRowRuns": [
+              [
+                2,
+                2
+              ]
+            ],
+            "mergedCells": [
+              "A1:B1"
             ]
           }
         ]
@@ -3794,6 +3783,130 @@
                 1048575,
                 33
               ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0877 §7: the Merged Cells of a worksheet are read whole, past what an element keeps, and are none of the elements listed; one of one cell merges nothing",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": [
+            "<mergeCells count=\"42\">",
+            {
+              "each": "<mergeCell ref=\"B{i}:C{i}\"/>",
+              "from": 1,
+              "to": 40
+            },
+            "<mergeCell ref=\"E5\"/><mergeCell ref=\"XFC1:XFD1048576\"/></mergeCells><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>"
+          ]
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [
+              {
+                "name": "pageMargins",
+                "attributes": {
+                  "left": "0.7",
+                  "right": "0.7",
+                  "top": "0.75",
+                  "bottom": "0.75",
+                  "header": "0.3",
+                  "footer": "0.3"
+                }
+              }
+            ],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "mergedCells": [
+              "B1:C1",
+              "B2:C2",
+              "B3:C3",
+              "B4:C4",
+              "B5:C5",
+              "B6:C6",
+              "B7:C7",
+              "B8:C8",
+              "B9:C9",
+              "B10:C10",
+              "B11:C11",
+              "B12:C12",
+              "B13:C13",
+              "B14:C14",
+              "B15:C15",
+              "B16:C16",
+              "B17:C17",
+              "B18:C18",
+              "B19:C19",
+              "B20:C20",
+              "B21:C21",
+              "B22:C22",
+              "B23:C23",
+              "B24:C24",
+              "B25:C25",
+              "B26:C26",
+              "B27:C27",
+              "B28:C28",
+              "B29:C29",
+              "B30:C30",
+              "B31:C31",
+              "B32:C32",
+              "B33:C33",
+              "B34:C34",
+              "B35:C35",
+              "B36:C36",
+              "B37:C37",
+              "B38:C38",
+              "B39:C39",
+              "B40:C40",
+              "XFC1:XFD1048576"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0877 §7: a reference that names no range of the sheet's cells is said as it is written, and two Merged Cells that share a cell are both read",
+      "file": {
+        "book": {
+          "sheetData": "",
+          "tail": "<mergeCells><mergeCell ref=\"A1:B2\"/><mergeCell ref=\"B2:C3\"/><mergeCell ref=\"C1:A2\"/><mergeCell ref=\"A1:XFE1\"/><mergeCell ref=\"A1:B1:C1\"/><mergeCell ref=\"\"/><mergeCell/></mergeCells>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false,
+            "mergedCells": [
+              "A1:B2",
+              "B2:C3"
+            ],
+            "mergedCellsNotRead": [
+              "C1:A2",
+              "A1:XFE1",
+              "A1:B1:C1",
+              "",
+              ""
             ]
           }
         ]

@@ -82,6 +82,7 @@ import { cell as cellPosition, sameCell, type CellPosition, type GridDirection, 
 import { markedColumns, markedRows, wholeColumnRuns, wholeRowRuns } from '../selection/heading-marks';
 import { edgeBandRowsPerTick } from '../selection/edge-band';
 import { HeldSelection } from '../selection/held';
+import type { MergedRanges } from '../selection/merged-ranges';
 import { bottomRow, boundingRange, fromCorners, rangeCellCount, rangeContains, rightColumn, sameRange as sameSelectionRange, selectionRange, spansEveryColumn, spansEveryRow, type SelectionRange } from '../selection/range';
 import { GridFillIntent } from '../selection/fill-intent';
 import { fillExtensionFor, fillHandleCorner, fillHandleRange, planHandleFill, type FillExtension, type FillHandleCorner } from '../selection/fill-rules';
@@ -117,6 +118,7 @@ import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture, type GridColumnWidthChange,
 } from './column-gestures';
 import { type EditorField, fieldLines, fieldText, handOver, hasLines, oneLine, writeField } from './editor-lines';
+import { declaredWidthPxOf, isFirstOf, mergedClasses, mergedRowOf, type MergedPiece } from './merged-paint';
 import { ColumnPlaces, overhangsOf, type OverhangPiece } from './overhang';
 import { CellWidths, type TextWidths } from './cell-widths';
 import { edgePx, LineMetrics, RowFitting, textShiftPx } from './row-fitting';
@@ -150,7 +152,7 @@ import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SelectionSummary, type SummaryAnswerer } from './selection-summary';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { barElements, iconElement, markElement } from './cell-drawing';
-import { CellPaint, type CellLayout, type CellPaintOptions, type GridCellButton } from './cell-paint';
+import { CellPaint, type CellLayout, type CellPaintOptions, type GridCellButton, type GridVerticalAlign } from './cell-paint';
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace } from './header-button';
 import { EmptyMessage } from './empty-message';
@@ -426,6 +428,11 @@ function checkedState<Row>(source: GridSource<Row>, previous: GridSourceState<Ro
 function sameHeights(before: RowHeights | undefined, now: RowHeights | undefined): boolean {
     return now === before || (now !== undefined && before?.equals(now) === true);
 }
+
+// The column a row's current match is judged at in the column `c`: a merge's is its first (ADR-0877), so that every cell of it
+// wears the mark.
+const currentIn = (merged: MergedPiece | undefined, c: number, current: number): number =>
+    (merged !== undefined && merged.range.leftColumn === current ? c : current);
 
 // The key a painted row is kept by, its Row Key or without one the row itself. The painted rows are checked whether
 // the Window was vouched for or not, so a broken promise is refused by name as soon as it reaches the screen
@@ -1412,6 +1419,8 @@ interface PaintedRow<Row> {
     readonly highlightEnd: number | undefined;
     /** Its cells that hold a piece of another cell's text, and the column that text is of (ADR-0874). */
     readonly overhung: readonly OverhungCell[];
+    /** What the pieces of the merges across it were placed by (ADR-0877). */
+    readonly merged: string;
 }
 
 /** A painted cell that another cell's text runs over (ADR-0874). */
@@ -1826,6 +1835,8 @@ interface RowPaint<Row> {
      * them that are not the text's own, gathered as they are painted. */
     readonly pieces: ReadonlyMap<number, OverhangPiece>;
     readonly overhung: OverhungCell[];
+    /** The pieces of the merges that cross it, by the column of each painted cell (ADR-0877). */
+    readonly merged: ReadonlyMap<number, MergedPiece>;
 }
 
 /** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
@@ -2974,6 +2985,12 @@ export class GridView<Row> {
     // (ADR-0874).
     #columnPlaces: ColumnPlaces<Row> | undefined;
     #overhangHidden: ReadonlySet<HTMLElement> = new Set();
+    // The cell of a Merged Cell shown to assistive technology in place of its first, scrolled away (ADR-0877).
+    #mergeNaming: HTMLElement | undefined;
+    // The merges found to lie inside the rows and columns there were (ADR-0877).
+    #mergedChecked: { readonly mergedCells: MergedRanges; readonly rows: number; readonly columns: number } | undefined;
+    // The cells merged when the Selection was last fitted to them.
+    #mergedReconciled: MergedRanges | undefined;
     // The font they are measured in, where the grid was given none.
     #lineKey: FontKey | undefined;
     #cappedHeights: { readonly named: RowHeights; readonly fitting: RowFitting<Row>; readonly total: number; readonly bandPx: number; readonly panels: RowHeights | undefined; readonly heights: RowHeights } | undefined;
@@ -5031,6 +5048,7 @@ export class GridView<Row> {
         this.#resolveColumnGeometry(visibleWidthPx);
         if (clampView) this.#scrollLeftPx = Math.min(Math.max(this.#scrollLeftPx, 0), this.#styles.geometry.maxScrollLeftPx);
         this.#scrollable = this.#styles.geometry.scrollableSliceAt(this.#scrollLeftPx, this.#virtualiseColumns);
+        this.#checkMergedCells();
     }
 
     // The row at the top edge and how far into it the edge is, where the source has named other heights, or opened or closed
@@ -5064,7 +5082,7 @@ export class GridView<Row> {
     // still, and only the rows newly on screen read (ADR-0016). Nothing is painted mid-fling, so nothing is
     // measured then.
     #observeAutoWidths(): void {
-        const { window, windowStart } = this.#state;
+        const { window, windowStart, mergedCells } = this.#state;
         const sameWindow = this.#measuredWindow === window && this.#measuredWindowStart === windowStart;
         if (this.#placeholderMode && this.#measuredWindow !== undefined) return;
         const visible = this.#visible;
@@ -5083,7 +5101,7 @@ export class GridView<Row> {
             this.#columns.forEach(({ column, spec, paintsValue }, c) => {
                 // A Template or Action cell has no text to measure: observed, the empty string would hold the
                 // column at MinWidth, below the estimate it already carries (ADR-0016, ADR-0020).
-                if (!spec.width.isAuto || !paintsValue) return;
+                if (!spec.width.isAuto || !paintsValue || mergedCells?.at(cellPosition(index, c)) !== undefined) return;
                 const text = textFor(column, column.value(row));
                 widths[c] = itemAt(widths, c).observe(this.#widths.of(this.#appearanceOf(row, column)).metrics.for(column.type).estimatePx(text) + this.#besideTextPx(row, itemAt(this.#columns, c)));
             });
@@ -5231,7 +5249,28 @@ export class GridView<Row> {
     // ---- The Selection, the keys and the press (ADR-0011, ADR-0012, ADR-0052) ----------------------------
 
     get #extent(): GridExtent {
-        return { rowCount: this.#totalRows, columnCount: this.#columns.length };
+        const { mergedCells } = this.#state;
+        const extent = { rowCount: this.#totalRows, columnCount: this.#columns.length };
+        return mergedCells === undefined || mergedCells.isEmpty ? extent : { ...extent, mergedCells };
+    }
+
+    // The cells the cell at `at` takes: its own, or those of the Merged Cell it is part of (ADR-0877).
+    #spanOf(at: CellPosition): SelectionRange {
+        return this.#state.mergedCells?.at(at) ?? selectionRange(at.row, at.column, 1, 1);
+    }
+
+    // A merge that reaches past the rows or the columns names cells that are not there, and is refused by name (ADR-0877).
+    #checkMergedCells(): void {
+        const { mergedCells } = this.#state;
+        const rows = this.#totalRows;
+        const columns = this.#columns.length;
+        const checked = this.#mergedChecked;
+        if (mergedCells === undefined || (checked?.mergedCells === mergedCells && checked.rows === rows && checked.columns === columns)) return;
+        const past = mergedCells.ranges.find(range => bottomRow(range) >= rows || rightColumn(range) >= columns);
+        if (past !== undefined) {
+            throw new RangeError(`The merged range at (${past.topRow}, ${past.leftColumn}), ${past.rowCount} × ${past.columnCount}, reaches outside the grid (${rows} rows × ${columns} columns) (ADR-0877).`);
+        }
+        this.#mergedChecked = { mergedCells, rows, columns };
     }
 
     // Drops the Selection when the positions it is written in stop meaning what they meant (ADR-0011): the
@@ -5295,6 +5334,12 @@ export class GridView<Row> {
             if (!columnsMoved) this.#placeRows(placed, was);
         }
         this.#showRestored(was);
+        // Cells merged or unmerged under a Selection that stands: its ranges hold whole merges again (ADR-0877).
+        const { mergedCells } = this.#state;
+        if (mergedCells !== this.#mergedReconciled || ahead !== undefined) {
+            this.#mergedReconciled = mergedCells;
+            this.#held = this.#held.with(this.#held.selection.refitted(this.#extent));
+        }
         if (!was.isEmpty && this.#held.selection.isEmpty) {
             const interactive = this.#interactive;
             this.#droppedAim = {
@@ -5437,7 +5482,7 @@ export class GridView<Row> {
     #scheduleAnnouncement(selection: Selection): void {
         const { ranges } = selection;
         if (sameRanges(ranges, this.#announcedRanges)) return;
-        if (ranges.length === 0 || (ranges.length === 1 && rangeCellCount(itemAt(ranges, 0)) === 1)) {
+        if (ranges.length === 0 || selection.isOneCell) {
             this.#announcedRanges = ranges;
             this.#cancelAnnounce?.();
             this.#cancelAnnounce = undefined;
@@ -6954,15 +6999,16 @@ export class GridView<Row> {
         const geometry = this.#geometry;
         if (row === undefined || column === undefined || geometry === undefined || !column.paintsValue || column.editor?.kind === 'checkbox') return undefined;
         // A wrapped cell is cut where its text has more lines than its row has room for (ADR-0872).
-        const lines = this.#rowFitting?.linesOf(row, column.column.name, geometry.heightPxOf(target.row));
+        const merged = mergedRowOf(this.#state.mergedCells, target.row, { start: target.column, count: 1 }, this.#styles.geometry, this.#placement).pieces.get(target.column);
+        const lines = this.#rowFitting?.linesOf(row, column.column.name, merged?.heightPx ?? geometry.heightPxOf(target.row), merged?.declaredWidthPx);
         if (lines !== undefined) return lines.cut ? textFor(column.column, column.column.value(row)) : undefined;
         // A text that runs over the cells beside it is cut where they end too, and is read over any of them (ADR-0874).
-        const piece = this.#overhangs(row, { start: target.column, count: 1 }).get(target.column);
+        const piece = this.#overhangs(row, target.row, { start: target.column, count: 1 }).get(target.column);
         if (piece !== undefined) {
             const { column: of } = itemAt(this.#columns, piece.of);
             return piece.isCut ? textFor(of, of.value(row)) : undefined;
         }
-        const { text, painted, decision, widths, widthPx } = this.#fitOf(row, target.column, [...this.#painted.values()].find(({ index }) => index === target.row)?.appearance);
+        const { text, painted, decision, widths, widthPx } = this.#fitOf(row, target.column, [...this.#painted.values()].find(({ index }) => index === target.row)?.appearance, merged);
         return text !== '' && (decision.isHashed || widths.metrics.estimatePx(painted) > widthPx) ? text : undefined;
     }
 
@@ -6993,7 +7039,7 @@ export class GridView<Row> {
     #askMessage(target: CellPosition): boolean {
         const ask = this.#cellMessage;
         if (ask === undefined || this.#edit !== undefined || this.#dragging) return false;
-        const row = this.#rowAt(target.row)?.row;
+        const row = this.#rowOf(target)?.row;
         const column = this.#columns[target.column]?.column;
         // Settled on whatever it says, and before it is asked: a throw below must not have the next pass ask again.
         // Its row not in hand, or no column there, nothing can be asked: it is asked once both are (#followMessage).
@@ -7072,7 +7118,7 @@ export class GridView<Row> {
         if (this.#editHeard === undefined || at.column < 0 || at.column >= this.#columns.length) return false;
         const column = itemAt(this.#columns, at.column);
         if (!column.editable) return false;
-        const held = this.#placeholderMode && this.#bandOf(at.row) === undefined ? undefined : this.#rowAt(at.row);
+        const held = this.#placeholderMode && this.#bandOf(at.row) === undefined ? undefined : this.#rowOf(at);
         if (held === undefined) return false;
         return column.editableOf === undefined || column.editableOf(held.row);
     }
@@ -7085,7 +7131,7 @@ export class GridView<Row> {
         if (heard === undefined || this.#editHeard === undefined || at.column < 0 || at.column >= this.#columns.length) return;
         const column = itemAt(this.#columns, at.column);
         if (!column.editable || column.editableOf === undefined) return;
-        const held = this.#placeholderMode && this.#bandOf(at.row) === undefined ? undefined : this.#rowAt(at.row);
+        const held = this.#placeholderMode && this.#bandOf(at.row) === undefined ? undefined : this.#rowOf(at);
         if (held === undefined || column.editableOf(held.row)) return;
         heard(at);
     }
@@ -7104,7 +7150,7 @@ export class GridView<Row> {
 
     // The row at a position of the result an open edit's key was found at: in the Window, or among the rows the source
     // holds beyond the slice it handed over, the one an open edit follows (ADR-0440 section 5). Only a commit lands
-    // there; nothing else of the grid reads a row it does not show.
+    // there, and a Merged Cell is read there (#rowOf); nothing else of the grid reads a row it does not show.
     #heldRowAt(row: number): { readonly row: Row } | undefined {
         const held = this.#rowAt(row);
         if (held !== undefined) return held;
@@ -7112,11 +7158,18 @@ export class GridView<Row> {
         return beyond === undefined ? undefined : { row: beyond.row };
     }
 
+    // The row in hand that answers for the cell at a position: its own, or, for a Merged Cell that runs on into the Window from a
+    // first row above it, that row as the source hands it beyond the Window (ADR-0877 section 4). The cell is in sight then, so
+    // the Formula Bar shows it and typing opens it, as they do any other's.
+    #rowOf(at: CellPosition): { readonly row: Row } | undefined {
+        return this.#state.mergedCells?.at(at) === undefined ? this.#rowAt(at.row) : this.#heldRowAt(at.row);
+    }
+
     // The text an edit opens on: the Consumer's where it declares one, as a Sheet's Entry (ADR-0051), and the
     // value's own otherwise.
     #openingTextAt(at: CellPosition): string {
         const declared = this.#cellPaint.editorText;
-        const held = declared === undefined ? undefined : this.#rowAt(at.row);
+        const held = declared === undefined ? undefined : this.#rowOf(at);
         const text = declared === undefined || held === undefined ? undefined : declared(held.row, itemAt(this.#columns, at.column).column);
         if (text !== undefined) return text;
         const { editor, column } = itemAt(this.#columns, at.column);
@@ -7321,7 +7374,7 @@ export class GridView<Row> {
     // The entry a cell holds where the Consumer declares none: the painted text, or an unformatted number whole
     // (ADR-0006, note of 2026-10-26).
     #entryAt(at: CellPosition): string {
-        const held = this.#rowAt(at.row);
+        const held = this.#rowOf(at);
         if (held === undefined) return '';
         const { column } = itemAt(this.#columns, at.column);
         return entryFor(column, column.value(held.row));
@@ -7329,7 +7382,7 @@ export class GridView<Row> {
 
     // The text a cell paints: what an edit opens on in Caret, and what a commit is told it saw and replaced.
     #paintedTextAt(at: CellPosition): string {
-        const held = this.#rowAt(at.row);
+        const held = this.#rowOf(at);
         if (held === undefined) return '';
         const { column } = itemAt(this.#columns, at.column);
         return textFor(column, column.value(held.row));
@@ -7404,7 +7457,7 @@ export class GridView<Row> {
         // this grid's. A Formula Bar edit is typed where the user already is, and moves nothing.
         const focus = this.#held.selection.focus;
         if (surface === 'cell' && focus !== undefined && sameCell(focus, at)) {
-            this.#revealOwed = { target: at, extending: undefined, rowStart: false, stepRows: 0 };
+            this.#revealOwed = { target: at, extending: undefined, rowStart: false, stepRows: 0, toEdit: true };
             this.#revealHeaderOwed = undefined;
             this.#followArmed = { focus, target: at };
         }
@@ -7414,7 +7467,7 @@ export class GridView<Row> {
         // A checkbox's write is typed by nobody: the core's own field stands in for it (ADR-0850).
         const checks = editor?.kind === 'checkbox';
         const declared = checks ? undefined : this.#chrome?.cellEditor;
-        const held = defined(this.#rowAt(at.row), 'the row an edit opens on');
+        const held = defined(this.#rowOf(at), 'the row an edit opens on');
         const lines = this.#editedOnLines(held.row, resolved, opening);
         const text = fieldLines(opening);
         // A Chrome's cellEditor draws the field in a box of the core's (ADR-0390); it hands the field over once
@@ -8736,7 +8789,7 @@ export class GridView<Row> {
         // Away, the cell is not painted: the reading stays owed until its own rows come back (ADR-0331 §5).
         if (this.#away(edit)) return;
         edit.rebaseOwed = false;
-        const held = this.#rowAt(edit.cell.row);
+        const held = this.#rowOf(edit.cell);
         if (held === undefined) return;
         const rowKey = this.#source.rowKey;
         const own = edit.key === undefined
@@ -8772,7 +8825,7 @@ export class GridView<Row> {
             return { kind: 'row', row: defined(this.#heldRowAt(at), 'the row a key was found at').row, cell };
         }
         if (this.#sequence() !== edit.sequence) return { kind: 'refused', reason: 'orderMoved' };
-        const held = this.#rowAt(edit.cell.row);
+        const held = this.#rowOf(edit.cell);
         return held === undefined ? { kind: 'discard', reason: 'rowLeftTheWindow' } : { kind: 'row', row: held.row, cell: edit.cell };
     }
 
@@ -8897,7 +8950,7 @@ export class GridView<Row> {
         // Away, the rows shown are another set's: the edit's row is set aside, not gone (ADR-0331 §5).
         if (this.#away(edit)) return true;
         if (edit.key !== undefined) return this.#positionOfKey(edit.key, edit.cell.row) !== undefined;
-        return this.#sequence() === edit.sequence && this.#rowAt(edit.cell.row) !== undefined;
+        return this.#sequence() === edit.sequence && this.#rowOf(edit.cell) !== undefined;
     }
 
     // Whether the field the edit is typed in still holds the committed text it opened on and is not composing.
@@ -8970,7 +9023,7 @@ export class GridView<Row> {
         // most of them (ADR-0034's fill carve-out), and a fill is never left unjudged. The other rows are the
         // Consumer's to judge in onPaste (ADR-0380 section 4).
         const controller = judged?.controller ?? new AbortController();
-        const held = this.#rowAt(edit.cell.row);
+        const held = this.#rowOf(edit.cell);
         const verdict = judged?.verdict ?? this.#verdictOf(column, held === undefined ? edit.openedOn : held.row, text, controller,
             { edit, cancelled: () => { this.#commitCancelled(edit, name); } }, false, answered => {
                 if (this.#edit === edit) this.#commitFill(edit, { verdict: answered, controller }, true);
@@ -9162,7 +9215,7 @@ export class GridView<Row> {
     #revealEditedCell(edit: OpenEdit<Row>): void {
         const visible = this.#visible;
         if (visible === undefined || this.#editorAway(edit.cell, visible)) return;
-        this.#revealOwed = { target: edit.cell, extending: undefined, rowStart: false, stepRows: 0 };
+        this.#revealOwed = { target: edit.cell, extending: undefined, rowStart: false, stepRows: 0, toEdit: true };
         this.#revealHeaderOwed = undefined;
         this.#invalidate();
     }
@@ -11004,7 +11057,7 @@ export class GridView<Row> {
     #barReading(): BarReading<Row> {
         const declared = this.#formulaBarDeclared;
         const focus = this.#held.selection.focus;
-        const held = focus === undefined ? undefined : this.#rowAt(focus.row);
+        const held = focus === undefined ? undefined : this.#rowOf(focus);
         const range = this.#held.selection.ranges.length === 1 ? this.#held.selection.ranges[0] : undefined;
         const last = this.#barRead;
         if (last !== undefined && last.declared === declared && last.cellPaint === this.#cellPaint && last.columns === this.#columns
@@ -12742,7 +12795,7 @@ export class GridView<Row> {
         this.#findStepping = undefined;
         this.#reconcileSelection();
         const selection = this.#held.selection;
-        const scope = !selection.isEmpty && selection.cellCount > 1 ? selection.ranges : undefined;
+        const scope = !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined;
         // The headers this step may stop on, read now and carried with it; a Selection as the scope searches
         // none. The header it starts from, when the current match is one.
         const headers = scope === undefined ? this.#findHeaders() : [];
@@ -12976,7 +13029,7 @@ export class GridView<Row> {
         // the step was asked under: one the columns moved has been dropped (ADR-0011), and one the user replaced
         // is theirs, and either way the match is clicked onto.
         const held = this.#held.selection;
-        this.#apply(request.scope !== undefined && held === selection && held.contains(found) ? held.focusOn(found) : held.click(found, this.#extent));
+        this.#apply(request.scope !== undefined && held === selection && held.contains(found) ? held.focusOn(found, this.#extent) : held.click(found, this.#extent));
         this.#revealOwed = { target: found, extending: undefined, rowStart: false, stepRows: 0 };
         this.#revealHeaderOwed = undefined;
         this.#followArmed = { focus: found, target: found };
@@ -13243,7 +13296,7 @@ export class GridView<Row> {
         const selection = this.#held.selection;
         const request: GridReplaceRequest = Object.freeze({
             ...this.#findPattern(), replacement: held.replaceText,
-            scope: !selection.isEmpty && selection.cellCount > 1 ? selection.ranges : undefined,
+            scope: !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined,
             columns: frozenList(this.#columns.map(({ column }) => column.name)),
             editableColumns: frozenList(this.#columns.filter(({ editable }) => editable).map(({ column }) => column.name)),
             rowEditableColumns: frozenList(this.#columns.filter(({ editableOf }) => editableOf !== undefined).map(({ column }) => column.name)),
@@ -13370,7 +13423,7 @@ export class GridView<Row> {
         this.#dropFindAll();
         this.#reconcileSelection();
         const selection = this.#held.selection;
-        const scope = !selection.isEmpty && selection.cellCount > 1 ? selection.ranges : undefined;
+        const scope = !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined;
         const pattern = this.#findPattern();
         // A Selection as the scope searches no header, as a step's does (ADR-0333 §3).
         const headers = scope === undefined ? this.#findHeaders() : [];
@@ -13665,7 +13718,7 @@ export class GridView<Row> {
             this.#setFindOutcome({ kind: 'found' });
             // Within a selected scope the Selection stands and the Focus moves inside it, as a step's does.
             const held = this.#held.selection;
-            this.#apply(list.request.scope !== undefined && held.cellCount > 1 && held.contains(found) ? held.focusOn(found) : held.click(found, this.#extent));
+            this.#apply(list.request.scope !== undefined && !held.isOneCell && held.contains(found) ? held.focusOn(found, this.#extent) : held.click(found, this.#extent));
             this.#revealOwed = { target: found, extending: undefined, rowStart: false, stepRows: 0 };
             this.#revealHeaderOwed = undefined;
             this.#followArmed = { focus: found, target: found };
@@ -14926,7 +14979,10 @@ export class GridView<Row> {
         const { column, spec } = itemAt(this.#columns, index);
         // The header as it stands, its funnel's box included where it takes one for a Filter (ADR-0502).
         let required = this.#headerNeedPx(index);
-        for (const row of this.#state.window) {
+        const { window, windowStart, mergedCells } = this.#state;
+        for (const [slice, row] of window.entries()) {
+            // A Merged Cell stands in more than the column, and is not counted (ADR-0877 section 6).
+            if (mergedCells?.at(cellPosition(windowStart + slice, index)) !== undefined) continue;
             required = Math.max(required, (this.#rowFitting?.widthPxFor(row, column.name)
                 ?? this.#widths.of(this.#appearanceOf(row, column)).metrics.for(column.type).estimatePx(textFor(column, column.value(row))))
                 + this.#besideTextPx(row, itemAt(this.#columns, index)));
@@ -15543,6 +15599,19 @@ export class GridView<Row> {
             && position.column >= columns.start && position.column < columns.start + columns.count;
     }
 
+    // The painted cell that stands for the Focus to assistive technology: its own, or, on a Merged Cell whose first cell is
+    // scrolled away, the first of its cells on screen (ADR-0877 section 5). Undefined where none of it is painted.
+    #cellNaming(focus: CellPosition): CellPosition | undefined {
+        if (this.#cellIsPainted(focus)) return focus;
+        const span = this.#spanOf(focus);
+        if (span.rowCount === 1 && span.columnCount === 1) return undefined;
+        const { topRow, leftColumn } = span;
+        const rows = this.#visible === undefined ? [topRow] : [topRow, Math.min(Math.max(topRow, this.#visible.start), bottomRow(span)), bottomRow(span)];
+        const columns = this.#scrollable === undefined ? [leftColumn] : [leftColumn, Math.min(Math.max(leftColumn, this.#scrollable.start), rightColumn(span))];
+        for (const row of rows) for (const column of columns) if (this.#cellIsPainted(cellPosition(row, column))) return cellPosition(row, column);
+        return undefined;
+    }
+
     // Moves the model to where a key's reveal is going, and resolves the slice there, so the pass paints
     // the rows at the offset it then writes (ADR-0012, 2026-09-29). Whether there is an offset to write.
     #stageReveal(): boolean {
@@ -15585,16 +15654,61 @@ export class GridView<Row> {
             const stepped = reveal.stepRows === 0
                 ? this.#scrollTopPx
                 : geometry.scrollTopStepped(this.#scrollTopPx, geometry.rows.spanPx(target.row - reveal.stepRows, target.row));
-            top = geometry.scrollTopToReveal(target.row, stepped);
+            top = this.#scrollTopShowing(reveal, geometry, stepped);
             // A key to the result's first or last row takes the scrolling rows to their start or end with it, where
             // the row it reached is a Pinned Row the reveal does not move for (ADR-0600, section 4).
             if (geometry.isPinnedRow(target.row) && reveal.resultEdge === 'start') top = 0;
             if (geometry.isPinnedRow(target.row) && reveal.resultEdge === 'end') top = geometry.maxScrollTopPx;
         }
         // "Go to the beginning" is not "make this cell visible": with Pinned Columns the two come apart.
-        let left = reveal.rowStart ? 0 : columns.scrollLeftToReveal(target.column, this.#scrollLeftPx);
+        let left = reveal.rowStart ? 0 : this.#scrollLeftShowing(reveal, columns);
         if (range !== undefined && spansEveryColumn(range, extent) && !reveal.rowStart) left = this.#scrollLeftPx;
         return this.#revealAt(top, left);
+    }
+
+    // The offsets that show a reveal's cell. A Merged Cell is shown whole where there is room (ADR-0877 section 3). One there is no room
+    // for is left where it is while a row, or a column's start, of it shows, and is otherwise shown from the cell a key came to it by;
+    // to be edited it is shown from its start, where its text is written.
+    #scrollTopShowing(reveal: KeyReveal, geometry: ViewportGeometry, from: number): number {
+        const { row } = reveal.target;
+        const span = this.#revealedSpan(reveal);
+        if (span === undefined || span.rowCount === 1 || geometry.isPinnedRow(row)) return geometry.scrollTopToReveal(row, from);
+        const roomPx = geometry.viewportHeightPx - geometry.leadingBandPx - geometry.trailingBandPx;
+        const heightPx = geometry.rows.throughPx(span.topRow, bottomRow(span));
+        if (heightPx <= roomPx) return geometry.scrollTopToReveal(span.topRow, geometry.scrollTopToReveal(bottomRow(span), from));
+        if (reveal.toEdit !== true) {
+            const shownPx = geometry.contentOffsetAt(from) + geometry.leadingBandPx;
+            const topPx = geometry.offsetPxOf(span.topRow);
+            const seenPx = Math.min(topPx + heightPx, shownPx + roomPx) - Math.max(topPx, shownPx);
+            if (seenPx >= this.#metrics.rowHeightPx) return from;
+        }
+        return geometry.scrollTopToReveal(reveal.toEdit === true ? span.topRow : row, from);
+    }
+
+    #scrollLeftShowing(reveal: KeyReveal, columns: ColumnGeometry): number {
+        const from = this.#scrollLeftPx;
+        const { column } = reveal.target;
+        const span = this.#revealedSpan(reveal);
+        if (span === undefined || span.columnCount === 1) return columns.scrollLeftToReveal(column, from);
+        // Its part in the Pinned Columns is always shown. The editor lies over all of it, so to edit the rest is brought beside.
+        if (span.leftColumn < columns.pinnedCount) {
+            return columns.scrollLeftToReveal(reveal.toEdit === true && rightColumn(span) >= columns.pinnedCount ? columns.pinnedCount : column, from);
+        }
+        const roomPx = columns.viewportWidthPx - columns.pinnedWidthPx;
+        const leftPx = columns.offsetPxOf(span.leftColumn);
+        const rightPx = columns.offsetPxOf(rightColumn(span) + 1);
+        if (rightPx - leftPx <= roomPx) return columns.scrollLeftToReveal(span.leftColumn, columns.scrollLeftToReveal(rightColumn(span), from));
+        if (reveal.toEdit !== true) {
+            const shownPx = from + columns.pinnedWidthPx;
+            if (Math.min(rightPx, shownPx + roomPx) - Math.max(leftPx, shownPx) >= this.#metrics.rowHeightPx) return from;
+        }
+        return columns.scrollLeftToReveal(reveal.toEdit === true ? span.leftColumn : column, from);
+    }
+
+    // The Merged Cell a reveal is of, or none where its cell is one, where a range is being extended, whose end is followed, and
+    // under a pager, whose pages show their rows alone (ADR-0015).
+    #revealedSpan({ target, extending }: KeyReveal): SelectionRange | undefined {
+        return extending !== undefined || this.#pageSize !== undefined ? undefined : this.#state.mergedCells?.at(target);
     }
 
     // Moves the offsets a reveal asked for, whether it moved anything.
@@ -15833,7 +15947,7 @@ export class GridView<Row> {
         readable: ReadableEdge | undefined): Readonly<Record<string, unknown>> {
         const button = this.#buttonBesideFocus();
         return {
-            selection: this.#held.selection, copied: this.#copied, start: visible?.start, count: visible?.count, styles: this.#styles,
+            selection: this.#held.selection, merged: this.#state.mergedCells, copied: this.#copied, start: visible?.start, count: visible?.count, styles: this.#styles,
             rowHeightPx: this.#metrics.rowHeightPx, rowHeights: this.#rowHeightsNow(), panelHeights: this.#rowPanelHeightsNow(), scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
             handleRange: handle?.range, handleCorner: handle?.corner, handleSizePx: this.#metrics.fillHandleSizePx,
             readableTopPx: readable?.topPx, readableLeftPx: readable?.leftPx, fillOutline: this.#handleOutline ?? this.#touchFill?.outline,
@@ -16223,8 +16337,8 @@ export class GridView<Row> {
         // Interactive over several actions, it names the chosen button, which assistive technology reads by the
         // label every action carries, as it would under real focus (ADR-0037).
         const choice = this.#interactiveChoice();
-        const active = focus === undefined || !this.#cellIsPainted(focus) ? undefined
-            : choice === undefined ? this.#cellId(focus) : `${this.#cellId(focus)}a${choice.action}`;
+        const named = focus === undefined ? undefined : this.#cellNaming(focus);
+        const active = named === undefined ? undefined : choice === undefined ? this.#cellId(named) : `${this.#cellId(named)}a${choice.action}`;
         // The grid's name, on the grid element and on the field that holds the keyboard, from one value (ADR-0620;
         // on the grid element, not the root, since ADR-0610).
         const name = this.#gridName();
@@ -17280,8 +17394,10 @@ export class GridView<Row> {
                     return;
                 }
                 const scrollable = this.#placeholderMode ? undefined : this.#scrollable;
-                const current = marks === undefined || found?.cell.row !== index ? -1 : found.cell.column;
+                const foundSpan = marks === undefined || found === undefined ? undefined : this.#spanOf(found.cell);
+                const current = foundSpan === undefined || index < foundSpan.topRow || index > bottomRow(foundSpan) ? -1 : foundSpan.leftColumn;
                 const appearance = lookup === undefined ? undefined : this.#appearances.at(index, row, rowIn(index - 1), rowIn(index + 1));
+                const merged = mergedRowOf(this.#state.mergedCells, index, scrollable, this.#styles.geometry, placement);
                 // Only the row of an Interactive cell is told its chosen action, so that no other row paints
                 // again for the choice (ADR-0037, ADR-0003).
                 const chosenHere = choice !== undefined && choice.cell.row === index ? { column: choice.cell.column, action: choice.action } : undefined;
@@ -17303,7 +17419,7 @@ export class GridView<Row> {
                     && was.rowKind === this.#rowKind && was.stripe === stripe && was.heading === heading && was.headingGap === headingGap && was.headingStyle === headingStyle && was.headingGrip === headingGrip
                     && was.columns === this.#columns && was.placeholder === this.#placeholderMode && sameRange(was.scrollable, scrollable)
                     && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
-                    && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth
+                    && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth && was.merged === merged.key
                     && was.fitting === this.#rowFitting && was.widths === this.#cellWidths && (was.laidOutAtPx === undefined || was.laidOutAtPx === heightPx)
                     && (was.highlightEnd === undefined || (now !== undefined && now < was.highlightEnd))) {
                     // A row whose height alone changed is made taller or shorter as it stands: no cell of it paints again
@@ -17319,7 +17435,7 @@ export class GridView<Row> {
                     }
                     // A new search judges the row's cells again, and paints the row again only where its marks
                     // moved (ADR-0332 §4, ADR-0003).
-                    if (this.#matchedIn(row, scrollable, marks, current) === was.matched) {
+                    if (this.#matchedIn(row, scrollable, marks, current, merged.pieces) === was.matched) {
                         ended(was.highlightEnd);
                         next.set(key, { ...was, marks, current });
                         for (const slot of was.slots) used.add(slot);
@@ -17330,7 +17446,7 @@ export class GridView<Row> {
                 }
                 const kind = this.#rowKind === undefined ? 'detail' : this.#rowKind(row);
                 const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined, heightPx, followsHeight: false,
-                    pieces: this.#overhangs(row, scrollable), overhung: [] };
+                    pieces: this.#overhangs(row, index, scrollable), overhung: [], merged: merged.pieces };
                 const { element, matched } = this.#rowElement(row, index, scrollable, marks, current, rowPaint, stripe);
                 this.#sizeRow(element, heightPx);
                 ended(rowPaint.highlightEnd);
@@ -17340,7 +17456,7 @@ export class GridView<Row> {
                     element, row, index, styles: this.#styles, columns: this.#columns, placeholder: this.#placeholderMode, scrollable,
                     marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, depth, toggleColumn: toggle?.column, toggleName, rowKind: this.#rowKind, stripe,
                     heading, headingGap, headingStyle, headingGrip, fitting: this.#rowFitting, widths: this.#cellWidths, laidOutAtPx: rowPaint.followsHeight ? heightPx : undefined,
-                    highlightEnd: rowPaint.highlightEnd, overhung: rowPaint.overhung,
+                    highlightEnd: rowPaint.highlightEnd, overhung: rowPaint.overhung, merged: merged.key,
                 });
                 into.push(element);
                 headingState(index, into);
@@ -17389,6 +17505,7 @@ export class GridView<Row> {
         }
         this.#painted = next;
         this.#hideEditedOverhang();
+        this.#showMergeNaming();
         this.#armHighlightTimer(earliestHighlight);
         this.#placeholders = nextPlaceholders;
         // A header that gained or lost a row moves every row's place in the tree, the rows painted before it did among them.
@@ -17692,18 +17809,19 @@ export class GridView<Row> {
     #paintKeyField(): HTMLElement {
         const focus = this.#held.selection.focus;
         const over = focus ?? this.#firstVisibleCell();
+        const span = over === undefined ? undefined : this.#fieldSpan(over);
         // Over a Pinned Row the field stands in its band, laid out against the rows the band holds (ADR-0600).
         const band = over === undefined ? undefined : this.#bandOf(over.row);
         this.#keyFieldBand = band;
-        const box = keyFieldBox(over, this.#styles.geometry, this.#placement, band === undefined ? this.#visible : this.#bandRows(band));
+        const box = keyFieldBox(span, this.#styles.geometry, this.#placement, band === undefined ? this.#visible : this.#bandRows(band));
         this.#write(this.#keyFieldLayer, 'keyFieldLayer', 'class', box.pinned ? 'ex-key-field-layer ex-key-field-held' : 'ex-key-field-layer');
         // Its scroll margin is what covers the scroller's box (#scrollClearance): the browser, scrolling the field
         // into view as it takes the keyboard, brings the Focus in clear of the band and the Pinned Columns. Not
         // while an edit is open, when the scroller's padding says it: the two together would clear them twice.
         // It is in the grid's font whatever its cell's is: what an IME composes in it is the editor's at once.
         const row = over === undefined ? undefined : this.#rowAt(over.row)?.row;
-        const style = over === undefined || row === undefined ? box.style : box.style
-            + this.#textPlaceStyle(row, itemAt(this.#columns, over.column).column, this.#placement.throughPx(over.row, over.row), this.#metrics.rowHeightPx);
+        const style = over === undefined || row === undefined || span === undefined ? box.style : box.style
+            + this.#textPlaceStyle(row, itemAt(this.#columns, over.column).column, this.#placement.throughPx(span.topRow, bottomRow(span)), this.#metrics.rowHeightPx);
         this.#write(this.#keyField, 'keyField', 'style', this.#edit === undefined ? `${style}; scroll-margin: ${this.#scrollClearance(over, box.pinned)}` : style);
         this.#write(this.#keyField, 'keyField', 'readonly', focus !== undefined && !(this.#isEditableCell(focus) && this.#typesInto(focus)) ? '' : undefined);
         return this.#keyFieldLayer;
@@ -17765,7 +17883,8 @@ export class GridView<Row> {
             // seen nor pressed (ADR-0011's note of 2026-10-07).
             const away = band === undefined && this.#editorAway(edit.cell, visible);
             const at = away ? cellPosition(visible.start, edit.cell.column) : edit.cell;
-            const box = defined(cellBox(at, this.#styles.geometry, this.#placement, visible), 'the box of a cell among the painted rows');
+            const linePx = Math.max(this.#metrics.rowHeightPx, this.#editorWidths(edit).lines.heightPxFor(1));
+            const box = defined(cellBox(away ? at : this.#fieldSpan(at), this.#styles.geometry, this.#placement, visible, linePx), 'the box of a cell among the painted rows');
             const look = this.#editorLook(edit);
             // The coloured text's mark is the gate's (#gateReferenceTexts), and is kept here.
             const shown = element.classList.contains('ex-reference-text-shown') ? ' ex-reference-text-shown' : '';
@@ -17812,7 +17931,7 @@ export class GridView<Row> {
     #textPlaceStyle(row: Row, column: GridColumn<Row>, heightPx: number, linePx: number): string {
         if (this.#cellPaint.cellLayout === undefined) return '';
         const layout = this.#cellPaint.layoutOf(row, column);
-        const shiftPx = textShiftPx(layout.vertical, heightPx, linePx);
+        const shiftPx = textShiftPx(this.#fieldVertical(layout, heightPx), heightPx, linePx);
         const indentPx = this.#editorIndentPx(row, column, layout);
         return (shiftPx === 0 ? '' : `; padding-top: ${shiftPx}px; padding-bottom: ${heightPx - linePx - shiftPx}px`)
             + (indentPx === 0 ? '' : `; padding-left: ${this.#metrics.cellPaddingXPx + indentPx}px`);
@@ -17837,7 +17956,8 @@ export class GridView<Row> {
     // below and, past the Viewport's bottom edge, up. It is counted, as a row's height is, never measured. In a band of
     // Pinned Rows, which clips, it keeps its cell's height.
     #editorHeight(edit: OpenEdit<Row>, neededPx: number, grows: boolean): { readonly heightPx: number; readonly style: string } {
-        const cellPx = this.#placement.throughPx(edit.cell.row, edit.cell.row);
+        const span = this.#fieldSpan(edit.cell);
+        const cellPx = this.#placement.throughPx(span.topRow, bottomRow(span));
         const geometry = this.#geometry;
         if (!grows || geometry === undefined) return { heightPx: cellPx, style: '' };
         const cellTopPx = geometry.viewportTopPxOf(edit.cell.row, this.#scrollTopPx);
@@ -17846,6 +17966,23 @@ export class GridView<Row> {
         if (heightPx === cellPx) return { heightPx, style: '' };
         const raisedPx = Math.max(0, Math.min(cellTopPx + heightPx - roomPx, cellTopPx));
         return { heightPx, style: `; height: ${heightPx}px${raisedPx > 0 ? `; margin-top: ${-raisedPx}px` : ''}` };
+    }
+
+    // The cells a field over the cell `at` covers: its own, or its Merged Cell's (ADR-0877). One that runs on below the Pinned
+    // Rows is covered in their band alone, which clips the field, so that what is typed never scrolls away from it.
+    #fieldSpan(at: CellPosition): SelectionRange {
+        const span = this.#spanOf(at);
+        const band = this.#bandOf(at.row);
+        const rows = band === undefined ? undefined : this.#bandRows(band);
+        if (rows === undefined) return span;
+        const rowCount = Math.min(span.rowCount, rows.start + rows.count - span.topRow);
+        return rowCount === span.rowCount ? span : { ...span, rowCount };
+    }
+
+    // Where a field's text stands down a cell `heightPx` tall: where its cell's does, and at the top of a Merged Cell taller
+    // than the room there is, whose middle and bottom are out of sight (ADR-0877).
+    #fieldVertical(layout: CellLayout, heightPx: number): GridVerticalAlign {
+        return heightPx > this.#visibleHeightPx - this.#bandHeightPx ? 'top' : layout.vertical;
     }
 
     // The indent a field over a cell keeps at its left: its cell's, where the cell's text is aligned there.
@@ -17861,7 +17998,8 @@ export class GridView<Row> {
     #editorLinesStyle(edit: OpenEdit<Row>, grows: boolean): string {
         const { lines, lineMetrics } = this.#editorWidths(edit);
         const { column, spec } = itemAt(this.#columns, edit.cell.column);
-        const widthPx = spec.resolveWidthPx(itemAt(this.#autoWidths, edit.cell.column));
+        const span = this.#state.mergedCells?.at(edit.cell);
+        const widthPx = span === undefined ? spec.resolveWidthPx(itemAt(this.#autoWidths, edit.cell.column)) : declaredWidthPxOf(span, this.#styles.geometry);
         const row = this.#rowAt(edit.cell.row)?.row ?? edit.openedOn;
         const layout = this.#cellPaint.layoutOf(row, column);
         const indentPx = this.#editorIndentPx(row, column, layout);
@@ -17869,7 +18007,7 @@ export class GridView<Row> {
         const neededPx = lines.heightPxFor(count);
         const { heightPx, style } = this.#editorHeight(edit, neededPx, grows);
         // Where its cell's lines stand (ADR-0873), and at the top where there is no room for all of them.
-        const topPx = lines.topPxFor(count, heightPx, neededPx > heightPx ? 'top' : layout.vertical);
+        const topPx = lines.topPxFor(count, heightPx, neededPx > heightPx ? 'top' : this.#fieldVertical(layout, heightPx));
         return `; --ex-line-pitch: ${lines.linePitchPx}px; --ex-lines-top: ${topPx}px; padding-bottom: 0px`
             + (indentPx === 0 ? '' : `; padding-left: ${this.#metrics.cellPaddingXPx + indentPx}px`) + style;
     }
@@ -17924,9 +18062,9 @@ export class GridView<Row> {
             const whole = rests === undefined ? undefined : this.#cutText(rests);
             if (rests === undefined || whole === undefined || (!('header' in rests) && this.#editorAway(rests, visible))) this.#hideMessage();
             else {
-                const columnAt = 'header' in rests ? rests.header : rests.column;
+                const columnAt = 'header' in rests ? rests.header : this.#spanOf(rests).leftColumn;
                 this.#placeMessage('ex-message ex-full-text', columnAt, 'header' in rests ? this.#bandHeightPx
-                    : this.#belowRowPx(rests.row, geometry),
+                    : this.#belowCellPx(rests, geometry),
                     this.#metrics.cellMetrics.estimatePx(whole));
                 this.#sayMessage({ row: 'header' in rests ? -1 : rests.row, column: columnAt }, whole, false, 'normal');
                 if (this.#message.parentNode !== this.#root) this.#scroller.after(this.#message);
@@ -17943,8 +18081,8 @@ export class GridView<Row> {
         // cell, and is drawn so that nobody takes it for a Reject (ADR-0034's note of 2026-12-08).
         const askState = this.#cellPaint.cellState;
         const cellState = askState === undefined ? 'normal' : askState(said.row, itemAt(this.#columns, said.cell.column).column);
-        this.#placeMessage(edit !== undefined || cellState === 'error' ? 'ex-message ex-message-error' : 'ex-message', said.cell.column,
-            this.#belowRowPx(said.cell.row, geometry));
+        this.#placeMessage(edit !== undefined || cellState === 'error' ? 'ex-message ex-message-error' : 'ex-message', this.#spanOf(said.cell).leftColumn,
+            this.#belowCellPx(said.cell, geometry));
         this.#sayMessage(said.cell, said.text, edit !== undefined, cellState);
         if (this.#message.parentNode !== this.#root) this.#scroller.after(this.#message);
     }
@@ -17957,9 +18095,11 @@ export class GridView<Row> {
 
     // Where a message about a cell stands: under its row. A row taller than the others may end past the Viewport's bottom
     // edge, where its message would not be seen, and is held at it (ADR-0870).
-    #belowRowPx(row: number, geometry: ViewportGeometry): number {
-        const heightPx = geometry.heightPxOf(row);
-        const below = this.#bandHeightPx + geometry.viewportTopPxOf(row, this.#scrollTopPx) + heightPx;
+    #belowCellPx(cell: CellPosition, geometry: ViewportGeometry): number {
+        // Below the whole of a Merged Cell (ADR-0877).
+        const span = this.#spanOf(cell);
+        const heightPx = geometry.rows.throughPx(span.topRow, bottomRow(span));
+        const below = this.#bandHeightPx + geometry.viewportTopPxOf(span.topRow, this.#scrollTopPx) + heightPx;
         return heightPx > this.#metrics.rowHeightPx ? Math.min(below, this.#visibleHeightPx) : below;
     }
 
@@ -18237,19 +18377,21 @@ export class GridView<Row> {
     }
 
     // The marks a row's painted cells wear, written as #rowElement writes them while it paints.
-    #matchedIn(row: Row, scrollable: ColumnRange | undefined, marks: MatchMarks<Row> | undefined, current: number): string {
+    #matchedIn(row: Row, scrollable: ColumnRange | undefined, marks: MatchMarks<Row> | undefined, current: number,
+        merged: ReadonlyMap<number, MergedPiece>): string {
         let matched = '';
-        for (let c = 0; c < this.#styles.geometry.pinnedCount; c++) matched += markKey(c, this.#markOf(row, c, marks, current));
+        const holds = (c: number): number => currentIn(merged.get(c), c, current);
+        for (let c = 0; c < this.#styles.geometry.pinnedCount; c++) matched += markKey(c, this.#markOf(row, c, marks, holds(c)));
         if (scrollable !== undefined) {
-            for (let c = scrollable.start; c < scrollable.start + scrollable.count; c++) matched += markKey(c, this.#markOf(row, c, marks, current));
+            for (let c = scrollable.start; c < scrollable.start + scrollable.count; c++) matched += markKey(c, this.#markOf(row, c, marks, holds(c)));
         }
         for (let c = this.#styles.geometry.firstTrailing; c < this.#styles.geometry.count; c++) matched += markKey(c, this.#markOf(row, c, marks, current));
         return matched;
     }
 
     // The pieces of the texts that run over the row's cells (ADR-0874). A cell that wraps, that holds a toggle, a Cell
-    // Button, a Cell Icon or a checkbox beside its text or for it, or that is in a Cell State, keeps its text to itself.
-    #overhangs(row: Row, scrollable: ColumnRange | undefined): ReadonlyMap<number, OverhangPiece> {
+    // Button, a Cell Icon or a checkbox beside its text or for it, or that is in a Cell State, keeps its text to itself, and so does a Merged Cell (ADR-0877).
+    #overhangs(row: Row, index: number, scrollable: ColumnRange | undefined): ReadonlyMap<number, OverhangPiece> {
         const cellPaint = this.#cellPaint;
         if (cellPaint.nearestHeldCell === undefined) return noOverhangs;
         const columns = this.#columns;
@@ -18257,10 +18399,24 @@ export class GridView<Row> {
         this.#columnPlaces = places;
         return overhangsOf(row, scrollable, places, {
             columns, geometry: this.#styles.geometry, cellPaint, widths: this.#widths,
-            staysIn: (at, resolved) => this.#rowFitting?.wrapsCell(at, resolved.column.name) === true || this.#rowToggle?.column === resolved.column.name
+            staysIn: (at, resolved, column) => this.#state.mergedCells?.at({ row: index, column }) !== undefined
+                || this.#rowFitting?.wrapsCell(at, resolved.column.name) === true || this.#rowToggle?.column === resolved.column.name
                 || this.#cellButtonRoomPx(at, resolved) > 0 || this.#cellIconRoomPx(at, resolved.column) > 0 || resolved.editor?.kind === 'checkbox'
                 || (cellPaint.cellState !== undefined && cellPaint.cellState(at, resolved.column) !== 'normal'),
         });
+    }
+
+    // Every cell of a Merged Cell but its first is hidden from assistive technology, save the one that stands for the Focus
+    // while the first is scrolled away (ADR-0877 section 5). Told as it stands: no row paints again for it (ADR-0003).
+    #showMergeNaming(): void {
+        const focus = this.#held.selection.focus;
+        const at = focus === undefined ? undefined : this.#cellNaming(focus);
+        const naming = focus === undefined || at === undefined || sameCell(at, focus) ? undefined
+            : Array.from(this.#painted.values()).find(({ index }) => index === at.row)?.element.querySelector<HTMLElement>(`#${CSS.escape(this.#cellId(at))}`) ?? undefined; // oxlint-disable-line ex-grid/no-stand-in-default -- a querySelector's null is the absence itself
+        if (naming === this.#mergeNaming) return;
+        this.#mergeNaming?.setAttribute('aria-hidden', 'true');
+        naming?.removeAttribute('aria-hidden');
+        this.#mergeNaming = naming;
     }
 
     // While a cell is edited its editor holds its text, so the part of it over the cells beside it is not shown (ADR-0874).
@@ -18272,10 +18428,24 @@ export class GridView<Row> {
             for (const { index, overhung } of this.#painted.values()) {
                 if (index === edit.cell.row) for (const { element, of } of overhung) if (of === edit.cell.column) hidden.add(element);
             }
+            for (const element of this.#mergedBelowField(edit.cell)) hidden.add(element);
         }
         for (const element of this.#overhangHidden) if (!hidden.has(element)) element.classList.remove('ex-overhang-edited');
         for (const element of hidden) element.classList.add('ex-overhang-edited');
         this.#overhangHidden = hidden;
+    }
+
+    // The painted cells of the Merged Cell at `at` that a field over it does not cover (#fieldSpan).
+    #mergedBelowField(at: CellPosition): readonly HTMLElement[] {
+        const span = this.#spanOf(at);
+        const first = span.topRow + this.#fieldSpan(at).rowCount;
+        if (first > bottomRow(span)) return [];
+        return Array.from(this.#painted.values()).filter(({ index }) => index >= first && index <= bottomRow(span))
+            .flatMap(({ element }) => Array.from(element.querySelectorAll<HTMLElement>('.ex-merged')))
+            .filter(cell => {
+                const column = Number(cell.getAttribute('aria-colindex')) - 1;
+                return column >= span.leftColumn && column <= rightColumn(span);
+            });
     }
 
     // The piece of a text that a cell shows (ADR-0874): the text itself in its own cell, and in another's an attribute the
@@ -18299,7 +18469,7 @@ export class GridView<Row> {
     }
 
     // What a cell that paints its value holds, and whether that fits the room its column gives it.
-    #fitOf(row: Row, c: number, appearance: RowAppearance | undefined): CellFit {
+    #fitOf(row: Row, c: number, appearance: RowAppearance | undefined, merged: MergedPiece | undefined): CellFit {
         const { column, numeric: columnNumeric } = itemAt(this.#columns, c);
         const cellPaint = this.#cellPaint;
         const value = column.value(row);
@@ -18320,7 +18490,7 @@ export class GridView<Row> {
         // Less its indent (ADR-0873).
         const layout = cellPaint.layoutOf(row, column);
         const indentPx = cellPaint.indentPxOf(row, column, layout);
-        const widthPx = this.#styles.geometry.declaredWidthPxOf(c) - (toggles ? this.#toggleRoomPx(column.name, row) : 0)
+        const widthPx = (merged === undefined ? this.#styles.geometry.declaredWidthPxOf(c) : merged.declaredWidthPx) - (toggles ? this.#toggleRoomPx(column.name, row) : 0)
             - (button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx) - (drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx) - indentPx;
         const given = cellPaint.paintedText?.(row, column, measure.contentWidthPx(widthPx), measure) ?? text;
         const filled = typeof given === 'string' ? undefined : given;
@@ -18339,9 +18509,10 @@ export class GridView<Row> {
         }
         const cellPaint = this.#cellPaint;
         const { appearance } = paint;
-        const { value, text, filled, numeric, toggles, button, layout, indentPx, widths, widthPx, decision: alone } = this.#fitOf(row, c, appearance);
+        const merged = paint.merged.get(c);
+        const { value, text, filled, numeric, toggles, button, layout, indentPx, widths, widthPx, decision: alone } = this.#fitOf(row, c, appearance, merged);
         const drawing = appearance?.drawingOf(c);
-        const mark = this.#markOf(row, c, marks, current, text);
+        const mark = this.#markOf(row, c, marks, currentIn(merged, c, current), text);
         // A text that runs over the cells beside it, or is centred across them, has the room of all of them (ADR-0874).
         const piece = paint.pieces.get(c);
         const ownPiece = piece?.of === c ? piece : undefined;
@@ -18358,12 +18529,14 @@ export class GridView<Row> {
         const own = piece === undefined || ownPiece !== undefined ? all : all?.split(' ').filter(name => !name.startsWith('ex-font-') && !name.startsWith('ex-face-')).join(' ');
         cell.className = own === undefined || own === '' ? base : `${base} ${own}`;
         if (piece !== undefined) cell.classList.add('ex-overhung', ...(piece.runsOn ? ['ex-overhung-on'] : []));
+        if (merged !== undefined) cell.classList.add(...mergedClasses(merged, index, c));
         writeStyle(cell, pinned ? this.#styles.pinnedCell(c) : this.#styles.cell(c));
         cell.setAttribute('role', 'gridcell');
         cell.setAttribute('id', `${this.#ids}r${index}c${c}`);
         cell.setAttribute('aria-colindex', String(c + 1));
         // A wrapped cell paints the lines its row has room for, broken by the arithmetic its row was fitted by (ADR-0872).
-        const wrapped = piece === undefined ? this.#rowFitting?.linesOf(row, column.name, paint.heightPx) : undefined;
+        const heightPx = merged === undefined ? paint.heightPx : merged.heightPx;
+        const wrapped = piece === undefined ? this.#rowFitting?.linesOf(row, column.name, heightPx, merged?.declaredWidthPx) : undefined;
         // Lines, and text placed anywhere but at the top, follow the row's height, so a row holding either paints again
         // when that alone changes. One lower than the others may hold lines it shows one of.
         const linePx = widths.lines.heightPxFor(1);
@@ -18371,7 +18544,13 @@ export class GridView<Row> {
         const shown = wrapped === undefined ? decision.displayText : wrapped.lines.join('\n');
         // The accessible name is the value wherever what is painted is not (ADR-0016, ADR-0033).
         if (decision.isHashed || shown !== text || filled !== undefined) cell.setAttribute('aria-label', text);
-        if (wrapped !== undefined) {
+        if (merged !== undefined) {
+            this.#paintMerged(cell, merged, index, c, {
+                shown, text, filled, isHashed: decision.isHashed, linePx, wrapped, indentPx, contentPx: widths.metrics.contentWidthPx(widthPx), metrics: widths.metrics, alignsRight: align === 'right' || (align === 'auto' && numeric),
+                shiftPx: textShiftPx(layout.vertical, heightPx, linePx), appearance: this.#appearanceOf(row, column),
+                iconRoomPx: drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx,
+            });
+        } else if (wrapped !== undefined) {
             cell.classList.add('ex-wrapped');
             cell.style.setProperty('--ex-lines-top', `${String(wrapped.topPx)}px`);
             if (widths.own !== undefined) cell.style.setProperty('--ex-line-pitch', `${String(wrapped.pitchPx)}px`);
@@ -18385,26 +18564,26 @@ export class GridView<Row> {
         // How far below its place in a row of the grid's height the text's line stands, its button with it (ADR-0873). A
         // wrapped cell's lines are placed already, and its button stands by the first of them.
         const shiftPx = wrapped === undefined ? textShiftPx(layout.vertical, paint.heightPx, linePx) : wrapped.shiftPx;
-        if (shiftPx !== 0) {
+        if (shiftPx !== 0 && merged === undefined) {
             cell.classList.add('ex-placed');
             cell.style.setProperty('--ex-cell-shift', `${String(shiftPx)}px`);
         }
-        if (indentPx > 0) {
+        if (indentPx > 0 && merged === undefined) {
             const right = align === 'right' || (align === 'auto' && numeric);
             cell.style.setProperty(right ? '--ex-indent-right' : '--ex-indent-left', `${String(indentPx)}px`);
         }
-        if (decision.isHashed) {
+        if (piece !== undefined) {
+            cell.append(this.#overhangElement(piece, ownPiece !== undefined, row, paint.heightPx));
+            if (ownPiece === undefined) paint.overhung.push({ element: cell, of: piece.of });
+        } else if (merged === undefined && decision.isHashed) {
             const hashes = this.#root.ownerDocument.createElement('span');
             hashes.className = 'ex-hashes';
             hashes.textContent = decision.displayText;
             cell.append(hashes);
-        } else if (filled !== undefined && piece === undefined) {
+        } else if (filled !== undefined && piece === undefined && merged === undefined) {
             cell.append(this.#filledText(filled, widths.metrics.contentWidthPx(widthPx), widths.metrics));
-        } else if (piece === undefined) {
+        } else if (piece === undefined && merged === undefined) {
             cell.textContent = shown;
-        } else {
-            cell.append(this.#overhangElement(piece, ownPiece !== undefined, row, paint.heightPx));
-            if (ownPiece === undefined) paint.overhung.push({ element: cell, of: piece.of });
         }
         const { editor } = itemAt(this.#columns, c);
         if (editor?.kind === 'checkbox' && paint.kind === 'detail' && (value === null || value === undefined || typeof value === 'boolean')) {
@@ -18433,26 +18612,32 @@ export class GridView<Row> {
             cell.setAttribute('aria-label', text);
             cell.append(this.#cellButtonElement(itemAt(this.#columns, c), button, this.#cellButtonOpenAt(row, column.name)));
         }
-        if (drawing !== undefined) this.#draw(cell, drawing, text, decision.displayText);
+        if (drawing !== undefined) {
+            const over = merged === undefined ? undefined
+                : this.#mergedDrawingBox(merged, c, align === 'auto' ? 'left' : align, wrapped === undefined ? textShiftPx(layout.vertical, heightPx, linePx) : wrapped.shiftPx, linePx);
+            if (over !== undefined) cell.append(over);
+            this.#draw(cell, over ?? cell, drawing, text, decision.displayText);
+        }
         return { element: cell, mark };
     }
 
     // A cell's bar and icon (ADR-0771): the bar beneath the text, the icon at its left, or where the text would stand when
     // none is painted; and its mark, in the corner beneath the text (ADR-0775). A cell with an icon or a mark is named by its
     // value and their words, since a reader is told no drawing.
-    #draw(cell: HTMLElement, { bar, icon, mark }: CellDrawing, text: string, shown: string): void {
+    // `over` is what they are placed in: the cell, or the box of the whole Merged Cell it is one cell of (ADR-0877).
+    #draw(cell: HTMLElement, over: HTMLElement, { bar, icon, mark }: CellDrawing, text: string, shown: string): void {
         const document = this.#root.ownerDocument;
         if (bar !== undefined) {
             cell.classList.add('ex-cell-bar-cell');
-            cell.append(...barElements(document, bar));
+            over.append(...barElements(document, bar));
         }
         if (icon !== undefined) {
-            cell.classList.add(shown === '' ? 'ex-cell-icon-alone' : 'ex-cell-icon-cell');
-            cell.append(iconElement(document, icon));
+            over.classList.add(shown === '' ? 'ex-cell-icon-alone' : 'ex-cell-icon-cell');
+            over.append(iconElement(document, icon));
         }
         if (mark !== undefined) {
             cell.classList.add('ex-cell-mark-cell');
-            cell.append(markElement(document, mark));
+            over.append(markElement(document, mark));
         }
         if (icon !== undefined || mark !== undefined) {
             cell.setAttribute('aria-label', [text, icon?.label, mark?.label].filter(word => word !== undefined && word !== '').join(', '));
@@ -18463,20 +18648,69 @@ export class GridView<Row> {
     // character as many whole times as fit. How many that is the browser finds as it breaks the line, and the style
     // sheet shows the first line alone, so nothing is measured: the widths the cell was judged by are the most a glyph
     // takes, and three times what they leave room for reaches the edge in any face. A space needs none written: the
-    // room between the two parts is what it would paint.
-    #filledText(text: FilledText, contentWidthPx: number, metrics: CellTextMeasure): HTMLElement {
+    // room between the two parts is what it would paint. Parts not `held` are painted from attributes, as a Merged Cell's
+    // are in every cell of it but the first (ADR-0877).
+    #filledText(text: FilledText, contentWidthPx: number, metrics: CellTextMeasure, held = true): HTMLElement {
         const make = (className: string, content: string): HTMLElement => {
             const element = this.#root.ownerDocument.createElement('span');
             element.className = className;
-            element.textContent = content;
+            if (held) element.textContent = content;
+            else element.setAttribute('data-ex-text', content);
             return element;
         };
         const room = contentWidthPx - metrics.textWidthPx(text.before + text.after);
         const each = text.repeated === ' ' ? 0 : metrics.textWidthPx(text.repeated);
-        const element = make('ex-filled', '');
+        const element = this.#root.ownerDocument.createElement('span');
+        element.className = 'ex-filled';
         element.append(make('ex-filled-text', text.before), make('ex-filled-run', each > 0 && room > 0 ? text.repeated.repeat(Math.ceil(room / each) * 3) : ''),
             make('ex-filled-text', text.after));
         return element;
+    }
+
+    // What the drawings of a Merged Cell are placed in: the whole of it, as each of its painted cells sees it (ADR-0877 section 5).
+    #mergedDrawingBox({ range, topPx, heightPx, widthPx }: MergedPiece, c: number, align: string, shiftPx: number, linePx: number): HTMLElement {
+        const { geometry } = this.#styles;
+        const box = this.#root.ownerDocument.createElement('span');
+        box.className = 'ex-merged-drawing ex-placed';
+        writeStyle(box, `left: ${String(geometry.offsetPxOf(range.leftColumn) - geometry.offsetPxOf(c))}px; top: ${String(topPx)}px; width: ${String(widthPx)}px; height: ${String(heightPx)}px; `
+            + `text-align: ${align}; padding-top: ${String(shiftPx)}px; --ex-cell-shift: ${String(shiftPx)}px; --ex-cell-line: ${String(Math.min(Math.max(linePx, this.#metrics.rowHeightPx), heightPx))}px`);
+        return box;
+    }
+
+    // One painted cell of a merge (ADR-0877 section 5): the merge's text in its whole box, moved by the distance between the two,
+    // of which the cell shows the part inside itself. The merge's first cell holds the text and says how far it reaches; in any
+    // other it is an attribute the stylesheet paints, as a text that runs over cells is.
+    #paintMerged(cell: HTMLElement, merged: MergedPiece, index: number, c: number, look: {
+        readonly shown: string; readonly text: string; readonly filled: FilledText | undefined; readonly isHashed: boolean; readonly linePx: number; readonly shiftPx: number;
+        readonly indentPx: number; readonly contentPx: number; readonly metrics: CellTextMeasure;
+        readonly alignsRight: boolean; readonly iconRoomPx: number; readonly wrapped: { readonly pitchPx: number; readonly topPx: number } | undefined; readonly appearance: CellAppearance | undefined;
+    }): void {
+        const { range, topPx, heightPx, widthPx } = merged;
+        const { rowHeightPx, cellPaddingXPx } = this.#metrics;
+        const { wrapped, linePx, indentPx, alignsRight, iconRoomPx } = look;
+        const leftPx = iconRoomPx + (alignsRight ? 0 : indentPx);
+        const { geometry } = this.#styles;
+        const box = this.#root.ownerDocument.createElement('span');
+        const font = look.appearance === undefined ? undefined : this.#appearances.styles.overhangClassFor(look.appearance);
+        box.className = `ex-overhang ex-merged-text${wrapped === undefined ? '' : ' ex-merged-lines'}${look.isHashed ? ' ex-hashes' : ''}${font === undefined ? '' : ` ${font}`}`;
+        // One line stands in its own height, so that nothing past it shows; lines have all the room below their first.
+        const onePx = linePx > rowHeightPx ? Math.min(linePx, heightPx) : rowHeightPx;
+        const downPx = wrapped === undefined ? look.shiftPx : wrapped.topPx;
+        writeStyle(box, `left: ${String(geometry.offsetPxOf(range.leftColumn) - geometry.offsetPxOf(c))}px; top: ${String(topPx + downPx)}px; width: ${String(widthPx)}px; `
+            + `height: ${String(wrapped === undefined ? onePx : heightPx - downPx)}px; line-height: ${String(wrapped === undefined ? onePx : wrapped.pitchPx)}px`
+            + (leftPx > 0 ? `; padding-left: ${String(cellPaddingXPx + leftPx)}px` : '') + (alignsRight && indentPx > 0 ? `; padding-right: ${String(cellPaddingXPx + indentPx)}px` : ''));
+        const isFirst = isFirstOf(merged, index, c);
+        if (look.filled !== undefined && !look.isHashed) box.append(this.#filledText(look.filled, look.contentPx, look.metrics, isFirst));
+        else if (isFirst) box.textContent = look.shown;
+        else box.setAttribute('data-ex-text', look.shown);
+        if (isFirst) {
+            if (range.columnCount > 1) cell.setAttribute('aria-colspan', String(range.columnCount));
+            if (range.rowCount > 1) cell.setAttribute('aria-rowspan', String(range.rowCount));
+        } else {
+            cell.setAttribute('aria-hidden', 'true');
+            cell.setAttribute('aria-label', look.text);
+        }
+        cell.append(box);
     }
 
     // Whether a value cell wears the Change Highlight at the pass's time (ADR-0068): one question to the Consumer per

@@ -186,6 +186,9 @@ function endsTagName(html: string, at: number): boolean {
  * clipboard), not an HTML parser. A cell's value is its `x:num` attribute when Excel supplied one (the raw
  * number, full precision), otherwise its text content with tags stripped and entities decoded. In ExGrid's
  * own table ({@link invariantMarker}) a cell's {@link markAttribute} is read beside its value.
+ *
+ * A cell that spans columns or rows, as a merged one does in every spreadsheet's table, takes the places it covers: they are
+ * read as empty, so the fields after them stand in their own columns (ADR-0005's note of 2026-12-24).
  */
 function parseHtmlTable(html: string): Field[][] | undefined {
     const tableStart = indexOfIgnoringCase(html, '<table', 0);
@@ -199,6 +202,9 @@ function parseHtmlTable(html: string): Field[][] | undefined {
         && indexOfIgnoringCase(html, invariantMarker, tableStart, tableOpenEnd - invariantMarker.length + 1) >= 0;
 
     const rows: Field[][] = [];
+    const covered: Field = { value: '', origin: ownInvariant ? 'invariant' : 'shownText', mark: undefined };
+    // By column, how many of the rows to come a cell above still covers.
+    const spanned: number[] = [];
     let position = tableStart;
     for (;;) {
         const rowStart = indexOfTag(html, 'tr', position, tableEnd);
@@ -207,6 +213,12 @@ function parseHtmlTable(html: string): Field[][] | undefined {
         if (rowEnd < 0 || rowEnd > tableEnd) rowEnd = tableEnd;
 
         const cells: Field[] = [];
+        const passCovered = (): void => {
+            for (let left = spanned[cells.length]; left !== undefined && left > 0; left = spanned[cells.length]) {
+                spanned[cells.length] = left - 1;
+                cells.push(covered);
+            }
+        };
         let cellPosition = rowStart;
         for (;;) {
             const cellStart = indexOfCell(html, cellPosition, rowEnd);
@@ -222,15 +234,38 @@ function parseHtmlTable(html: string): Field[][] | undefined {
             // Excel's x:num="…" is the raw number behind the displayed text. The bare form (x:num with no
             // value) says only "this is a number", so the text content stands.
             const number = quotedAttribute(attributes, 'x:num');
-            cells.push(number === undefined
-                ? { value: decodeText(content), origin: ownInvariant ? 'invariant' : 'shownText', mark }
-                : { value: number, origin: 'invariant', mark });
+            passCovered();
+            const across = spanOf(attributes, 'colspan', mostColumnsSpanned);
+            const down = spanOf(attributes, 'rowspan', mostRowsSpanned);
+            for (let c = 0; c < across; c++) {
+                while (spanned.length < cells.length) spanned.push(0);
+                spanned[cells.length] = down - 1;
+                cells.push(c > 0 ? covered : number === undefined
+                    ? { value: decodeText(content), origin: ownInvariant ? 'invariant' : 'shownText', mark }
+                    : { value: number, origin: 'invariant', mark });
+            }
             cellPosition = closeStart + 1;
+        }
+        // What is covered past the row's last cell too, the whole of a row that holds no cell of its own included.
+        const last = spanned.findLastIndex(left => left > 0);
+        while (cells.length <= last) {
+            passCovered();
+            if (cells.length <= last) cells.push(covered);
         }
         if (cells.length > 0) rows.push(cells);
         position = rowEnd + 1;
     }
     return rows;
+}
+
+// The most a browser lets one cell span, whatever the markup says.
+const mostColumnsSpanned = 1000;
+const mostRowsSpanned = 65_534;
+
+/** How many columns or rows a cell spans by its `name` attribute, quoted or not: one where it says nothing readable. */
+function spanOf(attributes: string, name: 'colspan' | 'rowspan', most: number): number {
+    const digits = (name === 'colspan' ? /\scolspan\s*=\s*["']?\s*(\d+)/iu : /\srowspan\s*=\s*["']?\s*(\d+)/iu).exec(attributes)?.[1];
+    return digits === undefined ? 1 : Math.min(most, Math.max(1, Number(digits)));
 }
 
 /** Finds `<tag` as a real tag open, followed by whitespace, `>` or `/`, between `from` and `until`. */

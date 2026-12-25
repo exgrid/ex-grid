@@ -309,11 +309,14 @@ export class FormatCellsPanel {
         const wrap = this.#checkbox('ex-format-cells-wrap', () => draft.wrap === true, checked => { draft.setWrap(checked); });
         // Mixed, as Excel's box is, while it differs across the Selection (ADR-0873).
         this.#syncs.push(() => { wrap.indeterminate = draft.wrap === undefined; });
+        const merge = this.#checkbox('ex-format-cells-merge', () => draft.merged === true, checked => { draft.setMerged(checked); });
+        this.#syncs.push(() => { merge.indeterminate = draft.merged === undefined; });
         return this.#el('div', 'ex-format-cells-options',
             this.#labelled(words.formatCellsLabel('horizontal'), horizontal),
             this.#labelled(words.formatCellsLabel('vertical'), vertical),
             this.#labelled(words.formatCellsLabel('indent'), indent),
-            this.#choice(wrap, words.formatCellsLabel('wrap')));
+            this.#choice(wrap, words.formatCellsLabel('wrap')),
+            this.#choice(merge, words.formatCellsLabel('merge')));
     }
 
     // ---- Font ----

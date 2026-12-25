@@ -18,6 +18,7 @@ import type { GridSummaryRequest, GridSummaryResult } from '../summary/grid-summ
 import type { RowMarks } from '../rows/row-marks';
 import type { GridRowFit } from './row-fit';
 import type { RowKey, RowKeyOf } from './row-key';
+import type { MergedRanges } from '../selection/merged-ranges';
 import type { RowHeights } from '../viewport/row-heights';
 import type { RowRange } from '../viewport/row-range';
 import type { GridRestored } from '../history/restored';
@@ -45,8 +46,9 @@ export interface GridSourceState<Row> {
     readonly filter: GridFilter | undefined;
     /** Rows the source's Window holds beyond the rows it hands over, each at its place in the result: a source that
      * hands over a slice of a Window it holds names here the row of the key the grid holds (`holdKey`), so an open
-     * edit follows its row there (ADR-0440 section 5, LV-20). The grid reads them only to find a key and the row at
-     * a position, and never paints them. Left out by a source that hands over its whole Window. */
+     * edit follows its row there (ADR-0440 section 5, LV-20). One with `mergedCells` names the first row of each that
+     * runs on into the Window from above it, so that cell is read and edited as any in sight (ADR-0877). The grid reads
+     * them only to find a key and the row at a position, and never paints them. Left out by a source that hands over its whole Window. */
     readonly beyond?: readonly BeyondRow<Row>[];
     /** The Pinned Rows the grid asked for with `setPinnedRows`, each at its place in the result, wherever the Window
      * stands (ADR-0600). A row the Window holds as well may be left out, and is the same row. One not yet in hand is
@@ -65,6 +67,11 @@ export interface GridSourceState<Row> {
     /** The rows a Row Panel is open under, each with its panel's height, by position in the result as `rowHeights` names
      * them (ADR-0876). The same object while none has changed. Left out while none is open. */
     readonly rowPanelHeights?: RowHeights;
+    /** The cells that are merged, each merge one cell to select, edit and paint (ADR-0877): rectangles by position in the
+     * result as `rowHeights` names its rows, and by the grid's columns from 0. Every cell of one answers for the whole: a
+     * covered cell's value, text, type, alignment and appearance are the merge's, so the grid never needs the row of its
+     * first cell. The same object while none has changed. Left out by a source that merges none. */
+    readonly mergedCells?: MergedRanges;
 }
 
 /** The group rows that stand over a source's rows (ADR-0711). */
