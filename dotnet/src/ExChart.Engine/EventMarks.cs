@@ -230,6 +230,8 @@ internal static class EventMarks
             return Walks.Of(s).FirstOrDefault(step => step.X == x && step.Base is not null)?.Stands?.ToDouble();
         if (s.Sampler is { } f)
             return x < f.From || x > f.To ? null : f.ValueAt(x)?.ToDouble();
+        if (s.Held is not null)
+            return Held.ValueAt(s, x)?.ToDouble();
         var points = s.Points;
         // The first point at or after x.
         var i = 0;

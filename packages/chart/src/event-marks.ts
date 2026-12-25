@@ -2,6 +2,7 @@
 // each one's dot and name stand in their strip, and what the Notes, the summary and the files say of them. The port of the C#
 // engine's `EventMarks`, held to it by the shared cases under tests/cases/chart/.
 import { boxesOf } from './distributions';
+import { pointAt } from './held';
 import { grouped, roundTrip } from './invariant-text';
 import type { Box } from './metrics';
 import type { ChartAxis, ChartSeries, EventMark, ReferenceTone } from './model';
@@ -305,6 +306,10 @@ export function heightAt(s: ChartSeries, axis: ChartAxis, candles: readonly Draw
     if (s.sampler !== undefined) {
         const v = x < s.sampler.from || x > s.sampler.to ? null : s.sampler.valueAt(x);
         return v === null ? undefined : toNumber(v);
+    }
+    if (s.held !== undefined) {
+        const held = pointAt(s, x)?.point.y;
+        return held === undefined || held === null ? undefined : toNumber(held);
     }
     // The first point at or after x.
     let i = 0;

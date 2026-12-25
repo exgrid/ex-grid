@@ -648,6 +648,15 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, Sent(bar).GetProperty("target").ValueKind);
     }
 
+    [Fact] // ADR-0944: a Level crosses with until when its values hold
+    public void A_held_level_reaches_the_browser_half_as_one()
+    {
+        JsonElement Sent(ChartSeries s) => Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [s])).Json).GetProperty("series")[0];
+        var rate = new ChartSeries { Id = "r", Name = "Rate", Kind = SeriesKind.Level, Points = [new(0, 4.5m), new(5, 4.25m)] };
+        Assert.Equal("preceding", Sent(rate with { Held = StepSide.Preceding }).GetProperty("held").GetString());
+        Assert.Equal(JsonValueKind.Null, Sent(rate).GetProperty("held").ValueKind);
+    }
+
     [Fact] // ADR-0943: a Price Range in boxes crosses as its runs and the size of a box
     public void Prices_in_boxes_reach_the_browser_half_as_runs_of_them()
     {

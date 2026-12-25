@@ -6,7 +6,7 @@
 
     <DocsSection Title="Series Kinds">
         <ul>
-            <li><strong>Level</strong>: a quantity at an instant, as an exposure, a zero rate or a spread. Points, joined to their neighbours by a line. Its axis includes zero unless the series sets <code>FromZero = false</code>, and an axis that does not reach zero shows a break mark at its foot. Levels that add up may stand on one another: see <a href="exchart/series#stacked-areas">Stacked areas</a> below.</li>
+            <li><strong>Level</strong>: a quantity at an instant, as an exposure, a zero rate or a spread. Points, joined to their neighbours by a line. Its axis includes zero unless the series sets <code>FromZero = false</code>, and an axis that does not reach zero shows a break mark at its foot. Levels that add up may stand on one another: see <a href="exchart/series#stacked-areas">Stacked areas</a> below. One that stays as it is until it changes, as a policy rate, is drawn as stairs: see <a href="exchart/series#levels-that-hold-until-they-change">Levels that hold until they change</a>.</li>
             <li><strong>Rate over an interval</strong>: a hazard rate, or an instantaneous forward. A step with a filled end where it takes the value and an open end where it does not, and no riser.</li>
             <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year, and the Notes say which one the height is.</li>
             <li><strong>Amount</strong>: a quantity that belongs whole to one position, as a desk's P&amp;L, a counterparty's notional or a cash flow on its date. A bar from zero to its value. See <a href="exchart/series#amounts-as-bars">Amounts as bars</a> below.</li>
@@ -114,6 +114,32 @@
             edge in the forecast's pattern, and an axis asked to be logarithmic stays proportional and says why.
         </p>
         <DocsExample Builtin="typeof(StackedAreas)" Mud="typeof(StackedAreasMud)" Files="@(["Examples/Chart/StackedBalances.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Levels that hold until they change">
+        <p>
+            A policy rate, a credit limit or an inventory changes on a day and stays as it is until the next change. A line joined straight from one value to the
+            next passes through rates that never were. <code>Held = StepSide.Following</code> (<code>held: 'following'</code> in TypeScript, ADR-0944) says that each value holds until the
+            next point, and <code>Preceding</code> that it holds since the one before. The Level is then drawn as stairs, what other libraries call a step line.
+        </p>
+        <p>
+            <strong>It is said of the data, and everything reads it so.</strong> At a date only the yield has a point for, the tooltip gives the rate that stood then and since when, "3.50%, held since
+            2025-10-30"; an <a href="exchart/series#what-happened--and-when">event</a> stands on the tread; a click names the point whose value held there; and a narrowed
+            range with no point in it still shows the value. The yield below is only looked at once a month, so its points are joined and it has no value between them.
+        </p>
+        <p>
+            <strong>Nothing is held past the last point.</strong> That a rate still stands today is likely, and the chart cannot know it. Where your page does, write a point for
+            today, as the rate below has for the end of September. A missing value ends the tread before it, and the stairs go on from the next point that has one.
+        </p>
+        <p>
+            <strong>Held Levels add up though they change on different days</strong>, since each has a value in between. The credit lines below share one
+            <code>Stack</code>, and its total is what they came to at every moment. All Levels of a stack hold one way, or none does.
+        </p>
+        <p>
+            Held on an axis of names, an interpolated curve, a sampled function and a Level with an interval are refused by name: between two of their points there is nothing to hold, or
+            another value. A Rate over an interval says with <code>Step</code> which interval it is of, and has no uprights.
+        </p>
+        <DocsExample Builtin="typeof(HeldLevels)" Mud="typeof(HeldLevelsMud)" Files="@(["Examples/Chart/StandingRates.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Shares of a stack">

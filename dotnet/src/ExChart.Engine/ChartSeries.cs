@@ -49,6 +49,13 @@ public sealed record ChartSeries
     /// <summary>Which interval a step's point stands for; read only for a step.</summary>
     public StepSide Step { get; init; } = StepSide.Preceding;
 
+    /// <summary>
+    /// Where a Level stays as it is between its points and changes at once (ADR-0944), a policy rate or an inventory: <see cref="StepSide.Following"/> holds each
+    /// value until the next point, <see cref="StepSide.Preceding"/> since the one before. It is drawn as stairs, and has its value at every position between. Null
+    /// for one known at its points alone.
+    /// </summary>
+    public StepSide? Held { get; init; }
+
     /// <summary>The vertical axis it reads on.</summary>
     public AxisSide Axis { get; init; } = AxisSide.Left;
 

@@ -127,13 +127,13 @@ public static class ChartSummary
         if (valued.Count == 0) return $"{s.Name}: no value in range.";
         if (s.Share) return OfShares(s, valued, axis, definition, IsOne(axis, scene));
         var max = valued.MaxBy(p => p.Y!.Value.ToDouble());
-        string At(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
+        string At(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}{Expected(ForecastAt(s, p.X)?.Meaning)}";
         if (s.Kind == SeriesKind.Amount || StackedAreas.Is(s))
         {
             // An Amount below zero is as much of the picture as the highest (ADR-0750).
             var min = valued.MinBy(p => p.Y!.Value.ToDouble());
             var lowest = min.Y!.Value.ToDouble() < 0 ? $", minimum {At(min)}" : "";
-            return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {At(max)}{lowest}.{(s.Target is { } target ? $" {Against(s, target, axis, scene)}" : "")}";
+            return $"{s.Name}{StandsIn(s, definition)}: maximum {At(max)}{lowest}.{(s.Target is { } target ? $" {Against(s, target, axis, scene)}" : "")}";
         }
         return $"{s.Name}: maximum {At(max)}.";
     }
@@ -205,16 +205,24 @@ public static class ChartSummary
     // A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.
     private static string OfShares(ChartSeries s, List<ChartPoint> valued, ChartAxis axis, ChartDefinition definition, bool one)
     {
-        var wholes = Bars.StackOf([s], s, definition.Series)!.Shares!.Wholes;
-        var held = valued.Where(p => wholes.ContainsKey(p.X)).Select(p => (p.X, Share: p.Y!.Value.ToDouble() / wholes[p.X] + 0d)).ToList();
+        var of = Bars.StackOf([s], s, definition.Series)!.Shares!;
+        double? WholeAt(double x) => s.Held is not null ? of.WholeAt(x) : of.Wholes.TryGetValue(x, out var sum) ? sum : null;
+        var held = valued.Select(p => (p.X, Y: p.Y!.Value, Whole: WholeAt(p.X))).Where(p => p.Whole is not null).Select(p => (p.X, Share: p.Y.ToDouble() / p.Whole!.Value + 0d)).ToList();
         if (one)
             return $"{s.Name}: {s.Write(valued[0].Y!.Value)}{(held.Count == 0 ? "" : $", {Shares.Write(held[0].Share)} of {s.Stack}")}{Expected(Forecasts.At(s, valued[0].X)?.Meaning)}.";
         var said = $"{s.Name} (share of {s.Stack})";
         if (held.Count == 0) return $"{said}: none in range.";
-        string At((double X, double Share) p) => $"{Shares.Write(p.Share)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
+        string At((double X, double Share) p) => $"{Shares.Write(p.Share)} at {axis.Write(p.X)}{Expected(ForecastAt(s, p.X)?.Meaning)}";
         var (max, min) = (held.MaxBy(p => p.Share), held.MinBy(p => p.Share));
         return $"{said}: maximum {At(max)}{(min.Share < max.Share ? $", minimum {At(min)}" : "")}.";
     }
+
+    // The Stack a series stands in with another: of one alone in its Stack, an area from zero, there is nothing to say.
+    private static string StandsIn(ChartSeries s, ChartDefinition definition) =>
+        s.Stack is { } stack && definition.Series.Any(o => o.Id != s.Id && o.Stack == stack && o.Panel == s.Panel) ? $" (stacked in {stack})" : "";
+
+    // The forecast a value at `x` is of, which a held Level has from another of its positions (ADR-0944).
+    private static ForecastPart? ForecastAt(ChartSeries s, double x) => Forecasts.At(s, s.Held is not null && Held.At(s, x) is >= 0 and var i ? s.Points[i].X : x);
 
     // What a value that is a forecast is said to be (ADR-0812).
     private static string Expected(string? meaning) => meaning is null ? "" : $" ({meaning})";
@@ -251,7 +259,11 @@ public static class ChartSummary
         {
             var shown = whole.Members.Where(s => visible.Contains(s.Id)).ToList();
             if (shown.Count < 2) continue;
-            var at = Bars.Along(whole with { Members = shown }).Where(a => a.X >= scene.XFrom && a.X <= scene.XTo).ToList();
+            var stack = whole with { Members = shown };
+            var at = Bars.Along(stack).Where(a => a.X >= scene.XFrom && a.X <= scene.XTo).ToList();
+            // What held Levels come to at an end of the range, where none of them has a point.
+            if (stack.Holds)
+                at = [.. at.Concat(new[] { scene.XFrom, scene.XTo }.Distinct().Where(x => at.All(a => a.X != x)).Select(x => Bars.At(stack, x)).OfType<StackAt>().Where(end => end.Total is not null)).OrderBy(a => a.X)];
             var valued = at.Where(a => a.Total is not null).ToList();
             var lacking = at.Where(a => a.Total is null).ToList();
             var one = IsOne(axis, scene);
@@ -315,7 +327,7 @@ public static class ChartSummary
     {
         IEnumerable<ChartPoint> points = s.Sampler is { } f
             ? scene.Positions.Where(p => p.Position >= f.From && p.Position <= f.To).Select(p => new ChartPoint(p.Position, f.ValueAt(p.Position)))
-            : s.Points.Where(p => p.X >= scene.XFrom && p.X <= scene.XTo);
+            : Held.Within(s, scene.XFrom, scene.XTo);
         return [.. points.Where(p => p.Y is not null)];
     }
 

@@ -260,7 +260,7 @@ function barValues(s: ChartSeries, axis: ChartAxis, bars: readonly DrawnBar[], s
 // A stacked Level's values where its Stack stands from `from` to `to`: each in the middle of its area, the last one at the plot's right where there is
 // room for it (ADR-0900).
 function areaValues(s: ChartSeries, axis: ChartAxis, { points }: StandingLevel, inside: boolean, wholes: LabelledDrawing['wholes'], from: number, to: number): DrawnValue[] {
-    return points.filter(p => p.x >= from && p.x <= to).map(p => ({ ...p, value: shareOf(wholes, p.value, p.x) })).map(({ x, base, end, point, value }) => ({
+    return points.filter(p => p.own && p.x >= from && p.x <= to).map(p => ({ ...p, value: shareOf(wholes, p.value, p.x) })).map(({ x, base, end, point, value }) => ({
         height: (base + end) / 2, from: x, to: x, point, value, name: pointName(s, axis, elementAt(s.points, point)), rank: toNumber(value),
         side: at => (at === 'last' && !inside ? 'right' : end < base ? 'below' : 'above'), atBar: at => (at === 'last' && !inside ? null : 'middle'),
     }));

@@ -430,6 +430,7 @@ export interface ChartSeries {
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
     readonly fromZero?: boolean;
+    readonly held?: StepSide;
     readonly id: string;
     readonly inBoxes?: PriceBoxes;
     readonly interpolated: boolean;
@@ -467,6 +468,7 @@ export interface ChartSeriesOptions {
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
     readonly fromZero?: boolean;
+    readonly held?: StepSide;
     readonly id: string;
     readonly inBoxes?: PriceBoxes;
     readonly interpolated?: boolean;
@@ -799,6 +801,12 @@ export function datePosition(date: string | TemporalPlainDateLike): number;
 
 // @public
 export const defaultSurfaceView: SurfaceView;
+
+// @public
+export interface DepthRow {
+    readonly price: ChartValue;
+    readonly quantity: ChartValue | null;
+}
 
 // @public
 export interface Distribution {
@@ -1288,6 +1296,16 @@ export type LegendPosition =
 export type MarkerShape = 'circle' | 'square' | 'diamond' | 'triangle';
 
 // @public
+export interface MarketDepth {
+    readonly note: string;
+    readonly referenceLines: readonly ReferenceLine[];
+    readonly series: readonly ChartSeriesOptions[];
+}
+
+// @public
+export function marketDepthOf(book: OrderBook): MarketDepth;
+
+// @public
 export function meanLine(series: ChartSeriesOptions, name?: string): ReferenceLine;
 
 // @public
@@ -1302,6 +1320,16 @@ export interface MeshPoint {
 
 // @public
 export type NamedPosition = readonly [position: number, label: string];
+
+// @public
+export interface OrderBook {
+    readonly asks: readonly DepthRow[];
+    readonly bids: readonly DepthRow[];
+    readonly formatCode?: string;
+    readonly id: string;
+    readonly name: string;
+    readonly within?: number;
+}
 
 // @public
 export interface PanelScene {

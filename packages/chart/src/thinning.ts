@@ -158,10 +158,19 @@ function line(points: readonly DrawnPoint[], toPixel: (position: number) => numb
         for (const k of [...new Set([i, lo, hi, j])].toSorted((a, b) => a - b)) {
             kept.push(elementAt(points, k));
         }
-        summaries.push(summary(elementAt(points, i).x, elementAt(points, j).x, elementAt(points, lo).y, elementAt(points, hi).y, j - i + 1));
+        summaries.push(summary(elementAt(points, i).x, elementAt(points, j).x, elementAt(points, lo).y, elementAt(points, hi).y, positionsAmong(points, i, j)));
         i = j + 1;
     }
     return Object.freeze(kept);
+}
+
+// How many positions the points from `i` to `j` stand at: a riser of stairs has two at one (ADR-0944).
+function positionsAmong(points: readonly DrawnPoint[], i: number, j: number): number {
+    let count = 1;
+    for (let k = i + 1; k <= j; k++) {
+        count += elementAt(points, k).x === elementAt(points, k - 1).x ? 0 : 1;
+    }
+    return count;
 }
 
 // A step thinned by its levels: each pixel column draws its lowest and its highest level across the column,

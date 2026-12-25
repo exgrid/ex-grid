@@ -30,6 +30,9 @@ An eighth, the **Distribution** — many values at one position, drawn as a box 
 A ninth, the **Span** — two values at one position and what lies between them, a range or, where its ends have names, a pair — was added by
 [ADR-0908](./0908-a-span-lies-between-two-values-and-is-two-marks-where-its-ends-have-names.md).
 
+*2026-12-25:* a Level may say that it holds each value until the next point, or since the one before. It is then drawn as stairs, and has a value between its points
+([ADR-0944](./0944-a-level-may-hold-its-value-between-its-points-and-an-order-books-depth-is-two-that-do.md)). Beyond its last point it still has none.
+
 *2026-10-19:* a fourth kind, **Observation** — one thing measured on two quantities, drawn as an
 unjoined marker on two value axes — was added for scatter (ADR-0290).
 

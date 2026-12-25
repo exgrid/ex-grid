@@ -430,6 +430,7 @@ internal static class ChartWire
         w.WriteString("name", s.Name);
         w.WriteString("kind", Camel(s.Kind));
         w.WriteString("step", Camel(s.Step));
+        WriteOptional(w, "held", s.Held is { } until ? Camel(until) : null);
         w.WriteString("axis", Camel(s.Axis));
         w.WriteString("panel", s.Panel);
         WriteOptional(w, "stack", s.Stack);

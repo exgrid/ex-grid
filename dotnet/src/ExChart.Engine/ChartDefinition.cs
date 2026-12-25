@@ -281,7 +281,7 @@ public sealed record ChartDefinition
                 throw new ChartRefusedException($"'{s.Name}' is sampled from {sampled.From}, which a logarithmic axis cannot place: every position must be above zero.");
             if (Axis.Down && NotLying(s) is { } across)
                 throw new ChartRefusedException($"'{s.Name}' {across}: a down axis takes Amounts, Changes, Distributions, Spans and Levels.");
-            if ((Bars.Refusal(s, Axis) ?? Walks.Refusal(s, Axis) ?? StackedAreas.Refusal(s) ?? Distributions.Refusal(s, Axis) ?? Spans.Refusal(s, Axis) ?? Targets.Refusal(s, Axis)) is { } unfit)
+            if ((Bars.Refusal(s, Axis) ?? Walks.Refusal(s, Axis) ?? Held.Refusal(s, Axis) ?? StackedAreas.Refusal(s) ?? Distributions.Refusal(s, Axis) ?? Spans.Refusal(s, Axis) ?? Targets.Refusal(s, Axis)) is { } unfit)
                 throw new ChartRefusedException(unfit);
             // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750);
             // a Change's walk takes them in the axis' order (ADR-0751).

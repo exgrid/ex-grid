@@ -96,3 +96,6 @@ Chart Source is refused a Stack: a source keeps other rows of each series in a p
 ## Later
 
 Shares (100%), which are [ADR-0901](0901-a-stack-may-be-read-in-shares-of-its-whole-and-hiding-a-series-changes-no-share.md); a series that says having no row means zero, which is [ADR-0905](0905-a-chart-spec-may-say-that-having-no-row-means-zero.md); Amounts per period on one another; the pivot chart drawn as areas.
+
+*2026-12-25:* Levels that hold their value between their points add up wherever they stand, though their points fall at different positions, and their areas are stairs
+([ADR-0944](0944-a-level-may-hold-its-value-between-its-points-and-an-order-books-depth-is-two-that-do.md)).

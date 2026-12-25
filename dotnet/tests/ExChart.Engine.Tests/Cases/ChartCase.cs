@@ -19,7 +19,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
         ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
-         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator", "priceForm"];
+         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator", "priceForm", "marketDepth"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -238,6 +238,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     "pointAndFigure" => PriceForm.PointAndFigure(of, box, args.TryGetProperty("reversal", out var turn) ? turn.GetInt32() : 3, args.TryGetProperty("read", out var read) ? Enum<FigureReading>(read) : null),
                     var kind => throw new InvalidOperationException($"'{kind}' is no form of a price."),
                 };
+            }
+            case "marketDepth":
+            {
+                Allow(args, "marketDepth", "id", "name", "bids", "asks", "within", "formatCode");
+                List<DepthRow> Rows(string side) => [.. args.GetProperty(side).EnumerateArray().Select(r => new DepthRow(Value(r[0])!.Value, Value(r[1])))];
+                return MarketDepth.Of(args.GetProperty("id").GetString()!, args.GetProperty("name").GetString()!, Rows("bids"), Rows("asks"),
+                    args.TryGetProperty("within", out var within) ? Number(within) : null, args.TryGetProperty("formatCode", out var code) ? code.GetString() : null);
             }
             case "cumulative":
             {
@@ -681,12 +688,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             Allow(e, "a fitted series", "id", "name", "curve");
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
-        Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
+        Allow(e, "a series", "id", "name", "kind", "step", "held", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
             "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
         if (e.TryGetProperty("step", out var step)) s = s with { Step = Enum<StepSide>(step) };
+        if (e.TryGetProperty("held", out var held)) s = s with { Held = Enum<StepSide>(held) };
         if (e.TryGetProperty("axis", out var axis)) s = s with { Axis = Enum<AxisSide>(axis) };
         if (e.TryGetProperty("panel", out var panel)) s = s with { Panel = panel.GetString()! };
         if (e.TryGetProperty("stack", out var stack)) s = s with { Stack = stack.GetString()! };

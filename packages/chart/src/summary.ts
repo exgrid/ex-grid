@@ -1,7 +1,7 @@
 // The chart said in words, for a screen reader (ADR-0275): generated from the definition, so a chart nobody
 // described still says what it is. The port of the C# engine's `ChartSummary`, held to it by the shared
 // cases under tests/cases/chart/.
-import { stackedAt, stackOf, stacksOf } from './bars';
+import { isHeld, stackAt, stackedAt, stackOf, stacksOf } from './bars';
 import { edgesOf } from './bin-edges';
 import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
@@ -9,6 +9,7 @@ import { boxesOf, reachOf, type DrawnBox } from './distributions';
 import { summaryOfEvents } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
 import type { PlacedHeatMap } from './heat-map';
+import { pointAt, pointsWithin } from './held';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, RoundShape, SeriesTarget, SpanEnds } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
@@ -160,14 +161,14 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: 
         return shares(s, seen, axis, definition, isOne(axis, scene));
     }
     const max = firstBy(seen, p => toNumber(p.y), (a, b) => a > b);
-    const at = (p: Valued): string => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(forecastAt(s, p.x))}`;
+    const at = (p: Valued): string => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(expectedAt(s, p.x))}`;
     if (s.kind === 'amount' || isStackedLevel(s)) {
         // An Amount below zero is as much of the picture as the highest (ADR-0750).
         const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
         const lowest = toNumber(min.y) < 0 ? `, minimum ${at(min)}` : '';
-        return `${nameOf(s)}: maximum ${at(max)}${lowest}.${s.target === undefined ? '' : ` ${against(s, s.target, axis, scene)}`}`;
+        return `${s.name}${standsIn(s, definition)}: maximum ${at(max)}${lowest}.${s.target === undefined ? '' : ` ${against(s, s.target, axis, scene)}`}`;
     }
-    return `${nameOf(s)}: maximum ${at(max)}.`;
+    return `${s.name}: maximum ${at(max)}.`;
 }
 
 // How far the values of a series of ranges run, and which is the widest (ADR-0908).
@@ -249,9 +250,9 @@ function boxes(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
 
 // A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.
 function shares(s: ChartSeries, seen: readonly Valued[], axis: ChartAxis, definition: ChartDefinition, one: boolean): string {
-    const wholes = stackOf([s], s, definition.series)?.shares?.wholes;
+    const of = stackOf([s], s, definition.series)?.shares;
     const held = seen.flatMap(p => {
-        const whole = wholes?.get(p.x);
+        const whole = s.held === undefined ? of?.wholes.get(p.x) : of?.wholeAt(p.x);
         return whole === undefined ? [] : [{ x: p.x, share: toNumber(p.y) / whole + 0 }];
     });
     if (one) {
@@ -263,14 +264,21 @@ function shares(s: ChartSeries, seen: readonly Valued[], axis: ChartAxis, defini
     if (held.length === 0) {
         return `${said}: none in range.`;
     }
-    const at = ({ x, share }: { readonly x: number; readonly share: number }): string => `${writeShare(share)} at ${writePosition(axis, x)}${expected(forecastAt(s, x))}`;
+    const at = ({ x, share }: { readonly x: number; readonly share: number }): string => `${writeShare(share)} at ${writePosition(axis, x)}${expected(expectedAt(s, x))}`;
     const max = firstBy(held, p => p.share, (a, b) => a > b);
     const min = firstBy(held, p => p.share, (a, b) => a < b);
     return `${said}: maximum ${at(max)}${min.share < max.share ? `, minimum ${at(min)}` : ''}.`;
 }
 
-// A series by its name, and the Stack it stands in.
-const nameOf = (s: ChartSeries): string => `${s.name}${s.stack === undefined ? '' : ` (stacked in ${s.stack})`}`;
+// The Stack a series stands in with another: of one alone in its Stack, an area from zero, there is nothing to say.
+const standsIn = (s: ChartSeries, { series: all }: ChartDefinition): string =>
+    s.stack !== undefined && all.some(o => o.id !== s.id && o.stack === s.stack && o.panel === s.panel) ? ` (stacked in ${s.stack})` : '';
+
+// The forecast a value at `x` is of, which a held Level has from another of its positions (ADR-0944).
+function expectedAt(s: ChartSeries, x: number): ForecastPart | undefined {
+    const from = s.held === undefined ? undefined : pointAt(s, x)?.point.x;
+    return forecastAt(s, from === undefined ? x : from);
+}
 
 // What a value that is a forecast is said to be (ADR-0812).
 function expected(part: ForecastPart | undefined): string {
@@ -310,7 +318,13 @@ function totals(members: readonly ChartSeries[], visible: ReadonlySet<string>, a
         if (stack === undefined || stack.members.length < 2) {
             return [];
         }
-        const at = stackedAt(stack).filter(a => a.x >= scene.xFrom && a.x <= scene.xTo);
+        const own = stackedAt(stack).filter(a => a.x >= scene.xFrom && a.x <= scene.xTo);
+        // What held Levels come to at an end of the range, where none of them has a point.
+        const ends = isHeld(stack) ? [scene.xFrom, scene.xTo].flatMap(x => {
+            const end = own.some(a => a.x === x) ? undefined : stackAt(stack, x);
+            return end === undefined || end.total === null ? [] : [end];
+        }) : [];
+        const at = [...own, ...ends].toSorted((a, b) => a.x - b.x);
         const seen = valued(at.map(a => ({ x: a.x, y: a.total })));
         const lacking = at.filter(a => a.total === null);
         const first = elementAt(stack.members, 0);
@@ -379,7 +393,7 @@ function figures(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
 function seenAlong(s: ChartSeries, scene: ChartScene): Valued[] {
     const f = s.sampler;
     const points: readonly ChartPoint[] = f === undefined
-        ? s.points.filter(p => p.x >= scene.xFrom && p.x <= scene.xTo)
+        ? pointsWithin(s, scene.xFrom, scene.xTo)
         : scene.positions.filter(([position]) => position >= f.from && position <= f.to).map(([position]) => ({ x: position, y: f.valueAt(position) }));
     return valued(points);
 }

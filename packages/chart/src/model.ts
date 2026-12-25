@@ -479,6 +479,11 @@ export interface ChartSeriesOptions {
     readonly kind: SeriesKind;
     /** Which interval a step's point stands for; `preceding` by default. */
     readonly step?: StepSide;
+    /**
+     * Where a Level stays as it is between its points and changes at once (ADR-0944), a policy rate or an inventory: `following` holds each value until the
+     * next point, `preceding` since the one before. It is drawn as stairs, and has its value at every position between. Absent for one known at its points alone.
+     */
+    readonly held?: StepSide;
     /** The vertical axis it reads on; `left` by default. */
     readonly axis?: AxisSide;
     /** The panel it is drawn in; series naming the same panel share it. Empty by default. */
@@ -577,6 +582,8 @@ export interface ChartSeries {
     readonly kind: SeriesKind;
     /** Which interval a step's point stands for. */
     readonly step: StepSide;
+    /** Until when, or since when, a Level holds the value of each point, if it does (ADR-0944). */
+    readonly held?: StepSide;
     /** The vertical axis it reads on. */
     readonly axis: AxisSide;
     /** Its panel. */

@@ -106,6 +106,8 @@ export interface WireSeries extends WirePoints {
     readonly name: string;
     readonly kind: SeriesKind;
     readonly step: StepSide;
+    /** Until when, or since when, a Level holds each of its values, `null` for one that does not (ADR-0944). */
+    readonly held: StepSide | null;
     readonly axis: AxisSide;
     readonly panel: string;
     /** The Stack an Amount stands in, `null` for none (ADR-0750). */
@@ -449,6 +451,7 @@ function series(s: WireSeries, calls: ScriptCalls, texts: HeldTexts): ChartSerie
         name: s.name,
         kind: s.kind,
         step: s.step,
+        ...(s.held === null ? {} : { held: s.held }),
         axis: s.axis,
         panel: s.panel,
         ...(s.stack === null ? {} : { stack: s.stack }),

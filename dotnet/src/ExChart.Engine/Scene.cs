@@ -642,7 +642,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var members = visible.Where(s => s.Panel == name).ToList();
             var stacks = Bars.StacksOf(members, definition.Series);
             var bars = Bars.Of(members, stacks);
-            var standing = stacks.Where(stack => stack.OfLevels).ToDictionary(stack => stack.Name, StackedAreas.Of);
+            var standing = stacks.Where(stack => stack.OfLevels).ToDictionary(stack => stack.Name, stack => StackedAreas.Of(stack, from, to));
             StandingLevel? StandingOf(ChartSeries s) => s is { Kind: SeriesKind.Level, Stack: { } own } ? standing[own].Series[s.Id] : null;
             var drawings = members.ToDictionary(s => s.Id, s => s.Kind == SeriesKind.PriceRange
                 ? new SeriesDrawing([], []) { Candles = merged[s.Id].Candles }
@@ -1880,7 +1880,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             }).ToEquatableList(),
             s.Segments.Where(g => g.Extrapolated).Select(g => (map(Math.Max(g.From, from)), map(Math.Min(g.To, to)))).ToEquatableList(),
             Thinning.Through(s.Thinned.Where(t => t.To >= from && t.From <= to).ToList(), thinned.Thinned,
-                inRange.Lines.SelectMany(l => l.Select(p => p.X)).ToList()).ToEquatableList())
+                KeptIn(s, inRange.Lines)).ToEquatableList())
         {
             ForecastLines = expected.Select(l => l.Select(Px).ToEquatableList()).ToEquatableList(),
             Whiskers = whiskers.Select(Wpx).ToEquatableList(),
@@ -1889,9 +1889,19 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         };
     }
 
+    // The positions a series' lines have a point at: of stairs each once, and none where the range cuts them (ADR-0944).
+    private static List<double> KeptIn(ChartSeries s, IReadOnlyList<IReadOnlyList<DrawnPoint>> lines)
+    {
+        var xs = lines.SelectMany(l => l.Select(p => p.X));
+        if (s.Held is null)
+            return xs.ToList();
+        var own = s.Points.Select(p => p.X).ToHashSet();
+        return xs.Distinct().Where(own.Contains).ToList();
+    }
+
     // A stacked Level as the axes and the labels take it: a line and a marker at what it and the ones before it come to.
     private static SeriesDrawing StandingDrawing(StandingLevel level) =>
-        new([level.Points.Select(p => new DrawnPoint(p.X, p.End)).ToList()], level.Points.Select(p => new DrawnMarker(p.X, p.End, true) { Point = p.Point }).ToList());
+        new([level.Points.Select(p => new DrawnPoint(p.X, p.End)).ToList()], level.Points.Where(p => p.Own).Select(p => new DrawnMarker(p.X, p.End, true) { Point = p.Point }).ToList());
 
     // Where a Stack's positions are in pixels, each a whole number along it and what is between two a fraction of the way (ADR-0900): straight there
     // is straight on the chart, whatever the axis' scale.
@@ -1914,7 +1924,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         double ToPixel(double at) => (along(at) - start) * dpr;
         DrawnPoint Px(DrawnPoint p) => new(along(p.X), YOf(axis, p.Y, plot));
         var shown = areas.Select(knots => (IReadOnlyList<AreaKnot>)knots.Where(k => k.At >= first && k.At <= last).ToList()).Where(knots => knots.Count > 1).ToList();
-        var standing = points.Where(p => p.X >= from && p.X <= to).ToList();
+        var standing = points.Where(p => p.Own && p.X >= from && p.X <= to).ToList();
         var reaches = Forecasts.Reaches(s).Select(r => ((double)stack.IndexOf(r.From), (double)stack.IndexOf(r.To))).ToList();
         var drawing = Thinning.Of(new SeriesDrawing(
             shown.SelectMany(knots => ClipLine(knots.Select(k => new DrawnPoint(k.At, k.End)).ToList(), axis.Min, axis.Max, false)).ToList(),
@@ -2025,11 +2035,22 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         if (stack.Shares is not null || !at.Values.Any(a => a.Mixed && a.Total is not null))
             return [];
         var lines = new List<List<DrawnPoint>> { new() };
-        for (var k = 0; k < standing.Positions.Length; k++)
-            if (at.TryGetValue(standing.Positions[k], out var here) && here.Total is { } total)
-                lines[^1].Add(new DrawnPoint(k, total.ToDouble()));
-            else
-                lines.Add([]);
+        var positions = standing.Positions;
+        if (stack.Holds)
+        {
+            (bool, double) TotalOf(double x) => Bars.At(stack, x)?.Total is { } total ? (true, total.ToDouble()) : (false, 0);
+            (bool, double) Over(int k) => stack.Members.Any(s => Held.Over(s, positions[k], positions[k + 1]) < 0) ? (false, 0)
+                : TotalOf(stack.Members[0].Held == StepSide.Preceding ? positions[k + 1] : positions[k]);
+            lines.AddRange(Held.Stairs(positions.Length, Over, k => TotalOf(positions[k])).Select(run => run.Select(c => new DrawnPoint(c.At, c.Holds)).ToList()));
+        }
+        else
+        {
+            for (var k = 0; k < positions.Length; k++)
+                if (at.TryGetValue(positions[k], out var here) && here.Total is { } total)
+                    lines[^1].Add(new DrawnPoint(k, total.ToDouble()));
+                else
+                    lines.Add([]);
+        }
         var along = AlongStack(standing, map);
         return lines.Where(l => l.Count > 1).SelectMany(l => ClipLine(l, axis.Min, axis.Max, false))
             .Select(l => Thinning.Line(l, k => along(k) * dpr).Select(p => new DrawnPoint(along(p.X), YOf(axis, p.Y, plot))).ToEquatableList());

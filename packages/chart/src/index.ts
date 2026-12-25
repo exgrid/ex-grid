@@ -66,6 +66,8 @@ export { distributionOf } from './distributions';
 export type { DistributionGroup, DistributionRule } from './distributions';
 export { indicatorOf } from './indicators';
 export type { Indicator, IndicatorKind, IndicatorRule } from './indicators';
+export { marketDepthOf } from './market-depth';
+export type { DepthRow, MarketDepth, OrderBook } from './market-depth';
 export { priceFormOf } from './price-forms';
 export type { PriceForm, PriceFormKind, PriceFormRule } from './price-forms';
 export { cumulativeOf, rankingOf } from './ranking';

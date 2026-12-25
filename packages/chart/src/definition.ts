@@ -7,6 +7,7 @@ import { distributionRefusal, isWhole } from './distributions';
 import { edgeRefusal } from './edges';
 import { eventRefusal } from './event-marks';
 import { forecastRefusal } from './forecast';
+import { heldRefusal } from './held';
 import { roundTrip } from './invariant-text';
 import type {
     AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, HeatMap, PointLabels, PriceBoxes, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
@@ -108,7 +109,7 @@ function tellsApart(code: string, positions: ReadonlySet<number>): boolean {
 
 // A value as the C# engine's `ChartValue.Of` takes it: finite, or a whole number held exactly. What it is
 // is named only when it is refused, so a long series is not written out point by point to check it.
-function checkedValue(value: unknown, what: () => string): ChartValue | null {
+export function checkedValue(value: unknown, what: () => string): ChartValue | null {
     if (value === null || typeof value === 'bigint') {
         return value;
     }
@@ -177,6 +178,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         step,
         axis,
         panel,
+        ...(options.held === undefined ? {} : { held: options.held }),
         ...(options.stack === undefined ? {} : { stack: options.stack }),
         ...(keys === undefined ? {} : { keys: effectiveKeys }),
         ...(options.fromZero === undefined ? {} : { fromZero: options.fromZero }),
@@ -809,7 +811,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         if (across !== undefined) {
             throw new ChartRefusedError(`'${s.name}' ${across}: a down axis takes Amounts, Changes, Distributions, Spans and Levels.`);
         }
-        const unfit = amountRefusal(s, axis) ?? changeRefusal(s, axis) ?? stackedLevelRefusal(s) ?? distributionRefusal(s, axis) ?? spanRefusal(s, axis) ?? targetRefusal(s, axis);
+        const unfit = amountRefusal(s, axis) ?? changeRefusal(s, axis) ?? heldRefusal(s, axis) ?? stackedLevelRefusal(s) ?? distributionRefusal(s, axis) ?? spanRefusal(s, axis) ?? targetRefusal(s, axis);
         if (unfit !== undefined) {
             throw new ChartRefusedError(unfit);
         }

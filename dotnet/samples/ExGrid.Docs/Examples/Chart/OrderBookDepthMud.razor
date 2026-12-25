@@ -1,0 +1,21 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <MudToggleGroup T="double?" Value="_within" ValueChanged="Show" Size="Size.Small" Class="mb-2" Style="width: fit-content">
+        @foreach (var within in OrderBook.Distances)
+        {
+            <MudToggleItem Value="within" Text="@(within is { } share ? $"Within {share:0.0%}" : "The whole book")" />
+        }
+    </MudToggleGroup>
+    <ExChart Definition="_definition" Title="Coin, market depth" Width="720" Height="340" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private double? _within = 0.005;
+    private ChartDefinition _definition = OrderBook.Chart(0.005);
+
+    private void Show(double? within) => (_within, _definition) = (within, OrderBook.Chart(within));
+}

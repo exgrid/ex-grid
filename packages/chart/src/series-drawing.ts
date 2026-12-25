@@ -2,6 +2,7 @@
 // their neighbours, a step's levels with filled and open ends, a gap where a value is missing.
 import { barsOf, type DrawnBar } from './bars';
 import { boxesOf, type DrawnBox } from './distributions';
+import { stairsOf } from './held';
 import { walkBars } from './walks';
 import type { ChartAxis, ChartPoint, ChartSeries, IntervalBound, Segment, SeriesInterval, SeriesSampler } from './model';
 import { elementAt, unreachable } from './must';
@@ -112,7 +113,7 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
     switch (series.kind) {
         case 'level':
             return series.sampler === undefined
-                ? withInterval(level(series.points, series.segments, true), series)
+                ? series.held !== undefined ? heldLevel(series, from, to) : withInterval(level(series.points, series.segments, true), series)
                 : level(sample(series.sampler, series.segments, from, to, pixels, quotes, axis.effectiveScale === 'logarithmic'), series.segments, false);
         case 'priceRange':
             return seriesDrawing([], [], { candles: candlesOf(series, from, to, 'row') });
@@ -243,6 +244,11 @@ function level(points: readonly ChartPoint[], segments: readonly Segment[], with
     end();
     return seriesDrawing(lines, markers);
 }
+
+// The stairs of a Level that holds its value (ADR-0944), cut where the range is, and a marker at each of its own points.
+const heldLevel = (series: ChartSeries, from: number, to: number): SeriesDrawing =>
+    seriesDrawing(stairsOf(series, from, to).map(run => Object.freeze(run.flatMap(p => (p.y === null ? [] : [point(p.x, toNumber(p.y))])))),
+        series.points.flatMap(p => (p.y === null ? [] : [marker(p.x, toNumber(p.y), true)])));
 
 // A boundary strictly between two neighbours: the line is not joined across it, where the Consumer's
 // method changes and a forward may jump (ADR-0257).

@@ -105,7 +105,7 @@ internal static class Forecasts
                 continue;
             var before = points[Math.Max(first - 1, 0)].X;
             var after = points[Math.Min(last + 1, points.Count - 1)].X;
-            reaches.Add(s.Kind == SeriesKind.Level ? (before, after) : s.Step == StepSide.Preceding ? (before, points[last].X) : (points[first].X, after));
+            reaches.Add((s.Kind == SeriesKind.Level ? s.Held : s.Step) switch { null => (before, after), StepSide.Preceding => (before, points[last].X), _ => (points[first].X, after) });
         }
         return reaches;
     }

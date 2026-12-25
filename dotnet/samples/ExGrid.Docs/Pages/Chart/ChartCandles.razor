@@ -94,6 +94,26 @@
         <DocsExample Builtin="typeof(PriceForms)" Mud="typeof(PriceFormsMud)" Files="@(["Examples/Chart/IndexForms.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Market depth">
+        <p>
+            How much can be bought or sold before the price moves is read off the order book, added up from the best price of each side: at each price, what is bid there
+            or higher, and what is offered there or lower. <code>MarketDepth.Of(id, name, bids, asks)</code> (<code>marketDepthOf</code> in TypeScript, ADR-0944) takes the orders in any
+            order, as rows of a price and a quantity, and hands back its two series, a line in the middle between the best two prices, and a note. Put them on an axis of numbers.
+        </p>
+        <p>
+            It is added up exactly, in the decimals you hand in, and each step stands on the right side of its price: between two bids stands what the higher one says. A price with nothing at it any more, as an exchange sends for one that is gone, is no price of the book.
+        </p>
+        <p>
+            <strong>Orders far from the market flatten everything beside the spread.</strong> Show the whole book below and see. <code>within: 0.02</code> leaves out what lies further than two
+            percent from the best price of its side, and the note says how many prices that is. Nothing is left out unless you ask.
+        </p>
+        <p>
+            The note gives the best bid, the best ask and the spread, and says a crossed book is crossed. A row with no quantity is counted there. A negative quantity is refused: hand in each side as
+            its own list, and not by its sign.
+        </p>
+        <DocsExample Builtin="typeof(OrderBookDepth)" Mud="typeof(OrderBookDepthMud)" Files="@(["Examples/Chart/OrderBook.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Merged to fit, and narrowed back">
         <p>
             A hollow body needs about three device pixels to be told from a filled one. Past that, consecutive
