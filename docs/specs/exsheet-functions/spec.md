@@ -429,6 +429,10 @@ Admitted from Microsoft's documentation (ADR-0840).
 | `BITRSHIFT` | Supported | — | |
 | `DELTA` | Supported | — | |
 | `GESTEP` | Supported | — | |
+| `ERF` | Supported | — | Exact, rounded once (ADR-0841) |
+| `ERF.PRECISE` | Supported | — | |
+| `ERFC` | Supported | — | |
+| `ERFC.PRECISE` | Supported | — | |
 
 ### Database
 
@@ -458,6 +462,78 @@ with no operator finds the texts that begin with it, and the rows of the criteri
 | `LOGEST` | Supported | — | As `LINEST` |
 | `TREND` | Supported | — | As `LINEST` |
 | `GROWTH` | Supported | — | As `LINEST` |
+| `NORM.DIST` | Supported | — | Exact, rounded once (ADR-0841) |
+| `NORMDIST` | Supported | — | |
+| `NORM.INV` | Supported | — | |
+| `NORMINV` | Supported | — | |
+| `NORM.S.DIST` | Supported | — | |
+| `NORMSDIST` | Supported | — | |
+| `NORM.S.INV` | Supported | — | |
+| `NORMSINV` | Supported | — | |
+| `LOGNORM.DIST` | Supported | — | |
+| `LOGNORMDIST` | Supported | — | |
+| `LOGNORM.INV` | Supported | — | |
+| `LOGINV` | Supported | — | |
+| `PHI` | Supported | — | |
+| `GAUSS` | Supported | — | |
+| `CONFIDENCE.NORM` | Supported | — | |
+| `CONFIDENCE` | Supported | — | |
+| `CONFIDENCE.T` | Supported | — | |
+| `Z.TEST` | Supported | — | |
+| `ZTEST` | Supported | — | |
+| `EXPON.DIST` | Supported | — | |
+| `EXPONDIST` | Supported | — | |
+| `WEIBULL.DIST` | Supported | — | |
+| `WEIBULL` | Supported | — | |
+| `GAMMA.DIST` | Supported | — | |
+| `GAMMADIST` | Supported | — | |
+| `GAMMA.INV` | Supported | — | |
+| `GAMMAINV` | Supported | — | |
+| `GAMMA` | Supported | — | |
+| `GAMMALN` | Supported | — | |
+| `GAMMALN.PRECISE` | Supported | — | |
+| `CHISQ.DIST` | Supported | — | |
+| `CHISQ.DIST.RT` | Supported | — | |
+| `CHIDIST` | Supported | — | |
+| `CHISQ.INV` | Supported | — | |
+| `CHISQ.INV.RT` | Supported | — | |
+| `CHIINV` | Supported | — | |
+| `CHISQ.TEST` | Supported | — | |
+| `CHITEST` | Supported | — | |
+| `POISSON.DIST` | Supported | — | |
+| `POISSON` | Supported | — | |
+| `BETA.DIST` | Supported | — | |
+| `BETADIST` | Supported | — | |
+| `BETA.INV` | Supported | — | |
+| `BETAINV` | Supported | — | |
+| `F.DIST` | Supported | — | |
+| `F.DIST.RT` | Supported | — | |
+| `FDIST` | Supported | — | |
+| `F.INV` | Supported | — | |
+| `F.INV.RT` | Supported | — | |
+| `FINV` | Supported | — | |
+| `F.TEST` | Supported | — | |
+| `FTEST` | Supported | — | |
+| `T.DIST` | Supported | — | |
+| `T.DIST.RT` | Supported | — | |
+| `T.DIST.2T` | Supported | — | |
+| `TDIST` | Supported | — | |
+| `T.INV` | Supported | — | |
+| `T.INV.2T` | Supported | — | |
+| `TINV` | Supported | — | |
+| `T.TEST` | Supported | — | |
+| `TTEST` | Supported | — | |
+| `FISHER` | Supported | — | |
+| `FISHERINV` | Supported | — | |
+| `BINOM.DIST` | Supported | — | |
+| `BINOMDIST` | Supported | — | |
+| `BINOM.DIST.RANGE` | Supported | — | |
+| `BINOM.INV` | Supported | — | |
+| `CRITBINOM` | Supported | — | |
+| `NEGBINOM.DIST` | Supported | — | |
+| `NEGBINOMDIST` | Supported | — | |
+| `HYPGEOM.DIST` | Supported | — | |
+| `HYPGEOMDIST` | Supported | — | |
 
 ## Excel's functions not in the queue
 
@@ -473,45 +549,36 @@ letter, in order, and has no row. Cataloguing a function moves its name from her
 function Excel adds is listed here.
 
 - **A**: `ACCRINT`, `ACCRINTM`, `AMORDEGRC`, `AMORLINC`, `AREAS`
-- **B**: `BAHTTEXT`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BETA.DIST`, `BETA.INV`,
-  `BETADIST`, `BETAINV`, `BINOM.DIST`, `BINOM.DIST.RANGE`, `BINOM.INV`, `BINOMDIST`, `BYCOL`,
-  `BYROW`
-- **C**: `CALL`, `CELL`, `CHIDIST`, `CHIINV`, `CHISQ.DIST`, `CHISQ.DIST.RT`, `CHISQ.INV`,
-  `CHISQ.INV.RT`, `CHISQ.TEST`, `CHITEST`, `CHOOSECOLS`, `CHOOSEROWS`, `COMPLEX`, `CONFIDENCE`,
-  `CONFIDENCE.NORM`, `CONFIDENCE.T`, `CONVERT`, `COPILOT`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`,
-  `COUPNCD`, `COUPNUM`, `COUPPCD`, `CRITBINOM`, `CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`,
-  `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`, `CUMPRINC`
+- **B**: `BAHTTEXT`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BYCOL`, `BYROW`
+- **C**: `CALL`, `CELL`, `CHOOSECOLS`, `CHOOSEROWS`, `COMPLEX`, `CONVERT`, `COPILOT`, `COUPDAYBS`,
+  `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD`, `CUBEKPIMEMBER`, `CUBEMEMBER`,
+  `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`,
+  `CUMPRINC`
 - **D**: `DB`, `DDB`, `DETECTLANGUAGE`, `DISC`, `DOLLARDE`, `DOLLARFR`, `DROP`, `DURATION`
-- **E**: `ECMA.CEILING`, `EFFECT`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`, `EUROCONVERT`,
-  `EXPAND`, `EXPON.DIST`, `EXPONDIST`
-- **F**: `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `F.TEST`, `FDIST`, `FIELDVALUE`, `FILTERXML`,
-  `FINDB`, `FINV`, `FISHER`, `FISHERINV`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`,
-  `FORECAST.ETS.SEASONALITY`, `FORECAST.ETS.STAT`, `FTEST`, `FVSCHEDULE`
-- **G**: `GAMMA`, `GAMMA.DIST`, `GAMMA.INV`, `GAMMADIST`, `GAMMAINV`, `GAMMALN`, `GAMMALN.PRECISE`,
-  `GAUSS`, `GETPIVOTDATA`, `GROUPBY`
-- **H**: `HSTACK`, `HYPERLINK`, `HYPGEOM.DIST`, `HYPGEOMDIST`
+- **E**: `ECMA.CEILING`, `EFFECT`, `EUROCONVERT`, `EXPAND`
+- **F**: `FIELDVALUE`, `FILTERXML`, `FINDB`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`,
+  `FORECAST.ETS.SEASONALITY`, `FORECAST.ETS.STAT`, `FVSCHEDULE`
+- **G**: `GETPIVOTDATA`, `GROUPBY`
+- **H**: `HSTACK`, `HYPERLINK`
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
   `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`,
   `INTRATE`, `IPMT`, `ISOMITTED`, `ISPMT`
 - **J**: `JIS`
-- **L**: `LAMBDA`, `LEFTB`, `LENB`, `LOGINV`, `LOGNORM.DIST`, `LOGNORM.INV`, `LOGNORMDIST`
+- **L**: `LAMBDA`, `LEFTB`, `LENB`
 - **M**: `MAKEARRAY`, `MAP`, `MDURATION`, `MIDB`, `MIRR`
-- **N**: `NEGBINOM.DIST`, `NEGBINOMDIST`, `NOMINAL`, `NORM.DIST`, `NORM.INV`, `NORM.S.DIST`,
-  `NORM.S.INV`, `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`, `NPER`
+- **N**: `NOMINAL`, `NPER`
 - **O**: `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
-- **P**: `PDURATION`, `PERCENTOF`, `PHI`, `PHONETIC`, `PIVOTBY`, `POISSON`, `POISSON.DIST`, `PPMT`,
-  `PRICE`, `PRICEDISC`, `PRICEMAT`, `PY`
+- **P**: `PDURATION`, `PERCENTOF`, `PHONETIC`, `PIVOTBY`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`,
+  `PY`
 - **R**: `RANDARRAY`, `RECEIVED`, `REDUCE`, `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST`,
   `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RRI`, `RTD`
 - **S**: `SCAN`, `SEARCHB`, `SHEET`, `SHEETS`, `SLN`, `STOCKHISTORY`, `SYD`
-- **T**: `T.DIST`, `T.DIST.2T`, `T.DIST.RT`, `T.INV`, `T.INV.2T`, `T.TEST`, `TAKE`, `TBILLEQ`,
-  `TBILLPRICE`, `TBILLYIELD`, `TDIST`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`, `TINV`, `TOCOL`,
-  `TOROW`, `TRANSLATE`, `TRIMRANGE`, `TTEST`
+- **T**: `TAKE`, `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`,
+  `TOCOL`, `TOROW`, `TRANSLATE`, `TRIMRANGE`
 - **V**: `VDB`, `VSTACK`
-- **W**: `WEBSERVICE`, `WEIBULL`, `WEIBULL.DIST`, `WRAPCOLS`, `WRAPROWS`
+- **W**: `WEBSERVICE`, `WRAPCOLS`, `WRAPROWS`
 - **Y**: `YIELD`, `YIELDDISC`, `YIELDMAT`
-- **Z**: `Z.TEST`, `ZTEST`
 
 ## Order of work
 
@@ -611,5 +678,5 @@ Formula's, and every Formula's that reads its cell, which no Formula catches (AD
 decided with the user). The engine's
 README lists the admitted domains; broadening one requires evidence, not a relaxed assertion.
 17. **The rest of Excel's functions, from Microsoft's documentation** (2026-12-24, asked for by the user, ADR-0840), in
-    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21), then the database functions and the regressions (ticket 22). A case the documentation leaves open is refused, and its
+    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21), then the database functions and the regressions (ticket 22), then the probability distributions (ticket 23, ADR-0841). A case the documentation leaves open is refused, and its
     `uncertain` and `documented` cases go to Excel by `oracle.ps1 -Area` before the next release candidate.

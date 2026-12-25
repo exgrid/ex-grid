@@ -250,6 +250,42 @@ them:
 | `DAVERAGE`, `DCOUNT`, `DCOUNTA`, `DGET`, `DMAX`, `DMIN`, `DPRODUCT`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DVAR`, `DVARP` | `database, field, criteria` |
 | `LINEST`, `LOGEST` | `known_y's, [known_x's], [const], [stats]` |
 | `TREND`, `GROWTH` | `known_y's, [known_x's], [new_x's], [const]` |
+| `NORM.DIST`, `NORMDIST`, `LOGNORM.DIST` | `x, mean, standard_dev, cumulative` |
+| `NORM.INV`, `NORMINV`, `LOGNORM.INV`, `LOGINV` | `probability, mean, standard_dev` |
+| `NORM.S.DIST` | `z, cumulative` |
+| `NORMSDIST`, `GAUSS` | `z` |
+| `NORM.S.INV`, `NORMSINV` | `probability` |
+| `LOGNORMDIST` | `x, mean, standard_dev` |
+| `PHI`, `GAMMALN`, `GAMMALN.PRECISE`, `FISHER`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE` | `x` |
+| `CONFIDENCE.NORM`, `CONFIDENCE`, `CONFIDENCE.T` | `alpha, standard_dev, size` |
+| `Z.TEST`, `ZTEST` | `array, x, [sigma]` |
+| `EXPON.DIST`, `EXPONDIST` | `x, lambda, cumulative` |
+| `WEIBULL.DIST`, `WEIBULL`, `GAMMA.DIST`, `GAMMADIST` | `x, alpha, beta, cumulative` |
+| `GAMMA.INV`, `GAMMAINV` | `probability, alpha, beta` |
+| `GAMMA` | `number` |
+| `CHISQ.DIST`, `T.DIST` | `x, deg_freedom, cumulative` |
+| `CHISQ.DIST.RT`, `CHIDIST`, `T.DIST.RT`, `T.DIST.2T` | `x, deg_freedom` |
+| `CHISQ.INV`, `CHISQ.INV.RT`, `CHIINV`, `T.INV`, `T.INV.2T`, `TINV` | `probability, deg_freedom` |
+| `CHISQ.TEST`, `CHITEST` | `actual_range, expected_range` |
+| `POISSON.DIST`, `POISSON` | `x, mean, cumulative` |
+| `BETA.DIST` | `x, alpha, beta, cumulative, [A], [B]` |
+| `BETADIST` | `x, alpha, beta, [A], [B]` |
+| `BETA.INV`, `BETAINV` | `probability, alpha, beta, [A], [B]` |
+| `F.DIST` | `x, deg_freedom1, deg_freedom2, cumulative` |
+| `F.DIST.RT`, `FDIST` | `x, deg_freedom1, deg_freedom2` |
+| `F.INV`, `F.INV.RT`, `FINV` | `probability, deg_freedom1, deg_freedom2` |
+| `F.TEST`, `FTEST` | `array1, array2` |
+| `TDIST` | `x, deg_freedom, tails` |
+| `T.TEST`, `TTEST` | `array1, array2, tails, type` |
+| `FISHERINV` | `y` |
+| `BINOM.DIST`, `BINOMDIST` | `number_s, trials, probability_s, cumulative` |
+| `BINOM.DIST.RANGE` | `trials, probability_s, number_s, [number_s2]` |
+| `BINOM.INV`, `CRITBINOM` | `trials, probability_s, alpha` |
+| `NEGBINOM.DIST` | `number_f, number_s, probability_s, cumulative` |
+| `NEGBINOMDIST` | `number_f, number_s, probability_s` |
+| `HYPGEOM.DIST` | `sample_s, number_sample, population_s, number_pop, cumulative` |
+| `HYPGEOMDIST` | `sample_s, number_sample, population_s, number_pop` |
+| `ERF` | `lower_limit, [upper_limit]` |
 
 A Formula whose result is an array of more than one Value **spills** (ADR-0125): its cell, the
 Anchor, shows the first Value, and the cells below and to the right show the rest, holding no

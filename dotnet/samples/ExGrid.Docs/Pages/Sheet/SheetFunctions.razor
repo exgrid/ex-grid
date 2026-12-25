@@ -72,6 +72,12 @@
             found by how it begins, so <code>N</code> finds North as well. <code>LINEST</code> gives the slope and the
             constant of the line through visits and sales, and <code>TREND</code> what it expects at 70 visits.
         </DocsExample>
+        <DocsExample Title="Probability distributions" Builtin="typeof(Distributions)" Mud="typeof(DistributionsMud)" Files="@(["Examples/Sheet/FillingWeights.cs"])">
+            Change the target, the deviation or a weight. <code>NORM.DIST</code> gives the share of packs under 495 g,
+            <code>NORM.INV</code> the weight 99% stay under, and <code>T.TEST</code> how likely the two lines are to
+            differ this much by chance. Each answer is the mathematically exact one, rounded once, down to a tail as
+            small as the last row's. Excel computes these by approximations of its own, so its last digits can differ.
+        </DocsExample>
     </DocsSection>
 
     @if (FunctionCatalogue.Pending.Count > 0)
