@@ -1104,3 +1104,51 @@ ExSheet.Engine.Entry.AsEnteredOver(int rows, int columns, System.Func<string!, s
 ExSheet.Engine.Entry.WithImplicitIntersection(System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry!
 ExSheet.Engine.Entry.WithoutImplicitIntersection(System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry?
 ExSheet.Engine.Entry.AsArrayFormula(System.Func<string!, string?, ExSheet.Engine.Entry?>! nameOf) -> ExSheet.Engine.Entry?
+ExSheet.Engine.Entry.Unread.get -> ExSheet.Engine.UnreadFormula?
+ExSheet.Engine.NumberFormat.IsUnread.get -> bool
+ExSheet.Engine.Sheet.UnreadMark(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.UnreadMark?
+ExSheet.Engine.SheetRefusalReason.SortMovesUnread = 20 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.UnreadEntered
+ExSheet.Engine.UnreadEntered.Array = 1 -> ExSheet.Engine.UnreadEntered
+ExSheet.Engine.UnreadEntered.Cell = 0 -> ExSheet.Engine.UnreadEntered
+ExSheet.Engine.UnreadEntered.DynamicArray = 2 -> ExSheet.Engine.UnreadEntered
+ExSheet.Engine.UnreadFormula
+ExSheet.Engine.UnreadFormula.Entered.get -> ExSheet.Engine.UnreadEntered
+ExSheet.Engine.UnreadFormula.Equals(ExSheet.Engine.UnreadFormula? other) -> bool
+ExSheet.Engine.UnreadFormula.Reason.get -> ExSheet.Engine.UnreadReason
+ExSheet.Engine.UnreadFormula.UnreadFormula(ExSheet.Engine.UnreadReason reason, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>! values, ExSheet.Engine.UnreadEntered entered = ExSheet.Engine.UnreadEntered.Cell) -> void
+ExSheet.Engine.UnreadFormula.Values.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>!
+ExSheet.Engine.UnreadMark
+ExSheet.Engine.UnreadMark.<Clone>$() -> ExSheet.Engine.UnreadMark!
+ExSheet.Engine.UnreadMark.Anchor.get -> ExSheet.Engine.CellAddress?
+ExSheet.Engine.UnreadMark.Anchor.init -> void
+ExSheet.Engine.UnreadMark.Code.get -> string?
+ExSheet.Engine.UnreadMark.Code.init -> void
+ExSheet.Engine.UnreadMark.Deconstruct(out ExSheet.Engine.UnreadMarkKind Kind) -> void
+ExSheet.Engine.UnreadMark.Equals(ExSheet.Engine.UnreadMark? other) -> bool
+ExSheet.Engine.UnreadMark.Kind.get -> ExSheet.Engine.UnreadMarkKind
+ExSheet.Engine.UnreadMark.Kind.init -> void
+ExSheet.Engine.UnreadMark.Reason.get -> ExSheet.Engine.UnreadReason?
+ExSheet.Engine.UnreadMark.Reason.init -> void
+ExSheet.Engine.UnreadMark.UnreadMark(ExSheet.Engine.UnreadMarkKind Kind) -> void
+ExSheet.Engine.UnreadMarkKind
+ExSheet.Engine.UnreadMarkKind.Dependent = 1 -> ExSheet.Engine.UnreadMarkKind
+ExSheet.Engine.UnreadMarkKind.Formula = 0 -> ExSheet.Engine.UnreadMarkKind
+ExSheet.Engine.UnreadMarkKind.NumberFormat = 2 -> ExSheet.Engine.UnreadMarkKind
+ExSheet.Engine.UnreadReason
+ExSheet.Engine.UnreadReason.ArrayFormula = 4 -> ExSheet.Engine.UnreadReason
+ExSheet.Engine.UnreadReason.DataTable = 5 -> ExSheet.Engine.UnreadReason
+ExSheet.Engine.UnreadReason.DefinedName = 1 -> ExSheet.Engine.UnreadReason
+ExSheet.Engine.UnreadReason.ExcelTable = 3 -> ExSheet.Engine.UnreadReason
+ExSheet.Engine.UnreadReason.Formula = 0 -> ExSheet.Engine.UnreadReason
+ExSheet.Engine.UnreadReason.OtherWorkbook = 2 -> ExSheet.Engine.UnreadReason
+override ExSheet.Engine.UnreadFormula.Equals(object? obj) -> bool
+override ExSheet.Engine.UnreadFormula.GetHashCode() -> int
+override ExSheet.Engine.UnreadMark.Equals(object? obj) -> bool
+override ExSheet.Engine.UnreadMark.GetHashCode() -> int
+override ExSheet.Engine.UnreadMark.ToString() -> string!
+static ExSheet.Engine.Entry.FromUnread(string! formula, ExSheet.Engine.UnreadFormula! unread) -> ExSheet.Engine.Entry!
+static ExSheet.Engine.Entry.NamesInUnread(string! formula) -> (System.Collections.Generic.IReadOnlyList<string!>! Names, System.Collections.Generic.IReadOnlyList<string!>! Tables, bool ReadsOtherWorkbook)
+static ExSheet.Engine.NumberFormat.Unread(string! code) -> ExSheet.Engine.NumberFormat!
+static ExSheet.Engine.UnreadMark.operator !=(ExSheet.Engine.UnreadMark? left, ExSheet.Engine.UnreadMark? right) -> bool
+static ExSheet.Engine.UnreadMark.operator ==(ExSheet.Engine.UnreadMark? left, ExSheet.Engine.UnreadMark? right) -> bool

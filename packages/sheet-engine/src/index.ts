@@ -74,6 +74,8 @@ export {
     type AutoFilterOperator,
 } from './auto-filter';
 export { readCellFormatChange, readLinkedRows, readSheetEdit, writeCellFormat, writeCustomFunctionResults, writeLinkedRows, writeRepeatedKey } from './sheet-wire';
+export { UnreadFormula, type UnreadEntered, type UnreadMark, type UnreadReason } from './unread-formula';
+export { namesInUnread } from './formulas/unread-text';
 export { Value, type ErrorValue, type ValueKind } from './value';
 export { Workbook, WorkbookChange, WorkbookStep, type DefinedName } from './workbook';
 export { WorkbookDocument } from './workbook-document';

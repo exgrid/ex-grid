@@ -31,7 +31,8 @@
             signs, <code>%</code>, functions and an operation on the right of another each count a level, and a
             <code>LET</code> name one more than the value it is bound to. The Sheet says why, as for any Formula it
             cannot read; such text typed after a sign without <code>=</code> is refused the same way, not kept as
-            text. A Sheet Document or an <code>.xlsx</code> workbook holding such a Formula is refused on open, whole.
+            text. A Sheet Document holding such a Formula is refused on open, whole; an <code>.xlsx</code> workbook opens with
+            <a href="exsheet/xlsx#cells-exsheet-cannot-read">that cell marked</a>, showing the Value the file saved.
             Should the host's stack run short all the same, the Formula is refused: as it is typed, saying the
             stack cannot hold it, or, while it is computed, with <code>#VALUE!</code>. The server is never stopped.
         </p>

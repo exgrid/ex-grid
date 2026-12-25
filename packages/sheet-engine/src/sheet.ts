@@ -53,6 +53,7 @@ import { SheetAutoFilter, type AutoFilterCell } from './auto-filter';
 import { parseNumber } from './constant-parser';
 import type { SheetDocument } from './sheet-document';
 import { sortOrder, type SortLevel, type SortOptions } from './sort-order';
+import type { UnreadMark } from './unread-formula';
 import { Value, type ErrorValue, type ValueKind } from './value';
 import { absoluteReference, cellsOf, columnIndexOf, overlaps, restructured, whyNotRestructured, withoutHolder, type HeldTable, type SheetTable } from './sheet-table';
 import type { HeldNames, SheetRename, TableRoom, Workbook } from './workbook';
@@ -207,6 +208,8 @@ export class Cell {
     spillBlocked = false;
     /** For a cell of a Spill Range, the Anchor whose array gives its Value; it holds no Entry of its own. */
     spilledFrom: CellAddress | undefined;
+    /** Whether its Formula was computed from the Value of an Unread Cell, directly or through others (ADR-0835). */
+    readsUnread = false;
 
     readonly address: CellAddress;
 
@@ -503,6 +506,8 @@ interface ReadState {
     met: ErrorValue | undefined;
     /** Whether a read has met a refusal while the Formula being computed was evaluated. */
     metRefusal: boolean;
+    /** Whether a read has met a Value an Unread Cell gave, directly or through others (ADR-0835). */
+    metUnread: boolean;
 }
 
 /** The cells of one Sheet as one recalculation reads them. */
@@ -517,6 +522,9 @@ class StagedReader implements CellReader {
 
     readonly reads: ReadState;
 
+    /** Whether each Formula computed stands on an Unread Cell's Value; `undefined` where the Workbook holds no Unread Cell (ADR-0835). */
+    readonly unread: Map<number, boolean> | undefined;
+
     readonly other: (name: string) => StagedReader | undefined;
 
     readonly span: (first: string, last: string) => readonly CellReader[] | undefined;
@@ -527,6 +535,7 @@ class StagedReader implements CellReader {
         onDemand: (address: CellAddress) => Value | undefined,
         arrays: Map<number, ValueArray | undefined>,
         reads: ReadState,
+        unread: Map<number, boolean> | undefined,
         other: (name: string) => StagedReader | undefined,
         span: (first: string, last: string) => readonly CellReader[] | undefined,
     ) {
@@ -535,6 +544,7 @@ class StagedReader implements CellReader {
         this.onDemand = onDemand;
         this.arrays = arrays;
         this.reads = reads;
+        this.unread = unread;
         this.other = other;
         this.span = span;
     }
@@ -547,7 +557,16 @@ class StagedReader implements CellReader {
             this.reads.met = value.error;
         }
         if (value?.isRefused === true) this.reads.metRefusal = true;
+        if (this.unread !== undefined && value !== undefined && !this.reads.metUnread) this.reads.metUnread = this.#standsOnUnread(address, this.unread);
         return value;
+    }
+
+    /** Whether a cell shows an Unread Cell's Value, or one computed from it: its own Formula's, or that of the array that fills it. */
+    #standsOnUnread(address: CellAddress, unread: ReadonlyMap<number, boolean>): boolean {
+        let cell = this.sheet.cellAt(address);
+        if (cell?.spilledFrom !== undefined) cell = this.sheet.cellAt(cell.spilledFrom);
+        if (cell?.entry?.formula === undefined) return false;
+        return cell.entry.unread !== undefined || (unread.get(cell.address.key) ?? cell.readsUnread);
     }
 
     nonBlankIn(area: Area): Iterable<CellAddress> {
@@ -724,6 +743,9 @@ export class Sheet {
     /** For each table name, declared or not, read without regard to case, the Formula cells that name it. */
     readonly #tableReaders = new Map<string, Set<number>>();
 
+    /** The Unread Cells (ADR-0835). */
+    readonly #unreadCells = new Set<number>();
+
     /** The Formula cells that read a name no `LET` binds, defined or not, which a change of the Defined Names reads again (ADR-0832). */
     readonly #nameReaders = new Set<number>();
 
@@ -798,6 +820,7 @@ export class Sheet {
             for (let row = run.first; row <= run.last; row++) this.#rowFormats.set(row, this.#opened(run.level));
         }
         for (const cell of document.cells) {
+            if (cell.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
             if (cell.numberFormat === undefined && cell.alignment === undefined && cell.font === undefined && cell.fill === undefined && cell.borders === undefined
                 && cell.locked === undefined) continue;
             const held = new Cell(cell.address);
@@ -818,6 +841,7 @@ export class Sheet {
     }
 
     #opened(level: AxisFormat): AxisFormat {
+        if (level.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
         return level.numberFormat === undefined ? level : level.replacing({ numberFormat: level.numberFormat.openedIn(this.culture) });
     }
 
@@ -936,6 +960,9 @@ export class Sheet {
     /** One typed text read into `address`: its Entry, and the format typing it implies for a General cell, if any. */
     #readTyped(address: CellAddress, text: string, pasted: boolean): { entry: Entry | undefined; implied: NumberFormat | undefined } {
         if (text.length === 0 || text.startsWith('=')) {
+            // An Unread Cell's own text given back leaves it as it is (ADR-0835).
+            const held = this.#cells.get(address.key)?.entry;
+            if (held?.unread !== undefined && held.formula === text) return { entry: held, implied: undefined };
             let entry: Entry | undefined;
             try {
                 entry = Entry.parse(text, this.culture);
@@ -1077,6 +1104,10 @@ export class Sheet {
     }
 
     #register(formulaCell: CellAddress, typed: Node): void {
+        if (this.#cells.get(formulaCell.key)?.entry?.unread !== undefined) {
+            this.#unreadCells.add(formulaCell.key);
+            this.workbook.hasHeldUnread = true;
+        }
         const formula = this.#bindNames(formulaCell, typed);
         const areas: Area[] = [];
         const remote: Reference[] = [];
@@ -1126,6 +1157,7 @@ export class Sheet {
         const formula = this.#computed(formulaCell, typed);
         this.#bound.delete(formulaCell.key);
         this.#nameReaders.delete(formulaCell.key);
+        this.#unreadCells.delete(formulaCell.key);
         for (const reference of formula.references()) {
             const area = reference.area;
             if (this.isLocal(reference) && area.isSingleCell) {
@@ -1321,6 +1353,7 @@ export class Sheet {
         this.#randomReaders.clear();
         this.#subtotalReaders.clear();
         this.#nameReaders.clear();
+        this.#unreadCells.clear();
         this.#bound.clear();
         for (const cell of this.#cells.values()) {
             const parsed = cell.entry?.parsed;
@@ -1667,10 +1700,10 @@ export class Sheet {
 
     /** Every Sheet of `workbook` as a Formula outside its cells reads it: the Values published, with nothing staged. @internal */
     static settledReadersOf(workbook: Workbook): SettledReaders {
-        const reads: ReadState = { met: undefined, metRefusal: false };
+        const reads: ReadState = { met: undefined, metRefusal: false, metUnread: false };
         const bySheet = new Map<Sheet, SettledReader>();
         for (const sheet of workbook.sheets) {
-            const reader = new StagedReader(sheet, new Map(), () => undefined, new Map(), reads,
+            const reader = new StagedReader(sheet, new Map(), () => undefined, new Map(), reads, undefined,
                 name => {
                     const other = workbook.find(name);
                     return other === undefined ? undefined : bySheet.get(other)?.reader;
@@ -2148,6 +2181,7 @@ export class Sheet {
      * Any other range sets its cells.
      */
     #applyCellFormatOn(range: CellRange, change: CellFormatChange): CellFormatOutcome {
+        if (change.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
         const rowsBefore = new Map(this.#rowFormats);
         const columnsBefore = new Map(this.#columnFormats);
         const wholeColumns = range.isWholeColumns;
@@ -2504,7 +2538,10 @@ export class Sheet {
         // A Reference a volatile function computes is read as it stands after this recalculation: a cell still to
         // compute is computed first, on demand, and a Formula that reaches itself that way is #CIRC! (ADR-0124).
         const inProgress = new SheetCellSet();
-        const reads: ReadState = { met: undefined, metRefusal: false };
+        const reads: ReadState = { met: undefined, metRefusal: false, metUnread: false };
+        // What stands on an Unread Cell's Value is followed only where the Workbook holds one (ADR-0835).
+        const holdsUnread = workbook.sheets.some(s => s.#unreadCells.size > 0);
+        const unread = new Map<Sheet, Map<number, boolean>>(workbook.sheets.map(s => [s, new Map()]));
         const readers = new Map<Sheet, { reader: StagedReader; evaluator: Evaluator }>();
 
         // One Formula, once: in dependency order, or first, on demand, when a computed Reference reads it before its turn.
@@ -2522,8 +2559,10 @@ export class Sheet {
             // The outer Formula's reads so far are its own; this one's start from none.
             const outerMet = reads.met;
             const outerMetRefusal = reads.metRefusal;
+            const outerMetUnread = reads.metUnread;
             reads.met = undefined;
             reads.metRefusal = false;
+            reads.metUnread = false;
             let value: Value;
             const tainted = sheet.#taint(node, reader);
             const sheetArrays = arraysOf(sheet);
@@ -2564,6 +2603,8 @@ export class Sheet {
             }
             reads.met = outerMet;
             reads.metRefusal = outerMetRefusal;
+            defined(unread.get(sheet), 'a Sheet\'s Formulas that read an Unread Cell').set(address.key, reads.metUnread);
+            reads.metUnread = outerMetUnread;
             evaluator.self = outer;
             inProgress.delete(target);
             sheetStaged.set(address.key, value);
@@ -2578,7 +2619,7 @@ export class Sheet {
                     const cell = new SheetCell(sheet, address);
                     return formulas.has(cell) ? compute(cell) : undefined;
                 },
-                arraysOf(sheet), reads,
+                arraysOf(sheet), reads, holdsUnread ? unread.get(sheet) : undefined,
                 name => {
                     const other = workbook.find(name);
                     return other === undefined ? undefined : readers.get(other)?.reader;
@@ -2608,14 +2649,15 @@ export class Sheet {
         // 3. Publish, all at once.
         const result = new Map<Sheet, SheetChange>();
         for (const sheet of workbook.sheets) {
-            const change = sheet.#publish(stagedOf(sheet), arraysOf(sheet), recalculatedOf(sheet), defined(rows.get(sheet), 'a Sheet\'s rows'));
+            const change = sheet.#publish(stagedOf(sheet), arraysOf(sheet), recalculatedOf(sheet), defined(rows.get(sheet), 'a Sheet\'s rows'), defined(unread.get(sheet), 'a Sheet\'s Formulas that read an Unread Cell'));
             if (change !== undefined) result.set(sheet, change);
         }
         return result;
     }
 
     /** Publishes what a pass computed on this Sheet: the Anchors' arrays, then every staged Value. `undefined` when the pass neither reached the Sheet nor holds rows for it. */
-    #publish(staged: Map<number, Value | undefined>, arrays: Map<number, ValueArray | undefined>, recalculated: CellAddress[], rows: Set<number>): SheetChange | undefined {
+    #publish(staged: Map<number, Value | undefined>, arrays: Map<number, ValueArray | undefined>, recalculated: CellAddress[], rows: Set<number>,
+        unread: ReadonlyMap<number, boolean>): SheetChange | undefined {
         if (staged.size === 0 && arrays.size === 0 && recalculated.length === 0 && rows.size === 0) return undefined;
         for (const [key, array] of arrays) {
             const anchor = this.#cells.get(key);
@@ -2625,6 +2667,13 @@ export class Sheet {
             }
         }
         const valueChanges: CellAddress[] = [];
+        // A mark that comes or goes is painted again whatever the Value did (ADR-0835).
+        for (const [key, reads] of unread) {
+            const cell = this.#cells.get(key);
+            if (cell === undefined || cell.readsUnread === reads) continue;
+            cell.readsUnread = reads;
+            for (let r = 0; r < (cell.array?.rows ?? 1); r++) rows.add(cell.address.row + r); // oxlint-disable-line ex-grid/no-stand-in-default -- a result of one Value is shown in one row
+        }
         for (const [key, value] of staged) {
             const cell = this.#cells.get(key);
             const old = cell?.value;
@@ -2746,6 +2795,22 @@ export class Sheet {
         }
         changed.sort((a, b) => a.compareTo(b));
         return changed;
+    }
+
+    /**
+     * What the cell at `address` shows that the engine did not compute, or could not show as the file it came from does
+     * (ADR-0835): an Unread Cell's saved Value, a Value computed from one, or a Value whose Number Format the engine does not
+     * read. `undefined` for every other cell, and for one that shows nothing.
+     */
+    unreadMark(address: CellAddress): UnreadMark | undefined {
+        const cell = this.#cells.get(address.key);
+        if (cell?.value === undefined) return undefined;
+        const source = cell.spilledFrom === undefined ? cell : this.#cells.get(cell.spilledFrom.key);
+        const reason = source?.entry?.unread?.reason;
+        if (source !== undefined && reason !== undefined) return { kind: 'formula', reason, anchor: source.address.toString() };
+        if (source?.entry?.formula !== undefined && source.readsUnread) return { kind: 'dependent' };
+        const format = this.getNumberFormat(address);
+        return format.isUnread && cell.value.kind === 'number' ? { kind: 'numberFormat', code: format.code } : undefined;
     }
 
     /** The Anchor whose array gives a cell its Value, or `undefined` for a cell no array spills into (ADR-0125). */
@@ -3546,6 +3611,7 @@ export class Sheet {
             const movedCell = new Cell(to);
             movedCell.entry = entry;
             movedCell.value = entry === undefined ? undefined : cell.value;
+            movedCell.readsUnread = cell.readsUnread;
             if (cell.array !== undefined) dirty.add(to.key);
             movedCell.takeFormatOf(cell);
             moved.push(movedCell);
@@ -3690,6 +3756,7 @@ export class Sheet {
                 const inherited = this.#inherited(address).borders;
                 for (const row of rowsAcross(address, cell.borders ?? inherited, state.borders ?? inherited)) rows.add(row);
             }
+            if (state.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
             cell.numberFormat = state.numberFormat;
             cell.alignment = state.alignment;
             cell.font = state.font;
@@ -3841,17 +3908,22 @@ export class Sheet {
         let firstColumn = Number.MAX_SAFE_INTEGER;
         let lastColumn = -1;
         let spilled: CellAddress | undefined;
+        let unread: CellAddress | undefined;
         for (const address of this.cellsIn(area)) {
             const cell = defined(this.#cells.get(address.key), 'a held cell');
             const array = cell.array;
             const spills = cell.spilledFrom !== undefined || (array !== undefined && !cell.spillBlocked && (array.rows > 1 || array.columns > 1));
             if (spills && (spilled === undefined || address.compareTo(spilled) < 0)) spilled = address;
+            if (cell.entry?.unread !== undefined && (unread === undefined || address.compareTo(unread) < 0)) unread = address;
             lastRow = Math.max(lastRow, address.row);
             firstColumn = Math.min(firstColumn, address.column);
             lastColumn = Math.max(lastColumn, address.column);
         }
         if (spilled !== undefined) {
             return { refusal: new SheetRefusal('sortCutsArray', `${spilled.toString()} is part of a Spill Range; you can't change part of an array.`), states: [], rows: new Map() };
+        }
+        if (unread !== undefined) {
+            return { refusal: new SheetRefusal('sortMovesUnread', `${unread.toString()} holds a Formula ExSheet cannot compute, and the Value the file saved for it is for its place alone.`, unread), states: [], rows: new Map() };
         }
         const top = range.first.row + (options.header === true ? 1 : 0);
         const rows: number[] = [];
@@ -4472,7 +4544,7 @@ function readsOwnPlace(formula: Node): boolean {
 function cellHtml(value: Value | undefined, raw: string, format: NumberFormat): string {
     let html = '<td';
     if (value?.kind === 'number') html += ` x:num="${raw}"`;
-    if (!format.isGeneral) html += ` style='mso-number-format:"${cssFormatCode(format.code)}"'`;
+    if (!format.isGeneral && !format.isUnread) html += ` style='mso-number-format:"${cssFormatCode(format.code)}"'`;
     return `${html}>${escapeHtml(raw)}</td>`;
 }
 

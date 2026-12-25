@@ -325,6 +325,8 @@ public sealed partial class Sheet
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length == 0 || text[0] == '=')
         {
+            // An Unread Cell's own text given back leaves it as it is (ADR-0835).
+            if (_cells.GetValueOrDefault(address)?.Entry is { Unread: not null } held && string.Equals(held.Formula, text, StringComparison.Ordinal)) return (held, null);
             Entry? entry;
             try
             {
@@ -434,6 +436,7 @@ public sealed partial class Sheet
 
     private void Register(CellAddress formulaCell, Node typed)
     {
+        if (_cells.GetValueOrDefault(formulaCell)?.Entry?.Unread is not null) _unreadCells.Add(formulaCell);
         var formula = BindNames(formulaCell, typed);
         var areas = new List<Area>();
         var remote = new List<Reference>();
@@ -475,6 +478,7 @@ public sealed partial class Sheet
         var formula = Computed(formulaCell, typed);
         _bound.Remove(formulaCell);
         _nameReaders.Remove(formulaCell);
+        _unreadCells.Remove(formulaCell);
         foreach (var reference in formula.References)
         {
             var area = reference.Area;
@@ -626,6 +630,9 @@ public sealed partial class Sheet
 
         /// <summary>For a cell of a Spill Range, the Anchor whose array gives its Value; it holds no Entry of its own.</summary>
         public CellAddress? SpilledFrom { get; set; }
+
+        /// <summary>Whether its Formula was computed from the Value of an Unread Cell, directly or through others (ADR-0835).</summary>
+        public bool ReadsUnread { get; set; }
 
         /// <summary>What the cell shows over <paramref name="inherited"/>: each part its own, else the level's.</summary>
         public CellFormat Over(CellFormat inherited) => new(

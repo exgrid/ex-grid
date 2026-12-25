@@ -28,7 +28,7 @@ internal readonly record struct FormatParts(NumberFormat? NumberFormat, Horizont
 
 /// <summary>A cell format of the file read into the engine's Cell Format: what crosses, what cannot, and what is not carried.</summary>
 /// <param name="Format">The Cell Format, every part the file's, or its default where the part cannot cross.</param>
-/// <param name="Refusal">Why its Number Format cannot cross, or null; a level that records it refuses the file.</param>
+/// <param name="Refusal">Why its Number Format cannot cross, or null; it is then kept unread, and its cells marked, or refuses the file (ADR-0835).</param>
 /// <param name="Held">What the refusal names as held: the code, or the id.</param>
 /// <param name="NotCarried">What it holds that is not carried, each kind once.</param>
 /// <param name="NamesTheme">Whether a colour it carries names a theme slot: carried as the theme's RGB, the link not.</param>
@@ -95,7 +95,7 @@ internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
         if (XlsxNumberFormats.TryRead(xf.NumberFormatId, styles.NumberFormats.GetValueOrDefault(xf.NumberFormatId), out var parsed, out var why, out var what))
             numberFormat = parsed;
         else
-            (refusal, held) = (why, what);
+            (numberFormat, refusal, held) = (NumberFormat.Unread(what), why, what);
 
         var a = xf.EffectiveAlignment;
         var alignment = a.Horizontal switch

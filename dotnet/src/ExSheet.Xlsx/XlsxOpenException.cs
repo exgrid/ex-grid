@@ -58,6 +58,7 @@ public sealed class XlsxOpenException : Exception
     public XlsxOpenException(XlsxOpenRefusal reason, string message, string? sheet = null, string? cell = null, string? held = null, Exception? innerException = null)
         : this(reason, Format(sheet, cell, held, message), sheet, cell, held, innerException, formatted: true)
     {
+        Why = message;
     }
 
     private XlsxOpenException(XlsxOpenRefusal reason, string message, string? sheet, string? cell, string? held, Exception? innerException, bool formatted)
@@ -68,7 +69,11 @@ public sealed class XlsxOpenException : Exception
         Sheet = sheet;
         Cell = cell;
         Held = held;
+        Why = message;
     }
+
+    /// <summary>Why, as a sentence that names no place.</summary>
+    internal string Why { get; }
 
     /// <summary>Why the workbook was refused.</summary>
     public XlsxOpenRefusal Reason { get; }

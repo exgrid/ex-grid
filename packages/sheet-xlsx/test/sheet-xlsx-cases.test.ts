@@ -141,10 +141,11 @@ async function open(step: JsonObject, sheetRun: Run, saved: Uint8Array | undefin
         bytes = await fileOf(object(source));
     }
     const given = step['options'] === undefined ? {} : object(step['options']);
-    known(given, 'maxUncompressedBytes', 'maxCells');
+    known(given, 'maxUncompressedBytes', 'maxCells', 'unreadCells');
     const options = {
         ...(given['maxUncompressedBytes'] === undefined ? {} : { maxUncompressedBytes: number(given['maxUncompressedBytes']) }),
         ...(given['maxCells'] === undefined ? {} : { maxCells: number(given['maxCells']) }),
+        ...(given['unreadCells'] === undefined ? {} : { unreadCells: oneOf(string(given['unreadCells']), 'mark', 'refuse') }),
     };
     const opening = step['culture'] === undefined ? culture : cultureOf(string(step['culture']));
     try {
@@ -156,6 +157,7 @@ async function open(step: JsonObject, sheetRun: Run, saved: Uint8Array | undefin
             isEmpty: report.isEmpty,
             notCarried: report.notCarried.map(n => ({ kind: n.kind, sheet: n.sheet, detail: n.detail, description: n.description })),
             unsupportedFunctions: report.unsupportedFunctions.map(u => ({ sheet: u.sheet, cell: u.cell, functions: [...u.functions] })),
+            ...(report.unreadCells.length === 0 ? {} : { unreadCells: report.unreadCells.map(u => ({ ...u })) }),
         };
         return answer;
     } catch (e) { // oxlint-disable-line ex-grid/no-catch -- how the file was refused is the case's answer; anything else is rethrown
@@ -166,6 +168,13 @@ async function open(step: JsonObject, sheetRun: Run, saved: Uint8Array | undefin
             },
         };
     }
+}
+
+/** One of the words a step may give an option. */
+function oneOf<T extends string>(given: string, ...words: readonly T[]): T {
+    const word = words.find(w => w === given);
+    if (word === undefined) throw new Error(`'${given}' is none of ${words.join(', ')}.`);
+    return word;
 }
 
 function orNull<T extends Json>(value: T | undefined): T | null {
@@ -290,7 +299,7 @@ async function edited(file: Uint8Array, edits: readonly Json[]): Promise<Uint8Ar
 
 async function save(step: JsonObject, workbook: Workbook): Promise<{ readonly answer: Json; readonly saved: Uint8Array | undefined }> {
     const given = step['save'] === undefined ? {} : object(step['save']);
-    known(given, 'maxUncompressedBytes', 'maxCells', 'linkedTableFormats');
+    known(given, 'maxUncompressedBytes', 'maxCells', 'linkedTableFormats', 'unreadFormulas');
     const formats = given['linkedTableFormats'];
     const options: XlsxSaveOptions = {
         ...(given['maxUncompressedBytes'] === undefined ? {} : { maxUncompressedBytes: number(given['maxUncompressedBytes']) }),
@@ -301,6 +310,7 @@ async function save(step: JsonObject, workbook: Workbook): Promise<{ readonly an
                 return code === undefined ? undefined : NumberFormat.parse(string(code));
             },
         }),
+        ...(given['unreadFormulas'] === undefined ? {} : { unreadFormulas: oneOf(string(given['unreadFormulas']), 'refuse', 'values') }),
     };
     let file: Blob;
     try {

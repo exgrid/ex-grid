@@ -1,6 +1,6 @@
 # @ex-grid/sheet-xlsx
 
-An ExSheet Workbook opened from and saved to .xlsx, as ExSheet.Xlsx opens and saves it, over @ex-grid/data-xlsx: constants, Formulas, Cell Formats and column widths carried, everything that would change a Value refused by name, and what else the file held listed in an Open Report.
+An ExSheet Workbook opened from and saved to .xlsx, as ExSheet.Xlsx opens and saves it, over @ex-grid/data-xlsx: constants, Formulas, Cell Formats and column widths carried, a cell that cannot be read marked and shown with the Value the file saved, and what else the file held listed in an Open Report.
 
 It is one of the packages of the ExGrid family: Excel-like grids, sheets, pivot tables and charts for reading
 money and risk numbers, published to npm under `@ex-grid` and to NuGet for Blazor, at one shared version.

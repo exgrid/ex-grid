@@ -73,6 +73,10 @@ date.
 **Refused by name, and nothing opens** — anything that would change a Value, or the number a cell
 shows:
 
+*(2026-12-24: only a file that is not a plain `.xlsx`, one past its limits and a constant no cell holds are refused
+now. A Formula or a Number Format the engine does not read opens marked, showing the Value the file saved, unless the
+application asks for the refusal, [ADR-0835](./0835-a-cell-of-a-file-that-cannot-be-read-is-marked-and-shows-what-the-file-saved.md).)*
+
 - a Formula the engine cannot read;
 - a reference to a defined name that is not carried, to another workbook, or to an Excel Table (§6);
   *(2026-12-24: a defined name was refused whatever it stood for; they are carried now,
@@ -114,7 +118,8 @@ nothing; the application decides how to tell the user, and the Docs Site's Examp
 - **Every Formula is written with its Value, and the workbook is marked to be calculated in full when
   Excel opens it** (Q4). A workbook is read by programs that do not calculate (previews, data
   libraries), and the Value is what the user saw: ADR-0048's own rule for what goes outward. **Reading
-  never takes a stored Value**: every Value is computed again, as for a Sheet Document.
+  never takes a stored Value**: every Value is computed again, as for a Sheet Document. *(2026-12-24: but for an
+  Unread Cell's, which is marked, [ADR-0835](./0835-a-cell-of-a-file-that-cannot-be-read-is-marked-and-shows-what-the-file-saved.md).)*
 - **Writing is taken from the Workbook as it stands**, not from a Workbook Document, because the
   document holds neither Values nor a Linked Table's rows. The Values written are the ones on screen,
   `RAND()`'s included ([ADR-0180](./0180-rand-and-randbetween-draw-from-the-sheet-seed-and-draw-again-at-each-change.md)).

@@ -1,6 +1,6 @@
 import {
     CellAddress, CellBorders, CellFill, CellFont, CellRange, Culture, Entry, FormulaSyntaxError, HiddenPositions, NumberFormat, Sheet,
-    SheetDocument, SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetSize, Value, WorkbookDocument,
+    SheetDocument, SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetSize, UnreadFormula, Value, WorkbookDocument, type UnreadReason,
 } from '@ex-grid/sheet-engine';
 import {
     openXlsx, parseCell, formatCell, XlsxError,
@@ -19,8 +19,8 @@ import { defaultFormat, FormatParts } from './format-parts';
 import { parseDouble } from './invariant';
 import { isoDateSerial } from './iso-date';
 import { defined, elementAt, unreachable } from './must';
-import { XlsxOpenError } from './open-error';
-import { OpenReport, type NotCarried, type NotCarriedKind, type UnsupportedFunctionCell, type XlsxOpenResult } from './open-report';
+import { XlsxOpenError, type XlsxOpenRefusal } from './open-error';
+import { OpenReport, type NotCarried, type NotCarriedKind, type UnreadCellRead, type UnsupportedFunctionCell, type XlsxOpenResult } from './open-report';
 import { partsOf } from './sheet-format-plan';
 import { outlineOfColumns, outlineOfRows } from './outline-file';
 import { elementNotCarried, frozenPanesOf, protectsSheet, summariesOf, tabColourOf } from './sheet-elements';
@@ -31,19 +31,34 @@ import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing'
 // Reads an .xlsx workbook into a Workbook Document and its Open Report (ADR-0330 §3, §4, §5, §7), as ExSheet.Xlsx's
 // XlsxWorkbookReader reads it. Every worksheet becomes a Sheet, in the file's order, and the worksheet shown is the Sheet
 // shown. Constants — numbers, text, booleans, Error Values — and Formulas are carried, never a Value the file stored: opening
-// the document computes every Value again. Anything that would change a Value is refused by name, naming the Sheet, the cell
-// and what it held, and nothing opens. What changes only how a Sheet looks, or what else the file held, is listed in the
+// the document computes every Value again. A cell whose Formula or Number Format ExSheet does not read opens marked, an Unread
+// Cell showing the Value the file saved (ADR-0835), or, where the application asks, refuses the file by name, naming the
+// Sheet, the cell and what it held. What changes only how a Sheet looks, or what else the file held, is listed in the
 // Open Report. Cell Formats cross at the levels the file records them — cell, row and column — with the column widths, in
 // Excel's own unit (ADR-0071); a colour that names the theme is the RGB the file's theme gives it (ADR-0330 §8).
 
-/** What a read of an `.xlsx` workbook may be told: the file layer's limits, progress, pacing and cancellation, and the
- * application's own functions. */
+/** What a read of an `.xlsx` workbook may be told: the file layer's limits, progress, pacing and cancellation, the
+ * application's own functions, and what becomes of a cell ExSheet does not read. */
 export interface XlsxOpenOptions extends XlsxReadOptions {
     /** The names of the Custom Functions the application declares to the Sheet it opens the document in (ADR-0843), without
      * regard to case: a Formula that calls one is not listed in the Open Report as calling a function ExSheet does not
      * support. The document records no function, so opening it elsewhere still needs them declared there. */
     readonly customFunctions?: readonly string[];
+    /**
+     * What becomes of a cell whose Formula ExSheet does not compute, or whose Number Format it does not read (ADR-0835): `mark`,
+     * which it is when left out, opens the workbook with that cell marked, showing the Value the file saved, or its Value in
+     * General; `refuse` refuses the whole file by name (`XlsxOpenError`), and nothing opens.
+     */
+    readonly unreadCells?: 'mark' | 'refuse';
 }
+
+/** The refusals of a Formula that an Unread Cell takes the place of, each with the reason the cell keeps. */
+const unreadReasonOf: Partial<Record<XlsxOpenRefusal, UnreadReason>> = {
+    unreadableFormula: 'formula', definedName: 'definedName', otherWorkbook: 'otherWorkbook', excelTable: 'excelTable', legacyArrayFormula: 'arrayFormula',
+};
+
+/** The most cells of an array formula whose saved Values are kept: as many as one column of a worksheet. */
+const mostSavedValues = 1_048_576;
 
 /**
  * Reads the workbook in `file` into a Workbook Document under `culture`, with its Open Report, or refuses it by name
@@ -56,7 +71,7 @@ export interface XlsxOpenOptions extends XlsxReadOptions {
  *   it. A locale the engine holds no data for throws a `RangeError` before the file is read.
  * @param options - The file layer's limits, progress, pacing and cancellation (ADR-0330 §9); its defaults when left out. An
  *   aborted `signal` is looked at between slices, and a cancelled read opens nothing. With them, the names of the
- *   application's own functions (ADR-0843).
+ *   application's own functions (ADR-0843), and what becomes of a cell ExSheet does not read (ADR-0835).
  * @returns The Workbook Document and its Open Report.
  * @throws XlsxOpenError - The workbook is refused, and nothing opens.
  */
@@ -71,7 +86,7 @@ export async function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, cu
         throw e;
     }
     try {
-        return await new Mapping(reader, await FileTables.of(reader, reader.sheets.flatMap((s, i) => (isWorksheet(s) ? [i] : []))), workbookCulture, options?.signal, options?.customFunctions).read();
+        return await new Mapping(reader, await FileTables.of(reader, reader.sheets.flatMap((s, i) => (isWorksheet(s) ? [i] : []))), workbookCulture, options?.unreadCells === 'refuse', options?.signal, options?.customFunctions).read();
     } catch (e) {
         if (e instanceof XlsxError) throw XlsxOpenError.fromFile(e);
         throw e;
@@ -104,13 +119,23 @@ interface SharedMaster {
     readonly row: number;
     readonly column: number;
     readonly unsupported: readonly string[];
+    /** For an Unread Cell's, why it is not computed, as a sentence. */
+    readonly why: string;
+}
+
+/** The cells an array formula fills, and for an Unread Cell's the Values the file saved in them, as the cells are read. */
+interface Spill {
+    readonly range: CellRange;
+    readonly saved: (Value | undefined)[][] | undefined;
 }
 
 /** One workbook's mapping, Sheet by Sheet. */
 class Mapping {
     readonly #reader: XlsxReader;
     readonly #culture: Culture;
+    readonly #refusesUnread: boolean;
     readonly #signal: AbortSignal | undefined;
+    readonly #unread: UnreadCellRead[] = [];
     readonly #notCarried: NotCarried[] = [];
     readonly #unsupported: UnsupportedFunctionCell[] = [];
     readonly #tables: FileTables;
@@ -122,10 +147,11 @@ class Mapping {
     /** The index of the sheet being read. */
     #sheet = -1;
 
-    constructor(reader: XlsxReader, tables: FileTables, culture: Culture, signal: AbortSignal | undefined, customFunctions: readonly string[] | undefined) {
+    constructor(reader: XlsxReader, tables: FileTables, culture: Culture, refusesUnread: boolean, signal: AbortSignal | undefined, customFunctions: readonly string[] | undefined) {
         this.#customFunctions = new Set(customFunctions?.map(foldCase));
         this.#reader = reader;
         this.#culture = culture;
+        this.#refusesUnread = refusesUnread;
         this.#signal = signal;
         this.#tables = tables;
         this.#names = new FileNames(reader.definedNames, reader.sheets, i => isWorksheet(reader.sheets[i]), tables);
@@ -214,7 +240,7 @@ class Mapping {
             });
         }
         const document = WorkbookDocument.of(this.#culture, elementAt(reader.sheets, shownIndex).name, sheets, this.#names.carried);
-        return { document, report: new OpenReport(this.#notCarried, this.#unsupported) };
+        return { document, report: new OpenReport(this.#notCarried, this.#unsupported, this.#unread) };
     }
 
     /** What the workbook as a whole holds, beside its sheets, as its parts say. */
@@ -225,7 +251,7 @@ class Mapping {
             this.#notCarried.push({ kind, sheet: null, detail: null, description });
         };
         if (has('xl/pivotTables/')) add('pivotTables', 'The workbook holds PivotTables: the cells they show are carried as constants, the PivotTables are not.');
-        if (has('xl/externalLinks/')) add('externalLinks', 'The workbook holds links to other workbooks, which no Formula carried reads; they are not carried.');
+        if (has('xl/externalLinks/')) add('externalLinks', 'The workbook holds links to other workbooks, which are not carried.');
         if (has('xl/connections.xml') || has('xl/queryTables/')) {
             add('dataConnections', 'The workbook holds connections to outside data, which are not carried; the cells they filled are carried as constants.');
         }
@@ -241,7 +267,9 @@ class Mapping {
             const name = sheet.sheet.name;
             const cells: SheetDocumentCell[] = [];
             const shared = new Map<number, SharedMaster>();
-            let spills: CellRange[] = [];
+            // The ranges not yet behind the reader, pruned as each row begins: their cells hold the Values Excel stored, not constants.
+            let spills: Spill[] = [];
+            const unread: { readonly at: number; readonly entry: () => Entry }[] = [];
             let spillRow = -1;
             let richCells = 0;
             let firstRich: string | undefined;
@@ -272,18 +300,28 @@ class Mapping {
                     if (cell.row !== spillRow) {
                         // Cells come row by row: a Spill Range whose last row lies above this one is behind the reader for good.
                         spillRow = cell.row;
-                        if (spills.length > 0) spills = spills.filter(s => s.last.row >= spillRow);
+                        if (spills.length > 0) spills = spills.filter(s => s.range.last.row >= spillRow);
                     }
                     const address = new CellAddress(cell.row, cell.column);
-                    const entry = cell.formula !== null
-                        ? this.#formulaEntry(name, cell, at, cell.formula, shared, spills)
-                        : insideSpill(spills, address) ? undefined : this.#constant(name, cell, at);
+                    const inside = cell.formula === null ? spills.find(s => s.range.contains(address)) : undefined;
+                    if (inside?.saved !== undefined) {
+                        const { first } = inside.range;
+                        elementAt(inside.saved, cell.row - first.row)[cell.column - first.column] = this.#savedValue(name, cell, at);
+                    }
+                    const read = cell.formula === null ? undefined : this.#formulaEntry(name, cell, at, cell.formula, shared, spills);
+                    // An Unread Cell over several cells is made once those cells are read; until then its own Value stands for it.
+                    if (read?.unread !== undefined) unread.push({ at: cells.length, entry: read.unread });
+                    const entry = cell.formula === null ? (inside === undefined ? this.#constant(name, cell, at) : undefined) : read?.entry;
                     const rowLevel = rowLevels.get(cell.row);
                     const own = this.#readCell(name, cell, at, columns, rowLevel === undefined ? FormatParts.empty : rowLevel, formats);
                     if (entry !== undefined || !own.isEmpty) {
                         cells.push(new SheetDocumentCell(address, entry, own.numberFormat, own.alignment, own.font, own.fill, own.borders, own.locked));
                     }
                 }
+            }
+            for (const { at, entry } of unread) {
+                const c = elementAt(cells, at);
+                cells[at] = new SheetDocumentCell(c.address, entry(), c.numberFormat, c.alignment, c.font, c.fill, c.borders, c.locked);
             }
             columns ??= this.#readColumns(name, sheet.columns, formats);
             const hiddenLines = hiddenOf(sheet.hiddenRowRuns, sheet.columns);
@@ -343,10 +381,14 @@ class Mapping {
         return read.colour;
     }
 
-    /** The cell format at `style`, refusing the file where a level records a Number Format that cannot cross. */
+    /** The cell format at `style`; a Number Format the engine does not read is kept unread and said, or refuses the file (ADR-0835). */
     #format(sheet: string, style: number, place: string, formats: FormatNotCarried[]): ReadFormat {
         const format = this.#styles.at(style);
-        if (format.refusal !== undefined) throw new XlsxOpenError('numberFormat', format.refusal, { sheet, cell: place, held: format.held });
+        if (format.refusal !== undefined && format.held !== undefined) {
+            const { refusal, held: code } = format;
+            if (this.#refusesUnread) throw new XlsxOpenError('numberFormat', refusal, { sheet, cell: place, held: code });
+            if (!formats.some(f => f.kind === 'numberFormat' && f.detail === code)) formats.push({ kind: 'numberFormat', detail: code });
+        }
         this.#namesTheme ||= format.namesTheme;
         for (const kind of format.notCarried) {
             if (!formats.some(f => f.kind === kind)) formats.push({ kind, detail: place });
@@ -406,7 +448,64 @@ class Mapping {
         return FormatParts.differing(format, row.over(column.over(defaultFormat)));
     }
 
-    #formulaEntry(sheet: string, cell: XlsxCell, at: string, formula: XlsxFormula, shared: Map<number, SharedMaster>, spills: CellRange[]): Entry {
+    /**
+     * A Formula's Entry, or where ExSheet does not compute it an Unread Cell's (ADR-0835): `unread` makes that one once the cells
+     * an array formula fills are read, and `entry` holds its place meanwhile.
+     */
+    #formulaEntry(sheet: string, cell: XlsxCell, at: string, formula: XlsxFormula, shared: Map<number, SharedMaster>,
+        spills: Spill[]): { readonly entry: Entry; readonly unread?: () => Entry } {
+        const master = formula.kind === 'shared' && formula.text.length === 0 && formula.sharedIndex !== null ? shared.get(formula.sharedIndex) : undefined;
+        if (master?.entry.unread !== undefined && master.entry.formula !== undefined) {
+            // The master's text is moved as Excel moves a shared Formula; what the file saved here is this cell's own.
+            const moved = master.entry.movedBy(cell.row - master.row, cell.column - master.column);
+            return { entry: this.#unreadEntry(sheet, at, String(moved.formula), master.entry.unread.reason, master.why, [[this.#savedValue(sheet, cell, at)]], 'cell') };
+        }
+        try {
+            return { entry: this.#computedEntry(sheet, cell, at, formula, shared, spills) };
+        } catch (e) { // oxlint-disable-line ex-grid/no-catch -- what the engine cannot read of one cell marks that cell, unless the application asked for the refusal (ADR-0835); anything else is rethrown
+            const reason = e instanceof XlsxOpenError ? unreadReasonOf[e.reason] : undefined;
+            if (reason === undefined || this.#refusesUnread || !(e instanceof XlsxOpenError)) throw e;
+            const why = e.why;
+            const isTable = formula.kind === 'dataTable';
+            const text = isTable ? '=TABLE()' : `=${formula.text}`;
+            const own = this.#savedValue(sheet, cell, at);
+            const range = (formula.kind === 'array' || isTable) && formula.reference !== null ? rangeOf(formula.reference) : undefined;
+            const isArray = range !== undefined && range.first.row === cell.row && range.first.column === cell.column;
+            if (!isArray) {
+                const entry = this.#unreadEntry(sheet, at, text, reason, why, [[own]], 'cell');
+                if (formula.kind === 'shared' && formula.sharedIndex !== null) shared.set(formula.sharedIndex, { entry, row: cell.row, column: cell.column, unsupported: [], why });
+                return { entry };
+            }
+            if (range.rowCount * range.columnCount > mostSavedValues) throw e;
+            const saved = Array.from({ length: range.rowCount }, () => Array.from<Value | undefined>({ length: range.columnCount }));
+            elementAt(saved, 0)[0] = own;
+            spills.push({ range, saved });
+            const as = isTable ? 'dataTable' : reason;
+            const entered = formula.isDynamicArray ? 'dynamicArray' : 'array';
+            return {
+                entry: this.#unreadEntry(sheet, at, text, as, why, [[own]], entered),
+                unread: () => Entry.fromUnread(text, new UnreadFormula(as, saved, entered)),
+            };
+        }
+    }
+
+    /** An Unread Cell's Entry, said in the Open Report. */
+    #unreadEntry(sheet: string, cell: string, formula: string, reason: UnreadReason, why: string, values: readonly (readonly (Value | undefined)[])[], entered: 'cell' | 'array' | 'dynamicArray'): Entry {
+        this.#unread.push({ sheet, cell, reason, formula, description: `${cell} of '${sheet}' shows the Value the file saved, and does not follow a change. ${why}` });
+        return Entry.fromUnread(formula, new UnreadFormula(reason, values, entered));
+    }
+
+    /** The Value the file saved in a cell whose Formula is not computed; `undefined` where it saved none, or one no cell of ExSheet holds. */
+    #savedValue(sheet: string, cell: XlsxCell, at: string): Value | undefined {
+        try {
+            return this.#constant(sheet, cell, at)?.constant;
+        } catch (e) { // oxlint-disable-line ex-grid/no-catch -- a Value no cell holds is none ExSheet can show: the cell is refused, and marked (ADR-0835); anything else is rethrown
+            if (e instanceof XlsxOpenError) return undefined;
+            throw e;
+        }
+    }
+
+    #computedEntry(sheet: string, cell: XlsxCell, at: string, formula: XlsxFormula, shared: Map<number, SharedMaster>, spills: Spill[]): Entry {
         switch (formula.kind) {
             case 'dataTable':
                 throw new XlsxOpenError('unreadableFormula', 'The cell is part of a What-If data table, which the engine does not compute.',
@@ -432,11 +531,11 @@ class Mapping {
         const entry = this.#answering(sheet, at, read, formula);
         this.#report(sheet, at, unsupported);
         if (formula.kind === 'shared' && formula.sharedIndex !== null) {
-            shared.set(formula.sharedIndex, { entry, row: cell.row, column: cell.column, unsupported });
+            shared.set(formula.sharedIndex, { entry, row: cell.row, column: cell.column, unsupported, why: '' });
         }
         if (formula.kind === 'array' && formula.reference !== null) {
             const spill = rangeOf(formula.reference);
-            if (spill !== undefined) spills.push(spill);
+            if (spill !== undefined) spills.push({ range: spill, saved: undefined });
         }
         return entry;
     }
@@ -687,14 +786,6 @@ function held(stored: string): string {
     return `=${stripPrefixes(stored)}`;
 }
 
-/**
- * Whether a cell lies in a dynamic array's Spill Range, whose cells hold the Values Excel stored, not constants. The list
- * holds only the ranges not yet behind the reader, pruned as each row begins.
- */
-function insideSpill(spills: readonly CellRange[], cell: CellAddress): boolean {
-    return spills.some(s => s.contains(cell));
-}
-
 /** A range written `A1:B3` or `A1`, or `undefined` when it is not one. */
 function rangeOf(text: string): CellRange | undefined {
     const colon = text.indexOf(':');
@@ -810,6 +901,7 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
         case 'patternFills':
             return `Cells of '${sheet}', the first at ${at}, have a pattern or gradient fill, or a solid fill of no colour, which is not carried; they open with no Fill.`;
         case 'diagonalBorders': return `Cells of '${sheet}', the first at ${at}, have diagonal borders, which are not carried; their four sides are.`;
+        case 'numberFormat': return `'${sheet}' has cells in the Number Format '${at}', which ExSheet does not read; they open in General, marked.`;
         // Said of the workbook, never of a Sheet's elements; an element the file layer names is said by its name.
         case 'chartSheet':
         case 'dataConnections':

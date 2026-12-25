@@ -74,6 +74,7 @@ Sheet yet**: a table comes from a file or a Consumer's code.
 
 - **Each Excel Table opens as a Sheet Table and is saved as an Excel Table.** One that cannot be a Sheet Table is left out, its
   cells carried, and listed in the Open Report with why. **A Formula that reads one left out refuses the file**, with that reason.
+  *(The same day: it opens marked, [ADR-0835](./0835-a-cell-of-a-file-that-cannot-be-read-is-marked-and-shows-what-the-file-saved.md).)*
 - **The table's style is kept and not drawn**: header colours and banded rows are the file's theme's, and the Open Report says so
   (`tableStyles`). The name of the style is saved again.
 - **A Sheet has one AutoFilter** (ADR-0733): the worksheet's own, else the first table's that filters, else the first table's with

@@ -8,14 +8,15 @@ namespace ExSheet.Xlsx;
 /// Reads an <c>.xlsx</c> workbook into a Workbook Document and its Open Report (ADR-0330 §3, §4, §5, §7). Every worksheet
 /// becomes a Sheet, in the file's order, and the worksheet shown is the Sheet shown. Constants — numbers, text, booleans,
 /// Error Values — and Formulas are carried, never a Value the file stored: opening the document computes every Value
-/// again. Anything that would change a Value is refused by name, naming the Sheet, the cell and what it held, and nothing
-/// opens. What changes only how a Sheet looks, or what else the file held, is listed in the Open Report.
+/// again. A cell whose Formula or Number Format ExSheet does not read opens marked, an Unread Cell showing the Value the file
+/// saved (ADR-0835), or, where the application asks, refuses the file by name, naming the Sheet, the cell and what it held.
+/// What changes only how a Sheet looks, or what else the file held, is listed in the Open Report.
 /// </summary>
 /// <remarks>
 /// Cell Formats cross at the levels the file records them — cell, row and column — with the column widths, in Excel's own
 /// unit: the Number Format, horizontal alignment, the Font's colour and emphasis, a solid Fill and the four sides' borders
 /// (ADR-0071). A colour that names the theme is the RGB the file's theme gives it (ADR-0330 §8). A Number Format the engine
-/// does not read refuses the file by name, as a Formula does.
+/// does not read is kept as the file spells it, and its cells are marked.
 /// </remarks>
 public static class XlsxWorkbookReader
 {
@@ -35,7 +36,7 @@ public static class XlsxWorkbookReader
     /// <exception cref="XlsxOpenException">The workbook is refused, and nothing opens.</exception>
     /// <exception cref="ArgumentException">The culture is not one the engine knows by name, so the document could not be opened again.</exception>
     public static ValueTask<XlsxOpenResult> ReadAsync(Stream stream, CultureInfo culture, XlsxReadOptions? options = null, CancellationToken cancellationToken = default)
-        => ReadAsync(stream, culture, [], options, cancellationToken);
+        => ReadAsync(stream, culture, [], XlsxUnreadCells.Mark, options, cancellationToken);
 
     /// <summary>
     /// Reads as <see cref="ReadAsync(Stream, CultureInfo, XlsxReadOptions?, CancellationToken)"/> does, for an application
@@ -50,8 +51,27 @@ public static class XlsxWorkbookReader
     /// <param name="cancellationToken">Cancels the read, looked at between slices; a cancelled read opens nothing.</param>
     /// <exception cref="XlsxOpenException">The workbook is refused, and nothing opens.</exception>
     /// <exception cref="ArgumentException">The culture is not one the engine knows by name, so the document could not be opened again.</exception>
-    public static async ValueTask<XlsxOpenResult> ReadAsync(
+    public static ValueTask<XlsxOpenResult> ReadAsync(
         Stream stream, CultureInfo culture, IReadOnlyCollection<string> customFunctions, XlsxReadOptions? options, CancellationToken cancellationToken)
+        => ReadAsync(stream, culture, customFunctions, XlsxUnreadCells.Mark, options, cancellationToken);
+
+    /// <summary>
+    /// Reads the workbook in <paramref name="stream"/> as the other overloads do, saying what becomes of a cell ExSheet does not
+    /// read (ADR-0835).
+    /// </summary>
+    /// <param name="stream">The file, from its current position. The read owns it from here, and disposes it.</param>
+    /// <param name="culture">The Workbook's culture, declared by the application (ADR-0330 §7).</param>
+    /// <param name="customFunctions">The names of the Custom Functions the application declares (ADR-0843), without regard to case.</param>
+    /// <param name="unreadCells">
+    /// What becomes of a cell whose Formula ExSheet does not compute, or whose Number Format it does not read: it is marked, as
+    /// the other overloads have it, or the whole file is refused by name.
+    /// </param>
+    /// <param name="options">The file layer's limits, progress and pacing (ADR-0330 §9); null for its defaults.</param>
+    /// <param name="cancellationToken">Cancels the read, looked at between slices; a cancelled read opens nothing.</param>
+    /// <exception cref="XlsxOpenException">The workbook is refused, and nothing opens.</exception>
+    /// <exception cref="ArgumentException">The culture is not one the engine knows by name, so the document could not be opened again.</exception>
+    public static async ValueTask<XlsxOpenResult> ReadAsync(
+        Stream stream, CultureInfo culture, IReadOnlyCollection<string> customFunctions, XlsxUnreadCells unreadCells, XlsxReadOptions? options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(customFunctions);
         ArgumentNullException.ThrowIfNull(stream);
@@ -81,7 +101,7 @@ public static class XlsxWorkbookReader
             try
             {
                 var tables = new FileTables(reader, Enumerable.Range(0, reader.Sheets.Count).Where(i => Mapping.IsWorksheet(reader.Sheets[i])));
-                return await new Mapping(reader, tables, culture, new HashSet<string>(customFunctions, StringComparer.OrdinalIgnoreCase), cancellationToken).ReadAsync().ConfigureAwait(false);
+                return await new Mapping(reader, tables, culture, new HashSet<string>(customFunctions, StringComparer.OrdinalIgnoreCase), unreadCells == XlsxUnreadCells.Refuse, cancellationToken).ReadAsync().ConfigureAwait(false);
             }
             catch (XlsxException e)
             {
@@ -91,10 +111,11 @@ public static class XlsxWorkbookReader
     }
 
     /// <summary>One workbook's mapping, Sheet by Sheet.</summary>
-    private sealed class Mapping(XlsxReader reader, FileTables fileTables, CultureInfo culture, HashSet<string> customFunctions, CancellationToken cancellationToken)
+    private sealed class Mapping(XlsxReader reader, FileTables fileTables, CultureInfo culture, HashSet<string> customFunctions, bool refusesUnread, CancellationToken cancellationToken)
     {
         private readonly List<NotCarried> notCarried = [];
         private readonly List<UnsupportedFunctionCell> unsupported = [];
+        private readonly List<UnreadCellRead> unreadCells = [];
         private readonly Dictionary<int, bool> dateStyles = [];
         private readonly StyleReading styles = new(reader.Styles, reader.Theme);
         private readonly FileNames fileNames = new(reader.DefinedNames, reader.Sheets, IsWorksheet, fileTables);
@@ -182,7 +203,7 @@ public static class XlsxWorkbookReader
                     "Colours of the workbook name its theme: each is carried as the RGB value the file's theme gives it, and the link to the theme is not, so another theme will not recolour them."));
             }
             var document = new WorkbookDocument(culture, reader.Sheets[shownIndex].Name, sheets) { Names = fileNames.Carried };
-            return new XlsxOpenResult(document, new OpenReport(notCarried, unsupported));
+            return new XlsxOpenResult(document, new OpenReport(notCarried, unsupported, unreadCells));
         }
 
         /// <summary>The refusal of a Formula that reads an Excel Table left out.</summary>
@@ -214,7 +235,7 @@ public static class XlsxWorkbookReader
             if (Has("xl/pivotTables/"))
                 notCarried.Add(new(NotCarriedKind.PivotTables, null, null, "The workbook holds PivotTables: the cells they show are carried as constants, the PivotTables are not."));
             if (Has("xl/externalLinks/"))
-                notCarried.Add(new(NotCarriedKind.ExternalLinks, null, null, "The workbook holds links to other workbooks, which no Formula carried reads; they are not carried."));
+                notCarried.Add(new(NotCarriedKind.ExternalLinks, null, null, "The workbook holds links to other workbooks, which are not carried."));
             if (Has("xl/connections.xml") || Has("xl/queryTables/"))
                 notCarried.Add(new(NotCarriedKind.DataConnections, null, null, "The workbook holds connections to outside data, which are not carried; the cells they filled are carried as constants."));
             if (Has("xl/slicers/") || Has("xl/slicerCaches/") || Has("xl/timelines/") || Has("xl/timelineCaches/"))
@@ -228,7 +249,9 @@ public static class XlsxWorkbookReader
             var name = sheet.Sheet.Name;
             var cells = new List<SheetDocumentCell>();
             var shared = new Dictionary<int, SharedMaster>();
-            var spills = new List<CellRange>();
+            // The ranges not yet behind the reader, pruned as each row begins: their cells hold the Values Excel stored, not constants.
+            var spills = new List<Spill>();
+            var unread = new List<(int At, Func<Entry> Entry)>();
             var spillRow = -1;
             var richCells = 0;
             string? firstRich = null;
@@ -263,16 +286,30 @@ public static class XlsxWorkbookReader
                     {
                         // Cells come row by row: a Spill Range whose last row lies above this one is behind the reader for good.
                         spillRow = cell.Row;
-                        if (spills.Count > 0) spills.RemoveAll(s => s.Last.Row < spillRow);
+                        if (spills.Count > 0) spills.RemoveAll(s => s.Range.Last.Row < spillRow);
                     }
-                    var entry = cell.Formula is { } formula
-                        ? FormulaEntry(name, cell, formula, shared, spills)
-                        : InsideSpill(spills, new CellAddress(cell.Row, cell.Column)) ? null : Constant(name, cell);
+                    Entry? entry;
+                    if (cell.Formula is { } formula)
+                    {
+                        (entry, var whole) = FormulaEntry(name, cell, formula, shared, spills);
+                        // An Unread Cell over several cells is made once those cells are read; until then its own Value stands for it.
+                        if (whole is not null) unread.Add((cells.Count, whole));
+                    }
+                    else if (spills.Find(s => s.Range.Contains(new CellAddress(cell.Row, cell.Column))) is { } inside)
+                    {
+                        entry = null;
+                        if (inside.Saved is { } saved) saved[cell.Row - inside.Range.First.Row][cell.Column - inside.Range.First.Column] = SavedValue(name, cell);
+                    }
+                    else
+                    {
+                        entry = Constant(name, cell);
+                    }
                     var own = ReadCell(name, cell, columns, rowLevels.TryGetValue(cell.Row, out var rowLevel) ? rowLevel : default, formats);
                     if (entry is not null || !own.IsEmpty)
                         cells.Add(new SheetDocumentCell(new CellAddress(cell.Row, cell.Column), entry, own.NumberFormat, own.Alignment, own.Font, own.Fill, own.Borders) { Locked = own.Locked });
                 }
             }
+            foreach (var (at, entry) in unread) cells[at] = cells[at] with { Entry = entry() };
             columns ??= ReadColumns(name, sheet.Columns, formats);
             var hidden = HiddenOf(sheet.HiddenRowRuns, sheet.Columns);
             fileTables.JudgeHeaders(index, cells);
@@ -342,12 +379,15 @@ public static class XlsxWorkbookReader
         /// </summary>
         private sealed record ColumnLevels(Dictionary<int, FormatParts> ByColumn, List<SheetDocumentAxisFormat> Runs, FormatParts Recorded);
 
-        /// <summary>The cell format at <paramref name="style"/>, refusing the file where a level records a Number Format that cannot cross.</summary>
+        /// <summary>The cell format at <paramref name="style"/>; a Number Format the engine does not read is kept unread and said, or refuses the file (ADR-0835).</summary>
         private ReadFormat Format(string sheet, int style, string place, List<(NotCarriedKind Kind, string Detail)> formats)
         {
             var format = styles[style];
-            if (format.Refusal is { } refusal)
-                throw new XlsxOpenException(XlsxOpenRefusal.NumberFormat, refusal, sheet, place, format.Held);
+            if (format is { Refusal: { } refusal, Held: { } code })
+            {
+                if (refusesUnread) throw new XlsxOpenException(XlsxOpenRefusal.NumberFormat, refusal, sheet, place, code);
+                if (!formats.Any(f => f.Kind == NotCarriedKind.NumberFormat && f.Detail == code)) formats.Add((NotCarriedKind.NumberFormat, code));
+            }
             namesTheme |= format.NamesTheme;
             foreach (var kind in format.NotCarried)
             {
@@ -454,10 +494,94 @@ public static class XlsxWorkbookReader
             return runs;
         }
 
-        /// <summary>A shared formula's master: its Entry where it stands, and what it names.</summary>
-        private sealed record SharedMaster(Entry Entry, int Row, int Column, IReadOnlyList<string> Unsupported);
+        /// <summary>A shared formula's master: its Entry where it stands, what it names, and for an Unread Cell's why it is not computed, as a sentence.</summary>
+        private sealed record SharedMaster(Entry Entry, int Row, int Column, IReadOnlyList<string> Unsupported, string Why = "");
 
-        private Entry FormulaEntry(string sheet, XlsxCell cell, XlsxFormula formula, Dictionary<int, SharedMaster> shared, List<CellRange> spills)
+        /// <summary>The cells an array formula fills, and for an Unread Cell's the Values the file saved in them, as the cells are read.</summary>
+        private sealed record Spill(CellRange Range, Value?[][]? Saved);
+
+        /// <summary>The most cells of an array formula whose saved Values are kept: as many as one column of a worksheet.</summary>
+        private const long MostSavedValues = 1_048_576;
+
+        /// <summary>The reason an Unread Cell keeps for a refusal of its Formula, or null for a refusal it does not take the place of.</summary>
+        private static UnreadReason? ReasonOf(XlsxOpenRefusal refusal) => refusal switch
+        {
+            XlsxOpenRefusal.UnreadableFormula => UnreadReason.Formula,
+            XlsxOpenRefusal.DefinedName => UnreadReason.DefinedName,
+            XlsxOpenRefusal.OtherWorkbook => UnreadReason.OtherWorkbook,
+            XlsxOpenRefusal.ExcelTable => UnreadReason.ExcelTable,
+            XlsxOpenRefusal.LegacyArrayFormula => UnreadReason.ArrayFormula,
+            _ => null,
+        };
+
+        /// <summary>
+        /// A Formula's Entry, or where ExSheet does not compute it an Unread Cell's (ADR-0835): <c>Whole</c> makes that one once
+        /// the cells an array formula fills are read, and <c>Entry</c> holds its place meanwhile.
+        /// </summary>
+        private (Entry Entry, Func<Entry>? Whole) FormulaEntry(string sheet, XlsxCell cell, XlsxFormula formula, Dictionary<int, SharedMaster> shared, List<Spill> spills)
+        {
+            var at = cell.Reference;
+            if (formula is { Kind: XlsxFormulaKind.Shared, Text.Length: 0, SharedIndex: { } index } && shared.TryGetValue(index, out var master) && master.Entry.Unread is { } first)
+            {
+                // The master's text is moved as Excel moves a shared Formula; what the file saved here is this cell's own.
+                var moved = master.Entry.MovedBy(cell.Row - master.Row, cell.Column - master.Column);
+                return (UnreadEntry(sheet, at, moved.Formula!, first.Reason, master.Why, SavedValue(sheet, cell), UnreadEntered.Cell), null);
+            }
+            try
+            {
+                return (ComputedEntry(sheet, cell, formula, shared, spills), null);
+            }
+            catch (XlsxOpenException e) when (!refusesUnread && ReasonOf(e.Reason) is not null && !IsPastSaving(formula))
+            {
+                var reason = ReasonOf(e.Reason)!.Value;
+                var isTable = formula.Kind == XlsxFormulaKind.DataTable;
+                var text = isTable ? "=TABLE()" : "=" + formula.Text;
+                var own = SavedValue(sheet, cell);
+                if (Filled(formula) is not { } range || range.First != new CellAddress(cell.Row, cell.Column))
+                {
+                    var entry = UnreadEntry(sheet, at, text, reason, e.Why, own, UnreadEntered.Cell);
+                    if (formula is { Kind: XlsxFormulaKind.Shared, SharedIndex: { } si }) shared[si] = new SharedMaster(entry, cell.Row, cell.Column, [], e.Why);
+                    return (entry, null);
+                }
+                var saved = new Value?[range.RowCount][];
+                for (var r = 0; r < saved.Length; r++) saved[r] = new Value?[range.ColumnCount];
+                saved[0][0] = own;
+                spills.Add(new Spill(range, saved));
+                var why = isTable ? UnreadReason.DataTable : reason;
+                var entered = formula.IsDynamicArray ? UnreadEntered.DynamicArray : UnreadEntered.Array;
+                return (UnreadEntry(sheet, at, text, why, e.Why, own, entered), () => Entry.FromUnread(text, new UnreadFormula(why, saved, entered)));
+            }
+        }
+
+        /// <summary>The cells an array formula or a What-If data table fills, or null for a Formula of its cell alone.</summary>
+        private static CellRange? Filled(XlsxFormula formula) =>
+            formula is { Kind: XlsxFormulaKind.Array or XlsxFormulaKind.DataTable, Reference: { } reference } ? Range(reference) : null;
+
+        /// <summary>Whether a Formula fills more cells than an Unread Cell keeps the Values of.</summary>
+        private static bool IsPastSaving(XlsxFormula formula) => Filled(formula) is { } range && (long)range.RowCount * range.ColumnCount > MostSavedValues;
+
+        /// <summary>An Unread Cell's Entry, said in the Open Report.</summary>
+        private Entry UnreadEntry(string sheet, string cell, string formula, UnreadReason reason, string why, Value? value, UnreadEntered entered)
+        {
+            unreadCells.Add(new(sheet, cell, reason, formula, $"{cell} of '{sheet}' shows the Value the file saved, and does not follow a change. {why}"));
+            return Entry.FromUnread(formula, new UnreadFormula(reason, [[value]], entered));
+        }
+
+        /// <summary>The Value the file saved in a cell whose Formula is not computed; null where it saved none, or one no cell of ExSheet holds.</summary>
+        private Value? SavedValue(string sheet, XlsxCell cell)
+        {
+            try
+            {
+                return Constant(sheet, cell)?.Constant;
+            }
+            catch (XlsxOpenException)
+            {
+                // A Value no cell holds is none ExSheet can show: the cell is refused, and marked (ADR-0835).
+                return null;
+            }
+        }
+
+        private Entry ComputedEntry(string sheet, XlsxCell cell, XlsxFormula formula, Dictionary<int, SharedMaster> shared, List<Spill> spills)
         {
             var at = cell.Reference;
             switch (formula.Kind)
@@ -481,7 +605,7 @@ public static class XlsxWorkbookReader
             if (formula.Kind == XlsxFormulaKind.Shared && formula.SharedIndex is { } index)
                 shared[index] = new SharedMaster(entry, cell.Row, cell.Column, names);
             if (formula.Kind == XlsxFormulaKind.Array && formula.Reference is { } range && Range(range) is { } spill)
-                spills.Add(spill);
+                spills.Add(new Spill(spill, null));
             return entry;
         }
 
@@ -593,19 +717,6 @@ public static class XlsxWorkbookReader
             var shows = DateFormats.ShowsDate(id, reader.Styles.NumberFormats.GetValueOrDefault(id));
             dateStyles[style] = shows;
             return shows;
-        }
-
-        /// <summary>
-        /// Whether a cell lies in a dynamic array's Spill Range, whose cells hold the Values Excel stored, not constants. The
-        /// list holds only the ranges not yet behind the reader, pruned as each row begins.
-        /// </summary>
-        private static bool InsideSpill(List<CellRange> spills, CellAddress cell)
-        {
-            foreach (var spill in spills)
-            {
-                if (spill.Contains(cell)) return true;
-            }
-            return false;
         }
 
         /// <summary>A range written <c>A1:B3</c> or <c>A1</c>, or null when it is not one.</summary>
@@ -743,6 +854,7 @@ public static class XlsxWorkbookReader
             NotCarriedKind.Underline => $"Cells of '{sheet}', the first at {detail}, are underlined twice or for accounting; they open with a single underline.",
             NotCarriedKind.PatternFills => $"Cells of '{sheet}', the first at {detail}, have a pattern or gradient fill, or a solid fill of no colour, which is not carried; they open with no Fill.",
             NotCarriedKind.DiagonalBorders => $"Cells of '{sheet}', the first at {detail}, have diagonal borders, which are not carried; their four sides are.",
+            NotCarriedKind.NumberFormat => $"'{sheet}' has cells in the Number Format '{detail}', which ExSheet does not read; they open in General, marked.",
             _ => $"'{sheet}' holds <{detail}>, which is not carried.",
         };
     }

@@ -666,6 +666,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "unreadableFormula",
@@ -1417,6 +1420,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "excelTable",
@@ -1492,6 +1498,9 @@
                 ]
               }
             ]
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {

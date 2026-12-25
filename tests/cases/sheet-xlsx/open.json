@@ -253,7 +253,7 @@
                 "constant": -0.000125
               },
               "I1": {
-                "constant": 1e+300
+                "constant": 1E+300
               },
               "J1": {
                 "constant": "=not a formula"
@@ -1634,6 +1634,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "unreadableFormula",
@@ -1672,6 +1675,9 @@
                 ]
               }
             ]
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1712,6 +1718,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "unreadableFormula",
@@ -1747,6 +1756,9 @@
                 ]
               }
             ]
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1795,6 +1807,9 @@
               ]
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "definedName",
@@ -1841,6 +1856,9 @@
                 }
               ]
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "document": {
@@ -1912,6 +1930,9 @@
               ]
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "definedName",
@@ -1950,6 +1971,9 @@
                 ]
               }
             ]
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1990,6 +2014,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "otherWorkbook",
@@ -2028,6 +2055,9 @@
                 ]
               }
             ]
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2068,6 +2098,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "excelTable",
@@ -2107,6 +2140,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "excelTable",
@@ -2145,6 +2181,9 @@
                 ]
               }
             ]
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2391,6 +2430,9 @@
                 ]
               }
             ]
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {

@@ -13,6 +13,11 @@ internal static class ReferenceRewriter
     public static Entry Rewrite(Entry entry, Func<Reference, Reference?> map, Func<string, string?>? requalify = null)
     {
         if (entry.Formula is not { } formula) return entry;
+        if (entry.Unread is { } unread)
+        {
+            var text = UnreadText.Rewrite(formula, map, requalify, includingOtherWorkbooks: false);
+            return ReferenceEquals(text, formula) ? entry : Entry.FromUnread(text, unread);
+        }
         var rewritten = FormulaText.RewriteReferences(formula, map, requalify);
         return ReferenceEquals(rewritten, formula) ? entry : Entry.FromFormula(rewritten);
     }

@@ -95,7 +95,8 @@ Windows run (ADR-0208): the shared cases that rest on it say so in the file's no
 - The Sheet Document needs no new version. It records a code as text, and a code more is read. A document that carries
   one of these codes is refused by name by an earlier version, as ADR-0048 says.
 - `CellPaint.paintedText`, the seam a Consumer of the grid paints a cell's text through, may answer a Filled Text.
-- ADR-0330 section 4's refusal of a Number Format is met far less often. What is left of it is item 5's to decide.
+- ADR-0330 section 4's refusal of a Number Format is met far less often. What is left of it is item 5's to decide. *(Decided
+  the same day: what is left opens marked, [ADR-0835](./0835-a-cell-of-a-file-that-cannot-be-read-is-marked-and-shows-what-the-file-saved.md).)*
 
 ## Open questions
 

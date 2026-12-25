@@ -67,7 +67,9 @@ internal static class ReferenceShift
         };
     }
 
-    /// <summary>The Entry as it is written <paramref name="rows"/> down and <paramref name="columns"/> across from where it was.</summary>
+    /// <summary>The Entry as it is written <paramref name="rows"/> down and <paramref name="columns"/> across from where it was; an Unread Cell's without its Values, which the file saved for its place alone (ADR-0835).</summary>
     public static Entry Shift(Entry entry, int rows, int columns) =>
-        rows == 0 && columns == 0 ? entry : ReferenceRewriter.Rewrite(entry, r => Shift(r, rows, columns));
+        rows == 0 && columns == 0 ? entry
+        : entry is { Unread: { } unread, Formula: { } formula } ? Entry.FromUnread(UnreadText.Rewrite(formula, r => Shift(r, rows, columns), null, includingOtherWorkbooks: true), unread.WithoutValues)
+        : ReferenceRewriter.Rewrite(entry, r => Shift(r, rows, columns));
 }

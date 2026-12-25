@@ -148,7 +148,7 @@ public sealed partial class Sheet
         {
             foreach (var sheet in workbook.Sheets)
             {
-                var reader = new StagedReader(sheet, [], _ => null, [], Reads,
+                var reader = new StagedReader(sheet, [], _ => null, [], Reads, null,
                     name => workbook.Find(name) is { } other ? BySheet[other].Reader : null,
                     (first, last) => workbook.Span(first, last) is { } span ? [.. span.Select(s => BySheet[s].Reader)] : null);
                 BySheet[sheet] = (reader, new Evaluator(reader, sheet.Culture), [], []);

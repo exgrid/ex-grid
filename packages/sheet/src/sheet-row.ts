@@ -7,10 +7,10 @@
 // safe because an instance is retired the moment the Sheet reports a change on its row: while it is current,
 // what it would read has not changed since it was made.
 
-import type { CellAlign, CellAppearance, CellBar, CellBorder, CellTextMeasure, EditVerdict, FilledText } from '@ex-grid/core';
+import type { CellAlign, CellAppearance, CellBar, CellBorder, CellState, CellTextMeasure, EditVerdict, FilledText } from '@ex-grid/core';
 import {
     CellAddress, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet,
-    type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type NumberFormatFill, type ShownDataBar, type Value,
+    type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type NumberFormatFill, type ShownDataBar, type UnreadMark, type Value,
 } from '@ex-grid/sheet-engine';
 import { unreachable } from './must';
 import type { SheetMarks } from './sheet-annotations';
@@ -223,14 +223,42 @@ export class SheetRow {
         return anchor === undefined ? undefined : this.#sheet.getEntryText(anchor);
     }
 
+    /** What the cell in `column` shows that the engine did not compute, or could not show as its file does (ADR-0835). */
+    unreadMarkAt(column: number): UnreadMark | undefined {
+        return this.#sheet.unreadMark(new CellAddress(this.#index, column));
+    }
+
     /**
-     * The verdict on a commit into this row (ADR-0034): a Formula the engine cannot read is rejected with the
-     * engine's reason, and the editor holds the text so it can be corrected. Text with a leading `+` or `-` is read
-     * as the engine reads it, since Excel may read it as a Formula. Anything else is a constant, which always reads.
+     * The Cell State that marks what `unreadMarkAt` answers (ADR-0835): Stale over a Value that does not follow the cells
+     * it reads, an Unread Cell's and those computed from it; Missing over one whose Number Format is not read.
      */
-    judge(typed: string, unreadable: FormulaUnreadableWords): EditVerdict {
+    stateAt(column: number): CellState {
+        const mark = this.unreadMarkAt(column);
+        if (mark === undefined) return 'normal';
+        switch (mark.kind) {
+            case 'formula':
+            case 'dependent': return 'stale';
+            case 'numberFormat': return 'missing';
+            default: return unreachable(mark);
+        }
+    }
+
+    /** Whether the cell in `column` holds an Unread Cell for which its file saved no Value, so that it shows a refusal. */
+    lacksSavedValueAt(column: number): boolean {
+        const value = this.#sheet.getValue(new CellAddress(this.#index, column));
+        return value?.isError === true && value.isRefused;
+    }
+
+    /**
+     * The verdict on a commit into the cell of this row in `column` (ADR-0034): a Formula the engine cannot read is rejected with the
+     * engine's reason, and the editor holds the text so it can be corrected. Text with a leading `+` or `-` is read
+     * as the engine reads it, since Excel may read it as a Formula. Anything else is a constant, which always reads. An Unread Cell's own text,
+     * given back as it was, is accepted: the cell stays as it is (ADR-0835).
+     */
+    judge(typed: string, column: number, unreadable: FormulaUnreadableWords): EditVerdict {
         const first = typed.charAt(0);
         if (first !== '=' && first !== '+' && first !== '-') return { kind: 'accept' };
+        if (this.#sheet.getEntry(new CellAddress(this.#index, column))?.unread !== undefined && this.entryTextAt(column) === typed) return { kind: 'accept' };
         try {
             Entry.parse(typed, this.#sheet.culture);
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- an unreadable Formula is the verdict's answer (ADR-0034); anything else is rethrown

@@ -11,8 +11,8 @@ import { equalsIgnoreCase } from './text-casing';
 // Written, the engine's built-in currency is a code of the file's own that spells the Workbook culture's currency, so that
 // it means the same amount under every locale Excel opens it in. A format of the file's own is read as written. A code the
 // engine does not read, or a built-in id whose code follows the computer's locale and that the file does not spell out,
-// cannot cross, and the file is refused by name: a cell shown in General instead would show a date as `45000`, or drop a
-// currency symbol, and look plausible.
+// cannot cross, and is kept unread: its cells are marked, because a cell shown in General instead shows a date as `45000`, or
+// drops a currency symbol, and looks plausible (ADR-0835). An application may have the file refused by name instead.
 
 /**
  * The built-ins whose meaning is fixed, by id, in the engine's invariant codes. 14 and 22 are the engine's built-in short
@@ -120,6 +120,11 @@ export function readNumberFormat(id: number, code: string | undefined): NumberFo
  * its code is the built-in's exactly.
  */
 export function builtInId(format: NumberFormat): number | undefined {
+    if (format.isUnread) {
+        const id = /^Number Format ([0-9]+)$/u.exec(format.code)?.[1];
+        // One the file it came from did not hold either says nothing.
+        return id === undefined ? undefined : Number(id) < firstCustomNumberFormat ? Number(id) : 0;
+    }
     for (const [id, code] of builtIns) {
         const same = localised.has(id) ? equalsIgnoreCase(code, format.code) : code === format.code;
         if (same) return id;

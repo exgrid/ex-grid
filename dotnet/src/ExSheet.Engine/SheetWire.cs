@@ -191,7 +191,7 @@ public static class SheetWire
     internal static void WriteChange(Utf8JsonWriter json, CellFormatChange change)
     {
         json.WriteStartObject();
-        if (change.NumberFormat is { } format) json.WriteString("numberFormat", format.Code);
+        if (change.NumberFormat is { } format) WriteNumberFormat(json, format);
         if (change.Alignment is { } alignment) json.WriteString("alignment", Camel(alignment));
         if (change.FontColour is { } colour) json.WriteString("fontColour", colour.ToString());
         if (change.Bold is { } bold) json.WriteBoolean("bold", bold);
@@ -232,7 +232,7 @@ public static class SheetWire
                     json.WritePropertyName("entry");
                     WriteEntry(json, entry);
                 }
-                if (state.NumberFormat is { } format) json.WriteString("numberFormat", format.Code);
+                if (state.NumberFormat is { } format) WriteNumberFormat(json, format);
                 if (state.Alignment is { } alignment) json.WriteString("alignment", Camel(alignment));
                 if (state.Font is { } font)
                 {
@@ -272,6 +272,19 @@ public static class SheetWire
         return char.ToLowerInvariant(name[0]) + name[1..];
     }
 
+    /// <summary>A Number Format: its code, or <c>{"unread": code}</c> for one the engine does not read (ADR-0835).</summary>
+    private static void WriteNumberFormat(Utf8JsonWriter json, NumberFormat format)
+    {
+        if (!format.IsUnread)
+        {
+            json.WriteString("numberFormat", format.Code);
+            return;
+        }
+        json.WriteStartObject("numberFormat");
+        json.WriteString("unread", format.Code);
+        json.WriteEndObject();
+    }
+
     private static void WriteEntry(Utf8JsonWriter json, Entry? entry)
     {
         if (entry is null)
@@ -283,6 +296,21 @@ public static class SheetWire
         if (entry.Formula is { } formula)
         {
             json.WriteString("formula", formula);
+            if (entry.Unread is { } unread)
+            {
+                json.WriteStartObject("unread");
+                json.WriteString("reason", Camel(unread.Reason));
+                json.WriteString("entered", Camel(unread.Entered));
+                json.WriteStartArray("values");
+                foreach (var row in unread.Values)
+                {
+                    json.WriteStartArray();
+                    foreach (var value in row) WriteValue(json, value);
+                    json.WriteEndArray();
+                }
+                json.WriteEndArray();
+                json.WriteEndObject();
+            }
         }
         else
         {
@@ -363,7 +391,7 @@ public static class SheetWire
         var font = Object(Member(format, "font"), "a Font");
         var borders = Object(Member(format, "borders"), "the Borders");
         return new CellFormat(
-            NumberFormat.Parse(String(Member(format, "numberFormat"))),
+            Member(format, "numberFormat") is { ValueKind: JsonValueKind.Object } unread ? NumberFormat.Unread(String(Member(unread, "unread"))) : NumberFormat.Parse(String(Member(format, "numberFormat"))),
             EnumOf<HorizontalAlignment>(Member(format, "alignment")),
             new CellFont(
                 ColourOf(Member(font, "colour")),

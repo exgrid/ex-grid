@@ -173,12 +173,15 @@ public sealed partial class Sheet
         // reader of its own, and what any of them meets is met by the Formula being computed.
         var inProgress = new HashSet<SheetCell>();
         var reads = new ReadState();
+        // What stands on an Unread Cell's Value is followed only where the Workbook holds one (ADR-0835).
+        var holdsUnread = workbook.Sheets.Any(s => s._unreadCells.Count > 0);
+        var unread = workbook.Sheets.ToDictionary(s => s, _ => new Dictionary<CellAddress, bool>());
         var readers = new Dictionary<Sheet, (StagedReader Reader, Evaluator Evaluator)>();
         foreach (var sheet in workbook.Sheets)
         {
             var reader = new StagedReader(
                 sheet, staged[sheet], address => formulas.Contains(new SheetCell(sheet, address)) ? Compute(new SheetCell(sheet, address)) : null,
-                arrays[sheet], reads, name => workbook.Find(name) is { } other ? readers[other].Reader : null,
+                arrays[sheet], reads, holdsUnread ? unread[sheet] : null, name => workbook.Find(name) is { } other ? readers[other].Reader : null,
                 (first, last) => workbook.Span(first, last) is { } span ? [.. span.Select(s => readers[s].Reader)] : null);
             readers[sheet] = (reader, new Evaluator(reader, sheet.Culture));
         }
@@ -205,7 +208,7 @@ public sealed partial class Sheet
         var result = new Dictionary<Sheet, SheetChange>();
         foreach (var sheet in workbook.Sheets)
         {
-            var change = sheet.Publish(staged[sheet], arrays[sheet], recalculated[sheet], rows[sheet]);
+            var change = sheet.Publish(staged[sheet], arrays[sheet], recalculated[sheet], rows[sheet], unread[sheet]);
             if (change is not null) result[sheet] = change;
         }
         return result;
@@ -226,8 +229,10 @@ public sealed partial class Sheet
             // The outer Formula's reads so far are its own; this one's start from none.
             var outerMet = reads.Met;
             var outerMetRefusal = reads.MetRefusal;
+            var outerMetUnread = reads.MetUnread;
             reads.Met = null;
             reads.MetRefusal = false;
+            reads.MetUnread = false;
             Value value;
             if (sheet.Taint(node, reader) is { } tainted)
             {
@@ -281,6 +286,8 @@ public sealed partial class Sheet
             }
             reads.Met = outerMet;
             reads.MetRefusal = outerMetRefusal;
+            unread[sheet][address] = reads.MetUnread;
+            reads.MetUnread = outerMetUnread;
             evaluator.Self = outer;
             inProgress.Remove(target);
             sheetStaged[address] = value;
@@ -297,7 +304,8 @@ public sealed partial class Sheet
     /// <see langword="null"/> when the pass neither reached the Sheet nor holds rows for it.
     /// </summary>
     private SheetChange? Publish(
-        Dictionary<CellAddress, Value?> staged, Dictionary<CellAddress, ValueArray?> arrays, List<CellAddress> recalculated, SortedSet<int> rows)
+        Dictionary<CellAddress, Value?> staged, Dictionary<CellAddress, ValueArray?> arrays, List<CellAddress> recalculated, SortedSet<int> rows,
+        Dictionary<CellAddress, bool> unread)
     {
         if (staged.Count == 0 && arrays.Count == 0 && recalculated.Count == 0 && rows.Count == 0) return null;
         foreach (var (address, array) in arrays)
@@ -309,6 +317,14 @@ public sealed partial class Sheet
             }
         }
         var valueChanges = new List<CellAddress>();
+        // A mark that comes or goes is painted again whatever the Value did (ADR-0835).
+        foreach (var (address, reads) in unread)
+        {
+            if (_cells.GetValueOrDefault(address) is not { } cell || cell.ReadsUnread == reads) continue;
+            cell.ReadsUnread = reads;
+            // A result of one Value is shown in one row.
+            for (var r = 0; r < (cell.Array?.Rows ?? 1); r++) rows.Add(address.Row + r);
+        }
         foreach (var (address, value) in staged)
         {
             var cell = _cells.GetValueOrDefault(address);
@@ -408,6 +424,9 @@ public sealed partial class Sheet
         /// refuses the Formula with it, as <c>Taint</c> refuses one whose text names a refused cell.
         /// </summary>
         public bool MetRefusal { get; set; }
+
+        /// <summary>Whether a read has met a Value an Unread Cell gave, directly or through others (ADR-0835).</summary>
+        public bool MetUnread { get; set; }
     }
 
     internal sealed class StagedReader(
@@ -416,6 +435,7 @@ public sealed partial class Sheet
         Func<CellAddress, Value?> onDemand,
         Dictionary<CellAddress, ValueArray?> arrays,
         ReadState reads,
+        Dictionary<CellAddress, bool>? unread,
         Func<string, StagedReader?> other,
         Func<string, string, IReadOnlyList<ICellReader>?> span) : ICellReader
     {
@@ -430,7 +450,17 @@ public sealed partial class Sheet
                 : sheet.GetValue(address);
             if (value is { IsError: true, Error: ErrorValue.Circ or ErrorValue.GettingData } met && reads.Met != ErrorValue.Circ) reads.Met = met.Error;
             if (value is { IsRefused: true }) reads.MetRefusal = true;
+            if (unread is not null && value is not null && !reads.MetUnread) reads.MetUnread = StandsOnUnread(address, unread);
             return value;
+        }
+
+        /// <summary>Whether a cell shows an Unread Cell's Value, or one computed from it: its own Formula's, or that of the array that fills it.</summary>
+        private bool StandsOnUnread(CellAddress address, Dictionary<CellAddress, bool> stands)
+        {
+            var cell = sheet._cells.GetValueOrDefault(address);
+            if (cell?.SpilledFrom is { } anchor) cell = sheet._cells.GetValueOrDefault(anchor);
+            if (cell?.Entry is not { IsFormula: true } entry) return false;
+            return entry.Unread is not null || (stands.TryGetValue(cell.Address, out var reached) ? reached : cell.ReadsUnread);
         }
 
         public IEnumerable<CellAddress> NonBlankIn(Area area) =>

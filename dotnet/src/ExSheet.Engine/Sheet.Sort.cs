@@ -16,17 +16,21 @@ public sealed partial class Sheet
         var firstColumn = int.MaxValue;
         var lastColumn = -1;
         CellAddress? spilled = null;
+        CellAddress? unread = null;
         foreach (var address in CellsIn(area))
         {
             var cell = _cells[address];
             var spills = cell.SpilledFrom is not null || (cell.Array is { } array && !cell.SpillBlocked && (array.Rows > 1 || array.Columns > 1));
             if (spills && (spilled is null || address.CompareTo(spilled.Value) < 0)) spilled = address;
+            if (cell.Entry?.Unread is not null && (unread is null || address.CompareTo(unread.Value) < 0)) unread = address;
             lastRow = Math.Max(lastRow, address.Row);
             firstColumn = Math.Min(firstColumn, address.Column);
             lastColumn = Math.Max(lastColumn, address.Column);
         }
         if (spilled is { } part)
             return new SortPlan(new SheetRefusal(SheetRefusalReason.SortCutsArray, $"{part} is part of a Spill Range; you can't change part of an array."), [], new Dictionary<int, int>());
+        if (unread is { } held)
+            return new SortPlan(new SheetRefusal(SheetRefusalReason.SortMovesUnread, $"{held} holds a Formula ExSheet cannot compute, and the Value the file saved for it is for its place alone.") { Cell = held }, [], new Dictionary<int, int>());
         var top = range.First.Row + (options.Header ? 1 : 0);
         List<int> rows = [];
         for (var row = top; row <= lastRow; row++)

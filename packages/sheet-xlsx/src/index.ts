@@ -4,5 +4,5 @@
 export { openXlsxWorkbook, type XlsxOpenOptions } from './reader';
 export { maxFormulaLength, maxLinkedTableRows, maxTextLength, saveXlsxWorkbook } from './writer';
 export { XlsxOpenError, type XlsxOpenPlace, type XlsxOpenRefusal } from './open-error';
-export { OpenReport, type NotCarried, type NotCarriedKind, type UnsupportedFunctionCell, type XlsxOpenResult } from './open-report';
+export { OpenReport, type NotCarried, type NotCarriedKind, type UnreadCellRead, type UnsupportedFunctionCell, type XlsxOpenResult } from './open-report';
 export { XlsxSaveError, type XlsxSaveOptions, type XlsxSavePlace, type XlsxSaveProgress, type XlsxSaveRefusal } from './save-error';

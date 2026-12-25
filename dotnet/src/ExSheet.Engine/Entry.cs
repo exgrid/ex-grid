@@ -22,6 +22,11 @@ public sealed class Entry : IEquatable<Entry>
         Parsed = parsed;
     }
 
+    private Entry(string formula, Node parsed, UnreadFormula unread) : this(formula, parsed)
+    {
+        Unread = unread;
+    }
+
     /// <summary>The constant, or <see langword="null"/> when this Entry is a Formula.</summary>
     public Value? Constant { get; }
 
@@ -37,6 +42,12 @@ public sealed class Entry : IEquatable<Entry>
     public bool IsFormula => Formula is not null;
 
     internal Node? Parsed { get; }
+
+    /// <summary>
+    /// For an Unread Cell's Entry, why the engine does not compute the Formula and the Values the file saved (ADR-0835);
+    /// <see langword="null"/> for every other.
+    /// </summary>
+    public UnreadFormula? Unread { get; }
 
     /// <summary>
     /// The functions the Formula calls that are outside ExSheet's declared set
@@ -80,7 +91,7 @@ public sealed class Entry : IEquatable<Entry>
         get
         {
             var found = new List<TableReference>();
-            if (Formula is { } formula && formula.Contains('[', StringComparison.Ordinal))
+            if (Formula is { } formula && Unread is null && formula.Contains('[', StringComparison.Ordinal))
             {
                 FormulaText.RewriteStructuredReferences(formula, r =>
                 {
@@ -111,7 +122,7 @@ public sealed class Entry : IEquatable<Entry>
     /// <param name="nameOf">What a Defined Name stands for, given the Sheet written before it; <see langword="null"/> where there is none.</param>
     public Entry WithImplicitIntersection(Func<string, string?, Entry?> nameOf)
     {
-        if (Formula is null) return this;
+        if (Formula is null || Unread is not null) return this;
         var node = Parser.ParseWithSpans(Formula, out var spans);
         var written = new ImplicitIntersection((name, sheet) => nameOf(name, sheet)?.Parsed).Write(Formula, node, spans);
         return string.Equals(written, Formula, StringComparison.Ordinal) ? this : FromFormula(written);
@@ -125,7 +136,7 @@ public sealed class Entry : IEquatable<Entry>
     /// <param name="nameOf">What a Defined Name stands for, given the Sheet written before it; <see langword="null"/> where there is none.</param>
     public Entry? WithoutImplicitIntersection(Func<string, string?, Entry?> nameOf)
     {
-        if (Formula is null || Parsed is null || !Node.TakesOneByPlace(Parsed)) return null;
+        if (Formula is null || Parsed is null || Unread is not null || !Node.TakesOneByPlace(Parsed)) return null;
         _ = Parser.ParseWithSpans(Formula, out var spans);
         var formula = Formula;
         foreach (var at in spans.Where(s => s.Key is SingleNode).Select(s => s.Value.Start).OrderDescending()) formula = formula.Remove(at, 1);
@@ -143,7 +154,7 @@ public sealed class Entry : IEquatable<Entry>
     /// <param name="nameOf">What a Defined Name stands for, given the Sheet written before it; <see langword="null"/> where there is none.</param>
     public Entry? AsEnteredOver(int rows, int columns, Func<string, string?, Entry?> nameOf)
     {
-        if (Formula is null || Parsed is null) return this;
+        if (Formula is null || Parsed is null || Unread is not null) return this;
         var written = new ImplicitIntersection((name, sheet) => nameOf(name, sheet)?.Parsed).WriteEntered(Formula, Parsed, rows, columns);
         if (written is null) return null;
         return string.Equals(written, Formula, StringComparison.Ordinal) ? this : FromFormula(written);
@@ -172,6 +183,7 @@ public sealed class Entry : IEquatable<Entry>
         get
         {
             if (Formula is not { } formula) return null;
+            if (Unread is not null) return formula;
             if (Node.TakesOneByPlace(Parsed!)) formula = SinglesInFull(formula);
             return formula.Contains('[', StringComparison.Ordinal)
                 ? FormulaText.RewriteStructuredReferences(formula, r => r.ColumnAlone is null ? r.WriteInFull() : null)
@@ -194,7 +206,8 @@ public sealed class Entry : IEquatable<Entry>
     /// (ADR-0048, ADR-0330 §4): each relative part of a Reference moves by that distance, each
     /// absolute part (<c>$</c>) stays, a whole column or row spans every row or column still, and a
     /// Reference moved off the Sheet is written <c>#REF!</c>. A constant, or a move of nothing, is
-    /// this Entry. Negative distances move up and left.
+    /// this Entry. Negative distances move up and left. An Unread Cell's Formula moves the same way, and its copy has no Value:
+    /// the file saved none for it (ADR-0835).
     /// </summary>
     public Entry MovedBy(int rows, int columns) => ReferenceShift.Shift(this, rows, columns);
 
@@ -204,7 +217,7 @@ public sealed class Entry : IEquatable<Entry>
     /// </summary>
     internal Entry Respelled(Func<StructuredReference, string?> spell, Func<string, string?> bare)
     {
-        if (Formula is not { } formula || Parsed is not { } parsed) return this;
+        if (Formula is not { } formula || Parsed is not { } parsed || Unread is not null) return this;
         var spelled = new Dictionary<int, string>();
         foreach (var name in DefinedNames.Read(parsed))
         {
@@ -249,6 +262,37 @@ public sealed class Entry : IEquatable<Entry>
         ArgumentNullException.ThrowIfNull(formula);
         var parsed = Parser.Parse(formula, out var tokens);
         return new Entry(FormulaText.Normalize(formula, tokens), parsed);
+    }
+
+    /// <summary>
+    /// An Unread Cell's Entry (ADR-0835): <paramref name="formula"/>, with its <c>=</c>, as the file spells it, kept as it is
+    /// and never computed, and what the file saved for it. Its cell shows those Values, marked; one the file saved no Value for
+    /// shows the <c>#VALUE!</c> of a refused Formula, and so does whatever reads it.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="formula"/> does not begin with <c>=</c>.</exception>
+    public static Entry FromUnread(string formula, UnreadFormula unread)
+    {
+        ArgumentNullException.ThrowIfNull(formula);
+        ArgumentNullException.ThrowIfNull(unread);
+        if (!formula.StartsWith('=')) throw new ArgumentException("A Formula begins with an equals sign.", nameof(formula));
+        var array = new ValueArray(unread.Values.Count, unread.Values[0].Count);
+        for (var r = 0; r < array.Rows; r++)
+        {
+            for (var c = 0; c < array.Columns; c++) array[r, c] = unread.Values[r][c];
+        }
+        return new Entry(formula, array.All().Any(v => v is null) ? ErrorNode.Refusal : new ArrayNode(array), unread);
+    }
+
+    /// <summary>
+    /// What the text of an Unread Cell's Formula names (ADR-0835), each once: the words that may be Defined Names, the tables its
+    /// structured references name, and whether it reads another workbook. A writer of an <c>.xlsx</c> file asks whether the file
+    /// holds them.
+    /// </summary>
+    /// <param name="formula">The Formula as the file spells it.</param>
+    public static (IReadOnlyList<string> Names, IReadOnlyList<string> Tables, bool ReadsOtherWorkbook) NamesInUnread(string formula)
+    {
+        ArgumentNullException.ThrowIfNull(formula);
+        return UnreadText.NamesIn(formula);
     }
 
     /// <summary>
@@ -310,9 +354,10 @@ public sealed class Entry : IEquatable<Entry>
         }
     }
 
-    /// <summary>Two Entries are equal when they hold the same constant (exactly) or the same Formula text.</summary>
+    /// <summary>Two Entries are equal when they hold the same constant (exactly) or the same Formula text, and an Unread Cell's when the file saved the same for both.</summary>
     public bool Equals(Entry? other) =>
-        other is not null && Nullable.Equals(Constant, other.Constant) && string.Equals(Formula, other.Formula, StringComparison.Ordinal);
+        other is not null && Nullable.Equals(Constant, other.Constant) && string.Equals(Formula, other.Formula, StringComparison.Ordinal)
+        && Equals(Unread, other.Unread);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => Equals(obj as Entry);

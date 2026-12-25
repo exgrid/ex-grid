@@ -139,7 +139,7 @@ export function distinctNumbers(numbers: Iterable<number>): number[] {
  */
 export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported'
     | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged'
-    | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'nameCannotBeDefined' | 'nameNotDefined'
+    | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'sortMovesUnread' | 'nameCannotBeDefined' | 'nameNotDefined'
     | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows';
 
 /** An operation a Sheet refused, and why, with the refusal in words naming what caused it. Nothing was changed. */
@@ -150,7 +150,7 @@ export class SheetRefusal {
 /** The refusal in words, naming what caused it. */
     readonly message: string;
 
-    /** For `cellLocked`, the first Locked cell the operation covers, in reading order (ADR-0650); `undefined` for every other refusal. */
+    /** For `cellLocked`, the first Locked cell the operation covers, in reading order (ADR-0650), and for `sortMovesUnread` the first Unread Cell (ADR-0835); `undefined` for every other refusal. */
     readonly cell: CellAddress | undefined;
 
     constructor(reason: SheetRefusalReason, message: string, cell?: CellAddress) {

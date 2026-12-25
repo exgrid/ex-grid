@@ -1417,6 +1417,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "legacyArrayFormula",
@@ -1498,6 +1501,9 @@
               }
             ]
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "legacyArrayFormula",
@@ -1573,6 +1579,9 @@
                 ]
               }
             ]
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
