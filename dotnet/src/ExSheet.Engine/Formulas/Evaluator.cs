@@ -111,20 +111,14 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     public (int Rows, int Columns) Offset { get; set; }
 
     /// <summary>
-    /// A Formula's result. It is never blank: a Formula that reads an empty cell shows 0. When the
-    /// Formula's last operation is an addition or a subtraction whose result nearly cancels, the
-    /// result is 0, as Excel's is (<see cref="Arithmetic.FinalAdd"/>). Parentheses around it make
-    /// it no longer the last: Excel was observed to leave <c>=(0.1+0.2-0.3)</c> at 5.55E-17
-    /// (ADR-0047, second run).
-    /// </summary>
-    public Value Evaluate(Node node) => ScalarOf(EvaluateResult(node)) ?? Value.FromNumber(0);
-
-    /// <summary>
     /// A Formula's result as it spills (ADR-0125): a range or an array of more than one Value is
-    /// returned as it is, for the Sheet to spill; anything else is one Value, never blank, with the
-    /// final addition's rule applied as in <see cref="Evaluate"/>. A Formula a call or an operator
-    /// refused (<see cref="Refuse"/>) is the refusal, <c>#VALUE!</c>, whatever the rest of it made of it
-    /// (<see cref="Value.Refusal"/>).
+    /// returned as it is, for the Sheet to spill; anything else is one Value, never blank: a Formula
+    /// that reads an empty cell shows 0. When the Formula's last operation is an addition or a
+    /// subtraction whose result nearly cancels, the result is 0, as Excel's is
+    /// (<see cref="Arithmetic.FinalAdd"/>). Parentheses around it make it no longer the last: Excel
+    /// was observed to leave <c>=(0.1+0.2-0.3)</c> at 5.55E-17 (ADR-0047, second run). A Formula a
+    /// call or an operator refused (<see cref="Refuse"/>) is the refusal, <c>#VALUE!</c>, whatever the
+    /// rest of it made of it (<see cref="Value.Refusal"/>).
     /// </summary>
     public Operand EvaluateResult(Node node)
     {
@@ -594,8 +588,6 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         OperandKind.Union => range.Parts!.SelectMany(RangeValues),
         _ => throw new ArgumentException("Not a range.", nameof(range)),
     };
-
-    public Value? Scalar(Node node) => ScalarOf(Operand(node));
 
     /// <summary>
     /// The <c>LET</c> bindings in scope while their <c>LET</c> is evaluated, each computed when first read

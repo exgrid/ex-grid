@@ -48,6 +48,16 @@
       "expect": "D1:E10,A1:B10"
     },
     {
+      "name": "ADR-0012/0052: an area taken out of the middle leaves its pieces bottom to top, as a cell taken out does",
+      "subtractArea": { "range": "A1:E5", "area": "B2:D4" },
+      "expect": "A5:E5,E2:E4,A2:A4,A1:E1"
+    },
+    {
+      "name": "ADR-0012/0052: an area of one cell is taken out as the cell is",
+      "subtractArea": { "range": "A1:C3", "area": "B2" },
+      "expect": "A3:C3,C2,A2,A1:C1"
+    },
+    {
       "name": "ADR-0050 item 1: an area that misses the range leaves it as it was",
       "subtractArea": { "range": "A1:B2", "area": "D1:D5" },
       "expect": "A1:B2"

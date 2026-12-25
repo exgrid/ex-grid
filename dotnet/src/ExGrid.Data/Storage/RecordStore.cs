@@ -6,19 +6,15 @@ namespace ExGrid.Data.Storage;
 /// </summary>
 internal abstract class RecordStore
 {
-    public abstract Type RecordType { get; }
-
     public abstract object? Get(int offset);
 
-    /// <summary>An empty store of the same type, filled row by row from other stores.</summary>
+    /// <summary>An empty store of the same type, filled a run of rows at a time from other stores.</summary>
     public abstract RecordGather Gather(int length);
 }
 
 internal sealed class RecordStore<T>(T[] items) : RecordStore
 {
     public T[] Items { get; } = items;
-
-    public override Type RecordType => typeof(T);
 
     public override object? Get(int offset) => Items[offset];
 
@@ -27,8 +23,6 @@ internal sealed class RecordStore<T>(T[] items) : RecordStore
 
 internal abstract class RecordGather
 {
-    public abstract void Add(RecordStore source, int offset);
-
     public abstract void AddRange(RecordStore source, int offset, int length);
 
     public abstract RecordStore Seal();
@@ -38,8 +32,6 @@ internal sealed class RecordGather<T>(int length) : RecordGather
 {
     private readonly T[] items = new T[length];
     private int count;
-
-    public override void Add(RecordStore source, int offset) => items[count++] = ((RecordStore<T>)source).Items[offset];
 
     public override void AddRange(RecordStore source, int offset, int length)
     {

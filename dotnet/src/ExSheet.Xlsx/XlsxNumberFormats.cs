@@ -96,9 +96,6 @@ internal static class XlsxNumberFormats
     public static string DifferentialCode(NumberFormat format, System.Globalization.CultureInfo culture) =>
         BuiltInId(format) is { } id && Localised.Contains(id) ? format.LocalCode(culture) : WrittenCode(format, culture);
 
-    /// <summary>The fixed code of the built-in <paramref name="id"/> in the engine's invariant codes, or null for an id whose code follows the computer's locale.</summary>
-    public static string? BuiltInCode(int id) => BuiltIns.GetValueOrDefault(id);
-
     /// <summary>
     /// The format a cell format's <paramref name="id"/> names, with the <paramref name="code"/> the styles part writes for it,
     /// or false with the reason it cannot cross and what to name. A built-in the engine knows is that built-in, whatever code

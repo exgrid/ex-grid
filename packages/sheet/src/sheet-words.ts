@@ -3,7 +3,7 @@
 // Consumer replaces any of them through a label function that answers a word for an id, or `undefined` to
 // keep ExSheet's; ExSheet's Japanese is chosen in one line, `sheetWords({ japanese: true })` (ADR-0370, section
 // 10; ADR-0036 and ADR-0203 for ExGrid; ADR-0060 for ExPivot's). The words never follow the locale on their own.
-// An id is the C# member's name in camelCase, with the case after a dot where one member says several things.
+// An id is the name of the member that says it, with the case after a dot where one member says several things.
 //
 // A sentence with arguments is a function of them here, and a template by its id: {0}, {1} and {2} stand for
 // its arguments in the order the function takes them, so a language that orders them otherwise moves them.
@@ -275,8 +275,8 @@ export function sheetWords(choice: SheetWordsChoice = {}): SheetWords {
 
 /**
  * The words ExSheet shows, each through the Consumer's label function, else ExSheet's own (ADR-0370,
- * section 10). Its members are named as the C# package's SheetWords names them: a sentence that says something
- * of the moment is a function of what it names, and its arguments are put into the template its id answers.
+ * section 10). A sentence that says something of the moment is a function of what it names, and its arguments are
+ * put into the template its id answers.
  */
 export class SheetWords {
     readonly #label: SheetLabel | undefined;

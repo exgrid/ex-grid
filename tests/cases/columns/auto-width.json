@@ -1,6 +1,6 @@
 {
-  "about": "The grow-only width of an Auto column, ADR-0016's diagram. From dotnet/tests/ExGrid.Tests/AutoWidthTests.cs; the narrowing by Size to fit is in column-width-spec.json.",
-  "kind": "calls",
+  "about": "The grow-only width of an Auto column, ADR-0016's diagram. From dotnet/tests/ExGrid.Tests/AutoWidthTests.cs; the narrowing by Size to fit is in column-width-computed.json.",
+  "kind": "scriptCalls",
   "subject": "AutoWidth",
   "cases": [
     {

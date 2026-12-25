@@ -219,11 +219,6 @@ export class PartColumns {
         if (this.medians !== undefined) this.medians[cell] = undefined;
     }
 
-    /** Cells until there are `count`. */
-    ensureCells(count: number): void {
-        while (this.counts.length < count) this.addCell();
-    }
-
     /** Cell `from` of `other`, which holds at least these parts, as a new cell of this one. */
     copyCell(other: PartColumns, from: number): number {
         const cell = this.counts.length;

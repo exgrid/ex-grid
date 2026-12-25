@@ -17,6 +17,12 @@ runners went with it, as above: `clipboard`, `operand`, `edgeBand` and `held` ar
 alone now, as `selection`'s `headingMarks` is, and the sixteen `calls` files whose subjects left .NET
 say `scriptCalls`. The cases are unchanged.)*
 
+*(2026-12-25: what that grid's arithmetic had left behind in .NET, reached by nothing but its own tests,
+was removed too. `selection` and `range` are read by Vitest alone now, and the `calls` files of
+`AutoWidth`, `ColumnGeometry`, `HeaderGroupLayout`, `ViewportGeometry` and what a value becomes when it
+does not fit say `scriptCalls`. What only the C# tests held went into the cases first
+(`selection/heading-toggles.json`, and cases of `headings.json` and `range.json`).)*
+
 A runner never fills in a key a case leaves out: every key a gesture's table row names is written, and
 a missing one fails the case, where a default would let a misspelt key pass on a value nobody chose.
 The one exception is said where it applies (`times`).

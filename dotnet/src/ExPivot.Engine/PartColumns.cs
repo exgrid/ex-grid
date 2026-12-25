@@ -177,14 +177,6 @@ internal sealed class PartColumns
             Array.Resize(ref Medians, capacity);
     }
 
-    /// <summary>The first <paramref name="count"/> cells of <paramref name="other"/>, which holds
-    /// at least these parts, as this one's first cells.</summary>
-    public void CopyFrom(PartColumns other, int count)
-    {
-        EnsureCapacity(count);
-        CopyRange(other, 0, count);
-    }
-
     /// <summary>Cells [<paramref name="from"/>, <paramref name="to"/>) of <paramref name="other"/>,
     /// which holds at least these parts, as this one's same cells, which there is room for — a cube
     /// made in slices copies its leaves a piece at a time (PV-40).</summary>

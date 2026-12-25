@@ -10,7 +10,7 @@ import { DeclaredFunction } from '../src/declared-function';
 import { Entry } from '../src/entry';
 import {
     completeFormula, constantText, cycleReference, formulaHintAt, formulaPointAt, formulaReferences, lookupFinds, lookupText,
-    pointedReferenceAt, referenceText, structuredReferenceText,
+    referenceText, structuredReferenceText,
 } from '../src/formula-entry';
 import { Value } from '../src/value';
 import { Workbook } from '../src/workbook';
@@ -35,7 +35,6 @@ const subjects: Readonly<Record<string, object>> = {
         lookupFinds,
         lookupText,
         pointAt: formulaPointAt,
-        pointedReferenceAt,
         references: formulaReferences,
         referenceText,
         structuredReferenceText,

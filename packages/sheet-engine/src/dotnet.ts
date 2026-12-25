@@ -99,13 +99,6 @@ export function toUpperInvariant(text: string): string {
     return result;
 }
 
-/** `string.ToLowerInvariant()`: each code unit by its simple mapping. */
-export function toLowerInvariant(text: string): string {
-    let result = '';
-    for (let i = 0; i < text.length; i++) result += String.fromCharCode(lowerInvariant(text.charCodeAt(i)));
-    return result;
-}
-
 /** `StringComparison.OrdinalIgnoreCase` equality: code unit by code unit, each upper-cased by its simple mapping. */
 export function equalsIgnoreCase(a: string, b: string): boolean {
     if (a.length !== b.length) return false;

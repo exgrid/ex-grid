@@ -178,7 +178,6 @@ interface CycleTarget {
 
 const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%', '@'];
 const namePattern = /^[\p{L}_\\][\p{L}0-9_.?\\]*$/u;
-const pointedPattern = /^\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6}(?::\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6})?$/;
 /** What may follow the colon of a range still being typed: nothing yet, or the start of a cell's address (`B`, `$B$`, `B1`). */
 const secondCornerBegun = /^\$?[A-Za-z]{0,3}\$?[0-9]{0,7}$/;
 /** A number constant with one sign before it; white space after it is read apart, as .NET's `\s` reads it. */
@@ -274,23 +273,6 @@ export function formulaPointAt(text: string, caret: number): PointSite | undefin
     const before = tokens.findLastIndex(t => t.end <= caret);
     if (!operandMayStart(tokens, before + 1) || !mayFollowOperand(tokens, caret)) return undefined;
     return { start: caret, length: 0 };
-}
-
-/**
- * The Reference that ends at the caret and stands where Point mode could have written it — the one a further
- * arrow key replaces while the user is pointing (ADR-0051). `undefined` when no Reference ends at the caret
- * in such a place. Only the component knows whether it is pointing; typed by hand, the same text is not
- * pointed. Kept off the package's surface, as the C# engine keeps it internal, until ExSheet's component is ported.
- */
-export function pointedReferenceAt(text: string, caret: number): PointSite | undefined {
-    if (!isFormula(text, caret)) return undefined;
-    const tokens = scan(text);
-    const index = tokens.findIndex(t => t.end === caret);
-    if (index < 0) return undefined;
-    const token = elementAt(tokens, index);
-    if (token.kind !== 'operand' || !pointedPattern.test(text.slice(token.start, token.end))) return undefined;
-    if (!operandMayStart(tokens, index) || !mayFollowOperand(tokens, caret)) return undefined;
-    return { start: token.start, length: token.end - token.start };
 }
 
 /**

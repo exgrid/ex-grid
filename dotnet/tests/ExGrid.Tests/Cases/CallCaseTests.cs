@@ -24,8 +24,6 @@ public class CallCaseTests
         ["CompletionCandidate"] = typeof(ExGrid.Cells.CompletionCandidate),
         ["EditorCompletion"] = typeof(ExGrid.Cells.EditorCompletion),
         ["EditorHint"] = typeof(ExGrid.Cells.EditorHint),
-        ["AutoWidth"] = typeof(AutoWidth),
-        ["ColumnGeometry"] = typeof(ColumnGeometry),
         ["ColumnWidth"] = typeof(ColumnWidth),
         ["ColumnWidthSpec"] = typeof(ColumnWidthSpec),
         ["GlyphWidthTable"] = typeof(GlyphWidthTable),
@@ -37,13 +35,11 @@ public class CallCaseTests
         ["GridReplace"] = typeof(ExGrid.Finding.GridReplace),
         ["GridReplaceResult"] = typeof(ExGrid.Finding.GridReplaceResult),
         ["HeaderGroup"] = typeof(HeaderGroup),
-        ["HeaderGroupLayout"] = typeof(HeaderGroupLayout),
         ["OverflowRules"] = typeof(OverflowRules),
         ["ReferenceColour"] = typeof(ExGrid.Cells.ReferenceColour),
         ["RowMarkCounts"] = typeof(ExGrid.Rows.RowMarkCounts),
         ["RowMarkRules"] = typeof(ExGrid.Rows.RowMarkRules),
         ["RowRange"] = typeof(RowRange),
-        ["ViewportGeometry"] = typeof(ViewportGeometry),
     };
 
     private const BindingFlags Visible = BindingFlags.Public | BindingFlags.NonPublic;

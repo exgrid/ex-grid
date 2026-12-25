@@ -64,7 +64,7 @@ public class ScriptGridAnswerTests : BunitContext
         $$"""{"answer":{{answer}},"row":{{row}},"column":"Book","value":"{{value}}","seenText":"Alpha","replacedText":"Alpha"}""");
 
     private static JsonElement Paste(long answer) => Payload(
-        $$"""{"answer":{{answer}},"targets":[{"topRow":0,"leftColumn":0,"rowCount":1,"columnCount":1}],"source":{"rows":1,"columns":1},"collapsesSelection":false,"values":[["x"]],"origins":[["shownText"]],"rowSequenceVersion":0}""");
+        $$"""{"answer":{{answer}},"targets":[{"topRow":0,"leftColumn":0,"rowCount":1,"columnCount":1}],"source":{"rows":1,"columns":1},"values":[["x"]],"origins":[["shownText"]],"rowSequenceVersion":0}""");
 
     private static JsonElement Payload(string json)
     {

@@ -22,7 +22,7 @@ public sealed partial class Workbook
 
     /// <summary>
     /// How many Sheets the Workbook has made since it was created or opened, which numbers a new Sheet
-    /// (<see cref="NextSheetName"/>), as Excel's count does: an opened one has made none, as Excel's opened
+    /// (<see cref="NextSheetNumber"/>), as Excel's count does: an opened one has made none, as Excel's opened
     /// workbook has not (a document records no count, as an <c>.xlsx</c> records none). A new one has made the
     /// Sheets it starts with, as Excel's new workbook has made its Sheet1; that a Workbook created with other
     /// names has made those is ExSheet's reading, which no run has asked.

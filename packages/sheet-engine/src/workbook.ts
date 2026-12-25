@@ -93,7 +93,7 @@ export class Workbook {
 
     /**
      * How many Sheets the Workbook has made since it was created or opened, which numbers a new Sheet
-     * (`nextSheetName`), as Excel's count does: an opened one has made none; a new one has made the Sheets it starts with.
+     * (`nextSheetNumber`), as Excel's count does: an opened one has made none; a new one has made the Sheets it starts with.
      */
     #sheetsMade: number;
 
@@ -1520,14 +1520,9 @@ export class Workbook {
     }
 
     /**
-     * The name a new Sheet takes, as Excel names one (exsheet-workbook ticket 12, answer 13): `Sheet` and the next number
-     * of the Workbook's count of the Sheets it has made, passing over a name a Sheet has. @internal
+     * The number a new Sheet is named with, as Excel names one (exsheet-workbook ticket 12, answer 13): the next of the
+     * Workbook's count of the Sheets it has made, passing over a name a Sheet has. @internal
      */
-    nextSheetName(): string {
-        return this.sheetName(this.nextSheetNumber());
-    }
-
-    /** The number `nextSheetName` gives the next new Sheet. @internal */
     nextSheetNumber(): number {
         for (let n = this.#sheetsMade + 1; ; n++) {
             if (this.find(this.sheetName(n)) === undefined) return n;

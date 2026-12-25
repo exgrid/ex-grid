@@ -262,6 +262,14 @@ moving to `src/<Package>/Components/`. The `Script` namespace never shipped, and
 so a page written against 0.1.0 keeps its `@using`. The notes above name the adapter as it was named when they
 were written.)*
 
+*(2026-12-25, the rest of step 3: the pure logic that component had read stayed behind in `ExGrid.dll`, reached by
+nothing but its own tests: the gestures and keys that make a Selection, the column and viewport geometry, a Header
+Group's resolution, the Auto width and what a value becomes when it does not fit. It is removed. What a Consumer reads
+stays: `GridSelection` as the grid reports it, `GridMetrics`, and the declarations with their refusals. Of what only
+the C# tests held, everything the Script Core does went into the shared cases or its own tests first; two facts were
+about the removed code itself: how much it allocated, and that a cell's `Auto` alignment fell back to its column's,
+where the Script Core's `cellAlign` stands in place of the column's as it has since 0.2.0.)*
+
 ### 8. The engines stay in C#
 
 ExGrid.Data, ExPivot.Engine and ExSheet.Engine are not ported. A React application reaches them on a

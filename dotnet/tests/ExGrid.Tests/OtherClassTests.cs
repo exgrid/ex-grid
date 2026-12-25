@@ -10,7 +10,7 @@ namespace ExGrid.Tests;
 /// glyph nobody listed errs toward <c>####</c>. A value that never hashes is charged it at the digit.
 ///
 /// <para>Its answers are shared cases (<c>tests/cases/columns/text-metrics.json</c>); what stays here is
-/// a lone UTF-16 half, and the time a default face paints wider than its digit charge.</para>
+/// a lone UTF-16 half.</para>
 /// </summary>
 public class OtherClassTests
 {
@@ -22,20 +22,4 @@ public class OtherClassTests
     {
         Assert.Equal(13, Metrics.WidthOf('\uD835'));
     }
-
-    [Fact] // ADR-0016, principle 1: DejaVu Sans Bold paints "11:11 AM" at 74.219px; charged as digits it fitted in 71.25
-    public void A_time_with_am_is_hashed_where_the_digit_charge_cut_it()
-    {
-        var core = GridMetrics.Resolve(GridDensity.Compact).CellMetrics;
-        const string time = "11:11 AM";
-        const double painted = 74.2188; // tests/GlyphWidths/dejavu-sans.macos.json, 14px, weight 600
-        var lettersAsDigits = core.For(ColumnType.Text);
-
-        Assert.True(lettersAsDigits.TextWidthPx(time) < painted);
-        Assert.True(core.TextWidthPx(time) >= painted);
-        var width = lettersAsDigits.EstimatePx(time);
-        Assert.True(OverflowRules.Decide(ColumnType.Date, time, width, core).IsHashed);
-        Assert.False(OverflowRules.Decide(ColumnType.Date, time, core.EstimatePx(time), core).IsHashed);
-    }
-
 }

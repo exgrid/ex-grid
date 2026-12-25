@@ -1491,8 +1491,6 @@ export class Sheet {
     // @internal
     setEntries(entries: Iterable<EntryOfCell>): SheetChange;
     // @internal
-    setEntry(address: CellAddress, entry: Entry | undefined): SheetChange;
-    // @internal
     setFrozen(rows: number, columns: number): boolean;
     // @internal
     setHidden(axis: 'rows' | 'columns', hidden: HiddenPositions): boolean;
@@ -2293,8 +2291,6 @@ export class Workbook {
     namesWith(name: string, scope: Sheet | undefined, refersTo: Entry | undefined, hidden?: boolean): HeldNames;
     // @internal
     nameTaken(name: string, sheet: Sheet | undefined): SheetRefusal | undefined;
-    // @internal
-    nextSheetName(): string;
     // @internal
     nextSheetNumber(): number;
     get normalFont(): NormalFont;

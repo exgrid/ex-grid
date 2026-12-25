@@ -181,8 +181,16 @@ public sealed record GridMetrics
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(totalRowCount, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(headerHeightPx);
-        return (ViewportGeometry.MaxScrollHeightPx - headerHeightPx) / totalRowCount;
+        return (MaxScrollHeightPx - headerHeightPx) / totalRowCount;
     }
+
+    /// <summary>
+    /// The tallest true height a result may have, which the Script Core refuses past (VZ-8): the
+    /// Layout Ceiling at a display scale and page zoom of 100%. Chromium clamps any layout
+    /// length just under 2^25 zoomed pixels, which at scale 1 is 33,554,428 CSS px — four
+    /// short of 2^25 (ADR-0053).
+    /// </summary>
+    private const double MaxScrollHeightPx = 33_554_428;
 
     /// <summary>
     /// Resolution, once, at parameter time (ADR-0028): a null means "not supplied", so

@@ -490,24 +490,6 @@ public static partial class FormulaEntry
         return new PointSite(caret, 0);
     }
 
-    /// <summary>
-    /// The Reference that ends at the caret and stands where Point mode could have written it —
-    /// the one a further arrow key replaces while the user is pointing (ADR-0051). Only the
-    /// component knows whether it is pointing; typed by hand, the same text is not pointed.
-    /// <see langword="null"/> when no Reference ends at the caret in such a place.
-    /// </summary>
-    internal static PointSite? PointedReferenceAt(string text, int caret)
-    {
-        if (!IsFormula(text, caret)) return null;
-        var tokens = Scan(text);
-        var index = tokens.FindIndex(t => t.End == caret);
-        if (index < 0) return null;
-        var token = tokens[index];
-        if (token.Kind != TokenKind.Operand || !PointedPattern().IsMatch(text[token.Start..token.End])) return null;
-        if (!OperandMayStart(tokens, index) || !MayFollowOperand(tokens, caret)) return null;
-        return new PointSite(token.Start, token.End - token.Start);
-    }
-
     /// <summary>The Reference Point mode writes for a pointed range: <c>B7</c> for one cell, <c>B7:C9</c> from its top-left otherwise.</summary>
     public static string ReferenceText(CellRange range) => range.ToString();
 
@@ -858,9 +840,6 @@ public static partial class FormulaEntry
 
     [GeneratedRegex(@"^[\p{L}_\\][\p{L}0-9_.?\\]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex NamePattern();
-
-    [GeneratedRegex(@"^\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6}(?::\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6})?\z", RegexOptions.CultureInvariant)]
-    private static partial Regex PointedPattern();
 
     private enum TokenKind
     {

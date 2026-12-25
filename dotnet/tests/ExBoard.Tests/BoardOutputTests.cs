@@ -30,15 +30,6 @@ public sealed class BoardOutputTests : BunitContext
          {"id": "T-3", "desk": "Rates", "pnl": 75, "day": null}]
         """);
 
-    private static GridSelection Rows(params int[] rows)
-    {
-        var extent = new GridExtent(10, 3);
-        var selection = GridSelection.Empty.Click(new CellPosition(rows[0], 1), extent);
-        foreach (var row in rows.Skip(1))
-            selection = selection.ToggleRange(new CellPosition(row, 1), extent);
-        return selection;
-    }
-
     [Fact] // ADR-0340 Q6: a selection raises nothing; a confirm hands on its values with the version
     public void A_confirm_hands_on_the_selected_values_and_their_version()
     {
@@ -47,7 +38,7 @@ public sealed class BoardOutputTests : BunitContext
 
         Assert.False(board.CanConfirm("chosen"));
         Assert.Null(board.Confirm("chosen"));
-        board.Select("blotter", Rows(0, 2));
+        board.Select("blotter", SelectedCells.InColumn(1, 0, 2));
         Assert.True(board.CanConfirm("chosen"));
 
         var output = board.Confirm("chosen")!;
@@ -65,7 +56,7 @@ public sealed class BoardOutputTests : BunitContext
         var reading = BoardSpec.Read(Board(Chosen));
         var trades = Trades(reading);
         var board = BoundBoard.Bind(reading, new Dictionary<string, Snapshot> { ["trades"] = trades });
-        board.Select("blotter", Rows(1));
+        board.Select("blotter", SelectedCells.InColumn(1, 1));
         var output = board.Confirm("chosen")!;
 
         var taken = output.Take(trades);
@@ -101,7 +92,7 @@ public sealed class BoardOutputTests : BunitContext
         builder.Date("day").Append(new DateTime(2026, 10, 20, 9, 30, 15, 250));
         var trades = builder.Build();
         var board = BoundBoard.Bind(reading, new Dictionary<string, Snapshot> { ["trades"] = trades });
-        board.Select("blotter", Rows(0));
+        board.Select("blotter", SelectedCells.InColumn(1, 0));
         var output = board.Confirm("chosen")!;
 
         // A time of day is written to the tick, as a Board Input reads one.
@@ -121,10 +112,10 @@ public sealed class BoardOutputTests : BunitContext
             .Replace("{\"id\": \"blotter\"", "{\"id\": \"picker\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"blotter\"", StringComparison.Ordinal)
             .Replace("[\"blotter\", \"byDesk\"]", "[\"picker\", \"blotter\", \"byDesk\"]", StringComparison.Ordinal));
         var board = BoundBoard.Bind(reading, new Dictionary<string, Snapshot> { ["trades"] = Trades(reading) });
-        board.Select("blotter", Rows(0));
+        board.Select("blotter", SelectedCells.InColumn(1, 0));
         Assert.True(board.CanConfirm("chosen"));
 
-        board.Select("picker", Rows(1));
+        board.Select("picker", SelectedCells.InColumn(1, 1));
 
         Assert.False(board.CanConfirm("chosen"));
     }

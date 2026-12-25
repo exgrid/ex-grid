@@ -77,7 +77,8 @@ internal static class SharedCases
     private static SelectionRange RangeOf(string a1)
     {
         var parts = a1.Split(':');
-        return SelectionRange.FromCorners(CellOf(parts[0]), CellOf(parts[^1]));
+        var (first, last) = (CellOf(parts[0]), CellOf(parts[^1]));
+        return new(first.Row, first.Column, last.Row - first.Row + 1, last.Column - first.Column + 1);
     }
 
     private static CellPosition CellOf(string a1) => Cell(JsonSerializer.SerializeToElement(a1));
@@ -92,9 +93,6 @@ internal static class SharedCases
         }
         return [.. text.EnumerateArray().Select(Range)];
     }
-
-    /// <summary>A grid's extent, from [rows, columns].</summary>
-    public static GridExtent Extent(JsonElement pair) => new(pair[0].GetInt32(), pair[1].GetInt32());
 
     /// <summary>
     /// Runs the action and holds it to the refusal named: <c>outOfRange</c> is an argument outside what

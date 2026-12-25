@@ -110,6 +110,23 @@
       ]
     },
     {
+      "name": "ADR-0050 item 2: whole columns stay whole when they are extended to an edge answer",
+      "steps": [
+        { "click": [3, 2] },
+        { "selectWholeColumns": true },
+        { "extendToEdge": "right", "answer": [3, 4] },
+        { "expect": { "ranges": [[0, 2, 100, 3]], "focus": [3, 2] } }
+      ]
+    },
+    {
+      "name": "ADR-0050 item 2: an edge answer that is the Focus itself is nowhere to go, and moves nothing",
+      "steps": [
+        { "click": [3, 2] },
+        { "moveToEdge": "down", "answer": [3, 2] },
+        { "expect": { "unchanged": true } }
+      ]
+    },
+    {
       "name": "ADR-0050 item 2: an edge answer off the Focus's line, behind it, or outside the grid is refused by name",
       "steps": [
         { "click": [5, 3] },

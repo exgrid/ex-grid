@@ -94,15 +94,12 @@ public sealed partial class Workbook
             : null;
 
     /// <summary>
-    /// The name a new Sheet takes, as Excel names one (exsheet-workbook ticket 12, answer 13;
+    /// The number a new Sheet is named with, as Excel names one (exsheet-workbook ticket 12, answer 13;
     /// verification/2026-10-25-windows-sheet-names): <c>Sheet</c> and the next number of the Workbook's count
     /// of the Sheets it has made, passing over a name a Sheet has. So with Sheet1 renamed Sheet5 the next is
     /// Sheet2, and after Sheet2 is inserted and deleted Sheet3; in a Workbook opened from a document, which
     /// keeps no count, the first number no Sheet has.
     /// </summary>
-    internal string NextSheetName() => SheetName(NextSheetNumber());
-
-    /// <summary>The number <see cref="NextSheetName"/> gives the next new Sheet.</summary>
     internal int NextSheetNumber()
     {
         for (var n = _sheetsMade + 1; ; n++)
@@ -114,7 +111,7 @@ public sealed partial class Workbook
     /// <summary><c>Sheet</c> and <paramref name="number"/>: the name a new Sheet numbered so takes.</summary>
     internal static string SheetName(int number) => "Sheet" + number.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>A Workbook just opened from a document: it has made no Sheet yet, as Excel's opened workbook has not (<see cref="NextSheetName"/>).</summary>
+    /// <summary>A Workbook just opened from a document: it has made no Sheet yet, as Excel's opened workbook has not (<see cref="NextSheetNumber"/>).</summary>
     internal void Opened() => _sheetsMade = 0;
 
     /// <summary>

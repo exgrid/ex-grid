@@ -2829,8 +2829,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     {
         var source = payload.GetProperty("source");
         var plan = new PastePlan(ScriptJson.Ranges(payload.GetProperty("targets")),
-            new PasteShape(source.GetProperty("rows").GetInt32(), source.GetProperty("columns").GetInt32()),
-            payload.GetProperty("collapsesSelection").GetBoolean());
+            new PasteShape(source.GetProperty("rows").GetInt32(), source.GetProperty("columns").GetInt32()));
         IReadOnlyList<IReadOnlyList<string>> values = [.. payload.GetProperty("values").EnumerateArray().Select(ScriptJson.Texts)];
         var version = payload.GetProperty("rowSequenceVersion").GetInt32();
         IReadOnlyList<IReadOnlyList<PasteFieldOrigin>> origins = [.. payload.GetProperty("origins").EnumerateArray()
