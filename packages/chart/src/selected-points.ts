@@ -2,8 +2,10 @@
 // read against the data and not against what is drawn, so a line thinned to its pixels loses none of its points. No event is heard here.
 import { stackOf, standsBeside } from './bars';
 import type { ChartDefinition } from './definition';
+import type { PlacedFlows } from './flow-layout';
+import { endsOf } from './flows';
 import { pointAt } from './held';
-import type { ChartAxis, ChartPart, ChartProfile, ChartSeries } from './model';
+import type { ChartAxis, ChartFlow, ChartPart, ChartProfile, ChartSeries } from './model';
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
 import type { PlacedPart } from './part-layout';
@@ -50,6 +52,9 @@ function holds(s: ChartSeries, i: number): boolean {
     }
     if (s.parts !== undefined) {
         return elementAt(s.parts, i).value !== null;
+    }
+    if (s.flows !== undefined) {
+        return elementAt(s.flows, i).value !== null;
     }
     const { y, part } = elementAt(s.points, i);
     const span = s.spans?.[i];
@@ -154,13 +159,18 @@ export function carriedPoints(before: ChartAxis, after: ChartAxis, selected: rea
     }));
 }
 
-/** What stands of `selected` when a chart of Profiles or of Parts gives way to another (ADR-0949, ADR-0950): a row or a part found by its Row Key, and one known by its place alone where the same is still there. */
+/** What stands of `selected` when a chart of Profiles, of Parts or of Flows gives way to another (ADR-0949, ADR-0950, ADR-0951): a row, a part or a flow found by its Row Key, and one known by its place alone where the same is still there. */
 export function carriedRows(before: ChartDefinition, after: ChartDefinition, selected: readonly SelectedPoint[]): readonly SelectedPoint[] {
     const at = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartProfile | undefined => series.find(s => s.id === seriesId)?.profiles?.[position];
     const partOf = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartPart | undefined => series.find(s => s.id === seriesId)?.parts?.[position];
+    const flowOf = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartFlow | undefined => series.find(s => s.id === seriesId)?.flows?.[position];
     return Object.freeze(selected.filter(p => {
         const [there, here] = [partOf(before, p), partOf(after, p)];
         if (there !== undefined && here !== undefined && writePath(there.path) === writePath(here.path)) {
+            return true;
+        }
+        const [ran, runs] = [flowOf(before, p), flowOf(after, p)];
+        if (ran !== undefined && runs !== undefined && ran.from === runs.from && ran.to === runs.to) {
             return true;
         }
         const [was, is] = [at(before, p), at(after, p)];
@@ -206,6 +216,19 @@ export function pointsOfMark(definition: ChartDefinition, scene: ChartScene, mar
 export function pointsOfNode(definition: ChartDefinition, { seriesId, points }: PlacedPart): ChosenPoints {
     const s = seriesOf(definition, seriesId);
     return chosen([[seriesId, new Set(points.filter(i => holds(s, i)))]]);
+}
+
+/** The flow of a band of a chart of Flows, or, for a Node, every flow that meets it, those of the hidden series and those without a value left out (ADR-0951). */
+export function pointsOfFlow(definition: ChartDefinition, { panels }: ChartScene, { nodes, flows }: PlacedFlows, index: number): ChosenPoints {
+    const node = nodes[index];
+    if (node === undefined) {
+        const { seriesId, point } = elementAt(flows, index - nodes.length);
+        return chosen([[seriesId, new Set([point])]]);
+    }
+    return chosen(panels.flatMap(p => p.series).map(({ id }) => {
+        const s = seriesOf(definition, id);
+        return [id, new Set(endsOf(definition.axis, s).flatMap(({ from, to }, i) => ((from === node.node || to === node.node) && holds(s, i) ? [i] : [])))];
+    }));
 }
 
 /** The points under a cell of a heat map: one, or those of the positions its column is of (ADR-0906). */

@@ -22,6 +22,7 @@ public sealed record ChartDefinition
         Validate();
         Profiles = null;
         Parts = null;
+        Flows = null;
         ValidatePacked();
         if (Boxes.Refusal(Axis, Series) is { } inBoxes) throw new ChartRefusedException(inBoxes);
         Bars.CheckStacks(Series);
@@ -48,6 +49,7 @@ public sealed record ChartDefinition
             field = value;
             CheckProfiles(Profiles);
             CheckParts(Parts);
+            CheckFlows(Flows);
             foreach (var line in value)
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -79,6 +81,7 @@ public sealed record ChartDefinition
             field = value;
             CheckProfiles(Profiles);
             CheckParts(Parts);
+            CheckFlows(Flows);
             foreach (var mark in value)
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -175,6 +178,18 @@ public sealed record ChartDefinition
         }
     }
 
+    /// <summary>What the values of its Flows are (ADR-0951); null for a chart that has none.</summary>
+    /// <exception cref="ChartRefusedException">The chart has no Flows, or they do not run on from column to column.</exception>
+    public FlowDrawing? Flows
+    {
+        get;
+        init
+        {
+            CheckFlows(value);
+            field = Engine.Flows.Whole(value, Series);
+        }
+    }
+
     /// <summary>
     /// Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this chart
     /// draws a part of, so that what is left of it looks as it did there. None by default.
@@ -223,7 +238,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;
@@ -251,11 +266,18 @@ public sealed record ChartDefinition
             throw new ChartRefusedException(refusal);
     }
 
-    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950).
+    private void CheckFlows(FlowDrawing? drawing)
+    {
+        if (Engine.Flows.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap, Profiles, Parts)) is { } refusal)
+            throw new ChartRefusedException(refusal);
+    }
+
+    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950, ADR-0951).
     private void CheckDrawnAs()
     {
         CheckProfiles(Profiles);
         CheckParts(Parts);
+        CheckFlows(Flows);
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
             throw new ChartRefusedException(unnarrowed);
         if (ChartAxis.CrosshairRefusal(Axis.Crosshair, Round, HeatMap) is { } unread)
@@ -409,6 +431,7 @@ public sealed record ChartDefinition
         { Kind: SeriesKind.Observation } => "is an Observation, which is turned by swapping its two columns",
         { Kind: SeriesKind.Profile } => "is a Profile, whose scales stand side by side",
         { Kind: SeriesKind.Part } => "is a Part, which stands along no axis",
+        { Kind: SeriesKind.Flow } => "is a Flow, which runs between names and along no axis",
         _ => null,
     };
 

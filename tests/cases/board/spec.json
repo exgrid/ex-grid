@@ -346,11 +346,11 @@
       }
     },
     {
-      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].chart.series[0].kind': series[0].kind \"flow\" is not a Series Kind",
-      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"flow\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
+      "name": "ADR-0340/0341/0342: a Board refused at 'views[0].chart.series[0].kind': series[0].kind \"line\" is not a Series Kind",
+      "read": "{\"version\": 1, \"title\": \"Desk P&L\", \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"line\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"curve\"]}]}",
       "refused": {
         "path": "views[0].chart.series[0].kind",
-        "saying": "series[0].kind \"flow\" is not a Series Kind"
+        "saying": "series[0].kind \"line\" is not a Series Kind"
       }
     },
     {
@@ -1254,6 +1254,14 @@
     {
       "name": "ADR-0932, ADR-0950: charts read together refused at 'sync[0][1]': [[\"byName\", \"made\"]]",
       "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"made\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"parts\": \"treemap\", \"series\": [{\"id\": \"s\", \"name\": \"P&L\", \"kind\": \"part\", \"data\": \"trades\", \"levels\": [\"desk\"], \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"made\"]}], \"sync\": [[\"byName\", \"made\"]]}",
+      "refused": {
+        "path": "sync[0][1]",
+        "message": "The list names view 'made', whose chart is read along no axis."
+      }
+    },
+    {
+      "name": "ADR-0932, ADR-0951: charts read together refused at 'sync[0][1]': [[\"byName\", \"made\"]]",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}]}}, \"views\": [{\"id\": \"pnl\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"volatility\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}, {\"id\": \"byName\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"S\", \"kind\": \"amount\", \"data\": \"trades\", \"x\": \"desk\", \"y\": \"pnl\"}]}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"made\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"labels\"}, \"series\": [{\"id\": \"s\", \"name\": \"P&L\", \"kind\": \"flow\", \"data\": \"trades\", \"levels\": [\"desk\", \"day\"], \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"pnl\", \"volatility\", \"byName\", \"blotter\", \"byDesk\", \"made\"]}], \"sync\": [[\"byName\", \"made\"]]}",
       "refused": {
         "path": "sync[0][1]",
         "message": "The list names view 'made', whose chart is read along no axis."

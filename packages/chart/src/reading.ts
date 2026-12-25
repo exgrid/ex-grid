@@ -15,8 +15,10 @@ import { firstBy, greatest, least } from './numbers';
 import { pointName, profileName } from './point-labels';
 import { boxesIn } from './price-boxes';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
+import { middleOfFlow } from './flow-layout';
+import { nodeName, untitled, wayOf, type FlowSide } from './flows';
 import { middleOfPart, type PlacedPart } from './part-layout';
-import { partShare, writePath } from './parts';
+import { partShare, writePath, writeWhole } from './parts';
 import { bandsOf, colourSaid, profilesOf, writeColumn, type PlacedProfiles } from './profiles';
 import { yOf, type ChartMark, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { pointedSlices } from './round';
@@ -343,6 +345,37 @@ export function readingOfPart(definition: ChartDefinition, scene: ChartScene, in
             const total = written(over);
             return Object.freeze({ name: `Share of ${elementAt(over.path, over.path.length - 1)}${total === null ? '' : ` (${total})`}`, value: partShare(node, over), read: false });
         })),
+    });
+}
+
+/**
+ * What the tooltip says over a Node or a band of a chart of Flows (ADR-0951), a Node by its place among those drawn and a band by its own after all of them: of a band
+ * where it runs from and to, its value, and its share of what leaves the one and of what enters the other; of a Node what comes in and what goes out.
+ */
+export function readingOfFlow({ axis, series }: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    const { flows: placed } = scene;
+    const count = placed === null ? 0 : placed.nodes.length + placed.flows.length;
+    if (placed === null || index < 0 || index >= count) {
+        throw new RangeError(`The scene has no Node and no flow ${String(index)}; it has ${String(count)} of both.`);
+    }
+    const node = placed.nodes[index];
+    if (node !== undefined) {
+        const side = (name: string, { count: many, lacking: without, total }: FlowSide): readonly ReadingColumn[] => (many === 0 ? [] : [Object.freeze({
+            name: `${name} (${many === 1 ? '1 flow' : `${String(many)} flows`}${without === 0 ? '' : `, ${String(without)} without a value`})`,
+            value: total === null ? null : writeWhole(series, total), read: false,
+        })]);
+        return Object.freeze({ ...reading(nodeName(axis, node.node), [], 0), columns: Object.freeze([...side('Comes in', node.comesIn), ...side('Goes out', node.goesOut)]) });
+    }
+    const flow = elementAt(placed.flows, index - placed.nodes.length);
+    const s = defined(series.find(own => own.id === flow.seriesId), `the series '${flow.seriesId}'`);
+    const [from, to] = [elementAt(placed.nodes, flow.from), elementAt(placed.nodes, flow.to)];
+    const share = (of: string, at: number, { total }: FlowSide): ReadingColumn => Object.freeze({
+        name: `Share of what ${of} ${nodeName(axis, at)}${total === null ? '' : ` (${writeWhole(series, total)})`}`,
+        value: total === null ? null : writeShare(toNumber(flow.value) / toNumber(total)), read: false,
+    });
+    return Object.freeze({
+        ...reading(wayOf(axis, { from: from.node, to: to.node }), [readingLine(s, s.name, lookOf(scene, 0, s.id), writeValue(s, flow.value), placed.title === untitled || placed.title === s.name ? null : placed.title, middleOfFlow(placed, index).y)], 0),
+        columns: Object.freeze([share('leaves', from.node, from.goesOut), share('enters', to.node, to.comesIn)]),
     });
 }
 

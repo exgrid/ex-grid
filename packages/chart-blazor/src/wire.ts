@@ -153,6 +153,8 @@ export interface WireSeries extends WirePoints {
     readonly profiles: readonly (readonly [values: readonly WireValue[], name: string | null, row: WireRow | null])[] | null;
     /** A Part series' parts, each its names under the series, its value and its Row Key; `null` for any other series (ADR-0950). `parts` is a Change's. */
     readonly tree: readonly (readonly [path: readonly string[], value: WireValue, row: WireRow | null])[] | null;
+    /** A Flow series' flows, each the names it runs between, its value and its Row Key; `null` for any other series (ADR-0951). */
+    readonly flows: readonly (readonly [from: string, to: string, value: WireValue, row: WireRow | null])[] | null;
     /** What an Amount's bars are read against, `null` where nothing (ADR-0909). */
     readonly target: { readonly name: string; readonly values: readonly (readonly [x: WireNumber, value: WireValue])[] } | null;
     readonly mergeTo: CandlePeriod | null;
@@ -230,6 +232,8 @@ export interface WireDefinition {
     readonly profiles: { readonly as: ProfileShape; readonly columns: readonly { readonly formatCode: string | null; readonly names: readonly string[] | null; readonly reversed: boolean }[] } | null;
     /** How its Parts are drawn, `null` where it has none (ADR-0950). */
     readonly parts: { readonly as: PartShape; readonly title: string } | null;
+    /** What the values of its Flows are, `null` where it has none (ADR-0951). */
+    readonly flows: { readonly title: string } | null;
     readonly notes: readonly string[];
     /** The chart of everything there is, where this one holds a part of it (ADR-0934). */
     readonly whole: WireDefinition | null;
@@ -495,6 +499,7 @@ function series(s: WireSeries, calls: ScriptCalls, texts: HeldTexts): ChartSerie
             : s.spans !== null ? { spans: s.spans.map(([x, from, to]) => ({ x: wireNumber(x), from: wireValue(from), to: wireValue(to) })) }
             : s.profiles !== null ? { profiles: s.profiles.map(([values, name, row]) => ({ values: values.map(wireValue), ...(name === null ? {} : { name }), ...(row === null ? {} : { row }) })) }
             : s.tree !== null ? { parts: s.tree.map(([path, value, row]) => ({ path, value: wireValue(value), ...(row === null ? {} : { row }) })) }
+            : s.flows !== null ? { flows: s.flows.map(([from, to, value, row]) => ({ from, to, value: wireValue(value), ...(row === null ? {} : { row }) })) }
             : s.bars === null
             ? { points: points(s, s.name) }
             : {
@@ -595,6 +600,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.heatMap === null ? {} : { heatMap: heatMap(wire.heatMap) }),
         ...(wire.profiles === null ? {} : { profiles: profileDrawing(wire.profiles) }),
         ...(wire.parts === null ? {} : { parts: wire.parts }),
+        ...(wire.flows === null ? {} : { flows: wire.flows }),
         firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,
         ...(wire.whole === null ? {} : { whole: readDefinition(wire.whole, calls) }),

@@ -37,3 +37,5 @@ says it.
 
 *Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* a treemap is laid out by the chart. What was decided here stands for what says something: where a node lies may be a price or a date, so it is a column. Where a rectangle lies in a treemap says nothing, as where a slice lies in a circle does not, and no table has it
 to hand in.
+
+*Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* a Sankey diagram is laid out by the chart too, for the reason a treemap is: a name stands in the column its flows bring it to, and where in the column says nothing. The nodes and edges decided here have a place that says something, and still have it handed in.

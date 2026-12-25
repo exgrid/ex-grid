@@ -3,7 +3,7 @@
 // chart finds it on its own: a reading at its own nearest position, a range over the same positions. Nothing of it leaves the browser.
 import { atMoment } from '../day-numbers';
 import type { AxisValues, ChartAxis, ChartPeriod } from '../model';
-import type { ChartScene } from '../scene';
+import { isOfPieces, type ChartScene } from '../scene';
 import { labelName } from '../values';
 import { lastOfDay } from './range-text';
 
@@ -164,7 +164,7 @@ export class ChartSync {
 export const groupOf = (sync: ChartSync): SyncGroup => groupIn(sync);
 
 /** Whether a chart is read along its axis, a position at a time, and not a mark, a cell or a slice at a time. */
-export const isReadAlong = (scene: ChartScene): boolean => !scene.scatter && scene.round === null && scene.heatMap === null && scene.parts === null;
+export const isReadAlong = (scene: ChartScene): boolean => !scene.scatter && scene.round === null && scene.heatMap === null && !isOfPieces(scene);
 
 /** Whether one of two Dates axes holds days and the other the moments in them, so that they meet by the day (ADR-0816). */
 const meetByDay = (a: ChartAxis, b: ChartAxis): boolean => a.values === 'dates' && (a.clock === 'day') !== (b.clock === 'day');

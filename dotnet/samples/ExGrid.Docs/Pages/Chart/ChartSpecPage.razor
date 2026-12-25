@@ -152,6 +152,12 @@
             then says <code>"adds": true</code> where its column adds up as well, as a P&amp;L does; without it the spec is refused, since a return in per cent has no sum.
         </p>
         <p>
+            <code>"kind": "flow"</code> (ADR-0951) draws where something comes from and where it goes, as a <a href="exchart/series#sankey-diagrams">Sankey diagram</a>. A table with a row a flow
+            names the two columns, <code>"from"</code> and <code>"to"</code>, in place of <code>x</code>, and <code>split</code> the column its colours follow. A table with a row a deal and a column for each step names
+            them in <code>"levels": ["region", "product", "desk"]</code>, as the "A Sankey diagram" button does: every deal runs through all of them, the levels are the columns, and the colours are the first
+            one's names. Rows between the same two names are added up, and the answer says how many were, what comes in at the beginning, what arrives at each end, and the largest flow.
+        </p>
+        <p>
             <code>"bins"</code> on an axis of numbers makes a <a href="exchart/series#histograms">histogram</a> (ADR-0903): an
             <code>"amount"</code> then names <code>x</code> and no <code>y</code>, and is how many of its rows lie in each bin. The model counts
             nothing and names no edges. It writes <code>"bins": {}</code> for the width the values ask for, or

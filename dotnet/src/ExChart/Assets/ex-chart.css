@@ -345,6 +345,18 @@
 .ex-chart-part-branch { font-weight: 600; }
 .ex-chart-part-value { font-variant-numeric: tabular-nums; }
 
+/* Flows between Nodes (ADR-0951): pale bands, so that names are read on them, whose edges are stronger, so that each is followed where two cross. A Node is of no
+   series and has no colour. */
+.ex-chart-flow { fill: currentColor; fill-opacity: 0.36; stroke: currentColor; stroke-opacity: 0.55; stroke-width: 0.75; stroke-linejoin: round; }
+.ex-chart-line-1 .ex-chart-flow { stroke-opacity: 1; stroke-dasharray: var(--_ex-chart-dash-1); }
+.ex-chart-line-2 .ex-chart-flow { stroke-opacity: 1; stroke-dasharray: var(--_ex-chart-dash-2); }
+.ex-chart-line-3 .ex-chart-flow { stroke-opacity: 1; stroke-dasharray: var(--_ex-chart-dash-3); }
+.ex-chart-flow-node { fill: var(--_ex-chart-muted); }
+/* On a halo of the page's own colour: a name in the middle of the chart stands on the bands that leave its Node. */
+.ex-chart-flow-labels { fill: var(--_ex-chart-text); stroke: color-mix(in srgb, var(--_ex-chart-background) 78%, transparent); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.ex-chart-flow-head { font-weight: 600; }
+.ex-chart-flow-value { font-variant-numeric: tabular-nums; }
+
 /* What is not chosen recedes while any point is (ADR-0935), and the chosen are drawn again over it. Where colour is the value (a heat map's cells, marks
    coloured from a column) nothing is paled, a paler colour being another value, and the chosen are outlined. */
 .ex-chart-has-selection > :is(.ex-chart-series:not(.ex-chart-by-colour), .ex-chart-areas, .ex-chart-joins, .ex-chart-targets, .ex-chart-total) { opacity: 0.3; }

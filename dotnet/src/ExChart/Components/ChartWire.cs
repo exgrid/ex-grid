@@ -188,6 +188,14 @@ internal static class ChartWire
         }
         else
             w.WriteNull("parts");
+        if (definition.Flows is { } flows)
+        {
+            w.WriteStartObject("flows");
+            w.WriteString("title", flows.Title);
+            w.WriteEndObject();
+        }
+        else
+            w.WriteNull("flows");
         w.WriteStartArray("firstKeys");
         foreach (var keys in definition.FirstKeys)
             WriteKeys(w, keys);
@@ -538,9 +546,9 @@ internal static class ChartWire
         WriteSampler(w, s);
 
         // A Price Range's points are its closes, a Distribution's its medians and a Span series' where each ends, which the browser makes from its rows, its boxes or its
-        // Spans, as C# does; and a Profile's or a Part's say where it stands among its series' own.
+        // Spans, as C# does; and a Profile's, a Part's or a Flow's say where it stands among its series' own.
         var bars = s.Kind == SeriesKind.PriceRange;
-        var made = bars || s.Distribution is not null || s.Spans is not null || s.Profiles is not null || s.Parts is not null;
+        var made = bars || s.Distribution is not null || s.Spans is not null || s.Profiles is not null || s.Parts is not null || s.Flows is not null;
         WritePoints(w, made ? [] : s.Points);
 
         if (s.ColourBy is { } colour)
@@ -602,6 +610,7 @@ internal static class ChartWire
         WriteSpans(w, s);
         WriteRows(w, s.Profiles);
         WriteTree(w, s.Parts);
+        WriteFlows(w, s.Flows);
         if (s.MergeTo is { } mergeTo)
             w.WriteString("mergeTo", Camel(mergeTo));
         else
@@ -869,6 +878,30 @@ internal static class ChartWire
         }
         else
             w.WriteNull("ends");
+    }
+
+    // The flows of a Flow series (ADR-0951), each as the names it runs between, its value and its Row Key.
+    private static void WriteFlows(Utf8JsonWriter w, IReadOnlyList<ChartFlow>? flows)
+    {
+        if (flows is null)
+        {
+            w.WriteNull("flows");
+            return;
+        }
+        w.WriteStartArray("flows");
+        foreach (var (from, to, value, row) in flows)
+        {
+            w.WriteStartArray();
+            w.WriteStringValue(from);
+            w.WriteStringValue(to);
+            WriteValue(w, value);
+            if (row is null)
+                w.WriteNullValue();
+            else
+                RowKeys.WriteWire(w, row);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
     }
 
     // The parts of a Part series (ADR-0950), each as its names under the series, its value and its Row Key. Their member is "tree": "parts" is a Change's.

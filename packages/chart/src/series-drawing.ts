@@ -133,6 +133,9 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
         case 'part':
             // Its parts stand along no axis: `PartLayout` places them (ADR-0950).
             return seriesDrawing([], []);
+        case 'flow':
+            // Its flows run between names: `FlowLayout` places them (ADR-0951).
+            return seriesDrawing([], []);
         case 'distribution':
             return seriesDrawing([], [], { boxes: boxesOf(series) });
         case 'span':

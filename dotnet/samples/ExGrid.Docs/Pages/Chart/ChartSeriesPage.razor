@@ -14,6 +14,7 @@
             <li><strong>Span</strong>: two values at one position and what lies between them, as a day's low and high, or a desk's risk last year and this. A bar from the lower to the higher, or two circles and a line where the two have names. See <a href="exchart/series#ranges-and-dumbbells">Ranges and dumbbells</a> below.</li>
             <li><strong>Change</strong>: what a position adds to the ones before it, as each step of a P&amp;L explain. A bar from where the last one ended. See <a href="exchart/series#waterfall">Waterfall</a> below.</li>
             <li><strong>Part</strong>: a quantity that adds up with the others to one whole, as a holding's value in a book, in a tree of names. A rectangle or an arc as large as its value. See <a href="exchart/series#treemaps-and-sunbursts">Treemaps and sunbursts</a> below.</li>
+            <li><strong>Flow</strong>: a quantity that adds up and goes from one place to another, as revenue does into costs and profit. A band as wide as its value between two names. See <a href="exchart/series#sankey-diagrams">Sankey diagrams</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
@@ -223,7 +224,7 @@
         </p>
         <p>
             <strong>Two holdings of one value have one area, wherever they stand.</strong> The strip with a branch's name is room beside its parts and none of theirs.
-            The largest stands first, and this is the one place where a chart here sorts what you handed in; a sunburst keeps your order. A name is written where the whole of it fits, never cut,
+            The largest stands first, whatever order you handed them in; a sunburst keeps your order. A name is written where the whole of it fits, never cut,
             and the note counts those left out for the pointer to read.
         </p>
         <p>
@@ -240,6 +241,34 @@
             their size. For a Value at Risk, which does not add up, use <a href="exchart/series#amounts-as-bars">bars</a>.
         </p>
         <DocsExample Builtin="typeof(PartsOfABook)" Mud="typeof(PartsOfABookMud)" Files="@(["Examples/Chart/BookTree.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Sankey diagrams">
+        <p>
+            Where does it come from, and where does it go? What a bank earns joins into revenue, which costs and tax take from until something is kept; a month's deals come from
+            regions, in products, to desks. A <strong>Flow</strong> series (ADR-0951) draws each amount as a band from one name to another, <strong>as wide as its value from end to end</strong>.
+        </p>
+        <p>
+            The chart's axis is <code>ChartAxis.Categories</code> with every name there is. <code>ChartSeries.Between</code> takes a <code>ChartFlow</code> for each amount: the name it comes from,
+            the one it goes to, its value and its Row Key. A series is what its flows are of, income, costs and profit here, and has the colour and the legend entry. <code>Flows</code> on the definition says what the
+            values are.
+        </p>
+        <p>
+            <strong>The columns follow from the flows</strong>: a name stands one column after the last of those that flow into it. Give the axis <code>Groups</code> and they are the columns instead, with
+            their names on top, as Region, Product and Desk are in the second chart here. A name may then stand in two of them, and a flow says which: <code>"Region / Japan"</code>. Where a name stands in its column is the chart's
+            to choose, so that few bands cross.
+        </p>
+        <p>
+            Point at a band for its value and its share of what leaves the one name and enters the other, and at a bar for what comes in and what goes out. A click chooses a band, and one on a bar
+            every band that meets it, so your page can show the deals behind them, as here. <kbd>→</kbd> and <kbd>←</kbd> go from band to band, <kbd>↓</kbd> and <kbd>↑</kbd> to the bar a band
+            reaches and the one it leaves.
+        </p>
+        <p>
+            <strong>What does not add up is said.</strong> Where less goes out of a name than comes in, no one total is written beside it, a note counts such names, and the bar reads both.
+            A flow without a value, or below zero, is not drawn and is counted; hand in one below zero the other way round. Flows that run in a loop have no first column, and are refused with the way round
+            them: <code>Fund A → Fund B → Fund A</code>. A name that has no room is left out whole, and the note says how many.
+        </p>
+        <DocsExample Builtin="typeof(WhereItGoes)" Mud="typeof(WhereItGoesMud)" Files="@(["Examples/Chart/MoneyFlows.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Histograms">

@@ -20,7 +20,7 @@ import { priceFormKinds, priceFormOrRefusal, type PriceForm, type PriceFormKind,
 import { indicatorOf, indicatorRecipes, indicatorRefusal, numbersOf, type IndicatorKind, type IndicatorRule } from './indicators';
 import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
+    AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartFlow, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, OutlineWidths, PartShape, PointColour, PointDetail, PointLabels, PriceBar, ProfileColumn, ProfileDrawing, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
     SeriesTarget, SpanEnds, StepSide,
 } from './model';
@@ -266,7 +266,7 @@ export interface ChartPointRows {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'surface', 'notes'];
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
@@ -289,8 +289,11 @@ const profileColumnKeys = ['column', 'title', 'format', 'reversed', 'names'];
 // What is said of a chart of Parts and of its series, whose places are a tree of names (ADR-0950).
 const partRootKeys = ['version', 'title', 'axis', 'series', 'parts', 'notes'];
 const partSeriesKeys = ['id', 'name', 'kind', 'data', 'levels', 'y', 'colour', 'key', 'format'];
-const partLevelKeys = ['column', 'title'];
+const levelKeys = ['column', 'title'];
 const partColourKeys = ['column', 'scale', 'centre', 'title', 'adds'];
+// What is said of a chart of Flows and of its series, whose names stand in columns (ADR-0951).
+const flowRootKeys = ['version', 'title', 'axis', 'series', 'flows', 'notes'];
+const flowSeriesKeys = ['id', 'name', 'kind', 'data', 'from', 'to', 'levels', 'y', 'split', 'key', 'format'];
 const formKeys = ['kind', 'box', 'reversal', 'read'];
 const depthKeys = ['of', 'within', 'where'];
 const indicatorKeys = ['kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts'];
@@ -317,7 +320,10 @@ const priceColumns = ['open', 'high', 'low', 'close', 'volume'] as const;
 const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'], ['change', 'change'],
     ['observation', 'observation'], ['priceRange', 'priceRange'], ['distribution', 'distribution'], ['span', 'span'], ['profile', 'profile'], ['part', 'part'],
+    ['flow', 'flow'],
 ]);
+// How flows are drawn, which the spec says so that one read later is what was asked for: one form today.
+const flowShapes: ReadonlyMap<string, 'sankey'> = new Map([['sankey', 'sankey']]);
 const partShapes: ReadonlyMap<string, PartShape> = new Map([['treemap', 'treemap'], ['sunburst', 'sunburst']]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
 // What a series may say having no row means (ADR-0905); a value that is missing has a row, and stays missing.
@@ -751,7 +757,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -781,6 +787,12 @@ class Reader {
         }
         if (jsonMember(root, 'parts') !== undefined) {
             throw refuse('parts', 'parts says how the parts of a whole are drawn, and no series here is of kind "part".');
+        }
+        if (seriesArray.some(saysFlow)) {
+            return this.#flowChart(root, axisElement, values, seriesArray, title === undefined ? '' : title);
+        }
+        if (jsonMember(root, 'flows') !== undefined) {
+            throw refuse('flows', 'flows says how flows between names are drawn, and no series here is of kind "flow".');
         }
         if (jsonMember(root, 'matrix') !== undefined) {
             throw refuse('matrix', 'matrix draws the rows of a profile against every two of its columns, and no series here is one.');
@@ -994,7 +1006,7 @@ class Reader {
         const name = requiredString(s, 'name', path, 'what the values are, such as Market value, said in the tooltip and beside the total');
         const handle = requiredString(s, 'data', path, 'the Data Handle of the table its values are read from');
         const table = this.#table(handle, `${path}.data`);
-        const levels = partLevels(s, path, handle, table);
+        const levels = levelsOf(s, path, handle, table, 1, `${path}.levels lists the columns that hold what a part is in, outermost first and its own name last, such as ["desk", "product", "trade"].`);
         const y = requiredColumn(s, 'y', path, handle, table);
         const key = optionalColumn(s, 'key', path, handle, table);
         const formatCode = optionalString(s, 'format', path);
@@ -1054,6 +1066,134 @@ class Reader {
                 line: undefined, marker: undefined, colourAs: undefined, handle, positions: [...parts.keys()],
                 sum: undefined, expected: undefined, counted: undefined, spread: undefined, cumulative: undefined, indicators: [], form: undefined, depth: undefined, noRow: undefined, against: undefined,
                 origin: { table: stood, x: undefined, split: first, key: undefined, stack: undefined, endOf: undefined, summed: { table, rows: parts.map(p => p.rows) } },
+            },
+        };
+    }
+
+    // A chart of flows between names (ADR-0951): one series, a row of which is a flow, or runs through a name in each of its levels, which are then the columns.
+    #flowChart(root: JsonObject, axisElement: JsonObject, values: AxisValues, list: readonly JsonValue[], title: string): ChartSpecReading {
+        const [s] = list;
+        const beside = list.findIndex(own => !saysFlow(own));
+        if (beside >= 0) {
+            throw refuse(`series[${String(beside)}].kind`, `series[${String(beside)}].kind is not "flow": the names flows run between fill the chart, and nothing else is drawn beside them.`);
+        }
+        if (list.length > 1 || !isJsonObject(s)) {
+            throw refuse('series[1]', 'series[1] is a second table of flows, and a chart of flows reads one: the column in split tells its series apart, each in a colour of its own.');
+        }
+        if (values !== 'labels') {
+            throw refuse('axis.values', 'axis.values is "labels" where a series is of flows: the names they run between are read from its rows.');
+        }
+        for (const key of rootKeys.filter(k => !flowRootKeys.includes(k) && jsonMember(root, k) !== undefined)) {
+            throw refuse(key, `${key} is not said of a chart of flows, which are read by how wide they are and stand along no axis.`);
+        }
+        for (const key of axisKeys.filter(k => k !== 'values' && jsonMember(axisElement, k) !== undefined)) {
+            throw refuse(`axis.${key}`, `axis.${key} is not said of a chart of flows, which stand along no axis: the names they run between are read from the rows of series[0].`);
+        }
+        if (this.#opened.length > 0) {
+            throw notOpened(this.#opened, 0);
+        }
+        if (jsonMember(root, 'flows') !== undefined) {
+            choice(root, 'flows', '', flowShapes, 'how flows between names are drawn');
+        }
+        const { read, labels, groups } = this.#flowsAsked(s, 'series[0]');
+        const axis: ChartAxisOptions = { values, labels, ...(groups === undefined ? {} : { groups }) };
+        const placed = placedSeries([read]);
+        const notes = notesOf(root);
+        const remarks = [...this.#remarks];
+        return new ChartSpecReading({
+            title,
+            definition: defined('series[0]', () => new ChartDefinition({ axis, series: placed.map(p => p.series), notes: [...notes, ...remarks], flows: { title: read.series.name } })),
+            remarks,
+            rowsAt: this.#rowsUnder(placed, undefined, values),
+        });
+    }
+
+    // The rows of a series of flows, those of one series between the same two names added up into one flow, with the names they run between.
+    #flowsAsked(s: JsonObject, path: string): { readonly read: SeriesRead; readonly labels: readonly string[]; readonly groups: readonly (readonly string[])[] | undefined } {
+        known(s, path, seriesKeys);
+        for (const key of seriesKeys.filter(k => !flowSeriesKeys.includes(k) && jsonMember(s, k) !== undefined)) {
+            throw refuse(`${path}.${key}`, key === 'x'
+                ? `${path}.x is not a flow's: the names it runs between are the columns in from and to, or in levels.`
+                : `${path}.${key} is not a flow's, which is a value and the names it runs between: it says from and to, or levels, and y, split, key and format.`);
+        }
+        const id = requiredString(s, 'id', path, 'a series\' identity, unique in the chart');
+        const name = requiredString(s, 'name', path, 'what the values are, such as Amount, said in the tooltip and the summary');
+        const handle = requiredString(s, 'data', path, 'the Data Handle of the table its values are read from');
+        const table = this.#table(handle, `${path}.data`);
+        const { levels, steps } = flowSteps(s, path, handle, table);
+        const y = requiredColumn(s, 'y', path, handle, table);
+        const asked = optionalColumn(s, 'split', path, handle, table);
+        const key = optionalColumn(s, 'key', path, handle, table);
+        if (key !== undefined && levels !== undefined) {
+            throw refuse(`${path}.key`, `${path}.key is not said beside levels: a row there runs through all of them, and is of more than one flow.`);
+        }
+        const formatCode = optionalString(s, 'format', path);
+
+        // Each step is a column of names where the levels say them, and otherwise all the names are one another's.
+        const nameAt = ({ column, path: at }: Pick<Level, 'column' | 'path'>, row: number): string => orBlank(rowName(cell(table, column, row, handle), at, handle, row, 'the names flows run between'));
+        const columns = levels === undefined ? [] : levels.map(l => ({ title: l.title, names: new Set(rowsIn(table).map(r => nameAt(l, r))) }));
+        const labels = levels === undefined ? [...new Set(rowsIn(table).flatMap(r => steps.flatMap(([from, to]) => [nameAt(from, r), nameAt(to, r)])))] : columns.flatMap(c => [...c.names]);
+        // A name in two columns is told apart as the axis writes it.
+        const nodeAt = (step: number, own: string): string => {
+            const column = columns[step];
+            return column === undefined || columns.filter(c => c.names.has(own)).length < 2 ? own : `${column.title} / ${own}`;
+        };
+        const first = levels === undefined ? undefined : elementAt(levels, 0);
+        const seriesAt = (row: number): string => (asked !== undefined ? splitText(cell(table, asked, row, handle), `${path}.split`, handle, row) : first === undefined ? '' : nameAt(first, row));
+        const all = new Map<string, { readonly series: string; readonly from: string; readonly to: string; readonly rows: number[] }>();
+        for (const [step, [from, to]] of steps.entries()) {
+            for (const r of rowsIn(table)) {
+                const [one, other] = [nameAt(from, r), nameAt(to, r)];
+                if (levels === undefined && one === other) {
+                    throw refuse(to.path, `${to.path}: row ${String(r + 1)} of "${handle}" runs from "${one}" to itself, and a flow goes on to another name.`);
+                }
+                const own = { series: seriesAt(r), from: nodeAt(step, one), to: nodeAt(step + 1, other) };
+                const at = JSON.stringify([own.series, step, own.from, own.to]);
+                const held = all.get(at);
+                if (held === undefined) {
+                    all.set(at, { ...own, rows: [r] });
+                } else {
+                    held.rows.push(r);
+                }
+            }
+        }
+        const flows = [...all.values()];
+        if (flows.some(f => f.rows.length > 1)) {
+            const through = columns.length === 0 ? '' : `, each through ${columns.slice(0, -1).map(c => c.title).join(', ')} and ${elementAt(columns, columns.length - 1).title},`;
+            this.#remarks.add(`${name}: ${grouped(table.rowCount)} rows${through} are added up into ${grouped(flows.length)} ${flows.length === 1 ? 'flow' : 'flows'}.`);
+        }
+        const values = columnValues(table, y, `${path}.y`, handle);
+        const lacking = flows.filter(f => f.rows.length > 1 && f.rows.some(r => elementAt(values, r) === null)).length;
+        if (lacking > 0) {
+            this.#remarks.add(`${name}: ${grouped(lacking)} of ${grouped(flows.length)} flows ${lacking === 1 ? 'has' : 'have'} no value, a row under ${lacking === 1 ? 'it' : 'each'} having none in "${y}".`);
+        }
+        const split = asked ?? first?.column;
+        const stood: ChartData = Object.freeze({
+            columns: table.columns,
+            rowCount: flows.length,
+            value(column: string, row: number): unknown {
+                if (column !== split) {
+                    throw new Error(`Internal: a flow that adds rows up was asked for "${column}", which it does not hold.`);
+                }
+                return elementAt(flows, row).series;
+            },
+        });
+        return {
+            labels, groups: levels === undefined ? undefined : columns.flatMap(c => [...c.names].map(() => [c.title])),
+            read: {
+                series: {
+                    id, name, kind: 'flow',
+                    flows: flows.map(({ from, to, rows }): ChartFlow => ({
+                        from, to, value: addedUp(values, rows),
+                        // A flow of several rows is none of them.
+                        ...(key === undefined || rows.length > 1 ? {} : { row: keyOf(cell(table, key, elementAt(rows, 0), handle), `${path}.key`, handle, elementAt(rows, 0)) }),
+                    })),
+                    ...(formatCode === undefined ? {} : { formatCode }),
+                },
+                split: split === undefined ? undefined : splitValues(stood, split, asked === undefined && first !== undefined ? first.path : `${path}.split`, handle, () => true),
+                line: undefined, marker: undefined, colourAs: undefined, handle, positions: [...flows.keys()],
+                sum: undefined, expected: undefined, counted: undefined, spread: undefined, cumulative: undefined, indicators: [], form: undefined, depth: undefined, noRow: undefined, against: undefined,
+                origin: { table: stood, x: undefined, split, key: undefined, stack: undefined, endOf: undefined, summed: { table, rows: flows.map(f => f.rows) } },
             },
         };
     }
@@ -1868,23 +2008,23 @@ class Reader {
                 stood = { all: [], at: new Map(), keyed: new Map() };
                 sought.set(seriesId, stood);
                 for (let row = 0; row < table.rowCount; row++) {
-                    // A Profile stands at its place among its series' rows (ADR-0949), and a Part at its own among its series' parts (ADR-0950).
-                    const at = of.series.kind === 'profile' || of.series.kind === 'part' ? isOfSplit(of, row) ? stood.all.length : undefined : this.#placeOf(of, row, bins, values);
+                    // A Profile stands at its place among its series' rows (ADR-0949), and a Part or a Flow at its own among its series' (ADR-0950, ADR-0951).
+                    const at = of.series.kind === 'profile' || of.series.kind === 'part' || of.series.kind === 'flow' ? isOfSplit(of, row) ? stood.all.length : undefined : this.#placeOf(of, row, bins, values);
                     if (at !== undefined) {
                         stood.all.push(row);
                         addTo(stood.at, at, row);
-                        const part = of.series.parts?.[at];
+                        const own = of.series.parts?.[at] ?? of.series.flows?.[at];
                         if (key !== undefined) {
                             addTo(stood.keyed, keyOf(cell(table, key, row, handle), '', handle, row), row);
-                        } else if (part?.row !== undefined) {
-                            addTo(stood.keyed, part.row, row);
+                        } else if (own?.row !== undefined) {
+                            addTo(stood.keyed, own.row, row);
                         }
                     }
                 }
             }
             // The bar a walk adds after its last row is all of them added up (ADR-0751), and a point that has a Row Key is known by it (ADR-0935).
             const rows = of.sum !== undefined && this.#labels.find([of.sum]) === position ? stood.all
-                : rowKey === undefined || (key === undefined && of.series.parts === undefined) ? stood.at.get(position) : stood.keyed.get(rowKey);
+                : rowKey === undefined || (key === undefined && of.series.parts === undefined && of.series.flows === undefined) ? stood.at.get(position) : stood.keyed.get(rowKey);
             const read = rows === undefined ? [] : rows;
             return Object.freeze(summed === undefined ? { data: handle, table, rows: Object.freeze([...read]) }
                 : { data: handle, table: summed.table, rows: Object.freeze(read.flatMap(r => elementAt(summed.rows, r)).toSorted((a, b) => a - b)) });
@@ -2043,12 +2183,12 @@ class Reader {
         } else {
             for (const key of ['from', 'to', 'ends']) {
                 if (jsonMember(s, key) !== undefined) {
-                    throw refuse(`${path}.${key}`, `${path}.${key} belongs to a span, which lies between two values; a series of kind "${kindText}" does not.`);
+                    throw refuse(`${path}.${key}`, `${path}.${key} belongs to a span, which lies between two values${key === 'ends' ? '' : ', and to a flow, which runs between two names'}; a series of kind "${kindText}" does ${key === 'ends' ? 'not' : 'neither'}.`);
                 }
             }
         }
         if (jsonMember(s, 'levels') !== undefined) {
-            throw refuse(`${path}.levels`, `${path}.levels belongs to a part, which stands in a tree of names; a series of kind "${kindText}" does not.`);
+            throw refuse(`${path}.levels`, `${path}.levels belongs to a part, which stands in a tree of names, and to a flow, which runs through columns of them; a series of kind "${kindText}" does neither.`);
         }
         if (jsonMember(s, 'columns') !== undefined) {
             throw refuse(`${path}.columns`, `${path}.columns belongs to a profile, whose rows are read on several columns; a series of kind "${kindText}" is not.`);
@@ -3394,17 +3534,27 @@ const saysProfile = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 
 // Whether a series of a spec says it is one of the parts of a whole (ADR-0950).
 const saysPart = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'part';
 
+// Whether a series of a spec says it is one of flows between names (ADR-0951).
+const saysFlow = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'flow';
+
 // What the rows of one part come to in a column: nothing where one of them has no value, as a bar's do (ADR-0937).
 function addedUp(of: readonly (ChartValue | null)[], rows: readonly number[]): ChartValue | null {
     const held = rows.flatMap(r => { const v = elementAt(of, r); return v === null ? [] : [v]; });
     return held.length < rows.length ? null : held.length === 1 ? elementAt(held, 0) : exactSum(held);
 }
 
-// The levels of a series of parts, outermost first: the columns that hold their names, each named alone or with a title.
-function partLevels(s: JsonObject, path: string, handle: string, table: ChartData): readonly { readonly path: string; readonly column: string; readonly title: string }[] {
+interface Level {
+    readonly path: string;
+    readonly column: string;
+    readonly title: string;
+}
+
+// The levels of a series of parts or of flows, in their order: the columns that hold their names, each named alone or with a title. `asked` says what they are where
+// there are fewer than `least`.
+function levelsOf(s: JsonObject, path: string, handle: string, table: ChartData, least: number, asked: string): readonly Level[] {
     const list = jsonMember(s, 'levels');
-    if (!isJsonArray(list) || list.length === 0) {
-        throw refuse(`${path}.levels`, `${path}.levels lists the columns that hold what a part is in, outermost first and its own name last, such as ["desk", "product", "trade"].`);
+    if (!isJsonArray(list) || list.length < least) {
+        throw refuse(`${path}.levels`, asked);
     }
     const levels = list.map((l, i) => {
         const at = `${path}.levels[${String(i)}]`;
@@ -3417,7 +3567,7 @@ function partLevels(s: JsonObject, path: string, handle: string, table: ChartDat
         if (!isJsonObject(l)) {
             throw refuse(at, `${at} is a column's name, or an object with its column and title.`);
         }
-        known(l, at, partLevelKeys);
+        known(l, at, levelKeys);
         const column = requiredColumn(l, 'column', at, handle, table);
         const title = optionalString(l, 'title', at);
         if (title !== undefined && title.trim() === '') {
@@ -3433,6 +3583,28 @@ function partLevels(s: JsonObject, path: string, handle: string, table: ChartDat
     }
     return levels;
 }
+
+type FlowStep = readonly [from: Pick<Level, 'column' | 'path'>, to: Pick<Level, 'column' | 'path'>];
+
+// From which column to which the rows of a series of flows run: from its from to its to, or on through each of its levels.
+function flowSteps(s: JsonObject, path: string, handle: string, table: ChartData): { readonly levels: readonly Level[] | undefined; readonly steps: readonly FlowStep[] } {
+    const between = ['from', 'to'].filter(key => jsonMember(s, key) !== undefined);
+    if (jsonMember(s, 'levels') !== undefined) {
+        if (between.length > 0) {
+            throw refuse(`${path}.levels`, `${path}.levels is not said beside ${between.join(' and ')}: either a row is one flow, with a column for each of its ends, or it runs through a column for each step.`);
+        }
+        const levels = levelsOf(s, path, handle, table, 2, `${path}.levels lists the columns each row runs through, first to last and two or more, such as ["region", "product", "desk"].`);
+        return { levels, steps: levels.slice(1).map((to, i) => [elementAt(levels, i), to]) };
+    }
+    if (between.length === 0) {
+        throw refuse(`${path}.from`, `${path}.from is missing: a flow names the column it comes from in from and the one it goes to in to, or, where each row runs through several, all of them in levels.`);
+    }
+    const end = (key: 'from' | 'to'): FlowStep[number] => ({ column: requiredColumn(s, key, path, handle, table), path: `${path}.${key}` });
+    return { levels: undefined, steps: [[end('from'), end('to')]] };
+}
+
+// The rows of a table, by their numbers.
+const rowsIn = ({ rowCount }: ChartData): readonly number[] => Array.from({ length: rowCount }, (_, r) => r);
 
 // Whether a row of a series' table is of the split's value it is drawn as.
 const isOfSplit = ({ own: { handle, origin: { table, split } }, value }: PlacedSeries, row: number): boolean =>
@@ -3693,6 +3865,7 @@ function rowsOf(s: ChartSeriesOptions, rows: readonly number[]): ChartSeriesOpti
         ...(s.spans === undefined ? {} : { spans: pick(s.spans) }),
         ...(s.profiles === undefined ? {} : { profiles: pick(s.profiles) }),
         ...(s.parts === undefined ? {} : { parts: pick(s.parts) }),
+        ...(s.flows === undefined ? {} : { flows: pick(s.flows) }),
         ...(s.parts === undefined || s.colourBy === undefined ? {} : { colourBy: { ...s.colourBy, values: pick(s.colourBy.values) } }),
         ...(s.target === undefined ? {} : { target: { ...s.target, values: pick(s.target.values) } }),
         ...(s.interval === undefined ? {} : { interval: bounds(s.interval) }),

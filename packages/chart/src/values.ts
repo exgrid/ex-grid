@@ -222,6 +222,8 @@ export function kindName(kind: SeriesKind): string {
             return 'Profile';
         case 'part':
             return 'Part';
+        case 'flow':
+            return 'Flow';
         default:
             return unreachable(kind);
     }

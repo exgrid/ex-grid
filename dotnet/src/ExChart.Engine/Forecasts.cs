@@ -70,7 +70,7 @@ internal static class Forecasts
     {
         if (s.Forecasts.Count == 0)
             return null;
-        if (s.Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part)
+        if (s.Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow)
             return $"'{s.Name}' has a Forecast Part, which belongs to a series with one value at a position: a Level, a rate over an interval, an amount per period, an Amount or a Change.";
         if (s.Interpolated || s.Sampler is not null)
             return $"'{s.Name}' has a Forecast Part, but its values are a function's or interpolated: a Segment says which of them are extrapolated.";

@@ -1,0 +1,4982 @@
+{
+  "about": "Flows between Nodes (ADR-0951): bands from name to name, each as high as its value all the way; which column a name stands in and in which order, what is written beside it, what the tooltip, the summary and the files say, and what such a chart refuses.",
+  "kind": "chart",
+  "cases": [
+    {
+      "name": "ADR-0951: a Node stands one column after the last of those that flow into it, and what flows nowhere where it is reached",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "map": "node"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            0,
+            1,
+            2,
+            2,
+            3,
+            3
+          ],
+          "map": "column"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "x": 71.466667,
+              "y": 36.5,
+              "width": 10.5,
+              "height": 194.4
+            },
+            {
+              "x": 71.466667,
+              "y": 251.9,
+              "width": 10.5,
+              "height": 129.6
+            },
+            {
+              "x": 279.255556,
+              "y": 43.498592,
+              "width": 10.5,
+              "height": 324
+            },
+            {
+              "x": 487.044444,
+              "y": 36.5,
+              "width": 10.5,
+              "height": 226.8
+            },
+            {
+              "x": 487.044444,
+              "y": 284.3,
+              "width": 10.5,
+              "height": 97.2
+            },
+            {
+              "x": 694.833333,
+              "y": 36.5,
+              "width": 10.5,
+              "height": 162
+            },
+            {
+              "x": 694.833333,
+              "y": 219.5,
+              "width": 10.5,
+              "height": 64.8
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.heads",
+          "is": []
+        },
+        {
+          "at": "flows.title",
+          "is": "USD m"
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a band is as high as its value from its beginning to its end, on one scale for the whole chart",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.flows",
+          "is": [
+            "income",
+            "income",
+            "spent",
+            "kept",
+            "spent",
+            "spent"
+          ],
+          "map": "seriesId"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            60,
+            40,
+            70,
+            30,
+            50,
+            20
+          ],
+          "map": "value"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            194.4,
+            129.6,
+            226.8,
+            97.2,
+            162,
+            64.8
+          ],
+          "map": "height",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            0,
+            1,
+            2,
+            2,
+            3,
+            3
+          ],
+          "map": "from"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            2,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "map": "to"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            [
+              {
+                "x": 81.966667,
+                "y": 36.5
+              },
+              {
+                "x": 279.255556,
+                "y": 43.498592
+              }
+            ],
+            [
+              {
+                "x": 81.966667,
+                "y": 251.9
+              },
+              {
+                "x": 279.255556,
+                "y": 237.898592
+              }
+            ],
+            [
+              {
+                "x": 289.755556,
+                "y": 43.498592
+              },
+              {
+                "x": 487.044444,
+                "y": 36.5
+              }
+            ],
+            [
+              {
+                "x": 289.755556,
+                "y": 270.298592
+              },
+              {
+                "x": 487.044444,
+                "y": 284.3
+              }
+            ],
+            [
+              {
+                "x": 497.544444,
+                "y": 36.5
+              },
+              {
+                "x": 694.833333,
+                "y": 36.5
+              }
+            ],
+            [
+              {
+                "x": 497.544444,
+                "y": 198.5
+              },
+              {
+                "x": 694.833333,
+                "y": 219.5
+              }
+            ]
+          ],
+          "map": "stops",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a name stands on the left of the first column and on the right of every other, with what the Node comes to under it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "Fees",
+                "x": 66.8,
+                "y": 126.7,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "60",
+                "x": 66.8,
+                "y": 140.7,
+                "anchor": "end",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Trading",
+                "x": 66.8,
+                "y": 309.7,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "40",
+                "x": 66.8,
+                "y": 323.7,
+                "anchor": "end",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Revenue",
+                "x": 294.422222,
+                "y": 198.498592,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "100",
+                "x": 294.422222,
+                "y": 212.498592,
+                "anchor": "start",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Costs",
+                "x": 502.211111,
+                "y": 142.9,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "70",
+                "x": 502.211111,
+                "y": 156.9,
+                "anchor": "start",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Profit",
+                "x": 502.211111,
+                "y": 325.9,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "30",
+                "x": 502.211111,
+                "y": 339.9,
+                "anchor": "start",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Staff",
+                "x": 710,
+                "y": 110.5,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "50",
+                "x": 710,
+                "y": 124.5,
+                "anchor": "start",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Other",
+                "x": 710,
+                "y": 244.9,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "20",
+                "x": 710,
+                "y": 258.9,
+                "anchor": "start",
+                "isName": false
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: one way is the longest that leads to a Node, and a band that passes a column has a place of its own there",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "B",
+                "C",
+                10
+              ],
+              [
+                "C",
+                "D",
+                10
+              ],
+              [
+                "A",
+                "D",
+                6
+              ],
+              [
+                "A",
+                "C",
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "map": "column"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "x": 29.466667,
+              "y": 53.3,
+              "width": 10.5,
+              "height": 303
+            },
+            {
+              "x": 259.655556,
+              "y": 36.5,
+              "width": 10.5,
+              "height": 151.5
+            },
+            {
+              "x": 489.844444,
+              "y": 57.5,
+              "width": 10.5,
+              "height": 212.1
+            },
+            {
+              "x": 720.033333,
+              "y": 83.305464,
+              "width": 10.5,
+              "height": 242.4
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            [
+              {
+                "x": 39.966667,
+                "y": 53.3
+              },
+              {
+                "x": 259.655556,
+                "y": 36.5
+              }
+            ],
+            [
+              {
+                "x": 39.966667,
+                "y": 204.8
+              },
+              {
+                "x": 259.655556,
+                "y": 209
+              },
+              {
+                "x": 270.155556,
+                "y": 209
+              },
+              {
+                "x": 489.844444,
+                "y": 209
+              }
+            ],
+            [
+              {
+                "x": 39.966667,
+                "y": 265.4
+              },
+              {
+                "x": 259.655556,
+                "y": 290.6
+              },
+              {
+                "x": 270.155556,
+                "y": 290.6
+              },
+              {
+                "x": 489.844444,
+                "y": 290.6
+              },
+              {
+                "x": 500.344444,
+                "y": 290.6
+              },
+              {
+                "x": 720.033333,
+                "y": 234.805464
+              }
+            ],
+            [
+              {
+                "x": 270.155556,
+                "y": 36.5
+              },
+              {
+                "x": 489.844444,
+                "y": 57.5
+              }
+            ],
+            [
+              {
+                "x": 500.344444,
+                "y": 57.5
+              },
+              {
+                "x": 720.033333,
+                "y": 83.305464
+              }
+            ]
+          ],
+          "map": "stops",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "What comes in and what goes out differ at 1 name: point at it to read both."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the Nodes of a column stand in the order that keeps the bands from crossing",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C",
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "z",
+                10
+              ],
+              [
+                "B",
+                "y",
+                10
+              ],
+              [
+                "C",
+                "x",
+                10
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1,
+            2,
+            5,
+            4,
+            3
+          ],
+          "map": "node"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            [
+              {
+                "x": 39.966667,
+                "y": 36.5
+              },
+              {
+                "x": 720.033333,
+                "y": 36.5
+              }
+            ],
+            [
+              {
+                "x": 39.966667,
+                "y": 158.5
+              },
+              {
+                "x": 720.033333,
+                "y": 158.5
+              }
+            ],
+            [
+              {
+                "x": 39.966667,
+                "y": 280.5
+              },
+              {
+                "x": 720.033333,
+                "y": 280.5
+              }
+            ]
+          ],
+          "map": "stops",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the groups of the axis are the columns, whose names stand over them, and a name may be in two",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Japan",
+            "Europe",
+            "Swaps",
+            "Bonds",
+            "Japan",
+            "London"
+          ],
+          "groups": [
+            [
+              "Region"
+            ],
+            [
+              "Region"
+            ],
+            [
+              "Product"
+            ],
+            [
+              "Product"
+            ],
+            [
+              "Desk"
+            ],
+            [
+              "Desk"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "japan",
+            "name": "Japan",
+            "kind": "flow",
+            "flows": [
+              [
+                "Region / Japan",
+                "Swaps",
+                30,
+                "r1"
+              ],
+              [
+                "Region / Japan",
+                "Bonds",
+                10
+              ],
+              [
+                "Swaps",
+                "Desk / Japan",
+                30
+              ],
+              [
+                "Bonds",
+                "London",
+                10
+              ]
+            ]
+          },
+          {
+            "id": "europe",
+            "name": "Europe",
+            "kind": "flow",
+            "flows": [
+              [
+                "Europe",
+                "Swaps",
+                20
+              ],
+              [
+                "Swaps",
+                "London",
+                20
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "Notional"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "map": "node"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            0,
+            1,
+            1,
+            2,
+            2
+          ],
+          "map": "column"
+        },
+        {
+          "at": "flows.heads",
+          "is": [
+            {
+              "text": "Region",
+              "x": 73.566667,
+              "y": 33,
+              "anchor": "end",
+              "isName": true
+            },
+            {
+              "text": "Product",
+              "x": 374.75,
+              "y": 33,
+              "anchor": "start",
+              "isName": true
+            },
+            {
+              "text": "Desk",
+              "x": 686.433333,
+              "y": 33,
+              "anchor": "start",
+              "isName": true
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "Japan",
+                "x": 58.4,
+                "y": 149.166667,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "40",
+                "x": 58.4,
+                "y": 163.166667,
+                "anchor": "end",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Europe",
+                "x": 58.4,
+                "y": 323.416667,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "20",
+                "x": 58.4,
+                "y": 337.416667,
+                "anchor": "end",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Swaps",
+                "x": 389.916667,
+                "y": 174.708333,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "50",
+                "x": 389.916667,
+                "y": 188.708333,
+                "anchor": "start",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Bonds",
+                "x": 389.916667,
+                "y": 348.958333,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "10",
+                "x": 389.916667,
+                "y": 362.958333,
+                "anchor": "start",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Japan",
+                "x": 701.6,
+                "y": 123.625,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "30",
+                "x": 701.6,
+                "y": 137.625,
+                "anchor": "start",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "London",
+                "x": 701.6,
+                "y": 297.875,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "30",
+                "x": 701.6,
+                "y": 311.875,
+                "anchor": "start",
+                "isName": false
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the flows of several series between the same two names run side by side, in the order of the series",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                3
+              ],
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          },
+          {
+            "id": "t",
+            "name": "T",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.flows",
+          "is": [
+            "s",
+            "s",
+            "t"
+          ],
+          "map": "seriesId"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            0,
+            1,
+            0
+          ],
+          "map": "point"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            [
+              {
+                "x": 31.566667,
+                "y": 36.5
+              },
+              {
+                "x": 728.433333,
+                "y": 36.5
+              }
+            ],
+            [
+              {
+                "x": 31.566667,
+                "y": 209
+              },
+              {
+                "x": 728.433333,
+                "y": 209
+              }
+            ],
+            [
+              {
+                "x": 31.566667,
+                "y": 266.5
+              },
+              {
+                "x": 728.433333,
+                "y": 266.5
+              }
+            ]
+          ],
+          "map": "stops",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: hiding a series leaves its place empty, and moves nothing",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "spent"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1,
+            2,
+            4
+          ],
+          "map": "node"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "x": 71.466667,
+              "y": 36.5,
+              "width": 10.5,
+              "height": 194.4
+            },
+            {
+              "x": 71.466667,
+              "y": 251.9,
+              "width": 10.5,
+              "height": 129.6
+            },
+            {
+              "x": 279.255556,
+              "y": 43.498592,
+              "width": 10.5,
+              "height": 324
+            },
+            {
+              "x": 487.044444,
+              "y": 284.3,
+              "width": 10.5,
+              "height": 97.2
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            "income",
+            "income",
+            "kept"
+          ],
+          "map": "seriesId"
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            194.4,
+            129.6,
+            97.2
+          ],
+          "map": "height",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a flow without a value is not drawn, and a name it meets has no total",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "A",
+                "C",
+                null
+              ],
+              [
+                "B",
+                "C",
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.flows",
+          "is": [
+            10,
+            4
+          ],
+          "map": "value"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "count": 0,
+              "lacking": 0,
+              "total": null
+            },
+            {
+              "count": 1,
+              "lacking": 0,
+              "total": 10
+            },
+            {
+              "count": 2,
+              "lacking": 1,
+              "total": null
+            }
+          ],
+          "map": "comesIn"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "count": 2,
+              "lacking": 1,
+              "total": null
+            },
+            {
+              "count": 1,
+              "lacking": 0,
+              "total": 4
+            },
+            {
+              "count": 0,
+              "lacking": 0,
+              "total": null
+            }
+          ],
+          "map": "goesOut"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "A",
+                "x": 16.4,
+                "y": 209,
+                "anchor": "end",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "B",
+                "x": 389.916667,
+                "y": 209,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "x": 743.6,
+                "y": 105.5,
+                "anchor": "start",
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 flow has no value and is not drawn: a name it meets has no total.",
+            "What comes in and what goes out differ at 1 name: point at it to read both."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: nor is one below zero, which runs the other way round",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "A",
+                "C",
+                -3
+              ],
+              [
+                "B",
+                "C",
+                -4
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.flows",
+          "is": [
+            10
+          ],
+          "map": "value"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "count": 2,
+              "lacking": 1,
+              "total": null
+            },
+            {
+              "count": 1,
+              "lacking": 1,
+              "total": null
+            }
+          ],
+          "map": "goesOut"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "2 flows are below zero and are not drawn: hand them in the other way round."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a flow of zero has no width, and one too thin to see is not drawn",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                100000
+              ],
+              [
+                "A",
+                "C",
+                0
+              ],
+              [
+                "A",
+                "D",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.flows",
+          "is": [
+            100000
+          ],
+          "map": "value"
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1
+          ],
+          "map": "node"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 flow is zero and has no width.",
+            "1 flow is too thin to see."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: where what comes in and what goes out differ, the Node is as high as the larger, no one figure stands beside its name, and the reader is told",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "B",
+                "C",
+                6
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            {
+              "x": 29.466667,
+              "y": 36.5,
+              "width": 10.5,
+              "height": 345
+            },
+            {
+              "x": 378.95,
+              "y": 36.5,
+              "width": 10.5,
+              "height": 345
+            },
+            {
+              "x": 728.433333,
+              "y": 36.5,
+              "width": 10.5,
+              "height": 207
+            }
+          ],
+          "map": "box",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "A",
+                "x": 24.8,
+                "y": 202,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "10",
+                "x": 24.8,
+                "y": 216,
+                "anchor": "end",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "B",
+                "x": 394.116667,
+                "y": 209,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "x": 743.6,
+                "y": 133,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "6",
+                "x": 743.6,
+                "y": 147,
+                "anchor": "start",
+                "isName": false
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "flows.flows",
+          "is": [
+            [
+              {
+                "x": 39.966667,
+                "y": 36.5
+              },
+              {
+                "x": 378.95,
+                "y": 36.5
+              }
+            ],
+            [
+              {
+                "x": 389.45,
+                "y": 36.5
+              },
+              {
+                "x": 728.433333,
+                "y": 36.5
+              }
+            ]
+          ],
+          "map": "stops",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "What comes in and what goes out differ at 1 name: point at it to read both."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a name no flow meets is not drawn",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "Lost"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            0,
+            1
+          ],
+          "map": "node"
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 name of the axis meets no flow and is not drawn."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a chart of no flows says so",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": []
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": []
+        },
+        {
+          "at": "flows.flows",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "There are no flows."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: and so does one whose flows are all nothing",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                0
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 flow is zero and has no width.",
+            "No flow has a value above zero: there is nothing to draw."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: columns that do not fit are not drawn, and the reader is told",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "scene": {
+        "metrics": {
+          "width": 150,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": []
+        },
+        {
+          "at": "flows.flows",
+          "is": []
+        },
+        {
+          "at": "notes",
+          "is": [
+            "The 4 columns do not fit; make the chart larger."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a name is written whole, over as many lines as its words need",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Net interest income",
+            "Fee and commission income",
+            "Total operating income",
+            "Personnel expenses",
+            "Everything else"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "Net interest income",
+                "Total operating income",
+                90
+              ],
+              [
+                "Fee and commission income",
+                "Total operating income",
+                30
+              ],
+              [
+                "Total operating income",
+                "Personnel expenses",
+                80
+              ],
+              [
+                "Total operating income",
+                "Everything else",
+                40
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 420,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "Net interest",
+                "x": 109,
+                "y": 144,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "income",
+                "x": 109,
+                "y": 158,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "90",
+                "x": 109,
+                "y": 172,
+                "anchor": "end",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Fee and",
+                "x": 109,
+                "y": 320,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "commission",
+                "x": 109,
+                "y": 334,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "income",
+                "x": 109,
+                "y": 348,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "30",
+                "x": 109,
+                "y": 362,
+                "anchor": "end",
+                "isName": false
+              }
+            ],
+            [],
+            [
+              {
+                "text": "Personnel",
+                "x": 311,
+                "y": 130.5,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "expenses",
+                "x": 311,
+                "y": 144.5,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "80",
+                "x": 311,
+                "y": 158.5,
+                "anchor": "start",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "Everything",
+                "x": 311,
+                "y": 313.5,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "else",
+                "x": 311,
+                "y": 327.5,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "40",
+                "x": 311,
+                "y": 341.5,
+                "anchor": "start",
+                "isName": false
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 name has no room: point at its bar to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: and left out where there is no room for all of it, which the reader is told",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Net interest income",
+            "Fee and commission income",
+            "Total operating income",
+            "Personnel expenses",
+            "Everything else"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "Net interest income",
+                "Total operating income",
+                90
+              ],
+              [
+                "Fee and commission income",
+                "Total operating income",
+                30
+              ],
+              [
+                "Total operating income",
+                "Personnel expenses",
+                80
+              ],
+              [
+                "Total operating income",
+                "Everything else",
+                40
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 240,
+          "height": 160
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            [],
+            [],
+            [],
+            [],
+            []
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "5 names have no room: point at a bar to read it."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: what a Node comes to is left out before its name",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ],
+              [
+                "A",
+                "C",
+                1
+              ],
+              [
+                "A",
+                "D",
+                1
+              ],
+              [
+                "A",
+                "E",
+                1
+              ],
+              [
+                "A",
+                "F",
+                1
+              ],
+              [
+                "A",
+                "G",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 190
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "A",
+                "x": 16.4,
+                "y": 97,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "6",
+                "x": 16.4,
+                "y": 111,
+                "anchor": "end",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "B",
+                "x": 743.6,
+                "y": 39,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "x": 743.6,
+                "y": 65,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "D",
+                "x": 743.6,
+                "y": 91,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "E",
+                "x": 743.6,
+                "y": 117,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "F",
+                "x": 743.6,
+                "y": 143,
+                "anchor": "start",
+                "isName": true
+              }
+            ],
+            [
+              {
+                "text": "G",
+                "x": 743.6,
+                "y": 169,
+                "anchor": "start",
+                "isName": true
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a column's name that is wider than its room is left out",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "groups": [
+            [
+              "Where the money came from"
+            ],
+            [
+              "To"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 200,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.heads",
+          "is": [
+            {
+              "text": "To",
+              "x": 168.433333,
+              "y": 33,
+              "anchor": "start",
+              "isName": true
+            }
+          ],
+          "near": 1e-06
+        },
+        {
+          "at": "notes",
+          "is": [
+            "1 column has no room for its name."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a value is written as its series writes it, and a sum as all of them do",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "C",
+                1500.5
+              ]
+            ],
+            "formatCode": "#,##0.0"
+          },
+          {
+            "id": "t",
+            "name": "T",
+            "kind": "flow",
+            "flows": [
+              [
+                "B",
+                "C",
+                2
+              ]
+            ],
+            "formatCode": "#,##0.0"
+          }
+        ]
+      },
+      "scene": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        }
+      },
+      "expect": [
+        {
+          "at": "flows.nodes",
+          "is": [
+            [
+              {
+                "text": "A",
+                "x": 66.8,
+                "y": 191.284359,
+                "anchor": "end",
+                "isName": true
+              },
+              {
+                "text": "1,500.5",
+                "x": 66.8,
+                "y": 205.284359,
+                "anchor": "end",
+                "isName": false
+              }
+            ],
+            [
+              {
+                "text": "C",
+                "x": 693.2,
+                "y": 191.527953,
+                "anchor": "start",
+                "isName": true
+              },
+              {
+                "text": "1,502.5",
+                "x": 693.2,
+                "y": 205.527953,
+                "anchor": "start",
+                "isName": false
+              }
+            ]
+          ],
+          "map": "texts",
+          "near": 1e-06
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a band says where it runs from and to, its value, and its share of what leaves the one and of what enters the other",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 9
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Revenue → Costs"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Spent"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "70"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "USD m"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            153.399296
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of what leaves Revenue (100)",
+              "value": "70%",
+              "read": false
+            },
+            {
+              "name": "Share of what enters Costs (70)",
+              "value": "100%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a Node says what comes in and what goes out, and how many flows each is",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 2
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Revenue"
+        },
+        {
+          "at": "lines",
+          "is": [],
+          "map": "name"
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Comes in (2 flows)",
+              "value": "100",
+              "read": false
+            },
+            {
+              "name": "Goes out (2 flows)",
+              "value": "100",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the first column's has nothing that comes in",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 0
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Fees"
+        },
+        {
+          "at": "lines",
+          "is": [],
+          "map": "name"
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Goes out (1 flow)",
+              "value": "60",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a name in two columns is said with its column",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Japan",
+            "Europe",
+            "Swaps",
+            "Bonds",
+            "Japan",
+            "London"
+          ],
+          "groups": [
+            [
+              "Region"
+            ],
+            [
+              "Region"
+            ],
+            [
+              "Product"
+            ],
+            [
+              "Product"
+            ],
+            [
+              "Desk"
+            ],
+            [
+              "Desk"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "japan",
+            "name": "Japan",
+            "kind": "flow",
+            "flows": [
+              [
+                "Region / Japan",
+                "Swaps",
+                30,
+                "r1"
+              ],
+              [
+                "Region / Japan",
+                "Bonds",
+                10
+              ],
+              [
+                "Swaps",
+                "Desk / Japan",
+                30
+              ],
+              [
+                "Bonds",
+                "London",
+                10
+              ]
+            ]
+          },
+          {
+            "id": "europe",
+            "name": "Europe",
+            "kind": "flow",
+            "flows": [
+              [
+                "Europe",
+                "Swaps",
+                20
+              ],
+              [
+                "Swaps",
+                "London",
+                20
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "Notional"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 6
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Region / Japan → Swaps"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Japan"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "30"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "Notional"
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            130.625
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of what leaves Region / Japan (40)",
+              "value": "75%",
+              "read": false
+            },
+            {
+              "name": "Share of what enters Swaps (50)",
+              "value": "60%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: where a flow has no value nothing has a share of what it is in, and the Node says how many have none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "A",
+                "C",
+                null
+              ],
+              [
+                "B",
+                "C",
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 0
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "A"
+        },
+        {
+          "at": "lines",
+          "is": [],
+          "map": "name"
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Goes out (2 flows, 1 without a value)",
+              "value": null,
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: nor does a band beside it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "A",
+                "C",
+                null
+              ],
+              [
+                "B",
+                "C",
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 3
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "A → B"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "S"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "lines",
+          "is": [
+            "10"
+          ],
+          "map": "value"
+        },
+        {
+          "at": "lines",
+          "is": [
+            null
+          ],
+          "map": "note"
+        },
+        {
+          "at": "lines",
+          "is": [
+            209
+          ],
+          "map": "y",
+          "near": 1e-06
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Share of what leaves A",
+              "value": null,
+              "read": false
+            },
+            {
+              "name": "Share of what enters B (10)",
+              "value": "100%",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a Node counts the flows of a hidden series, whose place is still there",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "reading": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "flow": 2
+        },
+        "view": {
+          "hidden": [
+            "spent"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Revenue"
+        },
+        {
+          "at": "lines",
+          "is": [],
+          "map": "name"
+        },
+        {
+          "at": "columns",
+          "is": [
+            {
+              "name": "Comes in (2 flows)",
+              "value": "100",
+              "read": false
+            },
+            {
+              "name": "Goes out (2 flows)",
+              "value": "100",
+              "read": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the summary says how many flows run between how many names, where they begin and end, and the largest",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "summary": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {},
+        "title": "A year"
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "A year. Sankey diagram. USD m: 6 flows between 7 names, in 4 columns. It begins at Fees 60, Trading 40. It ends at Staff 50, Profit 30, Other 20. The largest flow is Revenue → Costs, 70."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: and the columns by their names, where the axis says them",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Japan",
+            "Europe",
+            "Swaps",
+            "Bonds",
+            "Japan",
+            "London"
+          ],
+          "groups": [
+            [
+              "Region"
+            ],
+            [
+              "Region"
+            ],
+            [
+              "Product"
+            ],
+            [
+              "Product"
+            ],
+            [
+              "Desk"
+            ],
+            [
+              "Desk"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "japan",
+            "name": "Japan",
+            "kind": "flow",
+            "flows": [
+              [
+                "Region / Japan",
+                "Swaps",
+                30,
+                "r1"
+              ],
+              [
+                "Region / Japan",
+                "Bonds",
+                10
+              ],
+              [
+                "Swaps",
+                "Desk / Japan",
+                30
+              ],
+              [
+                "Bonds",
+                "London",
+                10
+              ]
+            ]
+          },
+          {
+            "id": "europe",
+            "name": "Europe",
+            "kind": "flow",
+            "flows": [
+              [
+                "Europe",
+                "Swaps",
+                20
+              ],
+              [
+                "Swaps",
+                "London",
+                20
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "Notional"
+        }
+      },
+      "summary": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Sankey diagram. Notional: 6 flows between 6 names, in 3 columns: Region, Product, Desk. It begins at Region / Japan 40, Europe 20. It ends at Desk / Japan 30, London 30. The largest flow is Region / Japan → Swaps, 30."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the figures an AI is told are the same",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "figures": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Sankey diagram.",
+            "USD m: 6 flows between 7 names, in 4 columns.",
+            "It begins at Fees 60, Trading 40.",
+            "It ends at Staff 50, Profit 30, Other 20.",
+            "The largest flow is Revenue → Costs, 70."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the largest flow is one that is shown",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "figures": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "spent"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": [
+            "Sankey diagram.",
+            "USD m: 6 flows between 7 names, in 4 columns.",
+            "It begins at Fees 60, Trading 40.",
+            "It ends at Staff 50, Profit 30, Other 20.",
+            "The largest flow is Fees → Revenue, 60."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a name whose flow has no value has no total",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "A",
+                "C",
+                null
+              ],
+              [
+                "B",
+                "C",
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Sankey diagram. Value: 3 flows between 3 names, in 3 columns. It begins at A without a total. It ends at C without a total. The largest flow is A → B, 10."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: no more than eight ends are named, the largest first",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "x0",
+            "x1",
+            "x2",
+            "x3",
+            "x4",
+            "x5",
+            "x6",
+            "x7",
+            "x8",
+            "x9",
+            "x10",
+            "x11"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "x0",
+                1
+              ],
+              [
+                "A",
+                "x1",
+                2
+              ],
+              [
+                "A",
+                "x2",
+                3
+              ],
+              [
+                "A",
+                "x3",
+                4
+              ],
+              [
+                "A",
+                "x4",
+                5
+              ],
+              [
+                "A",
+                "x5",
+                6
+              ],
+              [
+                "A",
+                "x6",
+                7
+              ],
+              [
+                "A",
+                "x7",
+                8
+              ],
+              [
+                "A",
+                "x8",
+                9
+              ],
+              [
+                "A",
+                "x9",
+                10
+              ],
+              [
+                "A",
+                "x10",
+                11
+              ],
+              [
+                "A",
+                "x11",
+                12
+              ]
+            ]
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Sankey diagram. Value: 12 flows between 13 names, in 2 columns. It begins at A 78. It ends at x11 12, x10 11, x9 10, x8 9, x7 8, x6 7, x5 6, x4 5, and 4 more. The largest flow is A → x11, 12."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the summary of no flows says so",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": []
+          }
+        ]
+      },
+      "summary": {
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "Sankey diagram. Value: no flows."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the table has a flow a row, with the names it runs between and its series",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                10
+              ],
+              [
+                "A",
+                "C",
+                null
+              ],
+              [
+                "B",
+                "C",
+                4
+              ]
+            ]
+          }
+        ]
+      },
+      "csv": {
+        "form": "table",
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {}
+      },
+      "expect": [
+        {
+          "at": "header",
+          "is": [
+            "From",
+            "To",
+            "Series",
+            "Value"
+          ]
+        },
+        {
+          "at": "rows",
+          "is": [
+            [
+              "A",
+              "B",
+              "S",
+              "10"
+            ],
+            [
+              "A",
+              "C",
+              "S",
+              ""
+            ],
+            [
+              "B",
+              "C",
+              "S",
+              "4"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the rows for a program hold a flow each, and say what the value is",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Costs",
+            "Profit",
+            "Staff",
+            "Other"
+          ]
+        },
+        "series": [
+          {
+            "id": "income",
+            "name": "Income",
+            "kind": "flow",
+            "flows": [
+              [
+                "Fees",
+                "Revenue",
+                60
+              ],
+              [
+                "Trading",
+                "Revenue",
+                40
+              ]
+            ]
+          },
+          {
+            "id": "spent",
+            "name": "Spent",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Costs",
+                70
+              ],
+              [
+                "Costs",
+                "Staff",
+                50
+              ],
+              [
+                "Costs",
+                "Other",
+                20
+              ]
+            ]
+          },
+          {
+            "id": "kept",
+            "name": "Kept",
+            "kind": "flow",
+            "flows": [
+              [
+                "Revenue",
+                "Profit",
+                30
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD m"
+        }
+      },
+      "csv": {
+        "form": "long",
+        "metrics": {
+          "width": 760,
+          "height": 400
+        },
+        "view": {
+          "hidden": [
+            "income"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "$",
+          "is": "﻿From,To,Series,Quantity,Value,Kind\r\nRevenue,Costs,Spent,USD m,70,flow\r\nCosts,Staff,Spent,USD m,50,flow\r\nCosts,Other,Spent,USD m,20,flow\r\nRevenue,Profit,Kept,USD m,30,flow\r\n"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: another kind of series beside a Flow",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          },
+          {
+            "id": "l",
+            "name": "Level",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' is a Flow, and 'Level' beside it is none: only flows between the same names are drawn together."
+    },
+    {
+      "name": "ADR-0951: flows on a series that is no Flow",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "Level",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ],
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Level' has flows from one name to another, but is not a Flow."
+    },
+    {
+      "name": "ADR-0951: what Flows are, on a chart that has none",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "Level",
+            "kind": "level",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ],
+        "flows": {
+          "title": "USD"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says what its Flows are, and 'Level' is none."
+    },
+    {
+      "name": "ADR-0951: a Flow on an axis of numbers",
+      "definition": {
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' is a Flow, which runs between the names of a labels axis, and this chart's positions are numbers."
+    },
+    {
+      "name": "ADR-0951: a Flow handed in as points",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "points": [
+              [
+                0,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' is a Flow, handed in as its flows, each with the names it runs between and its value, not as points."
+    },
+    {
+      "name": "ADR-0951: a name the axis does not hold, where a flow begins",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ],
+              [
+                "C",
+                "B",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Flow 2 of 'S' comes from 'C', which the axis does not name."
+    },
+    {
+      "name": "ADR-0951: and where it ends",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "Bee",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Flow 1 of 'S' goes to 'Bee', which the axis does not name."
+    },
+    {
+      "name": "ADR-0951: a name in two columns that does not say which",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Japan",
+            "Swaps",
+            "Japan"
+          ],
+          "groups": [
+            [
+              "Region"
+            ],
+            [
+              "Product"
+            ],
+            [
+              "Desk"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "Japan",
+                "Swaps",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Flow 1 of 'S' comes from 'Japan', a name in several columns: say which, as in 'Region / Japan'."
+    },
+    {
+      "name": "ADR-0951: a flow from a name to itself",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "A",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Flow 1 of 'S' runs from 'A' to itself, and a flow between columns goes on to another."
+    },
+    {
+      "name": "ADR-0951: a loop, said by the way round it",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "D",
+                "A",
+                1
+              ],
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          },
+          {
+            "id": "t",
+            "name": "T",
+            "kind": "flow",
+            "flows": [
+              [
+                "B",
+                "C",
+                1
+              ],
+              [
+                "C",
+                "A",
+                0
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The flows run in a loop, A → B → C → A, and so have no first column and no last."
+    },
+    {
+      "name": "ADR-0951: a flow back to an earlier column",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "groups": [
+            [
+              "First"
+            ],
+            [
+              "Second"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "B",
+                "A",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' flows from 'Second / B' to 'First / A', back to an earlier column: the groups are the columns, in their order, and a flow goes on to a later one."
+    },
+    {
+      "name": "ADR-0951: a flow within one column",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "groups": [
+            [
+              "First"
+            ],
+            [
+              "First"
+            ],
+            [
+              "Second"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "C",
+                1
+              ],
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' flows from 'First / A' to 'First / B', in the same column: the groups are the columns, in their order, and a flow goes on to a later one."
+    },
+    {
+      "name": "ADR-0951: two names alike",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B",
+            "A"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Two names of the axis are 'A', and no flow says which it means."
+    },
+    {
+      "name": "ADR-0951: a name that is blank",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            " "
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                " ",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Name 2 of the axis is blank, and nothing else says where a flow comes from or goes."
+    },
+    {
+      "name": "ADR-0951: groups within groups",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "groups": [
+            [
+              "x",
+              "1"
+            ],
+            [
+              "y",
+              "2"
+            ]
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "The groups of a chart of Flows are its columns, and 'A' stands in more than one."
+    },
+    {
+      "name": "ADR-0951: positions that run down",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' is a Flow, which runs between names and along no axis: a down axis takes Amounts, Changes, Distributions, Spans and Levels."
+    },
+    {
+      "name": "ADR-0951: a Crosshair",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ],
+          "crosshair": true
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "A Crosshair is read against an axis up and one across, and Flows have neither."
+    },
+    {
+      "name": "ADR-0951: a second panel",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          },
+          {
+            "id": "t",
+            "name": "T",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ],
+            "panel": "two"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "Flows between the same names are read in one panel, and 'T' is in another than 'S'."
+    },
+    {
+      "name": "ADR-0951: the right axis",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ],
+            "axis": "right"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' is a Flow, which is read by how wide it is and on no right axis."
+    },
+    {
+      "name": "ADR-0951: a Stack",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ],
+            "stack": "s"
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' is in the stack 's', but is not an Amount or a Level: a rate or a price added to another is no quantity."
+    },
+    {
+      "name": "ADR-0951: Point Labels",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ],
+            "pointLabels": {
+              "at": [
+                "last"
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' asks for Point Labels, but a Flow is read by pointing at it: the names it runs between and what they come to are written wherever they fit."
+    },
+    {
+      "name": "ADR-0951: a colour from a column",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ],
+            "colourBy": {
+              "title": "Risk",
+              "values": [
+                1
+              ]
+            }
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' takes a colour or a size from a column, and a Flow's width is its value and its colour its series'."
+    },
+    {
+      "name": "ADR-0951: a Forecast Part",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ],
+            "forecasts": [
+              {
+                "from": 0,
+                "meaning": "Plan"
+              }
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'S' has a Forecast Part, which belongs to a series with one value at a position: a Level, a rate over an interval, an amount per period, an Amount or a Change."
+    },
+    {
+      "name": "ADR-0951: a Reference Line",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 5
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "'Limit' stands at one value of an axis, and Flows are read by how wide they are."
+    },
+    {
+      "name": "ADR-0951: a form of circles",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ],
+        "round": "pie"
+      },
+      "throws": "chartRefused",
+      "saying": "'S' is a Flow, which is drawn as a band from one name to another and not as a pie."
+    },
+    {
+      "name": "ADR-0951: a heat map",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ],
+        "heatMap": {}
+      },
+      "throws": "chartRefused",
+      "saying": "'S' is a Flow, which is drawn as a band from one name to another and not as a heat map."
+    },
+    {
+      "name": "ADR-0951: a form of Parts",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ],
+        "parts": {
+          "as": "treemap"
+        }
+      },
+      "throws": "chartRefused",
+      "saying": "The chart says how its Parts are drawn, and 'S' is none."
+    },
+    {
+      "name": "ADR-0951: an axis break",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "A",
+            "B"
+          ]
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "S",
+            "kind": "flow",
+            "flows": [
+              [
+                "A",
+                "B",
+                1
+              ]
+            ]
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": "An axis break leaves out a stretch of an axis, and Flows have none."
+    }
+  ]
+}

@@ -82,8 +82,8 @@ internal static class Updates
             return $"'{s.Name}' is a Price Range, which is sent its rows (open, high, low, close), not points.";
         if (s.Kind != SeriesKind.PriceRange && bars is not null)
             return $"'{s.Name}' is sent rows of open, high, low and close, but is not a Price Range.";
-        if (s.Kind is SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part)
-            return $"'{s.Name}' is a {(s.Kind == SeriesKind.Span ? "Span series" : s.Kind == SeriesKind.Profile ? "Profile series" : s.Kind == SeriesKind.Part ? "Part" : "Distribution")}, and an update brings points and prices: hand in a new definition.";
+        if (s.Kind is SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow)
+            return $"'{s.Name}' is a {(s.Kind == SeriesKind.Span ? "Span series" : s.Kind == SeriesKind.Profile ? "Profile series" : s.Kind == SeriesKind.Part ? "Part" : s.Kind == SeriesKind.Flow ? "Flow" : "Distribution")}, and an update brings points and prices: hand in a new definition.";
         if (s.Sampler is not null)
             return $"'{s.Name}' is a function, which has no points to add to.";
         if (s.Thinned.Count > 0)

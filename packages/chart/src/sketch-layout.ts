@@ -11,7 +11,7 @@ import { greatest, lowerBound } from './numbers';
 import { placesTaken, Slots } from './price-boxes';
 import { linesAt } from './reading';
 import type { ReferenceStroke } from './reference-lines';
-import { axisOf, pixelAt, pixelWorth, positionAt, valueAt, yOf, type ChartScene, type PanelScene, type VerticalAxis } from './scene';
+import { axisOf, isOfPieces, pixelAt, pixelWorth, positionAt, valueAt, yOf, type ChartScene, type PanelScene, type VerticalAxis } from './scene';
 import { hasTwoEnds, hasValue, standsAt, type Sketch, type SketchEnd, type SketchKind } from './sketches';
 import { placesOf, powerOf, writeTick } from './tick-writing';
 import { labelName, writePosition } from './values';
@@ -100,8 +100,8 @@ export interface PlacedSketches {
     readonly missing: number;
 }
 
-/** Whether a scene has plots to draw on: circles and a heat map have none. */
-export const takesSketches = ({ round, heatMap, profiles, parts }: ChartScene): boolean => round === null && heatMap === null && profiles === null && parts === null;
+/** Whether a scene has plots to draw on: circles, a heat map, rows on columns, Parts and Flows have none. */
+export const takesSketches = (scene: ChartScene): boolean => scene.round === null && scene.heatMap === null && scene.profiles === null && !isOfPieces(scene);
 
 /** The space of a chart as it is laid out under `view`. */
 export function sketchSpace(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, view: ChartView): SketchSpace {

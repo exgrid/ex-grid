@@ -1,0 +1,55 @@
+// What a chart that stands along no axis draws, read and chosen piece by piece: its Parts and their branches (ADR-0950), or its Nodes and the Flows between them
+// (ADR-0951). A piece is known by its place among them, as the pointer and the keys count it.
+import type { ChartDefinition } from './definition';
+import { flowAt, middleOfFlow } from './flow-layout';
+import { elementAt } from './must';
+import { middleOfPart, partAt } from './part-layout';
+import { readingOfFlow, readingOfPart, type ChartReading } from './reading';
+import type { ChartScene } from './scene';
+import { pointsOfFlow, pointsOfNode, type ChosenPoints } from './selected-points';
+
+/** The piece at a place of the plot, or −1 where there is none. */
+export const pieceAt = ({ parts, flows }: ChartScene, x: number, y: number): number =>
+    (parts !== null ? partAt(parts, x, y) : flows !== null ? flowAt(flows, x, y) : -1);
+
+/** Where the reading of a piece stands. */
+export function middleOfPiece({ parts, flows }: ChartScene, index: number): { readonly x: number; readonly y: number } {
+    if (parts !== null) {
+        return middleOfPart(parts, elementAt(parts.nodes, index));
+    }
+    if (flows !== null) {
+        return middleOfFlow(flows, index);
+    }
+    throw notOfPieces();
+}
+
+/** What the tooltip says over a piece. */
+export function readingOfPiece(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    return scene.parts !== null ? readingOfPart(definition, scene, index) : readingOfFlow(definition, scene, index);
+}
+
+/** The points a click on a piece names: the parts in it, or the flows that meet it. */
+export function pointsOfPiece(definition: ChartDefinition, scene: ChartScene, index: number): ChosenPoints {
+    const { parts, flows } = scene;
+    if (parts !== null) {
+        return pointsOfNode(definition, elementAt(parts.nodes, index));
+    }
+    if (flows !== null) {
+        return pointsOfFlow(definition, scene, flows, index);
+    }
+    throw notOfPieces();
+}
+
+/** The one point a piece is, or `null` for a branch of parts and for a Node, which are of several. */
+export function pointOfPiece({ parts, flows }: ChartScene, index: number): { readonly seriesId: string; readonly point: number } | null {
+    if (parts !== null) {
+        const { seriesId, point } = elementAt(parts.nodes, index);
+        return point === null ? null : { seriesId, point };
+    }
+    if (flows === null) {
+        throw notOfPieces();
+    }
+    return index < flows.nodes.length ? null : elementAt(flows.flows, index - flows.nodes.length);
+}
+
+const notOfPieces = (): Error => new Error('Internal: a piece of a chart that is read along an axis.');

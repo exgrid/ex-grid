@@ -210,8 +210,8 @@ function widestTexts(rows: readonly ShapedRow[], column: GridColumn<ShapedRow>):
 function chartSight(view: BoundChartView, px: number, height: number): string[] {
     if (view.thinned || view.refusal !== undefined) return [];
     const { definition } = view.reading;
-    // Circles, columns read together and parts of a whole stand at no names along an axis.
-    if (definition.axis.values !== 'labels' || definition.round !== undefined || definition.profiles !== undefined || definition.parts !== undefined) return [];
+    // Circles, columns read together, parts of a whole and flows stand at no names along an axis.
+    if (definition.axis.values !== 'labels' || definition.round !== undefined || definition.profiles !== undefined || definition.parts !== undefined || definition.flows !== undefined) return [];
     try {
         const { xTicks } = buildScene(definition, { width: px, height }, { view: { hidden: view.hiddenSeries } });
         const written = xTicks.filter(([, , name]) => name !== null).length;

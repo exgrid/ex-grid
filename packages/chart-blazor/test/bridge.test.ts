@@ -26,7 +26,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', held: null, axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, tree: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
+        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, tree: null, flows: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
@@ -43,7 +43,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         round: null,
         heatMap: null,
         profiles: null,
-        parts: null,
+        parts: null, flows: null,
         firstKeys: [],
         notes: [],
         whole: null,
@@ -163,6 +163,15 @@ describe('a definition .NET wrote', () => {
         expect([3, -2, 4].map(v => read?.format?.(v))).toEqual(['3.00', '-2.00', '4']);
         expect(readDefinition(definition(series({ kind: 'span', x: [], y: [], names: null, rows: null, spans: [[0, 1, 2]] }))).series[0]?.ends).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.spans).toBeUndefined();
+    });
+
+    it('ADR-0951: Flows cross as the names they run between, a value and a Row Key, and with what their values are', () => {
+        const wire = definition(series({ kind: 'flow', x: [], y: [], names: null, rows: null, flows: [['Fees', 'Revenue', 60, 't1'], ['Revenue', 'Costs', null, null]] }));
+        const read = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Fees', 'Revenue', 'Costs'] }, flows: { title: 'USD m' } });
+        expect(read.series[0]?.flows).toEqual([{ from: 'Fees', to: 'Revenue', value: 60, row: 't1' }, { from: 'Revenue', to: 'Costs', value: null }]);
+        expect(read.flows).toEqual({ title: 'USD m' });
+        expect(readDefinition(definition()).flows).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.flows).toBeUndefined();
     });
 
     it('ADR-0950: Parts cross as their names, a value and a Row Key, and with the form they are drawn in', () => {

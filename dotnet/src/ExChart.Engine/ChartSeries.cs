@@ -225,6 +225,22 @@ public sealed record ChartSeries
 
     private readonly IReadOnlyList<ChartPart>? _parts;
 
+    /// <summary>
+    /// A Flow series' flows (ADR-0951). Setting them also sets <see cref="Points"/> to one a flow, at its place among them, from 0, with its value and the names it
+    /// runs between.
+    /// </summary>
+    public IReadOnlyList<ChartFlow>? Flows
+    {
+        get => _flows;
+        init
+        {
+            _flows = value;
+            if (value is not null) Points = value.Select((f, i) => new ChartPoint(i, f.Value) { Name = $"{f.From} → {f.To}", Row = f.Row }).ToArray();
+        }
+    }
+
+    private readonly IReadOnlyList<ChartFlow>? _flows;
+
     /// <summary>What each bar of an Amount is read against (ADR-0909), or null.</summary>
     public SeriesTarget? Target { get; init; }
 
@@ -295,7 +311,7 @@ public sealed record ChartSeries
     public AppearanceKeys EffectiveKeys => Keys ?? new AppearanceKeys(Id);
 
     /// <summary>Whether its axis reaches zero, defaults applied.</summary>
-    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part ? FromZero == true : FromZero != false);
+    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow ? FromZero == true : FromZero != false);
 
     /// <summary>A series of points.</summary>
     public static ChartSeries Of(string id, string name, SeriesKind kind, IEnumerable<ChartPoint> points) =>
@@ -320,6 +336,10 @@ public sealed record ChartSeries
     /// <summary>The Parts of one branch of the first level (ADR-0950): rectangles within its own, or arcs beyond it, each as large as its value.</summary>
     public static ChartSeries Branch(string id, string name, IEnumerable<ChartPart> parts) =>
         new() { Id = id, Name = name, Kind = SeriesKind.Part, Parts = parts.ToArray() };
+
+    /// <summary>Flows from one name of the axis to another (ADR-0951): a band for each, as wide as its value.</summary>
+    public static ChartSeries Between(string id, string name, IEnumerable<ChartFlow> flows) =>
+        new() { Id = id, Name = name, Kind = SeriesKind.Flow, Flows = flows.ToArray() };
 
     /// <summary>A series sampled from the Consumer's function over a range.</summary>
     public static ChartSeries Sampled(string id, string name, SeriesKind kind, double from, double to, Func<double, ChartValue?> valueAt) =>

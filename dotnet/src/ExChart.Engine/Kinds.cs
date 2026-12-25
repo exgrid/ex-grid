@@ -63,6 +63,9 @@ public enum SeriesKind
 
     /// <summary>A quantity that adds up, and its place in a tree of names: a rectangle or an arc as large as its value (<see cref="ChartSeries.Parts"/>, ADR-0950).</summary>
     Part,
+
+    /// <summary>A quantity that adds up and goes from one place to another: a band as wide as its value (<see cref="ChartSeries.Flows"/>, ADR-0951).</summary>
+    Flow,
 }
 
 /// <summary>What a point of a Change is in its walk (ADR-0751).</summary>

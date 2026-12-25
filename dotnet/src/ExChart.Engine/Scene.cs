@@ -301,6 +301,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>Its Parts within one another, or null for a chart that has none (ADR-0950): its one panel is then the whole of them.</summary>
     public PlacedParts? Parts { get; init; }
 
+    /// <summary>Its Flows and the Nodes they run between, or null for a chart that has none (ADR-0951): its one panel is then all of them.</summary>
+    public PlacedFlows? Flows { get; init; }
+
     /// <summary>Whether a visible series is an Observation, and a drag then narrows both axes (ADR-0290), or a Profile (ADR-0949): the pointer finds the nearest mark.</summary>
     public bool Scatter { get; init; }
 
@@ -407,6 +410,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return ProfileScene(definition, drawing, metrics, view, legend);
         if (definition.Parts is { } tree)
             return PartScene(definition, tree, metrics, view, legend);
+        if (definition.Flows is { } flows)
+            return FlowScene(definition, flows, metrics, view, legend);
         var usual = UsualRoom(metrics);
         var (scene, end) = LayOut(definition, metrics, view, style, independentScales, legend, usual);
         // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
@@ -1029,6 +1034,25 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             Parts = parts,
             ColourKeys = colourKeys,
             SizeKeys = sizeKeys,
+        };
+    }
+
+    // Flows between Nodes (ADR-0951): the legend, and in what is left of the chart the Nodes in their columns with a band for each flow.
+    private static ChartScene FlowScene(ChartDefinition definition, FlowDrawing drawing, ChartMetrics metrics, ChartView view, LegendPlacement placement)
+    {
+        var (visible, looks, coloursRepeat, from, to, box, legendOf, _, _) = Pieces(definition, metrics, view, placement);
+        var (flows, said) = FlowLayout.Place(new(definition.Axis, drawing, definition.Series, visible, box, metrics));
+        var notes = new List<string>(definition.Notes);
+        notes.AddRange(Unmatched(definition, view));
+        notes.AddRange(said);
+        if (coloursRepeat)
+            notes.Add(Repeating);
+        var pieces = visible.Select(s => new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, looks[s.Id], s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty, EquatableList<DrawnMarker>.Empty,
+            EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty)).ToEquatableList();
+        return new ChartScene(new[] { new PanelScene(definition.Series[0].Panel, box, null, null, null, pieces, legendOf(SeriesKind.Flow)) }.ToEquatableList(),
+            EquatableList<(double, double, string?)>.Empty, from, to, notes.ToEquatableList(), EquatableList<(double, double)>.Empty)
+        {
+            Flows = flows,
         };
     }
 

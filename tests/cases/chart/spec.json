@@ -1024,7 +1024,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part; there is no default."
+        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow; there is no default."
       }
     },
     {
@@ -1053,7 +1053,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part; there is no default."
+        "message": "series[0].kind is missing: every series says what its numbers are: level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow; there is no default."
       }
     },
     {
@@ -1178,7 +1178,7 @@
       },
       "refused": {
         "path": "colour",
-        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, matrix, parts, surface, notes."
+        "message": "colour is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, matrix, parts, flows, surface, notes."
       }
     },
     {
@@ -1289,7 +1289,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part."
+        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow."
       }
     },
     {
@@ -1865,7 +1865,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part."
+        "message": "series[0].kind \"line\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow."
       }
     },
     {

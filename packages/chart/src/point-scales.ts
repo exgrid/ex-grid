@@ -207,6 +207,9 @@ export function pointScaleRefusal(s: ChartSeries): string | undefined {
     if (s.kind === 'part' && s.sizeBy !== undefined) {
         return `'${s.name}' takes a size from a column, and a Part's size is its value.`;
     }
+    if (s.kind === 'flow') {
+        return `'${s.name}' takes a colour or a size from a column, and a Flow's width is its value and its colour its series'.`;
+    }
     if (s.kind !== 'observation' && s.kind !== 'profile' && s.kind !== 'part') {
         return `'${s.name}' takes a colour or a size from a column, which belongs to marks drawn one a row: an observation.`;
     }

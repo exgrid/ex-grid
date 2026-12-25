@@ -354,6 +354,39 @@ public static class ChartReadings
         };
     }
 
+    /// <summary>
+    /// What the tooltip says over a Node or a band of a chart of Flows (ADR-0951): of a band where it runs from and to, its value, and its share of what leaves the one
+    /// and of what enters the other; of a Node what comes in and what goes out.
+    /// </summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="flow">The Node by its place among those drawn, or the flow by its own after all of them.</param>
+    public static ChartReading OfFlow(ChartDefinition definition, ChartScene scene, int flow)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var placed = scene.Flows ?? throw new ArgumentOutOfRangeException(nameof(flow), flow, "The scene has no flows.");
+        var (axis, series) = (definition.Axis, definition.Series);
+        if (flow < placed.Nodes.Count)
+        {
+            var node = placed.Nodes[flow];
+            IEnumerable<ReadingColumn> Side(string name, FlowSide side) => side.Count == 0 ? [] :
+                [new($"{name} ({(side.Count == 1 ? "1 flow" : $"{side.Count} flows")}{(side.Lacking == 0 ? "" : $", {side.Lacking} without a value")})", side.Total is { } total ? Parts.WriteWhole(series, total) : null, false)];
+            return new ChartReading(Flows.NameOf(axis, node.Node), EquatableList<ReadingLine>.Empty, 0) { Columns = Side("Comes in", node.ComesIn).Concat(Side("Goes out", node.GoesOut)).ToEquatableList() };
+        }
+        var own = placed.Flows[flow - placed.Nodes.Count];
+        var s = series.First(x => x.Id == own.SeriesId);
+        var (from, to) = (placed.Nodes[own.From], placed.Nodes[own.To]);
+        ReadingColumn Share(string of, int at, FlowSide side) => new($"Share of what {of} {Flows.NameOf(axis, at)}{(side.Total is { } all ? $" ({Parts.WriteWhole(series, all)})" : "")}",
+            side.Total is { } total ? Shares.Write(own.Value.ToDouble() / total.ToDouble()) : null, false);
+        var line = new ReadingLine(s.Id, s.Name, scene.Panels[0].Series.First(p => p.Id == s.Id).Look, s.Write(own.Value), placed.Title == Flows.Untitled || placed.Title == s.Name ? null : placed.Title,
+            FlowLayout.MiddleOf(placed, flow).Y) { Kind = s.Kind };
+        return new ChartReading(Flows.WayOf(axis, from.Node, to.Node), new[] { line }.ToEquatableList(), 0)
+        {
+            Columns = new[] { Share("leaves", from.Node, from.GoesOut), Share("enters", to.Node, to.ComesIn) }.ToEquatableList(),
+        };
+    }
+
     // What a line or a dot of a chart of Profiles says (ADR-0949): the row, and its value on every column wherever it is read.
     private static ChartReading OfRow(ChartDefinition definition, PlacedProfiles placed, ChartSeries s, ChartMark m, SeriesLook look)
     {
