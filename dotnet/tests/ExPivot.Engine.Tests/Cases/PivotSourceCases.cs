@@ -388,12 +388,27 @@ internal static class PivotSourceCases
                     carried["mean"] = Double(value.MeanAt(leaf));
                     carried["m2"] = Double(value.M2At(leaf));
                 }
+                // A Tally whatever order its values were met in (ADR-0880); a level answer's cells carry the figures.
+                if ((value.Parts & PivotParts.ItemTally) != 0)
+                {
+                    carried["distinctCount"] = value.DistinctCountAt(leaf);
+                    if (!answer.IsLevels)
+                        carried["itemTally"] = Ordinal(value.ItemTallyAt(leaf).Select(e => $"{e.Key} x{e.Value}"));
+                }
+                if ((value.Parts & PivotParts.NumberTally) != 0)
+                {
+                    if (value.MedianAt(leaf) is { } median)
+                        carried["median"] = Number(median);
+                    if (!answer.IsLevels)
+                        carried["numberTally"] = new JsonArray([.. value.NumberTallyAt(leaf).OrderBy(e => e.Key.Value)
+                            .Select(e => new JsonArray(Number(e.Key), JsonValue.Create(e.Value)))]);
+                }
                 at.Add(carried);
             }
             values.Add(new JsonObject
             {
                 ["field"] = value.Field,
-                ["parts"] = new JsonArray([.. new[] { PivotParts.Sum, PivotParts.Extremes, PivotParts.Product, PivotParts.Variance }
+                ["parts"] = new JsonArray([.. new[] { PivotParts.Sum, PivotParts.Extremes, PivotParts.Product, PivotParts.Variance, PivotParts.ItemTally, PivotParts.NumberTally }
                     .Where(p => (value.Parts & p) != 0).Select(p => JsonValue.Create(PivotCases.Name(p)))]),
                 ["leaves"] = at,
             });
@@ -421,6 +436,9 @@ internal static class PivotSourceCases
         }
         return json;
     }
+
+    private static JsonArray Ordinal(IEnumerable<string> tallied)
+        => new([.. tallied.Order(StringComparer.Ordinal).Select(entry => JsonValue.Create(entry))]);
 
     /// <summary>An answer whatever order an engine met its records in: each axis's Items in the ordinal order of
     /// their kinds and values, and the leaves in the order of their Items. After a Change Batch ExGrid.Data

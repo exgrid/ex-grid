@@ -1537,6 +1537,12 @@ total is computed from these parts, whether the report is computed locally or on
 [ADR-0151](./docs/adr/0151-server-pivots-send-report-windows-and-share-the-local-engine.md)).
 _Avoid_: cube (the engine's own word for what it holds), summary, pre-aggregate, rollup
 
+**Tally**:
+The distinct values among a cell's records, with how many of the records carry each: the part of a Leaf
+Aggregate from which a Distinct Count or a Median is computed, because neither can be had from two groups'
+figures ([ADR-0880](./docs/adr/0880-a-leaf-carries-a-tally-so-distinct-count-and-median-are-right-at-every-total.md)).
+_Avoid_: histogram, frequency table, value list (the filter panel's)
+
 **Level Aggregate**:
 The same parts as a Leaf Aggregate, for one group the report shows rather than one combination at the
 leaves: the grand total, a collapsed group, or the children of an expanded one. What a server pivot

@@ -397,6 +397,7 @@ public static class PivotLayoutJson
         (PivotAggregation.Max, "max"), (PivotAggregation.Min, "min"), (PivotAggregation.Product, "product"),
         (PivotAggregation.CountNumbers, "countNumbers"), (PivotAggregation.StdDev, "stdDev"),
         (PivotAggregation.StdDevp, "stdDevp"), (PivotAggregation.Var, "var"), (PivotAggregation.Varp, "varp"),
+        (PivotAggregation.DistinctCount, "distinctCount"), (PivotAggregation.Median, "median"),
     ];
 
     internal static string Name(PivotAggregation aggregation)

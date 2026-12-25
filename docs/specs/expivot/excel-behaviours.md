@@ -222,4 +222,10 @@ cell.
 64. **Grouping a field** clears its filter and its collapsed Items. **Ungroup** takes the larger units' fields out of the
     report and the pane with it, and keeps the field where it stood.
 
+## Added by ADR-0880 (Distinct Count and Median)
+
+65. **Distinct Count**, which Excel offers on a PivotTable of the Data Model alone, reads text ignoring case and is
+    captioned `Distinct Count of Product`. It counts Blank as one more value; ExPivot counts none, on purpose. To read:
+    the caption and the list's word in the English editions and the Japanese one, and what a field of Blanks alone shows.
+
 ## Comments

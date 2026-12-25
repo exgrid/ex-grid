@@ -7,10 +7,11 @@
 
 import type { DecimalColumn, IntegerColumn, Snapshot, SnapshotChange, SnapshotColumn, SnapshotDecimal, TextColumn } from '@ex-grid/data';
 import { decimalCompare, decimalOfSum, decimalOfWhole, decimalToNumber, doubleOfSum, doubleOfWide, wideAdd } from '../aggregates/exact-decimal';
-import { PartColumns, neumaier, partExtremes, partProduct, partSum, partVariance, sumToInexact, type SumPart } from '../aggregates/parts';
+import { PartColumns, neumaier, partExtremes, partItemTally, partNumberTally, partProduct, partSum, partVariance, sumToInexact, type SumPart } from '../aggregates/parts';
+import { MetNumbering, Tally, tallyNumberId, type Numbering, type TallyNumber } from '../aggregates/tally';
 import { PivotAnswer, PivotAnswerAxis, PivotRefusals, answerValues, madeAnswer, type PivotSourceRefusal } from '../cube/answer';
 import { partBits, type PivotQuery } from '../cube/query';
-import { ItemKeys, fromPublicKey, keyIdOf, textItemKey, toPublicKey, type ItemKey, type PivotItemKey } from '../items/item-key';
+import { ItemKeys, fromPublicKey, keyIdOf, publicKeyId, textItemKey, toPublicKey, type ItemKey, type PivotItemKey } from '../items/item-key';
 import { foldedText } from '../text/casing';
 import { elementAt, unreachable } from '../must';
 import { bindingsUnder, datePartOfTicks, ungroupedKeyAt, type FieldBinding } from './binding';
@@ -472,6 +473,10 @@ class ValueAccumulator {
     #largest = 0n;
     #leastScale = Number.POSITIVE_INFINITY;
     #mostScale = 0;
+    // What the Tallies are numbered by (ADR-0880): the field's Items, read as an axis reads them, and its numbers.
+    readonly #items: ItemSpace | undefined;
+    readonly #itemNumbering: Numbering<PivotItemKey> | undefined;
+    readonly #numbers: MetNumbering<TallyNumber> | undefined;
 
     /** `absolutes`: the sum of each leaf's magnitudes is kept beside its sum, for a level answer (ADR-0370
      * section 3). */
@@ -484,6 +489,12 @@ class ValueAccumulator {
         this.#sum = (parts & partSum) !== 0;
         this.#extremes = (parts & partExtremes) !== 0;
         this.#perRow = (parts & (partProduct | partVariance)) !== 0;
+        if ((parts & partItemTally) !== 0) {
+            const items = new ItemSpace(binding, undefined);
+            this.#items = items;
+            this.#itemNumbering = { at: item => toPublicKey(items.keyOf(item)), idAt: item => publicKeyId(toPublicKey(items.keyOf(item))) };
+        }
+        if ((parts & partNumberTally) !== 0) this.#numbers = new MetNumbering();
     }
 
     /** The accumulator over the next version of the Snapshot: `binding` reads the same column there. */
@@ -494,15 +505,16 @@ class ValueAccumulator {
         }
         this.#binding = binding;
         this.#exact = exact;
+        this.#items?.rebind(binding);
     }
 
     /**
      * Whether every part asked for is kept by subtraction and addition, in any order (ADR-0067): the counts,
-     * and the sum of an Integer or a Decimal column, which is a whole number. Extremes, a product, a variance
+     * and the sum of an Integer or a Decimal column, which is a whole number. Extremes, a product, a variance, a Tally
      * and a Double's sum are recomputed from a leaf's records whenever a batch touches it.
      */
     get subtracts(): boolean {
-        if (this.#binding.single === undefined || this.#extremes || this.#perRow) return false;
+        if (this.#binding.single === undefined || this.#extremes || this.#perRow || this.#items !== undefined || this.#numbers !== undefined) return false;
         return !this.#sum || this.#exact !== undefined;
     }
 
@@ -587,6 +599,8 @@ class ValueAccumulator {
 
     /** Folds rows [`from`, `from + leaves.length`) into their leaves; a row whose leaf is −1 is not read. */
     accumulate(from: number, leaves: Int32Array): void {
+        this.#tallyItems(from, leaves);
+        this.#tallyNumbers(from, leaves);
         const single = this.#binding.single;
         if (single === undefined) {
             this.#accumulateVariant(from, leaves);
@@ -620,6 +634,36 @@ class ValueAccumulator {
                 default:
                     unreachable(single);
             }
+        }
+    }
+
+    // Each row's Item into its leaf's Tally; a Blank is no value, and is not counted.
+    #tallyItems(from: number, leaves: Int32Array): void {
+        const space = this.#items;
+        const numbering = this.#itemNumbering;
+        const tallies = this.columns.itemTallies;
+        if (space === undefined || numbering === undefined || tallies === undefined) return;
+        const items = new Int32Array(leaves.length);
+        space.map(from, items);
+        for (let i = 0; i < leaves.length; i++) {
+            const leaf = elementAt(leaves, i);
+            const item = elementAt(items, i);
+            if (leaf < 0 || item === space.blankItem) continue;
+            tallies[leaf] = (tallies[leaf] ?? new Tally(numbering)).with(numbering, item);
+        }
+    }
+
+    // Each row's number into its leaf's Tally; one that is not finite makes the leaf #NUM!, whose Tally is not read.
+    #tallyNumbers(from: number, leaves: Int32Array): void {
+        const numbering = this.#numbers;
+        const tallies = this.columns.numberTallies;
+        if (numbering === undefined || tallies === undefined || this.#binding.part !== undefined) return;
+        for (let i = 0; i < leaves.length; i++) {
+            const leaf = elementAt(leaves, i);
+            if (leaf < 0) continue;
+            const number = numberAt(this.#binding, from + i);
+            if (number === undefined) continue;
+            tallies[leaf] = (tallies[leaf] ?? new Tally(numbering)).with(numbering, numbering.numberOf(tallyNumberId(number), number));
         }
     }
 
@@ -723,6 +767,24 @@ class ValueAccumulator {
         finished.finish();
         finished.canonicalize();
         return finished;
+    }
+}
+
+// The finite number a row holds, or undefined for a Blank, a value of another kind and a number that is not finite.
+function numberAt(binding: FieldBinding, row: number): TallyNumber | undefined {
+    const column = binding.columns.find(candidate => !candidate.isBlank(row));
+    if (column === undefined) return undefined;
+    switch (column.kind) {
+        case 'decimal': return { kind: 'exact', value: present(column.valueAt(row)) };
+        case 'integer': return { kind: 'exact', value: decimalOfWhole(present(column.valueAt(row))) };
+        case 'double': {
+            const value = present(column.valueAt(row));
+            return Number.isFinite(value) ? { kind: 'double', value: value === 0 ? 0 : value } : undefined; // -0 is 0
+        }
+        case 'text':
+        case 'date':
+        case 'boolean': return undefined;
+        default: return unreachable(column);
     }
 }
 

@@ -1423,8 +1423,8 @@ public static partial class BoardSpec
               "properties": {
                 "field": { "type": "string", "description": "The input column it summarises." },
                 "aggregation": {
-                  "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp"],
-                  "description": "By default sum."
+                  "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp", "distinctCount", "median"],
+                  "description": "By default sum. distinctCount counts each different value once; median is the middle number."
                 },
                 "caption": { "type": "string", "description": "Its header, never a column's name; by default Excel's, such as Sum of pnl." },
                 "showValuesAs": {

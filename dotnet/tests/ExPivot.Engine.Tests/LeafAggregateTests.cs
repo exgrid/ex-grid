@@ -97,6 +97,26 @@ public class LeafAggregateTests
         Assert.True(cells > 11 * 30, $"{cells} cells checked");
     }
 
+    // The middle of the numbers in order, or of an even count the average of the two (ADR-0880).
+    internal static object Middle(object?[] numbers, bool exact)
+    {
+        var (low, high) = ((numbers.Length - 1) / 2, numbers.Length / 2);
+        if (exact)
+        {
+            var ordered = numbers.Select(Convert.ToDecimal).Order().ToArray();
+            try
+            {
+                return (ordered[low] + ordered[high]) / 2;
+            }
+            catch (OverflowException)
+            {
+                // Exact until it cannot be: then double.
+            }
+        }
+        var doubles = numbers.Select(Convert.ToDouble).Order().ToArray();
+        return (doubles[low] + doubles[high]) / 2;
+    }
+
     // The table of ADR-0060, over a cell's records, computed from them directly: null for an empty
     // cell, a string for an error value, a decimal for an exact answer, a double otherwise.
     private static object? Oracle(IReadOnlyList<object?> values, PivotAggregation aggregation)
@@ -109,6 +129,10 @@ public class LeafAggregateTests
         var numbers = present.Where(v => v is int or long or short or byte or decimal or double or float).ToArray();
         if (aggregation == PivotAggregation.CountNumbers)
             return (decimal)numbers.Length;
+        if (aggregation == PivotAggregation.DistinctCount)
+            return (decimal)present.Select(v => PivotItemKey.For(v)).Distinct().Count();
+        if (numbers.Length == 0 && aggregation == PivotAggregation.Median)
+            return "#NUM!";
         if (numbers.Length == 0)
             return aggregation is PivotAggregation.Sum or PivotAggregation.Max or PivotAggregation.Min or PivotAggregation.Product ? 0m : "#DIV/0!";
         if (numbers.Any(n => n is double d && !double.IsFinite(d)))
@@ -140,6 +164,7 @@ public class LeafAggregateTests
             PivotAggregation.Var => n < 2 ? "#DIV/0!" : m2 / (n - 1),
             PivotAggregation.StdDev => n < 2 ? "#DIV/0!" : Math.Sqrt(m2 / (n - 1)),
             PivotAggregation.Varp => m2 / n,
+            PivotAggregation.Median => Middle(numbers, exact),
             PivotAggregation.StdDevp => Math.Sqrt(m2 / n),
             _ => throw new ArgumentOutOfRangeException(nameof(aggregation)),
         };
@@ -180,6 +205,8 @@ public class LeafAggregateTests
     [InlineData(PivotAggregation.StdDevp, PivotParts.Variance)]
     [InlineData(PivotAggregation.Var, PivotParts.Variance)]
     [InlineData(PivotAggregation.Varp, PivotParts.Variance)]
+    [InlineData(PivotAggregation.DistinctCount, PivotParts.ItemTally)]
+    [InlineData(PivotAggregation.Median, PivotParts.NumberTally)]
     [InlineData(PivotAggregation.Count, PivotParts.Counts)]
     [InlineData(PivotAggregation.CountNumbers, PivotParts.Counts)]
     public void Each_aggregation_reads_its_parts(PivotAggregation aggregation, PivotParts parts)

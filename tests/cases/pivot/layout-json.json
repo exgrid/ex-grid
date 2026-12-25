@@ -96,9 +96,9 @@
       "expect": {"refusal": "format", "saying": "'filters' is not a valuesAxis this reader knows."}
     },
     {
-      "name": "ADR-0059: a name the reader does not know, or a shape, is refused by name: {\"version\":1,\"values\":[{\"field\":\"Amount\",\"aggregation\":\"median\"}]}",
-      "read": "{\"version\":1,\"values\":[{\"field\":\"Amount\",\"aggregation\":\"median\"}]}",
-      "expect": {"refusal": "format", "saying": "'median' is not a aggregation this reader knows."}
+      "name": "ADR-0059: a name the reader does not know, or a shape, is refused by name: {\"version\":1,\"values\":[{\"field\":\"Amount\",\"aggregation\":\"mode\"}]}",
+      "read": "{\"version\":1,\"values\":[{\"field\":\"Amount\",\"aggregation\":\"mode\"}]}",
+      "expect": {"refusal": "format", "saying": "'mode' is not a aggregation this reader knows."}
     },
     {
       "name": "ADR-0059: a name the reader does not know, or a shape, is refused by name: {\"version\":1,\"rows\":[{\"field\":\"Region\",\"sort\":{\"direction\":\"sideways\"}}]}",

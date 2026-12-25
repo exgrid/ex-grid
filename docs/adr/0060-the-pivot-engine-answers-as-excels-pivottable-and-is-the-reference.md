@@ -195,6 +195,10 @@ was as the table says, Count over blanks empty too, in the English (UK) edition 
 (US) one. The seventeenth Windows run had observed "Records, but no number" for Average, StdDev and
 Var (item 5 (a)).
 
+*(2026-12-24.)* **ExPivot has two more, Distinct Count and Median**
+([ADR-0880](./0880-a-leaf-carries-a-tally-so-distinct-count-and-median-are-right-at-every-total.md)), with their own rows
+of this table there.
+
 - **No record at all is an empty cell**, for every Aggregation, Count included, as Excel leaves it.
 - **Money stays exact.** An Integer or Decimal column is summed, averaged and compared exactly.
   - Its sum is a 64-bit integer at the column's scale, or a `decimal` where the column needs one

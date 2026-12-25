@@ -183,7 +183,7 @@ export function moveEntry(layout: PivotLayout, entry: PivotEntry, area: PivotAre
 export function numberItemKey(number: number): PivotItemKey;
 
 // @public
-export type PivotAggregation = Aggregation;
+export type PivotAggregation = Aggregation | 'distinctCount' | 'median';
 
 // @public
 export function pivotAggregationNameId(aggregation: PivotAggregation): string;
@@ -229,8 +229,12 @@ export class PivotAnswerBuilder {
     build(): PivotAnswer;
     get leafCount(): number;
     setCounts(leaf: number, value: number, values: number, numbers: number, nonFinite?: boolean): void;
+    setDistinctCount(leaf: number, value: number, count: number): void;
     setExtremes(leaf: number, value: number, min: PivotNumber, max: PivotNumber): void;
+    setItemTally(leaf: number, value: number, items: Iterable<readonly [PivotItemKey, number]>): void;
     setLevelSum(leaf: number, value: number, sum: PivotNumber, absoluteSum: number): void;
+    setMedian(leaf: number, value: number, median: PivotNumber): void;
+    setNumberTally(leaf: number, value: number, numbers: Iterable<readonly [PivotNumber, number]>): void;
     setProduct(leaf: number, value: number, product: number): void;
     setSum(leaf: number, value: number, sum: PivotNumber): void;
     setVariance(leaf: number, value: number, mean: number, m2: number): void;
@@ -246,13 +250,17 @@ export interface PivotAnswerRest {
 // @public
 export class PivotAnswerValues {
     absoluteSumAt(leaf: number): number | undefined;
+    distinctCountAt(leaf: number): number;
     readonly field: string;
+    itemTallyAt(leaf: number): readonly (readonly [PivotItemKey, number])[];
     m2At(leaf: number): number;
     maxAt(leaf: number): PivotNumber;
     meanAt(leaf: number): number;
+    medianAt(leaf: number): PivotNumber | undefined;
     minAt(leaf: number): PivotNumber;
     nonFiniteAt(leaf: number): boolean;
     numbersAt(leaf: number): number;
+    numberTallyAt(leaf: number): readonly (readonly [PivotNumber, number])[];
     get parts(): readonly PivotPart[];
     productAt(leaf: number): number;
     sumAt(leaf: number): PivotNumber;
@@ -800,7 +808,7 @@ export class PivotOrderKeyError extends Error {
 export type PivotOrderKeyValue = string | number | bigint | boolean;
 
 // @public
-export type PivotPart = 'sum' | 'extremes' | 'product' | 'variance';
+export type PivotPart = 'sum' | 'extremes' | 'product' | 'variance' | 'itemTally' | 'numberTally';
 
 // @public
 export const pivotParts: readonly PivotPart[];

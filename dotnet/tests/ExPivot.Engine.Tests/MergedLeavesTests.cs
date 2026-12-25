@@ -18,7 +18,7 @@ public sealed class MergedLeavesTests
         new BoardInput("trades", [new DataShapeColumn("day", SnapshotKind.Double), new DataShapeColumn("pnl", SnapshotKind.Decimal)]).FromJson(
             $"[{string.Join(',', Records.Select(record => FormattableString.Invariant($$"""{"day": {{record.Day}}, "pnl": {{record.Pnl?.ToString(CultureInfo.InvariantCulture) ?? "null"}}}""")))}]"));
 
-    public static TheoryData<PivotAggregation> Aggregations => [.. Enum.GetValues<PivotAggregation>()];
+    public static TheoryData<PivotAggregation> Aggregations => [.. Enum.GetValues<Aggregation>().Select(shared => Enum.Parse<PivotAggregation>(shared.ToString()))];
 
     [Theory, MemberData(nameof(Aggregations))] // ADR-0762: an Aggregation of leaves merged is the one of their records
     public async Task ADR0762_leaves_merged_are_read_as_their_records(PivotAggregation aggregation)
@@ -46,6 +46,20 @@ public sealed class MergedLeavesTests
             else
                 Assert.Equal(direct, merged);
         }
+    }
+
+    [Fact] // ADR-0880: the two only a pivot computes are read off every value of the leaves
+    public async Task ADR0880_leaves_merged_have_their_records_distinct_count_and_median()
+    {
+        PivotValueField[] values = [new("pnl", PivotAggregation.DistinctCount), new("pnl", PivotAggregation.Median)];
+        var query = PivotQuery.For(PivotLayout.Empty with { Rows = [new PivotFieldPlacement("day")], Values = values });
+        var answer = await Source.AggregateAsync(query, TestContext.Current.CancellationToken);
+
+        var total = answer.Merged(query, Enumerable.Range(0, answer.LeafCount));
+
+        // 0.1, 0.2, 300.25, -400, 7, 7 and the largest: six of them different, and 7 in the middle.
+        Assert.Equal(6m, total.Read(0, PivotAggregation.DistinctCount).Exact);
+        Assert.Equal(7m, total.Read(0, PivotAggregation.Median).Exact);
     }
 
     [Fact] // ADR-0066: an answer to another question is refused by name, never merged

@@ -43,6 +43,13 @@ internal sealed class ValueAccumulator
     private readonly bool _extremes;
     private readonly bool _perRow;
 
+    // What the Tallies are numbered by (ADR-0880): the field's Items, read as an axis reads them, and
+    // its numbers.
+    private readonly ItemSpace? _items;
+    private readonly ItemNumbering? _itemNumbering;
+    private readonly int[]? _itemBuffer;
+    private readonly MetNumbering<PivotNumber>? _numbers;
+
     // Each leaf's open run of an exact column's numbers: how many, their sum and their extremes, at
     // _runScale. A leaf with no number in the run has a count of 0.
     private Run[] _runs = [];
@@ -63,7 +70,8 @@ internal sealed class ValueAccumulator
     /// <param name="capacity">The leaves there is room for at first.</param>
     /// <param name="absolutes">Whether the sum of each leaf's magnitudes is kept beside its sum, for
     /// a level answer (ADR-0370 section 3).</param>
-    public ValueAccumulator(FieldBinding binding, PivotParts parts, int capacity, bool absolutes = false)
+    /// <param name="snapshot">The data, whose text a Tally of Items is numbered by; needed only for one.</param>
+    public ValueAccumulator(FieldBinding binding, PivotParts parts, int capacity, bool absolutes = false, Snapshot? snapshot = null)
     {
         _binding = binding;
         Parts = parts;
@@ -75,6 +83,14 @@ internal sealed class ValueAccumulator
         _sum = (parts & PivotParts.Sum) != 0;
         _extremes = (parts & PivotParts.Extremes) != 0;
         _perRow = (parts & (PivotParts.Product | PivotParts.Variance)) != 0;
+        if ((parts & PivotParts.ItemTally) != 0)
+        {
+            _items = new ItemSpace(binding, snapshot ?? throw new ArgumentNullException(nameof(snapshot)), null);
+            _itemNumbering = new ItemNumbering(_items);
+            _itemBuffer = new int[AggregationPass.Chunk];
+        }
+        if ((parts & PivotParts.NumberTally) != 0)
+            _numbers = new MetNumbering<PivotNumber>();
         EnsureCapacity(Columns.Capacity);
     }
 
@@ -93,6 +109,12 @@ internal sealed class ValueAccumulator
     /// column. Every other part is recomputed from the leaf's records.
     /// </summary>
     public bool Subtracts
+        => _items is null && _numbers is null && SubtractsParts;
+
+    /// <summary>Takes in the text a Change Batch brought to the field's dictionary (ADR-0880).</summary>
+    public void Refresh(Snapshot snapshot) => _items?.Refresh(snapshot);
+
+    private bool SubtractsParts
         => _single is { } single && _binding.Part is null
             ? single.Role switch
             {
@@ -210,6 +232,8 @@ internal sealed class ValueAccumulator
     /// their leaves; a row whose leaf is −1 is not read.</summary>
     public void Accumulate(in SnapshotSlice slice, int from, ReadOnlySpan<int> leaves)
     {
+        TallyItems(slice, from, leaves);
+        TallyNumbers(slice, from, leaves);
         if (_single is not { } single)
         {
             AccumulateVariant(slice, from, leaves);
@@ -338,12 +362,72 @@ internal sealed class ValueAccumulator
         Columns.AddInexactSum(leaf, Exactly.ToDouble(value, scale));
     }
 
+    private static decimal ExactAt(BoundColumn column, in SnapshotSlice slice, int offset)
+    {
+        if (column.Role == ValueRole.Integer)
+            return slice.Integers((IntegerColumn)column.Column)[offset];
+        var values = slice.Decimals((DecimalColumn)column.Column);
+        return values.Scale >= 0 ? Exactly.ToDecimal(values.Scaled[offset], values.Scale) : values.Exact[offset];
+    }
+
     private static (Int128 Value, int Scale) WideAt(BoundColumn column, in SnapshotSlice slice, int offset)
     {
         if (column.Role == ValueRole.Integer)
             return (slice.Integers((IntegerColumn)column.Column)[offset], 0);
         var values = slice.Decimals((DecimalColumn)column.Column);
         return values.Scale >= 0 ? (values.Scaled[offset], values.Scale) : Exactly.Wide(values.Exact[offset]);
+    }
+
+    // Each row's Item into its leaf's Tally; a Blank is no value, and is not counted.
+    private void TallyItems(in SnapshotSlice slice, int from, ReadOnlySpan<int> leaves)
+    {
+        if (_items is not { } space)
+            return;
+        var items = _itemBuffer.AsSpan(0, leaves.Length);
+        space.Map(slice, from, items, []);
+        var tallies = Columns.ItemTallies!;
+        for (var i = 0; i < leaves.Length; i++)
+        {
+            var leaf = leaves[i];
+            if (leaf < 0 || space.KeyOf(items[i]).Kind == PivotItemKind.Blank)
+                continue;
+            tallies[leaf] = (tallies[leaf] ?? new(_itemNumbering!)).With(items[i]);
+        }
+    }
+
+    // Each row's number into its leaf's Tally; one that is not finite makes the leaf #NUM!, whose Tally
+    // is not read.
+    private void TallyNumbers(in SnapshotSlice slice, int from, ReadOnlySpan<int> leaves)
+    {
+        if (_numbers is not { } numbering || _binding.Part is not null)
+            return;
+        var tallies = Columns.NumberTallies!;
+        foreach (var bound in _binding.Columns)
+        {
+            if (!bound.IsNumber)
+                continue;
+            var blanks = slice.Blanks(bound.Column);
+            for (var i = 0; i < leaves.Length; i++)
+            {
+                var leaf = leaves[i];
+                var o = from + i;
+                if (leaf < 0 || Exactly.IsSet(blanks, o))
+                    continue;
+                PivotNumber number;
+                if (bound.Role == ValueRole.Double)
+                {
+                    var value = slice.Doubles((DoubleColumn)bound.Column)[o];
+                    if (!double.IsFinite(value))
+                        continue;
+                    number = PivotNumber.Double(value == 0 ? 0 : value); // -0 is 0
+                }
+                else
+                {
+                    number = PivotNumber.Exact(ExactAt(bound, slice, o));
+                }
+                tallies[leaf] = (tallies[leaf] ?? new(numbering)).With(numbering.NumberOf(number));
+            }
+        }
     }
 
     // ---- The loops ----------------------------------------------------------------------------

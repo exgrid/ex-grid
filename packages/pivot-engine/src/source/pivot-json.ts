@@ -8,6 +8,7 @@ import type { PivotFieldGroup } from '../layout/field-group';
 import { fieldGroupJson, readFieldGroup } from '../layout/field-group-json';
 import { decimalText, type SnapshotDecimal } from '@ex-grid/data';
 import { noExtremes, noSum, PartColumns } from '../aggregates/parts';
+import { MetNumbering, Tally, tallyNumberId } from '../aggregates/tally';
 import {
     PivotAnswer, PivotAnswerAxis, answerValues, madeAnswer, noWindowing, type PivotAnswerValues, type PivotAnswerWindow, type PivotAnswerWindowing, type PivotNumber,
     type PivotSourceRefusal, type PivotSourceRefusalKind,
@@ -177,7 +178,43 @@ function valuesJson(values: PivotAnswerValues, leafCount: number, levels: boolea
         members.push(['mean', leavesOf(leafCount, leaf => doubleJson(values.meanAt(leaf)))]);
         members.push(['m2', leavesOf(leafCount, leaf => doubleJson(values.m2At(leaf)))]);
     }
+    if (parts.includes('itemTally')) {
+        // A level answer's cells carry what their Tallies answer (ADR-0880).
+        if (levels) members.push(['distinctCount', leavesOf(leafCount, leaf => String(values.distinctCountAt(leaf)))]);
+        else members.push(['itemTally', tallyJson('items', leafCount, leaf => values.itemTallyAt(leaf), publicKeyId, keysJson)]);
+    }
+    if (parts.includes('numberTally')) {
+        if (levels) {
+            members.push(['median', leavesOf(leafCount, leaf => {
+                const median = values.medianAt(leaf);
+                return median === undefined ? 'null' : exactOrDoubleJson(median);
+            })]);
+        } else {
+            // The Tally of a leaf of #NUM! is not read, and is not sent.
+            members.push(['numberTally', tallyJson('numbers', leafCount, leaf => (values.nonFiniteAt(leaf) ? [] : values.numberTallyAt(leaf)), tallyNumberId,
+                numbers => jsonArray(numbers.map(exactOrDoubleJson)))]);
+        }
+    }
     return jsonObject(members);
+}
+
+// A field's Tallies (ADR-0880): the distinct values of every leaf once, in the order the leaves first hold them, and each
+// leaf's as the places of its values among them, each followed by how many records carry it.
+function tallyJson<T>(name: string, leafCount: number, tallyAt: (leaf: number) => readonly (readonly [T, number])[], idOf: (value: T) => string,
+    listed: (values: readonly T[]) => string): string {
+    const values: T[] = [];
+    const placeOf = new Map<string, number>();
+    const leaves = leavesOf(leafCount, leaf => jsonArray(tallyAt(leaf).flatMap(([value, count]) => {
+        const id = idOf(value);
+        let place = placeOf.get(id);
+        if (place === undefined) {
+            place = values.length;
+            placeOf.set(id, place);
+            values.push(value);
+        }
+        return [String(place), String(count)];
+    })));
+    return jsonObject([[name, listed(values)], ['leaves', leaves]]);
 }
 
 function axesJson(axes: readonly PivotAnswerAxis[], leafCount: number): string {
@@ -361,7 +398,7 @@ function axesOf(root: JsonObject, name: string, leafCount: number, levels: boole
 function valuesOf(element: JsonObject, records: readonly number[], levels: boolean): PivotAnswerValues {
     const field = string(element, 'field');
     const leafCount = records.length;
-    const columns = new PartColumns(partBits(partsOf(element)));
+    const columns = new PartColumns(partBits(partsOf(element)), levels);
     const values = column(element, 'values', leafCount, entry => integerValue(entry, 'values'));
     const numbers = column(element, 'numbers', leafCount, entry => integerValue(entry, 'numbers'));
     for (let leaf = 0; leaf < leafCount; leaf++) {
@@ -430,7 +467,67 @@ function valuesOf(element: JsonObject, records: readonly number[], levels: boole
         const m2 = column(element, 'm2', leafCount, doubleOf);
         for (let leaf = 0; leaf < leafCount; leaf++) variances[leaf] = { mean: elementAt(mean, leaf), m2: elementAt(m2, leaf) };
     }
+    readTallies(element, columns, leafCount);
+    for (let leaf = 0; leaf < leafCount; leaf++) {
+        const problem = columns.tallyProblem(leaf);
+        if (problem !== undefined) throw new PivotFormatError(`Leaf ${leaf} of '${field}' ${problem} (ADR-0880).`);
+    }
     return answerValues(field, columns, leafCount);
+}
+
+// The Tallies of a leaf, or in a level answer the figures in their place (ADR-0880).
+function readTallies(element: JsonObject, columns: PartColumns, leafCount: number): void {
+    if (columns.itemTallies !== undefined) {
+        readTally(object(element, 'itemTally'), 'items', leafCount, columns.itemTallies, tally => keysOf(tally, 'items'), publicKeyId);
+        if (keysOf(object(element, 'itemTally'), 'items').some(item => item.kind === 'blank')) {
+            throw new PivotFormatError('A Tally of Items holds no Blank: a Blank is no value (ADR-0880).');
+        }
+    }
+    if (columns.numberTallies !== undefined) {
+        readTally(object(element, 'numberTally'), 'numbers', leafCount, columns.numberTallies, tally => entries(tally, 'numbers').map(finiteOf), tallyNumberId);
+    }
+    if (columns.distinctCounts !== undefined) {
+        const counts = columns.distinctCounts;
+        column(element, 'distinctCount', leafCount, entry => integerValue(entry, 'distinctCount')).forEach((count, leaf) => {
+            counts[leaf] = count;
+        });
+    }
+    if (columns.medians !== undefined) {
+        const medians = columns.medians;
+        column(element, 'median', leafCount, entry => (entry === null ? undefined : finiteOf(entry))).forEach((median, leaf) => {
+            medians[leaf] = median;
+        });
+    }
+}
+
+function finiteOf(entry: Json): PivotNumber {
+    const number = exactOrDoubleOf(entry);
+    if (number.kind === 'double' && !Number.isFinite(number.value)) throw new PivotFormatError(`${rawOf(entry)} is not finite, and is in no Tally and no median (ADR-0880).`);
+    return number;
+}
+
+function readTally<T extends object>(tally: JsonObject, name: string, leafCount: number, into: (Tally<T> | undefined)[], listed: (tally: JsonObject) => readonly T[], idOf: (value: T) => string): void {
+    const values = listed(tally);
+    const numbering = new MetNumbering<T>();
+    values.forEach((value, place) => {
+        if (numbering.numberOf(idOf(value), value) !== place) throw new PivotFormatError(`'${name}' lists one value of a Tally twice (ADR-0880).`);
+    });
+    column(tally, 'leaves', leafCount, entry => {
+        if (!isArray(entry)) throw new PivotFormatError("A leaf's Tally is an array of its values' places and counts (ADR-0880).");
+        return entry.map(number => integerValue(number, 'leaves'));
+    }).forEach((pairs, leaf) => {
+        if (pairs.length % 2 !== 0) throw new PivotFormatError(`Leaf ${leaf}'s Tally names a value and not its count (ADR-0880).`);
+        const counts = new Map<number, number>();
+        for (let at = 0; at < pairs.length; at += 2) {
+            const place = elementAt(pairs, at);
+            const count = elementAt(pairs, at + 1);
+            if (place < 0 || place >= values.length || counts.has(place) || count < 1) {
+                throw new PivotFormatError(`Leaf ${leaf}'s Tally counts ${count} records of value ${place} of ${values.length}, or counts it twice (ADR-0880).`);
+            }
+            counts.set(place, count);
+        }
+        into[leaf] = counts.size === 0 ? undefined : new Tally(numbering, counts);
+    });
 }
 
 // One array of an answer's columns: exactly one entry per leaf.
@@ -598,6 +695,12 @@ function objects(element: JsonObject, name: string): JsonObject[] {
         if (!isObject(entry)) throw new PivotFormatError(`An entry of '${name}' is not an object.`);
         return entry;
     });
+}
+
+function object(element: JsonObject, name: string): JsonObject {
+    const value = member(element, name);
+    if (value === undefined || !isObject(value)) throw new PivotFormatError(`'${name}' is an object, and is required.`);
+    return value;
 }
 
 function string(element: JsonObject, name: string): string {

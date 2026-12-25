@@ -1,0 +1,80 @@
+{
+  "about": "Distinct Count and Median (ADR-0880): what each answers over every kind of value, that a total is its records' and never a total of totals, the captions, and what is refused by an error value.",
+  "kind": "pivotReport",
+  "data": "values",
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0880: a total counts the values of its records once, and is not the sum of the groups' counts",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Note", "aggregation": "distinctCount"}, {"field": "Note", "aggregation": "count"}]},
+      "records": [["A", "Ann"], ["A", "Bob"], ["A", "Ann"], ["B", "Ann"], ["B", "Cy"]],
+      "also": ["captions"],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Note", "Count of Note"], "lines": ["i A || 2 | 3", "i B || 2 | 2", "t Grand Total || 3 | 5"], "spans": [], "captions": ["Distinct Count of Note", "Count of Note"]}
+    },
+    {
+      "name": "ADR-0880: text is told apart ignoring case, and a Blank is no value",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount"}, {"field": "Value", "aggregation": "median"}]},
+      "records": [["A", "ann"], ["A", "ANN"], ["A", null], ["A", ""], ["B", null]],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 2 | #NUM!", "i B ||  |", "t Grand Total || 2 | #NUM!"], "spans": []}
+    },
+    {
+      "name": "ADR-0880: a number is its value, whatever kind it is read as; text that spells it is another",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount"}, {"field": "Value", "aggregation": "median"}]},
+      "records": [["A", {"integer": "1"}], ["A", {"decimal": "1.0"}], ["A", {"double": "1"}], ["A", "1"], ["A", true], ["A", {"date": "2026-01-02"}]],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 4 | 1", "t Grand Total || 4 | 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0880: the median is the middle number, and the average of the two in the middle where the count is even",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount"}, {"field": "Value", "aggregation": "median"}]},
+      "records": [["A", {"integer": "5"}], ["A", {"integer": "1"}], ["A", {"integer": "3"}], ["B", {"integer": "10"}], ["B", {"integer": "1"}], ["B", {"integer": "4"}], ["B", {"integer": "2"}]],
+      "also": ["numbers"],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 3 | 3", "i B || 4 | 3", "t Grand Total || 6 | 3"], "spans": [], "numbers": {"rows": [{"labels": [null], "values": ["m3", "m3"]}, {"labels": [null], "values": ["m4", "m3"]}, {"labels": [null], "values": ["m6", "m3"]}], "headers": [null, null]}}
+    },
+    {
+      "name": "ADR-0880: a median of money is exact",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount"}, {"field": "Value", "aggregation": "median"}]},
+      "records": [["A", {"decimal": "0.10"}], ["A", {"decimal": "0.20"}], ["B", {"decimal": "1234567890123456789.01"}], ["B", {"decimal": "1234567890123456789.02"}]],
+      "also": ["numbers"],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 2 | 0.15", "i B || 1 | 1.23457E+18", "t Grand Total || 3 | 6.17284E+17"], "spans": [], "numbers": {"rows": [{"labels": [null], "values": ["m2", "m0.15"]}, {"labels": [null], "values": ["m1", "m1234567890123456789.015"]}, {"labels": [null], "values": ["m3", "m617283945061728394.605"]}], "headers": [null, null]}}
+    },
+    {
+      "name": "ADR-0880: a number repeated counts as often as its records carry it",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount"}, {"field": "Value", "aggregation": "median"}]},
+      "records": [["A", {"integer": "1"}], ["A", {"integer": "1"}], ["A", {"integer": "1"}], ["A", {"integer": "9"}], ["A", {"integer": "10"}]],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 3 | 1", "t Grand Total || 3 | 1"], "spans": []}
+    },
+    {
+      "name": "ADR-0880: text and Booleans are no number, and a median of no number is #NUM!",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount"}, {"field": "Value", "aggregation": "median"}]},
+      "records": [["A", "x"], ["A", {"integer": "4"}], ["B", "x"], ["B", true], ["C", null]],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 2 | 4", "i B || 2 | #NUM!", "i C ||  |", "t Grand Total || 3 | 4"], "spans": []}
+    },
+    {
+      "name": "ADR-0880: a number that is not finite makes the median #NUM!, and is one Item among the distinct",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount"}, {"field": "Value", "aggregation": "median"}]},
+      "records": [["A", {"double": "NaN"}], ["A", {"double": "Infinity"}], ["A", {"integer": "4"}], ["B", {"integer": "4"}]],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 2 | #NUM!", "i B || 1 | 4", "t Grand Total || 2 | #NUM!"], "spans": []}
+    },
+    {
+      "name": "ADR-0880: a double among exact numbers is ordered and answered in Excel's arithmetic",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount"}, {"field": "Value", "aggregation": "median"}]},
+      "records": [["A", {"double": "0.1"}], ["A", {"decimal": "0.2"}], ["B", {"double": "1e308"}], ["B", {"double": "1.7e308"}]],
+      "also": ["numbers"],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 2 | 0.15", "i B || 2 | 1.35E+308", "t Grand Total || 4 | 5E+307"], "spans": [], "numbers": {"rows": [{"labels": [null], "values": ["m2", "d0.15000000000000002"]}, {"labels": [null], "values": ["m2", "d1.35E+308"]}, {"labels": [null], "values": ["m4", "d5E+307"]}], "headers": [null, null]}}
+    },
+    {
+      "name": "ADR-0880: two numbers that outgrow a decimal together have the average a double holds",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount"}, {"field": "Value", "aggregation": "median"}]},
+      "records": [["A", {"decimal": "79228162514264337593543950335"}], ["A", {"decimal": "79228162514264337593543950335"}]],
+      "also": ["numbers"],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 1 | 7.92282E+28", "t Grand Total || 1 | 7.92282E+28"], "spans": [], "numbers": {"rows": [{"labels": [null], "values": ["m1", "d7.922816251426434E+28"]}, {"labels": [null], "values": ["m1", "d7.922816251426434E+28"]}], "headers": [null, null]}}
+    },
+    {
+      "name": "ADR-0880: a distinct count is shown as any other value is",
+      "layout": {"rows": [{"field": "Group"}], "values": [{"field": "Value", "aggregation": "distinctCount", "showValuesAs": "percentOfGrandTotal"}, {"field": "Value", "aggregation": "median", "showValuesAs": "differenceFrom", "baseField": "Group", "baseItem": "previous"}]},
+      "records": [["A", {"integer": "1"}], ["A", {"integer": "2"}], ["B", {"integer": "1"}], ["C", {"integer": "3"}]],
+      "expect": {"headers": ["Row Labels", "Distinct Count of Value", "Median of Value"], "lines": ["i A || 66.67% |", "i B || 33.33% | -0.5", "i C || 33.33% | 2", "t Grand Total || 100.00% |"], "spans": []}
+    }
+  ]
+}

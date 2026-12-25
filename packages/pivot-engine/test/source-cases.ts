@@ -3,13 +3,14 @@
 // for its fields, Leaf Aggregates, Items, the records behind a cell, or a report. The C# side is
 // dotnet/tests/ExPivot.Engine.Tests/Cases/PivotSourceCases.cs, which writes the answers and which dotnet/tools/pivot-oracle
 // runs for a differential run's random cases.
-import { createChangeBatch, decimalText, SnapshotError, ticksText } from '@ex-grid/data';
+import { createChangeBatch, decimalText, decimalToNumber, SnapshotError, ticksText } from '@ex-grid/data';
 import {
     datePartField, FetchingPivotSource, PivotJson, pivotAggregations, pivotCube, pivotDetailsQuery, pivotField, pivotItemsQuery, pivotParts, pivotQuery,
     pivotLeafBound, pivotReport, PivotItemCounts, PivotSourceFeatures, queryForLayout, RecordPivotSource, SnapshotPivotSource, type PivotAggregation, type PivotAnswer,
     type PivotAnswerAxis, type PivotDatePart, type PivotDetailValue, type PivotField, type PivotFieldGroup, type PivotFieldItem, type PivotFieldType,
     type PivotNumber, type PivotOptions, type PivotPart, type PivotLevelRuleInput, type PivotLevelWindowInput, type PivotQuery, type PivotQueryField, type PivotSource, type PivotSourceChanged, type PivotSourceRefusal,
 } from '../src/index';
+import { itemKeyText } from '../src/items/item-key';
 import { isDecimal } from '../src/items/record-value';
 import { defined, elementAt } from '../src/must';
 import {
@@ -428,6 +429,19 @@ export function answerJson(answered: PivotAnswer): Json {
                     carried['mean'] = doubleJson(value.meanAt(leaf));
                     carried['m2'] = doubleJson(value.m2At(leaf));
                 }
+                // A Tally whatever order its values were met in (ADR-0880); a level answer's cells carry the figures.
+                if (value.parts.includes('itemTally')) {
+                    carried['distinctCount'] = value.distinctCountAt(leaf);
+                    if (!answered.isLevels) carried['itemTally'] = value.itemTallyAt(leaf).map(([item, count]) => `${itemKeyText(item)} x${count}`).toSorted(ordinal);
+                }
+                if (value.parts.includes('numberTally')) {
+                    const median = value.medianAt(leaf);
+                    if (median !== undefined) carried['median'] = numberJson(median);
+                    if (!answered.isLevels) {
+                        carried['numberTally'] = value.numberTallyAt(leaf)
+                            .toSorted(([a], [b]) => tallied(a) - tallied(b)).map(([number, count]) => [numberJson(number), count]);
+                    }
+                }
                 return carried;
             }),
         })),
@@ -446,6 +460,10 @@ function spelled(key: Json): string {
     const item = object(key);
     const value = item['value'];
     return `${text(must(item, 'kind'))}\u0001${value === undefined ? '' : text(value)}`;
+}
+
+function tallied(number: PivotNumber): number {
+    return number.kind === 'exact' ? decimalToNumber(number.value) : number.value;
 }
 
 function ordinal(a: string, b: string): number {

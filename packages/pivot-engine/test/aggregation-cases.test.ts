@@ -6,11 +6,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decimalFromText, decimalText } from '@ex-grid/data';
+import { aggregations, decimalFromText, decimalText } from '@ex-grid/data';
 import { describe, expect, it } from 'vitest';
 import { allParts, divideByZeroText, PartColumns, type AggregateValue } from '../src/aggregates/parts';
 import { pivotErrorText } from '../src/items/item-key';
-import { pivotAggregations } from '../src/layout/pivot-enums';
 
 type Value = 'other' | 'error' | { readonly exact: string } | { readonly double: number | string };
 type Answer = 'empty' | { readonly error: string } | { readonly exact: string } | { readonly double: number };
@@ -49,7 +48,7 @@ describe('data/aggregation.json, through ExPivot\'s columns', () => {
             }
             columns.finish();
             columns.canonicalize();
-            for (const aggregation of pivotAggregations) expect(written(columns.read(cell, aggregation)), aggregation).toEqual(c.is[aggregation]);
+            for (const aggregation of aggregations) expect(written(columns.read(cell, aggregation)), aggregation).toEqual(c.is[aggregation]);
         });
     }
 });

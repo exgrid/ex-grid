@@ -13,7 +13,8 @@ namespace ExPivot.Engine;
 
 internal static class PivotAggregations
 {
-    /// <summary>The shared Aggregation a Value Field's means: the same eleven, in the same order.</summary>
+    /// <summary>The shared Aggregation a Value Field's means: the first eleven, in the same order. Distinct Count and
+    /// Median are the pivot's own, read from a Tally (ADR-0880).</summary>
     public static Aggregation ToAggregation(this PivotAggregation aggregation) => aggregation switch
     {
         PivotAggregation.Sum => Aggregation.Sum,

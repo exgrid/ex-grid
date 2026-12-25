@@ -11,9 +11,10 @@ namespace ExPivot.Engine;
 /// </summary>
 internal sealed class PartColumns
 {
-    public PartColumns(PivotParts parts, int capacity)
+    public PartColumns(PivotParts parts, int capacity, bool figures = false)
     {
         Parts = parts;
+        Figures = figures;
         Counts = new CountsPart[capacity];
         if ((parts & PivotParts.Sum) != 0)
             Sums = new SumPart[capacity];
@@ -23,6 +24,16 @@ internal sealed class PartColumns
             Products = new double[capacity];
         if ((parts & PivotParts.Variance) != 0)
             Variances = new VariancePart[capacity];
+        var items = (parts & PivotParts.ItemTally) != 0;
+        var numbers = (parts & PivotParts.NumberTally) != 0;
+        if (items && !figures)
+            ItemTallies = new Tally<PivotItemKey>?[capacity];
+        if (numbers && !figures)
+            NumberTallies = new Tally<PivotNumber>?[capacity];
+        if (items && figures)
+            DistinctCounts = new long[capacity];
+        if (numbers && figures)
+            Medians = new PivotNumber?[capacity];
     }
 
     public PivotParts Parts { get; }
@@ -32,6 +43,25 @@ internal sealed class PartColumns
     public ExtremesPart[]? Extremes;
     public double[]? Products;
     public VariancePart[]? Variances;
+
+    /// <summary>Each cell's Tally of Items, null at a cell of no value (ADR-0880); not kept where
+    /// <see cref="Figures"/>.</summary>
+    public Tally<PivotItemKey>?[]? ItemTallies;
+
+    /// <summary>Each cell's Tally of numbers, null at a cell of no number (ADR-0880); not kept where
+    /// <see cref="Figures"/>.</summary>
+    public Tally<PivotNumber>?[]? NumberTallies;
+
+    /// <summary>Each cell's Distinct Count, where <see cref="Figures"/>.</summary>
+    public long[]? DistinctCounts;
+
+    /// <summary>Each cell's Median, where <see cref="Figures"/>; null at a cell of no number or of
+    /// <c>#NUM!</c>.</summary>
+    public PivotNumber?[]? Medians;
+
+    /// <summary>Whether the cells hold what their Tallies answer in place of the Tallies: a cell of
+    /// Level Aggregates is a total already, and is merged into none (ADR-0880).</summary>
+    public bool Figures { get; }
 
     /// <summary>The sum of the magnitudes of each cell's numbers, as <c>double</c>s added in the
     /// records' order: what bounds the rounding of a sum that is a <c>double</c>, which a level answer
@@ -47,6 +77,70 @@ internal sealed class PartColumns
         if (Sums is null)
             throw new InvalidOperationException("Internal: magnitudes are kept beside a sum.");
         Absolutes ??= new double[Counts.Length];
+    }
+
+    /// <summary>The first <paramref name="count"/> cells with what their Tallies answer in place of the
+    /// Tallies, as a level answer carries them (ADR-0880); these themselves where they hold none.</summary>
+    public PartColumns WithFigures(int count)
+    {
+        if (Figures || (ItemTallies is null && NumberTallies is null))
+            return this;
+        var made = new PartColumns(Parts, Math.Max(1, count), figures: true);
+        if (Absolutes is not null)
+            made.TrackAbsolutes();
+        for (var cell = 0; cell < count; cell++)
+            made.CopyCell(cell, this, cell);
+        return made;
+    }
+
+    /// <summary>How many distinct Items are among a cell's values, whether it holds their Tally or the
+    /// figure.</summary>
+    public long DistinctCountAt(int cell)
+        => DistinctCounts is { } counts ? counts[cell] : ItemTallies![cell]?.Size ?? 0;
+
+    /// <summary>The median of a cell's numbers, whether it holds their Tally or the figure; null for a
+    /// cell of no number or of <c>#NUM!</c>.</summary>
+    public PivotNumber? MedianAt(int cell)
+        => Medians is { } medians ? medians[cell]
+            : NumberTallies![cell] is { } tally && !Counts[cell].NonFinite ? Tallies.Median(tally) : null;
+
+    /// <summary>What a cell's Tallies, or the figures in their place, hold that its counts do not allow,
+    /// in words; null where they agree. A source answers them beside the counts, and a figure over a
+    /// Tally that lost a value would look right.</summary>
+    public string? TallyProblem(int cell)
+    {
+        var counts = Counts[cell];
+        if ((Parts & PivotParts.ItemTally) != 0)
+        {
+            var distinct = DistinctCountAt(cell);
+            var total = ItemTallies?[cell]?.Total ?? 0;
+            if (!Figures && total != counts.Values)
+                return $"holds {counts.Values} values, and its Tally of Items counts {total}";
+            if (distinct > counts.Values || (distinct == 0) != (counts.Values == 0))
+                return $"holds {counts.Values} values, and {distinct} distinct Items";
+        }
+        // The numbers of a cell of #NUM! are not read.
+        if ((Parts & PivotParts.NumberTally) != 0 && !counts.NonFinite)
+        {
+            var total = NumberTallies?[cell]?.Total ?? 0;
+            if (!Figures && total != counts.Numbers)
+                return $"holds {counts.Numbers} numbers, and its Tally of numbers counts {total}";
+            if (Figures && Medians![cell] is null != (counts.Numbers == 0))
+                return counts.Numbers == 0 ? "holds no number, and carries a median" : $"holds {counts.Numbers} numbers, and carries no median";
+        }
+        return null;
+    }
+
+    private void CopyTallies(int cell, PartColumns other, int from)
+    {
+        if (ItemTallies is not null)
+            ItemTallies[cell] = other.ItemTallies![from]?.Share();
+        if (NumberTallies is not null)
+            NumberTallies[cell] = other.NumberTallies![from]?.Share();
+        if (DistinctCounts is not null)
+            DistinctCounts[cell] = other.DistinctCountAt(from);
+        if (Medians is not null)
+            Medians[cell] = other.MedianAt(from);
     }
 
     /// <summary>Adds a number's magnitude to a cell's, where they are kept.</summary>
@@ -73,6 +167,14 @@ internal sealed class PartColumns
             Array.Resize(ref Variances, capacity);
         if (Absolutes is not null)
             Array.Resize(ref Absolutes, capacity);
+        if (ItemTallies is not null)
+            Array.Resize(ref ItemTallies, capacity);
+        if (NumberTallies is not null)
+            Array.Resize(ref NumberTallies, capacity);
+        if (DistinctCounts is not null)
+            Array.Resize(ref DistinctCounts, capacity);
+        if (Medians is not null)
+            Array.Resize(ref Medians, capacity);
     }
 
     /// <summary>The first <paramref name="count"/> cells of <paramref name="other"/>, which holds
@@ -100,6 +202,8 @@ internal sealed class PartColumns
             Array.Copy(other.Variances!, from, Variances, from, count);
         if (Absolutes is not null)
             Array.Copy(other.Absolutes!, from, Absolutes, from, count);
+        for (var cell = from; cell < to && (Parts & (PivotParts.ItemTally | PivotParts.NumberTally)) != 0; cell++)
+            CopyTallies(cell, other, cell);
     }
 
     /// <summary>Cell <paramref name="from"/> of <paramref name="other"/>, which holds at least these
@@ -117,6 +221,7 @@ internal sealed class PartColumns
             Variances[cell] = other.Variances![from];
         if (Absolutes is not null)
             Absolutes[cell] = other.Absolutes![from];
+        CopyTallies(cell, other, from);
     }
 
     /// <summary>A cell back to no value at all, as a new cell starts.</summary>
@@ -133,6 +238,14 @@ internal sealed class PartColumns
             Variances[cell] = default;
         if (Absolutes is not null)
             Absolutes[cell] = 0;
+        if (ItemTallies is not null)
+            ItemTallies[cell] = null;
+        if (NumberTallies is not null)
+            NumberTallies[cell] = null;
+        if (DistinctCounts is not null)
+            DistinctCounts[cell] = 0;
+        if (Medians is not null)
+            Medians[cell] = null;
     }
 
     /// <summary>
@@ -321,6 +434,12 @@ internal sealed class PartColumns
         var theirs = other.Counts[from];
         counts.Values += theirs.Values;
         counts.NonFinite |= theirs.NonFinite;
+        if (Figures)
+            throw new InvalidOperationException("Internal: a cell of figures is merged into no other (ADR-0880).");
+        if (ItemTallies is not null)
+            ItemTallies[cell] = Tallies.Joined(ItemTallies[cell], other.ItemTallies![from]);
+        if (NumberTallies is not null)
+            NumberTallies[cell] = Tallies.Joined(NumberTallies[cell], other.NumberTallies![from]);
         if (theirs.Numbers == 0)
             return;
         var first = counts.Numbers == 0;
@@ -356,6 +475,16 @@ internal sealed class PartColumns
         var reads = aggregation is not (PivotAggregation.Count or PivotAggregation.CountNumbers);
         if (counts.Values != 0 && reads && !Answers(aggregation))
             throw new InvalidOperationException($"{aggregation} reads a part this field was not aggregated with ({Parts}); ask again with its parts (ADR-0066).");
+        if (counts.Values == 0)
+            return AggregateResult.Empty;
+        if (aggregation == PivotAggregation.DistinctCount)
+            return AggregateResult.Of((decimal)DistinctCountAt(cell));
+        if (aggregation == PivotAggregation.Median)
+        {
+            // Excel's MEDIAN of no number is #NUM!, as of one that is not finite.
+            return MedianAt(cell) is not { } median ? AggregateResult.Of(AggregateError.NotANumber)
+                : median.IsExact ? AggregateResult.Of(median.ExactValue) : AggregateResult.Of(median.Value);
+        }
         return AggregateArithmetic.Read(
             aggregation.ToAggregation(),
             counts,

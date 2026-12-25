@@ -17,8 +17,18 @@ const ExPivot.Engine.PivotDateWords.HourFromNoon = "date-hour-pm" -> string!
 const ExPivot.Engine.PivotDateWords.Minute = "date-minute" -> string!
 const ExPivot.Engine.PivotDateWords.Second = "date-second" -> string!
 const ExPivot.Engine.PivotLayoutJson.NewestVersion = 4 -> int
+ExPivot.Engine.PivotAggregation.DistinctCount = 11 -> ExPivot.Engine.PivotAggregation
+ExPivot.Engine.PivotAggregation.Median = 12 -> ExPivot.Engine.PivotAggregation
 ExPivot.Engine.PivotAnswerAxis.WholeNumbers.get -> bool
+ExPivot.Engine.PivotAnswerBuilder.SetDistinctCount(int leaf, int value, long count) -> void
+ExPivot.Engine.PivotAnswerBuilder.SetItemTally(int leaf, int value, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<ExPivot.Engine.PivotItemKey!, long>>! items) -> void
+ExPivot.Engine.PivotAnswerBuilder.SetMedian(int leaf, int value, ExPivot.Engine.PivotNumber median) -> void
+ExPivot.Engine.PivotAnswerBuilder.SetNumberTally(int leaf, int value, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<ExPivot.Engine.PivotNumber, long>>! numbers) -> void
 ExPivot.Engine.PivotAnswerBuilder.SetWholeNumbers(string! field) -> void
+ExPivot.Engine.PivotAnswerValues.DistinctCountAt(int leaf) -> long
+ExPivot.Engine.PivotAnswerValues.ItemTallyAt(int leaf) -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<ExPivot.Engine.PivotItemKey!, long>>!
+ExPivot.Engine.PivotAnswerValues.MedianAt(int leaf) -> ExPivot.Engine.PivotNumber?
+ExPivot.Engine.PivotAnswerValues.NumberTallyAt(int leaf) -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<ExPivot.Engine.PivotNumber, long>>!
 ExPivot.Engine.PivotBaseItem
 ExPivot.Engine.PivotBaseItem.<Clone>$() -> ExPivot.Engine.PivotBaseItem!
 ExPivot.Engine.PivotBaseItem.Equals(ExPivot.Engine.PivotBaseItem? other) -> bool
@@ -66,6 +76,8 @@ ExPivot.Engine.PivotLayout.Groups.get -> System.Collections.Generic.IReadOnlyLis
 ExPivot.Engine.PivotLayout.Groups.init -> void
 ExPivot.Engine.PivotLayout.ValuesPosition.get -> int?
 ExPivot.Engine.PivotLayout.ValuesPosition.init -> void
+ExPivot.Engine.PivotParts.ItemTally = 16 -> ExPivot.Engine.PivotParts
+ExPivot.Engine.PivotParts.NumberTally = 32 -> ExPivot.Engine.PivotParts
 ExPivot.Engine.PivotQuery.Groups.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotFieldGroup!>!
 ExPivot.Engine.PivotQuery.Groups.init -> void
 ExPivot.Engine.PivotRangeGroup

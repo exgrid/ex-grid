@@ -156,6 +156,8 @@ public static class PivotWords
         PivotAggregation.StdDevp => "stddevp",
         PivotAggregation.Var => "var",
         PivotAggregation.Varp => "varp",
+        PivotAggregation.DistinctCount => "distinct-count",
+        PivotAggregation.Median => "median",
         _ => throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Unknown PivotAggregation."),
     };
 
@@ -187,6 +189,9 @@ public static class PivotWords
         ["aggregation-stddevp"] = "StdDevp",
         ["aggregation-var"] = "Var",
         ["aggregation-varp"] = "Varp",
+        // Excel offers Distinct Count over its Data Model, and no Median (ADR-0880).
+        ["aggregation-distinct-count"] = "Distinct Count",
+        ["aggregation-median"] = "Median",
 
         ["caption-sum"] = "Sum of {0}",
         ["caption-count"] = "Count of {0}",
@@ -204,6 +209,8 @@ public static class PivotWords
         ["caption-stddevp"] = "StdDevp of {0}",
         ["caption-var"] = "Var of {0}",
         ["caption-varp"] = "Varp of {0}",
+        ["caption-distinct-count"] = "Distinct Count of {0}",
+        ["caption-median"] = "Median of {0}",
 
         ["show-no-calculation"] = "No Calculation",
         ["show-percent-of-grand-total"] = "% of Grand Total",
@@ -498,6 +505,8 @@ public static class PivotWords
         ["aggregation-stddevp"] = "標準偏差",
         ["aggregation-var"] = "標本分散",
         ["aggregation-varp"] = "分散",
+        ["aggregation-distinct-count"] = "重複しない値の数",
+        ["aggregation-median"] = "中央値",
 
         ["caption-sum"] = "合計 / {0}",
         ["caption-count"] = "データの個数 / {0}",
@@ -512,6 +521,8 @@ public static class PivotWords
         ["caption-stddevp"] = "標準偏差 / {0}",
         ["caption-var"] = "標本分散 / {0}",
         ["caption-varp"] = "分散 / {0}",
+        ["caption-distinct-count"] = "重複しない値の数 / {0}",
+        ["caption-median"] = "中央値 / {0}",
 
         ["show-no-calculation"] = "計算なし",
         ["show-percent-of-grand-total"] = "総計に対する比率",

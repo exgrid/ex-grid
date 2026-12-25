@@ -14,12 +14,13 @@ export type PivotArea = 'filters' | 'columns' | 'rows' | 'values';
  * or in Rows (ADR-0060). */
 export type PivotAxis = 'columns' | 'rows';
 
-/** How a Value Field summarises the records at a cell: Excel's "Summarize Values By" (ADR-0060), the one
- * Aggregation `@ex-grid/data` defines for ExGrid's Selection Summary too (DA-18). */
-export type PivotAggregation = Aggregation;
+/** How a Value Field summarises the records at a cell: Excel's "Summarize Values By" (ADR-0060), the Aggregations
+ * `@ex-grid/data` defines for ExGrid's Selection Summary too (DA-18), and two a pivot alone reads, Distinct Count and
+ * Median (ADR-0880). */
+export type PivotAggregation = Aggregation | 'distinctCount' | 'median';
 
 /** Every Aggregation, in the C# engine's order. */
-export const pivotAggregations: readonly PivotAggregation[] = aggregations;
+export const pivotAggregations: readonly PivotAggregation[] = Object.freeze([...aggregations, 'distinctCount', 'median']);
 
 /** How a Value Field's values are shown after aggregation: Excel's fifteen (ADR-0060, ADR-0780). */
 export type PivotShowValuesAs = 'noCalculation' | 'percentOfGrandTotal' | 'percentOfColumnTotal' | 'percentOfRowTotal'
