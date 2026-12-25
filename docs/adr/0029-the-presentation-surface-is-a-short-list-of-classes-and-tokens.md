@@ -21,8 +21,8 @@ meaning, without an ADR. It marks a **meaning**, never a mechanism.
 | `ex-row-stripe` | a Row Stripe: a row at an odd position in the whole result, while stripes are on ([ADR-0038](./0038-row-stripes-are-painted-from-the-rows-absolute-position.md)) |
 | `ex-cell` | one cell; `ex-cell-numeric` joins it on the numeric presentation ([ADR-0016](./0016-column-width-and-overflow.md)) |
 | `ex-pinned` | a Pinned Column's cell, body or header |
-| `ex-state-stale / -missing / -error / -modified` | Cell State ([ADR-0006](./0006-grid-owns-a-generic-cell-state-vocabulary.md)) |
-| `ex-tone-positive / -negative` | the Column's tone rule's answer about the value — a gain, a loss ([ADR-0006](./0006-grid-owns-a-generic-cell-state-vocabulary.md)); a meaning, never a colour, and `None` adds nothing |
+| `ex-state-stale`, `ex-state-missing`, `ex-state-error`, `ex-state-modified` | Cell State ([ADR-0006](./0006-grid-owns-a-generic-cell-state-vocabulary.md)); `ex-state-generated` for a cell an AI answered *(added later, by [ADR-0893](./0893-a-column-an-ai-answers-row-by-row-is-asked-once-and-kept.md))* |
+| `ex-tone-positive`, `ex-tone-negative` | the Column's tone rule's answer about the value — a gain, a loss ([ADR-0006](./0006-grid-owns-a-generic-cell-state-vocabulary.md)); a meaning, never a colour, and `None` adds nothing |
 | `ex-formula-bar-borrowed` | on the Formula Bar's text field while it shows text that is not the Focus cell's own, such as a spilled cell's Anchor's Formula; the field is then read-only *(added later, by [ADR-0125](./0125-a-formula-whose-result-is-an-array-spills-as-excel-365s-does.md))* |
 | `ex-changed` | a Change Highlight: the Consumer said the cell's shown value changed less than `ChangeHighlightDuration` ago; added and removed in one step, never transitioned *(added later, by [ADR-0068](./0068-change-highlight-is-asked-of-the-consumer-and-painted-without-animation.md))* |
 | `ex-match-mark`, `ex-match-mark-current` | a Match Mark: the cell matches the search the find panel holds; the second also marks the current match *(added later, by [ADR-0332](./0332-find-reaches-every-product-replace-is-a-write-asked-of-the-consumer-and-the-matches-in-view-are-marked.md); a column header or Header Group label wears them too, by [ADR-0333](./0333-find-reaches-the-column-headers-and-marks-a-header-it-finds.md))* |
@@ -340,8 +340,9 @@ enter the list here. Each is painted only while a Consumer that declared the Ref
 has a Formula open, or while a Consumer asks for columns to be outlined.
 
 - **Internal classes**, which may change without notice:
-  - `ex-reference-outline`: a Reference Outline in the selection overlay, with `ex-reference-1` to
-    `ex-reference-7` naming its colour (eight until the eighth Windows run observed Excel's seven). `ex-point` stays, now on the Reference Outline Point is
+  - `ex-reference-outline`: a Reference Outline in the selection overlay, with `ex-reference-1`, `ex-reference-2`,
+    `ex-reference-3`, `ex-reference-4`, `ex-reference-5`, `ex-reference-6` or `ex-reference-7` naming its colour (eight
+    until the eighth Windows run observed Excel's seven). `ex-point` stays, now on the Reference Outline Point is
     moving.
   - `ex-reference-text`: the layer beneath an editor surface that draws the text with its References
     coloured, with `ex-reference-text-line` its part that scrolls with the field, and
@@ -349,8 +350,8 @@ has a Formula open, or while a Consumer asks for columns to be outlined.
   - `ex-reference-text-shown`: the class on a field while its layer holds the field's value and the
     edit is in that field, which makes the field's own text transparent. *(Named while building
     ticket 29; this entry first gave the layer's name to the field's class too.)*
-  - `ex-reference-pointed`: the span of the Reference Point is writing, shown selected (ADR-0051,
-    2026-09-30).
+  - The span of the Reference Point is writing, shown selected (ADR-0051, 2026-09-30), had a class of its own until
+    ADR-0057's note of 2026-10-01: a highlight paints it since. *(Taken off this list 2026-12-25.)*
 - **Visual Tokens:** `--ex-reference-1` to `--ex-reference-7`, one per place in the palette. Their
   defaults are Excel's, as the eighth Windows run observed them (ADR-0057). Seven is the palette's
   length and lives in C#: it is behaviour, because it decides which References share a colour. A Theme sets
@@ -444,7 +445,8 @@ is added to the stable table, so what a Consumer may style does not grow:
   ([ADR-0206](./0206-a-ranges-tint-is-an-element-of-its-own-and-on-the-paper-the-pinned-tints-multiply-as-one-layer.md)).
 
 UX-4's walk checks each class against the stable table, the internal names, and these prefixes and
-families; a class that matches none fails it, so the next unnamed class is caught by name.
+families; a class that matches none fails it, so the next unnamed class is caught by name. *(2026-12-25: only where the
+walk's steps put it on. The last section holds a class where it is written.)*
 
 ## Not a styling surface: the reload notices *(2026-10-11, [ADR-0123](./0123-shipped-scripts-and-stylesheets-are-minified-and-each-package-asks-for-the-files-it-was-built-with.md))*
 
@@ -552,8 +554,9 @@ Wrapper's stylesheet sets, and nothing a Wrapper renders.
 
 - **Stable classes.** `ex-header-group-toggle`, the button at the left of a Header Group a Consumer
   declared `expanded` on; whether the group is open is its `aria-expanded`, never a class.
-  `ex-hidden-mark` with `ex-hidden-mark-stale / -missing / -error / -modified`, the Hidden Mark on a
-  collapsed group, by the Cell State it says the hidden columns hold.
+  `ex-hidden-mark` with `ex-hidden-mark-stale`, `ex-hidden-mark-missing`, `ex-hidden-mark-error`,
+  `ex-hidden-mark-modified` or `ex-hidden-mark-generated`, the Hidden Mark on a collapsed group, by the Cell State it
+  says the hidden columns hold.
 - **Visual Tokens.** `--ex-header-group-collapsed-icon` and `--ex-header-group-expanded-icon`, each a CSS
   image (an SVG `url(…)`) painted as a mask, so its colour is `--ex-header-group-toggle-color`, which
   defaults to the header's colour. The bare grid's defaults are a right-pointing and a down-pointing
@@ -589,9 +592,9 @@ enter the list here, all **internal**. They are painted only while a Formula is 
 declared `moveReference` beside `referencesIn`.
 
 - `ex-reference-grip`: a grip in the selection overlay, the only rectangle there that takes the pointer, with
-  `ex-reference-grip-top`, `-bottom`, `-left` and `-right` naming an edge's strip, and `ex-reference-grip-topLeft`,
-  `-topRight`, `-bottomLeft` and `-bottomRight` a corner's square. It wears the outline's `ex-reference-1` to
-  `ex-reference-7`.
+  `ex-reference-grip-top`, `ex-reference-grip-bottom`, `ex-reference-grip-left` and `ex-reference-grip-right` naming an
+  edge's strip, and `ex-reference-grip-topLeft`, `ex-reference-grip-topRight`, `ex-reference-grip-bottomLeft` and
+  `ex-reference-grip-bottomRight` a corner's square. It wears the outline's `ex-reference-1` to `ex-reference-7`.
 - `ex-reference-square`: a corner's square, drawn in the Reference's colour with a margin of `--ex-background`.
 - **No Visual Token is added.** The squares take the outline's `--ex-reference-1` to `--ex-reference-7`; their sizes
   are Grid Metrics, emitted inline. The root's `data-ex-reference-drag` (`move`, `nwse` or `nesw`) stands while a grip
@@ -658,3 +661,64 @@ Visual Tokens.
 - **Visual Tokens:** `--ex-group-panel-background`, the header's unless set; `--ex-group-chip-background`,
   `--ex-group-chip-border-color` and `--ex-group-chip-radius`. The MudBlazor and MUI Wrappers set the last three to their filled chip's look. The
   mark of a drop takes `--ex-drop-indicator-color`.
+
+## A class is named in the change that writes it *(2026-12-25)*
+
+The daily hunt ([ADR-0451](./0451-layer-three-reds-are-fixed-by-their-cause-and-the-cause-is-guarded.md))
+met `ex-full-text` under a root, a class no list here gave: the box of a cut text, which stands only while the pointer rests on
+the cell. UX-4's walk had passed over it on every run but one slow one, because it judges the classes its steps put on, and
+nothing asks a new feature for a step. Read from the core's source, 114 more were named nowhere in this document.
+
+**All of them are internal**, by the rule of 2026-10-11: none joins the stable table, and what a Consumer may style is each
+feature's tokens.
+
+- What is cut, read whole under the pointer, `ex-full-text`; and the words where no row is there, `ex-empty`, `ex-empty-words` and
+  `ex-empty-clear` ([ADR-0859](./0859-what-is-cut-is-read-whole-under-the-pointer-and-a-grid-with-no-rows-says-so.md)).
+- Beside and in place of a cell's text: the Cell Button's `ex-cell-button`, `ex-cell-button-cell` and `ex-cell-button-at-focus`
+  ([ADR-0734](./0734-a-consumer-declares-a-cell-button-the-grid-draws-it-and-notifies-its-press.md)); the bar's `ex-cell-bar`,
+  `ex-cell-bar-axis` and `ex-cell-bar-cell`, and the icon's `ex-cell-icon`, `ex-cell-icon-cell` and `ex-cell-icon-alone`
+  ([ADR-0771](./0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)); the mark's
+  `ex-cell-mark` and `ex-cell-mark-cell` ([ADR-0775](./0775-a-consumer-declares-a-mark-in-a-cells-corner-and-the-grid-draws-it.md));
+  an accounting cell's `ex-filled`, `ex-filled-text` and `ex-filled-run`
+  ([ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md)); and
+  a cell's own typeface and size, every class that begins `ex-face-`
+  ([ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md)).
+- A Column's declared editor: the checkbox and its cell, `ex-check` and `ex-check-cell`, and the editor of its write, which
+  shows no field, `ex-editor-unseen` ([ADR-0850](./0850-a-column-declares-the-editor-its-cells-are-written-with.md)); the calendar,
+  `ex-calendar` and every class that begins `ex-calendar-`
+  ([ADR-0851](./0851-a-dates-editor-has-a-calendar-under-it-and-the-text-is-the-one-copy-of-the-day.md)).
+- Around the header: the Search Box, every class that begins `ex-search-`
+  ([ADR-0852](./0852-a-search-is-a-part-of-the-filter-that-looks-across-the-columns-shown.md)); the Filter Row's `ex-filter-row`,
+  `ex-filter-cell` and `ex-filter-field`
+  ([ADR-0853](./0853-the-filter-row-holds-each-columns-condition-as-a-line-of-text.md)); and the Header Button's `ex-header-button`
+  ([ADR-0911](./0911-a-consumer-declares-a-header-button-the-grid-draws-it-and-notifies-its-press.md)).
+- What opens over the grid: the Filter Builder, `ex-builder` and every class that begins `ex-builder-`, with the small button that
+  takes something away, `ex-cross` ([ADR-0855](./0855-conditions-across-columns-are-one-tree-in-the-filter.md)); the Column
+  Panel, `ex-column-panel` and every class that begins `ex-column-panel-`
+  ([ADR-0856](./0856-the-column-panel-shows-hides-and-orders-every-column-in-one-place.md)); the form that sets a width,
+  `ex-width-form` and every class that begins `ex-width-form-`
+  ([ADR-0581](./0581-a-columns-menu-moves-and-sizes-it-without-a-drag.md)); and the computed column's, `ex-computed-form` and every
+  class that begins `ex-computed-form-`
+  ([ADR-0894](./0894-a-user-adds-a-computed-column-to-a-grid-and-the-consumer-holds-it.md)).
+- Rows: the bands of Pinned Rows, `ex-pinned-rows`, `ex-pinned-rows-top`, `ex-pinned-rows-bottom` and `ex-pinned-rows-filler`
+  ([ADR-0600](./0600-pinned-rows-are-the-leading-and-trailing-rows-of-the-result.md)); a group's toggle and its cell, `ex-row-toggle`
+  and `ex-row-toggle-cell` ([ADR-0710](./0710-the-bundled-source-groups-its-rows-and-the-grid-still-computes-nothing.md)); a group
+  row held under the header, `ex-group-row-held`, and the room it leaves, `ex-row-room`
+  ([ADR-0711](./0711-an-open-groups-row-is-held-under-the-header-while-its-rows-scroll-by.md)).
+- Touch ([ADR-0700](./0700-touch-is-the-script-cores-every-chrome-carries-it-and-0-6-0-ships-it-whole.md)): the Selection's handles and
+  its actions button, `ex-selection-handle` and `ex-selection-actions`; a column's handles, `ex-column-handle` and every class that
+  begins `ex-column-handle-`; the editing dialog, `ex-edit-dialog` and every class that begins `ex-edit-dialog-`, with
+  `ex-editor-framed`, `ex-message-framed` and `ex-completion-framed` on what stands in it; and the bar that ends a fill, `ex-fill-bar`.
+- The Error Count, `ex-error-count`, `ex-error-count-some` and `ex-error-count-pending`
+  ([ADR-0381](./0381-a-rule-over-the-whole-collection-is-judged-after-apply-and-refused-at-the-consumers-save.md)), and the slot a
+  Chrome draws its loading indicator in, `ex-loading-indicator` ([ADR-0010](./0010-chrome-seams-column-menu-editor-loading.md)).
+
+**Layer 1 holds the two together, both ways.** `packages/core/test/class-names.test.ts` reads this document, the core's source and
+its stylesheet. A class the core writes and this document does not give fails by name, so it is named, stable or internal, in the
+change that brings it, as a public member is declared where it is added
+([ADR-0201](./0201-the-public-surface-is-what-consumers-chromes-and-the-sibling-products-use.md)). A name given here that the core no longer writes fails too: from
+the stable table it is a contract broken, which a renaming can do without a word. For both to be read, a name is given here in full, or
+by the beginning a family shares, in the words "begins `ex-…-`".
+
+UX-4's walk reads the same names from here, and keeps what only a browser shows: the names made as the grid runs, from a state or from
+a Sheet's data, and that nothing else is worn under the root.

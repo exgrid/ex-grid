@@ -718,12 +718,10 @@ nobody had asked for. What that means when writing a test:
   editor's box is the cell's (ED-9), the runaway auto-scroll stops (SL-14/15), the
   Blazor error UI never shows (CON-5), and every class painted under a root — watched from
   `/features`, `/cells`, `/tones`, `/stripes`, `/marks`, `/appearance` and `/sheet` while their
-  states are put on — is one ADR-0029 names, stable or internal, by name, by an internal prefix
-  (`ex-popover-`, `ex-find-`) or as one of a Sheet's appearance families, transcribed from the ADR
-  (UX-4). A class nothing names fails it by name. What the walk does not put on, it does not
-  check: Placeholder rows (`ex-placeholder`), the pager (`ex-pager`; no route sets `PageSize`), the
-  Size Tip (`ex-size-tip`; no resize is held on a Sheet's headings), the change mark (`ex-changed`),
-  and a loading grid (`ex-loading`), which it meets on the way into a page but does not require.
+  states are put on — is one ADR-0029 names, stable or internal, in full, by the beginning a family
+  shares, or as one of the classes a Sheet's appearance is painted by, read from the ADR (UX-4). A class
+  nothing names fails it by name. What the walk does not put on, layer 1 holds: every class the core's
+  source writes is one the ADR names (`packages/core/test/class-names.test.ts`).
   The Copied Range (`ex-copied-range`) is reached only in a browser with the `clipboardchange`
   event — the installed Chrome and Edge from 143. In a browser without it, Playwright's own
   Chromium and WebKit among them, the walk says so in an annotation and goes on.
@@ -1272,7 +1270,7 @@ nobody had asked for. What that means when writing a test:
   below.
 
 `windows-ime.spec.mjs` is ED-30 with a real IME (ADR-0450): the Microsoft IME, Japanese, which CI's
-`windows-ime` job installs on its Windows runner (`windows/japanese-input.ps1`, Predictive input off),
+`windows-ime` job switches on on its Windows runner (`windows/japanese-input.ps1`, Predictive input off),
 and the Windows runs' cases k1 to k16 (but k15, a case to record) and DC-47's on `/sheet`, `/features` and
 `/sheets`. Every key goes through the OS (`os-input.mjs`'s `osTyped`, which returns once the page has seen
 each key released, in order, by `code`, since a key the IME takes is `Process` by `key`), and so does every

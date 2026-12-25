@@ -7,7 +7,8 @@
 //                                                judged  the run that found this very tree green
 //                                                above   the pull request whose run judges this one with its own
 //                                                waits   'true' where this run is green only once that one is
-//     node tools/scripts/judged-by.mjs wait    in the last job of a run that waits: until the stack's top is judged
+//     node tools/scripts/judged-by.mjs wait    in the last job of a run that waits: until the stack's top is judged, or
+//                                              one of the stack is found not to merge
 //     node tools/scripts/judged-by.mjs repeated    in the first job of a pull request's run: the commit up to which the
 //                                              spec files it changes have passed their repeats (ADR-0056), printed
 //                                              alone; nothing where there is none
@@ -34,6 +35,7 @@ import { fileURLToPath } from 'node:url';
  * @property {(number: number) => Promise<string | null>} queued when a pull request joined the queue, null where it is not in it
  * @property {() => Promise<Group[]>} groups those the queue has started a run for, and neither merged nor dropped
  * @property {(sha: string) => Promise<Run | null>} run what the queue started on a group's commit, null until it has
+ * @property {(on: string, under: number, above: number) => Promise<string[] | null>} conflicts the files in which a pull request conflicts with a commit, as what it changes over the one under it; null where it merges
  * @property {(tree: string) => Promise<string | null>} judged the address of a run that judged the whole of a tree, and found it green
  * @property {(branch: string) => Promise<string | null>} repeated the newest commit of a branch whose run on its pull request ended with the repeats passed
  */
@@ -148,14 +150,24 @@ export async function waitForTop(github, own, pause) {
     const pulls = await github.pulls();
     let { number, sha } = own;
     let run = await started(github, sha, pause);
+    let merges = ''; // the group on which the next of the stack is known to merge
     for (;;) {
         const above = await judgeOf(github, pulls, number, run.began);
         if (above === null) break;
         const groups = await github.groups();
         if (!groups.some((group) => group.sha === own.sha)) throw new Error('The queue has dropped this group: it was taken out, or what is in front of it changed.');
         const next = groups.find((group) => group.parent === sha);
+        if (next?.number !== above && merges !== sha) {
+            // GitHub builds no group for one that conflicts, nor for those that stand on it. It says so nowhere, and builds
+            // what was queued behind the stack in their place.
+            const files = await github.conflicts(sha, number, above);
+            if (files !== null) {
+                throw new Error(`#${above} conflicts with what is in front of it in the queue, in ${files.join(', ')}. Put the stack on main as it is now, push it whole, and queue it when its top is green.`);
+            }
+            merges = sha;
+        }
         if (next !== undefined && next.number !== above) {
-            throw new Error(`The queue holds #${next.number} between #${number} and #${above}, which stands on it. Queue the stack again, as a whole.`);
+            throw new Error(`The queue holds #${next.number} between #${number} and #${above}, which stands on it and merges there. Queue the stack again, as a whole.`);
         }
         const further = next === undefined ? null : await github.run(next.sha);
         if (next === undefined || further === null) {
@@ -172,6 +184,19 @@ export async function waitForTop(github, own, pause) {
     if ((await github.queued(number)) === null) throw new Error(`#${number}, the top of this stack, has left the queue. Queue the stack again.`);
     if ((await github.judged(run.tree)) === null) throw new Error(`What stood on #${number} has left the queue, and nothing has judged this stack. Queue it again.`);
     return { number, url: run.url };
+}
+
+/**
+ * The files in which what changed from `base` to `head` conflicts with the commit `on`; null where it merges. It is merged
+ * as GitHub's queue merges it: on 2026-12-25 git made of thirteen pull requests of a stack the very trees GitHub had made.
+ * @param {string} on @param {string} base @param {string} head @param {string} folder a clone that holds the three @returns {string[] | null}
+ */
+export function conflictsOf(on, base, head, folder = '.') {
+    const merged = git('-C', folder, 'merge-tree', '--write-tree', '--name-only', '--no-messages', `--merge-base=${base}`, on, head);
+    const [tree, ...files] = merged.stdout.trim().split('\n');
+    // It ends with 1 where they conflict, and also where it lacks one of the commits: then it has made no tree.
+    if (!/^[0-9a-f]{40,}$/.test(tree)) throw new Error(`git cannot merge ${head} on ${on}: ${merged.stderr.trim()}`);
+    return merged.status === 0 ? null : files;
 }
 
 /** What the queue names a group's branch: `gh-readonly-queue/main/pr-<number>-<the commit it stands on>`. @param {string} ref */
@@ -212,6 +237,15 @@ function gitHub(repository) {
                 '.workflow_runs[] | {ref: .head_branch, began: .created_at, status, conclusion, url: .html_url, tree: .head_commit.tree_id}',
             );
             return run === undefined ? null : { ...run, number: groupOf(run.ref).number };
+        },
+        conflicts: async (on, under, above) => {
+            const [below] = await ask(`pulls/${under}`, '.head.sha');
+            const [head] = await ask(`pulls/${above}`, '.head.sha');
+            const [base] = await ask(`compare/${below}...${head}?per_page=1`, '.merge_base_commit.sha');
+            // Three trees, and of their files only those that git has to merge line by line: about a second.
+            const fetched = git('fetch', '--quiet', '--depth=1', '--filter=blob:none', 'origin', on, base, head);
+            if (fetched.status !== 0) throw new Error(`#${above} and what is in front of it cannot be fetched: ${fetched.stderr.trim()}`);
+            return conflictsOf(on, base, head);
         },
         // Such a run leaves an artifact named for the tree (ci.yml's verdict job), kept for three days: by then a runner's
         // image and its browsers may have moved. A fork's run is not believed, because its pull request writes what it likes.

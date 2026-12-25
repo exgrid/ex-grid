@@ -19,8 +19,8 @@ on:
   merge_group:
     types: [checks_requested]
   schedule:
-    # Weekly long run: Monday 03:17 UTC.
-    - cron: '17 3 * * 1'
+    # Weekly long run: Sunday 17:17 UTC, in the hours in which the fewest runs begin (ADR-0920 section 5).
+    - cron: '17 17 * * 0'
   workflow_dispatch:
     inputs:
       long:
@@ -58,6 +58,10 @@ env:
   # Coverage is measured where it is read, on main for the badges, and on the weekly run or a dispatch: it gates
   # nothing, and on a pull request it took five minutes of runners to report (ADR-0920).
   COVERAGE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && !inputs.version }}
+  # A checkout that goes silent is given up after half a minute, and tried again by the action itself: git waits for a
+  # server without an end, and a checkout that hangs holds up its whole run (ADR-0920 section 9).
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '30'
 
 jobs:
   # What this run has to judge. Everything, unless a run has judged this very tree green already (ADR-0920
@@ -130,14 +134,14 @@ jobs:
             echo "layer3=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # A pull request's HEAD is its merge commit, whose first parent is the base's tip. The top of a stack is
-          # judged for every pull request under it, so what it changes is counted from main.
-          from=HEAD^1
-          case "${BASE}" in main | release/*) ;; *) from=$(git merge-base origin/main HEAD) ;; esac
+          # What a pull request changes is counted from main, because the top of a stack is judged for every one under it.
+          # Neither its base nor its merge commit says that it stands on others: where GitHub keeps the stack, the base
+          # reads `main` for each of them, and the merge commit's first parent holds those under it.
+          case "${BASE}" in release/*) from=HEAD^1 ;; *) from=$(git merge-base origin/main HEAD) ;; esac
           echo "from=$(git rev-parse "${from}")" >> "$GITHUB_OUTPUT"
           changed=$(git diff --name-only --no-renames "${from}" HEAD)
           # Whether any of these jobs of this workflow reads differently than it did, its comments aside. A change to
-          # another job is none of theirs: the desktop rows alone take half an hour. Without yq both would read as
+          # another job is none of theirs: the desktop rows alone take ten minutes. Without yq both would read as
           # nothing, and so as equal: it is asked for by name first.
           yq --version
           ci=.github/workflows/ci.yml
@@ -748,18 +752,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # ED-30 with a real IME (ADR-0450's note of 2026-11-02): the Microsoft IME, Japanese, installed on the
-  # hosted runner (about half an hour, as Windows capabilities), its Predictive input off, and the
-  # Windows runs' cases k1 to k16 and DC-47's typed through Windows' input queue on /sheet, /features and
-  # /sheets: on the React host, and under the MudBlazor Chrome on both Blazor hosts, the Server host also
-  # behind 150 ms. A job of its own beside windows-desktop, so the install runs while that job does.
-  # Triggered as the desktop rows are.
+  # ED-30 with a real IME (ADR-0450's note of 2026-11-02): the Microsoft IME, Japanese, which the hosted
+  # runner has, its Predictive input off, and the Windows runs' cases k1 to k16 and DC-47's typed through
+  # Windows' input queue on /sheet, /features and /sheets: on the React host, and under the MudBlazor
+  # Chrome on both Blazor hosts, the Server host also behind 150 ms. A job of its own beside
+  # windows-desktop, so that neither waits for the other. Triggered as the desktop rows are.
   windows-ime:
     name: ED-30 with a real IME (Windows, Japanese)
     needs: [changes, hosts]
     if: github.event_name == 'schedule' || inputs.long == true || inputs.desktops == true || needs.changes.outputs.desktops == 'true'
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
@@ -789,7 +792,7 @@ jobs:
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
       - name: Japanese input and the Microsoft IME
-        timeout-minutes: 45
+        timeout-minutes: 30
         run: ./tests/browser/windows/japanese-input.ps1
 
       # Every host and browser runs, whichever failed before it, and the step fails if any did. Each stops
@@ -951,15 +954,18 @@ jobs:
           retention-days: 7
 
   mudblazor-floor:
-    name: WR-10, layer 3 at the MudBlazor floor against ${{ matrix.hosting }} on ${{ matrix.browser }} (Linux, headed)
+    name: WR-10, layer 3 at the MudBlazor floor against ${{ matrix.hosting }} on ${{ matrix.browser }}, shard ${{ matrix.shard }}/2 (Linux, headed)
     needs: [changes, mudblazor-floor-hosts]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # In two shards, or it is what a run that changes a Wrapper waits for: whole, it took eight minutes, after three for
+    # its hosts, where the rest of layer 3 is done in seven (ADR-0920 section 9).
     strategy:
       fail-fast: false
       matrix:
         hosting: [wasm, server]
         browser: ${{ fromJSON(needs.changes.outputs.browsers) }}
+        shard: [1, 2]
     env:
       # The tests that run under a Wrapper: those whose file, describe or title names MudBlazor or mud
       # (the ?chrome=mud variants among them), and, by name, those that open a page under a Wrapper
@@ -994,12 +1000,13 @@ jobs:
         run: >
           ./lanes.sh 4
           npx playwright test --grep "$WRAPPED" --project=${{ matrix.browser }} ${{ matrix.browser == 'chrome' && '--project=chrome-150' || '' }}
+          --shard=${{ matrix.shard }}/2
 
       - name: Keep the run's records
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: layer3-records-mudblazor-floor-${{ matrix.hosting }}-${{ matrix.browser }}
+          name: layer3-records-mudblazor-floor-${{ matrix.hosting }}-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             verification/
             tests/browser/test-results/
@@ -1013,22 +1020,30 @@ jobs:
   # Layer 2 sees markup and a component's state, not focus or timing: it adds to the floor run and replaces
   # nothing.
   mudblazor-range:
-    name: WR-10, the Wrappers' layer 2 at every MudBlazor of their range
+    name: WR-10, the Wrappers' layer 2 at every MudBlazor of their range, half ${{ matrix.half }}/2
     needs: mudblazor-floor-hosts
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # Every second version each, for the reason the floor's layer 3 is in two shards: the eleven of 2026-12-25 took
+    # seven minutes one after the other.
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     steps:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/dotnet
 
-      - name: Every listed stable version within the range
+      - name: This half of the listed stable versions within the range
         id: versions
         env:
           RANGE: ${{ needs.mudblazor-floor-hosts.outputs.range }}
+          HALF: ${{ matrix.half }}
         run: |
-          versions=$(node tools/scripts/mudblazor-range.mjs "${RANGE}")
-          echo "${versions}" | tee -a "$GITHUB_STEP_SUMMARY"
+          all=$(node tools/scripts/mudblazor-range.mjs "${RANGE}")
+          versions=$(awk -v half="${HALF}" 'NR % 2 == half % 2' <<<"${all}")
+          echo "${versions:-The range lists one version, and the other half runs it.}" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "versions=$(echo ${versions})" >> "$GITHUB_OUTPUT"
 
       - name: Each Wrapper's layer 2 at each version
@@ -1176,10 +1191,14 @@ jobs:
           retention-days: 30
 
   # The one check main's ruleset asks for, green only when every job of the run was, or was left out for a reason
-  # the changes job gives. It runs whatever became of them: a job its `if` skips counts as passed for a required check,
-  # so a run with a red job would otherwise read as green. Only a run that is called off does without it: the check then
-  # says cancelled, which counts as not passed, and the run is over, where it waited for a runner and held back the run
-  # that replaced it. A job that ran out of time or got no machine calls no run off, and is red here (ADR-0920 section 9).
+  # the changes job gives. A job its `if` skips counts as passed for a required check, so it runs whatever became of the
+  # others: a run with a red job would otherwise read as green. Two kinds of run do without it.
+  # - One that is called off: the check then says cancelled, which counts as not passed, and the run is over, where it
+  #   waited for a runner and held back the run that replaced it. A job that ran out of time or got no machine calls no run
+  #   off, and is red here (ADR-0920 section 9).
+  # - One whose changes job passed and left the judging to another run, with nothing here to wait for: the check is then
+  #   skipped, and no runner is asked for to say so. The queue has five runs of a stack under way at a time and goes on up
+  #   it as they end, so each job of theirs is a wait for a runner on the way to the top (its section 8).
   # The job carries the name the ruleset has asked for since the merge queue was turned on (ADR-0690), when it judged
   # the React host's shards alone, and the queue merged while the other hosts were still running. A ruleset is changed
   # by hand, and every open pull request reports this name: it is renamed when the ruleset is (ADR-0920).
@@ -1201,7 +1220,7 @@ jobs:
       - mudblazor-floor-hosts
       - mudblazor-floor
       - mudblazor-range
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.rest != 'false' || needs.changes.outputs.waits == 'true') }}
     runs-on: ubuntu-24.04
     # In the queue it may wait for the top of its stack, whose run may wait for runners.
     timeout-minutes: ${{ needs.changes.outputs.waits && 180 || 5 }}

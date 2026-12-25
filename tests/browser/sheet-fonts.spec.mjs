@@ -66,6 +66,9 @@ async function setFont(page, grid, { name, size }) {
     }
     await frame.getByRole('button', { name: 'OK', exact: true }).click();
     await expect(frame).toHaveCount(0);
+    // Reading the typeface's widths asks for faces of the page's own fonts, for the signs it lacks, and the grid is drawn
+    // again as they arrive (ADR-0630), after it said it had settled: a cell found before that is no longer in the page.
+    await page.evaluate(() => document.fonts.ready);
     await settled(grid);
 }
 

@@ -534,10 +534,17 @@ test('a scroll frame makes at most one interop call, whatever is painted (PF-1) 
     await openWide(page);
     await countGridInterop(page);
 
+    const moved = async (axis, step, frames) => {
+        const motion = await scrollFrames(page, axis, step, frames);
+        // On a slow circuit the rows asked for come after the motion's own window has closed (ADR-0451, the hunt of
+        // 2026-12-25): the calls are counted once the host has said all it will.
+        await circuitQuiet();
+        return { ...motion, calls: await page.evaluate(() => ({ ...globalThis.__exInterop })) };
+    };
     const motions = {
-        'rows, one per frame': await scrollFrames(page, 'scrollTop', 28, 60),
-        'columns, one per frame': await scrollFrames(page, 'scrollLeft', 90, 60),
-        'a fling, two Viewports per frame': await scrollFrames(page, 'scrollTop', 1200, 20),
+        'rows, one per frame': await moved('scrollTop', 28, 60),
+        'columns, one per frame': await moved('scrollLeft', 90, 60),
+        'a fling, two Viewports per frame': await moved('scrollTop', 1200, 20),
     };
 
     for (const [motion, { frames, events, calls }] of Object.entries(motions)) {

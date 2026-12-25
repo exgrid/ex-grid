@@ -109,7 +109,8 @@ decision's own pull request. The verdict names it, and re-running the failed job
 - **The repeats of changed specs start only when there is one to repeat** (ADR-0056 rule 4), a runner a host rather than
   one a host and browser. Six runners used to start on every pull request to say that nothing had changed.
 - **The desktop rows and the MudBlazor floor run for a change to their own jobs**, not for any line of the workflow
-  that holds them: the IME's rows alone take half an hour (ADR-0450 runs them so that a change to them is proved).
+  that holds them: the IME's rows alone took half an hour (ADR-0450 runs them so that a change to them is proved;
+  since its note of 2026-12-25 they take ten minutes).
 - **Layer 3's jobs leave `verification/` out of their checkout.** It is 746 MB of filed records, and each job
   uploaded all of it again with its own.
 - **WebAssembly's host is published without its compressed copies.** What serves it here sends the plain files alone, and
@@ -120,6 +121,19 @@ decision's own pull request. The verdict names it, and re-running the failed job
 
 The hunt runs in lanes too, in 31 jobs where it had 85, and never more than six at once. It finds the same: every
 test ten times over, and once widened.
+
+*(2026-12-25)* **What the clock starts, it starts when the fewest are waiting.** The hunt was asked for at 04:23 UTC, the
+weekly run on Monday at 03:17 and the Upstream Watch on Monday at 05:47, and Dependabot opened its pull requests of the
+week on Tuesday at 08:25, a whole run each and all at once: all in hours in which pull requests are pushed. Over the three
+weeks to that day the quietest seven hours in a row were 15:00 to 22:00 UTC: 53 of the 1,099 runs that the clock did not
+start began in them, and 53 of 401 without the last and busiest day. All four now ask in those hours: the hunt at 15:23
+every day, the weekly run on Sunday at 17:17, the Upstream Watch on Sunday at 19:47, and Dependabot on Monday at 16:30.
+What they judge is the same. GitHub has started the hunt six to eight hours after its time since 2026-12-20, so it asks
+at the beginning of those hours.
+
+*(2026-12-25)* On a pull request that changes what the hunt runs through, its check of itself takes two runners where it
+took six. Nothing waits for it, and its six stood in front of the pull request's own run: #877's had 22 jobs waiting for a
+runner while its hunt's check held six.
 
 ### 6. Two branches do not write the same line
 
@@ -169,11 +183,28 @@ all of it**, because its tree holds every pull request under it. What the top ch
 MudBlazor floor, the desktop rows and the repeats of changed specs see what the lower ones changed. Which pull request is
 the top is said by `tools/scripts/judged-by.mjs`, in the first job of each run.
 
+*(Mended after 0.7.0: in a stack that GitHub keeps, each pull request says that `main` is its base, and its merge commit
+stands on those under it. Read as one that stands alone, the top saw its own files only. So when ExPivot's seventeen (#691
+to #799) went into `main` on 2026-12-25, four of their spec files had not been repeated, and the fourteen files they change
+in the Wrapper had not been run at the MudBlazor floor: the next stack's run did that, and a Hunt of `main` the repeats. No
+other test was left out, because everything else is run on the whole tree. It is counted from `main` now, whatever the
+base says.)*
+
 - **On its own branch**, a pull request is judged by the highest of its stack whose branch holds its commit. One pushed
-  without those above it is held by none of them, and judges itself.
+  without those above it is held by none of them, and judges itself. So does one whose stack does not reach `main` yet when
+  it asks, some seconds after it is opened: all branches are pushed in one push, and the pull requests opened right after it
+  from the bottom up. (Of 31 opened from the top down on 2026-12-25, six asked before the lowest was there.)
 - **In the queue**, GitHub starts a run for every pull request of a stack, has five of them unfinished at a time, and
   merges none before those in front of it are green. So **the lowest waits for the run of the highest, and those between
   are green at once**, which lets the queue go on up the stack. One runner waits, however tall the stack is.
+- **A run that judges nothing, and waits for nothing, is one job long.** Its verdict is skipped, and GitHub counts a
+  required check whose job was left out by its condition as passed, without a runner. While every runner is busy each job is
+  a wait for one: of the stack of seventeen that joined the queue on 2026-12-25 (#694 to #778), the fifteen between waited 26
+  minutes in all for their first job and 31 for a verdict that said nothing, five at a time, and the top's run began
+  eighteen and a half minutes after the stack had joined. The verdict is left out only where the `changes` job passed and
+  said who judges. Where that job failed the check is red, and where the run was called off it is cancelled, which does not
+  count as passed: tried on a scratch branch (runs 51735522398 and 51735522382), and held by a test of the condition as
+  `ci.yml` has it.
 - **`main` still takes nothing that nobody judged.** The lowest is green only when the top's run is green, the top is
   still in the queue, and a run has judged that very tree whole. Anything else makes it red, and GitHub takes the whole
   stack out. Where nothing above it is in the queue, a pull request judges itself. One gap of seconds is left: a top that
@@ -184,11 +215,19 @@ the top is said by `tools/scripts/judged-by.mjs`, in the first job of each run.
   two times that GitHub wrote down and never moves, when a pull request joined the queue and when a group's run began
   (the spine's sixth rule). `tools/scripts/judged-by.test.mjs` runs the rule in a made-up queue, where stacks join
   whole and in parts, are red, and lose a pull request on the way.
+- **Where one of a stack conflicts with what is in front of it, the lowest says so.** GitHub builds no group for that one,
+  nor for those that stand on it. It keeps them all in the queue, says nothing, and builds what was queued behind the
+  stack in their place. That stopped a stack of seventeen twice on 2026-12-25 (#691 to #799): #802 had reached `main` in
+  the minute the stack was queued, and #796 changes the same line. The first time the lowest found #803 where #796
+  belonged and asked for the stack to be queued again as it was; the second time it waited for a top that could not come,
+  and would have for three hours. So where the next of its stack has no group, the lowest merges it as the queue does,
+  what it changes over the one under it (`git merge-tree`, which makes the same tree as each of the thirteen groups
+  GitHub had built of that stack). Where that conflicts, its check is red and names the pull request and the files.
 - **What it gives up.** A commit of `main` from inside a stack has passed nothing by itself, not even a build, which a
   `git bisect` may meet; and a red at the top does not say which pull request caused it. Each was judged on its own while
   it was the top, where it was pushed before the next one stood on it. The train had this rule (ADR-0690: ready pull
   requests merge together, and CI judges them once).
-- **A green check on a lower pull request says only that another is to be read**, and its run's summary names it. The
+- **The check of a lower pull request is skipped, and says nothing of it.** Its run's summary names the one to read. The
   bypass, which merges a pull request green on its head, is for one that nothing stands on.
 - **It is for stacks of this repository's branches bound for `main`**, because the queue stands behind it. A pull request
   into a release branch, or one that only a fork's stands on, judges itself.
@@ -243,6 +282,10 @@ from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minu
 - **What is asked of the built npm packages is a job of its own**, beside the Script Core's own checks: an application
   takes them, and the C# engines are asked the questions they are.
 - **The Server host is published without its compressed copies too** (section 4): writing them took 20 of its 26 seconds.
+- **What a change to a Wrapper asks for besides is cut as well** (WR-10; added after 0.7.0). Layer 3 at the MudBlazor floor
+  is two shards for each host, and the Wrappers' layer 2 at the versions of their range two halves. Each was one job of
+  seven to eight minutes, after the three that the floor's hosts take, so a run with a Wrapper in it took 13.6 minutes
+  (run 51751076558), and most stacks have one.
 - **A run that another replaces ends at once.** GitHub starts no run of a pull request while the one before it is ending,
   and that one's verdict waited for a runner to say that it had been called off. Of 103 runs in sixteen hours 34 were held
   back so, by 26 seconds in the middle and by seven minutes at most. The verdict of a run called off is now cancelled with
@@ -251,6 +294,10 @@ from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minu
 - **A download cut off half way is tried again**, in the .NET action and the Upstream Watch, and the check that installs
   the packages asks the registry for what it held an hour ago. A run turned red on each of these in the week of 2026-12-18
   and green when it was run again.
+- **A checkout that goes silent is given up after half a minute and tried again** (added after 0.7.0). Git waits for a
+  server without an end: three checkouts of 2026-12-25 stood for ten minutes or more without a word, and each held up its
+  whole run. A sound one takes two to fifteen seconds. `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, at the top
+  of the workflow, end such a transfer, and actions/checkout tries three times by itself.
 
 **What it costs.** A run asks for seventeen of the organization's twenty runners at once, where it asked for ten, and for
 some ten runner minutes more. Two that start together therefore wait for each other, and the pair ends about when it did

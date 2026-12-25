@@ -21,8 +21,8 @@ name: Hunt
 
 on:
   schedule:
-    # Daily, 04:23 UTC: off the hour, and clear of the weekly long run (ci.yml, Monday 03:17).
-    - cron: '23 4 * * *'
+    # Daily, 15:23 UTC: off the hour, and in the hours in which the fewest runs begin (ADR-0920 section 5).
+    - cron: '23 15 * * *'
   workflow_dispatch:
     inputs:
       repeat:
@@ -137,7 +137,9 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      max-parallel: 4
+      # One at a time on a pull request, beside one of the widened run's: nothing waits for this check, and the pull
+      # request's own run of CI waits for the same runners (ADR-0920 section 5).
+      max-parallel: ${{ github.event_name == 'pull_request' && 1 || 4 }}
       matrix:
         hosting: [wasm, server, react]
         project: [chrome, msedge]
@@ -221,7 +223,7 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: ${{ github.event_name == 'pull_request' && 1 || 2 }}
       matrix:
         hosting: [wasm, server, react]
         project: [chrome, msedge]

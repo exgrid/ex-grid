@@ -442,6 +442,39 @@ finished had one red in layer 3, a race of the test's own:
    then asks: 15 of 15 on the same still wire, and 30 of 30 without. A test that expects a refusal first sees what the
    refusal is about.
 
+## The first hunt in lanes, 2026-12-25
+
+The hunt of `main` at cc3acff5b (run 51779326422) had eight tests red, all of them widened: a round trip of 150 ms under
+everything and a quarter of the CPU, now with four tests at once on a runner. One cause was the product's.
+
+1. **The box of a cut text was given all of the text** (`circuit.spec.mjs`, three large pastes, Server host, Chrome and
+   Edge). The pointer, left where the paste was made, came to rest on a cell holding one word of 100,000 letters, and the
+   page stood still until the circuit was gone. ADR-0859 has the figures and what the box is given now (#879). CI had been
+   green over it for two days, those tests taking 9 to 11 s where they had taken 0.8.
+
+2. **PF-1 read its counters before the rows it had asked for came** (`virtualisation.spec.mjs`, Server host, both
+   browsers). It counts what crosses until 600 ms after a fling's last frame, and on this circuit the first answer took
+   longer. It now reads them once the wire is quiet. With a round trip of 1.5 s it was red as it stood and is green so.
+
+3. **A character raced the fling's settle** (`sheet.spec.mjs`, ST-2 as refined, Server host, Edge). The Window is asked for
+   once a fling has stood still for 150 ms, and the key came later than that: the edit, still untyped, had closed first,
+   as ADR-0007 has it. The test counted on the round trip to hold the Window back, which it has not done since the grid's
+   core moved into the browser (ADR-0350). It now keeps the scroll moving until the character is in the field; a key held
+   back by half a second was red as it stood and is green so.
+
+4. **A cell was read while the page's own typeface was still arriving** (`sheet-fonts.spec.mjs`, SH-224, Server host,
+   Chrome). A face that loads late has its glyphs measured again and the grid drawn anew (ADR-0630), and the cell in hand
+   was no longer in the document. The test now waits for `document.fonts.ready` before the grid is settled.
+
+5. **Seventy-six pages did not fit in three minutes** (`navigation.spec.mjs`, RI-3, WebAssembly, Edge): the time given to
+   the test stood still while the index grew. It now grows with the entries.
+
+6. **A class no document names stood under a root for a moment** (`presentation.spec.mjs`, UX-4, React host, Edge): the box
+   of a cut text again, `ex-full-text`, there only while the pointer rests on the cell, which one slow run gave it time to
+   do. The walk judges what its steps put on, and 114 more classes brought by the features since October had never been
+   met. ADR-0029 names them all now, and layer 1 reads the core's source for a class it does not name
+   (`packages/core/test/class-names.test.ts`): none of the features' own runs had been told.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs
