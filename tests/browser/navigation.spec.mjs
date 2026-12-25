@@ -52,8 +52,10 @@ test('RI-2: the Row Identity demo that was at / is at /identity @blazor', async 
 });
 
 test('RI-3: every page opens from the index, names itself, and leads back to it (clean console) @blazor', async ({ page }) => {
-    test.setTimeout(180_000);
     const entries = await indexEntries(page);
+    // One test opens every page, so its time follows how many there are: a page takes under a second, and up to three in
+    // the widened hunt (hunt.yml), where 76 of them no longer fitted the three minutes this had.
+    test.setTimeout(60_000 + entries.length * 5_000);
     expect(entries.length).toBe(routedPages().length);
     for (const { href, title } of entries) {
         await page.goto(`/${href}`);
