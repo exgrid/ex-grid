@@ -8,9 +8,11 @@
 import type { CopyFlavours } from '../clipboard/clipboard-data';
 import type { VisualRect } from './menu-popover';
 import { isA } from './any-window';
-import { familyNames, fontReadName, measuredGlyphs, runLength, weightsOf, type CellWeight, type FontKey, type FontReading, type HeardFont, type WeightReading } from '../columns/measured-font';
-import type { GridClock } from '../source/grid-clock';
-import { systemClock } from '../source/grid-clock';
+import {
+    familyNames, fontReadName, measuredGlyphs, runLength, weightsOf, type CellWeight, type FontKey, type FontReading, type HeardFont,
+    type WeightReading,
+} from '../columns/measured-font';
+import { systemClock, type GridClock } from '../source/grid-clock';
 import { itemAt } from '../must';
 
 /** The Scrollbar Gutter and the scroller's content box, as one report. */
@@ -476,3 +478,7 @@ export const browserReports: BrowserReports = Object.freeze({
         return /mac|iphone|ipad|ipod/i.test(userAgentData === undefined ? navigator.platform : userAgentData.platform);
     },
 });
+
+/** How long scrolling must have stood still before a fling's Placeholders are painted over (ADR-0004), and
+ * a Selection before it is announced (ADR-0033). */
+export const settleDelayMs = 150;

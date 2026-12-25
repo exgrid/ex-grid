@@ -9,7 +9,6 @@ import { showCaret } from './caret-shown';
 import { ownStepInputs } from './edit-history';
 import { isImeKey } from './ime-key';
 import type { OpenEdit } from './open-edit';
-import type { GridEditIntent } from '../cells/edit-intent';
 
 /** The input events the root holds while a commit is pending. A key, a press, a drag and what follows a press, typed
  * text and a composition, and the clipboard's three commands. A move with no button down is the hover's, and passes. */

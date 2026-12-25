@@ -9,6 +9,7 @@ import type { GridSource } from '../source/grid-source';
 import type { RowKey } from '../source/row-key';
 import type { UserWrite } from './user-writes';
 import type { EditHistory, EditState } from './edit-history';
+import { gridLabelIds } from '../chrome/command-ids';
 
 /** The choices an edit is made among (ADR-0850): the list, or the answer it waits for. */
 export interface EditChoices {
@@ -126,3 +127,10 @@ export interface ClientPoint {
     readonly x: number;
     readonly y: number;
 }
+
+// The words each mode of the Cell Editor is said in (ADR-0580): Excel's status bar's Enter, Edit and Point.
+export const editorModeLabelIds: Readonly<Record<OpenEdit<unknown>['mode'], string>> = Object.freeze({
+    overwrite: gridLabelIds.editorModeEnter,
+    caret: gridLabelIds.editorModeEdit,
+    point: gridLabelIds.editorModePoint,
+});

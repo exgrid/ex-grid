@@ -37,8 +37,13 @@ export type FindHost<Row> = Pick<GridHost<Row>,
     | 'extent' | 'findPlace' | 'heardNow' | 'inOrder' | 'intentAnswered' | 'invalidate' | 'labelOf' | 'noteUserWrite'
     | 'openingTextAt' | 'options' | 'paintedTextAt' | 'pend' | 'pendStep' | 'reconcileSelection' | 'revealAndFollow'
     | 'revealColumns' | 'root' | 'rowAt' | 'rowNumbered' | 'rowNumberOf' | 'sayRefusal' | 'selection' | 'sequence'
-    | 'slotsOwed' | 'slotsDrawn' | 'source' | 'standFindPlace' | 'state' | 'stepInTurn' | 'supersedeFill'
+    | 'slotsDrawn' | 'slotsOwed' | 'source' | 'standFindPlace' | 'state' | 'stepInTurn' | 'supersedeFill'
     | 'takeChromeFocus' | 'totalRows' | 'verdictOf'>;
+
+// The names of columns, as a request carries them.
+function named<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
+    return frozenList(columns.map(({ column }) => column.name));
+}
 
 /** Whether a Consumer's answer to a Replace All is one: a count, or the cells refused, under a version. */
 function isReplaceResult(value: unknown): value is GridReplaceResult {
@@ -344,7 +349,7 @@ export class FindAndReplace<Row> {
             // From a header the rows are searched from their start (their end, backward): the header rows lie
             // before the first data row (ADR-0333 §3).
             from: selection.isEmpty || fromHeader !== undefined ? undefined : selection.focus,
-            scope, columns: frozenList(this.#grid.options.columns.map(({ column }) => column.name)),
+            scope, columns: named(this.#grid.options.columns),
             rowSequenceVersion: this.#grid.state.rowSequenceVersion,
         });
         const stepping = new AbortController();
@@ -702,7 +707,6 @@ export class FindAndReplace<Row> {
         this.#current = undefined;
         this.#dropHeader();
         const selection = this.#grid.selection;
-        const named = (columns: readonly ResolvedColumn<Row>[]): readonly string[] => frozenList(columns.map(({ column }) => column.name));
         const { columns } = this.#grid.options;
         const request: GridReplaceRequest = Object.freeze({
             ...this.#pattern(), replacement: held.replaceText,
@@ -838,7 +842,7 @@ export class FindAndReplace<Row> {
         // A Selection as the scope searches no header, as a step's does (ADR-0333 §3).
         const headers = scope === undefined ? this.#headers() : [];
         const request: Omit<GridFindAllRequest, 'start' | 'count'> = Object.freeze({
-            ...pattern, scope, columns: frozenList(this.#grid.options.columns.map(({ column }) => column.name)),
+            ...pattern, scope, columns: named(this.#grid.options.columns),
             rowSequenceVersion: this.#grid.state.rowSequenceVersion,
         });
         const list: FindAllHeld<Row> = {
@@ -868,7 +872,7 @@ export class FindAndReplace<Row> {
             throw new RangeError(`listFindAll's list holds ${String(listed.count)} lines: a count is a whole number from 0 (ADR-0470 §7).`);
         }
         const request: Omit<GridFindAllRequest, 'start' | 'count'> = Object.freeze({
-            ...this.#pattern(), columns: frozenList(this.#grid.options.columns.map(({ column }) => column.name)),
+            ...this.#pattern(), columns: named(this.#grid.options.columns),
             rowSequenceVersion: this.#grid.state.rowSequenceVersion,
         });
         const list: FindAllHeld<Row> = {

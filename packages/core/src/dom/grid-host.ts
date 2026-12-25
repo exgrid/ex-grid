@@ -2,17 +2,29 @@
 // GridView: it holds what is its own, and asks the grid for the rest here, naming the members it takes. A part never writes
 // a field of the grid's: what it brings about in the grid is a call the grid answers.
 
-import type { EditVerdict } from '../cells/edit-intent';
+import type { GridPasteIntent } from '../clipboard/paste-intent';
+import type { EditDiscardReason, EditVerdict } from '../cells/edit-intent';
+import type { PendingCommit, GridTurn } from './pending-commit';
 import type { CellPosition, GridExtent } from '../selection/cell';
+import type { HeldSelection } from '../selection/held';
 import type { SelectionRange } from '../selection/range';
+import type { ReadableEdge } from '../paint/selection-styles';
 import type { Selection } from '../selection/selection';
 import type { GridSource, GridSourceState } from '../source/grid-source';
-import type { EntryContext } from './column-editor';
+import type { RowRange } from '../viewport/row-range';
+import type { ViewportGeometry } from '../viewport/viewport-geometry';
+import type { BrowserReports } from './browser-reports';
+import type { ColumnStyles } from './column-styles';
+import type { VisualRect } from './menu-popover';
 import type { FindPlace } from './find-panel';
+import type { WordedRefusal } from './grid-refusal';
 import type { ResolvedColumn } from './grid-column';
-import type { GridTurn, PendingCommit } from './pending-commit';
+import type { EntryContext } from './column-editor';
 import type { TakenOptions } from './taken-options';
+import type { HeaderBand } from './header-band';
 import type { UserWrite } from './user-writes';
+import type { OpenEdit } from './open-edit';
+import type { GridFillIntent } from '../selection/fill-intent';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
 export type PendingDetails<Row> =
@@ -23,6 +35,12 @@ export interface GridHost<Row> {
     // What stands in it now.
 
     readonly root: HTMLElement;
+    /** What the browser reports, and what it is asked to do. */
+    readonly reports: BrowserReports;
+    /** What the ids of the grid's own elements begin with, on its page alone. */
+    readonly ids: string;
+    /** The element that scrolls. */
+    readonly scroller: HTMLElement;
     /** Whether the grid was destroyed: an answer that comes after lands on nothing. */
     readonly destroyed: boolean;
     /** The options in force, checked and resolved. */
@@ -34,25 +52,82 @@ export interface GridHost<Row> {
      * source, so a gesture taken under one source is never taken as under the next. Never handed to a Consumer, who is
      * handed the source's own, `state.rowSequenceVersion` (ADR-0142). */
     sequence(): number;
+    /** The Row Sequence Version every value handed to a Consumer carries. */
+    handedVersion(): number;
     /** How many rows the result holds, those outside the Window included. */
     readonly totalRows: number;
     /** The grid's rows and columns, and its Merged Cells. */
     readonly extent: GridExtent;
+    /** The names of the columns the grid last reconciled with. A handler may have handed over others since, which
+     * `options` holds. */
+    readonly columnNames: readonly string[];
+    /** The rows the last pass resolved to paint, or none before the first. */
+    readonly visible: RowRange | undefined;
+    /** Whether an edit is open. */
+    readonly editing: boolean;
     /** The row at a position, where the Window holds it or the source hands it as a Pinned Row, or none. */
     rowAt(row: number): { readonly row: Row } | undefined;
     /** The number the grid's words name a row by (ADR-0731): the Consumer's, else its place in the order, from 1. */
     rowNumberOf(index: number): number;
     /** That number as the words hold it. */
     rowNumbered(index: number): string;
+    /** Where the column of a name stands, or none where the grid shows no such column. */
+    columnNamed(name: string): number | undefined;
+    /** The box the rows are painted in, which a press on a cell is aimed at. */
+    readonly viewport: HTMLElement;
+    /** The header band. */
+    readonly header: HeaderBand<Row>;
+    /** How tall its cells' part is: the Filter Row stands under it (ADR-0853). */
+    readonly headerPx: number;
+    /** The columns' geometry, and what places a cell by it. */
+    readonly styles: ColumnStyles;
+    /** Where the rows stand, or none before the first pass. */
+    readonly geometry: ViewportGeometry | undefined;
+    /** How far the grid is scrolled across. */
+    readonly scrollLeftPx: number;
+    /** The cell under a pointer on the rows, by arithmetic on its offsets (ADR-0012), or none. */
+    cellUnder(event: MouseEvent): CellPosition | undefined;
+    /** Where a pointer on the rows is in the content's coordinates, or none. */
+    pointOf(event: MouseEvent): { readonly x: number; readonly y: number } | undefined;
+    /** Where the readable area begins over the painted rows, for a handle held at its edge. */
+    readableEdge(visible: RowRange, geometry: ViewportGeometry): ReadableEdge;
+    /** Whether a pointer on the rows or the header is over the Row Headings' strip, which names no column (ADR-0050). */
+    inRowHeadings(event: MouseEvent): boolean;
+    /** The column under a pointer on the header, whatever tier it is in: none in the corner, or past the last column. */
+    columnUnderHeader(event: MouseEvent): number | undefined;
+    /** Whether an event is on what holds the keyboard with no edit open: the grid's own, never a control's inside it. */
+    onGridKeyboard(target: EventTarget | null): boolean;
+    /** Begins or ends a drag of the pointer. The end of one ends what every part of the grid was dragging. */
+    setDragging(dragging: boolean): void;
+    /** Whether touch is the presentation now: its Selection Handle stands, and the mouse's fill handle does not
+     * (ADR-0700). */
+    readonly touchHandles: boolean;
+    /** The visual viewport, while something stands against it (ADR-0262). */
+    readonly visualViewport: VisualRect | undefined;
+    /** Something placed against the visual viewport stands: its moves are heard from here on. */
+    hearVisualViewport(): void;
+    /** Such a thing went: once none stands, it is heard no more. */
+    releaseVisualViewport(): void;
 
     // The Selection, and what is brought into view.
 
     readonly selection: Selection;
+    /** The Selection with the order its positions are written under. */
+    readonly held: HeldSelection;
     /** Drops the Selection where the positions it is written in no longer mean what they meant (ADR-0011): read before a
      * gesture starts from it. */
     reconcileSelection(): void;
+    /** Why the Selection a write would be aimed at went, while nothing has taken its place (ADR-0011), or none. */
+    readonly aimDropped: EditDiscardReason | undefined;
+    /** Where the first key places the Focus while nothing is selected (ADR-0012): the first cell in view, or none. */
+    firstVisibleCell(): CellPosition | undefined;
     /** Takes a gesture's Selection; whether it changed anything. */
     apply(next: Selection): boolean;
+    /** The next pass brings a cell into view, in place of what it was to bring there before (ADR-0012); `toEdit` where
+     * the cell is shown to be edited (ADR-0877). */
+    reveal(target: CellPosition, toEdit?: boolean): void;
+    /** One cell selected and brought into view, where the rows it was found among have just been taken in. */
+    focusAt(target: CellPosition): void;
     /** The next pass brings the Focus's cell into view, and the page follows it (ADR-0204). */
     revealAndFollow(focus: CellPosition): void;
     /** The next pass brings a run of columns into view across only, the rows left where they are. */
@@ -64,6 +139,11 @@ export interface GridHost<Row> {
     labelOf(id: string): string;
     /** A sentence said in the live region: a refusal's, or a held edit's (A11Y-15, A11Y-16). */
     sayRefusal(words: string): void;
+    /** Refuses a copy or a write by name: said in the live region, and told to the Consumer (ADR-0005, ADR-0203).
+     * `column` is the column its words name, and with `row` the cell (ADR-0520). */
+    refuse(refusal: WordedRefusal, column?: number, row?: number): void;
+    /** Any other sentence said in the live region. */
+    say(sentence: string): void;
     /** Another pass is owed: something it paints from has changed. */
     invalidate(): void;
     /** The values summed may have moved: the next pass clears the Selection Summary and asks again (ADR-0130). */
@@ -88,6 +168,10 @@ export interface GridHost<Row> {
     readonly answer: () => void;
     /** The same for a Chrome slot's contents, which may call back twice for one input: it is counted once. */
     readonly answerInput: () => void;
+    /** Shows or takes away the Settled Mark (ADR-0220). */
+    showSettled(settled: boolean): void;
+    /** Something the grid was not settled without has ended: whether it is settled now is looked at. */
+    lookSettled(): void;
     /** Takes `step` behind the inputs held so far, where an answer is out; false where none is, and the caller takes it
      * now (ADR-0240 section 3). */
     stepInTurn(step: () => void): boolean;
@@ -97,8 +181,13 @@ export interface GridHost<Row> {
      * the rows as they stand then, and says whether the commit landed; its gesture is then taken again where `retake`
      * allows. `failed` takes back what an answer that failed leaves. */
     pend<T>(answer: PromiseLike<T>, pending: PendingDetails<Row>, retake: boolean, answered: (value: T) => boolean, failed?: () => void): void;
+    /** Whether what is pending is painted and said as under way: a paste or a fill the Consumer still writes. */
+    readonly pendingUnderWay: boolean;
     /** Runs work that no input of the grid's made in its place in the Input Order (ADR-0240 section 6). */
     inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void>;
+    /** Runs work of the grid's own in its place in the Input Order: at once where nothing is pending, else after the
+     * inputs held so far. */
+    placeWork(work: () => void | PromiseLike<void>): void;
 
     // What a write goes through, whichever gesture makes it.
 
@@ -112,11 +201,24 @@ export interface GridHost<Row> {
      * `again` takes it up with the verdict once it comes (ADR-0380). */
     verdictOf(column: ResolvedColumn<Row>, row: Row, text: string, controller: AbortController,
         pending: Pick<PendingCommit<Row>, 'edit' | 'cancelled'>, retake: boolean, again: (verdict: EditVerdict) => boolean): EditVerdict | undefined;
+    /** The Selection a write key is aimed at, judged on the newest rows the source holds, or none once the key is
+     * answered. */
+    writeTarget(): Selection | undefined;
+    /** Whether a write heard by `heard` may land in a column (ADR-0035). */
+    columnTakes(column: number, heard: unknown): boolean;
+    /** The cells a write would land on, asked of their rows (ADR-0520): `then` raises it, and does not run for a write
+     * refused here. */
+    askTargetRows(targets: readonly SelectionRange[], edit: OpenEdit<Row> | undefined, then: () => void, cancelled?: () => void): void;
     /** Gives up a fill whose rows are still asked for, and says so: a write raised after it stands (the spine's sixth
      * rule). */
     supersedeFill(): void;
     /** Notes a write of the user's own before the Consumer hears it, so the change it brings counts as seen (ADR-0142, D1). */
     noteUserWrite(targets: readonly SelectionRange[]): UserWrite;
+    /** The Consumer has answered such a write: one `refused`, or whose handler threw, is taken back. */
+    userWriteAnswered(write: UserWrite, refused: boolean): void;
+    /** A write of the user's own is followed no further, and an editor that awaited it awaits it no more: where the
+     * write settled, it reads its cell again. */
+    awaitNoMore(write: UserWrite, settled: boolean): void;
     /** Hears a Consumer's handler: `answered` ends the time to refuse in at once, told whether the handler threw. Where the
      * handler answers with a promise that is handed back, and the caller ends it once it settles (ADR-0380 section 2). */
     heardNow(hear: () => unknown, answered: (failed: boolean) => void): PromiseLike<unknown> | undefined;
@@ -125,4 +227,7 @@ export interface GridHost<Row> {
     intentAnswered(intent: { seal(): void; readonly refused: boolean }, written: UserWrite, failed: boolean): void;
     /** Everything `write` writes is one step of the history, where the source has a way to say so (ADR-0790). */
     asOneStep<T>(write: () => T): T;
+    /** Raises a paste's or a fill's intent, which `hear` hands to the Consumer: a write of the user's own over
+     * `targets`. `landed` runs once the Consumer has answered, now or later, refused or not. */
+    raiseWrite(intent: GridPasteIntent | GridFillIntent, controller: AbortController, targets: readonly SelectionRange[], hear: () => unknown, landed: () => void): void;
 }
