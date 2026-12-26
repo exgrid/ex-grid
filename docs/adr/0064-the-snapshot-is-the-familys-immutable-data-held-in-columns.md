@@ -217,6 +217,27 @@ they hold for every reader.**
   256 rows, followed by enough rows to grow its array, failed with an
   `ArgumentOutOfRangeException` rather than loading.
 
+*(2026-12-26, when the Script Core's CSV read was made faster, asked for by the user.)*
+
+- **`@ex-grid/data` reads a million-row CSV of twelve columns (94 MB) in 1.2 to 1.6 s in Chromium, from 3.7 to 4.8.**
+  Both were measured on the same machine, in the same minutes. The page is blocked 122 to 129 ms at a time at most,
+  from 221.
+  - Nothing a caller sees moved: no value, no refusal's words, row or column, no member of the package. The two
+    readers gave the same answer for some 71,000 files made at random, refusals included.
+  - The cost was a string and a `bigint` made for every field. A field is now read from its bytes where they settle
+    it, and only the rest is read from its text, by the parsers that stood before:
+    - a batch of 1,024 records is cut first, then read a column at a time, as `ExGrid.Data` does;
+    - a number of up to fifteen digits, a date in a numeric format and a Boolean are read from their bytes;
+    - a text, or a date, that repeats is told by its bytes, and made into a string once;
+    - a double quote is never settled by the bytes, because a quoted field writes it twice.
+  - The bytes' reading is held to the text's in `csv-readings.test.ts`, over texts made from a seed, and whole files
+    are held to `ExGrid.Data`'s answers in the shared cases (`tests/cases/data/csv-read.json`).
+- **A Decimal column in the Script Core holds its mantissas as 64-bit integers**, until one does not fit; the column
+  then holds `bigint`s, as every one did before. Two such columns of a million rows take 29 MB, from 76. It is so
+  for every way in.
+- **The refusal named is the first record's, then the first declared column's**, as it was. Reading by columns would
+  name the first column's; so once a record is refused, the columns after it are read only up to that record.
+
 ## One package, family-wide, adopted one product at a time
 
 - **`ExGrid.Data` has no dependency outside the framework.** It carries the family's published

@@ -6,28 +6,19 @@
 // shared cases under tests/cases/data hold both languages to.
 //
 // The bytes are cut without decoding them: the separator, CR, LF and the quote are ASCII, and in UTF-8 and
-// Shift-JIS no byte of a multi-byte character is any of them. A batch's bytes are then decoded at once, and a
-// field's text taken from the batch's; a batch that is not valid in the encoding is decoded a field at a
-// time, so the field that is not is refused by row and column.
+// Shift-JIS no byte of a multi-byte character is any of them. The fields are then read column by column
+// (field-readers.ts), from their bytes where those are enough.
 
-import { decimalLimit, maxDecimalScale } from '../decimal';
-import { elementAt, int64Max, int64Min } from '../must';
+import { elementAt } from '../must';
 import { Pacer, type SnapshotReadOptions } from '../pacer';
 import { SnapshotError, grouped } from '../snapshot-error';
 import { builderOf, sealSnapshot, type AnyColumnBuilder, type Snapshot } from '../snapshot';
-import { hasDigit, nonFinite, normalizeDouble, numberReading, parseNumber, parseShort, plainNumber } from './number-text';
+import { CsvBatch, fieldReader, shown, type FieldReader, type Refusal } from './field-readers';
 import { csvPlan, sameIgnoringCase, type CsvEncoding, type CsvPlan, type CsvSchema, type PlannedColumn } from './schema';
-import { Decoding, Tokenizer, doubled, maxRecordBytes, preamble, sourceOf, trimSpaces, type Cut } from './tokenizer';
+import { Decoding, Tokenizer, doubled, maxRecordBytes, preamble, sourceOf, type Cut } from './tokenizer';
 
 /** The records cut, then read, at a time, as ExGrid.Data reads them. */
 const batchSize = 1024;
-
-/** The NaN .NET reads, whatever its sign: `double.NaN`, whose bits are 0xFFF8000000000000, little-endian. A
- * JavaScript NaN's are 0x7FF8000000000000, and the Snapshot keeps a double's bits as they are. */
-const dotnetNaN = Uint8Array.of(0, 0, 0, 0, 0, 0, 0xf8, 0xff);
-
-/** The longest field a refusal shows whole; a longer one is cut, ending in an ellipsis. */
-const shownLength = 60;
 
 /**
  * Reads a CSV under `schema` into a Snapshot (ADR-0064), in slices sized by time that yield between them and
@@ -65,11 +56,6 @@ async function bytesOf(file: Uint8Array | ArrayBuffer | Blob): Promise<Uint8Arra
     return source.kind === 'bytes' ? source.bytes : new Uint8Array(await source.blob.arrayBuffer());
 }
 
-/** A field's text in single quotes, as a refusal shows it, a long one cut short. */
-function shown(text: string): string {
-    return text.length <= shownLength ? `'${text}'` : `'${text.slice(0, shownLength - 1)}…'`;
-}
-
 /** The characters .NET's `char.IsWhiteSpace` takes: JavaScript's `\s` but U+FEFF, and U+0085. */
 const dotnetSpace = /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g;
 
@@ -86,16 +72,11 @@ function times(count: number): string {
     return count === 2 ? 'twice' : `${count} times`;
 }
 
-/** Reads one declared column's field of a record into its builder, or throws the refusal of it: `text` is the
- * field's, or `undefined` when its bytes are not valid in the encoding, and `index` is where the tokenizer
- * holds the field, by which a refusal shows it. */
-type FieldReader = (text: string | undefined, index: number) => void;
-
 /**
  * One read of a CSV: the header matched to the declared columns, then the records read into them a batch at
- * a time, as ExGrid.Data's CsvRead reads them. A batch's records are cut first, then read record after
- * record, so the refusal thrown is the first a record-by-record read meets: a value of a record before a
- * malformed one, a malformed one before the records after it.
+ * a time, as ExGrid.Data's CsvRead reads them. A batch's records are cut first, then read column by column,
+ * and the refusal thrown is the first a record-by-record read meets: a value of a record before a malformed
+ * one, a malformed one before the records after it, and of one record the first declared column's.
  */
 class CsvRead {
     readonly #plan: CsvPlan;
@@ -106,15 +87,7 @@ class CsvRead {
     readonly #readers: readonly FieldReader[];
     readonly #fieldOf: number[];
     readonly #lines: number[] = [];
-    /** The batch at hand: where its bytes begin, their text, or `undefined` when they are not valid in the
-     * encoding, and where each held field's text begins in it, when a character is not always one byte. */
-    #batchFrom = 0;
-    #batchText: string | undefined;
-    #charStarts: Int32Array | undefined;
-    #charEnds: Int32Array | undefined;
-    /** The record being read: its row among the data records, and the line it begins on. */
-    #recordRow = 0;
-    #recordLine = 0;
+    readonly #batch: CsvBatch;
     #columnAt: Map<number, string> | undefined;
     #header: readonly string[] | undefined;
     #expectedFields = -1;
@@ -132,8 +105,9 @@ class CsvRead {
         this.#data = data;
         this.#decoding = new Decoding(encoding);
         this.#tokenizer = new Tokenizer(data, plan.separator);
+        this.#batch = new CsvBatch(data, this.#decoding);
         this.#builders = plan.columns.map(column => builderOf(column.kind, column.name, column.caption));
-        this.#readers = plan.columns.map((column, c) => this.#reader(column, elementAt(this.#builders, c), c === plan.keyOrdinal));
+        this.#readers = plan.columns.map((column, c) => fieldReader(column, elementAt(this.#builders, c), this.#batch, batchSize, c === plan.keyOrdinal));
         this.#fieldOf = plan.columns.map(() => -1);
         this.#headerPending = plan.hasHeader;
         this.#pos = start;
@@ -195,81 +169,27 @@ class CsvRead {
         return sealSnapshot(this.#builders, this.rows, this.#plan.recordKey, 0n);
     }
 
-    /** Reads the batch's records into the columns, record after record. */
+    /** Reads the batch's records into the columns, or throws the first refusal a record-by-record read meets. */
     #readBatch(from: number, records: number): void {
-        const tokenizer = this.#tokenizer;
-        const decoding = this.#decoding;
-        const data = this.#data;
-        const width = this.#expectedFields;
-        const last = records * width - 1;
-        const to = tokenizer.heldStart(last) + tokenizer.heldLength(last);
-        const text = decoding.strict(data.subarray(from, to));
-        this.#batchFrom = from;
-        this.#batchText = text;
-        this.#charStarts = undefined;
-        this.#charEnds = undefined;
-        if (text !== undefined && text.length !== to - from) {
-            // Where each field's text begins and ends in the batch's, counted on from the field before, so each
-            // byte is counted once.
-            const charStarts = new Int32Array(records * width);
-            const charEnds = new Int32Array(records * width);
-            let at = from;
-            let chars = 0;
-            for (let i = 0; i <= last; i++) {
-                const start = tokenizer.heldStart(i);
-                const end = start + tokenizer.heldLength(i);
-                chars += decoding.characters(data, at, start);
-                charStarts[i] = chars;
-                chars += decoding.characters(data, start, end);
-                charEnds[i] = chars;
-                at = end;
-            }
-            this.#charStarts = charStarts;
-            this.#charEnds = charEnds;
+        const batch = this.#batch;
+        batch.take(this.#tokenizer, from, records, this.#expectedFields);
+        // A column read after one that refused a record can only refuse an earlier one: in the same record, the
+        // column declared first is refused.
+        let rows = records;
+        let first: (Refusal & { readonly column: string }) | undefined;
+        for (const [c, reader] of this.#readers.entries()) {
+            const refusal = reader.read(batch, elementAt(this.#fieldOf, c), rows);
+            if (refusal === undefined) continue;
+            first = { ...refusal, column: reader.name };
+            rows = refusal.record;
         }
-        const readers = this.#readers;
-        const fieldOf = this.#fieldOf;
-        for (let r = 0; r < records; r++) {
-            this.#recordRow = this.rows + 1;
-            this.#recordLine = elementAt(this.#lines, r);
-            for (let c = 0; c < readers.length; c++) {
-                const index = r * width + elementAt(fieldOf, c);
-                elementAt(readers, c)(this.#fieldText(index), index);
-            }
-            this.rows++;
-        }
+        if (first !== undefined) throw this.#refuseField(first);
+        this.rows += records;
     }
 
-    /** Held field `index`'s content, with a doubled quote made single, or `undefined` when it is not valid in
-     * the encoding. */
-    #fieldText(index: number): string | undefined {
-        const tokenizer = this.#tokenizer;
-        const start = tokenizer.heldStart(index);
-        const length = tokenizer.heldLength(index);
-        const text = this.#batchText;
-        let value: string | undefined;
-        if (text === undefined) {
-            value = this.#decoding.strict(this.#data.subarray(start, start + length));
-        } else if (this.#charStarts === undefined || this.#charEnds === undefined) {
-            value = text.slice(start - this.#batchFrom, start - this.#batchFrom + length);
-        } else {
-            value = text.slice(elementAt(this.#charStarts, index), elementAt(this.#charEnds, index));
-        }
-        return value !== undefined && (tokenizer.heldFlags(index) & doubled) !== 0 ? value.replaceAll('""', '"') : value;
-    }
-
-    /** Held field `index` as a refusal shows it: its text, or its bytes decoded leniently when they are not valid. */
-    #show(index: number, text: string | undefined): string {
-        if (text !== undefined) return shown(text);
-        const tokenizer = this.#tokenizer;
-        const start = tokenizer.heldStart(index);
-        const lenient = this.#decoding.lenient(this.#data.subarray(start, start + tokenizer.heldLength(index)));
-        return shown((tokenizer.heldFlags(index) & doubled) !== 0 ? lenient.replaceAll('""', '"') : lenient);
-    }
-
-    /** A refusal of the record being read, in `column`. */
-    #refuseField(column: string, reason: string): SnapshotError {
-        return new SnapshotError(`${reason} (line ${grouped(this.#recordLine)}).`, { row: this.#recordRow, column });
+    /** The refusal of a field of the batch at hand. */
+    #refuseField({ record, column, reason }: Refusal & { readonly column: string }): SnapshotError {
+        return new SnapshotError(`${reason} (line ${grouped(elementAt(this.#lines, record))}).`, { row: this.rows + record + 1, column });
     }
 
     /** A refusal of the record at hand — the one after the last read — in `column`, or in none. */
@@ -404,158 +324,6 @@ class CsvRead {
         }
         return column === undefined ? this.#refuse(undefined, `in field ${field + 1} of the record, ${reason}`) : this.#refuse(column, reason);
     }
-
-    /** The reader of a declared column, by its kind, into `builder`, which is of that kind. */
-    #reader(column: PlannedColumn, builder: AnyColumnBuilder, isKey: boolean): FieldReader {
-        const blanks = column.blankText.filter(text => text !== '');
-        const isBlank = (text: string | undefined): boolean => text === '' || (text !== undefined && blanks.includes(text));
-        const refuse = (reason: string): SnapshotError => this.#refuseField(column.name, reason);
-        const show = (index: number, text: string | undefined): string => this.#show(index, text);
-        switch (builder.kind) {
-            case 'text': {
-                const name = this.#decoding.name;
-                return text => {
-                    if (isBlank(text)) {
-                        if (isKey) throw refuse('the Record Key is Blank');
-                        builder.appendBlank();
-                        return;
-                    }
-                    if (text === undefined) throw refuse(`the text is not valid ${name}`);
-                    builder.append(text);
-                };
-            }
-            case 'decimal': {
-                const reading = numberReading(column);
-                return (text, index) => {
-                    if (isBlank(text)) {
-                        builder.appendBlank();
-                        return;
-                    }
-                    const value = text === undefined ? undefined : trimSpaces(text);
-                    const short = value === undefined ? undefined : parseShort(value, reading);
-                    if (short !== undefined) {
-                        builder.append(BigInt(short.negative ? -short.mantissa : short.mantissa), short.scale);
-                        return;
-                    }
-                    const parsed = value === undefined ? undefined : parseNumber(value, reading);
-                    if (parsed === undefined || parsed.status === 'notANumber') throw refuse(`${show(index, text)} is not a number`);
-                    if (parsed.status === 'ok' && parsed.scale <= maxDecimalScale) {
-                        const magnitude = parsed.digits === '' ? 0n : BigInt(parsed.digits);
-                        if (magnitude < decimalLimit) {
-                            builder.append(parsed.negative ? -magnitude : magnitude, parsed.scale);
-                            return;
-                        }
-                    }
-                    throw refuse(`${show(index, text)} has more digits than a Decimal holds exactly`);
-                };
-            }
-            case 'integer': {
-                const reading = numberReading(column);
-                return (text, index) => {
-                    if (isBlank(text)) {
-                        if (isKey) throw refuse('the Record Key is Blank');
-                        builder.appendBlank();
-                        return;
-                    }
-                    const value = text === undefined ? undefined : trimSpaces(text);
-                    const short = value === undefined ? undefined : parseShort(value, reading);
-                    if (short !== undefined && !short.hasPoint) {
-                        builder.appendSafe(short.negative ? -short.mantissa : short.mantissa);
-                        return;
-                    }
-                    const parsed = value === undefined ? undefined : parseNumber(value, reading);
-                    if (parsed !== undefined && parsed.status !== 'notANumber' && !parsed.hasPoint) {
-                        if (parsed.status === 'ok') {
-                            const magnitude = parsed.digits === '' ? 0n : BigInt(parsed.digits);
-                            const whole = parsed.negative ? -magnitude : magnitude;
-                            if (whole >= int64Min && whole <= int64Max) {
-                                builder.append(whole);
-                                return;
-                            }
-                        }
-                        throw refuse(`${show(index, text)} is outside the range of a 64-bit Integer`);
-                    }
-                    throw refuse(`${show(index, text)} is not an integer`);
-                };
-            }
-            case 'double': {
-                const reading = numberReading(column);
-                return (text, index) => {
-                    if (isBlank(text)) {
-                        builder.appendBlank();
-                        return;
-                    }
-                    if (text === undefined) throw refuse(`${show(index, text)} is not a number`);
-                    const value = trimSpaces(text);
-                    const plain = plainNumber(value, reading);
-                    const normal = plain === undefined ? normalizeDouble(value, reading) : undefined;
-                    // Only NaN and Infinity are read past the column's separators.
-                    const number = plain !== undefined ? plain : normal === undefined ? nonFinite(value) : Number(normal);
-                    if (number === undefined) throw refuse(`${show(index, text)} is not a number`);
-                    if ((number === Number.POSITIVE_INFINITY || number === Number.NEGATIVE_INFINITY) && hasDigit(value)) {
-                        throw refuse(`${show(index, text)} is outside the range of a Double`);
-                    }
-                    if (Number.isNaN(number)) builder.appendBytes(dotnetNaN, 0);
-                    else builder.append(number);
-                };
-            }
-            case 'date': {
-                const formats = column.dateFormats;
-                const reason = formats.length === 1
-                    ? `is not a date in the format '${elementAt(formats, 0).format}'`
-                    : `is not a date in any of the formats ${formats.map(format => `'${format.format}'`).join(', ')}`;
-                return (text, index) => {
-                    if (isBlank(text)) {
-                        builder.appendBlank();
-                        return;
-                    }
-                    if (text !== undefined) {
-                        const value = trimSpaces(text);
-                        for (const format of formats) {
-                            const ticks = format.read(value);
-                            if (ticks !== undefined) {
-                                builder.append(ticks);
-                                return;
-                            }
-                        }
-                    }
-                    throw refuse(`${show(index, text)} ${reason}`);
-                };
-            }
-            case 'boolean': {
-                const trues = column.trueText;
-                const falses = column.falseText;
-                const spellings = [...trues, ...falses].map(spelling => `'${spelling}'`).join(', ');
-                return (text, index) => {
-                    if (isBlank(text)) {
-                        builder.appendBlank();
-                        return;
-                    }
-                    if (text !== undefined) {
-                        const value = trimSpaces(text);
-                        if (isOne(value, trues)) {
-                            builder.append(true);
-                            return;
-                        }
-                        if (isOne(value, falses)) {
-                            builder.append(false);
-                            return;
-                        }
-                    }
-                    throw refuse(`${show(index, text)} is not a spelling of true or false (${spellings})`);
-                };
-            }
-            default: return unreachableKind(builder);
-        }
-    }
-}
-
-/** Whether `value` is one of `spellings`, ignoring case. */
-function isOne(value: string, spellings: readonly string[]): boolean {
-    for (const spelling of spellings) {
-        if (value === spelling || sameIgnoringCase(value, spelling)) return true;
-    }
-    return false;
 }
 
 function unreachableCut(cut: never): never {
@@ -564,8 +332,4 @@ function unreachableCut(cut: never): never {
 
 function unreachableFault(fault: never): never {
     throw new Error(`Internal: ${String(fault)} is not how a record breaks RFC 4180.`);
-}
-
-function unreachableKind(builder: never): never {
-    throw new Error(`Internal: ${String(builder)} is not a column builder of a kind.`);
 }

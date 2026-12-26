@@ -6,9 +6,12 @@
 // a `\` or alone stands as written, and a `.` before `F` may be left out with it. A format of one character is
 // one of .NET's standard formats, kept here in the invariant culture.
 
-import { daysIn, maxTicks, ticksOf } from '../dates';
+import { daysIn, maxTicks, secondsOf, ticksOf } from '../dates';
 import { elementAt } from '../must';
+import type { WholeWords } from '../whole-words';
 import { dateCulture, type DateCulture } from './culture';
+import { writtenAsIs } from './tokenizer';
+import { byteAt } from '../typed-reads';
 
 type Token =
     | { readonly kind: 'field'; readonly letter: string; readonly count: number }
@@ -108,6 +111,84 @@ function tokenize(format: string): readonly Token[] | string {
     return tokens;
 }
 
+/** What a piece of a format read from bytes sets. */
+type PieceField = 'year' | 'shortYear' | 'month' | 'day' | 'hour' | 'minute' | 'second' | 'fraction';
+
+/** One step of a format read from a field's bytes: `min` to `max` digits of a field, or one ASCII character, which
+ * may be either of two; `leavesOut` is a point before places of a second that may be left out with them. */
+interface Piece {
+    readonly field: PieceField | undefined;
+    readonly min: number;
+    readonly max: number;
+    readonly code: number;
+    readonly orCode: number;
+    readonly leavesOut: boolean;
+}
+
+function character(code: number, orCode: number, leavesOut: boolean): Piece {
+    return Object.freeze({ field: undefined, min: 0, max: 0, code, orCode, leavesOut });
+}
+
+function digitsOf(field: PieceField, min: number, max: number): Piece {
+    return Object.freeze({ field, min, max, code: -1, orCode: -1, leavesOut: false });
+}
+
+/** The digits a field of a format is read as from bytes, or `undefined` for a field that is not digits alone: a
+ * name, an AM or PM, a twelve-hour clock, an offset. */
+function digitPiece(letter: string, count: number): Piece | undefined {
+    // One letter reads one digit or two; more read exactly as many as they are, and a time's at most two.
+    const least = count === 1 ? 1 : 2;
+    switch (letter) {
+        case 'y': return count <= 2 ? digitsOf('shortYear', least, 2) : digitsOf('year', count, count);
+        case 'M': return count <= 2 ? digitsOf('month', least, 2) : undefined;
+        case 'd': return count <= 2 ? digitsOf('day', least, 2) : undefined;
+        case 'H': return digitsOf('hour', least, 2);
+        case 'm': return digitsOf('minute', least, 2);
+        case 's': return digitsOf('second', least, 2);
+        case 'f': return digitsOf('fraction', count, count);
+        case 'F': return digitsOf('fraction', 0, count);
+        default: return undefined;
+    }
+}
+
+/** The format's tokens as the pieces that read it from a field's bytes, or `undefined` when they cannot: a field
+ * that is not digits alone, one written twice, or a character a field's bytes do not write as it is. */
+function piecesOf(tokens: readonly Token[], culture: DateCulture): readonly Piece[] | undefined {
+    const pieces: Piece[] = [];
+    const fields = new Set<string>();
+    for (const [t, token] of tokens.entries()) {
+        switch (token.kind) {
+            case 'literal': {
+                const next = tokens[t + 1];
+                const leavesOut = token.plain && token.text === '.' && next?.kind === 'field' && next.letter === 'F';
+                if (!writtenAsIs(token.text)) return undefined;
+                for (let i = 0; i < token.text.length; i++) pieces.push(character(token.text.charCodeAt(i), token.text.charCodeAt(i), leavesOut));
+                break;
+            }
+            case 'dateSeparator':
+            case 'timeSeparator': {
+                const own = token.kind === 'dateSeparator' ? '/' : ':';
+                const other = token.kind === 'dateSeparator' ? culture.dateSeparator : culture.timeSeparator;
+                if (other.length !== 1 || !writtenAsIs(other)) return undefined;
+                pieces.push(character(own.charCodeAt(0), other.charCodeAt(0), false));
+                break;
+            }
+            case 'utc': return undefined;
+            case 'field': {
+                const piece = digitPiece(token.letter, token.count);
+                if (piece?.field === undefined) return undefined;
+                const field = piece.field === 'shortYear' ? 'year' : piece.field;
+                if (fields.has(field)) return undefined;
+                fields.add(field);
+                pieces.push(piece);
+                break;
+            }
+            default: return token satisfies never;
+        }
+    }
+    return Object.freeze(pieces);
+}
+
 /** What a read has found so far: each field once, a field read twice reading the same both times. */
 interface Found {
     year?: number;
@@ -202,6 +283,18 @@ class Cursor {
     }
 }
 
+/** The year two digits stand for, in the century the culture's calendar puts them in: 2049 at most in the Gregorian,
+ * so 49 is 2049 and 50 is 1950. */
+function inCentury(year: number, max: number): number {
+    return ((Math.floor(max / 100) - (year > max % 100 ? 1 : 0)) * 100) + year;
+}
+
+/** Whether a Date holds the date and time the digits read say. */
+function holds(year: number, month: number, day: number, hour: number, minute: number, second: number): boolean {
+    return year >= 1 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= daysIn(year, month)
+        && hour <= 23 && minute <= 59 && second <= 59;
+}
+
 /** One declared date format, checked, read in its culture. */
 export class DateFormat {
     /** The format as declared, as a refusal names it. */
@@ -210,6 +303,7 @@ export class DateFormat {
     readonly #culture: DateCulture;
     readonly #hasOffset: boolean;
     readonly #twelveHour: boolean;
+    readonly #pieces: readonly Piece[] | undefined;
     /** The culture's day names and AM and PM, each a list of its spellings, as `Cursor.name` takes names. */
     readonly #days: readonly (readonly string[])[];
     readonly #abbreviatedDays: readonly (readonly string[])[];
@@ -224,7 +318,13 @@ export class DateFormat {
         this.#days = culture.days.map(name => [name]);
         this.#abbreviatedDays = culture.abbreviatedDays.map(name => [name]);
         this.#periods = [[culture.am], [culture.pm]];
+        this.#pieces = piecesOf(tokens, culture);
         Object.freeze(this);
+    }
+
+    /** Whether the format is digits and ASCII characters alone, so that {@link readBytes} reads it. */
+    get readsBytes(): boolean {
+        return this.#pieces !== undefined;
     }
 
     /** The format read in `locale`, or why it cannot be. */
@@ -294,6 +394,60 @@ export class DateFormat {
         return this.#ticks(found);
     }
 
+    /**
+     * Reads the bytes [`from`, `to`), already trimmed, as {@link read} reads the text they are, and sets the ticks of
+     * the date at `at` of `into`; false when they are not a date in the format. Every byte the format reads is an
+     * ASCII character in UTF-8 and in Shift-JIS, so bytes that are not text in either are no date.
+     */
+    readBytes(data: Uint8Array, from: number, to: number, into: WholeWords, at: number): boolean {
+        const pieces = this.#pieces;
+        if (pieces === undefined) throw new Error(`Internal: the format '${this.format}' is read from text.`);
+        const culture = this.#culture;
+        let year = 1 + culture.yearOffset;
+        let month = 1;
+        let day = 1;
+        let hour = 0;
+        let minute = 0;
+        let second = 0;
+        let fraction = 0;
+        let i = from;
+        for (let p = 0; p < pieces.length; p++) {
+            const piece = elementAt(pieces, p);
+            if (piece.field === undefined) {
+                const byte = i < to ? byteAt(data, i) : -1;
+                if (byte === piece.code || byte === piece.orCode) i++;
+                else if (piece.leavesOut) p++;
+                else return false;
+                continue;
+            }
+            let value = 0;
+            let count = 0;
+            while (count < piece.max && i < to) {
+                const digit = byteAt(data, i) - 0x30;
+                if (digit < 0 || digit > 9) break;
+                value = value * 10 + digit;
+                count++;
+                i++;
+            }
+            if (count < piece.min) return false;
+            switch (piece.field) {
+                case 'year': year = value; break;
+                case 'shortYear': year = inCentury(value, culture.twoDigitYearMax); break;
+                case 'month': month = value; break;
+                case 'day': day = value; break;
+                case 'hour': hour = value; break;
+                case 'minute': minute = value; break;
+                case 'second': second = value; break;
+                case 'fraction': fraction = value * 10 ** (7 - count); break;
+                default: piece.field satisfies never;
+            }
+        }
+        year -= culture.yearOffset;
+        if (i !== to || !holds(year, month, day, hour, minute, second)) return false;
+        into.setTicks(at, secondsOf(year, month, day, hour, minute, second), fraction);
+        return true;
+    }
+
     #field(cursor: Cursor, letter: string, count: number, found: Found): boolean {
         const culture = this.#culture;
         switch (letter) {
@@ -301,10 +455,7 @@ export class DateFormat {
                 const year = count <= 2 ? cursor.field(count) : cursor.digits(count, count);
                 if (year === undefined) return false;
                 if (count > 2) return put(found, 'year', year);
-                // Two digits stand for the century the culture's calendar puts them in: 2049 at most in the
-                // Gregorian, so 49 is 2049 and 50 is 1950.
-                const max = culture.twoDigitYearMax;
-                return put(found, 'year', ((Math.floor(max / 100) - (year > max % 100 ? 1 : 0)) * 100) + year);
+                return put(found, 'year', inCentury(year, culture.twoDigitYearMax));
             }
             case 'M': {
                 if (count <= 2) {
@@ -397,10 +548,7 @@ export class DateFormat {
         const day = found.day === undefined ? 1 : found.day;
         const minute = found.minute === undefined ? 0 : found.minute;
         const second = found.second === undefined ? 0 : found.second;
-        if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > daysIn(year, month)
-            || hour > 23 || minute > 59 || second > 59) {
-            return undefined;
-        }
+        if (!holds(year, month, day, hour, minute, second)) return undefined;
         const ticks = ticksOf(year, month, day, hour, minute, second, found.fraction === undefined ? 0 : found.fraction);
         if (found.dayOfWeek !== undefined && Number((ticks / 864_000_000_000n + 1n) % 7n) !== found.dayOfWeek) return undefined;
         if (found.offset !== undefined) {

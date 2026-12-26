@@ -3007,6 +3007,253 @@
       }
     },
     {
+      "name": "ADR-0064: of two values refused, the one in the earlier record is the refusal, whichever column it is in",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "integer"
+          },
+          {
+            "name": "B",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "A,B\n1,2\n3,x\ny,4\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'B': 'x' is not a number (line 3).",
+          "row": 2,
+          "column": "B"
+        }
+      }
+    },
+    {
+      "name": "ADR-0064: a blank text that holds quotes is matched by the quotes a field's doubled ones stand for",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "integer"
+          }
+        ],
+        "blankText": [
+          "\"\""
+        ]
+      },
+      "file": [
+        "A,B\n\"\"\"\",1\n\"\"\"\"\"\",\"\"\"\"\"\"\n"
+      ],
+      "expect": {
+        "rows": 2,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "A",
+            "caption": "A",
+            "kind": "text",
+            "values": [
+              "\"",
+              null
+            ],
+            "dictionary": [
+              "\""
+            ]
+          },
+          {
+            "name": "B",
+            "caption": "B",
+            "kind": "integer",
+            "values": [
+              1,
+              null
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: a date format's quotes are read as the quotes a field's doubled ones stand for",
+      "schema": {
+        "columns": [
+          {
+            "name": "D",
+            "kind": "date",
+            "dateFormats": [
+              "yyyy'\"'MM'\"'dd"
+            ]
+          }
+        ]
+      },
+      "file": [
+        "D\n\"2026\"\"03\"\"05\"\n"
+      ],
+      "expect": {
+        "rows": 1,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "D",
+            "caption": "D",
+            "kind": "date",
+            "values": [
+              "2026-03-05"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: a date format's two quotes are not the one a field writes twice",
+      "schema": {
+        "columns": [
+          {
+            "name": "D",
+            "kind": "date",
+            "dateFormats": [
+              "yyyy'\"\"'MM"
+            ]
+          }
+        ]
+      },
+      "file": [
+        "D\n\"2026\"\"\"\"03\"\n\"2026\"\"03\"\n"
+      ],
+      "expect": {
+        "refused": {
+          "message": "Row 2, column 'D': '2026\"03' is not a date in the format 'yyyy'\"\"'MM' (line 3).",
+          "row": 2,
+          "column": "D"
+        }
+      }
+    },
+    {
+      "name": "ADR-0064: a column of Decimals holds those before and after one of more than 64 bits as they are",
+      "schema": {
+        "columns": [
+          {
+            "name": "K",
+            "kind": "integer"
+          },
+          {
+            "name": "V",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "file": [
+        "K,V\n1,1.5\n2,-0.00\n3,9223372036854775807\n4,\n5,-9223372036854775808\n6,9223372036854775808\n7,2.50\n8,\n9,-79228162514264337593543950335\n10,0.1\n"
+      ],
+      "expect": {
+        "rows": 10,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "K",
+            "caption": "K",
+            "kind": "integer",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "name": "V",
+            "caption": "V",
+            "kind": "decimal",
+            "values": [
+              "1.5",
+              "0",
+              "9223372036854775807",
+              null,
+              "-9223372036854775808",
+              "9223372036854775808",
+              "2.5",
+              null,
+              "-79228162514264337593543950335",
+              "0.1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0064: a number of more than fifteen digits is read as exactly as a shorter one, in every kind",
+      "schema": {
+        "columns": [
+          {
+            "name": "D",
+            "kind": "decimal"
+          },
+          {
+            "name": "F",
+            "kind": "double"
+          },
+          {
+            "name": "I",
+            "kind": "integer"
+          }
+        ]
+      },
+      "file": [
+        "D,F,I\n999999999999999,999999999999999,999999999999999\n9999999999999999.25,9007199254740993,9007199254740993\n0.000000000000001,0.1234567890123456789,-1234567890123456\n000000000000000001.10,1e22,0000000000000000009\n"
+      ],
+      "expect": {
+        "rows": 4,
+        "recordKey": null,
+        "columns": [
+          {
+            "name": "D",
+            "caption": "D",
+            "kind": "decimal",
+            "values": [
+              "999999999999999",
+              "9999999999999999.25",
+              "0.000000000000001",
+              "1.1"
+            ]
+          },
+          {
+            "name": "F",
+            "caption": "F",
+            "kind": "double",
+            "values": [
+              999999999999999,
+              9007199254740992,
+              0.12345678901234568,
+              1E+22
+            ]
+          },
+          {
+            "name": "I",
+            "caption": "I",
+            "kind": "integer",
+            "values": [
+              999999999999999,
+              "9007199254740993",
+              -1234567890123456,
+              9
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "ADR-0064: a malformed record after a full batch is refused by its row",
       "schema": {
         "columns": [

@@ -1,7 +1,7 @@
 // Cutting a CSV's bytes into records under RFC 4180, and decoding a field's, as ExGrid.Data's CsvTokenizer and
 // CsvText do: shared by the read under a Schema (csv-read.ts) and the suggestion of one (suggest.ts).
 
-import { elementAt } from '../must';
+import { byteAt, doubleAt, int32At } from '../typed-reads';
 import { SnapshotError } from '../snapshot-error';
 import { encodingName, type CsvEncoding } from './schema';
 
@@ -54,14 +54,26 @@ export function trimSpaces(text: string): string {
     return from === 0 && to === text.length ? text : text.slice(from, to);
 }
 
+/** Whether a field's bytes write `text` as its characters' own codes: ASCII, in UTF-8 and in Shift-JIS alike, but a
+ * double quote, which a field writes twice. */
+export function writtenAsIs(text: string): boolean {
+    for (let i = 0; i < text.length; i++) {
+        const code = text.charCodeAt(i);
+        if (code >= 0x80 || code === quote) return false;
+    }
+    return true;
+}
+
 /** The file's text in its encoding: decoded strictly for a value, shown leniently for a refusal. */
 export class Decoding {
+    readonly encoding: CsvEncoding;
     readonly name: string;
     readonly #shiftJis: boolean;
     readonly #strict: TextDecoder;
     readonly #lenient: TextDecoder;
 
     constructor(encoding: CsvEncoding) {
+        this.encoding = encoding;
         this.name = encodingName(encoding);
         this.#shiftJis = encoding === 'shift-jis';
         const label = this.#shiftJis ? 'shift_jis' : 'utf-8';
@@ -120,6 +132,8 @@ export class Decoding {
 export class Tokenizer {
     readonly #data: Uint8Array;
     readonly #separator: number;
+    /** 1 for each byte an unquoted field may end at: the separator, CR, LF, and a quote, which may not stand in it. */
+    readonly #stops = new Uint8Array(256);
     /** Where each field begins in the file: a double, since a file a browser holds may be longer than 2 GiB. */
     #starts = new Float64Array(64);
     #lengths = new Int32Array(64);
@@ -147,31 +161,34 @@ export class Tokenizer {
         this.#data = data;
         this.#separator = separator;
         this.#eof = eof;
+        for (const byte of [separator, cr, lf, quote]) this.#stops[byte] = 1;
     }
 
     start(field: number): number {
-        return elementAt(this.#starts, this.#first + field);
+        return doubleAt(this.#starts, this.#first + field);
     }
 
     length(field: number): number {
-        return elementAt(this.#lengths, this.#first + field);
+        return int32At(this.#lengths, this.#first + field);
     }
 
     flags(field: number): number {
-        return elementAt(this.#flags, this.#first + field);
+        return byteAt(this.#flags, this.#first + field);
     }
 
-    /** Where held field `index` begins, among the fields of every record appended. */
-    heldStart(index: number): number {
-        return elementAt(this.#starts, index);
+    /** Where each field held begins, those of every record appended one after another; good until the next is cut. */
+    get heldStarts(): Float64Array {
+        return this.#starts;
     }
 
-    heldLength(index: number): number {
-        return elementAt(this.#lengths, index);
+    /** How long each field held is, in bytes. */
+    get heldLengths(): Int32Array {
+        return this.#lengths;
     }
 
-    heldFlags(index: number): number {
-        return elementAt(this.#flags, index);
+    /** What each field held is written with. */
+    get heldFlags(): Uint8Array {
+        return this.#flags;
     }
 
     clear(): void {
@@ -195,48 +212,41 @@ export class Tokenizer {
         if (pos >= end) return final ? 'end' : 'needMore';
         this.fieldCount = 0;
         this.breaks = 0;
-        this.#first = this.held;
+        const first = this.held;
+        this.#first = first;
+        const stops = this.#stops;
+        let starts = this.#starts;
+        let lengths = this.#lengths;
+        let flags = this.#flags;
         let fieldsCut = 0;
         let breaks = 0;
         let p = pos;
         for (;;) {
-            let start: number;
+            let start = p;
             let length: number;
-            let flag: number;
+            let flag = 0;
             if (p < end && data[p] === quote) {
                 // A quoted field runs to a quote that is not doubled. Its line breaks are counted, CR LF as one.
                 flag = quoted;
                 start = p + 1;
                 let q = start;
                 for (;;) {
-                    let at = -1;
-                    for (; q < end; q++) {
-                        const c = data[q];
-                        if (c === quote || c === cr || c === lf) {
-                            at = q;
-                            break;
-                        }
-                    }
-                    if (at < 0) return final ? this.#malformed('unclosed', p, fieldsCut) : 'needMore';
-                    const found = data[at];
+                    while (q < end && data[q] !== quote && data[q] !== lf && data[q] !== cr) q++;
+                    if (q >= end) return final ? this.#malformed('unclosed', p, fieldsCut) : 'needMore';
+                    const found = data[q];
                     if (found !== quote) {
-                        if (found === cr || at === start || data[at - 1] !== cr) breaks++;
-                        q = at + 1;
+                        if (found === cr || q === start || data[q - 1] !== cr) breaks++;
+                        q++;
                         continue;
                     }
-                    if (at + 1 < end) {
-                        if (data[at + 1] !== quote) {
-                            q = at;
-                            break;
-                        }
-                        flag = quoted | doubled;
-                        q = at + 2;
-                        continue;
+                    // The quote may be the last byte at hand: the next byte would say whether it is doubled.
+                    if (q + 1 >= end) {
+                        if (!final) return 'needMore';
+                        break;
                     }
-                    // The quote is the last byte at hand: the next byte would say whether it is doubled.
-                    if (!final) return 'needMore';
-                    q = at;
-                    break;
+                    if (data[q + 1] !== quote) break;
+                    flag = quoted | doubled;
+                    q += 2;
                 }
                 length = q - start;
                 p = q + 1;
@@ -246,24 +256,22 @@ export class Tokenizer {
                 }
             } else {
                 // An unquoted field runs to the separator or a line end; a quote may not stand in it.
-                flag = 0;
-                start = p;
-                let q = p;
-                for (; q < end; q++) {
-                    const c = data[q];
-                    if (c === separator || c === cr || c === lf || c === quote) break;
-                }
-                if (q < end && data[q] === quote) return this.#malformed('quoteInside', q, fieldsCut);
-                if (q === end && !final) return 'needMore';
-                length = q - p;
-                p = q;
+                while (p < end && stops[byteAt(data, p)] === 0) p++;
+                if (p < end && data[p] === quote) return this.#malformed('quoteInside', p, fieldsCut);
+                if (p >= end && !final) return 'needMore';
+                length = p - start;
             }
 
-            const index = this.#first + fieldsCut;
-            if (index === this.#starts.length) this.#grow();
-            this.#starts[index] = start;
-            this.#lengths[index] = length;
-            this.#flags[index] = flag;
+            const index = first + fieldsCut;
+            if (index === starts.length) {
+                this.#grow();
+                starts = this.#starts;
+                lengths = this.#lengths;
+                flags = this.#flags;
+            }
+            starts[index] = start;
+            lengths[index] = length;
+            flags[index] = flag;
             fieldsCut++;
             if (p >= end) {
                 this.next = p;
