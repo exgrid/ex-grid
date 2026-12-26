@@ -7,6 +7,7 @@ The files are kept in the repository, so nothing needs Python. This script is on
 """
 
 import datetime
+import json
 import pathlib
 
 import pandas as pd
@@ -41,3 +42,7 @@ frame.to_csv(FILES / "trades.csv.gz", index=False, compression={"method": "gzip"
 table = frame.assign(Traded=frame["Traded"].dt.strftime("%Y-%m-%d"), Confirmed=frame["Confirmed"].map({True: "TRUE", False: "FALSE"}))
 text = "Trades of December 2026\nMade by the reporting desk, 26 December\n\n" + table.to_csv(sep="\t", index=False) + "\n\n"
 (FILES / "trades-report.txt").write_bytes(b"\xff\xfe" + text.replace("\n", "\r\n").encode("utf-16-le"))
+
+# An object on each line, and a list for each column. json writes a date by its str.
+pl.DataFrame(trades).write_ndjson(FILES / "trades.ndjson")
+(FILES / "trades.json").write_text(json.dumps(trades, default=str) + "\n", encoding="utf-8")

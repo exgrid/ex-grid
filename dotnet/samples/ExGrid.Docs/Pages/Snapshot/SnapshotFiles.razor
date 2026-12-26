@@ -28,21 +28,28 @@
                         In UTF-8, UTF-16, Shift-JIS and Windows-1252, packed with gzip or not, with
                         <a href="data#csv-files-as-other-tools-write-them">titles, comments and empty lines</a> around the records
                     </td>
-                    <td>An ExPivot report, an ExChart chart's values</td>
+                    <td><a href="exgrid/export">An ExGrid table</a>, an ExPivot report, an ExChart chart's values</td>
                 </tr>
                 <tr>
-                    <td>JSON</td>
-                    <td>An array of objects, one a row, for a Board's input: <a href="exboard">ExBoard</a></td>
+                    <td>JSON<br /><code>.json</code>, <code>.ndjson</code>, <code>.jsonl</code>, <code>.ndjson.gz</code></td>
+                    <td>
+                        Into a Snapshot, under a declared Schema: <a href="data#from-a-json-file-of-rows"><code>ExGrid.Data</code>, <code>@@ex-grid/data</code></a>.
+                        A list of objects, an object on each line, or a list for each column, packed with gzip or not. A Board's
+                        input too: <a href="exboard">ExBoard</a>
+                    </td>
                     <td>A View State, a Pivot Layout, a Sheet Document</td>
                 </tr>
                 <tr>
                     <td>Excel workbook<br /><code>.xlsx</code></td>
                     <td><a href="exsheet/xlsx">By ExSheet</a>, as a workbook</td>
-                    <td>An ExSheet workbook, an ExPivot report</td>
+                    <td><a href="exgrid/export">An ExGrid table</a>, an ExSheet workbook, an ExPivot report</td>
                 </tr>
                 <tr>
                     <td>A database's result</td>
-                    <td>Into a Snapshot, from a <code>DbDataReader</code> on a .NET server: <a href="data"><code>ExGrid.Data</code></a></td>
+                    <td>
+                        Into a Snapshot, from a <code>DbDataReader</code> on a .NET server: <a href="data"><code>ExGrid.Data</code></a>.
+                        Or left where it is, with ExPivot <a href="expivot/sources#aggregate-in-the-database">aggregating in the database</a>
+                    </td>
                     <td></td>
                 </tr>
             </tbody>
@@ -59,7 +66,9 @@
             The files here hold the same trades. An Arrow file says for itself what its columns are and how it is packed. A CSV
             says neither, so the page asks for a <a href="data#from-a-csv--under-a-schema">suggested Schema</a>, reads the file
             under it, and shows what the suggestion was not sure of: a title it skipped, a column that could be read two ways.
-            An application lets the user confirm those first. A file you choose is read by the page and goes nowhere.
+            An application lets the user confirm those first. JSON names its columns and not their kinds, so the page's code
+            declares the trades' columns, and a JSON file of others is refused. A file you choose is read by the page and goes
+            nowhere.
         </p>
         <DocsExample Builtin="typeof(OpenDataFile)" Mud="typeof(OpenDataFileMud)"
                      Files="@(["Examples/Snapshot/DataFiles.cs", "Examples/Snapshot/SnapshotGrid.cs"])">
@@ -72,8 +81,8 @@
             A packed file can be small and hold much: ZSTD writes a long run of one byte in a few. Before it gives a packed
             buffer any memory, <code>@@ex-grid/data</code> adds up what its blocks can hold, and refuses a buffer that claims
             more. A buffer that truly holds more than you want to take is still unpacked, up to 2 GB, so check the size of a
-            file you did not write before you hand it over, and read it where running out of memory harms nobody else. A CSV
-            packed with gzip unpacks to at most 2 GiB, or to what <code>MaxUnpackedBytes</code> (<code>maxUnpackedBytes</code>) allows.
+            file you did not write before you hand it over, and read it where running out of memory harms nobody else. A CSV or
+            a JSON file packed with gzip unpacks to at most 2 GiB, or to what <code>MaxUnpackedBytes</code> (<code>maxUnpackedBytes</code>) allows.
         </p>
     </DocsSection>
 </DocsPage>

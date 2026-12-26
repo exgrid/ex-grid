@@ -105,6 +105,26 @@ foreach (var column in suggestion.Columns.Where(c => c.IsUnclear))
 Snapshot confirmed = await suggestion.Schema.ReadAsync("unknown.csv", cancellationToken: token);
 ```
 
+## From a JSON file of rows
+
+```csharp
+var schema = new JsonTableSchema(
+[
+    new JsonTableColumn("Desk", SnapshotKind.Text) { Member = "desk_name" },
+    new JsonTableColumn("Notional", SnapshotKind.Decimal),                    // exactly, from a number or its digits in a string
+    new JsonTableColumn("Updated", SnapshotKind.Date) { Epoch = JsonEpoch.Milliseconds },
+])
+{
+    Layout = JsonTableLayout.Lines,     // NDJSON; or Rows, a list of objects, or Columns, a list for each column
+};
+
+Snapshot snapshot = await schema.ReadAsync("trades.ndjson.gz", options, token);
+```
+
+A `null` and a missing member are Blanks. A value that does not convert is refused by row and
+column, a declared member no row has by name (unless the column is `Optional`), and a file that is
+not JSON by its line.
+
 ## From a DbDataReader
 
 ```csharp

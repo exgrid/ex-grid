@@ -11,14 +11,10 @@ import type { AnyColumnBuilder, BooleanBuilder, DecimalBuilder, DoubleBuilder, T
 import { WholeWords } from '../whole-words';
 import { ByteTextCache, notKept } from './byte-text-cache';
 import type { DateFormat } from './date-text';
-import { ShortNumbers, hasDigit, nonFinite, normalizeDouble, numberReading, parseNumber, plainNumber, shortDouble, type NumberReading } from './number-text';
+import { ShortNumbers, dotnetNaN, hasDigit, nonFinite, normalizeDouble, numberReading, parseNumber, plainNumber, shortDouble, type NumberReading } from './number-text';
 import { sameIgnoringCase, type PlannedColumn } from './schema';
 import { Decoding, doubled, trimSpaces, writtenAsIs, type Tokenizer } from './tokenizer';
 import { byteAt, doubleAt, int32At } from '../typed-reads';
-
-/** The NaN .NET reads, whatever its sign: `double.NaN`, whose bits are 0xFFF8000000000000, little-endian. A
- * JavaScript NaN's are 0x7FF8000000000000, and the Snapshot keeps a double's bits as they are. */
-const dotnetNaN = Uint8Array.of(0, 0, 0, 0, 0, 0, 0xf8, 0xff);
 
 /** The longest field a refusal shows whole; a longer one is cut, ending in an ellipsis. */
 const shownLength = 60;

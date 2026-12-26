@@ -196,6 +196,10 @@ export class ShortNumbers {
     }
 }
 
+/** The NaN .NET reads, whatever its sign: `double.NaN`, whose bits are 0xFFF8000000000000, little-endian. A
+ * JavaScript NaN's are 0x7FF8000000000000, and the Snapshot keeps a double's bits as they are. */
+export const dotnetNaN = Uint8Array.of(0, 0, 0, 0, 0, 0, 0xf8, 0xff);
+
 /** The powers of ten a double holds exactly, each read from its text, which every engine reads exactly. */
 const exactPowers = Object.freeze(Array.from({ length: 23 }, (_, power) => Number(`1e${power}`)));
 

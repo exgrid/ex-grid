@@ -85,25 +85,28 @@ public class CsvReadCaseTests
         {
             return new JsonObject { ["refused"] = "argument" };
         }
-        return new JsonObject
-        {
-            ["rows"] = snapshot.RowCount,
-            ["recordKey"] = snapshot.RecordKey?.Name,
-            ["columns"] = new JsonArray([.. snapshot.Columns.Select(column =>
-            {
-                var shown = new JsonObject
-                {
-                    ["name"] = column.Name,
-                    ["caption"] = column.Caption,
-                    ["kind"] = column.Kind.ToString().ToLowerInvariant(),
-                    ["values"] = new JsonArray([.. snapshot.Rows.Select(row => Value(snapshot.ValueAt(row, column)))]),
-                };
-                if (column is TextColumn text)
-                    shown["dictionary"] = new JsonArray([.. text.Dictionary.Select(t => (JsonNode)t)]);
-                return (JsonNode)shown;
-            })]),
-        };
+        return Shown(snapshot);
     }
+
+    /// <summary>A Snapshot as a case writes one.</summary>
+    internal static JsonObject Shown(Snapshot snapshot) => new()
+    {
+        ["rows"] = snapshot.RowCount,
+        ["recordKey"] = snapshot.RecordKey?.Name,
+        ["columns"] = new JsonArray([.. snapshot.Columns.Select(column =>
+        {
+            var shown = new JsonObject
+            {
+                ["name"] = column.Name,
+                ["caption"] = column.Caption,
+                ["kind"] = column.Kind.ToString().ToLowerInvariant(),
+                ["values"] = new JsonArray([.. snapshot.Rows.Select(row => Value(snapshot.ValueAt(row, column)))]),
+            };
+            if (column is TextColumn text)
+                shown["dictionary"] = new JsonArray([.. text.Dictionary.Select(t => (JsonNode)t)]);
+            return (JsonNode)shown;
+        })]),
+    };
 
     // ---- reading a case ---------------------------------------------------------------------------
 
@@ -173,7 +176,7 @@ public class CsvReadCaseTests
         _ => null,
     };
 
-    private static string[]? Texts(JsonNode? node) => node?.AsArray().Select(t => (string)t!).ToArray();
+    internal static string[]? Texts(JsonNode? node) => node?.AsArray().Select(t => (string)t!).ToArray();
 
     /// <summary>The file, as the case writes it: a list of pieces, each UTF-8 text, <c>{"hex": "ef bb bf"}</c>
     /// bytes, <c>{"base64": "H4sI…"}</c> bytes, <c>{"utf-16le": "A,B\n"}</c> or <c>{"utf-16be": "A,B\n"}</c>
@@ -215,7 +218,7 @@ public class CsvReadCaseTests
     }
 
     /// <summary>A value as the Arrow cases write it for its kind (<c>tests/cases/README.md</c>), a Blank <c>null</c>.</summary>
-    private static JsonNode? Value(object? value) => value switch
+    internal static JsonNode? Value(object? value) => value switch
     {
         null => null,
         string text => text,

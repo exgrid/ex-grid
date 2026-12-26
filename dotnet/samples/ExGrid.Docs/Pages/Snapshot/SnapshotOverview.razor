@@ -220,6 +220,73 @@ const { before, after, removed, added: brought } = applyChangeBatch(snapshot, ba
         </p>
     </DocsSection>
 
+    <DocsSection Title="From a JSON file of rows">
+        <p>
+            A <code>JsonTableSchema</code> says how the file lays its rows out, and which member each column is read from and
+            as what. JSON tells no decimal from a double, no integer and no date, so the kinds are declared here, and nothing
+            guesses them.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
+            <thead>
+                <tr><th>The file is</th><th>C#</th><th>TypeScript</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>A list of objects<br /><code>[{"desk": "FX"}, {"desk": "Rates"}]</code></td><td>Nothing, or <code>Layout = JsonTableLayout.Rows</code></td><td>Nothing, or <code>layout: 'rows'</code></td></tr>
+                <tr><td>An object on each line: NDJSON, JSON Lines<br /><code>{"desk": "FX"}</code></td><td><code>Layout = JsonTableLayout.Lines</code></td><td><code>layout: 'lines'</code></td></tr>
+                <tr><td>A list for each column<br /><code>{"desk": ["FX", "Rates"]}</code></td><td><code>Layout = JsonTableLayout.Columns</code></td><td><code>layout: 'columns'</code></td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <pre class="docs-code"><code>var schema = new JsonTableSchema(
+[
+    new("Desk", SnapshotKind.Text) { Member = "desk_name" },
+    new("Notional", SnapshotKind.Decimal),
+    new("Updated", SnapshotKind.Date) { Epoch = JsonEpoch.Milliseconds },
+])
+{
+    Layout = JsonTableLayout.Lines,
+};
+var snapshot = await schema.ReadAsync(stream);</code></pre>
+        <pre class="docs-code"><code>import { readJsonSnapshot } from '@@ex-grid/data';
+
+const snapshot = await readJsonSnapshot({
+    layout: 'lines',
+    columns: [
+        { name: 'Desk', kind: 'text', member: 'desk_name' },
+        { name: 'Notional', kind: 'decimal' },
+        { name: 'Updated', kind: 'date', epoch: 'milliseconds' },
+    ],
+}, file);</code></pre>
+        <ul>
+            <li>
+                A decimal is read exactly from its digits, as a number or in a string, as BigQuery writes it. A <code>null</code>
+                and a missing member are Blanks; an empty string is a text.
+            </li>
+            <li>
+                A date is <code>2026-12-01</code>, or with a time after a <code>T</code> or a space. For what JavaScript writes of
+                a <code>Date</code>, which ends in <code>Z</code>, declare <code>DateFormats = ["yyyy-MM-ddTHH:mm:ss.FFFK"]</code>
+                (<code>dateFormats</code>); for a number counted from 1970, <code>Epoch</code> (<code>epoch</code>).
+            </li>
+            <li>
+                A member no column reads is passed over. A declared one that no row has is refused by name, because a column left
+                Blank by a misspelt name looks like data; where a writer leaves nulls out, declare the column
+                <code>Optional</code> (<code>optional</code>).
+            </li>
+            <li>
+                A value that does not convert is refused by row and column, and a file that is not JSON by its line. Bare
+                <code>NaN</code>, which Python's <code>json</code> writes, is not JSON.
+            </li>
+            <li>
+                pandas writes these with <code>to_json(orient="records")</code>, and with <code>lines=True</code> by lines; left to
+                its default it writes each column as an object by row number, which is refused. It counts dates in milliseconds
+                unless <code>date_format="iso"</code> is given.
+            </li>
+        </ul>
+        <p>
+            Like a CSV's, the file may be packed with gzip, is read in slices with <code>SnapshotLoadOptions</code>, and may name
+            a <code>RecordKey</code>. <a href="data/files">File formats</a> opens one by lines and one by columns.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="From JSON, under a Board Input">
         <p>
             Data a tool returns is usually JSON, which tells no decimal from a double, no integer, and no date. A

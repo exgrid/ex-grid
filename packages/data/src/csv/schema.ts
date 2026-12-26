@@ -195,7 +195,7 @@ function texts(list: readonly string[] | undefined, what: string): readonly stri
 }
 
 /** Whether a value an untyped caller passed is a list, without narrowing what the types already say it is. */
-function isList(value: unknown): boolean {
+export function isList(value: unknown): boolean {
     return Array.isArray(value);
 }
 
@@ -312,7 +312,7 @@ export function csvPlan(schema: CsvSchema): CsvPlan {
                 checkNumber(column);
                 return Object.freeze(planned);
             case 'date':
-                return Object.freeze({ ...planned, dateFormats: dateFormats(column) });
+                return Object.freeze({ ...planned, dateFormats: checkedDateFormats(name, column.dateFormats, column.culture, csvIsoDateFormats) });
             case 'boolean':
                 return Object.freeze({ ...planned, ...booleans(column, blankText) });
             case 'text':
@@ -362,19 +362,20 @@ function checkNumber(column: CsvColumn): void {
     }
 }
 
-function dateFormats(column: CsvColumn): readonly DateFormat[] {
-    const declared = texts(column.dateFormats, `Column '${column.name}''s date formats`);
-    if (declared !== undefined && declared.length === 0) throw wrong(`Column '${column.name}' declares no date format.`);
-    if (column.culture !== undefined) {
-        const why = calendarRefusal(column.culture);
-        if (why !== undefined) throw wrong(`Column '${column.name}' reads dates in '${column.culture}', which ${why}.`);
+/** The formats column `name` reads dates in, `standard` when it declares none, each checked. */
+export function checkedDateFormats(name: string, formats: readonly string[] | undefined, culture: string | undefined, standard: readonly string[]): readonly DateFormat[] {
+    const declared = texts(formats, `Column '${name}''s date formats`);
+    if (declared !== undefined && declared.length === 0) throw wrong(`Column '${name}' declares no date format.`);
+    if (culture !== undefined) {
+        const why = calendarRefusal(culture);
+        if (why !== undefined) throw wrong(`Column '${name}' reads dates in '${culture}', which ${why}.`);
     }
-    return Object.freeze((declared === undefined ? csvIsoDateFormats : declared).map(format => {
-        if (format === '') throw wrong(`Column '${column.name}' declares an empty date format.`);
-        const read = DateFormat.of(format, column.culture);
-        if (typeof read === 'string') throw wrong(`Column '${column.name}' declares the date format '${format}', which cannot be read: ${read}`);
+    return Object.freeze((declared === undefined ? standard : declared).map(format => {
+        if (format === '') throw wrong(`Column '${name}' declares an empty date format.`);
+        const read = DateFormat.of(format, culture);
+        if (typeof read === 'string') throw wrong(`Column '${name}' declares the date format '${format}', which cannot be read: ${read}`);
         const today = read.takenFromToday();
-        if (today !== undefined) throw wrong(`Column '${column.name}' declares the date format '${format}': ${today}.`);
+        if (today !== undefined) throw wrong(`Column '${name}' declares the date format '${format}': ${today}.`);
         return read;
     }));
 }

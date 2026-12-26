@@ -19,10 +19,24 @@ public static class DataFiles
         new("trades.arrow", "Polars: frame.write_ipc('trades.arrow', compression='zstd')"),
         new("trades.csv.gz", "pandas: frame.to_csv('trades.csv.gz', index=False), packed with gzip"),
         new("trades-report.txt", "Excel: Save As, Unicode Text, from a report with its title above the table"),
+        new("trades.ndjson", "Polars: frame.write_ndjson('trades.ndjson'), an object on each line"),
+        new("trades.json", "Python: json.dump(frame.to_dict(as_series=False), file, default=str), a list for each column"),
     ];
 
     /// <summary>What a file's name ends in, which file inputs filter by too.</summary>
-    public const string Accepted = ".feather,.arrow,.arrows,.csv,.tsv,.txt,.gz";
+    public const string Accepted = ".feather,.arrow,.arrows,.csv,.tsv,.txt,.ndjson,.jsonl,.json,.gz";
+
+    /// <summary>JSON names its columns and not their kinds, so an application declares them.</summary>
+    private static readonly JsonTableSchema Trades = new(
+    [
+        new("Trade", SnapshotKind.Integer),
+        new("Desk", SnapshotKind.Text),
+        new("Instrument", SnapshotKind.Text),
+        new("Traded", SnapshotKind.Date),
+        new("Notional", SnapshotKind.Decimal),
+        new("Price", SnapshotKind.Decimal),
+        new("Confirmed", SnapshotKind.Boolean),
+    ]);
 
     public static readonly OpenedFile None = new("Open one of the files above, or one of yours. It stays in your browser.");
 
@@ -39,6 +53,8 @@ public static class DataFiles
             // Packed with LZ4 or ZSTD or not packed: the file says so itself.
             ".feather" or ".arrow" or ".arrows" => new ReadFile(await SnapshotArrow.ReadAsync(bytes), []),
             ".csv" or ".tsv" or ".txt" => await ReadCsvAsync(bytes),
+            ".ndjson" or ".jsonl" => new ReadFile(await (Trades with { Layout = JsonTableLayout.Lines }).ReadAsync(new MemoryStream(bytes)), []),
+            ".json" => new ReadFile(await (Trades with { Layout = JsonTableLayout.Columns }).ReadAsync(new MemoryStream(bytes)), []),
             var ending => throw new SnapshotException($"This page opens {Accepted}, and not {ending}."),
         };
     }

@@ -1,4 +1,4 @@
-import { readArrowSnapshot, readCsvSnapshot, SnapshotError, suggestCsvSchema, type Snapshot } from '@ex-grid/data';
+import { readArrowSnapshot, readCsvSnapshot, readJsonSnapshot, SnapshotError, suggestCsvSchema, type JsonTableColumn, type Snapshot } from '@ex-grid/data';
 
 /** A file to open, and the line that wrote it. */
 export interface DataFile {
@@ -12,6 +12,19 @@ export const files: readonly DataFile[] = [
     { name: 'trades.arrow', writtenBy: "Polars: frame.write_ipc('trades.arrow', compression='zstd')" },
     { name: 'trades.csv.gz', writtenBy: "pandas: frame.to_csv('trades.csv.gz', index=False), packed with gzip" },
     { name: 'trades-report.txt', writtenBy: 'Excel: Save As, Unicode Text, from a report with its title above the table' },
+    { name: 'trades.ndjson', writtenBy: "Polars: frame.write_ndjson('trades.ndjson'), an object on each line" },
+    { name: 'trades.json', writtenBy: 'Python: json.dump(frame.to_dict(as_series=False), file, default=str), a list for each column' },
+];
+
+// JSON names its columns and not their kinds, so an application declares them.
+const trades: readonly JsonTableColumn[] = [
+    { name: 'Trade', kind: 'integer' },
+    { name: 'Desk', kind: 'text' },
+    { name: 'Instrument', kind: 'text' },
+    { name: 'Traded', kind: 'date' },
+    { name: 'Notional', kind: 'decimal' },
+    { name: 'Price', kind: 'decimal' },
+    { name: 'Confirmed', kind: 'boolean' },
 ];
 
 /** What was read, and what about it a user should confirm. */
@@ -21,7 +34,7 @@ export interface ReadFile {
 }
 
 /** What a file's name ends in, which file inputs filter by too. */
-export const accepted = '.feather,.arrow,.arrows,.csv,.tsv,.txt,.gz';
+export const accepted = '.feather,.arrow,.arrows,.csv,.tsv,.txt,.ndjson,.jsonl,.json,.gz';
 
 /** Reads a file whole into a Snapshot, by what its name ends in, or refuses it whole with a SnapshotError. */
 export async function readDataFile(name: string, bytes: Uint8Array): Promise<ReadFile> {
@@ -38,6 +51,11 @@ export async function readDataFile(name: string, bytes: Uint8Array): Promise<Rea
         case '.tsv':
         case '.txt':
             return await readCsv(bytes);
+        case '.ndjson':
+        case '.jsonl':
+            return { snapshot: await readJsonSnapshot({ layout: 'lines', columns: trades }, bytes), notes: [] };
+        case '.json':
+            return { snapshot: await readJsonSnapshot({ layout: 'columns', columns: trades }, bytes), notes: [] };
         default:
             throw new SnapshotError(`This page opens ${accepted}, and not ${ending}.`);
     }

@@ -31,6 +31,9 @@ export type { ExportColumn, ExportHeader, ExportPlace, ExportProgress, ExportRef
 export { ExportError } from './export/export-table';
 export type { ExportCsvOptions } from './export/export-csv';
 export { exportCsv } from './export/export-csv';
+export type { JsonEpoch, JsonTableColumn, JsonTableLayout, JsonTableSchema } from './json-table/schema';
+export { jsonDateFormats } from './json-table/schema';
+export { readJsonSnapshot } from './json-table/json-read';
 export type { HeldCultureConventions, HeldDateConventions, HeldNumberConventions } from './culture/held-culture';
 export { heldCulture, heldCultureName, heldCultureNames, machineLocale, shortDateOrder } from './culture/held-culture';
 export type { CultureConventions, DateConventions, NumberConventions } from './culture/culture-conventions';
