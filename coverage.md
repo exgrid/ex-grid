@@ -56,18 +56,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/26/2026 - 04:58:15 |
+| Generated on: | 12/26/2026 - 05:37:51 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2139 |
 | Files: | 790 |
-| **Line coverage:** | 90.4% (120578 of 133361) |
-| Covered lines: | 120578 |
-| Uncovered lines: | 12783 |
+| **Line coverage:** | 90.4% (120576 of 133361) |
+| Covered lines: | 120576 |
+| Uncovered lines: | 12785 |
 | Coverable lines: | 133361 |
 | Total lines: | 185330 |
-| **Branch coverage:** | 85.9% (90860 of 105700) |
-| Covered branches: | 90860 |
+| **Branch coverage:** | 85.9% (90859 of 105700) |
+| Covered branches: | 90859 |
 | Total branches: | 105700 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -90,7 +90,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|93.7%||
-|ExBoard.BoardDiff|98.1%|92.1%|
+|ExBoard.BoardDiff|98.1%|92.2%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|84.6%|78.5%|
 |ExBoard.BoardEnteredRow|90.9%|50%|
@@ -1271,7 +1271,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Storage.DoubleColumnWriter|100%||
 |ExGrid.Data.Storage.DoubleData|100%||
 |ExGrid.Data.Storage.DoubleObjectColumn<T>|100%|100%|
-|ExGrid.Data.Storage.FixedCodes|96.7%|87.5%|
+|ExGrid.Data.Storage.FixedCodes|93.5%|75%|
 |ExGrid.Data.Storage.Gather|98.8%|96.1%|
 |ExGrid.Data.Storage.Int32ObjectColumn<T>|82.3%|100%|
 |ExGrid.Data.Storage.IntegerColumnWriter|100%||
@@ -1702,7 +1702,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotLevels|75.8%|80%|
 |ExPivot.Engine.PivotLevelWindow|95%|92.3%|
 |ExPivot.Engine.PivotLevelWindow.ParentKey|88.8%|50%|
-|ExPivot.Engine.PivotNoDataItems|91.3%|82.8%|
+|ExPivot.Engine.PivotNoDataItems|90.1%|81.2%|
 |ExPivot.Engine.PivotNumber|91.3%|78.5%|
 |ExPivot.Engine.PivotNumberFormat|90%|94.4%|
 |ExPivot.Engine.PivotOptions|100%||
@@ -1775,8 +1775,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotWords|98%|57.1%|
 |ExPivot.Engine.RecordColumns.FieldColumns<TRecord>|100%||
 |ExPivot.Engine.RecordColumns.FieldColumns<TRecord>|89.7%|93.7%|
-|ExPivot.Engine.RecordColumns<TRecord>|91.5%|94%|
 |ExPivot.Engine.RecordColumns<TRecord>|90%|90%|
+|ExPivot.Engine.RecordColumns<TRecord>|91.5%|94%|
 |ExPivot.Engine.RecordPivotSource<TRecord>|100%|100%|
 |ExPivot.Engine.RecordPivotSource<TRecord>|94%|70%|
 |ExPivot.Engine.ReportBuilder|99.7%|99.5%|
