@@ -172,6 +172,10 @@ is ever wanted), and refusing them (nearly every workbook has them).
 - **A workbook is untrusted input.** DTDs are prohibited, and the uncompressed size and the cell count
   have limits the application may raise; beyond them the file is refused by name, not read in part.
   The default limits are set from a measurement in the first ticket, not from reasoning.
+- *(2026-12-26.)* **An element read whole is read 64 levels deep, and a part that nests deeper is refused by name.** Some parts are
+  read as whole elements: a Table, an AutoFilter, conditional formats, validations, comments. Reading one called itself once a
+  level, so a file of 4 KB that nested 200,000 elements overflowed the stack, and on .NET an overflow ends the process, a server's
+  included. Excel nests fewer than ten.
 
 ### 10. Opening a file takes one place in the Input Order (X4)
 

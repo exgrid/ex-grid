@@ -19,6 +19,14 @@ export class XmlError extends Error {
     }
 }
 
+/** A part that nests its elements too deep to be read whole (`whole-element.ts`). It is refused wherever one that is not well-formed is. */
+export class XmlTooDeepError extends XmlError {
+    constructor(levels: number) {
+        super(`The part nests its elements more than ${String(levels)} levels deep, which no workbook needs; it is not read.`);
+        this.name = 'XmlTooDeepError';
+    }
+}
+
 /** The reader ran past the text it holds: give it more and read again from the last mark. Never escapes the package. */
 export class NeedMore extends Error {
     constructor() {

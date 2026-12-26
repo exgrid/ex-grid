@@ -5,7 +5,7 @@
 
 import { grouped } from '../../shared/src/invariant';
 import { XlsxError } from './xlsx-error';
-import { XmlError, XmlReader, type TextSource } from './xml-reader';
+import { XmlError, XmlReader, XmlTooDeepError, type TextSource } from './xml-reader';
 import { foldCase } from '../../shared/src/text-casing';
 import { dataOffset, readCentralDirectory, ZipFormatError, type ByteSource, type ZipEntry } from './zip-read';
 
@@ -239,13 +239,13 @@ export class Package {
 
     /**
      * The refusal a part that is not well-formed stands for: one that declares a document type, which the first 64 KiB
-     * show in any part a workbook has, or one that is not well-formed.
+     * show in any part a workbook has, one that nests its elements too deep, or one that is not well-formed.
      */
     static refuse(error: XmlError, opened: PartXml, part: string, sheet?: string): XlsxError {
         if (new TextDecoder().decode(opened.bytes.head).includes('<!DOCTYPE')) {
             return new XlsxError('dtd', 'The part declares a document type (<!DOCTYPE), which a workbook never needs; it is not read.', { part, sheet }, { cause: error });
         }
-        return new XlsxError('malformed', `The part is not well-formed XML: ${error.message}`, { part, sheet }, { cause: error });
+        return new XlsxError('malformed', error instanceof XmlTooDeepError ? error.message : `The part is not well-formed XML: ${error.message}`, { part, sheet }, { cause: error });
     }
 }
 
