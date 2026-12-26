@@ -548,6 +548,12 @@ runtime object** (`CONTEXT.md`). Only the interaction with saved views needs set
   defaults to Center ([ADR-0032](./0032-tiered-headers-are-declared-rectangles-not-a-column-tree.md)).
   There is no vertical alignment anywhere: a single-line fixed row centres by construction, and
   a multi-tier header cell centres in its rectangle by arithmetic.
+  *(2026-12-26, decided with the user: deriving from the type is `Align`'s `Auto` alone. **A header's `Auto` is left,
+  whatever its column's type**, which is how both platforms have always painted it. A header is text, and Excel leaves one
+  left over figures. This paragraph read as if the type decided for the header too, and `headerAlign` in TypeScript said
+  "as its cells", so an application that used the grid took the left header over a number column for a defect. In
+  TypeScript a header with no `headerAlign` takes the `align` its column was given, never the one its type gives the
+  cells; in Blazor `HeaderAlign` is said apart from `Align`.)*
 
 ## The `####` fill is cut by the browser at the last whole `#` *(2026-10-02, decided with the user)*
 

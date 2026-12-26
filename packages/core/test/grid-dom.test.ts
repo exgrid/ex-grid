@@ -98,6 +98,18 @@ describe('createGrid', () => {
         expect(q(root, '.ex-viewport').getAttribute('data-ex-first-row')).toBe('0');
     });
 
+    it('ADR-0016: a header stands left whatever its column\'s type, follows an align given for the cells, and headerAlign outranks both', () => {
+        const notional = elementAt(columns, 1);
+        const { root } = mount({ rows: trades(1), columns: [
+            { ...notional, name: 'By type' },
+            { ...notional, name: 'By align', align: 'center' },
+            { ...notional, name: 'Auto', align: 'center', headerAlign: 'auto' },
+            { ...notional, name: 'Its own', align: 'center', headerAlign: 'right' },
+        ] });
+        expect([...root.querySelectorAll('.ex-header-cell')].map(header => header.className))
+            .toEqual(['ex-header-cell', 'ex-header-cell ex-align-center', 'ex-header-cell', 'ex-header-cell ex-align-right']);
+    });
+
     it('ADR-0003: a row that stays on screen is not painted again when the Viewport moves one row', async () => {
         const { root } = mount({ columns, rows: trades(1000), rowHeight: 24, viewportHeight: 480 });
         await painted();
