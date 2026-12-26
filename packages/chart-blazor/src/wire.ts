@@ -16,7 +16,7 @@ import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubi
 import type {
     AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, FlowShape, GaugeShape, NodeShape, ForecastPart, IntervalBound,
     HeatMap, IntervalStyle, MapDrawing, MapExtent, MapOutline, MapPlace, NamedPosition, OutlineWidths, PartShape, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StageShape, StepSide, AxisSide, WalkPart,
-    SelectedPoint, SeriesSampler, SurfaceColourOptions, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
+    SelectedPoint, SeriesSampler, SurfaceColourOptions, SurfaceNode, SurfaceSide, SurfaceSlice, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy as scriptWriterBy, type ScriptCalls, type WireScript } from './scripts';
 
@@ -322,6 +322,9 @@ interface WireSurfaceScale {
     readonly difference: boolean;
     readonly quotes: readonly { readonly x: SurfaceValue; readonly y: SurfaceValue; readonly z: WireNumber; readonly name: string | null }[];
     readonly levels: readonly { readonly value: WireNumber; readonly name: string; readonly tone: ReferenceTone | null }[];
+    /** The slices first drawn beside it, and where it is first looked at from, `null` for a corner (ADR-0969). */
+    readonly slices: readonly SurfaceSlice[];
+    readonly seenFrom: SurfaceSide | null;
     /** How its values are written where that is not the Script Core's own writing, or `null` for none. */
     readonly zTexts: WireTexts | null;
     /** The code its values are written by (ADR-0420); it then carries no texts. */
@@ -763,6 +766,8 @@ export function readSurface(wire: WireSurface, calls: ScriptCalls = noScripts): 
         ...(wire.difference ? { difference: true } : {}),
         ...(wire.quotes.length === 0 ? {} : { quotes: wire.quotes.map(({ x, y, z, name }) => ({ x, y, z: wireNumber(z), ...(name === null ? {} : { name }) })) }),
         ...(wire.levels.length === 0 ? {} : { levels: wire.levels.map(({ value, name, tone }) => ({ value: wireNumber(value), name, ...(tone === null ? {} : { tone }) })) }),
+        ...(wire.slices.length === 0 ? {} : { slices: wire.slices }),
+        ...(wire.seenFrom === null ? {} : { seenFrom: wire.seenFrom }),
     };
     switch (wire.form) {
         case 'grid': {

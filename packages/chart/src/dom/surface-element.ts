@@ -1,29 +1,36 @@
 // A 3D surface in the DOM (ADR-0274, ADR-0370 section 1): ExChart's Script Core builds the elements inside
 // the instance root to the DOM contract ExSurface.razor writes, so ex-chart.css and layer 3 read both alike.
 // It is turned by dragging or with the arrow keys, zoomed with the wheel or + and -, and panned with Shift or
-// the right button; the tooltip names the point nearest the pointer, and a click on a tenor or a strike draws
-// that slice as a 2D chart beside the surface, where its values are read exactly.
+// the right button; two fingers zoom and move it, and one that goes up or down scrolls the page. The tooltip names
+// the point nearest the pointer, or the one the keys are at, with lines from it to the floor and the walls, and a
+// click on a tenor or a strike draws that slice as a 2D chart beside the surface, where its values are read exactly;
+// with Ctrl or Cmd held it is laid over those drawn (ADR-0969).
 //
 // The Razor component needed a script entry to project the surface while it turns (ADR-0255); here the
 // projection runs where the pointer is heard, with no round trip. It holds no view state of the Consumer's
 // (ADR-0272): the view and the slice are raised when a gesture ends and taken back as options, in the data's
 // terms. A gesture begun against one surface is ended unreported when another is drawn (spine rule 6).
 import { densityText, type GridDensity } from '@ex-grid/core';
+import { appearanceOf } from '../appearance';
 import type { ChartDefinition } from '../definition';
 import { contourNotes } from '../contours';
-import { elementAt } from '../must';
+import { defined, elementAt } from '../must';
 import { roundToDigits } from '../numbers';
-import { defaultSurfaceView, SurfaceDefinition, type SurfaceSlice, type SurfaceView } from '../surface';
-import { measuredQuotes, surfaceMesh, surfaceSlicePath, surfaceSummary, valueAt, type MeasuredQuote, type SurfaceMesh, type SurfaceMeshPoint } from '../surface-mesh';
+import { sliced, SurfaceDefinition, surfaceSides, type SurfaceSide, type SurfaceSlice, type SurfaceView } from '../surface';
+import { measuredQuotes, surfaceFigures, surfaceMesh, surfaceSlicePath, surfaceSummary, valueAt, type MeasuredQuote, type SurfaceMesh } from '../surface-mesh';
 import { tooltipAt } from './chart-drawing';
+import { checkedChartChrome, type ChartChrome } from './chart-chrome';
 import { ChartElement } from './chart-element';
 import { fileName, fileNotes, mediaType, paintPng, save, type ChartFileFormat, type SvgFile } from './chart-files';
+import { fingersAt, type Pixel } from './chart-gestures';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { contoursOf, drawContours, type Contours } from './contour-drawing';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { dropSelection, refuseSelection } from './page-text';
-import { clamp, drawSurface, mostElements, nearest, sliceAxisAt, surfaceModel, type DrawnSurfacePoint, type SurfaceDrawing, type SurfaceModel } from './surface-drawing';
+import { clamp, drawSurface, mostElements, nearest, sliceAxisAt, surfaceModel, type DrawnSlice, type DrawnSurfacePoint, type Screen, type SurfaceDrawing, type SurfaceModel } from './surface-drawing';
 import { CanvasPen, SurfaceInks, SvgPen } from './surface-pens';
+import { firstRead, slicedNext, steppedTo } from './surface-reading';
+import { SurfaceToolbar, type SurfaceCommand } from './surface-toolbar';
 import { n } from './svg-markup';
 import { drawTable, setText, tableBlock, type TableCell, type TableContent } from './table-block';
 
@@ -43,25 +50,35 @@ export interface SurfaceOptions {
     readonly title?: string;
     /** A sentence the accessible summary ends with. */
     readonly description?: string;
-    /** The view, taken back from `onViewChanged`; `null` or not given is the default view. */
+    /** The view, taken back from `onViewChanged`; `null` or not given is the one the definition is first seen at. */
     readonly view?: SurfaceView | null;
     /** Raised when the user ends a turn, a zoom or a pan, or turns to the contour map or from it, with the view it left (ADR-0272). */
     readonly onViewChanged?: (view: SurfaceView) => void;
-    /** The slice drawn beside the surface, taken back from `onSliceChanged`; `null` or not given draws none. */
+    /** The slice drawn beside the surface, taken back from `onSliceChanged`; `null` or not given draws those the definition says, none where it says none. */
     readonly slice?: SurfaceSlice | null;
-    /** Raised when the user clicks a tenor or a strike, with the slice it names (ADR-0274). */
+    /** Raised when the user clicks a tenor or a strike, with the slice it names (ADR-0274). A page that takes one slice is offered no others to lay over it. */
     readonly onSliceChanged?: (slice: SurfaceSlice) => void;
+    /** The slices drawn beside the surface in one chart, all on one axis, taken back from `onSlicesChanged` (ADR-0969): in place of `slice`, never beside it. `null` or not given draws those the definition says; `[]` none. */
+    readonly slices?: readonly SurfaceSlice[] | null;
+    /** Raised when the user clicks a tenor or a strike, or with Ctrl or Cmd held adds one or takes one away, with every slice then drawn (ADR-0969). */
+    readonly onSlicesChanged?: (slices: readonly SurfaceSlice[]) => void;
     /** The name a saved file takes, without its extension; the title when not set, then `surface` (ADR-0282). */
     readonly fileName?: string;
     /** The Consumer's words for ExChart's own (ADR-0370 section 10); `japaneseChartWords` for Japanese. */
     readonly label?: ChartLabel;
+    /** What draws the surface's toolbar, and the toolbar and the menu of the slices' chart, in place of the built-in markup (ADR-0390, ADR-0969): the Chrome a chart takes. */
+    readonly chrome?: ChartChrome;
 }
 
 /** How far, in CSS pixels, the pointer may be from a point and still read it. */
 const reach = 32;
 
-/** How far a press may move and still be a click, not a turn. */
+/** How far a press may move and still be a click, not a turn; and a finger's, which is never as still. */
 const clickSlop = 4;
+const tapSlop = 10;
+
+/** How far in and out a surface is zoomed. */
+const [leastZoom, mostZoom] = [0.5, 8];
 
 /** How far a drag turns the surface: a whole turn for a drag the box's height, either way (as Plotly's turntable and three.js's OrbitControls do). */
 const turnPerHeight = 360;
@@ -84,11 +101,26 @@ interface Drag {
     moved: boolean;
 }
 
+// Two fingers on the surface: which, how they stood as the second came down, the view then, and where its middle was drawn.
+interface Pinch {
+    readonly fingers: readonly [number, number];
+    readonly from: { readonly between: Pixel; readonly apart: number };
+    readonly view: SurfaceView;
+    readonly centre: Screen;
+}
+
+// The point read, where its tooltip stands, and whether the pointer is at it, a finger was put on it or the keys are at it.
 interface Tip {
     readonly k: number;
     readonly x: number;
     readonly y: number;
+    readonly by: 'pointer' | 'finger' | 'keys';
 }
+
+/** The sides a surface is turned to by a button, each with the button's word and its class. */
+const sideButtons: readonly (readonly [side: SurfaceSide, id: string, cls: string])[] = [
+    ['front', chartWordIds.viewFront, 'ex-chart-surface-front'], ['side', chartWordIds.viewSide, 'ex-chart-surface-side'], ['above', chartWordIds.viewAbove, 'ex-chart-surface-above'],
+];
 
 /** An angle brought into (-180, 180]. */
 function turn(degrees: number): number {
@@ -99,8 +131,10 @@ function turn(degrees: number): number {
 const sameView = (a: SurfaceView, b: SurfaceView): boolean =>
     a.yaw === b.yaw && a.pitch === b.pitch && a.zoom === b.zoom && a.panX === b.panX && a.panY === b.panY && a.flat === b.flat && a.difference === b.difference;
 
-const sameSlice = (a: SurfaceSlice | null, b: SurfaceSlice | null): boolean =>
-    a === b || (a !== null && b !== null && a.axis === b.axis && a.value === b.value);
+const sameSlice = (a: SurfaceSlice, b: SurfaceSlice): boolean => a.axis === b.axis && a.value === b.value;
+
+const sameSlices = (a: readonly SurfaceSlice[] | null, b: readonly SurfaceSlice[] | null): boolean =>
+    a === b || (a !== null && b !== null && a.length === b.length && a.every((s, i) => sameSlice(s, elementAt(b, i))));
 
 // A view as it is raised: to a hundredth of a degree and a ten-thousandth of the zoom and the box, as the
 // Razor component rounds it, so a view taken back and raised again is the same view.
@@ -132,13 +166,17 @@ export class SurfaceElement {
     #destroyed = false;
 
     // What the user changed, as last taken from an option or a gesture.
-    #view: SurfaceView = defaultSurfaceView;
-    #held: SurfaceView = defaultSurfaceView;
+    #view: SurfaceView;
+    #held: SurfaceView;
+    // The view the definition is first seen at, rounded as one raised is.
+    #first: SurfaceView;
     // The views raised and not yet taken back, oldest first: an echo of any of them is not the Consumer's own
     // view, however late it arrives (spine rule 6).
     #raised: SurfaceView[] = [];
-    #slice: SurfaceSlice | null = null;
-    #taken: { readonly view: SurfaceView | null; readonly slice: SurfaceSlice | null } | undefined;
+    // The slices drawn, or `null` for those the definition says; and whether a click adds to them (ADR-0969).
+    #slices: readonly SurfaceSlice[] | null = null;
+    #isAdding = false;
+    #taken: { readonly view: SurfaceView | null; readonly slices: readonly SurfaceSlice[] | null } | undefined;
 
     // The difference last shown, and the surface it is of.
     #less: { readonly of: SurfaceDefinition; readonly definition: SurfaceDefinition } | undefined;
@@ -153,33 +191,37 @@ export class SurfaceElement {
     #contours: Contours | undefined;
     #summary = '';
     #version = 0;
-    #slicePath: readonly (readonly SurfaceMeshPoint[])[] | null = null;
-    #sliceChart: ChartDefinition | undefined;
-    #sliceNote: string | null = null;
+    #drawnSlices: readonly DrawnSlice[] = [];
+    #sliceChart: { readonly definition: ChartDefinition; readonly title: string } | undefined;
+    #sliceNotes: readonly string[] = [];
     #sliceFrom: readonly unknown[] = [];
+    // The colour keys of the slices compared, in the order they were added: one taken away leaves the others the colours they had (ADR-0936).
+    #compared: readonly string[] = [];
 
     // The pointer.
     #drawing: SurfaceDrawing | null = null;
     #drawnFrom: readonly unknown[] = [];
     #drag: Drag | null = null;
+    // The fingers on the box, where each is, and what two of them do.
+    readonly #fingers = new Map<number, Pixel>();
+    #pinch: Pinch | null = null;
     #tip: Tip | null = null;
+    // The point last read, where the keys begin.
+    #lastRead: number | null = null;
     #tableOpen = false;
 
     // The elements.
     readonly #notice: HTMLDivElement;
-    readonly #toolbar: HTMLDivElement;
-    readonly #reset: HTMLButtonElement;
-    readonly #flatToggle: HTMLButtonElement;
-    readonly #differenceToggle: HTMLButtonElement;
-    readonly #tableToggle: HTMLButtonElement;
-    readonly #downloads: HTMLSpanElement;
-    readonly #svgButton: HTMLButtonElement;
-    readonly #pngButton: HTMLButtonElement;
+    readonly #toolbar: SurfaceToolbar;
     readonly #row: HTMLDivElement;
     readonly #stage: HTMLDivElement;
     readonly #box: HTMLDivElement;
     readonly #svg: SVGSVGElement;
     #markup = '';
+    // The guides of the point read, over the drawing (ADR-0969), and what the keys read, for a screen reader.
+    readonly #guides: SVGSVGElement;
+    #guidesMarkup = '';
+    readonly #said: HTMLDivElement;
     // A surface of many faces is painted between what stands behind it and what stands over it.
     #painted: Painted | null = null;
     #underMarkup = '';
@@ -190,7 +232,7 @@ export class SurfaceElement {
     #notes: HTMLUListElement | null = null;
     #notesShape = '';
     // The surface's own table, then those of the one it is compared with and of the points it is held against.
-    #tableBlocks: HTMLDivElement[] = [];
+    readonly #tableBlocks: HTMLDivElement[] = [];
     #tableShape = '';
     #tableOf: SurfaceDefinition | undefined;
     readonly #unlisten: readonly (() => void)[];
@@ -198,6 +240,9 @@ export class SurfaceElement {
     constructor(root: HTMLElement, options: SurfaceOptions) {
         this.#root = root;
         this.#options = SurfaceElement.#checked(options);
+        this.#view = this.#options.definition.firstView;
+        this.#first = rounded(this.#view);
+        this.#held = this.#first;
 
         root.replaceChildren();
         root.classList.add('ex-chart', 'ex-chart-surface');
@@ -206,20 +251,6 @@ export class SurfaceElement {
         this.#notice.setAttribute('data-ex-stylesheet', stylesheetName);
         this.#notice.setAttribute('data-ex-stamp', stylesheetStamp);
         this.#notice.style.display = 'none';
-        this.#toolbar = document.createElement('div');
-        this.#toolbar.className = 'ex-chart-toolbar';
-        this.#toolbar.setAttribute('role', 'toolbar');
-        this.#reset = toolbarButton('ex-chart-surface-reset');
-        this.#flatToggle = toolbarButton('ex-chart-surface-flat');
-        this.#differenceToggle = toolbarButton('ex-chart-surface-difference');
-        this.#tableToggle = toolbarButton('ex-chart-table-toggle');
-        this.#downloads = document.createElement('span');
-        this.#downloads.className = 'ex-chart-downloads';
-        this.#downloads.setAttribute('role', 'group');
-        this.#svgButton = toolbarButton('ex-chart-download-svg');
-        this.#pngButton = toolbarButton('ex-chart-download-png');
-        this.#downloads.append(this.#svgButton, this.#pngButton);
-        this.#toolbar.append(this.#flatToggle, this.#reset, this.#tableToggle, this.#downloads);
         this.#row = document.createElement('div');
         this.#row.className = 'ex-chart-surface-row';
         this.#stage = document.createElement('div');
@@ -231,10 +262,17 @@ export class SurfaceElement {
         this.#svg = document.createElementNS(svgNs, 'svg');
         this.#svg.setAttribute('class', 'ex-chart-surface-svg');
         this.#svg.setAttribute('aria-hidden', 'true');
-        this.#box.append(this.#svg);
-        this.#stage.append(this.#box);
+        this.#guides = document.createElementNS(svgNs, 'svg');
+        this.#guides.setAttribute('class', 'ex-chart-surface-guides');
+        this.#guides.setAttribute('aria-hidden', 'true');
+        this.#box.append(this.#svg, this.#guides);
+        this.#said = document.createElement('div');
+        this.#said.className = 'ex-chart-surface-said';
+        this.#said.setAttribute('role', 'status');
+        this.#stage.append(this.#box, this.#said);
         this.#row.append(this.#stage);
-        root.append(this.#notice, this.#toolbar, this.#row);
+        root.append(this.#notice, this.#row);
+        this.#toolbar = new SurfaceToolbar(this.#row);
 
         const unlisten: (() => void)[] = [];
         const listen = <K extends keyof HTMLElementEventMap>(target: HTMLElement, type: K, handle: (event: HTMLElementEventMap[K]) => void,
@@ -249,15 +287,29 @@ export class SurfaceElement {
         listen(box, 'pointermove', e => { this.#onMove(e); });
         listen(box, 'pointerup', e => { this.#onUp(e); });
         listen(box, 'pointercancel', e => { this.#onCancel(e); });
-        listen(box, 'pointerleave', () => { this.#onLeave(); });
+        listen(box, 'pointerleave', e => { this.#onLeave(e); });
+        listen(box, 'blur', () => { this.#onBlur(); });
         listen(box, 'keydown', e => { this.#onKey(e); }, false);
         listen(box, 'wheel', e => { this.#onWheel(e); }, false);
         listen(box, 'contextmenu', e => { this.#onMenu(e); }, false);
-        listen(this.#toolbar, 'click', e => { this.#onToolbar(e); });
+        // What two fingers do is the surface's, and is kept from the page, which one of them may scroll.
+        for (const type of ['touchstart', 'touchmove'] as const) {
+            listen(box, type, e => {
+                if (this.#pinch !== null && e.cancelable) {
+                    e.preventDefault();
+                }
+            }, false);
+        }
         this.#unlisten = unlisten;
         this.#take(this.#options);
         this.#rebuild();
-        this.#paint();
+        // A surface its Chrome cannot draw is not made: what it attached is taken back, and the error thrown on.
+        try {
+            this.#paint();
+        } catch (error) {
+            this.destroy();
+            throw error;
+        }
     }
 
     /** Takes the options again, whole: what did not change costs nothing. */
@@ -278,6 +330,7 @@ export class SurfaceElement {
         for (const stop of this.#unlisten) {
             stop();
         }
+        this.#toolbar.destroy();
         this.#sliceHandle?.destroy();
         this.#sliceHandle = null;
         this.#painted?.stop();
@@ -386,9 +439,10 @@ export class SurfaceElement {
 
     static #checked(options: SurfaceOptions): SurfaceOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
-        const { definition, width, height, sliceWidth, onViewChanged, onSliceChanged, label }: {
+        const { definition, width, height, sliceWidth, onViewChanged, slice, onSliceChanged, slices, onSlicesChanged, label, chrome }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly sliceWidth?: unknown;
-            readonly onViewChanged?: unknown; readonly onSliceChanged?: unknown; readonly label?: unknown;
+            readonly onViewChanged?: unknown; readonly slice?: unknown; readonly onSliceChanged?: unknown; readonly slices?: unknown; readonly onSlicesChanged?: unknown; readonly label?: unknown;
+            readonly chrome?: unknown;
         } = options;
         if (!(definition instanceof SurfaceDefinition)) {
             throw new TypeError('An ExSurface is given its definition, a SurfaceDefinition.');
@@ -398,11 +452,15 @@ export class SurfaceElement {
                 throw new RangeError(`An ExSurface's ${name} is a finite, positive number of CSS pixels. (${name}: ${typeof value === 'number' ? String(value) : `a ${typeof value}`})`);
             }
         }
-        for (const [name, value] of [['onViewChanged', onViewChanged], ['onSliceChanged', onSliceChanged], ['label', label]] as const) {
+        for (const [name, value] of [['onViewChanged', onViewChanged], ['onSliceChanged', onSliceChanged], ['onSlicesChanged', onSlicesChanged], ['label', label]] as const) {
             if (value !== undefined && typeof value !== 'function') {
                 throw new TypeError(`An ExSurface's ${name} is a function.`);
             }
         }
+        if (((slice !== undefined && slice !== null) || onSliceChanged !== undefined) && ((slices !== undefined && slices !== null) || onSlicesChanged !== undefined)) {
+            throw new TypeError('An ExSurface is given one slice, with slice and onSliceChanged, or several, with slices and onSlicesChanged, never both (ADR-0969).');
+        }
+        checkedChartChrome(chrome);
         return options;
     }
 
@@ -411,25 +469,43 @@ export class SurfaceElement {
     // view where the keys and the drags left it, unrounded.
     #take(options: SurfaceOptions): void {
         const view = options.view === undefined ? null : options.view;
-        const slice = options.slice === undefined ? null : options.slice;
+        const { slice, slices: several } = options;
+        const slices = slice !== undefined && slice !== null ? sliced([slice]) : several === undefined || several === null ? null : sliced(several);
         const taken = this.#taken;
-        if (taken === undefined || !sameTakenView(taken.view, view)) {
-            const next = view === null ? defaultSurfaceView : rounded(view);
+        const { firstView } = options.definition;
+        const first = rounded(firstView);
+        // A definition first seen another way turns a surface that nobody has turned.
+        const isFirst = taken !== undefined && view === null && sameView(this.#held, this.#first) && !sameView(first, this.#first);
+        this.#first = first;
+        if (taken === undefined || isFirst || !sameTakenView(taken.view, view)) {
+            const next = view === null ? first : rounded(view);
             const echoed = this.#raised.findIndex(v => sameView(v, next));
             if (echoed >= 0) {
                 this.#raised.splice(0, echoed + 1);
             } else if (taken === undefined || !sameView(next, this.#held)) {
-                this.#view = view === null ? defaultSurfaceView : view;
+                this.#view = view === null ? firstView : view;
                 this.#held = next;
                 this.#raised = [];
                 this.#drag = null;
+                this.#pinch = null;
                 this.#tip = null;
             }
         }
-        if (taken === undefined || !sameSlice(taken.slice, slice)) {
-            this.#slice = slice;
+        if (taken === undefined || !sameSlices(taken.slices, slices)) {
+            this.#slices = slices;
         }
-        this.#taken = { view, slice };
+        this.#taken = { view, slices };
+    }
+
+    // The slices drawn: the user's or the Consumer's, or those the definition says.
+    get #open(): readonly SurfaceSlice[] {
+        return this.#slices === null ? this.#options.definition.slices : this.#slices;
+    }
+
+    // Whether slices may be laid over one another: a page that takes one back is told of one.
+    get #isSeveral(): boolean {
+        const { slice, onSliceChanged } = this.#options;
+        return onSliceChanged === undefined && (slice === undefined || slice === null);
     }
 
     get #width(): number {
@@ -509,33 +585,46 @@ export class SurfaceElement {
                 this.#model = surfaceModel(definition, this.#mesh);
             }
             this.#builtFrom = builtFrom;
-            this.#summary = surfaceSummary(definition, o.title, o.description, flat);
+            const said = `${surfaceSummary(definition, o.title, undefined, flat)} ${surfaceFigures(definition)}`;
+            this.#summary = blank(o.description) ? said : `${said} ${o.description}`;
             // A gesture begun against another surface ends unreported, and the point read on it is gone.
             this.#version += 1;
             this.#drag = null;
+            this.#pinch = null;
             this.#tip = null;
+            this.#lastRead = null;
         }
-        this.#buildSlice();
+        this.#buildSlices();
     }
 
-    // The slice, in the data's terms: one the surface does not hold is said, not drawn (ADR-0272).
-    #buildSlice(): void {
+    // The slices, in the data's terms: one the surface does not hold is said, not drawn (ADR-0272).
+    #buildSlices(): void {
         const definition = this.#definition;
-        const slice = this.#slice;
-        const from = [definition, slice?.axis, slice?.value, this.#options.label];
-        if (from.every((v, i) => v === this.#sliceFrom[i])) {
+        const slices = this.#open;
+        const [was, open, label] = this.#sliceFrom;
+        if (was === definition && open === slices && label === this.#options.label) {
             return;
         }
-        this.#sliceFrom = from;
-        this.#sliceChart = slice === null ? undefined : definition.sliceChart(slice);
-        this.#slicePath = slice === null || this.#sliceChart === undefined ? null : surfaceSlicePath(definition, slice);
-        if (slice === null || this.#sliceChart !== undefined) {
-            this.#sliceNote = null;
-            return;
-        }
-        const axis = slice.axis === 'x' ? definition.x : definition.y;
-        this.#sliceNote = this.#word(definition.isMesh ? chartWordIds.noSliceOnMesh : chartWordIds.noSliceOnGrid,
-            nameOr(axis.title, slice.axis), axis.writeValue(slice.value));
+        this.#sliceFrom = [definition, slices, this.#options.label];
+        const keys = slices.map(s => definition.sliceKeys(s).colour);
+        // Slices that share none with those compared before are another comparison.
+        const kept = keys.some(k => this.#compared.includes(k)) ? this.#compared : [];
+        this.#compared = [...kept, ...keys.filter(k => !kept.includes(k))];
+        const [alone] = this.#compared.length > 1 ? [undefined] : slices;
+        const drawn = definition.sliceChart(alone === undefined ? slices : alone);
+        const chart = drawn === undefined || alone !== undefined ? drawn : drawn.withFirstKeys(this.#compared.map(colour => ({ colour })));
+        const looks = chart === undefined || alone !== undefined ? undefined : appearanceOf(chart).looks;
+        const runs = slices.map(s => surfaceSlicePath(definition, s));
+        this.#sliceChart = chart === undefined ? undefined : { definition: chart, title: alone === undefined ? definition.sliceTitle(slices) : defined(chart.series[0], 'the slice\'s line').name };
+        this.#drawnSlices = runs.map((of, i) => {
+            const look = looks?.get(elementAt(keys, i));
+            return { runs: of, colour: look === undefined ? null : look.colour };
+        });
+        this.#sliceNotes = slices.flatMap(({ axis: held, value }, i) => {
+            const axis = held === 'x' ? definition.x : definition.y;
+            const isHeld = definition.isMesh ? elementAt(runs, i).length > 0 : axis.indexOf(value) >= 0;
+            return isHeld ? [] : [this.#word(definition.isMesh ? chartWordIds.noSliceOnMesh : chartWordIds.noSliceOnGrid, nameOr(axis.title, held), axis.writeValue(value))];
+        });
     }
 
     // ---- The pointer and the keys (ADR-0274) ----
@@ -544,22 +633,23 @@ export class SurfaceElement {
         const density = this.#density;
         const contours = this.#flat ? this.#contours : undefined;
         const model = this.#flat ? undefined : this.#model;
-        const from = [contours, model, contours === undefined ? this.#view : null, this.#slicePath, this.#width, this.#height, density];
+        const from = [contours, model, contours === undefined ? this.#view : null, this.#drawnSlices, this.#width, this.#height, density];
         if (this.#drawing !== null && from.every((v, i) => v === this.#drawnFrom[i])) {
             return;
         }
         this.#drawnFrom = from;
         let drawing: SurfaceDrawing;
         if (contours !== undefined && this.#mesh !== undefined) {
-            drawing = drawContours(this.#mesh, contours, this.#slicePath, this.#width, this.#height, densityText(density));
+            drawing = drawContours(this.#mesh, contours, this.#drawnSlices, this.#width, this.#height, densityText(density));
         } else if (model === undefined) {
             throw new Error('Internal: the surface is drawn before what it is drawn from is built.');
         } else {
-            drawing = drawSurface(model, this.#view, this.#slicePath, this.#width, this.#height, densityText(density));
+            drawing = drawSurface(model, this.#view, this.#drawnSlices, this.#width, this.#height, densityText(density));
         }
         this.#drawing = drawing;
         const svg = this.#svg;
         this.#sized(svg);
+        this.#sized(this.#guides);
         const painted = model !== undefined && drawing.paint !== null && model.mesh.faces.length > mostElements ? this.#canvas() : null;
         if (painted === null) {
             this.#painted?.stop();
@@ -674,12 +764,15 @@ export class SurfaceElement {
     }
 
     // The point read in the tooltip changes only when the pointer comes nearer another (ADR-0255).
-    #point(point: DrawnSurfacePoint | null, x: number, y: number): void {
-        const tip = point === null || (this.#quoteAt(point.k) === null && this.#definition.node(point.k)[2] === null) ? null : { k: point.k, x, y };
-        if ((tip === null) === (this.#tip === null) && (tip === null || tip.k === this.#tip?.k)) {
+    #point(point: DrawnSurfacePoint | null, x: number, y: number, by: Tip['by'] = 'pointer'): void {
+        const tip = point === null || (this.#quoteAt(point.k) === null && this.#definition.node(point.k)[2] === null) ? null : { k: point.k, x, y, by };
+        if (tip?.k === this.#tip?.k && tip?.by === this.#tip?.by) {
             return;
         }
         this.#tip = tip;
+        if (tip !== null && this.#quoteAt(tip.k) === null) {
+            this.#lastRead = tip.k;
+        }
         this.#paintTooltip();
     }
 
@@ -696,8 +789,15 @@ export class SurfaceElement {
     }
 
     #onDown(event: PointerEvent): void {
-        // One pointer at a time: a second finger, or a second button, does not join the gesture.
-        if (this.#drag !== null || (event.button !== 0 && event.button !== 2) || !this.#own(event)) {
+        if (event.pointerType === 'touch' && !this.#flat && this.#own(event)) {
+            this.#fingers.set(event.pointerId, { x: event.offsetX, y: event.offsetY });
+            if (this.#fingers.size > 1) {
+                this.#pinchBegins(event);
+                return;
+            }
+        }
+        // One pointer at a time: a second button does not join the gesture.
+        if (this.#drag !== null || this.#pinch !== null || (event.button !== 0 && event.button !== 2) || !this.#own(event)) {
             return;
         }
         // Captured first: a pointer the browser does not know throws here and starts no gesture to wait on.
@@ -708,7 +808,46 @@ export class SurfaceElement {
         };
     }
 
+    // A second finger turns the first one's turn into a pinch, from the view it has come to; a third does nothing.
+    #pinchBegins(event: PointerEvent): void {
+        const [a, b, ...others] = this.#fingers;
+        const drawing = this.#drawing;
+        if (a === undefined || b === undefined || others.length > 0 || drawing === null) {
+            return;
+        }
+        this.#box.setPointerCapture(event.pointerId);
+        this.#drag = null;
+        this.#pinch = { fingers: [a[0], b[0]], from: fingersAt(a[1], b[1]), view: this.#view, centre: drawing.centre };
+        this.#point(null, 0, 0);
+    }
+
+    // What stood between the fingers still does: the surface is as much larger as they are farther apart, and has gone where they have.
+    #pinched({ fingers, from, view, centre }: Pinch): void {
+        const [a, b] = fingers.map(id => this.#fingers.get(id));
+        if (a === undefined || b === undefined) {
+            throw new Error('Internal: a pinch has lost one of its fingers.');
+        }
+        const now = fingersAt(a, b);
+        const zoom = clamp(view.zoom * now.apart / from.apart, leastZoom, mostZoom);
+        const left = 1 - zoom / view.zoom;
+        this.#view = {
+            ...view, zoom,
+            panX: view.panX + (now.between.x - from.between.x + (from.between.x - centre[0]) * left) / this.#width,
+            panY: view.panY + (now.between.y - from.between.y + (from.between.y - centre[1]) * left) / this.#height,
+        };
+        this.#redraw();
+    }
+
     #onMove(event: PointerEvent): void {
+        if (this.#fingers.has(event.pointerId)) {
+            this.#fingers.set(event.pointerId, { x: event.offsetX, y: event.offsetY });
+        }
+        if (this.#pinch !== null) {
+            if (this.#pinch.fingers.includes(event.pointerId)) {
+                this.#pinched(this.#pinch);
+            }
+            return;
+        }
         const drag = this.#drag;
         if (drag !== null && event.pointerId !== drag.id) {
             return;
@@ -716,7 +855,8 @@ export class SurfaceElement {
         if (drag !== null) {
             const dx = event.offsetX - drag.x;
             const dy = event.offsetY - drag.y;
-            if (!drag.moved && dx * dx + dy * dy < clickSlop * clickSlop) {
+            const slop = event.pointerType === 'touch' ? tapSlop : clickSlop;
+            if (!drag.moved && dx * dx + dy * dy < slop * slop) {
                 return;
             }
             drag.moved = true;
@@ -736,13 +876,19 @@ export class SurfaceElement {
             this.#redraw();
             return;
         }
-        if (!this.#own(event)) {
+        // A finger reads where it is put down, not where it passes.
+        if (!this.#own(event) || event.pointerType === 'touch') {
             return;
         }
         this.#point(this.#nearest(event.offsetX, event.offsetY), event.offsetX, event.offsetY);
     }
 
     #onUp(event: PointerEvent): void {
+        this.#fingers.delete(event.pointerId);
+        if (this.#pinch !== null) {
+            this.#pinchEnds(this.#pinch, event.pointerId);
+            return;
+        }
         const pressed = this.#drag;
         if (pressed !== null && event.pointerId !== pressed.id) {
             return;
@@ -760,6 +906,10 @@ export class SurfaceElement {
         }
         const drawing = this.#drawing;
         const over = this.#nearest(pressed.x, pressed.y);
+        if (event.pointerType === 'touch') {
+            // A finger has no way to point: it reads the point it is put on, which stays read once it has left.
+            this.#point(over, pressed.x, pressed.y, 'finger');
+        }
         if (over === null || drawing === null) {
             return;
         }
@@ -768,38 +918,130 @@ export class SurfaceElement {
         if (point === null) {
             return;
         }
-        const axis = sliceAxisAt(drawing, point, pressed.x, pressed.y);
         // A click slices along the line it fell on: a grid's tenor or strike, or on a mesh the position of
         // the node it fell on, which cuts its triangles (ADR-0311).
-        const [x, y] = this.#definition.node(point.k);
+        this.#sliceAt(point.k, sliceAxisAt(drawing, point, pressed.x, pressed.y), this.#isAdding || event.ctrlKey || event.metaKey);
+    }
+
+    // The gesture is over once one of its fingers has left; the other does nothing more until it is put down again.
+    #pinchEnds(pinch: Pinch, finger: number): void {
+        if (pinch.fingers.includes(finger)) {
+            this.#pinch = null;
+            this.#raiseView();
+        }
+    }
+
+    // The slice through a point, alone, or laid over those drawn, or taken away where it is one of them (ADR-0969): those hold one axis fixed, which one added does too.
+    #sliceAt(k: number, along: 'x' | 'y', isAdded: boolean): void {
+        const open = this.#open;
+        const [first] = open;
+        const adds = isAdded && this.#isSeveral && first !== undefined;
+        const axis = adds ? first.axis : along;
+        const [x, y] = this.#definition.node(k);
         const slice: SurfaceSlice = Object.freeze({ axis, value: axis === 'x' ? x : y });
-        this.#slice = slice;
-        this.#buildSlice();
+        const others = adds ? open.filter(s => !sameSlice(s, slice)) : [];
+        this.#slices = Object.freeze(adds && others.length < open.length ? others : [...others, slice]);
+        if (!adds) {
+            this.#compared = [];
+        } else if (this.#slices.length === 0) {
+            this.#isAdding = false;
+        }
+        this.#rebuild();
         this.#paint();
         this.#options.onSliceChanged?.(slice);
+        this.#options.onSlicesChanged?.(this.#slices);
     }
 
     #onCancel(event: PointerEvent): void {
+        this.#fingers.delete(event.pointerId);
+        if (this.#pinch !== null) {
+            this.#pinchEnds(this.#pinch, event.pointerId);
+            return;
+        }
         const drag = this.#drag;
         if (drag !== null && event.pointerId !== drag.id) {
             return;
         }
         this.#drag = null;
-        if (drag !== null && drag.moved && drag.version === this.#version) {
-            this.#raiseView();
+        if (drag === null || !drag.moved || drag.version !== this.#version) {
+            return;
         }
+        if (event.pointerType === 'touch') {
+            // The browser took the finger, to scroll the page: what it had turned by then was no turn.
+            this.#view = drag.view;
+            this.#redraw();
+            return;
+        }
+        this.#raiseView();
     }
 
-    #onLeave(): void {
-        if (this.#drag === null) {
+    // What a finger read, and what the keys do, stays read when the pointer goes.
+    #onLeave(event: PointerEvent): void {
+        if (this.#drag === null && event.pointerType !== 'touch' && this.#tip?.by === 'pointer') {
             this.#point(null, 0, 0);
         }
     }
 
+    #onBlur(): void {
+        if (this.#tip !== null && this.#tip.by !== 'pointer') {
+            this.#point(null, 0, 0);
+        }
+    }
+
+    // ---- The keys (ADR-0274, ADR-0969) ----
+
     #onKey(event: KeyboardEvent): void {
-        if (event.altKey || event.ctrlKey || event.metaKey || this.#flat) {
+        if (event.altKey) {
             return;
         }
+        const isHeld = event.ctrlKey || event.metaKey;
+        if (this.#onReadingKey(event, isHeld) || (!isHeld && !this.#flat && this.#onViewKey(event))) {
+            event.preventDefault();
+        }
+    }
+
+    // Enter begins to read a point, and slices at the one read; the arrows, Home, End, Page Up and Page Down go from it to another; Escape ends it.
+    #onReadingKey(event: KeyboardEvent, isHeld: boolean): boolean {
+        const read = this.#tip?.by === 'keys' ? this.#tip.k : null;
+        const isPressed = event.key === 'Enter' || event.key === ' ';
+        if (read === null) {
+            if (!isPressed || isHeld) {
+                return false;
+            }
+            this.#read(this.#lastRead === null ? firstRead(this.#definition) : this.#lastRead);
+            return true;
+        }
+        if (isPressed) {
+            if (!event.repeat) {
+                const [, y] = this.#definition.node(read);
+                this.#sliceAt(read, slicedNext(this.#open, y), this.#isAdding || isHeld);
+            }
+            return true;
+        }
+        if (isHeld || event.shiftKey) {
+            return false;
+        }
+        if (event.key === 'Escape') {
+            this.#point(null, 0, 0);
+            return true;
+        }
+        const to = steppedTo(this.#definition, read, event.key);
+        if (to !== null) {
+            this.#read(to);
+        }
+        return to !== null;
+    }
+
+    // The keys read the point `k`, wherever it is now drawn.
+    #read(k: number | null): void {
+        const at = k === null || this.#drawing === null ? undefined : this.#drawing.points.find(p => p.k === k);
+        if (at !== undefined) {
+            this.#tip = null;
+            this.#point(at, at.x, at.y, 'keys');
+        }
+    }
+
+    #onViewKey(event: KeyboardEvent): boolean {
         const step = arrowStep(event.key);
         const view = this.#view;
         if (step !== null && event.shiftKey) {
@@ -808,16 +1050,22 @@ export class SurfaceElement {
             // An arrow turns the surface as a drag the same way would.
             this.#view = { ...view, yaw: turn(view.yaw + step[0] * 5), pitch: clamp(view.pitch + step[1] * 5, -90, 90) };
         } else if (event.key === '+' || event.key === '=') {
-            this.#view = { ...view, zoom: clamp(view.zoom * 1.25, 0.5, 8) };
+            this.#view = { ...view, zoom: clamp(view.zoom * 1.25, leastZoom, mostZoom) };
         } else if (event.key === '-') {
-            this.#view = { ...view, zoom: clamp(view.zoom / 1.25, 0.5, 8) };
+            this.#view = { ...view, zoom: clamp(view.zoom / 1.25, leastZoom, mostZoom) };
         } else {
-            return;
+            return false;
         }
-        event.preventDefault();
-        // The point under the pointer has moved: the tooltip waits for the pointer's next move.
+        this.#moved();
+        return true;
+    }
+
+    // The point under the pointer has moved: the tooltip waits for the pointer's next move. One the keys read is followed.
+    #moved(): void {
+        const read = this.#tip?.by === 'keys' ? this.#tip.k : null;
         this.#point(null, 0, 0);
         this.#redraw();
+        this.#read(read);
         this.#raiseView();
     }
 
@@ -829,10 +1077,8 @@ export class SurfaceElement {
         // A trackpad sends many small steps and a mouse a few large ones; each zooms by how far it moved, in
         // pixels whatever the event's unit.
         const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? Math.max(1, this.#height) : 1);
-        this.#view = { ...this.#view, zoom: clamp(this.#view.zoom * Math.exp(-pixels * wheelZoom), 0.5, 8) };
-        this.#point(null, 0, 0);
-        this.#redraw();
-        this.#raiseView();
+        this.#view = { ...this.#view, zoom: clamp(this.#view.zoom * Math.exp(-pixels * wheelZoom), leastZoom, mostZoom) };
+        this.#moved();
     }
 
     // The right button pans, so it opens no menu over the drawing; seen flat there is nothing to pan.
@@ -857,28 +1103,41 @@ export class SurfaceElement {
         this.#options.onViewChanged?.(view);
     }
 
-    #onToolbar(event: MouseEvent): void {
-        const target = event.target;
-        if (!(target instanceof Element)) {
-            return;
-        }
-        const button = target.closest('button');
-        if (button === this.#reset) {
-            const { difference } = this.#view;
-            this.#show(rounded({ ...defaultSurfaceView, ...(this.#options.definition.flat ? { flat: false } : {}), ...(difference === undefined ? {} : { difference }) }));
-        } else if (button === this.#flatToggle) {
+    // The buttons above it, in their order.
+    #commands(): readonly SurfaceCommand[] {
+        const flat = this.#flat;
+        const { compared, firstView } = this.#options.definition;
+        const { flat: _, difference, ...held } = this.#held;
+        const { flat: __, difference: ___, ...first } = this.#first;
+        const word = (id: string): string => this.#word(id);
+        const kept = difference === undefined ? {} : { difference };
+        return [
             // The turn it had waits for it.
-            this.#show(rounded({ ...this.#view, flat: !this.#flat }));
-        } else if (button === this.#differenceToggle) {
-            this.#show(rounded({ ...this.#view, difference: !this.#isDifference }));
-        } else if (button === this.#tableToggle) {
-            this.#tableOpen = !this.#tableOpen;
-            this.#paint();
-        } else if (button === this.#svgButton) {
-            void this.download('svg');
-        } else if (button === this.#pngButton) {
-            void this.download('png');
-        }
+            { id: chartWordIds.contourMap, label: word(chartWordIds.contourMap), enabled: true, pressed: flat, cls: 'ex-chart-surface-flat', run: () => { this.#show(rounded({ ...this.#view, flat: !flat })); } },
+            // It stands where there is a surface to compare with.
+            ...(compared === undefined ? [] : [{
+                id: chartWordIds.difference, label: word(chartWordIds.difference), enabled: true, pressed: this.#isDifference, cls: 'ex-chart-surface-difference',
+                run: () => { this.#show(rounded({ ...this.#view, difference: !this.#isDifference })); },
+            }]),
+            ...sideButtons.map(([side, id, cls]) => ({
+                id, label: word(id), enabled: !flat, cls, group: chartWordIds.views, run: () => { this.#show(rounded({ ...this.#view, ...surfaceSides[side] })); },
+            })),
+            {
+                id: chartWordIds.resetView, label: word(chartWordIds.resetView), enabled: !flat && !sameView(held, first), cls: 'ex-chart-surface-reset',
+                run: () => { this.#show(rounded({ ...firstView, ...(this.#options.definition.flat ? { flat: false } : {}), ...kept })); },
+            },
+            // For a finger, which holds no key as it taps: it stands once there is a slice to lay another over.
+            ...(this.#isSeveral && this.#open.length > 0 ? [{
+                id: chartWordIds.compareSlices, label: word(chartWordIds.compareSlices), enabled: true, pressed: this.#isAdding, cls: 'ex-chart-surface-compare-slices',
+                run: () => { this.#isAdding = !this.#isAdding; this.#paintToolbar(); },
+            }] : []),
+            {
+                id: chartWordIds.table, label: word(chartWordIds.table), enabled: true, expanded: this.#tableOpen, cls: 'ex-chart-table-toggle',
+                run: () => { this.#tableOpen = !this.#tableOpen; this.#paint(); },
+            },
+            { id: chartWordIds.downloadSvg, label: word(chartWordIds.downloadSvg), enabled: true, cls: 'ex-chart-download-svg', group: chartWordIds.downloads, run: () => { void this.download('svg'); } },
+            { id: chartWordIds.downloadPng, label: word(chartWordIds.downloadPng), enabled: true, cls: 'ex-chart-download-png', group: chartWordIds.downloads, run: () => { void this.download('png'); } },
+        ];
     }
 
     // A view a button shows, whole, and raised.
@@ -887,6 +1146,7 @@ export class SurfaceElement {
         this.#held = view;
         this.#raised = [view];
         this.#drag = null;
+        this.#pinch = null;
         this.#tip = null;
         this.#rebuild();
         this.#paint();
@@ -905,48 +1165,29 @@ export class SurfaceElement {
         this.#stage.style.cssText = size;
         this.#box.style.cssText = size;
         this.#box.setAttribute('aria-roledescription', this.#word(this.#flat ? chartWordIds.contourMap : chartWordIds.surfaceRole));
+        this.#box.setAttribute('aria-description', this.#word(chartWordIds.readsByKeys));
         this.#box.classList.toggle('ex-chart-surface-box-flat', this.#flat);
-        // Flat, it takes no key.
-        this.#box.tabIndex = this.#flat ? -1 : 0;
         this.#box.setAttribute('aria-label', this.#summary);
-        this.#paintToolbar();
+        setText(this.#notice, this.#word(chartWordIds.stylesheetNotice));
         this.#redraw();
         this.#paintTooltip();
         this.#paintSliceChart();
         this.#paintNotes();
         this.#paintTable();
+        // A Chrome's contents are mounted last: what the surface draws itself stands whatever they do.
+        this.#paintToolbar();
     }
 
     #paintToolbar(): void {
-        setText(this.#notice, this.#word(chartWordIds.stylesheetNotice));
-        const { title } = this.#options;
-        this.#toolbar.setAttribute('aria-label', blank(title) ? this.#word(chartWordIds.surface) : title);
-        setText(this.#reset, this.#word(chartWordIds.resetView));
-        const { flat: _, difference: __, ...held } = this.#held;
-        this.#reset.disabled = this.#flat || sameView(held, defaultSurfaceView);
-        setText(this.#flatToggle, this.#word(chartWordIds.contourMap));
-        this.#flatToggle.setAttribute('aria-pressed', this.#flat ? 'true' : 'false');
-        // It stands where there is a surface to compare with.
-        if (this.#options.definition.compared === undefined) {
-            this.#differenceToggle.remove();
-        } else {
-            setText(this.#differenceToggle, this.#word(chartWordIds.difference));
-            this.#differenceToggle.setAttribute('aria-pressed', this.#isDifference ? 'true' : 'false');
-            if (!this.#differenceToggle.isConnected) {
-                this.#flatToggle.after(this.#differenceToggle);
-            }
-        }
-        setText(this.#tableToggle, this.#word(chartWordIds.table));
-        this.#tableToggle.setAttribute('aria-expanded', this.#tableOpen ? 'true' : 'false');
-        this.#downloads.setAttribute('aria-label', this.#word(chartWordIds.downloads));
-        setText(this.#svgButton, this.#word(chartWordIds.downloadSvg));
-        setText(this.#pngButton, this.#word(chartWordIds.downloadPng));
+        const { title, chrome } = this.#options;
+        this.#toolbar.paint({
+            name: blank(title) ? this.#word(chartWordIds.surface) : title, commands: this.#commands(), chrome: chrome?.toolbar, word: id => this.#word(id),
+        });
     }
 
-    #paintTooltip(): void {
-        const tip = this.#tip;
+    // What the point read says, a name and a value a line, and the note under them.
+    #tipSaid(tip: Tip | null): { readonly lines: readonly (readonly [cls: string, name: string, value: string])[]; readonly note: string | null } {
         const definition = this.#definition;
-        const font = densityText(this.#density).fontSizePx;
         const lines: (readonly [cls: string, name: string, value: string])[] = [];
         let note: string | null = null;
         const quoted = tip === null ? null : this.#quoteAt(tip.k);
@@ -991,7 +1232,20 @@ export class SurfaceElement {
                 note = definition.isInterpolatedNode(tip.k) ? this.#word(chartWordIds.interpolated, method) : this.#word(chartWordIds.quoted);
             }
         }
-        const gap = Math.ceil(font);
+        return { lines, note };
+    }
+
+    #paintTooltip(): void {
+        const tip = this.#tip;
+        const { lines, note } = this.#tipSaid(tip);
+        const guides = tip === null || this.#drawing === null ? '' : this.#drawing.guides(tip.k);
+        if (guides !== this.#guidesMarkup) {
+            this.#guidesMarkup = guides;
+            this.#guides.innerHTML = guides;
+        }
+        // What the keys read is said, by an element that stands before it is; the pointer's tooltip stands where it is looked at.
+        setText(this.#said, tip?.by === 'keys' ? [...lines.map(([, name, value]) => (value === '' ? name : `${name} ${value}`)), ...(note === null ? [] : [note])].join(', ') : '');
+        const gap = Math.ceil(densityText(this.#density).fontSizePx);
         const flip = tip !== null && tip.x > this.#width / 2;
         const left = tip === null ? 0 : flip ? tip.x - gap : tip.x + gap;
         const top = tip === null ? 0 : tip.y + gap;
@@ -1008,7 +1262,9 @@ export class SurfaceElement {
         const tooltip = document.createElement('div');
         tooltip.className = 'ex-chart-tooltip ex-chart-surface-tooltip';
         tooltip.style.cssText = `${tooltipAt(left, flip)};top:${n(top)}px`;
-        tooltip.setAttribute('role', 'status');
+        if (tip.by !== 'keys') {
+            tooltip.setAttribute('role', 'status');
+        }
         for (const [cls, name, value] of lines) {
             const line = document.createElement('div');
             line.className = cls;
@@ -1041,16 +1297,17 @@ export class SurfaceElement {
             return;
         }
         const definition = this.#definition;
-        const first = chart.series[0];
+        const { chrome } = this.#options;
         const options = {
-            definition: chart,
-            ...(first === undefined ? {} : { title: first.name }),
+            definition: chart.definition,
+            title: chart.title,
             width: this.#sliceWidth,
             height: this.#height,
             density: this.#density,
             // The slice is read on the surface's vertical scale (ADR-0312).
             ...(definition.effectiveZScale === 'logarithmic' ? { yScale: 'logarithmic' as const } : {}),
             ...(this.#options.label === undefined ? {} : { label: this.#options.label }),
+            ...(chrome === undefined ? {} : { chrome }),
         };
         if (this.#sliceHandle === null || this.#sliceBlock === null) {
             const block = document.createElement('div');
@@ -1067,7 +1324,7 @@ export class SurfaceElement {
 
     #notesShown(): readonly string[] {
         return [...this.#definition.notesSeen(this.#flat), ...(this.#flat ? contourNotes(this.#definition) : []),
-            ...(this.#drawing?.crowded === true ? ['The points stand too close together to be marked.'] : []), ...(this.#sliceNote === null ? [] : [this.#sliceNote])];
+            ...(this.#drawing?.crowded === true ? ['The points stand too close together to be marked.'] : []), ...this.#sliceNotes];
     }
 
     #paintNotes(): void {
@@ -1178,13 +1435,6 @@ function whole(drawing: SurfaceDrawing): string {
     const pen = new SvgPen(xy);
     paint(pen);
     return `${under}<g class="ex-chart-surface-faces">${pen.markup}</g>${over}`;
-}
-
-function toolbarButton(cls: string): HTMLButtonElement {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `ex-chart-button ${cls}`;
-    return b;
 }
 
 function cell(tag: 'th' | 'td', text: string, scope?: 'col' | 'row'): TableCell {

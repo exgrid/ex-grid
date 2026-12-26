@@ -5,7 +5,7 @@
 import { createElement, createRef } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SurfaceDefinition, type SurfaceView } from '@ex-grid/chart';
+import { SurfaceDefinition, type SurfaceSlice, type SurfaceView } from '@ex-grid/chart';
 import { ExSurface, type ExSurfaceApi } from '../src/ex-surface';
 
 afterEach(() => { cleanup(); });
@@ -29,6 +29,20 @@ describe('ExSurface', () => {
         expect(root?.querySelector('.ex-chart-surface-box')?.getAttribute('aria-label')).toMatch(/^Vol, a 3D surface/);
         act(() => { root?.querySelector('.ex-chart-surface-box')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); });
         expect(views).toEqual([{ yaw: -30, pitch: 28, zoom: 1, panX: 0, panY: 0 }]);
+    });
+
+    it('ADR-0969: several slices are the Consumer\'s props, and what adds one or takes one away is raised with all then drawn', () => {
+        const raised: (readonly SurfaceSlice[])[] = [];
+        const { container } = render(createElement(ExSurface, {
+            definition: surface(1), slices: [{ axis: 'y', value: '1M' }], onSlicesChanged: (slices: readonly SurfaceSlice[]) => { raised.push(slices); },
+        }));
+        const box = container.querySelector('.ex-chart-surface-box');
+        const key = (name: string, ctrlKey = false): void => { act(() => { box?.dispatchEvent(new KeyboardEvent('keydown', { key: name, ctrlKey, bubbles: true })); }); };
+        key('Enter');
+        key('ArrowUp');
+        key('Enter', true);
+        expect(raised).toEqual([[{ axis: 'y', value: '1M' }, { axis: 'y', value: '1Y' }]]);
+        expect(container.querySelectorAll('.ex-chart-surface-slice')).toHaveLength(2);
     });
 
     it('ADR-0282: a ref reaches the drawing, and unmounted the surface is destroyed and its root emptied', () => {

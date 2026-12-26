@@ -93,3 +93,15 @@ line with its value. The definition may say it is seen so first, and the 3D form
 ## In a Board, 2026-12-26
 
 A Board draws a surface as one of its views, without its slices, and one whose rows hold the surfaces of many waits for the selection that names one ([ADR-0965](0965-a-board-draws-a-surface-and-one-of-many-waits-for-the-selection-that-names-it.md)). A surface's answer to an AI also says where it is lowest and highest.
+
+## What was put right and added, 2026-12-26
+
+After a comparison with the competitors', the user chose all sixteen items of the list for 0.7.0. What this record says changes in these places:
+
+- **The colours part inside the faces**, at round values, a dot is hidden by what is in front of it, and the pointer reads the face it is on, not the nearest point on the screen ([ADR-0967](0967-a-surfaces-colours-part-at-round-values-inside-its-faces-and-may-say-another-value-than-its-height.md)).
+- **"One pointer at a time" is a mouse's rule now.** One finger scrolls the page or turns the surface sideways, two zoom and move it ([ADR-0969](0969-a-surface-is-read-with-fingers-and-keys-along-guides-and-several-slices-at-once.md)).
+- **Several slices are laid over one another** in one chart, guides go from the point read to the floor and the walls, three buttons turn it squarely, and after Enter the keys read its points (ADR-0969).
+- **In a Board it opens its slices under it**, which it did not (ADR-0969).
+- **It is read against another surface**, against the points it was made from, and against a value not to pass ([ADR-0968](0968-a-surface-is-read-against-another-the-points-it-was-made-from-and-a-value-not-to-pass.md)).
+- **The vertical's values stand at the left, however it is turned**, and the drawing leaves room for them, so a saved picture has them whole: "13.00%" lost its first figure at the picture's edge. They went from one side to the other as it was turned.
+- **A surface zoomed or moved past its box ends there**, as its files did. Its walls and labels were drawn over the page, across the text beside it.

@@ -99,6 +99,30 @@ public static class ChartCommandIds
     /// <summary>Shows or hides the chart's data as a table (ADR-0275).</summary>
     public const string Table = "exchart.table";
 
+    /// <summary>Turns a 3D surface to its contour map and back (ADR-0948).</summary>
+    public const string ContourMap = "exchart.surface.contour-map";
+
+    /// <summary>Shows a surface as its difference from the one it is compared with, and back (ADR-0968).</summary>
+    public const string Difference = "exchart.surface.difference";
+
+    /// <summary>What every command that turns a surface to one of its sides begins with (ADR-0969).</summary>
+    public const string ViewPrefix = "exchart.surface.view.";
+
+    /// <summary>Looks at a surface from the front, level along its y axis (ADR-0969).</summary>
+    public const string ViewFront = "exchart.surface.view.front";
+
+    /// <summary>Looks at a surface from the side, level along its x axis (ADR-0969).</summary>
+    public const string ViewSide = "exchart.surface.view.side";
+
+    /// <summary>Looks at a surface from straight above (ADR-0969).</summary>
+    public const string ViewAbove = "exchart.surface.view.above";
+
+    /// <summary>Returns a surface to the view it is first seen at (ADR-0274).</summary>
+    public const string ResetView = "exchart.surface.reset-view";
+
+    /// <summary>Turns the mode in which a click lays a slice over those drawn on and off (ADR-0969).</summary>
+    public const string CompareSlices = "exchart.surface.compare-slices";
+
     /// <summary>Saves the visible series as CSV (ADR-0282).</summary>
     public const string DownloadCsv = "exchart.download.csv";
 

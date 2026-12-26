@@ -63,7 +63,7 @@ public class ScriptChartChromeTests : BunitContext
         + """{"id":"exchart.period.all","label":"All","enabled":true,"expanded":null,"pressed":false,"title":null},""";
 
     private const string Words =
-        """{"from":"Von","to":"Bis","apply":"Anwenden","axis":"Achse","proportional":"Proportional","categories":"Kategorien","downloads":"Download","filters":"Filter","periods":"Zeitraum"}""";
+        """{"from":"Von","to":"Bis","apply":"Anwenden","axis":"Achse","proportional":"Proportional","categories":"Kategorien","downloads":"Download","filters":"Filter","periods":"Zeitraum","views":"Ansicht"}""";
 
     private static string Toolbar(string filters) => $$"""{"name":"Bonds","commands":[{{Periods}}{{Commands[1..]}},"filters":{{filters}},"words":{{Words}}}""";
 
@@ -86,6 +86,35 @@ public class ScriptChartChromeTests : BunitContext
     private sealed class Unknown : IChartChrome
     {
         public ChartScriptSlots ScriptSlots => (ChartScriptSlots)4;
+    }
+
+    [Fact] // ADR-0969, ADR-0410: a surface's toolbar is the Chrome's too, its sides one named group where the first of them stands, and the slices' chart has the Chrome's slots
+    public async Task ADR0969_a_surfaces_toolbar_is_the_Chromes_with_its_sides_in_one_group()
+    {
+        var surface = _module.SetupModule("attachSurface", _ => true);
+        surface.SetupVoid("update", _ => true).SetVoidResult();
+        surface.SetupVoid("slotRendered", _ => true).SetVoidResult();
+        surface.SetupVoid("dispose", _ => true).SetVoidResult();
+        var definition = new SurfaceDefinition(SurfaceAxis.Of("Strike", new[] { 1, 2 }), SurfaceAxis.Of("Tenor", new[] { "1M", "1Y" }), [[1.0, 2.0], [3.0, 4.0]]);
+        var cut = Render<ExSurface>(ps => ps.Add(c => c.Definition, definition).Add(c => c.Chrome, MudChartChrome.Default));
+        var attach = Assert.Single(_module.Invocations["attachSurface"]);
+        using var sent = JsonDocument.Parse(Assert.IsType<string>(attach.Arguments[2]));
+        Assert.Equal("""["toolbar","menu"]""", sent.RootElement.GetProperty("options").GetProperty("razorSlots").GetRawText());
+
+        var bridge = Assert.IsType<DotNetObjectReference<ScriptBridge>>(attach.Arguments[1]).Value;
+        string[] ids = [ChartCommandIds.ContourMap, ChartCommandIds.ViewFront, ChartCommandIds.ViewSide, ChartCommandIds.ViewAbove, ChartCommandIds.ResetView, ChartCommandIds.CompareSlices];
+        var commands = string.Join(',', ids.Select(id => $$"""{"id":"{{id}}","label":"{{id}}","enabled":{{(id == ChartCommandIds.ResetView ? "false" : "true")}},"expanded":null,"pressed":{{(id == ChartCommandIds.CompareSlices ? "true" : "null")}},"title":null}"""));
+        await cut.InvokeAsync(() => bridge.MountSlot(1, 1, "toolbar", $$"""{"name":"Vol","commands":[{{commands}}],"filters":null,"words":{{Words}}}"""));
+
+        var toolbar = cut.Find("div[hidden] > .ex-razor-slot [role=toolbar]");
+        Assert.Equal(ids, toolbar.QuerySelectorAll("button").Select(b => b.GetAttribute(ChartScriptSlotAttributes.Command)));
+        var views = Assert.Single(toolbar.QuerySelectorAll("[role=group], .mud-button-group-root"));
+        Assert.Equal(("Ansicht", 3), (views.GetAttribute("aria-label"), views.QuerySelectorAll("button").Length));
+        Assert.True(toolbar.QuerySelector($"[{ChartScriptSlotAttributes.Command}='{ChartCommandIds.ResetView}']")?.HasAttribute("disabled"));
+        Assert.Equal("true", toolbar.QuerySelector($"[{ChartScriptSlotAttributes.Command}='{ChartCommandIds.CompareSlices}']")?.GetAttribute("aria-pressed"));
+        Assert.Equal([1L, 1], Assert.Single(surface.Invocations["slotRendered"]).Arguments.Take(2));
+        await cut.InvokeAsync(() => bridge.UnmountSlot(1));
+        Assert.Empty(cut.FindAll(".ex-razor-slot"));
     }
 
     [Fact] // ADR-0410 sections 1 to 3, ADR-0281: MudBlazor's toolbar is drawn beside the root from the data sent, its controls marked for the script, and goes when unmounted

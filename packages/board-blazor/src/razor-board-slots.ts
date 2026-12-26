@@ -8,7 +8,7 @@
 
 import { gridRazorSlotKinds, isGridRazorSlotName, RazorSlotHost, type HostedSlotKind, type RazorSlotHostOptions } from '@ex-grid/blazor-shared';
 import type { BoardChrome, BoardMounts, ShapedRow } from '@ex-grid/board';
-import type { ChartChrome, ChartHandle, ChartOptions } from '@ex-grid/chart';
+import { createSurface, type ChartChrome, type ChartHandle, type ChartOptions, type SurfaceHandle, type SurfaceOptions } from '@ex-grid/chart';
 import { chartRazorSlotKinds } from '@ex-grid/chart-blazor';
 import type { GridChrome, GridHandle, GridOptions } from '@ex-grid/core';
 import type { PivotChrome, PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
@@ -91,8 +91,17 @@ class BoardViews {
                     update: { value: (next: ChartOptions) => { chart.update(chartDressed(next, dressed)); }, enumerable: true },
                 })) as ChartHandle;
             },
-            // A surface has no slots of its own (ADR-0965).
-            ...(family.surface === undefined ? {} : { surface: family.surface }),
+            // A surface's slots are a chart's (ADR-0969), and so are its slices' chart's.
+            surface: (element: HTMLElement, options: SurfaceOptions) => {
+                const view: ViewOfSlots = { kind: 'chart' };
+                const dressed = dressing<ChartChrome>(chrome => this.#noting(view, chrome));
+                const { surface: mount = createSurface } = family;
+                const surface = mount(element, chartDressed(options, dressed));
+                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.create answers any; the members are the surface's
+                return Object.freeze(Object.create(surface, {
+                    update: { value: (next: SurfaceOptions) => { surface.update(chartDressed(next, dressed)); }, enumerable: true },
+                })) as SurfaceHandle;
+            },
             // A sheet's slots are its grid's, the Board's grid Chrome's (ADR-0800): they hold and hand back through the Sheet.
             sheet: (element: HTMLElement, options: SheetOptions) => {
                 const view: ViewOfSlots = { kind: 'sheet', handle: undefined, early: [] };
@@ -146,8 +155,8 @@ function gridDressed(options: GridOptions<ShapedRow>, dressed: (chrome: GridChro
     return chrome === undefined ? options : { ...options, chrome: dressed(chrome) };
 }
 
-// A chart view's options, its Chrome's mount functions noting the view.
-function chartDressed(options: ChartOptions, dressed: (chrome: ChartChrome) => ChartChrome): ChartOptions {
+// The options of a chart view or a surface, its Chrome's mount functions noting the view.
+function chartDressed<Options extends { readonly chrome?: ChartChrome }>(options: Options, dressed: (chrome: ChartChrome) => ChartChrome): Options {
     const { chrome } = options;
     return chrome === undefined ? options : { ...options, chrome: dressed(chrome) };
 }

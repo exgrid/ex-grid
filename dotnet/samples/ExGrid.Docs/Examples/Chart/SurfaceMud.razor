@@ -1,17 +1,18 @@
 @using ExChart.Components
 @using ExChart.Engine
+@using ExChart.MudBlazor
 
 <MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
     <ExSurface Definition="Definition" Title="EURUSD volatility" FileName="eurusd-vol"
                Width="560" Height="400" SliceWidth="360"
-               View="_view" OnViewChanged="v => _view = v" Slice="_slice" OnSliceChanged="s => _slice = s" />
+               View="_view" OnViewChanged="v => _view = v" Slices="_slices" OnSlicesChanged="s => _slices = s" Chrome="MudChartChrome.Default" />
 </MudExGridPaper>
 
 @code {
     private static readonly SurfaceDefinition Definition = VolSurface.Quoted();
 
-    // The surface holds no View State either: the angle the user turned it to and the slice they
+    // The surface holds no View State either: the angle the user turned it to and the slices they
     // clicked come back as events, for the page to keep.
     private SurfaceView? _view;
-    private SurfaceSlice? _slice;
+    private SurfaceSlices? _slices;
 }

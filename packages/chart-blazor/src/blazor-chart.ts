@@ -237,7 +237,7 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
 }
 
 /** The events a surface raises, which .NET listens to when it has a handler. */
-export type SurfaceHeard = 'viewChanged' | 'sliceChanged';
+export type SurfaceHeard = 'viewChanged' | 'sliceChanged' | 'slicesChanged';
 
 /** A surface's parameters, as the Script Core's options are spelt. */
 export interface WireSurfaceOptions {
@@ -250,8 +250,13 @@ export interface WireSurfaceOptions {
     readonly view: SurfaceView | null;
     /** The slice drawn beside the surface, its value as the axis holds it; `null` for none. */
     readonly slice: SurfaceSlice | null;
+    /** The slices drawn beside it (ADR-0969), `null` for those the definition says; and the last .NET had heard of when it wrote these, by the number they were raised with, 0 for none. */
+    readonly slices: readonly SurfaceSlice[] | null;
+    readonly slicesHeard: number;
     readonly fileName: string | null;
     readonly hears: readonly SurfaceHeard[];
+    /** The slots the Consumer's Chrome fills with Razor (ADR-0410, ADR-0969), as the chart names them; `null` for none. */
+    readonly razorSlots: readonly string[] | null;
 }
 
 /** What `attachSurface` and `update` are handed: the parameters, and the definition when the Consumer handed another. */
@@ -273,7 +278,9 @@ export interface BlazorSurface {
     /** The drawing as it stands as SVG text, or `null` once the surface is stopped or while it is refused: held when it
      * is too large for a message of its own, and .NET takes it with `take`. */
     svgText(): string | WireHeld | null;
-    /** The text held as `held`, as .NET takes it. */
+    /** .NET rendered the contents of the Razor slot `id` for the data numbered `version` in `contents` (ADR-0410). */
+    slotRendered(id: number, version: number, contents: HTMLElement | null): void;
+    /** The text held as `held`, or the call, as .NET takes it. */
     take(held: number): Promise<Uint8Array<ArrayBuffer>>;
     /** Stops the surface and empties its element. */
     dispose(): void;
@@ -285,11 +292,15 @@ export async function attachSurface(root: HTMLElement, dotnet: DotNetHandle, jso
     if (init.definition === undefined) throw new Error('Internal: .NET attached a surface without its definition.');
     let generation = generationOf(init);
     const holding = new HeldMessages(init.circuit);
-    const send = heard(dotnet);
-    const handlers: Required<Pick<SurfaceOptions, 'onViewChanged' | 'onSliceChanged'>> = Object.freeze({
+    const crossing = crossingCalls(dotnet, holding, heldChartCalls);
+    const send = heard(crossing);
+    const several = new Slices(send);
+    const handlers: SurfaceHandlers = Object.freeze({
         onViewChanged: (view: SurfaceView) => { send('viewChanged', view); },
         onSliceChanged: (slice: SurfaceSlice) => { send('sliceChanged', { generation, axis: slice.axis, value: slice.value }); },
+        onSlicesChanged: (slices: readonly SurfaceSlice[]) => { several.raise(slices); },
     });
+    const slots = chartRazorSlots(crossing);
     const place = new Place<SurfaceHandle, SurfaceOptions>(root, (options: SurfaceOptions) => createSurface(root, options));
     let definition: SurfaceDefinition | undefined;
     const take = async (next: WireSurfaceUpdate): Promise<void> => {
@@ -312,7 +323,9 @@ export async function attachSurface(root: HTMLElement, dotnet: DotNetHandle, jso
             return;
         }
         const ready = drawing;
-        if (place.draw(() => surfaceOptions(next.options, ready, handlers), size)) {
+        const chrome = next.options.razorSlots === null ? undefined : chartRazorChrome(slots, next.options.razorSlots);
+        const slices = several.taken(next.options);
+        if (place.draw(() => surfaceOptions(next.options, ready, handlers, slices, chrome), size)) {
             definition = ready;
             generation = drawn;
         } else {
@@ -331,9 +344,12 @@ export async function attachSurface(root: HTMLElement, dotnet: DotNetHandle, jso
             const text = place.drawing?.svgText();
             return text === undefined ? null : holding.crossing(text) ?? text;
         },
+        slotRendered: (id: number, version: number, contents: HTMLElement | null) => { slots.rendered(id, version, contents); },
         take: (held: number) => holding.take(held),
         dispose: () => {
             send.stop();
+            // The contents go back to their holders before the surface takes its slots away, as a chart's do.
+            slots.dispose();
             place.destroy();
             holding.clear();
         },
@@ -616,6 +632,30 @@ class Drawings {
     }
 }
 
+/** The slices the surface raised and .NET hands back (ADR-0969), numbered as the Sketches are: slices .NET wrote before it heard the last would take away one laid over them since. */
+class Slices {
+    readonly #send: Send;
+    #raised = 0;
+    #handed: readonly SurfaceSlice[] | null = null;
+
+    constructor(send: Send) {
+        this.#send = send;
+    }
+
+    /** What the Consumer has, as .NET wrote it once it had heard every change raised; before that, what it last had. */
+    taken({ slices, slicesHeard }: WireSurfaceOptions): readonly SurfaceSlice[] | null {
+        if (slicesHeard === this.#raised) this.#handed = slices;
+        return this.#handed;
+    }
+
+    raise(slices: readonly SurfaceSlice[]): void {
+        this.#raised += 1;
+        this.#send('slicesChanged', { raised: this.#raised, slices });
+    }
+}
+
+type SurfaceHandlers = Required<Pick<SurfaceOptions, 'onViewChanged' | 'onSliceChanged' | 'onSlicesChanged'>>;
+
 type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onSketchesChanged' | 'onOpenedChanged' | 'onFollowedSeriesChanged'>>;
 
 function generationOf(wire: { readonly generation?: number }): number {
@@ -686,7 +726,7 @@ function chartOptions(
 }
 
 function surfaceOptions(
-    wire: WireSurfaceOptions, definition: SurfaceDefinition, handlers: Required<Pick<SurfaceOptions, 'onViewChanged' | 'onSliceChanged'>>,
+    wire: WireSurfaceOptions, definition: SurfaceDefinition, handlers: SurfaceHandlers, slices: readonly SurfaceSlice[] | null, chrome: ChartChrome | undefined,
 ): SurfaceOptions {
     const hears = new Set(wire.hears);
     return {
@@ -699,9 +739,12 @@ function surfaceOptions(
         ...(wire.description === null ? {} : { description: wire.description }),
         view: wire.view,
         slice: wire.slice,
+        slices,
+        ...(chrome === undefined ? {} : { chrome }),
         ...(wire.fileName === null ? {} : { fileName: wire.fileName }),
         ...(hears.has('viewChanged') ? { onViewChanged: handlers.onViewChanged } : {}),
         ...(hears.has('sliceChanged') ? { onSliceChanged: handlers.onSliceChanged } : {}),
+        ...(hears.has('slicesChanged') ? { onSlicesChanged: handlers.onSlicesChanged } : {}),
     };
 }
 

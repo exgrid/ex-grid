@@ -658,7 +658,16 @@
             "tone": { "enum": ["negative", "positive"], "description": "negative for a limit not to pass, positive for a target." }
           }
         }
-      }
+      },
+      "slices": {
+        "type": "object", "additionalProperties": false, "required": ["axis", "values"],
+        "description": "Opens slices beside the surface, laid over one another in one chart, for a question of how it runs at some of its values, such as the smile at 1M and at 1Y. The viewer may open others.",
+        "properties": {
+          "axis": { "enum": ["x", "y"], "description": "The axis held fixed: y for lines along x." },
+          "values": { "type": "array", "minItems": 1, "items": { "type": ["number", "string"] }, "description": "Its values, one line each, as the data writes them; a mesh takes any number between." }
+        }
+      },
+      "seenFrom": { "enum": ["front", "side", "above"], "description": "Where it is first looked at from: front along y, side along x, above straight down; without it from a corner. The viewer may turn it." }
     }
   },
   "triangles": {

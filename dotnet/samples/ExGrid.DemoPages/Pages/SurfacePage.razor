@@ -76,6 +76,12 @@
     <ExSurface Definition="LogVol" Title="Variance on years" Width="640" Height="420" />
 </section>
 
+<section id="many">
+    <h2>Many faces</h2>
+    <p>A function at 24 values each way: 529 faces, painted on a canvas (ADR-0967).</p>
+    <ExSurface Definition="Saddle" Title="Saddle" Width="640" Height="420" />
+</section>
+
 @code {
     private static readonly string[] Deltas = ["10P", "25P", "ATM", "25C", "10C"];
     private static readonly string[] Tenors = ["1W", "1M", "3M", "6M", "1Y", "2Y", "5Y", "10Y"];
@@ -142,6 +148,10 @@
             }
         return SurfaceDefinition.FromTriangles(nodes, triangles, "x", "y", "u");
     }
+
+    // A saddle at 24 values each way, 529 faces, more than are drawn as elements of the page (ADR-0967).
+    private static readonly SurfaceDefinition Saddle = SurfaceDefinition.Sampled(
+        "closed form", -1, 1, -1, 1, (x, y) => x * x - y * y, "x", "y", "u", samples: 24);
 
     private static readonly SurfaceDefinition LogVol = new SurfaceDefinition(
         SurfaceAxis.Of("Delta", Deltas),

@@ -30,6 +30,9 @@ function PlainFilters({ context, filters }: { readonly context: ChartToolbarSlot
 // The periods over a chart of dates (ADR-0939), one group.
 const isPeriod = ({ id }: ChartCommand): boolean => id.startsWith('exchart.period.');
 
+// The sides a 3D surface is turned to (ADR-0969), one group in their place.
+const isView = ({ id }: ChartCommand): boolean => id.startsWith('exchart.surface.view.');
+
 const button = (command: ChartCommand): ReactElement => createElement('button', {
     key: command.id, type: 'button', disabled: !command.enabled, 'aria-expanded': command.expanded, 'aria-pressed': command.pressed, onClick: command.invoke,
 }, command.label);
@@ -40,7 +43,8 @@ function PlainToolbar({ context }: { readonly context: ChartToolbarSlotContext }
     return createElement('div', null,
         createElement('div', { role: 'toolbar', 'aria-label': context.name },
             periods.length === 0 ? null : createElement('span', { role: 'group', 'aria-label': context.label('exchart.periods') }, ...periods.map(button)),
-            ...others.map(button)),
+            ...others.filter(command => !isView(command) || command === others.find(isView)).map(command => (isView(command)
+                ? createElement('span', { key: 'views', role: 'group', 'aria-label': context.label('exchart.surface.views') }, ...others.filter(isView).map(button)) : button(command)))),
         filters === undefined ? null : createElement(PlainFilters, { context, filters }));
 }
 

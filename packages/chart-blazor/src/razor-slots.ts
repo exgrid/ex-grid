@@ -63,7 +63,7 @@ const toolbarKind: RazorSlotKind<ChartToolbarSlotContext> = {
             from: toolbar.label(chartWordIds.from), to: toolbar.label(chartWordIds.to), apply: toolbar.label(chartWordIds.apply),
             axis: toolbar.label(chartWordIds.axis), proportional: toolbar.label(chartWordIds.proportional),
             categories: toolbar.label(chartWordIds.categories), downloads: toolbar.label(chartWordIds.downloads), filters: toolbar.label(chartWordIds.filters),
-            periods: toolbar.label(chartWordIds.periods),
+            periods: toolbar.label(chartWordIds.periods), views: toolbar.label(chartWordIds.views),
         };
         return {
             json: JSON.stringify({

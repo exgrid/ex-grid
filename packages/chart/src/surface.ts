@@ -163,6 +163,17 @@ export interface SurfaceView {
 export const defaultSurfaceView: SurfaceView = Object.freeze({ yaw: -35, pitch: 28, zoom: 1, panX: 0, panY: 0 });
 
 /**
+ * Where a surface is looked at from, squarely (ADR-0969): from the `front`, its x values running to the right; from the `side`, its y values running to the
+ * right; or from `above`, x to the right and y up, as on a contour map.
+ */
+export type SurfaceSide = 'front' | 'side' | 'above';
+
+/** The angles a surface is seen at from each side (ADR-0969). */
+export const surfaceSides: Readonly<Record<SurfaceSide, Pick<SurfaceView, 'yaw' | 'pitch'>>> = Object.freeze({
+    front: Object.freeze({ yaw: 0, pitch: 0 }), side: Object.freeze({ yaw: -90, pitch: 0 }), above: Object.freeze({ yaw: 0, pitch: 90 }),
+});
+
+/**
  * How many colour bands a face is coloured from, low to high; each is a Visual Token, `--ex-chart-heat-0`
  * on, or `--ex-chart-diverge-0` on when the colours diverge (ADR-0310).
  */
@@ -288,6 +299,10 @@ export interface SurfaceScaleOptions {
     readonly quotes?: readonly SurfaceQuote[];
     /** The values it is read against, such as a limit, each a line on the surface where it reaches them (ADR-0968). */
     readonly levels?: readonly SurfaceLevel[];
+    /** The slices first drawn beside it, all on one axis, in one chart (ADR-0969); the viewer may click others. */
+    readonly slices?: readonly SurfaceSlice[];
+    /** Where it is first looked at from (ADR-0969); from a corner, a little above, where the Consumer does not say. */
+    readonly seenFrom?: SurfaceSide;
 }
 
 /** A surface of a grid (ADR-0274): `z` holds one row per y value, each with one value per x value. */
@@ -454,6 +469,8 @@ interface SurfaceParts {
     readonly difference: boolean;
     readonly quotes: readonly SurfaceQuote[];
     readonly levels: readonly SurfaceLevel[];
+    readonly slices: readonly SurfaceSlice[];
+    readonly seenFrom: SurfaceSide | undefined;
     /** Whether its values are differences, written with their sign. */
     readonly signed: boolean;
 }
@@ -484,7 +501,7 @@ export class SurfaceDefinition {
         validateGrid(x, y, z, method, interpolated, sampled);
         return new SurfaceDefinition(Object.freeze({
             x, y, z, zTitle, zFormat: options.zFormat, ...zCoded(options, zTitle), method, interpolated, notes: Object.freeze([...notes]),
-            nodes: undefined, triangles: undefined, ...scaled(options), ...beside(options, y.values.map((v, j) => x.values.map((u, i) => [u, v, elementAt(elementAt(z, j), i)] as const))), sampled,
+            nodes: undefined, triangles: undefined, ...scaled(options), ...besideOf(options, y.values.map((v, j) => x.values.map((u, i) => [u, v, elementAt(elementAt(z, j), i)] as const))), sampled,
         }));
     }
 
@@ -566,7 +583,7 @@ export class SurfaceDefinition {
         return new SurfaceDefinition(Object.freeze({
             x, y, z: Object.freeze([]), zTitle, zFormat: options.zFormat, ...zCoded(options, zTitle), method: undefined, interpolated: undefined,
             notes: Object.freeze([...notes]),
-            nodes: frozenNodes, triangles: frozenTriangles, ...scaled(options), ...beside(options, [frozenNodes.map(n => [n.x, n.y, n.z] as const)]), sampled: false,
+            nodes: frozenNodes, triangles: frozenTriangles, ...scaled(options), ...besideOf(options, [frozenNodes.map(n => [n.x, n.y, n.z] as const)]), sampled: false,
         }));
     }
 
@@ -723,6 +740,22 @@ export class SurfaceDefinition {
     /** The values it is read against (ADR-0968). */
     get levels(): readonly SurfaceLevel[] {
         return this.#parts.levels;
+    }
+
+    /** The slices first drawn beside it (ADR-0969). */
+    get slices(): readonly SurfaceSlice[] {
+        return this.#parts.slices;
+    }
+
+    /** Where it is first looked at from (ADR-0969), if the Consumer says. */
+    get seenFrom(): SurfaceSide | undefined {
+        return this.#parts.seenFrom;
+    }
+
+    /** The view it is first seen at: the default one, or from the side it says. */
+    get firstView(): SurfaceView {
+        const { seenFrom } = this.#parts;
+        return seenFrom === undefined ? defaultSurfaceView : Object.freeze({ ...defaultSurfaceView, ...surfaceSides[seenFrom] });
     }
 
     /** The surface this one is compared with as a surface of its own, on the same axes and scales, or `undefined` where there is none (ADR-0968). */
@@ -915,19 +948,47 @@ export class SurfaceDefinition {
      * The slice as a 2D chart (ADR-0274): the values along the other axis, read exactly — as categories on
      * an evenly spaced axis, as numbers on the axis' own scale otherwise (ADR-0312). A hole is a gap. A
      * mesh's slice cuts its triangles and reads between nodes linearly on them, which it says (ADR-0311).
-     * `undefined` when the slice's value is not on this surface.
+     * Several slices, all on one axis, are lines of one chart, each in a colour of its own (ADR-0969); one that is not on
+     * this surface is left out. `undefined` when none is.
      */
-    sliceChart(slice: SurfaceSlice): ChartDefinition | undefined {
-        const own = this.#sliceSeries(slice);
-        if (own === undefined) {
+    sliceChart(slices: SurfaceSlice | readonly SurfaceSlice[]): ChartDefinition | undefined {
+        const asked = 'axis' in slices ? [slices] : sliced(slices);
+        const compared = this.comparedSurface();
+        const drawn = asked.flatMap(slice => {
+            const own = this.#sliceSeries(slice);
+            return own === undefined ? [] : [{ slice, own, other: compared === undefined ? undefined : compared.#sliceSeries(slice) }];
+        });
+        const [first] = drawn;
+        if (first === undefined) {
             return undefined;
         }
-        const compared = this.comparedSurface();
-        const other = compared === undefined ? undefined : compared.#sliceSeries(slice);
         return new ChartDefinition({
-            axis: own.axis, series: [own.series, ...(other === undefined ? [] : [{ ...other.series, id: 'compared', keys: { colour: 'compared', lineStyle: 'dashed' } }])],
+            axis: first.own.axis, series: drawn.flatMap(({ slice, own, other }) => {
+                // One alone is told from the surface compared with by its colour; of several, each has its own, and the other surface's is the same, broken.
+                const { colour } = this.sliceKeys(slice);
+                const isAlone = asked.length === 1;
+                return [isAlone ? own.series : { ...own.series, id: colour, keys: { colour } },
+                    ...(other === undefined ? [] : [{ ...other.series, id: isAlone ? 'compared' : `compared ${colour}`, keys: { colour: isAlone ? 'compared' : colour, lineStyle: 'dashed' } }])];
+            }),
             referenceLines: this.levels.map(({ value, name, tone }) => ({ name, at: value, ...(tone === undefined ? {} : { tone }) })),
         });
+    }
+
+    /** @internal What a slice drawn beside others is coloured by, and its series named: the value it is held at, whatever stands beside it. */
+    sliceKeys(slice: SurfaceSlice): { readonly colour: string } {
+        return { colour: `slice ${(slice.axis === 'x' ? this.x : this.y).writeValue(slice.value)}` };
+    }
+
+    /** @internal What the slices are together, which titles their chart: "Volatility at 3M", "Volatility at 1M, 3M and 1Y", "Volatility at 6 values of Expiry". */
+    sliceTitle(slices: readonly SurfaceSlice[]): string {
+        const [first] = slices;
+        const name = nameOr(this.zTitle, 'Value');
+        if (first === undefined) {
+            return name;
+        }
+        const axis = first.axis === 'x' ? this.x : this.y;
+        const said = slices.map(s => axis.writeValue(s.value));
+        return `${name} at ${said.length > mostSlicesNamed ? `${String(said.length)} values of ${nameOr(axis.title, first.axis)}` : saidAnd(said)}`;
     }
 
     // The slice's axis and the surface's own values along it.
@@ -1081,14 +1142,14 @@ export class SurfaceDefinition {
             return `The vertical scale stays proportional: the colours diverge from ${this.writeZTick(centre)}, which a logarithmic scale cannot place.`;
         }
         const { compared, quotes, levels } = this.#parts;
-        const beside = [
+        const others = [
             ...(compared === undefined ? [] : [[compared.title, compared.values.flat().filter(v => v !== null)] as const]),
             ['a quoted point', quotes.map(q => q.z)] as const, ...levels.map(l => [l.name, [l.value]] as const),
         ];
-        for (const [name, values] of beside) {
-            const least = values.find(v => !(v > 0) && values.every(o => v <= o));
-            if (least !== undefined) {
-                return `The vertical scale stays proportional: ${name} stands at ${this.writeZ(least)}, which a logarithmic scale cannot place.`;
+        for (const [name, values] of others) {
+            const lowest = values.find(v => !(v > 0) && values.every(o => v <= o));
+            if (lowest !== undefined) {
+                return `The vertical scale stays proportional: ${name} stands at ${this.writeZ(lowest)}, which a logarithmic scale cannot place.`;
             }
         }
         return undefined;
@@ -1107,8 +1168,8 @@ function bySegment(s: readonly [CutPoint, CutPoint], u: readonly [CutPoint, CutP
 }
 
 // The scale, the centre and the contours a surface is asked for, checked (ADR-0310, ADR-0312, ADR-0948).
-function scaled(options: SurfaceScaleOptions): Pick<SurfaceParts, 'zScale' | 'centre' | 'flat' | 'contours' | 'wireframe' | 'floorContours'> {
-    const { zScale = 'proportional', centre, flat = false, contours, wireframe = false, floorContours = false } = options;
+function scaled(options: SurfaceScaleOptions): Pick<SurfaceParts, 'zScale' | 'centre' | 'flat' | 'contours' | 'wireframe' | 'floorContours' | 'slices' | 'seenFrom'> {
+    const { zScale = 'proportional', centre, flat = false, contours, wireframe = false, floorContours = false, slices = [], seenFrom } = options;
     if (zScale === 'categories') {
         throw new ChartRefusedError('A surface\'s values are placed proportionally or logarithmically, never as categories.');
     }
@@ -1118,7 +1179,26 @@ function scaled(options: SurfaceScaleOptions): Pick<SurfaceParts, 'zScale' | 'ce
     if (contours !== undefined && (contours.length === 0 || !contours.every((v, i) => Number.isFinite(v) && (i === 0 || v > elementAt(contours, i - 1))))) {
         throw new ChartRefusedError('The values contour lines are drawn at are finite numbers, one at least, each above the one before it.');
     }
-    return { zScale, centre, flat, contours: contours === undefined ? undefined : Object.freeze([...contours]), wireframe, floorContours };
+    if (seenFrom !== undefined && !Object.hasOwn(surfaceSides, seenFrom)) {
+        throw new ChartRefusedError(`A surface is looked at from ${saidAnd(Object.keys(surfaceSides).map(s => `'${s}'`), 'or')}, never '${seenFrom}' (ADR-0969).`);
+    }
+    return { zScale, centre, flat, contours: contours === undefined ? undefined : Object.freeze([...contours]), wireframe, floorContours, slices: sliced(slices), seenFrom };
+}
+
+// The most slices a title names one by one.
+const mostSlicesNamed = 4;
+
+function saidAnd(texts: readonly string[], last = 'and'): string {
+    return texts.length < 2 ? texts.join('') : `${texts.slice(0, -1).join(', ')} ${last} ${elementAt(texts, texts.length - 1)}`;
+}
+
+/** @internal Slices laid over one another in one chart, each once: they hold one axis fixed, since their chart runs along the other (ADR-0969). */
+export function sliced(slices: readonly SurfaceSlice[]): readonly SurfaceSlice[] {
+    const [first] = slices;
+    if (first !== undefined && slices.some(s => s.axis !== first.axis)) {
+        throw new ChartRefusedError('Slices drawn together hold one axis fixed, since their chart runs along the other: these are at x values and at y values (ADR-0969).');
+    }
+    return Object.freeze(slices.filter((s, i) => slices.findIndex(o => o.value === s.value) === i).map(({ axis, value }) => Object.freeze({ axis, value })));
 }
 
 // A surface's points in its table's shape: where each stands, and its value.
@@ -1152,7 +1232,7 @@ function colouredBy(options: SurfaceScaleOptions, places: Placed): Pick<SurfaceP
 
 // What stands beside a surface, checked: what its faces are coloured by, the surface it is compared with, the points it is held against, and the values it is read
 // against (ADR-0967, ADR-0968).
-function beside(options: SurfaceScaleOptions, places: Placed): Pick<SurfaceParts, 'colour' | 'colourCode' | 'compared' | 'difference' | 'quotes' | 'levels' | 'signed'> {
+function besideOf(options: SurfaceScaleOptions, places: Placed): Pick<SurfaceParts, 'colour' | 'colourCode' | 'compared' | 'difference' | 'quotes' | 'levels' | 'signed'> {
     const { compared, difference = false, quotes = [], levels = [] } = options;
     if (difference && compared === undefined) {
         throw new ChartRefusedError('A surface is seen as its difference only from another it is compared with (ADR-0968).');
@@ -1278,6 +1358,8 @@ function scaleOptions(options: SurfaceScaleOptions): SurfaceScaleOptions {
         ...(options.difference === undefined ? {} : { difference: options.difference }),
         ...(options.quotes === undefined ? {} : { quotes: options.quotes }),
         ...(options.levels === undefined ? {} : { levels: options.levels }),
+        ...(options.slices === undefined ? {} : { slices: options.slices }),
+        ...(options.seenFrom === undefined ? {} : { seenFrom: options.seenFrom }),
     };
 }
 

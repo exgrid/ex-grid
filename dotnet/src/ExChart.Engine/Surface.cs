@@ -153,6 +153,47 @@ public sealed record SurfaceSlice(SurfaceSliceAxis Axis, object Value)
 }
 
 /// <summary>
+/// The slices drawn beside a surface, laid over one another in one chart (ADR-0969), each once, in their order. They hold one
+/// axis fixed, since their chart runs along the other. Two of the same slices are equal.
+/// </summary>
+public sealed record SurfaceSlices
+{
+    /// <summary>The slices <paramref name="items"/>.</summary>
+    /// <exception cref="ChartRefusedException">Some are at x values and some at y values.</exception>
+    public SurfaceSlices(IEnumerable<SurfaceSlice> items)
+    {
+        Items = items.Distinct().ToEquatableList();
+        if (Items.Any(s => s.Axis != Items[0].Axis))
+            throw new ChartRefusedException("Slices drawn together hold one axis fixed, since their chart runs along the other: these are at x values and at y values (ADR-0969).");
+    }
+
+    /// <summary>No slice.</summary>
+    public static SurfaceSlices None { get; } = new([]);
+
+    /// <summary>The slices, in their order.</summary>
+    public EquatableList<SurfaceSlice> Items { get; }
+
+    /// <summary>The slices at the x values <paramref name="values"/>, running along y.</summary>
+    public static SurfaceSlices AtX(params IEnumerable<object> values) => new(values.Select(SurfaceSlice.AtX));
+
+    /// <summary>The slices at the y values <paramref name="values"/>, running along x.</summary>
+    public static SurfaceSlices AtY(params IEnumerable<object> values) => new(values.Select(SurfaceSlice.AtY));
+}
+
+/// <summary>Where a surface is looked at from (ADR-0969): each a view its buttons turn it to.</summary>
+public enum SurfaceSide
+{
+    /// <summary>Level, along the y axis: the values over x.</summary>
+    Front,
+
+    /// <summary>Level, along the x axis: the values over y.</summary>
+    Side,
+
+    /// <summary>Straight down, x across.</summary>
+    Above,
+}
+
+/// <summary>
 /// How a surface is seen, in its own terms (ADR-0272): the angles in degrees, the zoom, and the
 /// centre's offset as fractions of the drawing's width and height. Never pixels.
 /// </summary>
@@ -399,6 +440,26 @@ public sealed record SurfaceDefinition
     /// <summary>Whether its contour lines are drawn on the floor under it as well (ADR-0967).</summary>
     public bool FloorContours { get; init; }
 
+    /// <summary>The slices first drawn beside it, all on one axis, in one chart (ADR-0969); the viewer may click others.</summary>
+    public SurfaceSlices Slices { get; init; } = SurfaceSlices.None;
+
+    /// <summary>Where it is first looked at from (ADR-0969); null from a corner, <see cref="SurfaceView.Default"/>.</summary>
+    /// <exception cref="ChartRefusedException">Set to no side of a surface's.</exception>
+    public SurfaceSide? SeenFrom
+    {
+        get;
+        init => field = value is not { } side || Enum.IsDefined(side) ? value : throw new ChartRefusedException($"A surface is looked at from 'front', 'side' or 'above', never '{side}' (ADR-0969).");
+    }
+
+    /// <summary>The view it is first seen at, and returned to by Reset view.</summary>
+    public SurfaceView FirstView => SeenFrom switch
+    {
+        SurfaceSide.Front => SurfaceView.Default with { Yaw = 0, Pitch = 0 },
+        SurfaceSide.Side => SurfaceView.Default with { Yaw = -90, Pitch = 0 },
+        SurfaceSide.Above => SurfaceView.Default with { Yaw = 0, Pitch = 90 },
+        _ => SurfaceView.Default,
+    };
+
     /// <summary>Another surface at the same points, laid over this one as bare lines (ADR-0968); the viewer may turn to the difference between them.</summary>
     /// <exception cref="ChartRefusedException">Its table has another shape than the surface's, or it holds no value where the surface has one.</exception>
     public SurfaceCompared? Compared
@@ -484,6 +545,7 @@ public sealed record SurfaceDefinition
         return standing with
         {
             ZFormatCode = ZFormatCode, ZFormatScript = ZFormatScript, ZScale = ZScale, Flat = Flat, Wireframe = Wireframe, FloorContours = FloorContours, IsSampled = IsSampled,
+            Slices = Slices, SeenFrom = SeenFrom,
         };
     }
 
@@ -773,12 +835,29 @@ public sealed record SurfaceDefinition
     /// last, and reads between nodes linearly on them, which the slice says (ADR-0311). Null when the
     /// slice's value is not on this surface.
     /// </summary>
-    public ChartDefinition? SliceChart(SurfaceSlice slice)
+    public ChartDefinition? SliceChart(SurfaceSlice slice) => SliceChart(new SurfaceSlices([slice]));
+
+    /// <summary>
+    /// Several slices as one 2D chart (ADR-0969), each a line of its own colour, read as one alone is. One that is not on this
+    /// surface is left out; null when none is.
+    /// </summary>
+    public ChartDefinition? SliceChart(SurfaceSlices slices)
     {
-        if (SliceSeries(slice) is not { } own) return null;
-        List<ChartSeries> series = [own.Series];
-        if (ComparedSurface()?.SliceSeries(slice) is { } other) series.Add(other.Series with { Id = "compared", Keys = new AppearanceKeys("compared", "dashed") });
-        return new ChartDefinition(own.Axis, series) { ReferenceLines = [.. Levels.Select(l => new ReferenceLine(l.Name) { At = l.Value, Tone = l.Tone })] };
+        var compared = ComparedSurface();
+        var alone = slices.Items.Count == 1;
+        ChartAxis? axis = null;
+        var series = new List<ChartSeries>();
+        foreach (var slice in slices.Items)
+        {
+            if (SliceSeries(slice) is not { } own) continue;
+            axis ??= own.Axis;
+            // One alone is told from the surface compared with by its colour; of several, each has its own, and the other surface's is the same, broken.
+            var colour = $"slice {(slice.Axis == SurfaceSliceAxis.X ? X : Y).Write(IsMesh ? Convert.ToDouble(slice.Value, CultureInfo.InvariantCulture) : slice.Value)}";
+            series.Add(alone ? own.Series : own.Series with { Id = colour, Keys = new AppearanceKeys(colour) });
+            if (compared?.SliceSeries(slice) is { } other)
+                series.Add(other.Series with { Id = alone ? "compared" : $"compared {colour}", Keys = new AppearanceKeys(alone ? "compared" : colour, "dashed") });
+        }
+        return axis is null ? null : new ChartDefinition(axis, series) { ReferenceLines = [.. Levels.Select(l => new ReferenceLine(l.Name) { At = l.Value, Tone = l.Tone })] };
     }
 
     // The slice's axis and the surface's own values along it.

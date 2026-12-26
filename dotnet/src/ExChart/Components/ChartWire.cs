@@ -421,6 +421,8 @@ internal static class ChartWire
             w.WriteBoolean("wireframe", definition.Wireframe);
             w.WriteBoolean("floorContours", definition.FloorContours);
             WriteBeside(w, definition, x, y);
+            WriteSlices(w, "slices", definition.Slices, definition, new SurfaceValues(x, y));
+            WriteOptional(w, "seenFrom", definition.SeenFrom is { } side ? Camel(side) : null);
             // How far the surface lies from what stands beside it is reckoned in the browser, and is no value the surface holds (ADR-0968).
             if (definition.ZFormat is not null && (definition.Compared is not null || definition.Quotes.Count > 0))
             {
@@ -447,6 +449,37 @@ internal static class ChartWire
             w.WriteEndObject();
         });
         return (json, new SurfaceValues(x, y));
+    }
+
+    /// <summary>Slices as the browser holds them, each value the axis' own at its place, else the value as it crosses, which the browser holds no slice
+    /// at and says so.</summary>
+    internal static void WriteSlices(Utf8JsonWriter w, string name, SurfaceSlices slices, SurfaceDefinition definition, SurfaceValues values)
+    {
+        w.WriteStartArray(name);
+        foreach (var slice in slices.Items)
+            WriteSlice(w, slice, definition, values);
+        w.WriteEndArray();
+    }
+
+    /// <summary>One slice, as <see cref="WriteSlices"/> writes each.</summary>
+    internal static void WriteSlice(Utf8JsonWriter w, SurfaceSlice slice, SurfaceDefinition definition, SurfaceValues values)
+    {
+        var (axis, held) = slice.Axis == SurfaceSliceAxis.X ? (definition.X, values.X) : (definition.Y, values.Y);
+        w.WriteStartObject();
+        w.WriteString("axis", Camel(slice.Axis));
+        WritePlace(w, "value", axis, held, slice.Value);
+        w.WriteEndObject();
+    }
+
+    // A value of an axis as the browser holds it there, or the number it is.
+    private static void WritePlace(Utf8JsonWriter w, string name, SurfaceAxis axis, object[] held, object value)
+    {
+        w.WritePropertyName(name);
+        var index = axis.IndexOf(value);
+        if ((index >= 0 ? held[index] : SurfaceValue(axis, value)) is double number)
+            WriteNumber(w, number);
+        else
+            w.WriteStringValue((string)(index >= 0 ? held[index] : SurfaceValue(axis, value)));
     }
 
     // What stands beside a surface (ADR-0968): the one it is compared with, the points it is held against and the values it is read against.
@@ -476,8 +509,8 @@ internal static class ChartWire
         foreach (var quote in definition.Quotes)
         {
             w.WriteStartObject();
-            WritePlace("x", definition.X, x, quote.X);
-            WritePlace("y", definition.Y, y, quote.Y);
+            WritePlace(w, "x", definition.X, x, quote.X);
+            WritePlace(w, "y", definition.Y, y, quote.Y);
             w.WritePropertyName("z");
             WriteValue(w, quote.Z);
             WriteOptional(w, "name", quote.Name);
@@ -498,17 +531,6 @@ internal static class ChartWire
             w.WriteEndObject();
         }
         w.WriteEndArray();
-
-        // Where a point stands, as the browser holds the axis' own value there, or the number it is.
-        void WritePlace(string name, SurfaceAxis axis, object[] held, object value)
-        {
-            w.WritePropertyName(name);
-            var index = axis.IndexOf(value);
-            if ((index >= 0 ? held[index] : SurfaceValue(axis, value)) is double number)
-                WriteNumber(w, number);
-            else
-                w.WriteStringValue((string)(index >= 0 ? held[index] : SurfaceValue(axis, value)));
-        }
     }
 
     // ---- The chart ----

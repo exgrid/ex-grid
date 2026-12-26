@@ -1,0 +1,12 @@
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSurface Definition="Definition" Title="EURUSD volatility" FileName="eurusd-smiles" Width="560" Height="400" SliceWidth="360" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    // Seen from the front first, with the smile at 1M beside the one at 1Y; Reset view returns there.
+    private static readonly SurfaceDefinition Definition = VolSurface.Quoted() with { SeenFrom = SurfaceSide.Front, Slices = SurfaceSlices.AtY("1M", "1Y") };
+}

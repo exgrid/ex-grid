@@ -156,7 +156,7 @@ export function surfaceMesh(definition: SurfaceDefinition): SurfaceMesh {
     }
 
     const bar: SurfaceColourBar = Object.freeze({
-        from: elementAt(bands, 0).from, to: elementAt(bands, bands.length - 1).to, ticks, diverging: (own ? definition.centre : definition.colour?.centre) !== undefined, bands: surfaceBandCount,
+        from: elementAt(bands, 0).from, to: elementAt(bands, bands.length - 1).to, ticks, diverging: (own ? definition.centre : definition.colour.centre) !== undefined, bands: surfaceBandCount,
     });
 
     const rows = Array.from({ length: ny }, (_, j) => Object.freeze(Array.from({ length: nx }, (__, i) => j * nx + i)));
@@ -375,6 +375,9 @@ function colourSaid(definition: SurfaceDefinition): string {
     return ` Coloured by ${colour.title}, from ${definition.writeColour(lo)} to ${definition.writeColour(hi)}${from}.`;
 }
 
+// How far the first of two values lies from the second.
+const gapOf = ([own, other]: readonly [ChartValue, ChartValue]): number => toNumber(lessThan(own, other));
+
 // What stands beside the surface and what it comes to (ADR-0968): how far it lies from the one it is compared with, the quoted point farthest off it, and how much of
 // it lies above each of its levels.
 function besideSaid(definition: SurfaceDefinition): string {
@@ -384,8 +387,7 @@ function besideSaid(definition: SurfaceDefinition): string {
         const others = compared.values.flat();
         const pairs = Array.from({ length: definition.nodeCount }, (_, k) => [definition.node(k)[2], elementAt(others, k)] as const)
             .flatMap(([own, other]) => (own === null || other === null ? [] : [[own, other] as const]));
-        const by = ([own, other]: readonly [ChartValue, ChartValue]): number => toNumber(lessThan(own, other));
-        const [lo, hi] = [firstBy(pairs, by, (a, b) => a < b), firstBy(pairs, by, (a, b) => a > b)];
+        const [lo, hi] = [firstBy(pairs, gapOf, (a, b) => a < b), firstBy(pairs, gapOf, (a, b) => a > b)];
         said += ` Its difference from ${compared.title} runs from ${definition.writeDifference(...lo)} to ${definition.writeDifference(...hi)}.`;
     }
     if (definition.quotes.length > 0) {

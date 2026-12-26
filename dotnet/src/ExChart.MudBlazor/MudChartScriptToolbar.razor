@@ -30,21 +30,35 @@
             }
         </MudButtonGroup>
     }
-    @foreach (var command in View.Commands.Where(c => !IsDownload(c.Id) && !IsPeriod(c.Id)))
+    @foreach (var command in View.Commands.Where(c => !IsDownload(c.Id) && !IsPeriod(c.Id) && (!IsView(c.Id) || c.Id == ChartCommandIds.ViewFront)))
     {
+        @if (IsView(command.Id))
+        {
+            @* A surface's sides stand together, where the first of them does. *@
+            <MudButtonGroup Variant="Variant.Text" Size="Size.Small" Class="mud-ex-chart-views" aria-label="@View.Words.Views">
+                @foreach (var side in View.Commands.Where(c => IsView(c.Id)))
+                {
+                    <MudButton Disabled="@(!side.Enabled)" title="@side.Title" data-ex-command="@side.Id">@side.Label</MudButton>
+                }
+            </MudButtonGroup>
+            continue;
+        }
         <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Chrome.IconFor(command.Id)"
                    Color="@(command.Expanded == true || command.Pressed == true ? Color.Primary : Color.Default)" Disabled="@(!command.Enabled)"
                    Class="mud-ex-chart-toolbar-button" title="@command.Title" data-ex-command="@command.Id"
                    aria-expanded="@(command.Expanded is { } open ? (open ? "true" : "false") : null)"
                    aria-pressed="@(command.Pressed is { } on ? (on ? "true" : "false") : null)">@command.Label</MudButton>
     }
-    <MudButtonGroup Variant="Variant.Text" Size="Size.Small" Class="mud-ex-chart-downloads" aria-label="@View.Words.Downloads">
-        @foreach (var command in View.Commands.Where(c => IsDownload(c.Id)))
-        {
-            <MudButton StartIcon="@Chrome.IconFor(command.Id)" Disabled="@(!command.Enabled)" title="@command.Title"
-                       data-ex-command="@command.Id">@command.Label</MudButton>
-        }
-    </MudButtonGroup>
+    @if (View.Commands.Any(c => IsDownload(c.Id)))
+    {
+        <MudButtonGroup Variant="Variant.Text" Size="Size.Small" Class="mud-ex-chart-downloads" aria-label="@View.Words.Downloads">
+            @foreach (var command in View.Commands.Where(c => IsDownload(c.Id)))
+            {
+                <MudButton StartIcon="@Chrome.IconFor(command.Id)" Disabled="@(!command.Enabled)" title="@command.Title"
+                           data-ex-command="@command.Id">@command.Label</MudButton>
+            }
+        </MudButtonGroup>
+    }
 </div>
 @if (View.Filters is { } filters)
 {
@@ -108,6 +122,8 @@
     }
 
     private static bool IsPeriod(string id) => id.StartsWith(ChartCommandIds.PeriodPrefix, StringComparison.Ordinal);
+
+    private static bool IsView(string id) => id.StartsWith(ChartCommandIds.ViewPrefix, StringComparison.Ordinal);
 
     private static bool IsDownload(string id) =>
         id is ChartCommandIds.DownloadCsv or ChartCommandIds.DownloadSvg or ChartCommandIds.DownloadPng;

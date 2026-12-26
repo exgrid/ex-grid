@@ -208,11 +208,12 @@ public static class ChartSpec
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
-         "xFormat", "yFormat", "zFormat", "colour", "wireframe", "floorContours", "compared", "difference", "quotes", "levels"];
+         "xFormat", "yFormat", "zFormat", "colour", "wireframe", "floorContours", "compared", "difference", "quotes", "levels", "slices", "seenFrom"];
     internal static readonly string[] SurfaceColourKeys = ["column", "title", "format", "centre"];
     internal static readonly string[] SurfaceComparedKeys = ["data", "column", "title"];
     internal static readonly string[] SurfaceQuoteKeys = ["data", "x", "y", "z", "name"];
     internal static readonly string[] SurfaceLevelKeys = ["value", "name", "tone"];
+    internal static readonly string[] SurfaceSliceKeys = ["axis", "values"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows", "navigator", "crosshair", "grouped"];
     internal static readonly string[] BinKeys = ["width", "count"];
@@ -3061,6 +3062,10 @@ public static class ChartSpec
                 Difference = Bool(s, "difference", path) == true,
                 Quotes = AskedQuotes(s, path),
                 Levels = AskedLevels(s, path),
+                Slices = AskedSlices(s, path),
+                SeenFrom = s.TryGetProperty("seenFrom", out _)
+                    ? Choice(s, "seenFrom", path, new Dictionary<string, SurfaceSide> { ["front"] = SurfaceSide.Front, ["side"] = SurfaceSide.Side, ["above"] = SurfaceSide.Above }, "where it is first looked at from")
+                    : null,
             };
             if (asked is { Difference: true, Compared: null })
                 throw Refuse($"{path}.difference", $"{path}.difference shows how far the surface lies from another: name that one in {path}.compared.");
@@ -3163,6 +3168,38 @@ public static class ChartSpec
             return levels;
         }
 
+        // The slices a surface is first drawn with (ADR-0969): the axis they hold fixed, and its values, as they are written.
+        private static SlicesAsked? AskedSlices(JsonElement s, string path)
+        {
+            if (!s.TryGetProperty("slices", out var given)) return null;
+            var at = $"{path}.slices";
+            if (given.ValueKind != JsonValueKind.Object)
+                throw Refuse(at, $"{at} is a JSON object of the axis its slices hold fixed and the values they are at, such as {{\"axis\": \"y\", \"values\": [\"1M\", \"1Y\"]}}.");
+            Known(given, at, SurfaceSliceKeys);
+            var axis = Choice(given, "axis", at, new Dictionary<string, SurfaceSliceAxis> { ["x"] = SurfaceSliceAxis.X, ["y"] = SurfaceSliceAxis.Y }, "which axis the slices hold fixed");
+            var said = given.TryGetProperty("values", out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().ToList() : [];
+            List<object> values = [.. said.Select(object? (v) => v.ValueKind == JsonValueKind.String ? v.GetString()
+                : v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var number) && double.IsFinite(number) ? number : null).OfType<object>()];
+            if (values.Count == 0 || values.Count < said.Count)
+                throw Refuse($"{at}.values", $"{at}.values is a list of the {(axis == SurfaceSliceAxis.X ? "x" : "y")} values the surface is cut at, one at least, each a number, a text or a date as the data writes it.");
+            return new(axis, values);
+        }
+
+        // The slices a spec asks for, each at a value the surface holds; the others are left out, and said to be.
+        private SurfaceSlices SlicesAt(SlicesAsked? asked, Func<SurfaceSliceAxis, object, object?> held, string xTitle, string yTitle)
+        {
+            if (asked is not var (axis, values)) return SurfaceSlices.None;
+            var slices = new List<SurfaceSlice>();
+            foreach (var said in values)
+            {
+                if (held(axis, said) is { } value)
+                    slices.Add(new SurfaceSlice(axis, value));
+                else
+                    Remark($"{(axis == SurfaceSliceAxis.X ? xTitle : yTitle)} {Text(said)}: the surface holds no such value, so no slice is drawn there.");
+            }
+            return new(slices);
+        }
+
         // The values of the surface another is compared with where its own rows stand, by the count of each point in the surface's table. A row that stands at
         // no point of the surface's is left out, and said to be.
         private ChartValue?[] ComparedAt(ComparedAsked compared, Func<int, int?> placeOf, int count)
@@ -3204,6 +3241,8 @@ public static class ChartSpec
 
         private sealed record QuotesAsked(string At, string Handle, IChartData Table, string X, string Y, string Z, string? Name);
 
+        private sealed record SlicesAsked(SurfaceSliceAxis Axis, IReadOnlyList<object> Values);
+
         private static double? Finite(JsonElement o, string key, string path) =>
             !o.TryGetProperty(key, out var given) ? null
             : given.ValueKind == JsonValueKind.Number && given.TryGetDouble(out var v) && double.IsFinite(v) ? v
@@ -3230,6 +3269,11 @@ public static class ChartSpec
 
             public IReadOnlyList<SurfaceLevel> Levels { get; init; } = [];
 
+            // The slices first drawn beside it, as they are written, and where it is first looked at from (ADR-0969).
+            public SlicesAsked? Slices { get; init; }
+
+            public SurfaceSide? SeenFrom { get; init; }
+
             public string? Method { get; init; }
 
             public string? Interpolated { get; init; }
@@ -3248,6 +3292,7 @@ public static class ChartSpec
             var others = asked.Compared is { IsOwn: true } own ? ValuesOf(own.Column, $"{own.At}.column") : null;
             IReadOnlyList<IReadOnlyList<ChartValue?>>? compared = null;
             IReadOnlyList<SurfaceQuote> quotes = [];
+            SurfaceSlices slices;
 
             SurfaceDefinition surface;
             // A column's values in the surface's own shape: a mesh's as one row, a grid's where their rows stand, a point no row stands at without one.
@@ -3281,6 +3326,8 @@ public static class ChartSpec
                     compared = [ComparedAt(c, r => index.TryGetValue(Key(c.Table.Value(key, r), $"{c.At}.data", c.Handle, r), out var k) ? k : null, rows)];
                 if (asked.Quotes is { } q)
                     quotes = QuotesAt(q, r => (MeshPosition(q.Table.Value(q.X, r), $"{q.At}.x", q.Handle, r), MeshPosition(q.Table.Value(q.Y, r), $"{q.At}.y", q.Handle, r)));
+                slices = SlicesAt(asked.Slices, (axis, said) =>
+                    said is double v && nodes.Any(n => (axis == SurfaceSliceAxis.X ? n.X : n.Y) <= v) && nodes.Any(n => (axis == SurfaceSliceAxis.X ? n.X : n.Y) >= v) ? said : null, xTitle, yTitle);
                 notes = [.. notes, .. _remarks];
                 surface = Defined(path, () => SurfaceDefinition.FromTriangles(nodes, triangles, xTitle, yTitle, zTitle,
                     xScale: xScale ?? AxisScale.Proportional, yScale: yScale ?? AxisScale.Proportional, notes: notes,
@@ -3340,6 +3387,8 @@ public static class ChartSpec
                     var (xOf, yOf) = (PlacesOf(xs.Values, q.X, q.Handle, q.Table, $"{q.At}.x", xTitle), PlacesOf(ys.Values, q.Y, q.Handle, q.Table, $"{q.At}.y", yTitle));
                     quotes = QuotesAt(q, r => (xOf[r], yOf[r]));
                 }
+                // A day is said as the data says it; a number and a label as themselves.
+                slices = SlicesAt(asked.Slices, (axis, said) => (axis == SurfaceSliceAxis.X ? xs : ys).Values.FirstOrDefault(v => Equals(v is DateOnly ? Write(v) : v, said)), xTitle, yTitle);
                 notes = [.. notes, .. _remarks];
                 surface = Defined(path, () => new SurfaceDefinition(xAxis, yAxis, grid, zTitle, null, method,
                     interpolated is null ? null : marked.Select(m => (IReadOnlyList<bool>)m).ToArray(), notes) { ZFormatCode = zFormat });
@@ -3364,6 +3413,8 @@ public static class ChartSpec
                 Difference = asked.Difference,
                 Quotes = quotes,
                 Levels = asked.Levels,
+                Slices = slices,
+                SeenFrom = asked.SeenFrom,
             });
         }
 

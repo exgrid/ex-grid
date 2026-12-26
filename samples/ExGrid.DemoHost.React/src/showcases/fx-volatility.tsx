@@ -119,15 +119,15 @@ const coloured = (row: FxVolRow, column: GridColumn<FxVolRow>): CellAppearance =
 /** Surface: the quotes as the market sends them beside the surface made from them. */
 function SurfaceView(): ReactElement {
     const title = `${pair} volatility`;
-    // The surface holds no View State: the angle it was turned to and the slice clicked come back as events, for
+    // The surface holds no View State: the angle it was turned to and the slices clicked come back as events, for
     // the page to keep.
     const [view, setView] = useState<SurfaceView | null>(null);
-    const [slice, setSlice] = useState<SurfaceSlice | null>(null);
+    const [slices, setSlices] = useState<readonly SurfaceSlice[] | null>(null);
     return (
         <>
             <p className="xs-note">
                 Implied volatilities in %, by delta and expiry, as of {asOf}. A blank cell has no quote. Click a
-                delta or a tenor on the surface to slice it; drag or use the arrow keys to turn it.
+                delta or a tenor on the surface to slice it, with Ctrl held to compare it with those drawn; drag or use the arrow keys to turn it.
             </p>
             <div className="xs-fx-row">
                 <div className="xs-panel xs-fx-quotes">
@@ -136,7 +136,7 @@ function SurfaceView(): ReactElement {
                 </div>
                 <div className="xs-panel">
                     <ExSurface definition={surface} title={title} fileName={title} width={480} height={360} sliceWidth={320}
-                        view={view} onViewChanged={setView} slice={slice} onSliceChanged={setSlice} />
+                        view={view} onViewChanged={setView} slices={slices} onSlicesChanged={setSlices} />
                 </div>
             </div>
         </>

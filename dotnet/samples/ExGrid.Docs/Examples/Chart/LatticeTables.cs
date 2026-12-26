@@ -215,7 +215,8 @@ public static class LatticeTables
             "data": "fx-vols", "x": "delta", "y": "tenor", "z": "vol",
             "xTitle": "Delta", "yTitle": "Tenor", "zTitle": "Volatility", "zFormat": "0.00\"%\"",
             "compared": { "data": "fx-vols-yesterday", "column": "vol", "title": "Yesterday" },
-            "levels": [{ "value": 12, "name": "Limit", "tone": "negative" }]
+            "levels": [{ "value": 12, "name": "Limit", "tone": "negative" }],
+            "slices": { "axis": "y", "values": ["1W", "1Y"] }
           }
         }
         """;

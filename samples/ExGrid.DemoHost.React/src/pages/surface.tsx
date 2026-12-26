@@ -82,13 +82,19 @@ function lattice(): SurfaceDefinition {
 
 const mesh = lattice();
 
+// A saddle at 24 values each way, 529 faces, more than are drawn as elements of the page (ADR-0967).
+const saddle = SurfaceDefinition.sampled({
+    method: 'closed form', xFrom: -1, xTo: 1, yFrom: -1, yTo: 1, z: (x, y) => x * x - y * y,
+    xTitle: 'x', yTitle: 'y', zTitle: 'u', samples: 24,
+});
+
 const writeView = (v: SurfaceView): string =>
     `View: yaw ${String(v.yaw)}, pitch ${String(v.pitch)}, zoom ${String(v.zoom)}, pan ${String(v.panX)} ${String(v.panY)}`;
 
 /** The page /surface of the Blazor hosts (tickets 30 to 34): an FX volatility surface with one hole, which the
  * page turns and slices as a Consumer would, keeping the view and the slice (ADR-0272) and writing the last
  * event raised; then the same quotes interpolated by the page, a surface coloured from zero, a mesh of the
- * page's own triangles, and logarithmic axes. */
+ * page's own triangles, logarithmic axes, and a surface of many faces. */
 export function Surface(): ReactElement {
     const [run, setRun] = useState(0);
     const [definition, setDefinition] = useState(() => vol(0));
@@ -172,6 +178,11 @@ export function Surface(): ReactElement {
                 <h2>Logarithmic axes</h2>
                 <p>Tenors placed by their logarithm, and the values on a logarithmic scale (ADR-0312).</p>
                 <ExSurface definition={logVol} title="Variance on years" width={640} height={420} />
+            </section>
+            <section id="many">
+                <h2>Many faces</h2>
+                <p>A function at 24 values each way: 529 faces, painted on a canvas (ADR-0967).</p>
+                <ExSurface definition={saddle} title="Saddle" width={640} height={420} />
             </section>
         </>
     );

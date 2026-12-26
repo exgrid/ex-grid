@@ -1373,6 +1373,7 @@ ExChart.Engine.SurfaceDefinition.Contours.init -> void
 ExChart.Engine.SurfaceDefinition.Difference.get -> bool
 ExChart.Engine.SurfaceDefinition.Difference.init -> void
 ExChart.Engine.SurfaceDefinition.DifferenceSurface() -> ExChart.Engine.SurfaceDefinition?
+ExChart.Engine.SurfaceDefinition.FirstView.get -> ExChart.Engine.SurfaceView!
 ExChart.Engine.SurfaceDefinition.Flat.get -> bool
 ExChart.Engine.SurfaceDefinition.Flat.init -> void
 ExChart.Engine.SurfaceDefinition.FloorContours.get -> bool
@@ -1383,6 +1384,11 @@ ExChart.Engine.SurfaceDefinition.Levels.get -> System.Collections.Generic.IReadO
 ExChart.Engine.SurfaceDefinition.Levels.init -> void
 ExChart.Engine.SurfaceDefinition.Quotes.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.SurfaceQuote!>!
 ExChart.Engine.SurfaceDefinition.Quotes.init -> void
+ExChart.Engine.SurfaceDefinition.SeenFrom.get -> ExChart.Engine.SurfaceSide?
+ExChart.Engine.SurfaceDefinition.SeenFrom.init -> void
+ExChart.Engine.SurfaceDefinition.SliceChart(ExChart.Engine.SurfaceSlices! slices) -> ExChart.Engine.ChartDefinition?
+ExChart.Engine.SurfaceDefinition.Slices.get -> ExChart.Engine.SurfaceSlices!
+ExChart.Engine.SurfaceDefinition.Slices.init -> void
 ExChart.Engine.SurfaceDefinition.Table(System.Func<object!, object!, ExChart.Engine.ChartValue?>! at) -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!>!
 ExChart.Engine.SurfaceDefinition.Wireframe.get -> bool
 ExChart.Engine.SurfaceDefinition.Wireframe.init -> void
@@ -1412,6 +1418,15 @@ ExChart.Engine.SurfaceQuote.Y.get -> object!
 ExChart.Engine.SurfaceQuote.Y.init -> void
 ExChart.Engine.SurfaceQuote.Z.get -> ExChart.Engine.ChartValue
 ExChart.Engine.SurfaceQuote.Z.init -> void
+ExChart.Engine.SurfaceSide
+ExChart.Engine.SurfaceSide.Above = 2 -> ExChart.Engine.SurfaceSide
+ExChart.Engine.SurfaceSide.Front = 0 -> ExChart.Engine.SurfaceSide
+ExChart.Engine.SurfaceSide.Side = 1 -> ExChart.Engine.SurfaceSide
+ExChart.Engine.SurfaceSlices
+ExChart.Engine.SurfaceSlices.<Clone>$() -> ExChart.Engine.SurfaceSlices!
+ExChart.Engine.SurfaceSlices.Equals(ExChart.Engine.SurfaceSlices? other) -> bool
+ExChart.Engine.SurfaceSlices.Items.get -> ExChart.Engine.EquatableList<ExChart.Engine.SurfaceSlice!>!
+ExChart.Engine.SurfaceSlices.SurfaceSlices(System.Collections.Generic.IEnumerable<ExChart.Engine.SurfaceSlice!>! items) -> void
 ExChart.Engine.SurfaceView.Difference.get -> bool?
 ExChart.Engine.SurfaceView.Difference.init -> void
 ExChart.Engine.SurfaceView.Flat.get -> bool?
@@ -1689,6 +1704,9 @@ override ExChart.Engine.SurfaceLevel.ToString() -> string!
 override ExChart.Engine.SurfaceQuote.Equals(object? obj) -> bool
 override ExChart.Engine.SurfaceQuote.GetHashCode() -> int
 override ExChart.Engine.SurfaceQuote.ToString() -> string!
+override ExChart.Engine.SurfaceSlices.Equals(object? obj) -> bool
+override ExChart.Engine.SurfaceSlices.GetHashCode() -> int
+override ExChart.Engine.SurfaceSlices.ToString() -> string!
 override ExChart.Engine.TargetValue.Equals(object? obj) -> bool
 override ExChart.Engine.TargetValue.GetHashCode() -> int
 override ExChart.Engine.TargetValue.ToString() -> string!
@@ -1913,6 +1931,11 @@ static ExChart.Engine.SurfaceLevel.operator ==(ExChart.Engine.SurfaceLevel? left
 static ExChart.Engine.SurfaceMesh.Figures(ExChart.Engine.SurfaceDefinition! definition) -> string!
 static ExChart.Engine.SurfaceQuote.operator !=(ExChart.Engine.SurfaceQuote? left, ExChart.Engine.SurfaceQuote? right) -> bool
 static ExChart.Engine.SurfaceQuote.operator ==(ExChart.Engine.SurfaceQuote? left, ExChart.Engine.SurfaceQuote? right) -> bool
+static ExChart.Engine.SurfaceSlices.AtX(params System.Collections.Generic.IEnumerable<object!>! values) -> ExChart.Engine.SurfaceSlices!
+static ExChart.Engine.SurfaceSlices.AtY(params System.Collections.Generic.IEnumerable<object!>! values) -> ExChart.Engine.SurfaceSlices!
+static ExChart.Engine.SurfaceSlices.None.get -> ExChart.Engine.SurfaceSlices!
+static ExChart.Engine.SurfaceSlices.operator !=(ExChart.Engine.SurfaceSlices? left, ExChart.Engine.SurfaceSlices? right) -> bool
+static ExChart.Engine.SurfaceSlices.operator ==(ExChart.Engine.SurfaceSlices? left, ExChart.Engine.SurfaceSlices? right) -> bool
 static ExChart.Engine.TargetValue.operator !=(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 static ExChart.Engine.TaskDrawing.operator !=(ExChart.Engine.TaskDrawing? left, ExChart.Engine.TaskDrawing? right) -> bool

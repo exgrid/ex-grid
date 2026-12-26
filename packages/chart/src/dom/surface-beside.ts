@@ -69,6 +69,9 @@ function linePieces(mesh: SurfaceMesh, heights: readonly (number | null)[], stri
     });
 }
 
+// Whether a line of a grid is one of those drawn: every so many, and the last.
+const drawn = (k: number, every: number, last: number): boolean => k % every === 0 || k === last;
+
 // The lines of the grid that are drawn, a step at a time, or a mesh's edges, with the cells or the faces on their two sides.
 function linesOf(mesh: SurfaceMesh, stride: { readonly x: number; readonly y: number }): readonly { readonly p: number; readonly q: number; readonly cells: readonly number[] }[] {
     const [nx, ny] = [mesh.columns.length, mesh.rows.length];
@@ -89,7 +92,6 @@ function linesOf(mesh: SurfaceMesh, stride: { readonly x: number; readonly y: nu
         return [...edges.values()];
     }
     const [wide, deep] = [nx - 1, ny - 1];
-    const drawn = (k: number, every: number, last: number): boolean => k % every === 0 || k === last;
     const along = mesh.rows.flatMap((row, j) => (!drawn(j, stride.y, deep) ? [] : row.slice(0, -1).map((p, i) => ({
         p, q: elementAt(row, i + 1), cells: [...(j > 0 ? [(j - 1) * wide + i] : []), ...(j < deep ? [j * wide + i] : [])],
     }))));
@@ -129,18 +131,20 @@ export interface SeenCells {
     readonly isFromAbove: (cell: number) => boolean;
 }
 
+// Has something painted at a place in the order.
+function put(to: Map<number, ((pen: SurfacePen) => void)[]>, at: number, paint: (pen: SurfacePen) => void): void {
+    const known = to.get(at);
+    if (known === undefined) {
+        to.set(at, [paint]);
+    } else {
+        known.push(paint);
+    }
+}
+
 /** Sorts what stands beside a surface into the order its faces are painted in. */
 export function besidePainting({ pieces, quotes }: SurfaceBeside, seen: SeenCells): BesidePainting {
     const before = new Map<number, ((pen: SurfacePen) => void)[]>();
     const after = new Map<number, ((pen: SurfacePen) => void)[]>();
-    const put = (to: Map<number, ((pen: SurfacePen) => void)[]>, at: number, paint: (pen: SurfacePen) => void): void => {
-        const known = to.get(at);
-        if (known === undefined) {
-            to.set(at, [paint]);
-        } else {
-            known.push(paint);
-        }
-    };
     const runs = { before: new Map<number, (readonly number[])[]>(), after: new Map<number, (readonly number[])[]>() };
     for (const { from, to, isOver, cells } of pieces) {
         const { position, isBefore } = besidePosition(cells, isOver, seen);

@@ -36,13 +36,15 @@ function placed(xy: Float64Array, loop: readonly number[], sealed: boolean): rea
     });
 }
 
+// How a place moves to reach over an edge, away from another.
+const away = (p: readonly [number, number], from: readonly [number, number]): readonly [number, number] => {
+    const far = Math.hypot(p[0] - from[0], p[1] - from[1]);
+    return far === 0 ? [0, 0] : [(p[0] - from[0]) / far * seal, (p[1] - from[1]) / far * seal];
+};
+
 // A strip's outline on the screen, moved out across it, and along it at its two ends.
 function striped(xy: Float64Array, one: readonly number[], other: readonly number[]): readonly (readonly [number, number])[] {
     const at = (k: number): readonly [number, number] => [elementAt(xy, 2 * k), elementAt(xy, 2 * k + 1)];
-    const away = (p: readonly [number, number], from: readonly [number, number]): readonly [number, number] => {
-        const far = Math.hypot(p[0] - from[0], p[1] - from[1]);
-        return far === 0 ? [0, 0] : [(p[0] - from[0]) / far * seal, (p[1] - from[1]) / far * seal];
-    };
     const side = (of: readonly number[], across: readonly number[]): (readonly [number, number])[] => of.map((k, i) => {
         const p = at(k);
         const out = away(p, at(elementAt(across, i)));
@@ -211,6 +213,14 @@ export class CanvasPen implements SurfacePen {
     }
 }
 
+// A computed style's colour, and its number.
+const colourSaid = (value: string): string | null => (value === '' || value === 'none' ? null : value);
+
+function numberSaid(value: string, unset: number): number {
+    const read = Number.parseFloat(value);
+    return Number.isFinite(read) ? read : unset;
+}
+
 /**
  * Reads what the classes of a surface's faces look like, from an element of each kept beside the drawing where nothing of it is seen. The colours are the
  * page's own (Visual Tokens, a dark scheme, a Chrome's theme), so they may change with no word from it: each element has a transition, which the browser begins
@@ -239,15 +249,10 @@ export class SurfaceInks {
         const probe = kept === undefined ? this.#group.appendChild(document.createElementNS(this.#group.namespaceURI, 'path')) : kept;
         probe.setAttribute('class', cls);
         const style = getComputedStyle(probe);
-        const paint = (value: string): string | null => (value === '' || value === 'none' ? null : value);
-        const number = (value: string, unset: number): number => {
-            const read = Number.parseFloat(value);
-            return Number.isFinite(read) ? read : unset;
-        };
         const ink: Ink = {
-            fill: paint(style.fill), stroke: paint(style.stroke), width: number(style.strokeWidth, 1),
-            fillAlpha: number(style.opacity, 1) * number(style.fillOpacity, 1), strokeAlpha: number(style.opacity, 1) * number(style.strokeOpacity, 1),
-            dash: style.strokeDasharray === 'none' ? [] : style.strokeDasharray.split(/[ ,]+/).map(d => number(d, 0)).filter(d => d > 0),
+            fill: colourSaid(style.fill), stroke: colourSaid(style.stroke), width: numberSaid(style.strokeWidth, 1),
+            fillAlpha: numberSaid(style.opacity, 1) * numberSaid(style.fillOpacity, 1), strokeAlpha: numberSaid(style.opacity, 1) * numberSaid(style.strokeOpacity, 1),
+            dash: style.strokeDasharray === 'none' ? [] : style.strokeDasharray.split(/[ ,]+/).map(d => numberSaid(d, 0)).filter(d => d > 0),
             cap: style.strokeLinecap === 'square' || style.strokeLinecap === 'round' ? style.strokeLinecap : 'butt',
             strokeFirst: style.paintOrder.startsWith('stroke'),
         };

@@ -39,14 +39,27 @@ export interface SurfaceDrawing {
     /** Where each place of the surface is drawn, two numbers each. */
     readonly xy: Float64Array;
     readonly points: readonly DrawnSurfacePoint[];
-    /** The point the pointer at a place reads, no farther than `reach` pixels from it: of the face it is on, or the nearest where it is on none. */
+    /** The point the pointer at a place reads: the nearest of the face it is on, or, where it is on none, the nearest no farther than `reach` pixels from it. */
     readonly pick: (x: number, y: number, reach: number) => DrawnSurfacePoint | null;
     /** A grid's lines along x and along y as drawn, each broken where a point is a hole; empty for a mesh. */
     readonly rows: readonly (readonly Screen[])[];
     readonly columns: readonly (readonly Screen[])[];
     /** How a step along x and along y is drawn at the floor's centre, for a click on a mesh; `null` when nothing is drawn. */
     readonly steps: { readonly x: Screen; readonly y: Screen } | null;
+    /** Where the middle of what is drawn stands, which a zoom leaves where it is. */
+    readonly centre: Screen;
+    /** The lines that lead from a point read to the floor and the walls, and the surface's own two lines through it, as markup (ADR-0969). */
+    readonly guides: (k: number) => string;
 }
+
+/** A slice as it is drawn on the surface: its runs, and the colour slot its line has beside others in the slices' chart, or `null` where it is the only one. */
+export interface DrawnSlice {
+    readonly runs: readonly (readonly SurfaceMeshPoint[])[];
+    readonly colour: number | null;
+}
+
+/** The class of a slice's group: beside others it is drawn in the colour of its line in their chart (ADR-0969). */
+export const sliceClass = (colour: number | null): string => (colour === null ? 'ex-chart-surface-slice' : `ex-chart-surface-slice ex-chart-surface-slice-of ex-chart-colour-${String(colour)}`);
 
 /** The nearest of `points` to a place, or `null` where none is within `reach`. */
 export function nearest(points: readonly DrawnSurfacePoint[], x: number, y: number, reach: number): DrawnSurfacePoint | null {
@@ -59,6 +72,9 @@ export function nearest(points: readonly DrawnSurfacePoint[], x: number, y: numb
     }
     return best;
 }
+
+/** How far a label beside the vertical's edge stands from it. */
+const labelGap = 8;
 
 /** The least width of the strip at the right of a surface's drawing that holds its colour bar (ADR-0310). */
 export const surfaceBarWidth = 80;
@@ -218,10 +234,10 @@ export interface SurfaceFont {
 }
 
 /** A drawing of nothing, in a box with no room for one. */
-export const emptyDrawing: SurfaceDrawing = { under: '', over: '', paint: null, crowded: false, xy: new Float64Array(), points: [], pick: () => null, rows: [], columns: [], steps: null };
+export const emptyDrawing: SurfaceDrawing = { under: '', over: '', paint: null, crowded: false, xy: new Float64Array(), points: [], pick: () => null, rows: [], columns: [], steps: null, centre: [0, 0], guides: () => '' };
 
-/** Draws `model` as seen from `view` in a box `width` by `height`, with `slice` drawn on it; `font` is what its labels are estimated by (ADR-0021). */
-export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: readonly (readonly SurfaceMeshPoint[])[] | null,
+/** Draws `model` as seen from `view` in a box `width` by `height`, with `slices` drawn on it; `font` is what its labels are estimated by (ADR-0021). */
+export function drawSurface(model: SurfaceModel, view: SurfaceView, slices: readonly DrawnSlice[],
     width: number, height: number, font: SurfaceFont): SurfaceDrawing {
     const { mesh, shape, places, colours } = model;
     const nodes = mesh.nodes;
@@ -259,9 +275,14 @@ export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: reado
     const maxX = Math.max(...corners.map(c => c[0]));
     const minY = Math.min(...corners.map(c => c[1]));
     const maxY = Math.max(...corners.map(c => c[1]));
-    const s = Math.max(1, Math.min((plotW * 0.78) / (maxX - minX), (height * 0.8) / (maxY - minY))) * view.zoom;
-    const centreX = plotW / 2 + view.panX * width;
-    const centreY = height / 2 + view.panY * height;
+    // The vertical's values stand at the left of it, however it is turned: they are whole inside the drawing, whose files end there, and it is moved to
+    // the right, and no smaller than it has to be, where they need the room.
+    const labelRoom = Math.max(0, ...mesh.zTicks.map(t => font.textWidthPx(labelOf(t.label)))) + labelGap;
+    const fitted = Math.max(1, Math.min(Math.min(plotW * 0.78, plotW * 0.89 - labelRoom) / (maxX - minX), (height * 0.8) / (maxY - minY)));
+    const s = fitted * view.zoom;
+    const centreX = plotW / 2 + Math.max(0, labelRoom - (plotW - fitted * (maxX - minX)) / 2) + view.panX * width;
+    // Seen from above, the floor's whole edge stands at the bottom, its values and its title under it, and nothing over the top: it stands a line higher.
+    const centreY = height / 2 + view.panY * height - font.fontSizePx * clamp((Math.abs(view.pitch) - 60) / 30, 0, 1);
     const project = (p: Projected): Projected => {
         const [x, y, depth] = raw(p);
         return [centreX + (x - (minX + maxX) / 2) * s, centreY + (y - (minY + maxY) / 2) * s, depth];
@@ -280,8 +301,10 @@ export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: reado
     // and y lines run up the walls too, so a value is read across to them.
     const backX = Math.sin(a) > 0 ? 1 : 0;
     const backY = Math.cos(a) > 0 ? 1 : 0;
-    // Whether the edge the vertical's labels and title mark stands at the right.
-    const right = at(backX, 1 - backY, zMin)[0] > at(0.5, 0.5, zMin)[0];
+    // The walls' outer ends, at the left and at the right: the vertical's values stand along the first, a level's name at the second.
+    const oneEnd = (z: number): Projected => at(backX, 1 - backY, z);
+    const otherEnd = (z: number): Projected => at(1 - backX, backY, z);
+    const [leftEnd, rightEnd] = oneEnd(zMin)[0] <= otherEnd(zMin)[0] ? [oneEnd, otherEnd] : [otherEnd, oneEnd];
     const zBack = view.pitch >= 0 ? zMin : zMax;
     let walls = poly([at(0, 0, zBack), at(1, 0, zBack), at(1, 1, zBack), at(0, 1, zBack)], 'ex-chart-surface-wall');
     const upright = Math.abs(view.pitch) < 89;
@@ -326,11 +349,15 @@ export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: reado
     const rows = mesh.rows.map(through);
     const columns = mesh.columns.map(through);
 
-    // The slice drawn on the surface, so the 2D chart beside it is seen to be this line.
+    // The slices drawn on the surface, so that each line of the 2D chart beside it is seen to be one of these.
     let over = '';
-    if (slice !== null && slice.length > 0) {
-        over += element('g', [['class', 'ex-chart-surface-slice']],
-            slice.map(run => element('polyline', [['points', pointsText(run.map(q => at(q.x, q.y, q.z)))]])).join(''));
+    for (const { runs, colour } of slices) {
+        if (runs.length > 0) {
+            over += element('g', [['class', sliceClass(colour)]], runs.map(run => {
+                const along = pointsText(run.map(q => at(q.x, q.y, q.z)));
+                return (colour === null ? '' : element('polyline', [['points', along], ['class', 'ex-chart-surface-slice-edge']])) + element('polyline', [['points', along]]);
+            }).join(''));
+        }
     }
 
     // The labels, those of the floor along its front edges. Turned, one may come to lie on another, and is then left out: its line says where it
@@ -344,15 +371,23 @@ export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: reado
             placed.push(l);
         }
     };
-    for (const t of mesh.xLines) {
+    // Seen level, the floor is a line: what would stand on it stands under it.
+    const outside = (edge: Projected, p: Projected, lines: number): Projected => {
+        const least = font.fontSizePx * lines;
+        return Math.hypot(p[0] - edge[0], p[1] - edge[1]) >= least ? p : [edge[0], edge[1] + least, p[2]];
+    };
+    // An axis that runs away from the viewer is a point, with nowhere to read its values at.
+    const isSeen = (from: Projected, to: Projected): boolean => Math.hypot(to[0] - from[0], to[1] - from[1]) >= 2 * font.fontSizePx;
+    const [seesX, seesY] = [isSeen(at(0, frontY, zMin), at(1, frontY, zMin)), isSeen(at(frontX, 0, zMin), at(frontX, 1, zMin))];
+    for (const t of seesX ? mesh.xLines : []) {
         if (t.label !== null) {
-            const p = at(t.value, out(frontY, 0.08), zMin);
+            const p = outside(at(t.value, frontY, zMin), at(t.value, out(frontY, 0.08), zMin), 1.1);
             placeWhereFree({ x: p[0], y: p[1], anchor: 'middle', cls: labelClass, content: t.label });
         }
     }
-    for (const t of mesh.yLines) {
+    for (const t of seesY ? mesh.yLines : []) {
         if (t.label !== null) {
-            const p = at(out(frontX, 0.08), t.value, zMin);
+            const p = outside(at(frontX, t.value, zMin), at(out(frontX, 0.08), t.value, zMin), 1.1);
             placeWhereFree({ x: p[0], y: p[1], anchor: 'middle', cls: labelClass, content: t.label });
         }
     }
@@ -384,33 +419,35 @@ export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: reado
         }
         placeTitle(moved(outward, 0));
     };
-    floorTitle(at(0.5, frontY, zMin), at(0.5, out(frontY, 0.22), zMin), mesh.xTitle);
-    floorTitle(at(frontX, 0.5, zMin), at(out(frontX, 0.26), 0.5, zMin), mesh.yTitle);
+    if (seesX) {
+        const edge = at(0.5, frontY, zMin);
+        floorTitle(edge, outside(edge, at(0.5, out(frontY, 0.22), zMin), 2.5), mesh.xTitle);
+    }
+    if (seesY) {
+        const edge = at(frontX, 0.5, zMin);
+        floorTitle(edge, outside(edge, at(out(frontX, 0.26), 0.5, zMin), 2.5), mesh.yTitle);
+    }
     if (upright) {
-        // The vertical's stand beside its edge, on the outer side.
-        const beside = (p: Projected): number => p[0] + (right ? 8 : -8);
-        const anchor = right ? 'start' : 'end';
         if (mesh.zTitle !== '') {
-            const p = at(backX, 1 - backY, zMax + (zMax - zMin) * 0.12);
+            const p = leftEnd(zMax + (zMax - zMin) * 0.12);
             // Moved in where it would run past the drawing's side, unless the edge it names stands past that side itself.
             const wide = font.textWidthPx(mesh.zTitle);
-            const x = p[0] < 0 || p[0] > plotW ? beside(p) : right ? Math.min(beside(p), plotW - wide) : Math.max(beside(p), wide);
+            const x = p[0] < 0 || p[0] > plotW ? p[0] - labelGap : Math.max(p[0] - labelGap, wide);
             // Seen flat, it still stands a line above the vertical's top.
-            const top = at(backX, 1 - backY, zMax)[1] - font.fontSizePx;
-            placeTitle({ x, y: Math.min(p[1], top), anchor, cls: titleClass, content: mesh.zTitle });
+            const top = leftEnd(zMax)[1] - font.fontSizePx;
+            placeTitle({ x, y: Math.min(p[1], top), anchor: 'end', cls: titleClass, content: mesh.zTitle });
         }
         for (const t of mesh.zTicks) {
-            const p = at(backX, 1 - backY, t.value);
-            placeWhereFree({ x: beside(p), y: p[1], anchor, cls: labelClass, content: labelOf(t.label) });
+            const p = leftEnd(t.value);
+            placeWhereFree({ x: p[0] - labelGap, y: p[1], anchor: 'end', cls: labelClass, content: labelOf(t.label) });
         }
     }
     if (upright) {
         // A level's name stands at the walls' other end, outside them, and is always written.
         for (const { height: z, name } of model.levels) {
-            const p = at(1 - backX, backY, z);
-            const wide = font.textWidthPx(name);
-            const x = right ? Math.max(p[0] - 8, wide + 2) : Math.min(p[0] + 8, plotW - wide);
-            placeTitle({ x, y: p[1], anchor: right ? 'end' : 'start', cls: titleClass, content: name });
+            const p = rightEnd(z);
+            const x = Math.min(p[0] + labelGap, plotW - font.textWidthPx(name));
+            placeTitle({ x, y: p[1], anchor: 'start', cls: titleClass, content: name });
         }
     }
     over += element('g', [['class', 'ex-chart-surface-labels']], placed.map(l => text(l.x, l.y + 4, l.anchor, l.cls, l.content)).join(''));
@@ -438,23 +475,66 @@ export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: reado
         return { k: nodes.length + i, x: elementAt(xy, 2 * k), y: elementAt(xy, 2 * k + 1), position: isBefore ? position - 1 : position };
     });
     const behind = (k: number): number => elementAt(places, 3 * k) * Math.sin(a) + elementAt(places, 3 * k + 1) * Math.cos(a);
+    const guides = (k: number): string => {
+        const quote = k < nodes.length ? null : elementAt(model.beside.quotes, k - nodes.length);
+        const from = 3 * (quote === null ? k : quote.at);
+        const [x, y, z] = [elementAt(places, from), elementAt(places, from + 1), elementAt(places, from + 2)];
+        const here = at(x, y, z);
+        // To the floor, to the wall that says its y and to the one that says its x: the walls as they stand behind the surface now.
+        const ends = [at(x, y, zBack), at(backX, y, z), at(x, backY, z)];
+        return guided(quote === null ? linesThrough(mesh, k, projected) : [], here, ends);
+    };
     return {
-        under, over, crowded, xy, points, rows, columns, steps,
+        under, over, crowded, xy, points, rows, columns, steps, centre: [centreX, centreY], guides,
         paint: pen => { paintSurface(pen, model, order, beside, xy, heat, behind, r); },
         pick: (x, y, reach) => {
             // The face nearest the viewer under the pointer is the one it is read on, so that a point behind the surface is not read through it.
-            const at = order.findLastIndex(k => k >= 0 && holds(xy, elementAt(shape.faces, k).outline, x, y));
-            const on = at < 0 ? undefined : elementAt(shape.faces, elementAt(order, at));
-            const quoted = nearest(quotes.filter(q => model.wireframe || q.position >= at), x, y, quoteReach);
+            const position = order.findLastIndex(k => k >= 0 && holds(xy, elementAt(shape.faces, k).outline, x, y));
+            const on = position < 0 ? undefined : elementAt(shape.faces, elementAt(order, position));
+            const quoted = nearest(quotes.filter(q => model.wireframe || q.position >= position), x, y, quoteReach);
             if (quoted !== null) {
                 return quoted;
             }
-            return nearest(on === undefined || model.wireframe ? points : on.outline.map(k => {
+            if (on === undefined || model.wireframe) {
+                return nearest(points, x, y, reach);
+            }
+            // On a face, one of its corners is always read, however large it is drawn: its guides show which.
+            return nearest(on.outline.map(k => {
                 const [px, py] = defined(projected.get(k), 'a face\'s corner');
                 return { k, x: px, y: py };
-            }), x, y, reach);
+            }), x, y, Infinity);
         },
     };
+}
+
+/** The two lines of a grid through one of its points as they are drawn, each broken where it has a hole; none on a mesh. */
+export function linesThrough(mesh: SurfaceMesh, k: number, placed: ReadonlyMap<number, Screen>): readonly (readonly Screen[])[] {
+    const wide = mesh.columns.length;
+    if (wide === 0) {
+        return [];
+    }
+    return [elementAt(mesh.rows, Math.trunc(k / wide)), elementAt(mesh.columns, k % wide)].flatMap(nodes => {
+        const runs: Screen[][] = [[]];
+        for (const node of nodes) {
+            const p = placed.get(node);
+            if (p === undefined) {
+                runs.push([]);
+            } else {
+                elementAt(runs, runs.length - 1).push(p);
+            }
+        }
+        return runs.filter(run => run.length > 1);
+    });
+}
+
+/** The guides of the point drawn at `here` (ADR-0969): `lines` through it, a line to each of `ends`, and a mark where each begins and ends. */
+export function guided(lines: readonly (readonly Screen[])[], here: Drawn, ends: readonly Drawn[]): string {
+    const through = lines.map(run => element('polyline', [['points', pointsText(run)], ['class', 'ex-chart-surface-through-edge']]) + element('polyline', [['points', pointsText(run)], ['class', 'ex-chart-surface-through']])).join('');
+    // Seen along a guide, there is nothing to draw of it.
+    const led = ends.filter(end => Math.hypot(end[0] - here[0], end[1] - here[1]) >= 1);
+    return through + led.map(end => line(here, end, 'ex-chart-surface-guide-edge') + line(here, end, 'ex-chart-surface-guide')).join('')
+        + led.map(end => element('circle', [['cx', f1(end[0])], ['cy', f1(end[1])], ['r', '2.2'], ['class', 'ex-chart-surface-guide-end']])).join('')
+        + element('circle', [['cx', f1(here[0])], ['cy', f1(here[1])], ['r', '4.5'], ['class', 'ex-chart-surface-read']]);
 }
 
 /** The colour bar at a drawing's right (ADR-0310), which does not turn with the surface: each band as high as the values it holds, what they lie between, and
@@ -491,7 +571,7 @@ function paintOrder({ mesh, cells }: SurfaceModel, sin: number, cos: number): In
             const { x, y } = elementAt(mesh.nodes, k);
             return sum + x * sin + y * cos;
         }, 0) / corners.length);
-        return Int32Array.from(far.keys()).sort((p, q) => elementAt(far, q) - elementAt(far, p));
+        return Int32Array.from(far.keys()).toSorted((p, q) => elementAt(far, q) - elementAt(far, p));
     }
     const [wide, deep] = [mesh.columns.length - 1, mesh.rows.length - 1];
     const order = new Int32Array(cells.length);

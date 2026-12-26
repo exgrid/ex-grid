@@ -70,7 +70,8 @@ trial below is of the definition as it was.)*
   commits that had changed it was made in all three by hand, a chart's definition in `ChartSpec.cs` as well.
 - *2026-12-26:* with the scales of a chart's vertical axes ([ADR-0964](0964-a-chart-definition-says-how-its-values-are-placed-and-a-chart-spec-asks-for-it.md)) and the 3D surface ([ADR-0965](0965-a-board-draws-a-surface-and-one-of-many-waits-for-the-selection-that-names-it.md)), `draw_board`'s definition is some
   91,800 characters. The surface's words are in the shared file now, and `draw_chart` reads them from there. With what an AI draws on a chart
-  ([ADR-0966](0966-an-ai-draws-on-a-chart-and-is-told-what-the-user-drew.md)) it is some 94,000.
+  ([ADR-0966](0966-an-ai-draws-on-a-chart-and-is-told-what-the-user-drew.md)) it is some 94,000,
+  and with what is new of a surface ([ADR-0967](0967-a-surfaces-colours-part-at-round-values-inside-its-faces-and-may-say-another-value-than-its-height.md) to 0969) some 97,800.
 
 ## How it was checked
 

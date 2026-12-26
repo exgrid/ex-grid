@@ -3,7 +3,9 @@
 // their packages: here each is a stand-in that records what the Board hands it, and the tests judge what the Board
 // decides — what it lays out, what a selection narrows, what a press hands on, which Diff it raises, what it refuses.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ChartSync, thinChartData, type ChartHandle, type ChartOptions, type SurfaceHandle, type SurfaceOptions, type SurfaceView } from '@ex-grid/chart';
+import {
+    ChartSync, thinChartData, type ChartChrome, type ChartHandle, type ChartOptions, type SurfaceHandle, type SurfaceOptions, type SurfaceSlice, type SurfaceView,
+} from '@ex-grid/chart';
 import type { GridHandle, GridOptions, GridSelection } from '@ex-grid/core';
 import { ticksFromText, type Snapshot } from '@ex-grid/data';
 import type { PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
@@ -574,8 +576,8 @@ describe('createBoard (ADR-0340)', () => {
             expect(mounts.charts).toHaveLength(0);
             expect(only(mounts.surfaces).options).toMatchObject({ title: 'Volatility', width: 750, height: 360, view: null });
             expect(only(mounts.surfaces).options.definition.x.values).toEqual(['1M', '1Y']);
-            // A slice would stand beside it, in the room of the next view.
-            expect(only(mounts.surfaces).options.onSliceChanged).toBeUndefined();
+            expect(only(mounts.surfaces).options).toMatchObject({ slices: null });
+            expect(only(mounts.surfaces).options.chrome).toBeUndefined();
         });
 
         it('stands as its reader turned it, narrowed or the Board sent again, until the Board writes it anew, and that is no change of the user\'s', () => {
@@ -595,6 +597,25 @@ describe('createBoard (ADR-0340)', () => {
             const flat = pairs({ flat: true });
             view.update({ ...options, board: flat, data: vols(flat, 'EURUSD') });
             expect(mounts.surfaces[2]?.options.view).toBeNull();
+        });
+
+        it('keeps the slices its reader opened beside it as it keeps how it is turned, and takes the charts\' Chrome (ADR-0969)', () => {
+            const reading = pairs();
+            const chart: ChartChrome = { toolbar: () => () => undefined };
+            const { view, mounts, diffs, options } = draw({ board: reading, data: vols(reading, 'EURUSD'), chrome: { chart } });
+            const slices: readonly SurfaceSlice[] = [{ axis: 'x', value: '1M' }, { axis: 'x', value: '1Y' }];
+            const turned: SurfaceView = { yaw: 10, pitch: 20, zoom: 1, panX: 0, panY: 0 };
+            call(only(mounts.surfaces).options.onSlicesChanged, slices);
+            call(only(mounts.surfaces).options.onViewChanged, turned);
+            expect(only(mounts.surfaces).options).toMatchObject({ slices, view: turned });
+            expect(only(mounts.surfaces).options.chrome).toBe(chart);
+            const again = pairs();
+            view.update({ ...options, board: again, data: vols(again, 'EURUSD') });
+            expect(mounts.surfaces[1]?.options).toMatchObject({ slices, view: turned });
+            const flat = pairs({ flat: true });
+            view.update({ ...options, board: flat, data: vols(flat, 'EURUSD') });
+            expect(mounts.surfaces[2]?.options).toMatchObject({ slices: null, view: null });
+            expect(diffs).toEqual([]);
         });
 
         it('waits, where its rows hold those of many pairs, for the selection that narrows it, and says so in its place', () => {

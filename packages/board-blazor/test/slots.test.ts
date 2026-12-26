@@ -4,7 +4,7 @@
 // Shared Script's host's and each product's kinds' (their own tests); what the views draw is the Script Core's.
 import { describe, expect, it } from 'vitest';
 import type { BoardHandle, BoardMounts, BoardOptions, ShapedRow } from '@ex-grid/board';
-import type { ChartHandle, ChartOptions } from '@ex-grid/chart';
+import type { ChartHandle, ChartOptions, SurfaceHandle, SurfaceOptions } from '@ex-grid/chart';
 import type { GridHandle } from '@ex-grid/core';
 import type { PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
 import { attach, type DotNetHandle, type DrawBoard, type WireAttach, type WireRazorSlots } from '../src/blazor-board';
@@ -101,6 +101,8 @@ function drawing(grid: Holds, pivot: Holds, slots: HTMLElement[], drawnWith: Boa
     };
 }
 
+const none = (): never => { throw new Error('The Board draws a surface alone here.'); };
+
 describe('A Board\'s Razor slots', () => {
     it('ADR-0410: each kind of view is dressed with the slots .NET names, the report grids with those .NET names for them, the same Chrome for the Board\'s life', async () => {
         const drawnWith: BoardOptions[] = [];
@@ -155,6 +157,30 @@ describe('A Board\'s Razor slots', () => {
         }
         expect([grid.released, pivot.released]).toEqual([1, 1]);
         expect(slots[0]?.firstElementChild).not.toBeNull();
+        board.dispose();
+    });
+
+    it('ADR-0969: a 3D surface is dressed with the chart\'s slots, made and updated with the same Chrome', async () => {
+        const given: SurfaceOptions[] = [];
+        const draw: DrawBoard = (root, options, withViews) => {
+            const { surface: mount } = withViews({
+                grid: none, pivot: none, sheet: none, chart: none,
+                surface: (_element, surfaceOptions) => {
+                    given.push(surfaceOptions);
+                    return { update: (next: SurfaceOptions) => { given.push(next); }, svgText: () => '<svg/>' } as unknown as SurfaceHandle;
+                },
+            });
+            if (mount === undefined || options.chrome?.chart === undefined) throw new Error('The Board was handed no mount for surfaces, or no chart Chrome.');
+            const handed: SurfaceOptions = { definition: undefined as never, chrome: options.chrome.chart };
+            const surface = mount(root, handed);
+            surface.update(handed);
+            // What the surface itself answers still reaches it.
+            expect(surface.svgText()).toBe('<svg/>');
+            return { update: () => undefined, destroy: () => undefined, bound: undefined };
+        };
+        const board = await attach(document.createElement('div'), new FakeDotNet(), attachJson({ grid: [], pivot: [], pivotGrid: [], chart: ['toolbar'] }), [], draw);
+        expect(given.map(options => (options.chrome === undefined ? null : Object.keys(options.chrome)))).toEqual([['toolbar'], ['toolbar']]);
+        expect(given[1]?.chrome).toBe(given[0]?.chrome);
         board.dispose();
     });
 

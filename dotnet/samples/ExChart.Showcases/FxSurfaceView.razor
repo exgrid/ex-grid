@@ -5,10 +5,10 @@
    fills it where it lies between two quotes of its expiry, and says so in its tooltip and Notes, and
    leaves it a hole where it does not. Drag the surface or use the arrow keys to turn it; click a delta or
    a tenor to slice it into a term structure or a smile, drawn beside it where its values are read
-   exactly. The surface's toolbar saves it as SVG or PNG. *@
+   exactly, and with Ctrl held another over it. The surface's toolbar saves it as SVG or PNG. *@
 <p class="xs-note">
     Implied volatilities in %, by delta and expiry, as of @Iso(FxVolData.AsOf). A blank cell has no quote. Click a
-    delta or a tenor on the surface to slice it; drag or use the arrow keys to turn it.
+    delta or a tenor on the surface to slice it, with Ctrl held to compare it with those drawn; drag or use the arrow keys to turn it.
 </p>
 <div class="xs-fx-row">
     @* The grid takes the width the surface leaves, and the surface keeps its own. *@
@@ -32,13 +32,13 @@
         {
             <MudExGridPaper Elevation="1">
                 <ExSurface Definition="FxVolSurface.Surface" Title="@Title" FileName="@Title" Width="SurfaceWidth" Height="SurfaceHeight" SliceWidth="SliceWidth"
-                           View="_surfaceView" OnViewChanged="_viewChanged" Slice="_slice" OnSliceChanged="_sliceChanged" />
+                           View="_surfaceView" OnViewChanged="_viewChanged" Slices="_slices" OnSlicesChanged="_slicesChanged" Chrome="MudChartChrome.Default" />
             </MudExGridPaper>
         }
         else
         {
             <ExSurface Definition="FxVolSurface.Surface" Title="@Title" FileName="@Title" Width="SurfaceWidth" Height="SurfaceHeight" SliceWidth="SliceWidth"
-                       View="_surfaceView" OnViewChanged="_viewChanged" Slice="_slice" OnSliceChanged="_sliceChanged" />
+                       View="_surfaceView" OnViewChanged="_viewChanged" Slices="_slices" OnSlicesChanged="_slicesChanged" />
         }
     </div>
 </div>
@@ -77,17 +77,17 @@
 
     // Held in fields, never rebuilt per render (AGENTS.md: a new delegate is a changed parameter).
     private EventCallback<SurfaceView> _viewChanged;
-    private EventCallback<SurfaceSlice> _sliceChanged;
+    private EventCallback<SurfaceSlices> _slicesChanged;
 
-    // The surface holds no View State: the angle it was turned to and the slice clicked come back as
+    // The surface holds no View State: the angle it was turned to and the slices clicked come back as
     // events, for the page to keep.
     private SurfaceView? _surfaceView;
-    private SurfaceSlice? _slice;
+    private SurfaceSlices? _slices;
 
     protected override void OnInitialized()
     {
         _viewChanged = EventCallback.Factory.Create<SurfaceView>(this, v => _surfaceView = v);
-        _sliceChanged = EventCallback.Factory.Create<SurfaceSlice>(this, s => _slice = s);
+        _slicesChanged = EventCallback.Factory.Create<SurfaceSlices>(this, s => _slices = s);
     }
 
     private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", Invariant);

@@ -219,9 +219,9 @@ Select cells in the grid, choose Chart, and it opens beside the first (here in M
 
 <a href="https://ex-grid.com/showcase/exposure?chrome=mud"><img src="docs/readme/exposure-mud.webp" alt="An exposure profile under MudBlazor: columns are selected by their headers, Chart is chosen from the grid's context menu, and the new chart opens in a second tab below the grid" /></a>
 
-A volatility surface, turned with a drag and cut into a smile and a term structure:
+A volatility surface, turned with a drag and cut into two smiles, one laid over the other:
 
-<a href="https://ex-grid.com/showcase/fx-volatility"><img src="docs/readme/surface-builtin.webp" alt="An FX volatility surface is turned with the mouse and the arrow keys, a click on a tenor's line draws its smile beside it, and a click on the at-the-money line its term structure" /></a>
+<a href="https://ex-grid.com/showcase/fx-volatility"><img src="docs/readme/surface-builtin.webp" alt="An FX volatility surface is turned with the mouse and the arrow keys, a click on a tenor's line draws its smile beside it, and a click on another's with Ctrl held lays that smile over the first" /></a>
 
 Ten years of an index as months, and as days again when the range is narrowed:
 
