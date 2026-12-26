@@ -160,4 +160,26 @@ test.describe('ADR-0803: the script for sheets', () => {
         await expect(cell(page, 8, 2)).toHaveText('1,451,699');
         expect(scripts.filter(name => name === 'ex-board-sheet.min.js')).toHaveLength(1);
     });
+
+    test('A11Y-20: a Board says it is mounting until its scripts are there and it is drawn, and a page that holds one is not ready before @blazor', async ({ page }) => {
+        // Held back by the test: on a busy machine the script comes this late of itself, and a test left the page before its Board was drawn (ADR-0451, the
+        // hunt of 2026-12-26).
+        let letGo;
+        const held = new Promise(resolve => { letGo = resolve; });
+        await page.route('**/ex-board-sheet*', async route => { await held; await route.continue(); });
+        const asked = page.waitForRequest('**/ex-board-sheet*');
+        let isReady = false;
+        const going = page.goto('/board-sheet').then(() => { isReady = true; });
+        await asked;
+        const mount = page.locator('[data-ex-mounting="board"]');
+        await expect(mount).toHaveAttribute('aria-busy', 'true');
+        await expect(mount).toBeEmpty();
+        expect(isReady).toBe(false);
+
+        letGo();
+        await going;
+        // One reading, no retry: what the page says is ready is there.
+        expect(await sheet(page).locator('.ex-grid').count()).toBe(1);
+        expect(await page.locator('[data-ex-mounting], [aria-busy]').count()).toBe(0);
+    });
 });

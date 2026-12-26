@@ -312,6 +312,15 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
     {
         _renderOwed = false;
         builder.OpenElement(0, "div");
+        // The element the script mounts on says it is Busy until the script draws the Board, which lifts it: before then
+        // there is nothing to press or to read, and the script may still be reading the Snapshots or loading the one for
+        // sheets (A11Y-20's note of 2026-12-26).
+        // Constant in this tree until a refusal, so no later render writes either back over the script's own.
+        if (!_refused)
+        {
+            builder.AddAttribute(7, "data-ex-mounting", "board");
+            builder.AddAttribute(8, "aria-busy", "true");
+        }
         builder.AddElementReferenceCapture(1, element => _root = element);
         if (_refused)
         {

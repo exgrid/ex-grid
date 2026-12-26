@@ -16,7 +16,7 @@
 import {
     BoardDiff, createBoardWith, familyMounts, readBoard, type BoardAi, type BoardChrome, type BoardHandle, type BoardMounts, type BoardOptions, type BoardReading, type BoardSource,
 } from '@ex-grid/board';
-import { bridgeTemporal, crossingCalls, HeldMessages, HeldSnapshots, type DotNetStream } from '@ex-grid/blazor-shared';
+import { bridgeTemporal, crossingCalls, HeldMessages, HeldSnapshots, takeMount, type DotNetStream } from '@ex-grid/blazor-shared';
 import type { BoardInput, Snapshot } from '@ex-grid/data';
 import type { DotNetPivotSource } from '@ex-grid/pivot-blazor';
 import { askDotNet, dotNetBoardSource, type PivotMaking, type WireSource } from './dotnet-board-source';
@@ -217,6 +217,8 @@ export async function attach(
     const optionsOf = (): BoardOptions => ({
         ...boardOptions(options, board, data, sources, diff, chrome, onOutput, onDiff), ...(options.ai === null ? {} : { ai: { ...options.ai, ask } }),
     });
+    // Only now: while the Snapshots were read and the script for sheets loaded, nothing stood here (A11Y-20).
+    takeMount(root);
     const handle = draw(root, optionsOf(), family => (slots === undefined ? family : slots.mounts(family)));
     release(held, numbers, send);
     releaseSources(asked, sourceNumbers, send);

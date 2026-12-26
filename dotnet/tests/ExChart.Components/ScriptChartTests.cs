@@ -5,6 +5,7 @@ using ExChart.Engine;
 using ExChart.Components;
 using ExGrid.Components.Tests.Support;
 using ExGrid.Testing;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Xunit;
 using ScriptChart = ExChart.Components.ExChart;
@@ -378,6 +379,45 @@ public class ScriptChartTests : BunitContext
         var cut = Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds(P(0, 1))));
         cut.WaitForAssertion(() => Assert.Equal("alert", cut.Find(".ex-chart-script-notice").GetAttribute("role")));
         Assert.Empty(_module.Invocations["attachChart"]);
+    }
+
+    [Theory] // A11Y-20's note of 2026-12-26: the element a chart and a surface are drawn in is Busy and says it is mounting until the script has attached, and a refused script's says neither
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A11Y20_the_mount_is_busy_until_the_script_attaches_and_a_refused_one_is_not(bool isSurface, bool isRefused)
+    {
+        var stamp = _module.Setup<string?>("stamp");
+        IRenderedComponent<IComponent> cut = isSurface
+            ? Render<ScriptSurface>(ps => ps.Add(c => c.Definition, Vol()))
+            : Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds(P(0, 1))));
+
+        var mount = cut.Find("[data-ex-mounting='chart']");
+        Assert.Equal("true", mount.GetAttribute("aria-busy"));
+
+        stamp.SetResult(isRefused ? new string('0', 64) : ScriptCoreAsset.Stamp);
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-ex-mounting]")));
+        Assert.Empty(cut.FindAll("[aria-busy]"));
+        Assert.Equal(isRefused ? 1 : 0, cut.FindAll(".ex-chart-script-notice").Count);
+        Assert.Equal(isRefused ? 0 : 1, _module.Invocations[isSurface ? "attachSurface" : "attachChart"].Count);
+    }
+
+    [Fact] // A11Y-20's note of 2026-12-26, ADR-0344: a chart that reads a source is mounting no longer once the script has attached, and Busy still until the answer
+    public void A11Y20_a_chart_that_reads_a_source_stays_busy_once_it_has_attached()
+    {
+        var stamp = _module.Setup<string?>("stamp");
+        var source = new Gated(Ticks());
+        var cut = FromSpec(source);
+        Assert.Equal("true", cut.Find("[data-ex-mounting='chart']").GetAttribute("aria-busy"));
+
+        stamp.SetResult(ScriptCoreAsset.Stamp);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-ex-mounting]")));
+        Assert.Equal("true", cut.Find("div").GetAttribute("aria-busy"));
+
+        source.Answer(0);
+        cut.WaitForAssertion(() => Assert.Null(cut.Find("div").GetAttribute("aria-busy")));
     }
 
     [Fact] // ADR-0370 s1: a circuit that is closing calls off the dispose it was sent, and the component lets go quietly

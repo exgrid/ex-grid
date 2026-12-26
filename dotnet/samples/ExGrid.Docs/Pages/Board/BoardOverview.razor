@@ -922,6 +922,11 @@ const output = bound.confirm('chosen');                         // the values ch
             bundled into the package, at an address that changes with its content.
         </p>
         <p>
+            Until that script has drawn the Board, the element it stands in is empty and marked <code>aria-busy="true"</code> and
+            <code>data-ex-mounting="board"</code>. A test or a macro waits until nothing on the page is mounting before it looks for a view
+            (see <MudLink Href="exgrid/selection">the grid</MudLink>).
+        </p>
+        <p>
             It takes <code>Chrome</code>, <code>PivotChrome</code> and <code>ChartChrome</code> as the Board above does:
             the grid Chrome dresses the grids and the pivots' report grids, the pivot Chrome the pivots, its grid Chrome
             the report grids where no <code>Chrome</code> is given, and the chart Chrome the charts. Each part a Chrome

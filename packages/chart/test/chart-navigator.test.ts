@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Layer 2 (ADR-0934): the strip under a chart's plots that draws the whole, and the frame on it that is moved and stretched.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { datePosition } from '../src/date-position';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import { distributionOf } from '../src/distributions';
@@ -14,6 +14,7 @@ const mounted: ChartHandle[] = [];
 afterEach(() => {
     mounted.splice(0).forEach(chart => { chart.destroy(); });
     document.body.replaceChildren();
+    vi.useRealTimers();
 });
 
 interface Mounted { readonly root: HTMLElement; readonly chart: ChartHandle; readonly raised: (ChartRange | null)[]; readonly options: ChartOptions }
@@ -342,6 +343,20 @@ describe('the frame by the keyboard (ADR-0934)', () => {
         }
         // Told as each key is let go, and not where it changed nothing.
         expect(raised).toHaveLength(steps.length - 1);
+    });
+
+    it('ADR-0934, CH-73: a key held on a handle steps it as it repeats, and the page is told once, when it is let go', () => {
+        vi.useFakeTimers();
+        const { root, raised } = mount(line(), { range: { from: 20, to: 40 } });
+        const to = handle(root, 'to');
+        to.focus();
+        for (const waited of [1000, 500, 500]) {
+            to.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true, repeat: waited < 1000 }));
+            vi.advanceTimersByTime(waited);
+        }
+        expect([spoken(root), raised]).toEqual([['20', '43'], []]);
+        to.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
+        expect(raised).toEqual([{ from: 20, to: 43 }]);
     });
 
     it('ADR-0934: leaves every other key, and one held with Ctrl, to the page', () => {
