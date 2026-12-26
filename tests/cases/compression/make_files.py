@@ -1,10 +1,10 @@
-"""Packs the bytes the shared unpacking cases read (ADR-1000), and writes those cases.
+"""Packs the bytes the shared unpacking cases read (ADR-1000, ADR-1008), and writes those cases.
 
 Each file is packed by the codec's own library, which neither the Script Core's unpacking nor C#'s shares code with,
 and a case holds what it unpacks to by its length and its SHA-256. The files are kept in the repository, so the tests
 need no Python. This script is only for making them again:
 
-    python -m venv .venv && .venv/bin/pip install zstandard==0.26.0 lz4==4.4.5
+    python -m venv .venv && .venv/bin/pip install zstandard==0.26.0 lz4==4.4.5 cramjam==2.15.1
     .venv/bin/python tests/cases/compression/make_files.py
 """
 
@@ -13,7 +13,9 @@ import json
 import pathlib
 import random
 import struct
+import zlib
 
+import cramjam
 import lz4.frame
 import zstandard
 
@@ -21,15 +23,15 @@ HERE = pathlib.Path(__file__).parent
 cases = []
 
 
-def save(name, codec, packed, content, says):
+def save(name, codec, packed, content, says, adr=1000):
     (HERE / "packed" / name).write_bytes(packed)
-    cases.append({"name": f"ADR-1000: {says}", "codec": codec, "packed": f"packed/{name}",
+    cases.append({"name": f"ADR-{adr}: {says}", "codec": codec, "packed": f"packed/{name}",
                   "size": len(content), "sha256": hashlib.sha256(content).hexdigest()})
 
 
-def refuse(name, codec, packed, size, reason, says):
+def refuse(name, codec, packed, size, reason, says, adr=1000):
     (HERE / "packed" / name).write_bytes(packed)
-    cases.append({"name": f"ADR-1000: {says}", "codec": codec, "packed": f"packed/{name}", "size": size, "refused": reason})
+    cases.append({"name": f"ADR-{adr}: {says}", "codec": codec, "packed": f"packed/{name}", "size": size, "refused": reason})
 
 
 def zstd(content, level=3, **options):
@@ -105,7 +107,49 @@ refuse("shorter.lz4", "lz4Frame", lz4f(noise), 2999, "it holds more than it is s
 refuse("bomb.lz4", "lz4Frame", lz4f(b"desk"), 2_000_000_000, "it does not hold the 2000000000 bytes it is said to",
        "a length LZ4's bytes cannot hold is refused before it is given any memory")
 
+# ---- Snappy, GZIP and an LZ4 block alone, which a Parquet page is packed with -----------------------
+
+
+def snappy(content):
+    return bytes(cramjam.snappy.compress_raw(content))
+
+
+def gzip(content):
+    packer = zlib.compressobj(wbits=31)
+    return packer.compress(content) + packer.flush()
+
+
+def lz4_raw(content):
+    return bytes(cramjam.lz4.compress_block(content, store_size=False))
+
+
+for codec, end, pack in (("snappy", "snappy", snappy), ("gzip", "gz", gzip), ("lz4Raw", "lz4raw", lz4_raw)):
+    called = {"snappy": "Snappy", "gzip": "GZIP", "lz4Raw": "an LZ4 block"}[codec]
+    save(f"noise.{end}", codec, pack(noise), noise, f"bytes that do not shrink unpack from {called}", 1008)
+    save(f"zeros.{end}", codec, pack(bytes(400_000)), bytes(400_000), f"a long run of one byte unpacks from {called}", 1008)
+    save(f"rows.{end}", codec, pack(rows), rows, f"lines of text unpack from {called}", 1008)
+    save(f"numbers.{end}", codec, pack(whole_numbers[:24_000]), whole_numbers[:24_000], f"whole numbers unpack from {called}", 1008)
+    save(f"short.{end}", codec, pack(b"desk desk desk desk"), b"desk desk desk desk", f"a few bytes unpack from {called}", 1008)
+    refuse(f"bomb.{end}", codec, pack(b"desk"), 2_000_000_000, "it does not hold the 2000000000 bytes it is said to",
+           f"a length the bytes of {called} cannot hold is refused before it is given any memory", 1008)
+
+other = "it does not hold the 5 bytes it is said to"
+refuse("longer.snappy", "snappy", snappy(b"desk"), 5, other, "Snappy that holds fewer bytes than the file says is refused", 1008)
+refuse("cut.snappy", "snappy", snappy(rows)[:-20], len(rows), "it ends early", "Snappy cut short is refused", 1008)
+refuse("before.snappy", "snappy", bytes([8, 0, 65, 0b0_00_011_01, 9]), 8, "it repeats bytes from before its beginning", "Snappy that repeats bytes from before its beginning is refused", 1008)
+refuse("past.snappy", "snappy", bytes([4, 0, 65, 0b0_00_011_01, 1]), 4, "it holds more than it is said to", "Snappy that holds more than it says is refused", 1008)
+refuse("long-length.snappy", "snappy", b"\xff" * 6 + b"\0", 5, "its length is not one Snappy writes", "Snappy of a length it does not write is refused", 1008)
+far = bytes([8, 0, 65, 6 << 2 | 3, 1, 0, 0, 0])
+save("far-copy.snappy", "snappy", far, b"A" * 8, "a Snappy copy whose offset takes four bytes unpacks", 1008)
+refuse("longer.gz", "gzip", gzip(b"desk"), 5, other, "GZIP that holds fewer bytes than the file says is refused", 1008)
+refuse("two.gz", "gzip", gzip(rows[:5000]) + gzip(rows[5000:]), len(rows), f"it does not hold the {len(rows)} bytes it is said to", "GZIP of several members is refused", 1008)
+broken_gzip = bytearray(gzip(rows))
+broken_gzip[-8] ^= 1
+refuse("broken-sum.gz", "gzip", bytes(broken_gzip), len(rows), "it is cut short or damaged", "GZIP that does not match its checksum is refused", 1008)
+refuse("longer.lz4raw", "lz4Raw", lz4_raw(b"desk"), 5, other, "an LZ4 block that holds fewer bytes than the file says is refused", 1008)
+refuse("shorter.lz4raw", "lz4Raw", lz4_raw(noise), 2999, "it holds more than it is said to", "an LZ4 block that holds more bytes than the file says is refused", 1008)
+
 (HERE / "unpack.json").write_text(json.dumps({
-    "about": "What LZ4 and ZSTD packed, unpacked (ADR-1000): the bytes by their length and SHA-256, or the reason they are refused.",
+    "about": "What LZ4, ZSTD, Snappy and GZIP packed, unpacked (ADR-1000, ADR-1008): the bytes by their length and SHA-256, or the reason they are refused.",
     "kind": "unpack", "cases": cases}, indent=2) + "\n")
 print(f"{len(cases)} cases, {sum(f.stat().st_size for f in (HERE / 'packed').iterdir()):,} bytes")

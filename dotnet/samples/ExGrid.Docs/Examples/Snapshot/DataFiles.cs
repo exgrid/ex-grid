@@ -17,6 +17,7 @@ public static class DataFiles
     [
         new("trades.feather", "pandas: frame.to_feather('trades.feather'), packed with LZ4"),
         new("trades.arrow", "Polars: frame.write_ipc('trades.arrow', compression='zstd')"),
+        new("trades.parquet", "pandas: frame.to_parquet('trades.parquet'), packed with Snappy"),
         new("trades.csv.gz", "pandas: frame.to_csv('trades.csv.gz', index=False), packed with gzip"),
         new("trades-report.txt", "Excel: Save As, Unicode Text, from a report with its title above the table"),
         new("trades.ndjson", "Polars: frame.write_ndjson('trades.ndjson'), an object on each line"),
@@ -24,7 +25,7 @@ public static class DataFiles
     ];
 
     /// <summary>What a file's name ends in, which file inputs filter by too.</summary>
-    public const string Accepted = ".feather,.arrow,.arrows,.csv,.tsv,.txt,.ndjson,.jsonl,.json,.gz";
+    public const string Accepted = ".feather,.arrow,.arrows,.parquet,.csv,.tsv,.txt,.ndjson,.jsonl,.json,.gz";
 
     /// <summary>JSON names its columns and not their kinds, so an application declares them.</summary>
     private static readonly JsonTableSchema Trades = new(
@@ -52,6 +53,8 @@ public static class DataFiles
         {
             // Packed with LZ4 or ZSTD or not packed: the file says so itself.
             ".feather" or ".arrow" or ".arrows" => new ReadFile(await SnapshotArrow.ReadAsync(bytes), []),
+            // It says its columns and their types itself too.
+            ".parquet" => new ReadFile(await SnapshotParquet.ReadAsync(bytes), []),
             ".csv" or ".tsv" or ".txt" => await ReadCsvAsync(bytes),
             ".ndjson" or ".jsonl" => new ReadFile(await (Trades with { Layout = JsonTableLayout.Lines }).ReadAsync(new MemoryStream(bytes)), []),
             ".json" => new ReadFile(await (Trades with { Layout = JsonTableLayout.Columns }).ReadAsync(new MemoryStream(bytes)), []),

@@ -133,11 +133,12 @@ The four ways in:
    - a `string` is Text.
 
    A column of any other type is refused by name, unless the Consumer declares how to read it.
-4. **Columns directly**, for data the Consumer has read itself, such as Parquet or a message
-   stream. Apache Arrow comes in through `ExGrid.Data.Arrow`, which is built on this way in
-   ([ADR-0065](./0065-a-snapshot-travels-as-apache-arrow.md)). *(2026-12-26: so does a worksheet of an `.xlsx`, through
-   `ExGrid.Data.Xlsx` and under a Schema that reads as the CSV's does,
-   [ADR-1002](./1002-an-xlsx-worksheet-is-read-into-a-snapshot-under-a-schema-as-a-csv-is.md).)*
+4. **Columns directly**, for data the Consumer has read itself, such as a message stream.
+   Apache Arrow comes in through `ExGrid.Data.Arrow`, which is built on this way in
+   ([ADR-0065](./0065-a-snapshot-travels-as-apache-arrow.md)). *(Until 2026-12-26 Parquet was named here as data the
+   Consumer reads itself. The package reads it now, [ADR-1008](./1008-a-parquet-file-is-read-into-a-snapshot-by-the-package-itself.md).)*
+   *(2026-12-26: a worksheet of an `.xlsx` comes in this way too, through `ExGrid.Data.Xlsx` and under a Schema that reads
+   as the CSV's does, [ADR-1002](./1002-an-xlsx-worksheet-is-read-into-a-snapshot-under-a-schema-as-a-csv-is.md).)*
 
 **The Order Key and a declared Item order belong to the Pivot Field, not to the Snapshot.** Q31
 listed them with the CSV Schema. The Snapshot has since moved into the family's package, and

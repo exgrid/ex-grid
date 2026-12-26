@@ -24,6 +24,12 @@ export class WholeWords {
         this.#words[at * 2 + 1 - lowWord] = high;
     }
 
+    /** Sets the integer whose two's complement `low` and `high` are the halves of. */
+    setWords(at: number, low: number, high: number): void {
+        this.#words[at * 2 + lowWord] = low;
+        this.#words[at * 2 + 1 - lowWord] = high;
+    }
+
     /** Sets `seconds` × 10,000,000 + `fraction`: a date's ticks, from its whole seconds, below 2^39, and the ticks
      * past them. A double does not hold the product exactly, so the seconds are multiplied sixteen bits apart. */
     setTicks(at: number, seconds: number, fraction: number): void {

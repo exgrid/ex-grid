@@ -8,10 +8,10 @@ pass over a million rows is a loop over arrays rather than over objects.
 - **Six kinds**: Text, Decimal, Double, Integer, Date and Boolean, with a **Blank** possible in each,
   kept apart from `""` and 0.
 - **Ways in** that yield a Snapshot or refuse whole, naming the row and the column: the Consumer's
-  objects through typed accessors, which box nothing and keep the objects by reference; a CSV read
-  as bytes under a **Schema** the Consumer declares, with nothing guessed; a `DbDataReader`, each
-  column by its own type; and columns, a value or a span at a time, for data a reader has read
-  itself.
+  objects through typed accessors, which box nothing and keep the objects by reference; a CSV or a
+  JSON file read as bytes under a **Schema** the Consumer declares, with nothing guessed; a Parquet
+  file, by the types it says; a `DbDataReader`, each column by its own type; and columns, a value or
+  a span at a time, for data a reader has read itself.
 - **Loads in slices**, yielding between them and reporting progress, with a `CancellationToken`,
   so a browser keeps painting while a million rows load.
 - **A table out as CSV**: `ExportCsv` writes an `ExportTable`, columns and rows of any object, to a stream.
@@ -124,6 +124,20 @@ Snapshot snapshot = await schema.ReadAsync("trades.ndjson.gz", options, token);
 A `null` and a missing member are Blanks. A value that does not convert is refused by row and
 column, a declared member no row has by name (unless the column is `Optional`), and a file that is
 not JSON by its line.
+
+## From a Parquet file
+
+```csharp
+Snapshot snapshot = await SnapshotParquet.ReadAsync("trades.parquet", new ParquetReadOptions
+{
+    Columns = ["TradeId", "Desk", "Notional"],   // every column when left out
+    RecordKey = "TradeId",
+}, options, token);
+```
+
+The file says its own types, so nothing is declared, and a `DECIMAL` is read exactly. Of a stream that
+can seek, only the footer and the pages of the columns named are read. A column of a type a Snapshot
+does not hold, such as a list, is refused by name; name the columns to read to leave it out.
 
 ## From a DbDataReader
 

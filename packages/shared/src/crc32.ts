@@ -1,4 +1,4 @@
-// The CRC-32 a zip entry carries (ISO 3309, as APPNOTE 4.4.7 names it), computed a piece at a time.
+// The CRC-32 a zip entry and a Parquet page carry (ISO 3309, as APPNOTE 4.4.7 names it), computed a piece at a time.
 
 const table = ((): Uint32Array => {
     const t = new Uint32Array(256);

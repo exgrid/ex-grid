@@ -68,6 +68,15 @@ internal static class Lz4
         return length;
     }
 
+    /// <summary>Unpacks one block with no frame around it, which Parquet calls LZ4_RAW (ADR-1008), that holds exactly
+    /// <paramref name="size"/> bytes.</summary>
+    public static byte[] UnpackRaw(ReadOnlySpan<byte> input, int size)
+    {
+        CheckLength(input, size);
+        var output = new byte[size];
+        return UnpackBlock(input, output, 0, 0) == size ? output : throw BrokenCompressionException.OtherLength(size);
+    }
+
     /// <summary>Unpacks LZ4 frames that hold exactly <paramref name="size"/> bytes. A length the bytes cannot hold is
     /// refused before it is given any memory.</summary>
     public static byte[] UnpackFrames(ReadOnlySpan<byte> input, int size)

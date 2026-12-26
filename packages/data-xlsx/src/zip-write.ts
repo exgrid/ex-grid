@@ -3,7 +3,7 @@
 // local header with the sizes known in front of each part's compressed bytes, then the central directory. Nothing past
 // 4 GiB is written: a workbook is held to 1 GiB uncompressed (ADR-0330 §9).
 
-import { crc32 } from './crc32';
+import { crc32 } from '../../shared/src/crc32';
 import { elementAt } from './must';
 
 /** The DOS date every entry carries, 1980-01-01 at midnight: what is written does not depend on when. */

@@ -74,3 +74,19 @@ export function unscaledText(unscaled: string, places: number): string {
     }
     return negative ? `-${digits}` : digits;
 }
+
+/** `magnitude` × 10^-`places` as a Decimal's digits and places, exactly; or why no Decimal holds it. */
+export function exactDecimal(magnitude: bigint, places: number): { magnitude: bigint; places: number } | 'places' | 'range' {
+    let digits = magnitude;
+    let scale = places;
+    if (scale < 0) {
+        digits *= 10n ** BigInt(-scale);
+        scale = 0;
+    }
+    while (scale > maxDecimalScale || digits >= decimalLimit) {
+        if (scale === 0 || digits % 10n !== 0n) return scale > maxDecimalScale && digits < decimalLimit ? 'places' : 'range';
+        digits /= 10n;
+        scale -= 1;
+    }
+    return { magnitude: digits, places: scale };
+}

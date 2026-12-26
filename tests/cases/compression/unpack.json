@@ -1,5 +1,5 @@
 {
-  "about": "What LZ4 and ZSTD packed, unpacked (ADR-1000): the bytes by their length and SHA-256, or the reason they are refused.",
+  "about": "What LZ4, ZSTD, Snappy and GZIP packed, unpacked (ADR-1000, ADR-1008): the bytes by their length and SHA-256, or the reason they are refused.",
   "kind": "unpack",
   "cases": [
     {
@@ -246,6 +246,209 @@
       "packed": "packed/bomb.lz4",
       "size": 2000000000,
       "refused": "it does not hold the 2000000000 bytes it is said to"
+    },
+    {
+      "name": "ADR-1008: bytes that do not shrink unpack from Snappy",
+      "codec": "snappy",
+      "packed": "packed/noise.snappy",
+      "size": 3000,
+      "sha256": "310ad9ab4a0349b3ea3c3d3fefcfaba857b1788cb2de7ace39d31723811b79ff"
+    },
+    {
+      "name": "ADR-1008: a long run of one byte unpacks from Snappy",
+      "codec": "snappy",
+      "packed": "packed/zeros.snappy",
+      "size": 400000,
+      "sha256": "946cc2661d32ad837bd22fb051ee47ed6012e33a6db1617870fec60691ed7f09"
+    },
+    {
+      "name": "ADR-1008: lines of text unpack from Snappy",
+      "codec": "snappy",
+      "packed": "packed/rows.snappy",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1008: whole numbers unpack from Snappy",
+      "codec": "snappy",
+      "packed": "packed/numbers.snappy",
+      "size": 24000,
+      "sha256": "78cf8d2f3c98c11011c3e8f810839d1a339d8dbeb9dd9e6ba181bbca1a5b3b94"
+    },
+    {
+      "name": "ADR-1008: a few bytes unpack from Snappy",
+      "codec": "snappy",
+      "packed": "packed/short.snappy",
+      "size": 19,
+      "sha256": "6e7b9f8c0ae3355ab67d429894522b748915290e10e1e0ce465f1e22ca22dbd1"
+    },
+    {
+      "name": "ADR-1008: a length the bytes of Snappy cannot hold is refused before it is given any memory",
+      "codec": "snappy",
+      "packed": "packed/bomb.snappy",
+      "size": 2000000000,
+      "refused": "it does not hold the 2000000000 bytes it is said to"
+    },
+    {
+      "name": "ADR-1008: bytes that do not shrink unpack from GZIP",
+      "codec": "gzip",
+      "packed": "packed/noise.gz",
+      "size": 3000,
+      "sha256": "310ad9ab4a0349b3ea3c3d3fefcfaba857b1788cb2de7ace39d31723811b79ff"
+    },
+    {
+      "name": "ADR-1008: a long run of one byte unpacks from GZIP",
+      "codec": "gzip",
+      "packed": "packed/zeros.gz",
+      "size": 400000,
+      "sha256": "946cc2661d32ad837bd22fb051ee47ed6012e33a6db1617870fec60691ed7f09"
+    },
+    {
+      "name": "ADR-1008: lines of text unpack from GZIP",
+      "codec": "gzip",
+      "packed": "packed/rows.gz",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1008: whole numbers unpack from GZIP",
+      "codec": "gzip",
+      "packed": "packed/numbers.gz",
+      "size": 24000,
+      "sha256": "78cf8d2f3c98c11011c3e8f810839d1a339d8dbeb9dd9e6ba181bbca1a5b3b94"
+    },
+    {
+      "name": "ADR-1008: a few bytes unpack from GZIP",
+      "codec": "gzip",
+      "packed": "packed/short.gz",
+      "size": 19,
+      "sha256": "6e7b9f8c0ae3355ab67d429894522b748915290e10e1e0ce465f1e22ca22dbd1"
+    },
+    {
+      "name": "ADR-1008: a length the bytes of GZIP cannot hold is refused before it is given any memory",
+      "codec": "gzip",
+      "packed": "packed/bomb.gz",
+      "size": 2000000000,
+      "refused": "it does not hold the 2000000000 bytes it is said to"
+    },
+    {
+      "name": "ADR-1008: bytes that do not shrink unpack from an LZ4 block",
+      "codec": "lz4Raw",
+      "packed": "packed/noise.lz4raw",
+      "size": 3000,
+      "sha256": "310ad9ab4a0349b3ea3c3d3fefcfaba857b1788cb2de7ace39d31723811b79ff"
+    },
+    {
+      "name": "ADR-1008: a long run of one byte unpacks from an LZ4 block",
+      "codec": "lz4Raw",
+      "packed": "packed/zeros.lz4raw",
+      "size": 400000,
+      "sha256": "946cc2661d32ad837bd22fb051ee47ed6012e33a6db1617870fec60691ed7f09"
+    },
+    {
+      "name": "ADR-1008: lines of text unpack from an LZ4 block",
+      "codec": "lz4Raw",
+      "packed": "packed/rows.lz4raw",
+      "size": 17648,
+      "sha256": "6278d926be40d4f8263815b8c54159ac01d19626d0914b7bfec048166670b7ee"
+    },
+    {
+      "name": "ADR-1008: whole numbers unpack from an LZ4 block",
+      "codec": "lz4Raw",
+      "packed": "packed/numbers.lz4raw",
+      "size": 24000,
+      "sha256": "78cf8d2f3c98c11011c3e8f810839d1a339d8dbeb9dd9e6ba181bbca1a5b3b94"
+    },
+    {
+      "name": "ADR-1008: a few bytes unpack from an LZ4 block",
+      "codec": "lz4Raw",
+      "packed": "packed/short.lz4raw",
+      "size": 19,
+      "sha256": "6e7b9f8c0ae3355ab67d429894522b748915290e10e1e0ce465f1e22ca22dbd1"
+    },
+    {
+      "name": "ADR-1008: a length the bytes of an LZ4 block cannot hold is refused before it is given any memory",
+      "codec": "lz4Raw",
+      "packed": "packed/bomb.lz4raw",
+      "size": 2000000000,
+      "refused": "it does not hold the 2000000000 bytes it is said to"
+    },
+    {
+      "name": "ADR-1008: Snappy that holds fewer bytes than the file says is refused",
+      "codec": "snappy",
+      "packed": "packed/longer.snappy",
+      "size": 5,
+      "refused": "it does not hold the 5 bytes it is said to"
+    },
+    {
+      "name": "ADR-1008: Snappy cut short is refused",
+      "codec": "snappy",
+      "packed": "packed/cut.snappy",
+      "size": 17648,
+      "refused": "it ends early"
+    },
+    {
+      "name": "ADR-1008: Snappy that repeats bytes from before its beginning is refused",
+      "codec": "snappy",
+      "packed": "packed/before.snappy",
+      "size": 8,
+      "refused": "it repeats bytes from before its beginning"
+    },
+    {
+      "name": "ADR-1008: Snappy that holds more than it says is refused",
+      "codec": "snappy",
+      "packed": "packed/past.snappy",
+      "size": 4,
+      "refused": "it holds more than it is said to"
+    },
+    {
+      "name": "ADR-1008: Snappy of a length it does not write is refused",
+      "codec": "snappy",
+      "packed": "packed/long-length.snappy",
+      "size": 5,
+      "refused": "its length is not one Snappy writes"
+    },
+    {
+      "name": "ADR-1008: a Snappy copy whose offset takes four bytes unpacks",
+      "codec": "snappy",
+      "packed": "packed/far-copy.snappy",
+      "size": 8,
+      "sha256": "c34ab6abb7b2bb595bc25c3b388c872fd1d575819a8f55cc689510285e212385"
+    },
+    {
+      "name": "ADR-1008: GZIP that holds fewer bytes than the file says is refused",
+      "codec": "gzip",
+      "packed": "packed/longer.gz",
+      "size": 5,
+      "refused": "it does not hold the 5 bytes it is said to"
+    },
+    {
+      "name": "ADR-1008: GZIP of several members is refused",
+      "codec": "gzip",
+      "packed": "packed/two.gz",
+      "size": 17648,
+      "refused": "it does not hold the 17648 bytes it is said to"
+    },
+    {
+      "name": "ADR-1008: GZIP that does not match its checksum is refused",
+      "codec": "gzip",
+      "packed": "packed/broken-sum.gz",
+      "size": 17648,
+      "refused": "it is cut short or damaged"
+    },
+    {
+      "name": "ADR-1008: an LZ4 block that holds fewer bytes than the file says is refused",
+      "codec": "lz4Raw",
+      "packed": "packed/longer.lz4raw",
+      "size": 5,
+      "refused": "it does not hold the 5 bytes it is said to"
+    },
+    {
+      "name": "ADR-1008: an LZ4 block that holds more bytes than the file says is refused",
+      "codec": "lz4Raw",
+      "packed": "packed/shorter.lz4raw",
+      "size": 2999,
+      "refused": "it holds more than it is said to"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # @ex-grid/data
 
-ExGrid's Snapshot in TypeScript: the family's immutable data, held in columns, read from and written to Apache Arrow as ExGrid.Data.Arrow reads and writes it. A table, such as an ExGrid grid's whole result, is written as CSV in one call.
+ExGrid's Snapshot in TypeScript: the family's immutable data, held in columns, read from and written to Apache Arrow as ExGrid.Data.Arrow reads and writes it, and read from Parquet, CSV and JSON files. A table, such as an ExGrid grid's whole result, is written as CSV in one call.
 
 It is one of the packages of the ExGrid family: Excel-like grids, sheets, pivot tables and charts for reading
 money and risk numbers, published to npm under `@ex-grid` and to NuGet for Blazor, at one shared version.

@@ -10,7 +10,7 @@ export default function OpenDataFileMui(): ReactElement {
     const { grid, status } = opened;
     return (
         <>
-            <Stack direction="row" spacing={1} sx={{ mb: 1, flexWrap: 'wrap' }}>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1, flexWrap: 'wrap' }}>
                 {files.map(file => <Button key={file.name} size="small" variant="outlined" title={file.writtenBy} onClick={() => { void open(file); }}>{file.name}</Button>)}
                 <Button component="label" size="small" variant="contained">
                     Your own

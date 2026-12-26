@@ -1,7 +1,7 @@
 {
   "name": "@ex-grid/data",
   "version": "0.0.0-dev",
-  "description": "ExGrid's Snapshot in TypeScript: the family's immutable data, held in columns, read from and written to Apache Arrow as ExGrid.Data.Arrow reads and writes it. A table, such as an ExGrid grid's whole result, is written as CSV in one call.",
+  "description": "ExGrid's Snapshot in TypeScript: the family's immutable data, held in columns, read from and written to Apache Arrow as ExGrid.Data.Arrow reads and writes it, and read from Parquet, CSV and JSON files. A table, such as an ExGrid grid's whole result, is written as CSV in one call.",
   "license": "MIT",
   "repository": {
     "type": "git",

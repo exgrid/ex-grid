@@ -615,6 +615,12 @@ export function noVariance(): AggregateVariance;
 export type NumberConventions = Partial<HeldNumberConventions>;
 
 // @public
+export interface ParquetReadOptions extends SnapshotReadOptions {
+    readonly columns?: readonly string[];
+    readonly recordKey?: string;
+}
+
+// @public
 export function readAggregate(aggregation: Aggregation, counts: AggregateCounts, sum: AggregateSum | undefined, extremes: AggregateExtremes | undefined, product: number | undefined, variance: AggregateVariance | undefined): AggregateResult;
 
 // @public
@@ -631,6 +637,9 @@ export function readJsonSnapshot(schema: JsonTableSchema, file: Uint8Array | Arr
 
 // @public
 export function readJsonText(text: string): JsonValue;
+
+// @public
+export function readParquetSnapshot(file: Uint8Array | ArrayBuffer | Blob, options?: ParquetReadOptions): Promise<Snapshot>;
 
 // @public
 export class RowFormula {

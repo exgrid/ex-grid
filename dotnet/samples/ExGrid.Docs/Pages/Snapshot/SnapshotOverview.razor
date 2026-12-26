@@ -373,6 +373,67 @@ const snapshot = await readJsonSnapshot({
         </p>
     </DocsSection>
 
+    <DocsSection Title="From a Parquet file">
+        <p>
+            pandas, Polars, DuckDB and Spark write tables as Parquet. The file says what its columns are, so nothing is declared.
+            No other library is needed, in .NET or in the browser.
+        </p>
+        <pre class="docs-code"><code>var snapshot = await SnapshotParquet.ReadAsync("trades.parquet", new ParquetReadOptions
+{
+    Columns = ["TradeId", "Desk", "Notional"],   // every column when left out
+    RecordKey = "TradeId",
+});</code></pre>
+        <pre class="docs-code"><code>import { readParquetSnapshot } from '@@ex-grid/data';
+
+const snapshot = await readParquetSnapshot(file, {
+    columns: ['TradeId', 'Desk', 'Notional'],
+    recordKey: 'TradeId',
+});</code></pre>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
+            <thead>
+                <tr><th>The column in the file</th><th>In the Snapshot</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Text, <code>ENUM</code>, <code>JSON</code>, <code>UUID</code></td><td>Text</td></tr>
+                <tr><td><code>DECIMAL</code></td><td>Decimal, exactly</td></tr>
+                <tr><td>A whole number, signed or not</td><td>Integer</td></tr>
+                <tr><td><code>DATE</code>, <code>TIME</code>, <code>TIMESTAMP</code>, <code>INT96</code></td><td>Date</td></tr>
+                <tr><td><code>FLOAT</code>, <code>DOUBLE</code></td><td>Double</td></tr>
+                <tr><td><code>BOOLEAN</code></td><td>Boolean</td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <ul>
+            <li>
+                Only the end of the file and the pages of the columns you name are read, from a <code>File</code> a user picked or
+                a .NET stream that can seek. A few columns of a wide file cost what they hold.
+            </li>
+            <li>
+                A list, a struct, a map and bytes that the file does not call text are refused by the column's name. Name the
+                columns you want, and such a column is left out.
+            </li>
+            <li>
+                A value its kind cannot hold is refused by row and column, and never rounded: a decimal of more than 28 places,
+                a time finer than 100 nanoseconds.
+            </li>
+            <li>
+                A timestamp shows the clock that is written. One marked as adjusted to UTC shows UTC's, because Parquet does not
+                say which zone the writer's was.
+            </li>
+            <li>
+                pandas writes whole numbers that have a gap among them as doubles, and they are read as Doubles. Its
+                <code>Int64</code> type keeps them whole.
+            </li>
+            <li>
+                Pages packed with Snappy, GZIP, ZSTD or LZ4_RAW are unpacked. <code>BROTLI</code>, <code>LZO</code> and the
+                withdrawn <code>LZ4</code> are refused by name, and so is an encrypted file.
+            </li>
+        </ul>
+        <p>
+            A Snapshot is not written as Parquet. <a href="data/arrow">Arrow</a> is what it is written as, which the same tools
+            read. <a href="data/files">File formats</a> opens a Parquet file.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="From JSON, under a Board Input">
         <p>
             Data a tool returns is usually JSON, which tells no decimal from a double, no integer, and no date. A
