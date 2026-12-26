@@ -457,6 +457,35 @@ describe('the keys (ADR-0933)', () => {
         expect(from(last(ranges))).toBe(from(there(elementAt(ranges, 1), 'the one before')) + 5);
     });
 
+    it('ADR-0933, CH-68, spine rule 6: one held is told once, when it is let go, however long the keyboard waits before it repeats it', () => {
+        const { root, ranges } = mount(line(upTo(101)), { range: { from: 40, to: 60 } });
+        reader(root).focus();
+        // A keyboard waits up to a second before a key repeats, and repeats it twice a second where it is set slowest.
+        for (const waited of [1000, 500, 500]) {
+            strike(reader(root), 'ArrowRight', { shiftKey: true, repeat: waited < 1000 });
+            vi.advanceTimersByTime(waited);
+        }
+        expect(ranges).toEqual([]);
+        release(reader(root), 'ArrowRight');
+        expect(ranges).toEqual([{ from: 52, to: 72 }]);
+    });
+
+    it('ADR-0933, CH-68: one let go in another window, which this page is not told of, is over as its own window loses the keyboard', () => {
+        const { root, ranges } = mount(line(upTo(101)));
+        reader(root).focus();
+        strike(reader(root), '+');
+        // The keyboard going from one element of the page to another ends nothing: the key is still told here.
+        found(root, '.ex-chart-hit').dispatchEvent(new FocusEvent('blur'));
+        expect(ranges).toEqual([]);
+        window.dispatchEvent(new FocusEvent('blur'));
+        expect(ranges).toHaveLength(1);
+        // Nothing is owed any more, and nothing is heard for it.
+        window.dispatchEvent(new FocusEvent('blur'));
+        release(document.body, '+');
+        rest();
+        expect(ranges).toHaveLength(1);
+    });
+
     it('ADR-0933, CH-69: with Ctrl or Cmd held they are the browser\'s, which zooms the page', () => {
         const { root, ranges } = mount(line(upTo(101)));
         reader(root).focus();

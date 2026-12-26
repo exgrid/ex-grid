@@ -492,7 +492,7 @@ export class ChartElement {
     // The first and the last position it held with nothing narrowed, and where each button's period begins, kept while what they are counted from stands (ADR-0939).
     #seenHeld: Stretch | null = null;
     #periodsFrom: { readonly from: readonly unknown[]; readonly starts: ReadonlyMap<ChartPeriodChoice, number | null> } | null = null;
-    // A wheel that has not rested yet, and what is heard meanwhile; the fingers down on the plots, and what two of them do; and a drag along the names.
+    // A wheel that has not rested yet or a key not let go, and what is heard meanwhile; the fingers down on the plots, and what two of them do; and a drag along the names.
     #stopWheel: (() => void) | null = null;
     readonly #fingers = new Map<number, Pixel>();
     #pinch: Pinch | null = null;
@@ -2852,13 +2852,14 @@ export class ChartElement {
             const { length, way } = runOf(axes, scene);
             this.#showWindow(axes, movedAlong(axes, window, way * turn.pixels / length));
         }
-        this.#awaitRest();
+        this.#awaitEnd('wheel');
     }
 
     // No browser says when a wheel is let go. It is over once it has rested, or as soon as anything else is done on the page, which is heard before whoever it
     // is done to: what is told, and in what order, does not depend on how fast it was done (spine rule 6). A key is over when it is let go, however often it
-    // repeats until then. Heard on the document only while the range is owed.
-    #awaitRest(): void {
+    // repeats until then and however long the keyboard waits before it does, which is longer than a wheel rests; let go in another window it is told to nobody
+    // here, so it is over as this window loses the keyboard. Heard on the document and the window only while the range is owed.
+    #awaitEnd(of: 'wheel' | 'key'): void {
         this.#stopWheel?.();
         if (sameRange(this.#range, this.#told)) {
             return;
@@ -2874,10 +2875,15 @@ export class ChartElement {
         for (const type of heard) {
             doc.addEventListener(type, done, true);
         }
-        const rest = setTimeout(() => { this.#settle(); }, wheelRests);
+        const over = (): void => { this.#settle(); };
+        const rest = of === 'wheel' ? setTimeout(over, wheelRests) : undefined;
+        // Not in its capture phase: an element that loses the keyboard to another says nothing of the window.
+        const window = of === 'key' ? doc.defaultView : null;
+        window?.addEventListener('blur', over);
         this.#stopWheel = () => {
             this.#stopWheel = null;
             clearTimeout(rest);
+            window?.removeEventListener('blur', over);
             for (const type of heard) {
                 doc.removeEventListener(type, done, true);
             }
@@ -3075,7 +3081,7 @@ export class ChartElement {
         const next = now === null ? null : steppedBy(event.key, now.along, this.#windowNow(now).along, end);
         if (now !== null && next !== null) {
             this.#showFrame(now, next);
-            this.#awaitRest();
+            this.#awaitEnd('key');
         }
     }
 
@@ -3131,7 +3137,7 @@ export class ChartElement {
                 break;
             }
         }
-        this.#awaitRest();
+        this.#awaitEnd('key');
         return true;
     }
 
