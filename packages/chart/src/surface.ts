@@ -5,9 +5,9 @@
 import { dateOf, isoDate } from './day-numbers';
 import { ChartDefinition } from './definition';
 import { roundTrip, tickText } from './invariant-text';
-import type { AxisScale, ChartAxisOptions, ChartPoint, ChartSeriesOptions, ChartValue } from './model';
+import type { AxisScale, ChartAxisOptions, ChartPoint, ChartSeriesOptions, ChartValue, ReferenceTone } from './model';
 import { elementAt } from './must';
-import { greatest, least } from './numbers';
+import { greatest, least, roundToDigits } from './numbers';
 import type { FormatCode } from '@ex-grid/core';
 import { ChartRefusedError, invariantText, readCode, toNumber, writeCodePosition } from './values';
 
@@ -155,6 +155,8 @@ export interface SurfaceView {
     readonly panY: number;
     /** Whether it is seen flat, as contour lines (ADR-0948), or turned as a surface; as its definition says where the view does not. */
     readonly flat?: boolean;
+    /** Whether it is seen as its difference from the surface it is compared with (ADR-0968); as its definition says where the view does not. */
+    readonly difference?: boolean;
 }
 
 /** The view a surface is first drawn at. */
@@ -219,6 +221,43 @@ export interface SurfaceColour {
     readonly centre: number | undefined;
 }
 
+/**
+ * Another surface at the same points, laid over the first to be compared with it (ADR-0968): yesterday's beside today's. Its values stand in `values` or as `at`
+ * says them, one of the two, and are written as the first's are.
+ */
+export interface SurfaceComparedOptions {
+    /** What it is, such as "Yesterday": the tooltip, the Notes and the slice name it. */
+    readonly title: string;
+    /** Its values in the table's shape, one row per y value; a mesh's are one row, a value per node. `null` where it has none. */
+    readonly values?: readonly (readonly (ChartValue | null)[])[];
+    /** Its value at a point, by its x and its y as the axes hold them, or `null` where it has none. */
+    readonly at?: (x: SurfaceValue, y: SurfaceValue) => ChartValue | null;
+}
+
+/** The surface another is compared with (ADR-0968). */
+export interface SurfaceCompared {
+    /** What it is. */
+    readonly title: string;
+    /** Its values in the table's shape; a mesh's are one row, a value per node. */
+    readonly values: readonly (readonly (ChartValue | null)[])[];
+}
+
+/** A point the surface was made from, or is held against, drawn where it was quoted with a line to the surface (ADR-0968). */
+export interface SurfaceQuote extends SurfacePoint {
+    /** What it is, such as its instrument, which the tooltip says; its x and its y say where it stands. */
+    readonly name?: string;
+}
+
+/** A value the surface is read against, such as a limit, drawn as a line where the surface reaches it (ADR-0968). */
+export interface SurfaceLevel {
+    /** The value. */
+    readonly value: ChartValue;
+    /** What it is, such as "Limit". */
+    readonly name: string;
+    /** Its tone, if any. */
+    readonly tone?: ReferenceTone;
+}
+
 /** How the values are scaled, coloured and written, which every form of surface may say (ADR-0310, ADR-0312, ADR-0420). */
 export interface SurfaceScaleOptions {
     /**
@@ -241,6 +280,14 @@ export interface SurfaceScaleOptions {
     readonly wireframe?: boolean;
     /** Whether its contour lines are drawn on the floor under it as well (ADR-0967). */
     readonly floorContours?: boolean;
+    /** Another surface at the same points, laid over this one as bare lines (ADR-0968); the viewer may turn to the difference between them. */
+    readonly compared?: SurfaceComparedOptions;
+    /** Whether it is first seen as its difference from the one it is compared with. */
+    readonly difference?: boolean;
+    /** The points it was made from, each drawn where it was quoted, with a line to the surface (ADR-0968). */
+    readonly quotes?: readonly SurfaceQuote[];
+    /** The values it is read against, such as a limit, each a line on the surface where it reaches them (ADR-0968). */
+    readonly levels?: readonly SurfaceLevel[];
 }
 
 /** A surface of a grid (ADR-0274): `z` holds one row per y value, each with one value per x value. */
@@ -403,6 +450,12 @@ interface SurfaceParts {
     readonly wireframe: boolean;
     readonly floorContours: boolean;
     readonly sampled: boolean;
+    readonly compared: SurfaceCompared | undefined;
+    readonly difference: boolean;
+    readonly quotes: readonly SurfaceQuote[];
+    readonly levels: readonly SurfaceLevel[];
+    /** Whether its values are differences, written with their sign. */
+    readonly signed: boolean;
 }
 
 /**
@@ -431,7 +484,7 @@ export class SurfaceDefinition {
         validateGrid(x, y, z, method, interpolated, sampled);
         return new SurfaceDefinition(Object.freeze({
             x, y, z, zTitle, zFormat: options.zFormat, ...zCoded(options, zTitle), method, interpolated, notes: Object.freeze([...notes]),
-            nodes: undefined, triangles: undefined, ...scaled(options), ...colouredBy(options, y.values.map((v, j) => x.values.map((u, i) => [u, v, elementAt(elementAt(z, j), i)] as const))), sampled,
+            nodes: undefined, triangles: undefined, ...scaled(options), ...beside(options, y.values.map((v, j) => x.values.map((u, i) => [u, v, elementAt(elementAt(z, j), i)] as const))), sampled,
         }));
     }
 
@@ -513,7 +566,7 @@ export class SurfaceDefinition {
         return new SurfaceDefinition(Object.freeze({
             x, y, z: Object.freeze([]), zTitle, zFormat: options.zFormat, ...zCoded(options, zTitle), method: undefined, interpolated: undefined,
             notes: Object.freeze([...notes]),
-            nodes: frozenNodes, triangles: frozenTriangles, ...scaled(options), ...colouredBy(options, [frozenNodes.map(n => [n.x, n.y, n.z] as const)]), sampled: false,
+            nodes: frozenNodes, triangles: frozenTriangles, ...scaled(options), ...beside(options, [frozenNodes.map(n => [n.x, n.y, n.z] as const)]), sampled: false,
         }));
     }
 
@@ -652,6 +705,64 @@ export class SurfaceDefinition {
         return this.#parts.sampled;
     }
 
+    /** The surface this one is compared with, if any (ADR-0968). */
+    get compared(): SurfaceCompared | undefined {
+        return this.#parts.compared;
+    }
+
+    /** Whether it is first seen as its difference from the one it is compared with (ADR-0968). */
+    get difference(): boolean {
+        return this.#parts.difference;
+    }
+
+    /** The points it was made from or is held against (ADR-0968). */
+    get quotes(): readonly SurfaceQuote[] {
+        return this.#parts.quotes;
+    }
+
+    /** The values it is read against (ADR-0968). */
+    get levels(): readonly SurfaceLevel[] {
+        return this.#parts.levels;
+    }
+
+    /** The surface this one is compared with as a surface of its own, on the same axes and scales, or `undefined` where there is none (ADR-0968). */
+    comparedSurface(): SurfaceDefinition | undefined {
+        const { compared } = this.#parts;
+        return compared === undefined ? undefined : this.#standing(compared.title, k => tableAt(compared.values, k), { method: undefined, interpolated: undefined, notes: Object.freeze([]) });
+    }
+
+    /**
+     * This surface less the one it is compared with, as a surface of its own (ADR-0968), its colours diverging from 0, each value written with its sign; a hole
+     * where either has one. `undefined` where it is compared with none.
+     */
+    differenceSurface(): SurfaceDefinition | undefined {
+        const { compared, notes, zTitle } = this.#parts;
+        if (compared === undefined) {
+            return undefined;
+        }
+        const name = nameOr(zTitle, 'Value');
+        const alone = Array.from({ length: this.nodeCount }, (_, k) => k).filter(k => (this.node(k)[2] === null) !== (tableAt(compared.values, k) === null)).length;
+        return this.#standing(`${name} less ${compared.title}`, k => {
+            const [own, other] = [this.node(k)[2], tableAt(compared.values, k)];
+            return own === null || other === null ? null : lessThan(own, other);
+        }, {
+            centre: 0, signed: true, zScale: 'proportional',
+            notes: Object.freeze([...notes, `The height is ${name} less ${compared.title}.`,
+                ...(alone === 0 ? [] : [`${String(alone)} ${alone === 1 ? 'point has' : 'points have'} a value on one of the two alone, and no difference.`])]),
+        });
+    }
+
+    // A surface of other values at this one's points, seen and written as this one is, with nothing beside it but what `over` says.
+    #standing(zTitle: string, at: (index: number) => ChartValue | null, over: Partial<SurfaceParts>): SurfaceDefinition {
+        const { x, nodes, z } = this.#parts;
+        const count = x.values.length;
+        return new SurfaceDefinition(Object.freeze({
+            ...this.#parts, zTitle, z: Object.freeze(z.map((row, j) => Object.freeze(row.map((_, i) => at(j * count + i))))),
+            nodes: nodes === undefined ? undefined : Object.freeze(nodes.map((n, k) => Object.freeze({ x: n.x, y: n.y, z: at(k) }))),
+            centre: undefined, contours: undefined, colour: undefined, colourCode: undefined, compared: undefined, difference: false, quotes: Object.freeze([]), levels: Object.freeze([]), ...over,
+        }));
+    }
+
     /** The vertical scale as drawn: the one asked for, unless a value or the centre cannot lie on it. */
     get effectiveZScale(): AxisScale {
         return this.#zScaleNote() === undefined ? this.#parts.zScale : 'proportional';
@@ -659,6 +770,11 @@ export class SurfaceDefinition {
 
     /** The lines shown under the surface: the Consumer's Notes, the method (ADR-0257), and why a logarithmic scale stays proportional (ADR-0312). */
     get allNotes(): readonly string[] {
+        return this.notesSeen(this.flat);
+    }
+
+    /** The same lines for the surface as it is seen, flat or in 3D, whichever it opens as: the other surface's lines are broken on the one and bare on the other (ADR-0968). */
+    notesSeen(flat: boolean): readonly string[] {
         const lines = [...this.#parts.notes];
         if (this.#parts.method !== undefined) {
             lines.push(`Interpolated by the Consumer: ${this.#parts.method}.`);
@@ -667,7 +783,19 @@ export class SurfaceDefinition {
         if (note !== undefined) {
             lines.push(note);
         }
-        const { colour } = this.#parts;
+        const { colour, compared, quotes, levels } = this.#parts;
+        if (compared !== undefined) {
+            lines.push(`The ${flat ? 'broken' : 'bare'} lines are ${compared.title}.`);
+        }
+        const values = levels.length === 0 ? [] : this.present();
+        for (const { value, name } of levels) {
+            const reached = values.some(v => v >= value) && values.some(v => v <= value);
+            lines.push(reached ? `The heavy line is ${name}, ${this.writeZ(value)}.` : `No part of the surface reaches ${name}, ${this.writeZ(value)}.`);
+        }
+        const outside = quotes.filter(q => !holdsPlace(this, q)).length;
+        if (outside > 0) {
+            lines.push(`${String(outside)} quoted ${outside === 1 ? 'point lies' : 'points lie'} outside the surface, and ${outside === 1 ? 'is' : 'are'} left out.`);
+        }
         if (colour !== undefined) {
             const bare = Array.from({ length: this.nodeCount }, (_, k) => k).filter(k => this.node(k)[2] !== null && this.colourOf(k) === null).length;
             lines.push(`The colours are ${colour.title}, not the height.`);
@@ -760,8 +888,16 @@ export class SurfaceDefinition {
 
     /** Writes a value through the format or the code, or invariantly. */
     writeZ(value: ChartValue): string {
-        const { zFormat: format, zCode: code } = this.#parts;
-        return format !== undefined ? format(value) : code === undefined ? invariantText(value) : code.format(value, 'invariant');
+        const { zFormat: format, zCode: code, signed } = this.#parts;
+        const text = format !== undefined ? format(value) : code === undefined ? invariantText(value) : code.format(value, 'invariant');
+        return signed && value > 0 && !text.startsWith('+') ? `+${text}` : text;
+    }
+
+    /** Writes how far one value lies above another, as the values are written and with its sign (ADR-0968). */
+    writeDifference(value: ChartValue, from: ChartValue): string {
+        const less = lessThan(value, from);
+        const text = this.writeZ(less);
+        return less > 0 && !text.startsWith('+') ? `+${text}` : text;
     }
 
     /**
@@ -782,6 +918,20 @@ export class SurfaceDefinition {
      * `undefined` when the slice's value is not on this surface.
      */
     sliceChart(slice: SurfaceSlice): ChartDefinition | undefined {
+        const own = this.#sliceSeries(slice);
+        if (own === undefined) {
+            return undefined;
+        }
+        const compared = this.comparedSurface();
+        const other = compared === undefined ? undefined : compared.#sliceSeries(slice);
+        return new ChartDefinition({
+            axis: own.axis, series: [own.series, ...(other === undefined ? [] : [{ ...other.series, id: 'compared', keys: { colour: 'compared', lineStyle: 'dashed' } }])],
+            referenceLines: this.levels.map(({ value, name, tone }) => ({ name, at: value, ...(tone === undefined ? {} : { tone }) })),
+        });
+    }
+
+    // The slice's axis and the surface's own values along it.
+    #sliceSeries(slice: SurfaceSlice): { readonly axis: ChartAxisOptions; readonly series: ChartSeriesOptions } | undefined {
         const onX = slice.axis === 'x';
         const fixedAxis = onX ? this.x : this.y;
         const along = onX ? this.y : this.x;
@@ -808,7 +958,7 @@ export class SurfaceDefinition {
                 ...(format === undefined ? {} : { format }),
                 ...(formatCode === undefined ? {} : { formatCode }),
             };
-            return new ChartDefinition({ axis: numberAxis(along), series: [series] });
+            return { axis: numberAxis(along), series };
         }
 
         const at = fixedAxis.indexOf(slice.value);
@@ -832,7 +982,7 @@ export class SurfaceDefinition {
         };
         const axis: ChartAxisOptions = byValue ? numberAxis(along)
             : { values: 'labels', title: along.title, labels: Array.from({ length: count }, (_, k) => along.write(k)) };
-        return new ChartDefinition({ axis, series: [series] });
+        return { axis, series };
     }
 
     /**
@@ -930,6 +1080,17 @@ export class SurfaceDefinition {
         if (centre !== undefined && !(centre > 0)) {
             return `The vertical scale stays proportional: the colours diverge from ${this.writeZTick(centre)}, which a logarithmic scale cannot place.`;
         }
+        const { compared, quotes, levels } = this.#parts;
+        const beside = [
+            ...(compared === undefined ? [] : [[compared.title, compared.values.flat().filter(v => v !== null)] as const]),
+            ['a quoted point', quotes.map(q => q.z)] as const, ...levels.map(l => [l.name, [l.value]] as const),
+        ];
+        for (const [name, values] of beside) {
+            const least = values.find(v => !(v > 0) && values.every(o => v <= o));
+            if (least !== undefined) {
+                return `The vertical scale stays proportional: ${name} stands at ${this.writeZ(least)}, which a logarithmic scale cannot place.`;
+            }
+        }
         return undefined;
     }
 }
@@ -989,6 +1150,101 @@ function colouredBy(options: SurfaceScaleOptions, places: Placed): Pick<SurfaceP
     };
 }
 
+// What stands beside a surface, checked: what its faces are coloured by, the surface it is compared with, the points it is held against, and the values it is read
+// against (ADR-0967, ADR-0968).
+function beside(options: SurfaceScaleOptions, places: Placed): Pick<SurfaceParts, 'colour' | 'colourCode' | 'compared' | 'difference' | 'quotes' | 'levels' | 'signed'> {
+    const { compared, difference = false, quotes = [], levels = [] } = options;
+    if (difference && compared === undefined) {
+        throw new ChartRefusedError('A surface is seen as its difference only from another it is compared with (ADR-0968).');
+    }
+    for (const { x, y, z } of quotes) {
+        if (typeof z === 'number' && !Number.isFinite(z)) {
+            throw new ChartRefusedError(`The point quoted at ${String(x)}, ${String(y)} has no value: a quoted point holds a finite number.`);
+        }
+    }
+    levels.forEach(({ value, name }, k) => {
+        if (name.trim() === '') {
+            throw new ChartRefusedError(`The level at ${invariantText(value)} has a name, which says what the surface is read against.`);
+        }
+        if (typeof value === 'number' && !Number.isFinite(value)) {
+            throw new ChartRefusedError(`The level ${name} stands at a finite number.`);
+        }
+        if (levels.findIndex(l => l.name === name) < k) {
+            throw new ChartRefusedError(`Two levels are named ${name}; each has a name of its own.`);
+        }
+    });
+    return {
+        ...colouredBy(options, places), compared: compared === undefined ? undefined : comparedWith(compared, places), difference,
+        quotes: Object.freeze(quotes.map(q => Object.freeze({ ...q }))), levels: Object.freeze(levels.map(l => Object.freeze({ ...l }))), signed: false,
+    };
+}
+
+function comparedWith(asked: SurfaceComparedOptions, places: Placed): SurfaceCompared {
+    const { title } = asked;
+    if (title.trim() === '') {
+        throw new ChartRefusedError('The surface another is compared with has a title: the tooltip and the Notes name it.');
+    }
+    const values = tableOf(title, asked, places);
+    if (values.every((row, j) => row.every((v, i) => v === null || elementAt(elementAt(places, j), i)[2] === null))) {
+        throw new ChartRefusedError(`${title}, which the surface is compared with, holds no value where the surface has one.`);
+    }
+    return Object.freeze({ title, values });
+}
+
+// The value a table in a surface's shape holds at a point, counted row by row.
+function tableAt(values: readonly (readonly (ChartValue | null)[])[], index: number): ChartValue | null {
+    const wide = elementAt(values, 0).length;
+    return elementAt(elementAt(values, Math.trunc(index / wide)), index % wide);
+}
+
+/**
+ * One value less another (ADR-0968): exactly between whole numbers held exactly; between two numbers, to the digits both hold, so that 12.9 less 12.7 is 0.2.
+ *
+ * @internal
+ */
+export function lessThan(value: ChartValue, from: ChartValue): ChartValue {
+    if (typeof value === 'bigint' && typeof from === 'bigint') {
+        return value - from;
+    }
+    const [a, b] = [toNumber(value), toNumber(from)];
+    const large = Math.max(Math.abs(a), Math.abs(b));
+    return large === 0 ? 0 : roundToDigits(a - b, Math.min(15, Math.max(0, 14 - Math.ceil(Math.log10(large)))));
+}
+
+/**
+ * Where a value stands along one of a surface's axes, 0 to 1, between two of its numbers in proportion on an axis that spaces them evenly (ADR-0968), or
+ * `undefined` where the axis has no place for it: past its ends, or a text it does not hold.
+ *
+ * @internal
+ */
+export function placeOnAxis(axis: SurfaceAxis, value: SurfaceValue, isEven: boolean): number | undefined {
+    const count = axis.values.length;
+    const at = axis.indexOf(value);
+    if (isEven && at >= 0) {
+        return at / (count - 1);
+    }
+    if (typeof value !== 'number' || axis.values.some(v => typeof v !== 'number')) {
+        return undefined;
+    }
+    if (isEven) {
+        const before = Array.from({ length: count - 1 }, (_, k) => k).find(k => (value - axis.number(k)) * (value - axis.number(k + 1)) < 0);
+        return before === undefined ? undefined : (before + (value - axis.number(before)) / (axis.number(before + 1) - axis.number(before))) / (count - 1);
+    }
+    const [min, max] = [axis.number(0), axis.number(count - 1)];
+    return value < min || value > max ? undefined : max === min ? 0.5
+        : axis.scale === 'logarithmic' ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min);
+}
+
+/**
+ * Whether a surface's axis spaces its values evenly, one per value, rather than by value.
+ *
+ * @internal
+ */
+export const isSpacedEvenly = (definition: SurfaceDefinition, axis: SurfaceAxis): boolean => axis.scale === 'categories' && !definition.isMesh && !definition.isSampled;
+
+const holdsPlace = (definition: SurfaceDefinition, { x, y }: SurfaceQuote): boolean =>
+    placeOnAxis(definition.x, x, isSpacedEvenly(definition, definition.x)) !== undefined && placeOnAxis(definition.y, y, isSpacedEvenly(definition, definition.y)) !== undefined;
+
 // Values given beside a surface at its own points, as a table in its shape or by a function of where each point stands.
 function tableOf(title: string, { values, at }: Pick<SurfaceColourOptions, 'values' | 'at'>,
     places: Placed): readonly (readonly (ChartValue | null)[])[] {
@@ -1018,6 +1274,10 @@ function scaleOptions(options: SurfaceScaleOptions): SurfaceScaleOptions {
         ...(options.colour === undefined ? {} : { colour: options.colour }),
         ...(options.wireframe === undefined ? {} : { wireframe: options.wireframe }),
         ...(options.floorContours === undefined ? {} : { floorContours: options.floorContours }),
+        ...(options.compared === undefined ? {} : { compared: options.compared }),
+        ...(options.difference === undefined ? {} : { difference: options.difference }),
+        ...(options.quotes === undefined ? {} : { quotes: options.quotes }),
+        ...(options.levels === undefined ? {} : { levels: options.levels }),
     };
 }
 

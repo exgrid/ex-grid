@@ -168,6 +168,9 @@ public sealed record SurfaceView(double Yaw = -35, double Pitch = 28, double Zoo
 
     /// <summary>Whether it is seen flat, as contour lines (ADR-0948), or turned as a surface; null as its definition says.</summary>
     public bool? Flat { get; init; }
+
+    /// <summary>Whether it is seen as its difference from the surface it is compared with (ADR-0968); null as its definition says.</summary>
+    public bool? Difference { get; init; }
 }
 
 /// <summary>A node of a Consumer's triangle mesh (ADR-0311): its place in the plane and its value there, or null where it has none.</summary>
@@ -396,6 +399,94 @@ public sealed record SurfaceDefinition
     /// <summary>Whether its contour lines are drawn on the floor under it as well (ADR-0967).</summary>
     public bool FloorContours { get; init; }
 
+    /// <summary>Another surface at the same points, laid over this one as bare lines (ADR-0968); the viewer may turn to the difference between them.</summary>
+    /// <exception cref="ChartRefusedException">Its table has another shape than the surface's, or it holds no value where the surface has one.</exception>
+    public SurfaceCompared? Compared
+    {
+        get;
+        init
+        {
+            if (value is not null)
+            {
+                Shaped(value.Title, value.Values);
+                if (!Points().Any(p => p.Z is not null && value.Values[p.Row][p.Column] is not null))
+                    throw new ChartRefusedException($"{value.Title}, which the surface is compared with, holds no value where the surface has one.");
+            }
+            field = value;
+        }
+    }
+
+    /// <summary>Whether it is first seen as its difference from the one it is compared with (ADR-0968).</summary>
+    /// <exception cref="ChartRefusedException">Asked of a surface with none <see cref="Compared"/>; say which it is compared with first.</exception>
+    public bool Difference
+    {
+        get;
+        init => field = value && Compared is null ? throw new ChartRefusedException("A surface is seen as its difference only from another it is compared with (ADR-0968).") : value;
+    }
+
+    /// <summary>
+    /// The points it was made from, or is held against, each drawn where it was quoted with a line to the surface (ADR-0968). One outside the surface is left
+    /// out, which the Notes say.
+    /// </summary>
+    public IReadOnlyList<SurfaceQuote> Quotes { get; init => field = [.. value]; } = [];
+
+    /// <summary>The values it is read against, such as a limit, each a line on the surface where it reaches them (ADR-0968).</summary>
+    /// <exception cref="ChartRefusedException">One has no name, or two share one.</exception>
+    public IReadOnlyList<SurfaceLevel> Levels
+    {
+        get;
+        init
+        {
+            for (var k = 0; k < value.Count; k++)
+            {
+                var (at, name, _) = value[k];
+                if (string.IsNullOrWhiteSpace(name))
+                    throw new ChartRefusedException($"The level at {at.ToInvariantString()} has a name, which says what the surface is read against.");
+                if (value.Take(k).Any(l => l.Name == name))
+                    throw new ChartRefusedException($"Two levels are named {name}; each has a name of its own.");
+            }
+            field = [.. value];
+        }
+    } = [];
+
+    // Whether its values are differences, written with their sign.
+    private bool Signed { get; init; }
+
+    /// <summary>The surface this one is compared with as a surface of its own, on the same axes and scales, or null where there is none (ADR-0968).</summary>
+    public SurfaceDefinition? ComparedSurface() => Compared is { } compared ? Standing(compared.Title, k => compared.Values[k / Wide][k % Wide], null, null, []) : null;
+
+    /// <summary>
+    /// This surface less the one it is compared with, as a surface of its own (ADR-0968), its colours diverging from 0, each value written with its sign; a hole
+    /// where either has one. Null where it is compared with none.
+    /// </summary>
+    public SurfaceDefinition? DifferenceSurface()
+    {
+        if (Compared is not { } compared) return null;
+        var name = Name(ZTitle, "Value");
+        ChartValue? Other(int k) => compared.Values[k / Wide][k % Wide];
+        var alone = Enumerable.Range(0, NodeCount).Count(k => Node(k).Z is null != Other(k) is null);
+        List<string> notes = [.. Notes, $"The height is {name} less {compared.Title}."];
+        if (alone > 0) notes.Add($"{alone} {(alone == 1 ? "point has" : "points have")} a value on one of the two alone, and no difference.");
+        return Standing($"{name} less {compared.Title}", k => Node(k).Z is { } own && Other(k) is { } other ? SurfaceBeside.Less(own, other) : null, Method, Interpolated, notes)
+            with { Centre = 0, Signed = true, ZScale = AxisScale.Proportional };
+    }
+
+    // How many values a row of its table holds.
+    private int Wide => Nodes?.Count ?? X.Values.Count;
+
+    // A surface of other values at this one's points, seen and written as this one is, with nothing beside it.
+    private SurfaceDefinition Standing(string zTitle, Func<int, ChartValue?> at, string? method, IReadOnlyList<IReadOnlyList<bool>>? interpolated, IReadOnlyList<string> notes)
+    {
+        var standing = Nodes is { } nodes
+            ? new SurfaceDefinition(X, Y, nodes.Select((n, k) => n with { Z = at(k) }).ToArray(), Triangles!, zTitle, ZFormat, notes)
+            : new SurfaceDefinition(X, Y, Y.Values.Select((_, j) => (IReadOnlyList<ChartValue?>)X.Values.Select((_, i) => at(j * Wide + i)).ToArray()).ToArray(), zTitle, ZFormat,
+                method, interpolated, notes);
+        return standing with
+        {
+            ZFormatCode = ZFormatCode, ZFormatScript = ZFormatScript, ZScale = ZScale, Flat = Flat, Wireframe = Wireframe, FloorContours = FloorContours, IsSampled = IsSampled,
+        };
+    }
+
     /// <summary>
     /// Whether the axes' values are where a function was sampled, and none that the reader looks for (ADR-0967): they are numbers, placed by value, the axes are
     /// marked at round numbers, and a slice is read along numbers. A surface made by <c>Sampled</c> says so of itself.
@@ -442,8 +533,7 @@ public sealed record SurfaceDefinition
     internal ChartValue? ColourOf(int index)
     {
         if (Colour is not { } colour) return Node(index).Z;
-        var count = Nodes?.Count ?? X.Values.Count;
-        return colour.Values[index / count][index % count];
+        return colour.Values[index / Wide][index % Wide];
     }
 
     /// <summary>Writes a value the faces are coloured by (ADR-0967), as its own format or code does; the height's own way where they are coloured by it.</summary>
@@ -467,6 +557,13 @@ public sealed record SurfaceDefinition
                 return $"The vertical scale stays proportional: {Name(ZTitle, "the values")} reach {WriteZ(low)}, which a logarithmic scale cannot place.";
             if (Centre is { } c && !(c > 0))
                 return $"The vertical scale stays proportional: the colours diverge from {WriteZTick(c)}, which a logarithmic scale cannot place.";
+            var beside = new List<(string Name, IEnumerable<ChartValue> Values)>();
+            if (Compared is { } compared) beside.Add((compared.Title, compared.Values.SelectMany(row => row).OfType<ChartValue>()));
+            beside.Add(("a quoted point", Quotes.Select(q => q.Z)));
+            beside.AddRange(Levels.Select(l => (l.Name, (IEnumerable<ChartValue>)[l.Value])));
+            foreach (var (name, values) in beside)
+                if (values.Where(v => !(v.ToDouble() > 0)).OrderBy(v => v.ToDouble()).Select(v => (ChartValue?)v).FirstOrDefault() is { } least)
+                    return $"The vertical scale stays proportional: {name} stands at {WriteZ(least)}, which a logarithmic scale cannot place.";
             return null;
         }
     }
@@ -482,6 +579,14 @@ public sealed record SurfaceDefinition
             var lines = new List<string>(Notes);
             if (Method is not null) lines.Add($"Interpolated by the Consumer: {Method}.");
             if (ZScaleNote is { } note) lines.Add(note);
+            if (Compared is { } compared) lines.Add($"The {(Flat ? "broken" : "bare")} lines are {compared.Title}.");
+            foreach (var level in Levels)
+            {
+                var reached = Present().Any(v => v.ToDouble() >= level.Value.ToDouble()) && Present().Any(v => v.ToDouble() <= level.Value.ToDouble());
+                lines.Add(reached ? $"The heavy line is {level.Name}, {WriteZ(level.Value)}." : $"No part of the surface reaches {level.Name}, {WriteZ(level.Value)}.");
+            }
+            var outside = Quotes.Count - SurfaceBeside.Placed(this).Count;
+            if (outside > 0) lines.Add($"{outside} quoted {(outside == 1 ? "point lies" : "points lie")} outside the surface, and {(outside == 1 ? "is" : "are")} left out.");
             if (Colour is { } colour)
             {
                 var bare = Enumerable.Range(0, NodeCount).Count(k => Node(k).Z is not null && ColourOf(k) is null);
@@ -526,8 +631,29 @@ public sealed record SurfaceDefinition
     internal string WriteZTick(double value) => _zCode is { } code ? code.Format(value, CultureInfo.InvariantCulture) : SurfaceMesh.Plain(value);
 
     /// <summary>Writes a value through <see cref="ZFormat"/> or <see cref="ZFormatCode"/>.</summary>
-    public string WriteZ(ChartValue value) =>
-        ZFormat is { } f ? f(value.Value) : _zCode is { } code ? code.Format(value.Value, CultureInfo.InvariantCulture) : value.ToInvariantString();
+    public string WriteZ(ChartValue value)
+    {
+        var text = ZFormat is { } f ? f(value.Value) : _zCode is { } code ? code.Format(value.Value, CultureInfo.InvariantCulture) : value.ToInvariantString();
+        return Signed ? WithSign(value, text) : text;
+    }
+
+    /// <summary>Writes how far one value lies above another, as the values are written and with its sign (ADR-0968).</summary>
+    /// <param name="value">The value.</param>
+    /// <param name="from">What it is measured from.</param>
+    public string WriteDifference(ChartValue value, ChartValue from)
+    {
+        var less = SurfaceBeside.Less(value, from);
+        return WithSign(less, WriteZ(less));
+    }
+
+    private static string WithSign(ChartValue value, string text) => value.ToDouble() > 0 && !text.StartsWith('+') ? $"+{text}" : text;
+
+    // The value at a height of the vertical scale, kept a decimal where the surface's are, so that its Format is handed what it writes.
+    internal ChartValue ValueAt(double height)
+    {
+        var value = Math.Round(EffectiveZScale == AxisScale.Logarithmic ? Math.Pow(10, height) : height, 12);
+        return Present().All(v => v.IsDecimal) ? ChartValue.Of(DecimalReading.Of(value)) : ChartValue.Of(value);
+    }
 
     internal IEnumerable<ChartValue> Present() =>
         Nodes is { } nodes ? nodes.Select(n => n.Z).OfType<ChartValue>() : Z.SelectMany(r => r).OfType<ChartValue>();
@@ -649,6 +775,15 @@ public sealed record SurfaceDefinition
     /// </summary>
     public ChartDefinition? SliceChart(SurfaceSlice slice)
     {
+        if (SliceSeries(slice) is not { } own) return null;
+        List<ChartSeries> series = [own.Series];
+        if (ComparedSurface()?.SliceSeries(slice) is { } other) series.Add(other.Series with { Id = "compared", Keys = new AppearanceKeys("compared", "dashed") });
+        return new ChartDefinition(own.Axis, series) { ReferenceLines = [.. Levels.Select(l => new ReferenceLine(l.Name) { At = l.Value, Tone = l.Tone })] };
+    }
+
+    // The slice's axis and the surface's own values along it.
+    private (ChartAxis Axis, ChartSeries Series)? SliceSeries(SurfaceSlice slice)
+    {
         var fixedAxis = slice.Axis == SurfaceSliceAxis.X ? X : Y;
         var along = slice.Axis == SurfaceSliceAxis.X ? Y : X;
         if (IsMesh)
@@ -663,7 +798,7 @@ public sealed record SurfaceDefinition
             }
             var meshSeries = ChartSeries.Of("slice", $"{Name(ZTitle, "Value")} at {fixedAxis.Write(Convert.ToDouble(slice.Value, CultureInfo.InvariantCulture))}", SeriesKind.Level, cut)
                 with { FromZero = false, Format = ZFormat, FormatCode = ZFormatCode, FormatScript = ZFormatScript, Interpolated = true, Segments = [new Segment(cut[0].X, cut[^1].X, TrianglesMethod)] };
-            return new ChartDefinition(NumberAxis(along), [meshSeries]);
+            return (NumberAxis(along), meshSeries);
         }
 
         var at = fixedAxis.IndexOf(slice.Value);
@@ -682,7 +817,7 @@ public sealed record SurfaceDefinition
                 Segments = [new Segment(placed ? along.Number(0) : 0, placed ? along.Number(along.Values.Count - 1) : along.Values.Count - 1, Method!)],
             };
         var axis = placed ? NumberAxis(along) : ChartAxis.Categories(Enumerable.Range(0, along.Values.Count).Select(along.Write).ToArray(), along.Title);
-        return new ChartDefinition(axis, [series]);
+        return (axis, series);
     }
 
     private static ChartAxis NumberAxis(SurfaceAxis along) =>

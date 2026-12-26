@@ -79,7 +79,10 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
             var (x, y, z) = definition.Node(k);
             nodes[k] = new SurfaceMeshNode(frame.AtX(k, x), frame.AtY(k, y), z is { } v ? frame.Scale(v.ToDouble()) : null, definition.IsInterpolatedNode(k));
         }
-        var present = nodes.Select(n => n.Z).OfType<double>().ToArray();
+        // The vertical scale holds what stands beside the surface too: the one it is compared with, the points it is held against and its levels (ADR-0968).
+        var beside = (definition.Compared?.Values.SelectMany(row => row).OfType<ChartValue>() ?? []).Concat(SurfaceBeside.Placed(definition).Select(q => q.Quote.Z))
+            .Concat(definition.Levels.Select(l => l.Value)).Select(v => frame.Scale(v.ToDouble()));
+        var present = nodes.Select(n => n.Z).OfType<double>().Concat(beside).ToArray();
         var lo = present.Min();
         var hi = present.Max();
 
@@ -211,6 +214,7 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
             + (flat ? $" {ContourMap.Said(definition)}" : "")
             + (definition.Centre is { } c ? $" Coloured by distance from {definition.WriteZTick(c)}, below and above." : "")
             + ColourSaid(definition)
+            + SurfaceBeside.Said(definition)
             + (definition.EffectiveZScale != AxisScale.Logarithmic ? "" : flat ? " The values are read on a logarithmic scale." : " The vertical scale is logarithmic.")
             + (definition.Method is { } m ? $" Interpolated by the Consumer: {m}." : "");
         return string.IsNullOrWhiteSpace(description) ? text : $"{text} {description}";
@@ -245,7 +249,7 @@ public sealed record SurfaceMesh(string XTitle, string YTitle, string ZTitle, IR
         return $" Coloured by {colour.Title}, from {colour.Write(held.MinBy(v => v.ToDouble()))} to {colour.Write(held.MaxBy(v => v.ToDouble()))}{from}.";
     }
 
-    private static string Label(SurfaceAxis axis, string fallback) => string.IsNullOrWhiteSpace(axis.Title) ? fallback : axis.Title;
+    internal static string Label(SurfaceAxis axis, string fallback) => string.IsNullOrWhiteSpace(axis.Title) ? fallback : axis.Title;
 
     /// <summary>A number written invariantly, as a 2D axis writes its ticks.</summary>
     internal static string Plain(double value) =>

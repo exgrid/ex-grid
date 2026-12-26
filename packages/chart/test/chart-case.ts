@@ -34,7 +34,7 @@ import { buildScene, legendMembers, positionAt, yOf, type ChartScene, type Legen
 import { drawSeries, marker, seriesDrawing, type DrawnPoint, type SeriesDrawing } from '../src/series-drawing';
 import { thin, thinnedThrough } from '../src/thinning';
 import { decades, fitLabels, horizontalTicks, logSteps, nice, steps, tenor, type AxisStyle } from '../src/ticks';
-import { SurfaceDefinition, type SurfaceAxisOptions, type SurfaceColourOptions, type SurfaceScaleOptions, type SurfaceSlice, type SurfaceValue } from '../src/surface';
+import { SurfaceDefinition, type SurfaceAxisOptions, type SurfaceColourOptions, type SurfaceComparedOptions, type SurfaceLevel, type SurfaceQuote, type SurfaceScaleOptions, type SurfaceSlice, type SurfaceValue } from '../src/surface';
 import { contourLevels, contourNotes } from '../src/contours';
 import { surfaceMesh, surfaceSlicePath, surfaceSummary } from '../src/surface-mesh';
 import { invariantText } from '../src/values';
@@ -68,7 +68,7 @@ export interface ChartFile {
 
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
-    'format', 'appearance', 'mesh', 'contours', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
+    'format', 'appearance', 'mesh', 'contours', 'slice', 'slicePath', 'difference', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
     'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution', 'periodStart', 'indicator', 'priceForm', 'marketDepth',
 ] as const;
 
@@ -577,6 +577,14 @@ export class ChartCase {
             }
             case 'slice':
                 return this.#surface(op['surface']).sliceChart(slice(args));
+            case 'difference': {
+                // The surface less the one it is compared with, and how its values are written (ADR-0968).
+                allow(args, 'difference', []);
+                const less = this.#surface(op['surface']).differenceSurface();
+                return less === undefined ? null : {
+                    zTitle: less.zTitle, centre: less.centre, z: less.z, texts: less.z.map(row => row.map(v => (v === null ? null : less.writeZ(v)))), notes: less.allNotes,
+                };
+            }
             case 'slicePath':
                 return surfaceSlicePath(this.#surface(op['surface']), slice(args));
             case 'surfaceSummary': {
@@ -644,7 +652,7 @@ export class ChartCase {
         const e = allow(this.#named(given), 'a surface', [
             'x', 'y', 'z', 'zTitle', 'zFormat', 'zFormatCode', 'method', 'interpolated', 'notes', 'points', 'xTitle', 'yTitle', 'nodes', 'triangles',
             'xScale', 'yScale', 'xFormatCode', 'yFormatCode', 'sampled', 'zScale', 'centre', 'flat', 'contours', 'interpolant', 'samples', 'colour',
-            'wireframe', 'floorContours', 'isSampled',
+            'wireframe', 'floorContours', 'isSampled', 'compared', 'difference', 'quotes', 'levels',
         ]);
         const forms = [...surfaceFormKeys.keys()].filter(k => e[k] !== undefined);
         const [form] = forms;
@@ -668,6 +676,10 @@ export class ChartCase {
             ...optionalPart('colour', optional(e, 'colour', surfaceColour)),
             ...optionalPart('wireframe', optional(e, 'wireframe', v => boolean(v, 'wireframe'))),
             ...optionalPart('floorContours', optional(e, 'floorContours', v => boolean(v, 'floorContours'))),
+            ...optionalPart('compared', optional(e, 'compared', surfaceCompared)),
+            ...optionalPart('difference', optional(e, 'difference', v => boolean(v, 'difference'))),
+            ...optionalPart('quotes', optional(e, 'quotes', v => list(v, 'quotes').map(surfaceQuote))),
+            ...optionalPart('levels', optional(e, 'levels', v => list(v, 'levels').map(surfaceLevel))),
         };
         const notes = optionalPart('notes', optional(e, 'notes', v => list(v, 'notes').map(n => string(n, 'a note'))));
         // A grid's axes carry their titles and codes; the other forms name them.
@@ -1756,8 +1768,28 @@ function surfaceColour(given: Json): SurfaceColourOptions {
     };
 }
 
+// What stands beside a surface (ADR-0968): the one it is compared with, a table in its shape; the points it is held against; and the values it is read against.
+function surfaceCompared(given: Json): SurfaceComparedOptions {
+    const e = allow(given, 'a surface compared with', ['title', 'values']);
+    return { title: string(e['title'], 'title'), values: list(e['values'], 'values').map(row => list(row, 'a row of values').map(chartValue)) };
+}
+
+function surfaceQuote(given: Json): SurfaceQuote {
+    const e = allow(given, 'a quoted point', ['x', 'y', 'z', 'name']);
+    const z = chartValue(e['z']);
+    if (z === null) {
+        throw new Error('A quoted point has a value.');
+    }
+    return { x: surfaceValue(e['x']), y: surfaceValue(e['y']), z, ...optionalPart('name', optional(e, 'name', v => string(v, 'name'))) };
+}
+
+function surfaceLevel(given: Json): SurfaceLevel {
+    const e = allow(given, 'a surface\'s level', ['value', 'name', 'tone']);
+    return { value: number(e['value']), name: string(e['name'], 'name'), ...optionalPart('tone', optional(e, 'tone', v => oneOf(v, ['negative', 'positive'], 'ReferenceTone'))) };
+}
+
 // What every form of surface may say, and what each form reads besides.
-const surfaceCommonKeys = ['zTitle', 'zFormat', 'zFormatCode', 'zScale', 'centre', 'flat', 'contours', 'colour', 'wireframe', 'floorContours'];
+const surfaceCommonKeys = ['zTitle', 'zFormat', 'zFormatCode', 'zScale', 'centre', 'flat', 'contours', 'colour', 'wireframe', 'floorContours', 'compared', 'difference', 'quotes', 'levels'];
 const surfaceFormKeys: ReadonlyMap<string, readonly string[]> = new Map([
     ['z', ['x', 'y', 'z', 'method', 'interpolated', 'notes', 'isSampled']],
     ['points', ['points', 'xTitle', 'yTitle', 'xFormatCode', 'yFormatCode']],

@@ -27,6 +27,7 @@ public static class LatticeTables
         "lattice" => Nodes,
         "branches" => Branches,
         "fx-vols" => Vols,
+        "fx-vols-yesterday" => VolsBefore,
         "limit" => Limit,
         "desks" => DeskPnl.Table,
         "outlook" => Outlook.Table,
@@ -70,6 +71,7 @@ public static class LatticeTables
 
     /// <summary>A third table: an FX volatility grid, a row a tenor and delta.</summary>
     public static readonly IChartData Vols = VolSurface.Table();
+    public static readonly IChartData VolsBefore = VolSurface.TableBefore();
 
     /// <summary>A fourth table: a credit limit's use at each month's end, held as a share of it.</summary>
     public static readonly IChartData Limit = global::ExChart.Engine.ChartData.Of(
@@ -201,6 +203,20 @@ public static class LatticeTables
             "flat": true, "contours": [10, 11, 12]
           },
           "notes": ["Mid quotes; 25C at 5Y has none."]
+        }
+        """;
+
+    /// <summary>The surface against the day before's, another table with rows at the same tenors and deltas, and a limit on it (ADR-0968).</summary>
+    public const string ComparedSpec = """
+        {
+          "version": 1,
+          "title": "EURUSD volatility, today and yesterday",
+          "surface": {
+            "data": "fx-vols", "x": "delta", "y": "tenor", "z": "vol",
+            "xTitle": "Delta", "yTitle": "Tenor", "zTitle": "Volatility", "zFormat": "0.00\"%\"",
+            "compared": { "data": "fx-vols-yesterday", "column": "vol", "title": "Yesterday" },
+            "levels": [{ "value": 12, "name": "Limit", "tone": "negative" }]
+          }
         }
         """;
 

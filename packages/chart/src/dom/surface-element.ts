@@ -11,9 +11,10 @@
 import { densityText, type GridDensity } from '@ex-grid/core';
 import type { ChartDefinition } from '../definition';
 import { contourNotes } from '../contours';
+import { elementAt } from '../must';
 import { roundToDigits } from '../numbers';
 import { defaultSurfaceView, SurfaceDefinition, type SurfaceSlice, type SurfaceView } from '../surface';
-import { surfaceMesh, surfaceSlicePath, surfaceSummary, type SurfaceMesh, type SurfaceMeshPoint } from '../surface-mesh';
+import { measuredQuotes, surfaceMesh, surfaceSlicePath, surfaceSummary, valueAt, type MeasuredQuote, type SurfaceMesh, type SurfaceMeshPoint } from '../surface-mesh';
 import { tooltipAt } from './chart-drawing';
 import { ChartElement } from './chart-element';
 import { fileName, fileNotes, mediaType, paintPng, save, type ChartFileFormat, type SvgFile } from './chart-files';
@@ -21,7 +22,7 @@ import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { contoursOf, drawContours, type Contours } from './contour-drawing';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { dropSelection, refuseSelection } from './page-text';
-import { clamp, drawSurface, mostElements, sliceAxisAt, surfaceModel, type DrawnSurfacePoint, type SurfaceDrawing, type SurfaceModel } from './surface-drawing';
+import { clamp, drawSurface, mostElements, nearest, sliceAxisAt, surfaceModel, type DrawnSurfacePoint, type SurfaceDrawing, type SurfaceModel } from './surface-drawing';
 import { CanvasPen, SurfaceInks, SvgPen } from './surface-pens';
 import { n } from './svg-markup';
 import { drawTable, setText, tableBlock, type TableCell, type TableContent } from './table-block';
@@ -96,7 +97,7 @@ function turn(degrees: number): number {
 }
 
 const sameView = (a: SurfaceView, b: SurfaceView): boolean =>
-    a.yaw === b.yaw && a.pitch === b.pitch && a.zoom === b.zoom && a.panX === b.panX && a.panY === b.panY && a.flat === b.flat;
+    a.yaw === b.yaw && a.pitch === b.pitch && a.zoom === b.zoom && a.panX === b.panX && a.panY === b.panY && a.flat === b.flat && a.difference === b.difference;
 
 const sameSlice = (a: SurfaceSlice | null, b: SurfaceSlice | null): boolean =>
     a === b || (a !== null && b !== null && a.axis === b.axis && a.value === b.value);
@@ -105,7 +106,7 @@ const sameSlice = (a: SurfaceSlice | null, b: SurfaceSlice | null): boolean =>
 // Razor component rounds it, so a view taken back and raised again is the same view.
 const rounded = (v: SurfaceView): SurfaceView => Object.freeze({
     yaw: roundToDigits(v.yaw, 2), pitch: roundToDigits(v.pitch, 2), zoom: roundToDigits(v.zoom, 4),
-    panX: roundToDigits(v.panX, 4), panY: roundToDigits(v.panY, 4), ...(v.flat === undefined ? {} : { flat: v.flat }),
+    panX: roundToDigits(v.panX, 4), panY: roundToDigits(v.panY, 4), ...(v.flat === undefined ? {} : { flat: v.flat }), ...(v.difference === undefined ? {} : { difference: v.difference }),
 });
 
 const sameTakenView = (a: SurfaceView | null, b: SurfaceView | null): boolean =>
@@ -139,9 +140,13 @@ export class SurfaceElement {
     #slice: SurfaceSlice | null = null;
     #taken: { readonly view: SurfaceView | null; readonly slice: SurfaceSlice | null } | undefined;
 
+    // The difference last shown, and the surface it is of.
+    #less: { readonly of: SurfaceDefinition; readonly definition: SurfaceDefinition } | undefined;
     // The mesh and what it was built from.
     #builtFrom: readonly unknown[] = [];
     #mesh: SurfaceMesh | undefined;
+    // The quoted points it has a place for, each with the surface's height there.
+    #quotes: readonly MeasuredQuote[] = [];
     // The mesh with its colours cut, once it is seen turned.
     #model: SurfaceModel | undefined;
     // Its contours, once it is seen flat (ADR-0948).
@@ -165,6 +170,7 @@ export class SurfaceElement {
     readonly #toolbar: HTMLDivElement;
     readonly #reset: HTMLButtonElement;
     readonly #flatToggle: HTMLButtonElement;
+    readonly #differenceToggle: HTMLButtonElement;
     readonly #tableToggle: HTMLButtonElement;
     readonly #downloads: HTMLSpanElement;
     readonly #svgButton: HTMLButtonElement;
@@ -183,7 +189,8 @@ export class SurfaceElement {
     #sliceHandle: ChartElement | null = null;
     #notes: HTMLUListElement | null = null;
     #notesShape = '';
-    #tableBlock: HTMLDivElement | null = null;
+    // The surface's own table, then those of the one it is compared with and of the points it is held against.
+    #tableBlocks: HTMLDivElement[] = [];
     #tableShape = '';
     #tableOf: SurfaceDefinition | undefined;
     readonly #unlisten: readonly (() => void)[];
@@ -204,6 +211,7 @@ export class SurfaceElement {
         this.#toolbar.setAttribute('role', 'toolbar');
         this.#reset = toolbarButton('ex-chart-surface-reset');
         this.#flatToggle = toolbarButton('ex-chart-surface-flat');
+        this.#differenceToggle = toolbarButton('ex-chart-surface-difference');
         this.#tableToggle = toolbarButton('ex-chart-table-toggle');
         this.#downloads = document.createElement('span');
         this.#downloads.className = 'ex-chart-downloads';
@@ -449,8 +457,27 @@ export class SurfaceElement {
         return flat;
     }
 
+    // Whether it is seen as its difference from the surface it is compared with (ADR-0968).
+    get #isDifference(): boolean {
+        const { compared, difference: first } = this.#options.definition;
+        const { difference = first } = this.#view;
+        return compared !== undefined && difference;
+    }
+
+    // The surface shown: the Consumer's, or its difference from the one it is compared with, a surface of its own.
     get #definition(): SurfaceDefinition {
-        return this.#options.definition;
+        const given = this.#options.definition;
+        if (!this.#isDifference) {
+            return given;
+        }
+        if (this.#less === undefined || this.#less.of !== given) {
+            const definition = given.differenceSurface();
+            if (definition === undefined) {
+                throw new Error('Internal: a surface compared with none is shown as its difference.');
+            }
+            this.#less = { of: given, definition };
+        }
+        return this.#less.definition;
     }
 
     #word(id: string, ...args: readonly string[]): string {
@@ -466,21 +493,23 @@ export class SurfaceElement {
     #rebuild(): void {
         const o = this.#options;
         const flat = this.#flat;
-        const builtFrom = [o.definition, this.#width, this.#height, o.title, o.description, flat];
+        const definition = this.#definition;
+        const builtFrom = [definition, this.#width, this.#height, o.title, o.description, flat];
         if (!builtFrom.every((v, i) => v === this.#builtFrom[i])) {
-            if (this.#builtFrom[0] !== o.definition || this.#mesh === undefined) {
-                this.#mesh = surfaceMesh(o.definition);
+            if (this.#builtFrom[0] !== definition || this.#mesh === undefined) {
+                this.#mesh = surfaceMesh(definition);
+                this.#quotes = measuredQuotes(definition, this.#mesh);
                 this.#contours = undefined;
                 this.#model = undefined;
             }
             if (flat && this.#contours === undefined) {
-                this.#contours = contoursOf(o.definition, this.#mesh);
+                this.#contours = contoursOf(definition, this.#mesh);
             }
             if (!flat && this.#model === undefined) {
-                this.#model = surfaceModel(o.definition, this.#mesh);
+                this.#model = surfaceModel(definition, this.#mesh);
             }
             this.#builtFrom = builtFrom;
-            this.#summary = surfaceSummary(o.definition, o.title, o.description, flat);
+            this.#summary = surfaceSummary(definition, o.title, o.description, flat);
             // A gesture begun against another surface ends unreported, and the point read on it is gone.
             this.#version += 1;
             this.#drag = null;
@@ -646,12 +675,18 @@ export class SurfaceElement {
 
     // The point read in the tooltip changes only when the pointer comes nearer another (ADR-0255).
     #point(point: DrawnSurfacePoint | null, x: number, y: number): void {
-        const tip = point === null || this.#definition.node(point.k)[2] === null ? null : { k: point.k, x, y };
+        const tip = point === null || (this.#quoteAt(point.k) === null && this.#definition.node(point.k)[2] === null) ? null : { k: point.k, x, y };
         if ((tip === null) === (this.#tip === null) && (tip === null || tip.k === this.#tip?.k)) {
             return;
         }
         this.#tip = tip;
         this.#paintTooltip();
+    }
+
+    // The quoted point a drawn point is, counted after the surface's own, or `null` where it is one of those (ADR-0968).
+    #quoteAt(k: number): MeasuredQuote | null {
+        const { nodeCount } = this.#definition;
+        return k < nodeCount ? null : elementAt(this.#quotes, k - nodeCount);
     }
 
     // The positions are the event's offsets on the box itself: the drawing takes no pointer events, so the
@@ -723,9 +758,14 @@ export class SurfaceElement {
         if (pressed.pan) {
             return;
         }
-        const point = this.#nearest(pressed.x, pressed.y);
         const drawing = this.#drawing;
-        if (point === null || drawing === null) {
+        const over = this.#nearest(pressed.x, pressed.y);
+        if (over === null || drawing === null) {
+            return;
+        }
+        // A quoted point stands on no line of the surface's: the click is the surface's point beside it.
+        const point = this.#quoteAt(over.k) === null ? over : nearest(drawing.points, pressed.x, pressed.y, reach);
+        if (point === null) {
             return;
         }
         const axis = sliceAxisAt(drawing, point, pressed.x, pressed.y);
@@ -824,10 +864,13 @@ export class SurfaceElement {
         }
         const button = target.closest('button');
         if (button === this.#reset) {
-            this.#show(this.#definition.flat ? rounded({ ...defaultSurfaceView, flat: false }) : defaultSurfaceView);
+            const { difference } = this.#view;
+            this.#show(rounded({ ...defaultSurfaceView, ...(this.#options.definition.flat ? { flat: false } : {}), ...(difference === undefined ? {} : { difference }) }));
         } else if (button === this.#flatToggle) {
             // The turn it had waits for it.
             this.#show(rounded({ ...this.#view, flat: !this.#flat }));
+        } else if (button === this.#differenceToggle) {
+            this.#show(rounded({ ...this.#view, difference: !this.#isDifference }));
         } else if (button === this.#tableToggle) {
             this.#tableOpen = !this.#tableOpen;
             this.#paint();
@@ -879,10 +922,20 @@ export class SurfaceElement {
         const { title } = this.#options;
         this.#toolbar.setAttribute('aria-label', blank(title) ? this.#word(chartWordIds.surface) : title);
         setText(this.#reset, this.#word(chartWordIds.resetView));
-        const { flat: _, ...held } = this.#held;
+        const { flat: _, difference: __, ...held } = this.#held;
         this.#reset.disabled = this.#flat || sameView(held, defaultSurfaceView);
         setText(this.#flatToggle, this.#word(chartWordIds.contourMap));
         this.#flatToggle.setAttribute('aria-pressed', this.#flat ? 'true' : 'false');
+        // It stands where there is a surface to compare with.
+        if (this.#options.definition.compared === undefined) {
+            this.#differenceToggle.remove();
+        } else {
+            setText(this.#differenceToggle, this.#word(chartWordIds.difference));
+            this.#differenceToggle.setAttribute('aria-pressed', this.#isDifference ? 'true' : 'false');
+            if (!this.#differenceToggle.isConnected) {
+                this.#flatToggle.after(this.#differenceToggle);
+            }
+        }
         setText(this.#tableToggle, this.#word(chartWordIds.table));
         this.#tableToggle.setAttribute('aria-expanded', this.#tableOpen ? 'true' : 'false');
         this.#downloads.setAttribute('aria-label', this.#word(chartWordIds.downloads));
@@ -896,7 +949,21 @@ export class SurfaceElement {
         const font = densityText(this.#density).fontSizePx;
         const lines: (readonly [cls: string, name: string, value: string])[] = [];
         let note: string | null = null;
-        if (tip !== null) {
+        const quoted = tip === null ? null : this.#quoteAt(tip.k);
+        if (quoted !== null) {
+            const { quote, surface } = quoted;
+            if (!blank(quote.name)) {
+                lines.push(['ex-chart-tooltip-line ex-chart-tooltip-position', quote.name, '']);
+            }
+            lines.push(['ex-chart-tooltip-line', nameOr(definition.x.title, 'x'), definition.x.writeValue(quote.x)]);
+            lines.push(['ex-chart-tooltip-line', nameOr(definition.y.title, 'y'), definition.y.writeValue(quote.y)]);
+            lines.push(['ex-chart-tooltip-line ex-chart-tooltip-position', this.#word(chartWordIds.quote), definition.writeZ(quote.z)]);
+            if (surface !== null) {
+                const stands = roundToDigits(valueAt(definition, surface), 12);
+                lines.push(['ex-chart-tooltip-line', nameOr(definition.zTitle, this.#word(chartWordIds.surfaceValue)), definition.writeZ(stands)]);
+                lines.push(['ex-chart-tooltip-line', this.#word(chartWordIds.difference), definition.writeDifference(quote.z, stands)]);
+            }
+        } else if (tip !== null) {
             const [x, y, z] = definition.node(tip.k);
             if (z === null) {
                 throw new Error('Internal: the tooltip reads a hole.');
@@ -909,6 +976,14 @@ export class SurfaceElement {
                 const said = definition.colourOf(tip.k);
                 if (said !== null) {
                     lines.push(['ex-chart-tooltip-line', colour.title, definition.writeColour(said)]);
+                }
+            }
+            const { compared } = definition;
+            if (compared !== undefined) {
+                const other = elementAt(compared.values.flat(), tip.k);
+                if (other !== null) {
+                    lines.push(['ex-chart-tooltip-line', compared.title, definition.writeZ(other)]);
+                    lines.push(['ex-chart-tooltip-line', this.#word(chartWordIds.difference), definition.writeDifference(z, other)]);
                 }
             }
             const method = definition.method;
@@ -991,7 +1066,7 @@ export class SurfaceElement {
     }
 
     #notesShown(): readonly string[] {
-        return [...this.#definition.allNotes, ...(this.#flat ? contourNotes(this.#definition) : []),
+        return [...this.#definition.notesSeen(this.#flat), ...(this.#flat ? contourNotes(this.#definition) : []),
             ...(this.#drawing?.crowded === true ? ['The points stand too close together to be marked.'] : []), ...(this.#sliceNote === null ? [] : [this.#sliceNote])];
     }
 
@@ -1029,16 +1104,42 @@ export class SurfaceElement {
         this.#tableShape = shape;
         this.#tableOf = definition;
         if (!this.#tableOpen) {
-            this.#tableBlock?.remove();
-            this.#tableBlock = null;
+            this.#tableBlocks.splice(0).forEach(block => { block.remove(); });
             return;
         }
         // While the table stays open its block stands, and new data rewrites only the cells whose text changed,
         // so the keyboard and the scroll position stay where the reader left them (ADR-0275's note of 2026-11-09).
-        if (this.#tableBlock === null) {
-            this.#tableBlock = this.#root.appendChild(tableBlock(this.#root.ownerDocument));
-        }
-        drawTable(this.#tableBlock, { caption, ...this.#tableCells(definition) });
+        const compared = definition.comparedSurface();
+        const tables: readonly TableContent[] = [
+            { caption, ...this.#tableCells(definition) },
+            ...(compared === undefined ? [] : [{ caption: compared.zTitle, ...this.#tableCells(compared) }]),
+            ...(definition.quotes.length === 0 ? [] : [{ caption: this.#word(chartWordIds.quotes), ...this.#quoteCells(definition) }]),
+        ];
+        this.#tableBlocks.splice(tables.length).forEach(block => { block.remove(); });
+        tables.forEach((content, i) => {
+            if (i === this.#tableBlocks.length) {
+                this.#tableBlocks.push(this.#root.appendChild(tableBlock(this.#root.ownerDocument)));
+            }
+            drawTable(elementAt(this.#tableBlocks, i), content);
+        });
+    }
+
+    // The points a surface is held against, a row each: where it stands, what was quoted, and how far off the surface it lies (ADR-0968).
+    #quoteCells(definition: SurfaceDefinition): Omit<TableContent, 'caption'> {
+        const measured = new Map(this.#quotes.map(q => [q.quote, q.surface]));
+        const isNamed = definition.quotes.some(q => !blank(q.name));
+        return {
+            head: [...(isNamed ? [''] : []), nameOr(definition.x.title, 'x'), nameOr(definition.y.title, 'y'), this.#word(chartWordIds.quote),
+                nameOr(definition.zTitle, this.#word(chartWordIds.surfaceValue)), this.#word(chartWordIds.difference)].map(text => cell('th', text, 'col')),
+            rows: definition.quotes.map(quote => {
+                const height = measured.get(quote);
+                const stands = height === undefined || height === null ? null : roundToDigits(valueAt(definition, height), 12);
+                return [
+                    ...(isNamed ? [cell('th', blank(quote.name) ? '' : quote.name, 'row')] : []), cell('td', definition.x.writeValue(quote.x)), cell('td', definition.y.writeValue(quote.y)),
+                    cell('td', definition.writeZ(quote.z)), cell('td', stands === null ? '' : definition.writeZ(stands)), cell('td', stands === null ? '' : definition.writeDifference(quote.z, stands)),
+                ];
+            }),
+        };
     }
 
     // The surface's values as cells: a row per y and a column per x, or a mesh's nodes, each where it lies.

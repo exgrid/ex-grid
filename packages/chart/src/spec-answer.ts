@@ -65,7 +65,7 @@ export function answerChartSpec(
     }
     const surface = reading.surface;
     if (surface !== undefined) {
-        const said = except(surface.allNotes, surface.notes).filter(n => !n.startsWith('Interpolated by'));
+        const said = except(surface.allNotes, surface.notes.filter(n => !reading.remarks.includes(n))).filter(n => !n.startsWith('Interpolated by'));
         return { accepted: true, text: [surfaceSummary(surface, reading.title), surfaceFigures(surface), ...said, ...(surface.flat ? contourNotes(surface) : [])].join(' '), reading };
     }
     const definition = reading.definition;

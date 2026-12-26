@@ -676,6 +676,15 @@
 /* From a point beside a hole down to where it stands on the floor. */
 .ex-chart-surface-stem { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1; stroke-opacity: 0.45; stroke-dasharray: 2 2; }
 /* A surface of many faces, between what stands behind it and what stands over it; and an element of each colour it is painted in, seen by nobody. */
+/* The surface it is compared with, bare; the points it is held against, open where they lie under it, with their lines to it; and its levels (ADR-0968). */
+.ex-chart-surface-compared { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-text) 78%, var(--_ex-chart-background)); stroke-width: 1.4; stroke-linecap: square; }
+.ex-chart-surface-gap { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1.5; }
+.ex-chart-surface-quote { fill: var(--_ex-chart-text); stroke: var(--_ex-chart-background); stroke-width: 1; }
+.ex-chart-surface-quote-below { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-text); stroke-width: 1.5; }
+.ex-chart-surface-level { fill: none; stroke: var(--_ex-chart-text); stroke-width: 2.4; stroke-linecap: square; }
+.ex-chart-surface-level-edge { fill: none; stroke: var(--_ex-chart-background); stroke-width: 5; }
+.ex-chart-surface-level-negative { stroke: var(--_ex-chart-negative); }
+.ex-chart-surface-level-positive { stroke: var(--_ex-chart-positive); }
 .ex-chart-surface-canvas, .ex-chart-surface-under { position: absolute; left: 0; top: 0; pointer-events: none; }
 .ex-chart-surface-canvas ~ .ex-chart-surface-svg { position: relative; }
 .ex-chart-surface-inks { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; }
@@ -688,6 +697,7 @@
 .ex-chart-surface-bar-band { stroke: none; }
 .ex-chart-contour { fill: none; stroke: var(--_ex-chart-contour); stroke-width: 1; stroke-opacity: 0.65; stroke-linejoin: round; }
 .ex-chart-contour-centre { stroke-width: 2.2; stroke-opacity: 1; }
+.ex-chart-contour-compared { stroke-dasharray: 5 3; }
 .ex-chart-surface-box-flat .ex-chart-surface-point { fill: var(--_ex-chart-contour); stroke: var(--_ex-chart-contour-edge); stroke-width: 1; paint-order: stroke; opacity: 0.7; }
 .ex-chart-surface-box-flat .ex-chart-surface-slice polyline { stroke: var(--_ex-chart-contour); }
 .ex-chart-surface-box-flat .ex-chart-surface-slice .ex-chart-contour-slice-edge { stroke: var(--_ex-chart-contour-edge); stroke-width: 5; }

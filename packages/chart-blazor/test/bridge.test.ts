@@ -446,7 +446,7 @@ function grid(writing: WireSurfaceGrid['x']['writing']): WireSurfaceGrid {
         x: { title: 'Strike', values: [0.5, 1.25, 2], scale: 'proportional', writing, formatCode: null, formatScript: null },
         y: { title: 'Tenor', values: ['1M', '1Y'], scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: [[1, 2, 3], [4, 5, 6]],
-        method: null, interpolated: null, sampled: false, zTitle: 'Vol', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, sampled: false, zTitle: 'Vol', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     };
 }
 
@@ -504,11 +504,24 @@ describe('a surface .NET wrote', () => {
         expect(labels(true)).not.toContain('0.25');
     });
 
+    it('ADR-0968: the surface another is compared with, its quoted points and its levels cross with it', () => {
+        const wire = grid(null);
+        const plain = readSurface(wire);
+        expect([plain.compared, plain.difference, plain.quotes, plain.levels]).toEqual([undefined, false, [], []]);
+        const read = readSurface({
+            ...wire, difference: true, compared: { title: 'Yesterday', values: [[1, 1, null], [4, 4, 4]] },
+            quotes: [{ x: 1, y: '1M', z: 1.5, name: 'A' }, { x: 2, y: '1Y', z: 5, name: null }], levels: [{ value: 4, name: 'Limit', tone: 'negative' }, { value: 2, name: 'Watch', tone: null }],
+        });
+        expect([read.compared?.title, read.compared?.values, read.difference]).toEqual(['Yesterday', [[1, 1, null], [4, 4, 4]], true]);
+        expect(read.quotes).toEqual([{ x: 1, y: '1M', z: 1.5, name: 'A' }, { x: 2, y: '1Y', z: 5 }]);
+        expect(read.levels).toEqual([{ value: 4, name: 'Limit', tone: 'negative' }, { value: 2, name: 'Watch' }]);
+    });
+
     it('ADR-0370: a mesh\'s plain writing reaches its axes', () => {
         const mesh = readSurface({
             form: 'triangles', xTitle: 'x', yTitle: 'y', xScale: 'proportional', yScale: 'proportional', xWriting: 'plain', yWriting: null,
             xFormatCode: null, yFormatCode: null, xFormatScript: null, yFormatScript: null,
-            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, zTexts: null,
+            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], zTexts: null,
             zFormatCode: null, zFormatScript: null, notes: [],
         });
         expect(mesh.x.writeValue(1)).toBe(mesh.x.writeTick(1));
@@ -565,7 +578,7 @@ const surfaceJson = (circuit: boolean, side = 2): string => JSON.stringify({
         x: { title: 'x', values: Array.from({ length: side }, (_, i) => i + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         y: { title: 'y', values: Array.from({ length: side }, (_, j) => j + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: Array.from({ length: side }, (_row, j) => Array.from({ length: side }, (_column, i) => i + j * side + 1)),
-        method: null, interpolated: null, sampled: false, zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, sampled: false, zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, compared: null, difference: false, quotes: [], levels: [], zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     },
     generation: 1,
 });

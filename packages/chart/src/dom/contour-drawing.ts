@@ -6,8 +6,9 @@ import { elementAt } from '../must';
 import { greatest } from '../numbers';
 import { toNumber } from '../values';
 import type { SurfaceDefinition } from '../surface';
-import type { SurfaceMesh, SurfaceMeshPoint } from '../surface-mesh';
-import { barRoom, colourBar, emptyDrawing, f1, labelClass, labelOf, line, nearest, overlap, text, titleClass, type DrawnSurfacePoint, type Label, type Screen, type SurfaceDrawing, type SurfaceFont } from './surface-drawing';
+import { comparedHeights, measuredQuotes, type MeasuredQuote, type SurfaceMesh, type SurfaceMeshPoint } from '../surface-mesh';
+import { quoteRadius } from './surface-beside';
+import { barRoom, colourBar, emptyDrawing, f1, labelClass, labelOf, levelsOf, line, nearest, overlap, quoteReach, text, titleClass, type DrawnSurfacePoint, type Label, type Screen, type SurfaceDrawing, type SurfaceFont } from './surface-drawing';
 import { element, escapeText } from './svg-markup';
 
 /** A surface's contours: its lines and the runs of each, and its colours and where each band lies at its foot or above. */
@@ -20,6 +21,10 @@ export interface Contours {
     readonly ground: FloorArea | null;
     /** What the colours say where that is not the height (ADR-0967). */
     readonly colourTitle: string | null;
+    /** The same lines of the surface it is compared with, the points it is held against, and the runs of each value it is read against (ADR-0968). */
+    readonly compared: readonly FloorArea[];
+    readonly quotes: readonly MeasuredQuote[];
+    readonly held: readonly { readonly name: string; readonly cls: string; readonly runs: FloorArea }[];
 }
 
 /** The contours of `definition`, whose mesh is `mesh`. */
@@ -27,10 +32,13 @@ export function contoursOf(definition: SurfaceDefinition, mesh: SurfaceMesh): Co
     const levels = contourLevels(definition);
     const colours = colourLevels(definition);
     const { colour } = definition;
+    const heights = comparedHeights(definition);
     const coloured = colour === undefined ? mesh : colouredMesh(definition, mesh);
     return {
         levels, colours, runs: contourRuns(mesh, levels.lines.map(l => l.value)), ground: colour === undefined ? null : elementAt(areasAbove(mesh, [-Infinity]), 0),
         colourTitle: colour === undefined ? null : colour.title,
+        compared: heights === null ? [] : contourRuns(standing(mesh, heights), levels.lines.map(l => l.value)), quotes: measuredQuotes(definition, mesh),
+        held: levelsOf(definition).map(({ name, cls, height }) => ({ name, cls, runs: elementAt(contourRuns(mesh, [height]), 0) })),
         // The lowest band lies wherever there is a value, those below its foot too.
         areas: areasAbove(coloured, colours.bands.map((b, i) => (i === 0 ? -Infinity : b.from))),
     };
@@ -38,15 +46,20 @@ export function contoursOf(definition: SurfaceDefinition, mesh: SurfaceMesh): Co
 
 // The mesh with what its points are coloured by in place of their heights, and no face where one of its corners has none.
 function colouredMesh(definition: SurfaceDefinition, mesh: SurfaceMesh): SurfaceMesh {
-    const nodes = mesh.nodes.map((n, k) => {
+    return standing(mesh, mesh.nodes.map((n, k) => {
         const value = n.z === null ? null : definition.colourOf(k);
-        return { ...n, z: value === null ? null : toNumber(value) };
-    });
+        return value === null ? null : toNumber(value);
+    }));
+}
+
+// The mesh with its points at other heights.
+function standing(mesh: SurfaceMesh, heights: readonly (number | null)[]): SurfaceMesh {
+    const nodes = mesh.nodes.map((n, k) => ({ ...n, z: elementAt(heights, k) }));
     return { ...mesh, nodes, faces: mesh.faces.filter(f => f.corners.every(k => elementAt(nodes, k).z !== null)) };
 }
 
 /** Draws `mesh` flat in a box `width` by `height`, with `slice` drawn on it. */
-export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, ground: held, colourTitle }: Contours, slice: readonly (readonly SurfaceMeshPoint[])[] | null,
+export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, ground: bare, colourTitle, compared, quotes, held }: Contours, slice: readonly (readonly SurfaceMeshPoint[])[] | null,
     width: number, height: number, font: SurfaceFont): SurfaceDrawing {
     const em = font.fontSizePx;
     const written = mesh.yLines.flatMap(t => (t.label === null ? [] : [font.textWidthPx(t.label)]));
@@ -73,12 +86,20 @@ export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, 
     // Each band over the one below it, so that nothing shows between two.
     const filled = (area: FloorArea, cls: string): string => (area.length === 0 ? '' : element('path', [['d', area.map(run => `${pathOf(run.map(at))}Z`).join('')], ['class', cls]]));
     markup += element('g', [['class', 'ex-chart-contour-bands']],
-        (held === null ? '' : filled(held, 'ex-chart-surface-bare')) + areas.map((area, i) => filled(area, `${heat}${String(elementAt(colours.bands, i).band)}`)).join(''));
+        (bare === null ? '' : filled(bare, 'ex-chart-surface-bare')) + areas.map((area, i) => filled(area, `${heat}${String(elementAt(colours.bands, i).band)}`)).join(''));
 
     const drawnRuns = runs.map(of => of.map(run => run.map(at)));
     markup += element('g', [['class', 'ex-chart-contour-lines']], drawnRuns.map((of, i) => (of.length === 0 ? ''
         : element('path', [['d', of.map(pathOf).join('')],
             ['class', elementAt(levels.lines, i).value === levels.centre ? 'ex-chart-contour ex-chart-contour-centre' : 'ex-chart-contour']]))).join(''));
+    // The other surface's lines broken, and over them all the values it is read against.
+    const pathed = (area: FloorArea, cls: string): string => (area.length === 0 ? '' : element('path', [['d', area.map(run => pathOf(run.map(at))).join('')], ['class', cls]]));
+    if (compared.length > 0) {
+        markup += element('g', [['class', 'ex-chart-contour-lines']], compared.map(area => pathed(area, 'ex-chart-contour ex-chart-contour-compared')).join(''));
+    }
+    if (held.length > 0) {
+        markup += element('g', [['class', 'ex-chart-contour-lines']], held.map(l => pathed(l.runs, 'ex-chart-surface-level-edge') + pathed(l.runs, l.cls)).join(''));
+    }
 
     // A mark at each value the data holds, as large as they do not touch, and none where it would be no mark.
     const [nx, ny] = [mesh.columns.length, mesh.rows.length];
@@ -102,6 +123,13 @@ export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, 
     });
     const crowded = quoted > 0 && r < 0.8;
     markup += element('g', [['class', 'ex-chart-surface-points']], crowded ? '' : marks);
+    const quotePlaces = quotes.map((q, i): DrawnSurfacePoint => ({ k: mesh.nodes.length + i, x: at(q)[0], y: at(q)[1] }));
+    if (quotes.length > 0) {
+        markup += element('g', [['class', 'ex-chart-surface-quotes']], quotes.map(({ z, surface }, i) => {
+            const { x, y } = elementAt(quotePlaces, i);
+            return element('circle', [['cx', f1(x)], ['cy', f1(y)], ['r', f1(quoteRadius)], ['class', surface === null || z >= surface ? 'ex-chart-surface-quote' : 'ex-chart-surface-quote ex-chart-surface-quote-below']]);
+        }).join(''));
+    }
     if (slice !== null && slice.length > 0) {
         markup += element('g', [['class', 'ex-chart-surface-slice']],
             slice.map(run => {
@@ -110,7 +138,7 @@ export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, 
                 return `${element('polyline', [['points', along], ['class', 'ex-chart-contour-slice-edge']])}${element('polyline', [['points', along], ['stroke-dasharray', '7 3']])}`;
             }).join(''));
     }
-    markup += element('g', [['class', 'ex-chart-contour-labels']], alongLines(drawnRuns, levels.lines.map(l => labelOf(l.label)), { left, right, top, bottom }, font));
+    markup += element('g', [['class', 'ex-chart-contour-labels']], alongLines([...held.map(l => l.runs.map(run => run.map(at))), ...drawnRuns], [...held.map(l => l.name), ...levels.lines.map(l => labelOf(l.label))], { left, right, top, bottom }, font));
 
     // The axes' values, each with a tick, one that would lie on the one before it left out; and the titles.
     let marked = element('rect', [['x', f1(left)], ['y', f1(top)], ['width', f1(wide)], ['height', f1(high)], ['class', 'ex-chart-surface-bar-frame']]);
@@ -150,7 +178,7 @@ export function drawContours(mesh: SurfaceMesh, { levels, areas, runs, colours, 
         return p === undefined ? [] : [p];
     });
     return {
-        ...emptyDrawing, under: markup, points, pick: (x, y, reach) => nearest(points, x, y, reach), crowded,
+        ...emptyDrawing, under: markup, points, pick: (x, y, reach) => { const quote = nearest(quotePlaces, x, y, quoteReach); return quote === null ? nearest(points, x, y, reach) : quote; }, crowded,
         rows: mesh.rows.map(through), columns: mesh.columns.map(through), steps: { x: [wide / 10, 0], y: [0, -high / 10] },
     };
 }

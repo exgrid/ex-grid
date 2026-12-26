@@ -1357,20 +1357,63 @@ ExChart.Engine.SurfaceColour.FormatScript.init -> void
 ExChart.Engine.SurfaceColour.SurfaceColour(string! title, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!>! values) -> void
 ExChart.Engine.SurfaceColour.Title.get -> string!
 ExChart.Engine.SurfaceColour.Values.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!>!
+ExChart.Engine.SurfaceCompared
+ExChart.Engine.SurfaceCompared.<Clone>$() -> ExChart.Engine.SurfaceCompared!
+ExChart.Engine.SurfaceCompared.Equals(ExChart.Engine.SurfaceCompared? other) -> bool
+ExChart.Engine.SurfaceCompared.SurfaceCompared(string! title, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!>! values) -> void
+ExChart.Engine.SurfaceCompared.Title.get -> string!
+ExChart.Engine.SurfaceCompared.Values.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!>!
 ExChart.Engine.SurfaceDefinition.Colour.get -> ExChart.Engine.SurfaceColour?
 ExChart.Engine.SurfaceDefinition.Colour.init -> void
+ExChart.Engine.SurfaceDefinition.Compared.get -> ExChart.Engine.SurfaceCompared?
+ExChart.Engine.SurfaceDefinition.Compared.init -> void
+ExChart.Engine.SurfaceDefinition.ComparedSurface() -> ExChart.Engine.SurfaceDefinition?
 ExChart.Engine.SurfaceDefinition.Contours.get -> System.Collections.Generic.IReadOnlyList<double>?
 ExChart.Engine.SurfaceDefinition.Contours.init -> void
+ExChart.Engine.SurfaceDefinition.Difference.get -> bool
+ExChart.Engine.SurfaceDefinition.Difference.init -> void
+ExChart.Engine.SurfaceDefinition.DifferenceSurface() -> ExChart.Engine.SurfaceDefinition?
 ExChart.Engine.SurfaceDefinition.Flat.get -> bool
 ExChart.Engine.SurfaceDefinition.Flat.init -> void
 ExChart.Engine.SurfaceDefinition.FloorContours.get -> bool
 ExChart.Engine.SurfaceDefinition.FloorContours.init -> void
 ExChart.Engine.SurfaceDefinition.IsSampled.get -> bool
 ExChart.Engine.SurfaceDefinition.IsSampled.init -> void
+ExChart.Engine.SurfaceDefinition.Levels.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.SurfaceLevel!>!
+ExChart.Engine.SurfaceDefinition.Levels.init -> void
+ExChart.Engine.SurfaceDefinition.Quotes.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.SurfaceQuote!>!
+ExChart.Engine.SurfaceDefinition.Quotes.init -> void
 ExChart.Engine.SurfaceDefinition.Table(System.Func<object!, object!, ExChart.Engine.ChartValue?>! at) -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!>!
 ExChart.Engine.SurfaceDefinition.Wireframe.get -> bool
 ExChart.Engine.SurfaceDefinition.Wireframe.init -> void
 ExChart.Engine.SurfaceDefinition.WriteColour(ExChart.Engine.ChartValue value) -> string!
+ExChart.Engine.SurfaceDefinition.WriteDifference(ExChart.Engine.ChartValue value, ExChart.Engine.ChartValue from) -> string!
+ExChart.Engine.SurfaceLevel
+ExChart.Engine.SurfaceLevel.<Clone>$() -> ExChart.Engine.SurfaceLevel!
+ExChart.Engine.SurfaceLevel.Deconstruct(out ExChart.Engine.ChartValue Value, out string! Name, out ExChart.Engine.ReferenceTone? Tone) -> void
+ExChart.Engine.SurfaceLevel.Equals(ExChart.Engine.SurfaceLevel? other) -> bool
+ExChart.Engine.SurfaceLevel.Name.get -> string!
+ExChart.Engine.SurfaceLevel.Name.init -> void
+ExChart.Engine.SurfaceLevel.SurfaceLevel(ExChart.Engine.ChartValue Value, string! Name, ExChart.Engine.ReferenceTone? Tone = null) -> void
+ExChart.Engine.SurfaceLevel.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.SurfaceLevel.Tone.init -> void
+ExChart.Engine.SurfaceLevel.Value.get -> ExChart.Engine.ChartValue
+ExChart.Engine.SurfaceLevel.Value.init -> void
+ExChart.Engine.SurfaceQuote
+ExChart.Engine.SurfaceQuote.<Clone>$() -> ExChart.Engine.SurfaceQuote!
+ExChart.Engine.SurfaceQuote.Deconstruct(out object! X, out object! Y, out ExChart.Engine.ChartValue Z, out string? Name) -> void
+ExChart.Engine.SurfaceQuote.Equals(ExChart.Engine.SurfaceQuote? other) -> bool
+ExChart.Engine.SurfaceQuote.Name.get -> string?
+ExChart.Engine.SurfaceQuote.Name.init -> void
+ExChart.Engine.SurfaceQuote.SurfaceQuote(object! X, object! Y, ExChart.Engine.ChartValue Z, string? Name = null) -> void
+ExChart.Engine.SurfaceQuote.X.get -> object!
+ExChart.Engine.SurfaceQuote.X.init -> void
+ExChart.Engine.SurfaceQuote.Y.get -> object!
+ExChart.Engine.SurfaceQuote.Y.init -> void
+ExChart.Engine.SurfaceQuote.Z.get -> ExChart.Engine.ChartValue
+ExChart.Engine.SurfaceQuote.Z.init -> void
+ExChart.Engine.SurfaceView.Difference.get -> bool?
+ExChart.Engine.SurfaceView.Difference.init -> void
 ExChart.Engine.SurfaceView.Flat.get -> bool?
 ExChart.Engine.SurfaceView.Flat.init -> void
 ExChart.Engine.TargetValue
@@ -1637,6 +1680,15 @@ override ExChart.Engine.SpanEnds.ToString() -> string!
 override ExChart.Engine.SurfaceColour.Equals(object? obj) -> bool
 override ExChart.Engine.SurfaceColour.GetHashCode() -> int
 override ExChart.Engine.SurfaceColour.ToString() -> string!
+override ExChart.Engine.SurfaceCompared.Equals(object? obj) -> bool
+override ExChart.Engine.SurfaceCompared.GetHashCode() -> int
+override ExChart.Engine.SurfaceCompared.ToString() -> string!
+override ExChart.Engine.SurfaceLevel.Equals(object? obj) -> bool
+override ExChart.Engine.SurfaceLevel.GetHashCode() -> int
+override ExChart.Engine.SurfaceLevel.ToString() -> string!
+override ExChart.Engine.SurfaceQuote.Equals(object? obj) -> bool
+override ExChart.Engine.SurfaceQuote.GetHashCode() -> int
+override ExChart.Engine.SurfaceQuote.ToString() -> string!
 override ExChart.Engine.TargetValue.Equals(object? obj) -> bool
 override ExChart.Engine.TargetValue.GetHashCode() -> int
 override ExChart.Engine.TargetValue.ToString() -> string!
@@ -1854,7 +1906,13 @@ static ExChart.Engine.SpanEnds.operator !=(ExChart.Engine.SpanEnds? left, ExChar
 static ExChart.Engine.SpanEnds.operator ==(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
 static ExChart.Engine.SurfaceColour.operator !=(ExChart.Engine.SurfaceColour? left, ExChart.Engine.SurfaceColour? right) -> bool
 static ExChart.Engine.SurfaceColour.operator ==(ExChart.Engine.SurfaceColour? left, ExChart.Engine.SurfaceColour? right) -> bool
+static ExChart.Engine.SurfaceCompared.operator !=(ExChart.Engine.SurfaceCompared? left, ExChart.Engine.SurfaceCompared? right) -> bool
+static ExChart.Engine.SurfaceCompared.operator ==(ExChart.Engine.SurfaceCompared? left, ExChart.Engine.SurfaceCompared? right) -> bool
+static ExChart.Engine.SurfaceLevel.operator !=(ExChart.Engine.SurfaceLevel? left, ExChart.Engine.SurfaceLevel? right) -> bool
+static ExChart.Engine.SurfaceLevel.operator ==(ExChart.Engine.SurfaceLevel? left, ExChart.Engine.SurfaceLevel? right) -> bool
 static ExChart.Engine.SurfaceMesh.Figures(ExChart.Engine.SurfaceDefinition! definition) -> string!
+static ExChart.Engine.SurfaceQuote.operator !=(ExChart.Engine.SurfaceQuote? left, ExChart.Engine.SurfaceQuote? right) -> bool
+static ExChart.Engine.SurfaceQuote.operator ==(ExChart.Engine.SurfaceQuote? left, ExChart.Engine.SurfaceQuote? right) -> bool
 static ExChart.Engine.TargetValue.operator !=(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 static ExChart.Engine.TaskDrawing.operator !=(ExChart.Engine.TaskDrawing? left, ExChart.Engine.TaskDrawing? right) -> bool

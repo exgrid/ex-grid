@@ -36,7 +36,7 @@ import { writePath } from './parts';
 import { figure, rankOrder, rankingNote, reachedAlong, reachedNote } from './ranking';
 import type { SelectedPoint } from './selected-points';
 import { hasTwoEnds, sketchKinds, type Sketch, type SketchEnd, type SketchKind } from './sketches';
-import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceScaleOptions, type SurfaceTriangle } from './surface';
+import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceLevel, type SurfaceNode, type SurfaceQuote, type SurfaceScaleOptions, type SurfaceTriangle } from './surface';
 import { ChartRefusedError, readCode, toNumber, writePosition } from './values';
 
 /**
@@ -83,6 +83,8 @@ export type ChartSpecReadingOptions =
         readonly title: string;
         /** The surface, its points read from the tables the spec names (ADR-0274). */
         readonly surface: SurfaceDefinition;
+        /** What reading the spec against its tables found to say (ADR-0812), which the surface's Notes say too; none by default. */
+        readonly remarks?: readonly string[];
     };
 
 /** A Chart Spec read: its title, and the Chart Definition or the 3D surface it describes. */
@@ -104,7 +106,7 @@ export class ChartSpecReading {
         if ('surface' in options) {
             this.#definition = undefined;
             this.#surface = options.surface;
-            this.#remarks = Object.freeze([]);
+            this.#remarks = Object.freeze(options.remarks === undefined ? [] : [...options.remarks]);
             this.#rowsAt = undefined;
             this.#opened = Object.freeze([]);
             this.#opensInto = Object.freeze([]);
@@ -296,9 +298,12 @@ const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisB
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
-    'xFormat', 'yFormat', 'zFormat', 'colour', 'wireframe', 'floorContours',
+    'xFormat', 'yFormat', 'zFormat', 'colour', 'wireframe', 'floorContours', 'compared', 'difference', 'quotes', 'levels',
 ];
 const surfaceColourKeys = ['column', 'title', 'format', 'centre'];
+const surfaceComparedKeys = ['data', 'column', 'title'];
+const surfaceQuoteKeys = ['data', 'x', 'y', 'z', 'name'];
+const surfaceLevelKeys = ['value', 'name', 'tone'];
 const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill', 'periods', 'shows', 'navigator', 'crosshair', 'grouped'];
 const sketchKeys = ['kind', 'from', 'to', 'text', 'tone', 'panel', 'axis'];
@@ -829,6 +834,15 @@ interface SurfaceAsked {
     };
     /** Another value its faces are coloured by: the column that holds it, and how it is said (ADR-0967). */
     readonly colour: undefined | { readonly column: string; readonly title: string; readonly formatCode?: string; readonly centre?: number };
+    /** The surface it is compared with: a column of its own rows, or of another table whose rows stand at the same places (ADR-0968). */
+    readonly compared: undefined | { readonly at: string; readonly handle: string; readonly table: ChartData; readonly isOwn: boolean; readonly column: string; readonly title: string };
+    readonly difference: boolean;
+    /** The points it is held against, a row each. */
+    readonly quotes: undefined | {
+        readonly at: string; readonly handle: string; readonly table: ChartData; readonly x: string; readonly y: string; readonly z: string; readonly name: string | undefined;
+    };
+    /** The values it is read against. */
+    readonly levels: readonly SurfaceLevel[];
     /** Of a grid: how the values it marks interpolated were made, and the column that marks them. */
     readonly method: string | undefined;
     readonly interpolated: string | undefined;
@@ -877,7 +891,8 @@ class Reader {
             if (this.#opened.length > 0) {
                 throw notOpened(this.#opened, 0);
             }
-            return new ChartSpecReading({ title, surface: this.#surface(this.#surfaceAsked(surfaceElement, 'surface'), notes) });
+            const surface = this.#surface(this.#surfaceAsked(surfaceElement, 'surface'), notes);
+            return new ChartSpecReading({ title, surface, remarks: [...this.#remarks] });
         }
         const axisElement = objectMember(root, 'axis', '');
         known(axisElement, 'axis', axisKeys);
@@ -2155,8 +2170,15 @@ class Reader {
         const wireframe = optionalBool(s, 'wireframe', path) === true;
         const floorContours = optionalBool(s, 'floorContours', path) === true;
         const colour = this.#surfaceColour(s, path, handle, table);
+        const compared = this.#surfaceCompared(s, path, handle, table);
+        const difference = optionalBool(s, 'difference', path) === true;
+        if (difference && compared === undefined) {
+            throw refuse(`${path}.difference`, `${path}.difference shows how far the surface lies from another: name that one in ${path}.compared.`);
+        }
+        const quotes = this.#surfaceQuotes(s, path);
+        const levels = this.#surfaceLevels(s, path);
         const asked = {
-            path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, colour,
+            path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, colour, compared, difference, quotes, levels,
             scaled: {
                 zScale, ...(centre === undefined ? {} : { centre }), flat, ...(contours === undefined ? {} : { contours }), ...(zFormat === undefined ? {} : { zFormatCode: zFormat }),
                 wireframe, floorContours,
@@ -2217,23 +2239,138 @@ class Reader {
         return { column, title, ...(formatCode === undefined ? {} : { formatCode }), ...(centre === undefined ? {} : { centre }) };
     }
 
+    // The surface it is compared with (ADR-0968): another column of its rows, or one of another table, whose rows stand at the same places.
+    #surfaceCompared(s: JsonObject, path: string, own: string, ownTable: ChartData): SurfaceAsked['compared'] {
+        const given = jsonMember(s, 'compared');
+        if (given === undefined) {
+            return undefined;
+        }
+        const at = `${path}.compared`;
+        if (!isJsonObject(given)) {
+            throw refuse(at, `${at} is a JSON object naming the column of the surface it is compared with.`);
+        }
+        known(given, at, surfaceComparedKeys);
+        const other = optionalString(given, 'data', at);
+        const [handle, table] = other === undefined ? [own, ownTable] : [other, this.#table(other, `${at}.data`)];
+        const column = requiredColumn(given, 'column', at, handle, table);
+        const title = optionalString(given, 'title', at) ?? column;
+        if (other !== undefined) {
+            for (const key of jsonMember(s, 'triangles') === undefined ? ['x', 'y'] : ['key']) {
+                const name = optionalString(s, key, path);
+                if (name !== undefined && !table.columns.includes(name)) {
+                    throw refuse(`${at}.data`, `${at}.data: "${handle}" has no column "${name}", by which its rows stand where the surface's do; its columns are ${table.columns.join(', ')}.`);
+                }
+            }
+        }
+        return { at, handle, table, isOwn: other === undefined, column, title };
+    }
+
+    // The points a surface was made from, or is held against (ADR-0968): a table of them, a row each.
+    #surfaceQuotes(s: JsonObject, path: string): SurfaceAsked['quotes'] {
+        const given = jsonMember(s, 'quotes');
+        if (given === undefined) {
+            return undefined;
+        }
+        const at = `${path}.quotes`;
+        if (!isJsonObject(given)) {
+            throw refuse(at, `${at} is a JSON object naming the table of the points the surface is held against.`);
+        }
+        known(given, at, surfaceQuoteKeys);
+        const handle = requiredString(given, 'data', at, 'the Data Handle of the table of the quoted points');
+        const table = this.#table(handle, `${at}.data`);
+        const [x, y, z] = [requiredColumn(given, 'x', at, handle, table), requiredColumn(given, 'y', at, handle, table), requiredColumn(given, 'z', at, handle, table)];
+        return { at, handle, table, x, y, z, name: optionalColumn(given, 'name', at, handle, table) };
+    }
+
+    // The values a surface is read against (ADR-0968), each written or read from a table as a Reference Line's is; one the data does not hold is a remark.
+    #surfaceLevels(s: JsonObject, path: string): readonly SurfaceLevel[] {
+        const given = jsonMember(s, 'levels');
+        if (given === undefined) {
+            return [];
+        }
+        const at = `${path}.levels`;
+        if (!isJsonArray(given)) {
+            throw refuse(at, `${at} is a list of the values the surface is read against, each with its name, such as {"value": 500, "name": "Limit"}.`);
+        }
+        return given.flatMap((l, i): SurfaceLevel[] => {
+            const own = `${at}[${String(i)}]`;
+            if (!isJsonObject(l)) {
+                throw refuse(own, `${own} is a JSON object.`);
+            }
+            known(l, own, surfaceLevelKeys);
+            const name = requiredString(l, 'name', own, 'what the value is, such as Limit or Target');
+            const tone = jsonMember(l, 'tone') === undefined ? undefined : choice(l, 'tone', own, toneChoices, 'what the line means');
+            const said = jsonMember(l, 'value');
+            if (said === undefined) {
+                throw missing(own, 'value', 'the number the surface is read against, or the column it is read from');
+            }
+            const written: string[] = [];
+            const value = this.#lineValue(said, `${own}.value`, name, undefined, written);
+            if (value === undefined) {
+                return [];
+            }
+            for (const number of written) {
+                this.#remarks.add(`${name}: ${number} is written in the Chart Spec, not read from the data.`);
+            }
+            return [{ value, name, ...(tone === undefined ? {} : { tone }) }];
+        });
+    }
+
+    // The values of the surface another is compared with where its own rows stand, by the count of each point in the surface's table. A row that stands at no
+    // point of the surface's is left out, and said to be.
+    #comparedAt({ at, handle, table, column, title }: NonNullable<SurfaceAsked['compared']>, placeOf: (row: number) => number | undefined, count: number): readonly (ChartValue | null)[] {
+        const values = Array.from({ length: count }, (): ChartValue | null => null);
+        const taken = new Map<number, number>();
+        let elsewhere = 0;
+        for (let r = 0; r < table.rowCount; r++) {
+            const k = placeOf(r);
+            if (k === undefined) {
+                elsewhere++;
+                continue;
+            }
+            const before = taken.get(k);
+            if (before !== undefined) {
+                throw refuse(`${at}.data`, `${at}: rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" stand at one point of the surface; a point holds one value.`);
+            }
+            taken.set(k, r);
+            values[k] = valueOf(cell(table, column, r, handle), `${at}.column`, handle, r);
+        }
+        if (elsewhere > 0) {
+            this.#remarks.add(`${title}: ${grouped(elsewhere)} ${elsewhere === 1 ? 'row stands' : 'rows stand'} at no point of the surface, and ${elsewhere === 1 ? 'is' : 'are'} left out.`);
+        }
+        return values;
+    }
+
     // The surface of the rows (ADR-0274): a grid they lie on, or the Consumer's triangles over keyed nodes (ADR-0311);
     // its colours' centre (ADR-0310) and its scales (ADR-0312). Nothing is interpolated: rows that form no grid
     // are refused, as SurfaceDefinition.fromPoints refuses them.
     #surface(asked: SurfaceAsked, notes: readonly string[]): SurfaceDefinition {
-        const { path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, scaled, colour, method, interpolated, mesh } = asked;
+        const { path, handle, table, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, xFormat, yFormat, scaled, colour, compared, difference, quotes, levels, method, interpolated, mesh } = asked;
         const rows = table.rowCount;
         const valuesOf = (column: string, at: string): readonly (ChartValue | null)[] => Array.from({ length: rows }, (_, r) => valueOf(cell(table, column, r, handle), at, handle, r));
         const zs = valuesOf(z, `${path}.z`);
         const colours = colour === undefined ? undefined : valuesOf(colour.column, `${path}.colour.column`);
-        // What is said beside the values, each column in the surface's own shape.
-        const beside = (shaped: (values: readonly (ChartValue | null)[]) => readonly (readonly (ChartValue | null)[])[]): SurfaceScaleOptions => {
-            if (colour === undefined || colours === undefined) {
-                return {};
-            }
-            const { title, formatCode, centre } = colour;
-            return { colour: { title, values: shaped(colours), ...(formatCode === undefined ? {} : { formatCode }), ...(centre === undefined ? {} : { centre }) } };
-        };
+        const others = compared?.isOwn === true ? valuesOf(compared.column, `${compared.at}.column`) : undefined;
+        // What is said beside the values, each column in the surface's own shape; `standing` are the values of the one it is compared with at the rows of another
+        // table, and `placed` where the quoted points stand.
+        const beside = (shaped: (values: readonly (ChartValue | null)[]) => readonly (readonly (ChartValue | null)[])[],
+            standing: () => readonly (readonly (ChartValue | null)[])[], placed: () => readonly SurfaceQuote[]): SurfaceScaleOptions => ({
+            ...(colour === undefined || colours === undefined ? {} : {
+                colour: {
+                    title: colour.title, values: shaped(colours), ...(colour.formatCode === undefined ? {} : { formatCode: colour.formatCode }),
+                    ...(colour.centre === undefined ? {} : { centre: colour.centre }),
+                },
+            }),
+            ...(compared === undefined ? {} : { compared: { title: compared.title, values: others === undefined ? standing() : shaped(others) }, difference }),
+            ...(quotes === undefined ? {} : { quotes: placed() }),
+            levels,
+        });
+        // The quoted points a row says, one without a value being none.
+        const quotesAt = (placeOf: (row: number) => Pick<SurfaceQuote, 'x' | 'y'>): readonly SurfaceQuote[] => (quotes === undefined ? [] : Array.from({ length: quotes.table.rowCount }, (_, r) => r).flatMap(r => {
+            const value = valueOf(cell(quotes.table, quotes.z, r, quotes.handle), `${quotes.at}.z`, quotes.handle, r);
+            const name = quotes.name === undefined ? null : cell(quotes.table, quotes.name, r, quotes.handle);
+            return value === null ? [] : [{ ...placeOf(r), z: value, ...(name === null ? {} : { name: cellText(name) }) }];
+        }));
 
         let surface: SurfaceDefinition;
         if (mesh !== undefined) {
@@ -2274,13 +2411,23 @@ class Reader {
                     defined(`${path}.${formatKey}`, () => surfaceWriter(title, [...new Set(positions)].toSorted((a, b) => a - b), code, false));
                 }
             }
+            const stands = beside(values => [values], () => {
+                const { at: from, handle: other, table: otherTable } = the(compared);
+                return [this.#comparedAt(the(compared), r => index.get(keyOf(cell(otherTable, key, r, other), `${from}.data`, other, r)), rows)];
+            }, () => {
+                const { at: from, handle: other, table: otherTable, x: xOf, y: yOf } = the(quotes);
+                return quotesAt(r => ({
+                    x: meshPosition(cell(otherTable, xOf, r, other), `${from}.x`, other, r), y: meshPosition(cell(otherTable, yOf, r, other), `${from}.y`, other, r),
+                }));
+            });
             surface = defined(path, () => SurfaceDefinition.fromTriangles({
                 nodes, triangles, xTitle, yTitle, zTitle,
                 xScale: xScale === undefined ? 'proportional' : xScale,
                 yScale: yScale === undefined ? 'proportional' : yScale,
                 ...(xFormat === undefined ? {} : { xFormatCode: xFormat }),
                 ...(yFormat === undefined ? {} : { yFormatCode: yFormat }),
-                notes, ...scaled, ...beside(values => [values]),
+                ...scaled, ...stands,
+                notes: [...notes, ...this.#remarks],
             }));
         } else {
             const xs = gridValues(table, x, `${path}.x`, `${path}.xScale`, handle, xScale);
@@ -2325,13 +2472,40 @@ class Reader {
             };
             const xWriting = writingOf(xs, xTitle, xFormat, `${path}.xFormat`);
             const yWriting = writingOf(ys, yTitle, yFormat, `${path}.yFormat`);
+            const placesOf = (own: GridValues, column: string, other: string, otherTable: ChartData, at: string, name: string): GridValues => {
+                const found = gridValues(otherTable, column, at, at, other, undefined);
+                if (found.kind !== undefined && own.kind !== undefined && found.kind !== own.kind) {
+                    throw refuse(at, `${at}: "${column}" of "${other}" holds ${found.kind}, but the surface's ${name} holds ${own.kind}.`);
+                }
+                return found;
+            };
+            const stands = beside(shaped, () => {
+                const { at, handle: other, table: otherTable } = the(compared);
+                const [xOf, yOf] = [placesOf(xs, x, other, otherTable, `${at}.data`, xTitle), placesOf(ys, y, other, otherTable, `${at}.data`, yTitle)];
+                const wide = xs.values.length;
+                const values = this.#comparedAt(the(compared), r => {
+                    const [i, j] = [xIndex.get(elementAt(xOf.of, r)), yIndex.get(elementAt(yOf.of, r))];
+                    return i === undefined || j === undefined ? undefined : j * wide + i;
+                }, wide * ys.values.length);
+                return ys.values.map((_, j) => values.slice(j * wide, (j + 1) * wide));
+            }, () => {
+                const { at, handle: other, table: otherTable, x: xName, y: yName } = the(quotes);
+                const [xOf, yOf] = [placesOf(xs, xName, other, otherTable, `${at}.x`, xTitle), placesOf(ys, yName, other, otherTable, `${at}.y`, yTitle)];
+                // A day the axis does not hold is between none of its days, which are categories: it is handed on as it is written.
+                const placeIn = (index: ReadonlyMap<number | string, number>, { of, kind }: GridValues, r: number): number | string => {
+                    const v = elementAt(of, r);
+                    return kind === 'dates' && !index.has(v) ? writePlaced(v, kind) : v;
+                };
+                return quotesAt(r => ({ x: placeIn(xIndex, xOf, r), y: placeIn(yIndex, yOf, r) }));
+            });
             surface = defined(path, () => SurfaceDefinition.grid({
                 x: { title: xTitle, values: xs.values, scale: xScale === undefined ? 'categories' : xScale, ...xWriting },
                 y: { title: yTitle, values: ys.values, scale: yScale === undefined ? 'categories' : yScale, ...yWriting },
                 z: grid, zTitle,
                 ...(method === undefined ? {} : { method }),
                 ...(interpolated === undefined ? {} : { interpolated: marked }),
-                notes, ...scaled, ...beside(shaped),
+                ...scaled, ...stands,
+                notes: [...notes, ...this.#remarks],
             }));
         }
         return surface;
@@ -5134,6 +5308,14 @@ function writingOf(axis: GridValues, title: string, code: string | undefined, pa
         return dates ? { format: write } : { formatCode: code };
     }
     return dates ? { format: value => (typeof value === 'number' ? isoDate(dateOf(value)) : value) } : {};
+}
+
+// What a spec asks for, where a reader is called only as it does.
+function the<T>(asked: T | undefined): T {
+    if (asked === undefined) {
+        throw new Error('Internal: read for a spec that does not ask for it.');
+    }
+    return asked;
 }
 
 function writePlaced(value: number | string, kind: PlacedKind | undefined): string {

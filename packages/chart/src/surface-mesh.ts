@@ -6,9 +6,10 @@
 import { colourLevels, contourLevels } from './contours';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least, roundToDigits } from './numbers';
-import { surfaceBandCount, type SurfaceAxis, type SurfaceDefinition, type SurfaceSlice, type SurfaceValue } from './surface';
+import { isSpacedEvenly, lessThan, placeOnAxis, surfaceBandCount, type SurfaceAxis, type SurfaceDefinition, type SurfaceQuote, type SurfaceSlice, type SurfaceValue } from './surface';
 import { bandAt } from './surface-shape';
 import { decades, logSteps, nice, steps } from './ticks';
+import type { ChartValue } from './model';
 import { toNumber } from './values';
 
 /** A labelled position on one of a surface's scales: its value there, and its label or `null` where labels would crowd. */
@@ -106,7 +107,13 @@ export function surfaceMesh(definition: SurfaceDefinition): SurfaceMesh {
         const [x, y, z] = definition.node(k);
         return Object.freeze({ x: frame.atX(k, x), y: frame.atY(k, y), z: z === null ? null : frame.scale(toNumber(z)), interpolated: definition.isInterpolatedNode(k) });
     });
-    const present = nodes.flatMap(n => (n.z === null ? [] : [n.z]));
+    // The vertical scale holds what stands beside the surface too: the one it is compared with, the points it is held against and its levels (ADR-0968).
+    const { compared, levels } = definition;
+    const present = [
+        ...nodes.flatMap(n => (n.z === null ? [] : [n.z])),
+        ...[...(compared === undefined ? [] : compared.values.flat()), ...quotesPlaced(definition).map(q => q.quote.z), ...levels.map(l => l.value)]
+            .flatMap(v => (v === null ? [] : [frame.scale(toNumber(v))])),
+    ];
     const lo = least(present);
     const hi = greatest(present);
 
@@ -222,6 +229,87 @@ export function surfaceSlicePath(definition: SurfaceDefinition, slice: SurfaceSl
     return Object.freeze(runs);
 }
 
+/** A quoted point as it is placed (ADR-0968). */
+export interface PlacedQuote {
+    readonly quote: SurfaceQuote;
+    /** Its place across the floor, 0 to 1. */
+    readonly x: number;
+    /** Its place along it. */
+    readonly y: number;
+}
+
+/** A quoted point on the vertical scale, with the surface's height where it stands, `null` where the surface has none there. */
+export interface MeasuredQuote extends PlacedQuote {
+    readonly z: number;
+    readonly surface: number | null;
+}
+
+// The quoted points a surface has a place for.
+function quotesPlaced(definition: SurfaceDefinition): readonly PlacedQuote[] {
+    return definition.quotes.flatMap(quote => {
+        const x = placeOnAxis(definition.x, quote.x, isSpacedEvenly(definition, definition.x));
+        const y = placeOnAxis(definition.y, quote.y, isSpacedEvenly(definition, definition.y));
+        return x === undefined || y === undefined ? [] : [{ quote, x, y }];
+    });
+}
+
+/** The quoted points of `definition`, whose mesh is `mesh`, with the surface's height where each stands: linear on the faces as they are drawn (ADR-0968). */
+export function measuredQuotes(definition: SurfaceDefinition, mesh: SurfaceMesh): readonly MeasuredQuote[] {
+    const frame = new Frame(definition);
+    return quotesPlaced(definition).map(q => ({ ...q, z: frame.scale(toNumber(q.quote.z)), surface: heightAt(mesh, q.x, q.y) }));
+}
+
+/** The heights of the surface `definition` is compared with, a node each on this one's vertical scale; `null` where it is compared with none. */
+export function comparedHeights(definition: SurfaceDefinition): readonly (number | null)[] | null {
+    const { compared } = definition;
+    const frame = new Frame(definition);
+    return compared === undefined ? null : compared.values.flat().map(v => (v === null ? null : frame.scale(toNumber(v))));
+}
+
+/** The value at a height of `definition`'s vertical scale. */
+export function valueAt(definition: SurfaceDefinition, height: number): number {
+    return definition.effectiveZScale === 'logarithmic' ? 10 ** height : height;
+}
+
+/** The height of `value` on `definition`'s vertical scale. */
+export function heightOf(definition: SurfaceDefinition, value: number): number {
+    return definition.effectiveZScale === 'logarithmic' ? Math.log10(value) : value;
+}
+
+// The surface's height at a place on its floor: on the face that holds it, a cell being four triangles about its middle; at a point that stands on no face, the
+// point's own; `null` where there is none.
+function heightAt(mesh: SurfaceMesh, x: number, y: number): number | null {
+    const near = 1e-9;
+    for (const { corners } of mesh.faces) {
+        const at = corners.map(k => {
+            const { x: u, y: v, z } = elementAt(mesh.nodes, k);
+            if (z === null) {
+                throw new Error('Internal: a face has a value at each of its corners.');
+            }
+            return [u, v, z] as const;
+        });
+        if (x < Math.min(...at.map(p => p[0])) - near || x > Math.max(...at.map(p => p[0])) + near || y < Math.min(...at.map(p => p[1])) - near || y > Math.max(...at.map(p => p[1])) + near) {
+            continue;
+        }
+        const mean = (axis: 0 | 1 | 2): number => at.reduce((sum, p) => sum + p[axis], 0) / at.length;
+        const middle = [mean(0), mean(1), mean(2)] as const;
+        const triangles = at.length === 3 ? [at] : at.map((p, i) => [p, elementAt(at, (i + 1) % at.length), middle]);
+        for (const [p, q, r] of triangles) {
+            if (p === undefined || q === undefined || r === undefined) {
+                throw new Error('Internal: a triangle has three corners.');
+            }
+            const area = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]);
+            const ofQ = ((x - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (y - p[1])) / area;
+            const ofR = ((q[0] - p[0]) * (y - p[1]) - (x - p[0]) * (q[1] - p[1])) / area;
+            if (ofQ >= -near && ofR >= -near && ofQ + ofR <= 1 + near) {
+                return p[2] + ofQ * (q[2] - p[2]) + ofR * (r[2] - p[2]);
+            }
+        }
+    }
+    const own = mesh.nodes.find(n => n.z !== null && Math.abs(n.x - x) <= near && Math.abs(n.y - y) <= near);
+    return own === undefined ? null : own.z;
+}
+
 // The least distance, as a fraction of the floor, between two labels on an axis placed by value.
 const mostLabelled = 12;
 const labelRoom = 1 / mostLabelled;
@@ -253,6 +341,7 @@ export function surfaceSummary(definition: SurfaceDefinition, title?: string, de
         + (flat ? ` ${linesSaid(contourLevels(definition).lines.map(l => (l.label === null ? '' : l.label)))}` : '')
         + (centre === undefined ? '' : ` Coloured by distance from ${definition.writeZTick(centre)}, below and above.`)
         + colourSaid(definition)
+        + besideSaid(definition)
         + (definition.effectiveZScale === 'logarithmic' ? (flat ? ' The values are read on a logarithmic scale.' : ' The vertical scale is logarithmic.') : '')
         + (method === undefined ? '' : ` Interpolated by the Consumer: ${method}.`);
     return blank(description) ? text : `${text} ${description}`;
@@ -284,6 +373,39 @@ function colourSaid(definition: SurfaceDefinition): string {
     const [lo, hi] = [firstBy(held, toNumber, (a, b) => a < b), firstBy(held, toNumber, (a, b) => a > b)];
     const from = colour.centre === undefined ? '' : `, by its distance from ${definition.writeColourTick(colour.centre)}`;
     return ` Coloured by ${colour.title}, from ${definition.writeColour(lo)} to ${definition.writeColour(hi)}${from}.`;
+}
+
+// What stands beside the surface and what it comes to (ADR-0968): how far it lies from the one it is compared with, the quoted point farthest off it, and how much of
+// it lies above each of its levels.
+function besideSaid(definition: SurfaceDefinition): string {
+    const { compared, levels, x, y } = definition;
+    let said = '';
+    if (compared !== undefined) {
+        const others = compared.values.flat();
+        const pairs = Array.from({ length: definition.nodeCount }, (_, k) => [definition.node(k)[2], elementAt(others, k)] as const)
+            .flatMap(([own, other]) => (own === null || other === null ? [] : [[own, other] as const]));
+        const by = ([own, other]: readonly [ChartValue, ChartValue]): number => toNumber(lessThan(own, other));
+        const [lo, hi] = [firstBy(pairs, by, (a, b) => a < b), firstBy(pairs, by, (a, b) => a > b)];
+        said += ` Its difference from ${compared.title} runs from ${definition.writeDifference(...lo)} to ${definition.writeDifference(...hi)}.`;
+    }
+    if (definition.quotes.length > 0) {
+        const quotes = measuredQuotes(definition, surfaceMesh(definition));
+        const off = quotes.flatMap(({ quote, surface }) => (surface === null ? [] : [{ quote, gap: [quote.z, roundToDigits(valueAt(definition, surface), 12)] as const }]));
+        said += ` ${String(quotes.length)} quoted ${quotes.length === 1 ? 'point stands' : 'points stand'} beside it`;
+        if (off.length === 0) {
+            said += '.';
+        } else {
+            const { quote, gap } = firstBy(off, o => Math.abs(toNumber(lessThan(...o.gap))), (a, b) => a > b);
+            const name = blank(quote.name) ? '' : `${quote.name}, `;
+            said += `, the farthest off, ${name}at ${axisLabel(x, 'x')} ${x.writeValue(quote.x)} and ${axisLabel(y, 'y')} ${y.writeValue(quote.y)}, by ${definition.writeDifference(...gap)}.`;
+        }
+    }
+    const present = definition.present();
+    for (const { value, name } of levels) {
+        const above = present.filter(v => v > value).length;
+        said += ` ${String(above)} of ${String(present.length)} points ${above === 1 ? 'lies' : 'lie'} above ${name}, ${definition.writeZ(value)}.`;
+    }
+    return said;
 }
 
 // The most levels a sentence names one by one.

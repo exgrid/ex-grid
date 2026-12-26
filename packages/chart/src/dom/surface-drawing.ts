@@ -6,13 +6,14 @@ import { colourLevels, contourLevels, contourRuns, type ContourLevels } from '..
 import { defined, elementAt } from '../must';
 import { greatest } from '../numbers';
 import { surfaceBandCount, type SurfaceDefinition, type SurfaceView } from '../surface';
-import type { SurfaceMesh, SurfaceMeshPoint, SurfaceTick } from '../surface-mesh';
-import { surfaceShape, type ShapeFace, type ShapePart, type SurfaceShape } from '../surface-shape';
+import { comparedHeights, heightOf, measuredQuotes, type SurfaceMesh, type SurfaceMeshPoint, type SurfaceTick } from '../surface-mesh';
+import { surfaceShape, type ShapeFace, type ShapeLine, type ShapePart, type SurfaceShape } from '../surface-shape';
 import { toNumber } from '../values';
+import { besidePainting, besidePosition, surfaceBeside, type BesidePainting, type SurfaceBeside } from './surface-beside';
 import type { SurfacePen } from './surface-pens';
 import { element, escapeText } from './svg-markup';
 
-/** A point as it was drawn: its node, and where on the box. */
+/** A point as it was drawn: its node, a quoted point's count after the nodes', and where on the box. */
 export interface DrawnSurfacePoint {
     readonly k: number;
     readonly x: number;
@@ -81,6 +82,11 @@ export interface SurfaceModel {
     readonly floor: readonly { readonly centre: boolean; readonly runs: readonly (readonly number[])[] }[];
     /** The points that stand on no face, each with the place under it on the floor. */
     readonly stems: readonly { readonly node: number; readonly foot: number }[];
+    /** The surface it is compared with and the points it is held against (ADR-0968). */
+    readonly beside: SurfaceBeside;
+    /** The values it is read against: how high each stands, what it is, and its line's class; their lines are the shape's after its `contourCount` first. */
+    readonly levels: readonly { readonly height: number; readonly name: string; readonly cls: string }[];
+    readonly contourCount: number;
     /** A grid's cells row by row, each with the count of its face, or -1 where it has none; `null` for a mesh. */
     readonly cells: Int32Array | null;
     /** Every how many of a grid's lines one is drawn: all of them where they are few enough to be told apart. */
@@ -99,8 +105,10 @@ export function surfaceModel(definition: SurfaceDefinition, mesh: SurfaceMesh): 
     const { wireframe, colour } = definition;
     const [nx, ny] = [mesh.columns.length, mesh.rows.length];
     const stride = { x: strideOf(nx), y: strideOf(ny) };
+    const levels = levelsOf(definition);
+    const contours = wireframe ? [] : heights.lines.map(l => l.value);
     const shape = surfaceShape({
-        nodes: mesh.nodes, faces: mesh.faces.map(f => f.corners), bands: colours.bands, lines: wireframe ? [] : heights.lines.map(l => l.value),
+        nodes: mesh.nodes, faces: mesh.faces.map(f => f.corners), bands: colours.bands, lines: [...contours, ...levels.map(l => l.height)],
         colours: colour === undefined ? undefined : mesh.nodes.map((n, k) => {
             const value = n.z === null ? null : definition.colourOf(k);
             return value === null ? null : toNumber(value);
@@ -122,6 +130,7 @@ export function surfaceModel(definition: SurfaceDefinition, mesh: SurfaceMesh): 
         const { x, y } = elementAt(mesh.nodes, node);
         return { node, foot: add(x, y, mesh.zMin) };
     });
+    const beside = surfaceBeside(mesh, comparedHeights(definition), measuredQuotes(definition, mesh), stride, add);
     const places = new Float64Array(3 * count);
     places.set(shape.places);
     places.set(added, shape.places.length);
@@ -133,7 +142,14 @@ export function surfaceModel(definition: SurfaceDefinition, mesh: SurfaceMesh): 
             cells[Math.trunc(corner / nx) * (nx - 1) + corner % nx] = k;
         }
     }
-    return { mesh, shape, places, colours, colourTitle: colour === undefined ? null : colour.title, wireframe, floor, stems, cells, stride };
+    return { mesh, shape, places, colours, colourTitle: colour === undefined ? null : colour.title, wireframe, floor, stems, beside, levels, contourCount: contours.length, cells, stride };
+}
+
+/** The values a surface is read against, each at its height, with its name and the class of its line. */
+export function levelsOf(definition: SurfaceDefinition): SurfaceModel['levels'] {
+    return definition.levels.map(({ value, name, tone }) => ({
+        height: heightOf(definition, toNumber(value)), name, cls: tone === undefined ? 'ex-chart-surface-level' : `ex-chart-surface-level ex-chart-surface-level-${tone}`,
+    }));
 }
 
 // The edges of the faces, each once: a mesh's all, and a grid's along the lines that are drawn.
@@ -282,6 +298,9 @@ export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: reado
             walls += line(at(0, backY, tick.value), at(1, backY, tick.value), 'ex-chart-surface-grid');
             walls += line(at(backX, 0, tick.value), at(backX, 1, tick.value), 'ex-chart-surface-grid');
         }
+        for (const { height: z, cls } of model.levels) {
+            walls += line(at(0, backY, z), at(1, backY, z), cls) + line(at(backX, 0, z), at(backX, 1, z), cls);
+        }
     }
     for (const t of mesh.xLines) {
         walls += line(at(t.value, 0, zBack), at(t.value, 1, zBack), 'ex-chart-surface-grid');
@@ -385,6 +404,15 @@ export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: reado
             placeWhereFree({ x: beside(p), y: p[1], anchor, cls: labelClass, content: labelOf(t.label) });
         }
     }
+    if (upright) {
+        // A level's name stands at the walls' other end, outside them, and is always written.
+        for (const { height: z, name } of model.levels) {
+            const p = at(1 - backX, backY, z);
+            const wide = font.textWidthPx(name);
+            const x = right ? Math.max(p[0] - 8, wide + 2) : Math.min(p[0] + 8, plotW - wide);
+            placeTitle({ x, y: p[1], anchor: right ? 'end' : 'start', cls: titleClass, content: name });
+        }
+    }
     over += element('g', [['class', 'ex-chart-surface-labels']], placed.map(l => text(l.x, l.y + 4, l.anchor, l.cls, l.content)).join(''));
 
     over += colourBar(colours, model.colourTitle, heat, width, barWide, height * 0.1, height * 0.9, font);
@@ -401,14 +429,26 @@ export function drawSurface(model: SurfaceModel, view: SurfaceView, slice: reado
     const r = Math.min(dotRadius, apart / 5);
     const crowded = r < leastDot && nodes.some(q => q.z !== null && !q.interpolated);
     const order = paintOrder(model, Math.sin(a), Math.cos(a));
+    const positionOf = positionsOf(model, order, Math.sin(a), Math.cos(a));
+    const last = order.length - 1;
+    const seen = { positionOf, last, isFromAbove: (cell: number) => isSeenFromAbove(shape, xy, elementAt(order, positionOf(cell))) };
+    const beside = besidePainting(model.beside, seen);
+    const quotes = model.beside.quotes.map(({ at: k, cells, isOver }, i) => {
+        const { position, isBefore } = besidePosition(cells, isOver, seen);
+        return { k: nodes.length + i, x: elementAt(xy, 2 * k), y: elementAt(xy, 2 * k + 1), position: isBefore ? position - 1 : position };
+    });
     const behind = (k: number): number => elementAt(places, 3 * k) * Math.sin(a) + elementAt(places, 3 * k + 1) * Math.cos(a);
     return {
         under, over, crowded, xy, points, rows, columns, steps,
-        paint: pen => { paintSurface(pen, model, order, xy, heat, behind, r); },
+        paint: pen => { paintSurface(pen, model, order, beside, xy, heat, behind, r); },
         pick: (x, y, reach) => {
             // The face nearest the viewer under the pointer is the one it is read on, so that a point behind the surface is not read through it.
             const at = order.findLastIndex(k => k >= 0 && holds(xy, elementAt(shape.faces, k).outline, x, y));
             const on = at < 0 ? undefined : elementAt(shape.faces, elementAt(order, at));
+            const quoted = nearest(quotes.filter(q => model.wireframe || q.position >= at), x, y, quoteReach);
+            if (quoted !== null) {
+                return quoted;
+            }
             return nearest(on === undefined || model.wireframe ? points : on.outline.map(k => {
                 const [px, py] = defined(projected.get(k), 'a face\'s corner');
                 return { k, x: px, y: py };
@@ -462,6 +502,37 @@ function paintOrder({ mesh, cells }: SurfaceModel, sin: number, cos: number): In
     return order;
 }
 
+// Where a cell of a grid, or a face of a mesh, stands in the order.
+function positionsOf({ mesh, cells }: SurfaceModel, order: Int32Array, sin: number, cos: number): (cell: number) => number {
+    if (cells === null) {
+        const positions = new Int32Array(order.length);
+        order.forEach((k, at) => { positions[k] = at; });
+        return k => elementAt(positions, k);
+    }
+    const [wide, deep] = [mesh.columns.length - 1, mesh.rows.length - 1];
+    return cell => {
+        const [i, j] = [cell % wide, Math.trunc(cell / wide)];
+        return (cos > 0 ? deep - 1 - j : j) * wide + (sin > 0 ? wide - 1 - i : i);
+    };
+}
+
+/** How near, in pixels, the pointer reads a quoted point before the surface's own. */
+export const quoteReach = 9;
+
+// Whether a face's upper side is the one seen: its corners then go round the screen as they go round the floor, whose y runs away from the viewer and the
+// screen's down. A cell with a hole in it has no face and hides nothing.
+function isSeenFromAbove({ faces, places }: SurfaceShape, xy: Float64Array, face: number): boolean {
+    if (face < 0) {
+        return true;
+    }
+    const { outline } = elementAt(faces, face);
+    const area = (at: (k: number) => readonly [number, number]): number => outline.reduce((sum, p, i) => {
+        const [[px, py], [qx, qy]] = [at(p), at(elementAt(outline, (i + 1) % outline.length))];
+        return sum + px * qy - qx * py;
+    }, 0);
+    return area(k => [elementAt(places, 3 * k), elementAt(places, 3 * k + 1)]) * area(k => [elementAt(xy, 2 * k), elementAt(xy, 2 * k + 1)]) <= 0;
+}
+
 // Whether a place lies in an outline as it is drawn.
 function holds(xy: Float64Array, outline: readonly number[], x: number, y: number): boolean {
     let inside = false;
@@ -492,10 +563,12 @@ interface Painting {
     readonly thinned: boolean;
     /** How far behind a place is. */
     readonly behind: (k: number) => number;
+    readonly levels: SurfaceModel['levels'];
+    readonly contourCount: number;
 }
 
-function paintSurface(pen: SurfacePen, model: SurfaceModel, order: Int32Array, xy: Float64Array, heat: string, behind: (k: number) => number, r: number): void {
-    const { mesh, shape, floor, stride, wireframe } = model;
+function paintSurface(pen: SurfacePen, model: SurfaceModel, order: Int32Array, beside: BesidePainting, xy: Float64Array, heat: string, behind: (k: number) => number, r: number): void {
+    const { mesh, shape, floor, stride, wireframe, levels, contourCount } = model;
     for (const { centre, runs } of floor) {
         if (runs.length > 0) {
             pen.line(centre ? 'ex-chart-surface-floor-line ex-chart-surface-floor-centre' : 'ex-chart-surface-floor-line', runs);
@@ -504,7 +577,7 @@ function paintSurface(pen: SurfacePen, model: SurfaceModel, order: Int32Array, x
     const names = Array.from({ length: surfaceBandCount }, (_, band) => `${heat}${String(band)}`);
     const painting: Painting = {
         pen, xy, behind, colour: band => (band === null ? 'ex-chart-surface-bare' : elementAt(names, band)),
-        isLined: (p, q) => isLined(mesh, stride, p, q), thinned: stride.x > 1 || stride.y > 1,
+        isLined: (p, q) => isLined(mesh, stride, p, q), thinned: stride.x > 1 || stride.y > 1, levels, contourCount,
     };
     const after = marksAfter(model, order, r >= leastDot);
     const mark = (at: number): void => {
@@ -516,9 +589,13 @@ function paintSurface(pen: SurfacePen, model: SurfaceModel, order: Int32Array, x
                 pen.dot('ex-chart-surface-point', node, r, node);
             }
         });
+        beside.after.get(at)?.forEach(paint => { paint(pen); });
     };
+    const ahead = (at: number): void => { beside.before.get(at)?.forEach(paint => { paint(pen); }); };
     if (wireframe) {
+        order.forEach((_, at) => { ahead(at); });
         paintWires(painting, shape.edges);
+        paintLines(painting, shape.faces.flatMap(f => f.lines));
         order.forEach((_, at) => { mark(at); });
         return;
     }
@@ -527,6 +604,9 @@ function paintSurface(pen: SurfacePen, model: SurfaceModel, order: Int32Array, x
     const isMany = model.cells !== null && mesh.faces.length > mostElements;
     const flush = (): void => {
         if (strip !== null) {
+            for (let at = strip.from; at < strip.from + strip.one.length - 1; at++) {
+                ahead(at);
+            }
             paintStrip(painting, strip);
             for (let at = strip.from; at < strip.from + strip.one.length - 1; at++) {
                 mark(at);
@@ -542,6 +622,7 @@ function paintSurface(pen: SurfacePen, model: SurfaceModel, order: Int32Array, x
         }
         strip = next;
         if (next === null) {
+            ahead(at);
             if (face !== null) {
                 paintFace(painting, face);
             }
@@ -641,7 +722,23 @@ function paintStrip({ pen, colour, isLined: isLinedAlong }: Painting, { low, one
     }
 }
 
-function paintFace({ pen, xy, behind, colour, isLined: isLinedAlong, thinned }: Painting, face: ShapeFace): void {
+// The contour lines among a face's, thin, and the levels' over them, each on an edge that parts it from the colours.
+function paintLines({ pen, levels, contourCount }: Painting, lines: readonly ShapeLine[]): void {
+    const contours = lines.filter(l => l.line < contourCount);
+    if (contours.length > 0) {
+        pen.line('ex-chart-surface-contour', contours.map(l => [l.from, l.to]));
+    }
+    levels.forEach(({ cls }, i) => {
+        const own = lines.filter(l => l.line === contourCount + i).map(l => [l.from, l.to]);
+        if (own.length > 0) {
+            pen.line('ex-chart-surface-level-edge', own);
+            pen.line(cls, own);
+        }
+    });
+}
+
+function paintFace(painting: Painting, face: ShapeFace): void {
+    const { pen, xy, behind, colour, isLined: isLinedAlong, thinned } = painting;
     const { outline, above, parts } = face;
     const lined = !thinned || outline.every((p, i) => isLinedAlong(p, elementAt(outline, (i + 1) % outline.length)));
     if (above.length === 0 && face.lines.length === 0 && lined) {
@@ -660,9 +757,7 @@ function paintFace({ pen, xy, behind, colour, isLined: isLinedAlong, thinned }: 
         for (const { band, loops } of piece.above) {
             pen.area(`ex-chart-surface-area ${colour(band)}`, loops, !lined || piece !== face);
         }
-        if (piece.lines.length > 0) {
-            pen.line('ex-chart-surface-contour', piece.lines.map(l => [l.from, l.to]));
-        }
+        paintLines(painting, piece.lines);
     }
     const rim = outline.flatMap((p, i): readonly (readonly number[])[] => {
         const q = elementAt(outline, (i + 1) % outline.length);
