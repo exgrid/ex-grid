@@ -15,10 +15,10 @@ internal static class ShippedAssets
     internal const string StylesheetPath = "_content/ExPivot.MudBlazor/mud-ex-pivot.min.css";
 
     /// <summary>The first 12 hex digits of the SHA-256 of that file as shipped: the version its address carries.</summary>
-    internal const string StylesheetVersion = "09defb1ab48e";
+    internal const string StylesheetVersion = "4114a9fc6845";
 
     /// <summary>The SHA-256 of <c>Assets/mud-ex-pivot.css</c>, which the shipped file names and answers: its stamp.</summary>
-    internal const string StylesheetStamp = "825b0f42225b0269ecc08e48628bdc6eddaeb97d9a29cb4e3c8c40fbd677125e";
+    internal const string StylesheetStamp = "704a096874c028239d3252858128f6d8541b30fd4f8a14f0d6fb021aafb0bf48";
 
     /// <summary>The source's name, by which the stylesheet's notice rules find this package's notice.</summary>
     internal const string StylesheetName = "mud-ex-pivot.css";

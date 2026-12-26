@@ -17,6 +17,9 @@ import {
 import { useFormatCells } from '@ex-grid/sheet-react';
 import { maxIndent, type BorderLineStyle, type CellColour } from '@ex-grid/sheet-engine';
 
+/** Quiet text: the grid Wrapper's, which reads at 4.5:1 where Mantine's own dimmed reads 3.3:1 on a light body (ADR-1010). */
+const QUIET = 'var(--mantine-ex-quiet, var(--mantine-color-dimmed))';
+
 /** What every tab is drawn with. */
 interface TabProps {
     readonly draft: FormatCellsDraft;
@@ -108,7 +111,7 @@ function NumberTab({ draft, words, size, set, id }: TabProps & { readonly id: st
                     'aria-describedby': isDisabledCategory(each) ? reasonId : undefined, onChange: () => { set(one => { one.selectCategory(each); }); },
                 });
                 return isDisabledCategory(each)
-                    ? [radio, createElement(Text<'p'>, { key: `${each}-reason`, id: reasonId, size: 'xs', c: 'dimmed', className: 'mantine-ex-sheet-format-cells-reason' }, words.categoryDisabled(each))]
+                    ? [radio, createElement(Text<'p'>, { key: `${each}-reason`, id: reasonId, size: 'xs', c: QUIET, className: 'mantine-ex-sheet-format-cells-reason' }, words.categoryDisabled(each))]
                     : [radio];
             })),
         createElement('div', { className: 'mantine-ex-sheet-format-cells-options' }, ...options));
@@ -379,7 +382,7 @@ export function MantineFormatCells({ context }: { readonly context: SheetFormatC
             key: each, value: each, className: 'mantine-ex-sheet-format-cells-panel',
             children: createElement('div', { 'data-ex-tab': each }, tabContents(each, { draft, words, size, set, id, isShown: each === tab })),
         }))),
-        refusal === undefined ? null : createElement(Text<'p'>, { role: 'alert', c: 'red', size, className: 'mantine-ex-sheet-format-cells-refusal' }, refusal),
+        refusal === undefined ? null : createElement(Text<'p'>, { role: 'alert', c: 'var(--mantine-ex-loss, var(--mantine-color-error))', size, className: 'mantine-ex-sheet-format-cells-refusal' }, refusal),
         createElement('div', { className: 'mantine-ex-sheet-format-cells-actions' },
             createElement(Button<'button'>, { type: 'submit', size }, words.formatCellsLabel('ok')),
             createElement(Button<'button'>, { type: 'button', size, variant: 'default', onClick: cancel }, words.formatCellsLabel('cancel'))));

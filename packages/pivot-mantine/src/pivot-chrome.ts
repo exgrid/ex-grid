@@ -17,6 +17,8 @@ import type {
 import { pivotGripClass } from '@ex-grid/pivot';
 import { usePivotMenu, usePivotPanel, usePivotPart, type ExPivotChrome } from '@ex-grid/pivot-react';
 
+/** Quiet text: the grid Wrapper's, which reads at 4.5:1 where Mantine's own dimmed reads 3.3:1 on a light body (ADR-1010). */
+const QUIET = 'var(--mantine-ex-quiet, var(--mantine-color-dimmed))';
 /** A press the pivot takes in its Input Order, as its own buttons claim theirs (ADR-0240). */
 const claimsClick = { 'data-ex-claims': 'click' } as const;
 /** A field typed in claims nothing: its keys are the field's (ADR-0240). */
@@ -32,7 +34,7 @@ function MantinePivotMenu({ context }: { readonly context: PivotMenuSlotContext 
     const size = useContext(MantineSizeContext);
     return createElement('div', { role: 'none', className: 'mantine-ex-pivot-menu' }, ...view.commands.flatMap((command, index) => [
         command.heading === undefined ? null : createElement(Text<'div'>, {
-            key: `${command.id}-heading`, size, c: 'dimmed', fw: 600, className: 'mantine-ex-pivot-menu-heading', 'aria-hidden': true,
+            key: `${command.id}-heading`, size, c: QUIET, fw: 600, className: 'mantine-ex-pivot-menu-heading', 'aria-hidden': true,
         }, command.heading),
         createElement(Button<'button'>, {
             ...item(index), key: command.id, type: 'button', variant: 'subtle', color: 'gray', size, fullWidth: true, justify: 'flex-start',
@@ -97,7 +99,7 @@ function MantineLabelFilter({ context }: { readonly context: PivotLabelFilterSlo
         view.operand ? operand(view.value, context.setValue, 'value') : null,
         view.between ? createElement(Text<'div'>, { size }, view.and) : null,
         view.between ? operand(view.value2, context.setValue2, 'value2') : null,
-        ...view.hints.map((hint, at) => createElement(Text<'div'>, { key: `hint-${at}`, size: 'xs', c: 'dimmed' }, hint)),
+        ...view.hints.map((hint, at) => createElement(Text<'div'>, { key: `hint-${at}`, size: 'xs', c: QUIET }, hint)),
         view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         panelActions(context, size));
 }
@@ -154,7 +156,7 @@ function MantineGroup({ context }: { readonly context: PivotGroupSlotContext }):
                 box('days', view.daysLabel, 'text', view.days, context.setDays, { disabled: !view.daysEnabled }),
             ]
             : [box('width', view.byLabel, 'text', view.width, context.setWidth)]),
-        view.note === undefined ? null : createElement(Text<'div'>, { size, c: 'dimmed' }, view.note),
+        view.note === undefined ? null : createElement(Text<'div'>, { size, c: QUIET }, view.note),
         view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         panelActions(context, size));
 }
@@ -202,7 +204,7 @@ function MantineConditionalFormats({ context }: { readonly context: PivotConditi
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
         createElement(Text<'div'>, { size, fw: 600 }, view.title),
         createElement('div', { role: 'group', 'aria-label': view.rulesLabel, className: 'mantine-ex-pivot-format-rules' },
-            view.rules.length === 0 ? createElement(Text<'div'>, { size, c: 'dimmed' }, view.none) : null,
+            view.rules.length === 0 ? createElement(Text<'div'>, { size, c: QUIET }, view.none) : null,
             ...view.rules.map(rule => createElement(Button<'button'>, {
                 key: rule.key, type: 'button', size, variant: rule.selected ? 'light' : 'subtle', 'aria-pressed': rule.selected, ...(rule.selected ? { ref: first } : {}),
                 className: 'mantine-ex-pivot-format-rule', onClick: () => { context.select(rule.key); }, ...claimsClick,
@@ -224,7 +226,7 @@ function MantineValueFieldSettings({ context }: { readonly context: PivotValueFi
     const { view, first } = usePivotPanel(context);
     const size = useContext(MantineSizeContext);
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
-        createElement(Text<'div'>, { size, c: 'dimmed' }, view.sourceCaption),
+        createElement(Text<'div'>, { size, c: QUIET }, view.sourceCaption),
         createElement(TextInput, {
             size, ref: first, label: context.label('custom-name'), value: view.caption, ...claimsNothing,
             onChange: event => { context.setCaption(event.currentTarget.value); },
@@ -249,7 +251,7 @@ function MantineValueFieldSettings({ context }: { readonly context: PivotValueFi
             data: view.baseItems.map(choice => ({ value: choice.value, label: choice.label })),
             onChange: event => { context.setBaseItem(event.currentTarget.value); },
         }),
-        view.baseItemNote === undefined ? null : createElement(Text<'div'>, { size, c: 'dimmed' }, view.baseItemNote),
+        view.baseItemNote === undefined ? null : createElement(Text<'div'>, { size, c: QUIET }, view.baseItemNote),
         createElement(TextInput, {
             size, label: context.label('number-format'), value: view.numberFormat, placeholder: view.numberFormatPlaceholder, ...claimsNothing,
             onChange: event => { context.setNumberFormat(event.currentTarget.value); },
@@ -278,7 +280,7 @@ function MantineItemFilter({ context }: { readonly context: PivotItemFilterSlotC
                     key: at, size, label: item.label, checked: item.ticked, ...claimsNothing,
                     onChange: event => { context.setTicked(item.key, event.currentTarget.checked); },
                 })),
-                view.note === undefined ? null : createElement(Text<'div'>, { size, c: 'dimmed' }, view.note));
+                view.note === undefined ? null : createElement(Text<'div'>, { size, c: QUIET }, view.note));
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
         createElement(TextInput, {
             size, ref: first, type: 'search', 'aria-label': context.label('search-items'), placeholder: context.label('search-items'), value: view.search,
@@ -298,7 +300,7 @@ function MantineSaveReport({ context }: { readonly context: PivotSaveReportSlotC
         createElement(TextInput, {
             size, ref: first, label: view.nameLabel, value: view.name, ...claimsNothing, onChange: event => { context.setName(event.currentTarget.value); },
         }),
-        createElement(Text<'div'>, { size, c: 'dimmed', role: 'status' }, view.note),
+        createElement(Text<'div'>, { size, c: QUIET, role: 'status' }, view.note),
         view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         panelActions(context, size));
 }
@@ -391,7 +393,7 @@ function MantineFieldList({ context }: { readonly context: PivotFieldListSlotCon
     },
     createElement('span', { 'aria-hidden': true, className: 'mantine-ex-pivot-folder-arrow' }, '▸'),
     createElement(Text<'span'>, { size, fw: folder.inUse ? 600 : undefined, title: folder.name, className: 'mantine-ex-pivot-folder-name' }, folder.name),
-    createElement(Text<'span'>, { size, c: 'dimmed', role: 'img', title: folder.usedLabel, 'aria-label': folder.usedLabel }, folder.used))) : createElement('div', {
+    createElement(Text<'span'>, { size, c: QUIET, role: 'img', title: folder.usedLabel, 'aria-label': folder.usedLabel }, folder.used))) : createElement('div', {
         key: field.key, role: 'listitem', 'aria-level': level, draggable: true,
         className: field.dragging ? 'mantine-ex-pivot-field mantine-ex-pivot-dragging' : 'mantine-ex-pivot-field',
         onDragStart: (event: DragEvent<HTMLElement>) => { context.startDrag(event.nativeEvent, { field: field.name }); },
@@ -401,8 +403,8 @@ function MantineFieldList({ context }: { readonly context: PivotFieldListSlotCon
         ref: context.control(field.key), size, label: field.caption, checked: field.placed, className: 'mantine-ex-pivot-field-check', ...claimsClick,
         onChange: () => { context.toggle(field.name); },
     }),
-    field.filtered ? createElement(Text<'span'>, { size, c: 'dimmed', 'aria-hidden': true }, '⏷') : null,
-    field.count === undefined ? null : createElement(Text<'span'>, { size, c: 'dimmed', title: field.countLabel, 'aria-label': field.countLabel }, field.count),
+    field.filtered ? createElement(Text<'span'>, { size, c: QUIET, 'aria-hidden': true }, '⏷') : null,
+    field.count === undefined ? null : createElement(Text<'span'>, { size, c: QUIET, title: field.countLabel, 'aria-label': field.countLabel }, field.count),
     grip()));
     const areas = view.areas.map(area => createElement(Paper<'div'>, {
         key: area.area, ref: context.area(area.area), withBorder: true, ...dropTarget(context, area.area, area.end),
@@ -431,7 +433,7 @@ function MantineFieldList({ context }: { readonly context: PivotFieldListSlotCon
             createElement(Text<'span'>, { size, fw: 600, className: 'mantine-ex-pivot-pane-title' }, view.title),
             createElement(CloseButton<'button'>, { size, 'aria-label': view.hideLabel, title: view.hideLabel, onClick: context.close, ...claimsClick })),
         createElement('div', { className: 'mantine-ex-pivot-pane-body' },
-            createElement(Text<'div'>, { size, c: 'dimmed' }, view.chooseCaption),
+            createElement(Text<'div'>, { size, c: QUIET }, view.chooseCaption),
             createElement(TextInput, {
                 ref: context.control('search'), size, type: 'search', 'aria-label': view.searchLabel, placeholder: view.searchLabel, value: view.search,
                 ...claimsNothing, onChange: event => { context.setSearch(event.currentTarget.value); },
@@ -442,7 +444,7 @@ function MantineFieldList({ context }: { readonly context: PivotFieldListSlotCon
                 onDragOver: (event: DragEvent<HTMLElement>) => { context.dragOver(event.nativeEvent); },
                 onDrop: (event: DragEvent<HTMLElement>) => { context.dropOnList(event.nativeEvent); },
             }, ...rows),
-            createElement(Text<'div'>, { size, c: 'dimmed' }, view.dragCaption),
+            createElement(Text<'div'>, { size, c: QUIET }, view.dragCaption),
             createElement('div', { className: 'mantine-ex-pivot-areas' }, ...areas)),
         createElement('div', { className: 'mantine-ex-pivot-defer' },
             createElement(Checkbox, {

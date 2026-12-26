@@ -15,9 +15,13 @@
     --ex-chart-colour-1: var(--mui-palette-secondary-main);
     --ex-chart-text: var(--mui-palette-text-primary);
     --ex-chart-background: var(--mui-palette-background-paper);
-    --ex-chart-error: var(--mui-palette-error-main);
-    --ex-chart-negative: var(--mui-palette-error-main);
-    --ex-chart-positive: var(--mui-palette-success-main);
+    /* What a chart writes in them is text, so they are held to 4.5:1 in each scheme, as the grid Wrapper holds a
+       figure's (ADR-1010). Said again here, since a Chart Dock may stand outside the grid's paper. */
+    --ex-chart-error: light-dark(oklch(from var(--mui-palette-error-main) min(l, 0.44) c h),
+        oklch(from var(--mui-palette-error-main) max(l, 0.78) min(c, 0.12) h));
+    --ex-chart-negative: var(--ex-chart-error);
+    --ex-chart-positive: light-dark(oklch(from var(--mui-palette-success-main) min(l, 0.44) c h),
+        oklch(from var(--mui-palette-success-main) max(l, 0.78) min(c, 0.12) h));
 }
 
 /* The toolbar and Chart Filters, above the plot. */

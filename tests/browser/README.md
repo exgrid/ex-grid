@@ -1327,6 +1327,24 @@ test's console said is kept in `console.json` beside `metrics.json`, third-party
 warnings included, for `results.md` to list. The dev server's own output is piped into
 the run's output, which Step 4 of §22 tees into `layer3.log`.
 
+## Whether the text can be read
+
+Every page the suite opens in Chrome or Edge reads its own text (`text-contrast.mjs`, UX-24, ADR-1010). Whenever the page
+changes, each kind of text and icon of the family's it has not met before is measured against the ground it stands on: as it is
+shipped, in the dark scheme, and under the built-in Chrome beside the stylesheets of three applications, each put on and taken
+off again before the browser paints, so no test sees one. A kind is an element and the four above it, by class and state, so a
+cell is read once and not once a row. What reads below 4.5:1, or 3:1 for large text and icons, is written to the console as
+`layer 3: text that cannot be read, …`, naming the two colours, the text and where it stands, and the test that showed it fails (CON-1).
+It costs a run about a tenth of its time.
+
+- **When it names something new, the stylesheet is mended.** Most often a rule set a ground and left the letters to the page. A test never
+  names the line in `expectedErrors` to pass; only `text-contrast.spec.mjs`, which holds the reading itself, does.
+- **What is faint on purpose is listed in `LEFT_OUT` there, with its reason**: a disabled control, what a drag holds, a hidden series' legend
+  entry, a colour the document or the Consumer chose, a design system's own component. A new line is a decision, and is reviewed as one.
+- **What it does not see**: text over a picture or a gradient, a mark that another layer paints over a text, a placeholder's words, and
+  MudBlazor's dark scheme but where a test turns it on. A kind that stands for less than a tenth of a second may go unread, so a pass
+  says that what was read can be read.
+
 ## What it deliberately does not assert
 
 Timing. Milliseconds never gate (Definition of Done §1); the structural invariants

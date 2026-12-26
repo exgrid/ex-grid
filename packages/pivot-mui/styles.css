@@ -13,7 +13,7 @@
     --ex-pivot-rule-color: var(--mui-palette-divider);
     --ex-pivot-accent-color: var(--mui-palette-primary-main);
     --ex-pivot-drop-color: var(--mui-palette-primary-main);
-    --ex-pivot-refusal-color: var(--mui-palette-error-main);
+    --ex-pivot-refusal-color: var(--mui-ex-loss, var(--mui-palette-error-main));
     --ex-pivot-pane-background: var(--mui-palette-background-paper);
     --ex-pivot-pane-color: var(--mui-palette-text-primary);
     --ex-pivot-area-background: var(--mui-palette-action-hover);
@@ -160,7 +160,7 @@
 /* The Field List's folders (ADR-0910): a name that opens and closes, and each level a step in. The step is by aria-level,
    so no style is written inline. */
 .mui-ex-pivot-folder-button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px; justify-content: flex-start; text-align: start; cursor: pointer; font: inherit; color: inherit; background: transparent; border: 0; }
-.mui-ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--mui-palette-action-hover); }
+.mui-ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--mui-palette-action-hover); color: inherit; }
 .mui-ex-pivot-folder-button[aria-disabled="true"] { cursor: default; }
 .mui-ex-pivot-folder-arrow { flex: none; width: 1em; text-align: center; }
 .mui-ex-pivot-folder-button[aria-expanded="true"] > .mui-ex-pivot-folder-arrow { transform: rotate(90deg); }
@@ -175,13 +175,13 @@
 
 /* The four Areas, two by two as Excel's pane has them, one above another when narrow. */
 .mui-ex-pivot-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
-.mui-ex-pivot-area.MuiPaper-root { display: flex; flex-direction: column; min-height: 64px; background: var(--mui-palette-action-hover); }
+.mui-ex-pivot-area.MuiPaper-root { display: flex; flex-direction: column; min-height: 64px; background: var(--mui-palette-action-hover); color: var(--mui-palette-text-primary); }
 .mui-ex-pivot-area.mui-ex-pivot-drop-target { outline: 2px solid var(--mui-palette-primary-main); outline-offset: -2px; }
 .mui-ex-pivot-area-title { padding: 2px 8px; border-bottom: 1px solid var(--mui-palette-divider); }
 .mui-ex-pivot-entries { display: flex; flex-direction: column; gap: 4px; padding: 4px; flex: 1 1 auto; }
 /* A placed field's ground is the paper's, on the entry rather than its button, so the button's hover and keyboard-focus
    shades still fall on it. */
-.mui-ex-pivot-entry { border-radius: var(--mui-shape-borderRadius); background: var(--mui-palette-background-paper); }
+.mui-ex-pivot-entry { border-radius: var(--mui-shape-borderRadius); background: var(--mui-palette-background-paper); color: var(--mui-palette-text-primary); }
 .mui-ex-pivot-entry.mui-ex-pivot-drop-before { box-shadow: 0 -2px 0 var(--mui-palette-primary-main); }
 
 /* Defer Layout Update and Update at the pane's foot (ADR-0061). */

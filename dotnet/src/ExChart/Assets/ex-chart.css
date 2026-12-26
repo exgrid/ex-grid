@@ -25,20 +25,20 @@
     --_ex-chart-dash-3: var(--ex-chart-dash-3, 8 3 1.5 3);
     --_ex-chart-stroke: var(--ex-chart-stroke, 1.75);
     --_ex-chart-text: var(--ex-chart-text, var(--ex-text, CanvasText));
-    --_ex-chart-muted: var(--ex-chart-muted, color-mix(in srgb, var(--_ex-chart-text) 60%, transparent));
+    --_ex-chart-muted: var(--ex-chart-muted, color-mix(in srgb, var(--_ex-chart-text) 70%, transparent));
     --_ex-chart-background: var(--ex-chart-background, var(--ex-background, Canvas));
     --_ex-chart-grid: var(--ex-chart-grid, color-mix(in srgb, var(--_ex-chart-text) 12%, transparent));
     --_ex-chart-axis: var(--ex-chart-axis, color-mix(in srgb, var(--_ex-chart-text) 45%, transparent));
     --_ex-chart-guide: var(--ex-chart-guide, color-mix(in srgb, var(--_ex-chart-text) 55%, transparent));
     --_ex-chart-band: var(--ex-chart-band, color-mix(in srgb, var(--_ex-chart-colour-0) 15%, transparent));
     --_ex-chart-extrapolated: var(--ex-chart-extrapolated, color-mix(in srgb, var(--_ex-chart-text) 6%, transparent));
-    --_ex-chart-error: var(--ex-chart-error, var(--ex-state-error-color, #b3261e));
+    --_ex-chart-error: var(--ex-chart-error, var(--ex-state-error-color, light-dark(#b3261e, color-mix(in srgb, #b3261e 55%, white))));
     /* A Reference Line and its tones (ADR-0814), the tones by default those the grid's cells take. */
     --_ex-chart-reference: var(--ex-chart-reference, color-mix(in srgb, var(--_ex-chart-text) 75%, transparent));
     --_ex-chart-event: var(--ex-chart-event, var(--_ex-chart-text));
     --_ex-chart-sketch: var(--ex-chart-sketch, var(--_ex-chart-text));
-    --_ex-chart-negative: var(--ex-chart-negative, var(--ex-tone-negative-color, #c62828));
-    --_ex-chart-positive: var(--ex-chart-positive, var(--ex-tone-positive-color, #2e7d32));
+    --_ex-chart-negative: var(--ex-chart-negative, var(--ex-tone-negative-color, light-dark(#c62828, color-mix(in srgb, #c62828 55%, white))));
+    --_ex-chart-positive: var(--ex-chart-positive, var(--ex-tone-positive-color, light-dark(#2e7d32, color-mix(in srgb, #2e7d32 55%, white))));
     /* A candle's and a Change's rise and fall colours (ADR-0300, ADR-0751): by default the series' own, so shape alone tells
        them apart; a Consumer or the Wrapper sets Japan's, the West's or China's. */
     --_ex-chart-rise: var(--ex-chart-rise, currentColor);
@@ -103,6 +103,15 @@
 .ex-chart-colour-8 { color: var(--_ex-chart-colour-8); }
 .ex-chart-colour-9 { color: var(--_ex-chart-colour-9); }
 
+/* The words of the chart's own lists, labels and table are its text on its background, whatever colour the page gives its own
+   (ADR-1010). A cell says the ground as well, because a page stripes its tables by the row. */
+.ex-chart-trail li, .ex-chart-filter, .ex-chart-notes li, .ex-chart-table caption { color: inherit; }
+.ex-chart-table :is(th, td) { background: var(--_ex-chart-background); color: var(--_ex-chart-text); }
+/* A button drawn on the chart's background keeps it while it is hovered, focused or pressed, letters and ground together: a
+   page's own `button:hover` outranks one class, and would lay its ground under letters the class still says. Before every state
+   of such a button's own, so that each paints over it. */
+:is(.ex-chart-button, .ex-chart-trail-name, .ex-chart-menu-item):is(:hover, :focus, :active) { background: transparent; color: inherit; }
+
 .ex-chart-toolbar,
 .ex-chart-filters {
     display: flex;
@@ -149,7 +158,7 @@
 
 .ex-chart-button:disabled { opacity: 0.45; cursor: default; }
 .ex-chart-button[aria-expanded="true"],
-.ex-chart-button[aria-pressed="true"] { background: var(--_ex-chart-grid); }
+.ex-chart-button[aria-pressed="true"] { background: var(--_ex-chart-grid); color: inherit; }
 
 .ex-chart-filter { display: inline-flex; gap: 0.35em; align-items: center; }
 .ex-chart-filter input,
@@ -556,6 +565,7 @@
     pointer-events: none;
     white-space: nowrap;
     padding: 0 0.5em;
+    color: var(--_ex-chart-text);
     background: var(--_ex-chart-background);
     border: 1px solid var(--_ex-chart-axis);
     border-radius: 3px;
@@ -597,6 +607,7 @@
     flex-direction: column;
     min-width: 10em;
     padding: 0.25em 0;
+    color: var(--_ex-chart-text);
     background: var(--_ex-chart-background);
     border: 1px solid var(--_ex-chart-axis);
     border-radius: 3px;
@@ -605,7 +616,7 @@
 .ex-chart-menu:focus { outline: none; }
 .ex-chart-menu-item { font: inherit; color: inherit; background: transparent; border: 0; padding: 0.15em 1em; text-align: left; cursor: pointer; }
 .ex-chart-menu-item:hover:not(:disabled),
-.ex-chart-menu-item:focus-visible { background: var(--_ex-chart-grid); outline: none; }
+.ex-chart-menu-item:focus-visible { background: var(--_ex-chart-grid); color: inherit; outline: none; }
 .ex-chart-menu-item:disabled { opacity: 0.45; cursor: default; }
 
 /* The Navigator (ADR-0934): the whole drawn small, its lines as thin as they are drawn whatever it is flattened by, what is not shown under a shade, and a frame with
@@ -645,7 +656,7 @@
 }
 
 .ex-chart-table-wrap { max-height: 24em; overflow: auto; margin-top: 0.5em; }
-.ex-chart-table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ex-chart-table { border-collapse: collapse; color: var(--_ex-chart-text); font-variant-numeric: tabular-nums; }
 .ex-chart-table caption { text-align: left; font-weight: 600; }
 .ex-chart-table th,
 .ex-chart-table td { border: 1px solid var(--_ex-chart-grid); padding: 0 0.5em; text-align: right; }

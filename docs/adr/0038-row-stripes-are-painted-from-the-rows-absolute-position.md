@@ -75,3 +75,8 @@ unless a Consumer asks for it.
 
 The cells of a Value Run, in a column that shows repeated values once, stand on the grid's own ground, in a Pinned Column and
 beside it: a band across half of them would divide what the column paints as one. The row's other cells keep their stripe.
+
+## MudBlazor's dark stripe is held to 8% *(2026-12-26, [ADR-1010](./1010-a-rule-that-gives-a-ground-states-the-colour-on-it-and-text-reads-at-four-and-a-half-to-one.md))*
+
+The Wrapper paints a stripe in the palette's `table-striped`. MudBlazor's dark one is white at 20%, on which its own text reads 4.1 to 1, so in the
+dark scheme the Wrapper takes the palette's colour at no more than 8%. A fainter one is painted as the palette says.

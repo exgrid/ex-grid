@@ -739,3 +739,10 @@ What the grid shows of a copy that takes time, and of one refused
 - **`--ex-pasting-bar` unset is `--ex-focus-outline` now**, which every Wrapper maps, and only then `Highlight`, lightened in a dark scheme. It was
   `Highlight` alone, which Chrome paints 1.7:1 on a Wrapper's dark ground: the pictures of a copy there showed no bar.
 - **No Geometry Token.** Where the line stands is written inline, under the header as it is.
+
+## A ground states the colour on it *(2026-12-26, [ADR-1010](./1010-a-rule-that-gives-a-ground-states-the-colour-on-it-and-text-reads-at-four-and-a-half-to-one.md))*
+
+A rule that gives a ground, or takes one away, says the colour of the text on it in the same rule, so a page that colours its own
+`button`, `label` or `td` never puts its letters on the family's ground. The `--ex-state-error-color` and `--ex-state-stale-color` fallbacks
+have a value for each scheme since that ADR, and menus and panels, whose ground is `--ex-header-background`, are written in
+`--ex-header-color`.

@@ -13,9 +13,20 @@
     --ex-chart-colour-0: var(--mantine-primary-color-filled);
     --ex-chart-text: var(--mantine-color-text);
     --ex-chart-background: var(--mantine-color-body);
-    --ex-chart-error: var(--mantine-color-error);
-    --ex-chart-negative: var(--mantine-color-error);
-    --ex-chart-positive: var(--mantine-color-success);
+    --ex-chart-muted: color-mix(in srgb, var(--mantine-color-text) 82%, var(--mantine-color-body));
+}
+/* A loss, a gain and an error: what a chart writes in them is text, so the theme's error and success are held to 4.5:1
+   in each scheme, as the grid Wrapper holds a figure's (ADR-1010). Said again here, since a Chart Dock may stand
+   outside the grid's paper. */
+:where([data-mantine-color-scheme='light']) :is(.mantine-ex-grid, .mantine-ex-chart) {
+    --ex-chart-error: oklch(from var(--mantine-color-error) min(l, 0.44) c h);
+    --ex-chart-negative: var(--ex-chart-error);
+    --ex-chart-positive: oklch(from var(--mantine-color-success) min(l, 0.44) c h);
+}
+:where([data-mantine-color-scheme='dark']) :is(.mantine-ex-grid, .mantine-ex-chart) {
+    --ex-chart-error: oklch(from var(--mantine-color-error) max(l, 0.78) min(c, 0.12) h);
+    --ex-chart-negative: var(--ex-chart-error);
+    --ex-chart-positive: oklch(from var(--mantine-color-success) max(l, 0.78) min(c, 0.12) h);
 }
 
 /* The toolbar and Chart Filters, above the plot. */

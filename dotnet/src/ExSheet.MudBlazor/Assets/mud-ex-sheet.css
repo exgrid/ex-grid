@@ -35,7 +35,7 @@
 .mud-ex-sheet-format-cells-reason {
     display: block;
     margin: 0 0 4px 2.4em;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface)));
 }
 .mud-ex-sheet-format-cells-types {
     max-height: 12em;
@@ -56,6 +56,13 @@
 }
 .mud-ex-sheet-format-cells-refusal {
     margin-top: 8px;
+}
+/* The alert's ground and icon are the severity's, and its words the text's own colour (ADR-1010). */
+.mud-ex-sheet-format-cells-refusal.mud-alert { color: var(--mud-palette-text-primary); }
+/* A refusal, as text: the palette's own error is 3.7:1 on the surface (ADR-1010). */
+.mud-ex-sheet-refusal { color: var(--mud-ex-loss, oklch(from var(--mud-palette-error) min(l, 0.44) c h)); }
+@container style(--mud-native-html-color-scheme: dark) {
+    .mud-ex-sheet-refusal { color: var(--mud-ex-loss, oklch(from var(--mud-palette-error) max(l, 0.86) min(c, 0.12) h)); }
 }
 
 /* The palette (case 23): ten swatches across. Each is a radio button drawn as its colour, which is
@@ -125,7 +132,7 @@
 }
 .mud-ex-sheet-toolbar-separator { margin: 6px 4px; }
 .mud-ex-sheet-toolbar-split { align-items: center; }
-.mud-ex-sheet-choice-reason { display: block; max-width: 24em; white-space: normal; color: var(--mud-palette-text-secondary); }
+.mud-ex-sheet-choice-reason { display: block; max-width: 24em; white-space: normal; color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface))); }
 .mud-ex-sheet-swatches { padding: 6px 10px; }
 button.mud-ex-sheet-swatch { padding: 0; }
 .mud-ex-sheet-swatch-selected {
@@ -172,8 +179,9 @@ button.mud-ex-sheet-swatch { padding: 0; }
     outline: none;
 }
 .mud-ex-sheet-script-choice:hover,
-.mud-ex-sheet-script-choice:focus { background-color: var(--mud-palette-action-default-hover); }
-.mud-ex-sheet-script-choice-disabled { cursor: default; color: var(--mud-palette-text-disabled); }
+.mud-ex-sheet-script-choice:focus { background-color: var(--mud-palette-action-default-hover); color: inherit; }
+.mud-ex-sheet-script-choice-disabled,
+.mud-ex-sheet-script-choice-disabled:is(:hover, :focus) { cursor: default; color: var(--mud-palette-text-disabled); }
 .mud-ex-sheet-script-toolbar-list .mud-ex-sheet-swatch:focus { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
 /* A run of colours is one row the script's keys walk, cut ten across where the Sheet cuts it: the rows are the
    Sheet's, so no column count is written here. */
@@ -199,13 +207,13 @@ button.mud-ex-sheet-swatch { padding: 0; }
     border: 0;
     border-bottom: 2px solid transparent;
     background: none;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mud-ex-quiet, color-mix(in srgb, var(--mud-palette-text-primary) 82%, var(--mud-palette-surface)));
     font: inherit;
     font-weight: 500;
     cursor: pointer;
 }
 .mud-ex-sheet-script-format-tab[aria-selected="true"] {
-    color: var(--mud-palette-primary);
+    color: var(--mud-ex-ink, var(--mud-palette-primary));
     border-bottom-color: var(--mud-palette-primary);
 }
 .mud-ex-sheet-script-format-tab:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
@@ -250,7 +258,7 @@ button.mud-ex-sheet-swatch { padding: 0; }
     color: var(--mud-palette-primary-text);
     border-color: var(--mud-palette-primary);
 }
-.mud-ex-sheet-script-edge[aria-pressed="mixed"] { color: var(--mud-palette-primary); border-color: var(--mud-palette-primary); }
+.mud-ex-sheet-script-edge[aria-pressed="mixed"] { color: var(--mud-ex-ink, var(--mud-palette-primary)); border-color: var(--mud-palette-primary); }
 
 /* ADR-0039: the frame holds opening keys until the dialog root can hear Escape.
    Do not inherit visibility: MudTabs transitions all properties on its tab wrapper,
@@ -282,9 +290,9 @@ button.mud-ex-sheet-swatch { padding: 0; }
     white-space: nowrap;
 }
 .mud-ex-sheet-tab-command:hover,
-.mud-ex-sheet-tab-command-active { background: var(--mud-palette-action-default-hover); }
+.mud-ex-sheet-tab-command-active { background: var(--mud-palette-action-default-hover); color: inherit; }
 .mud-ex-sheet-tab-command-disabled { color: var(--mud-palette-text-disabled); cursor: default; }
-.mud-ex-sheet-tab-command-disabled:hover { background: none; }
+.mud-ex-sheet-tab-command-disabled:hover { background: none; color: var(--mud-palette-text-disabled); }
 /* A Sheet's find panel (ADR-0332 §5): Within's label and its two choices on one line. */
 .mud-ex-sheet-find-within { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .mud-ex-sheet-find-within-choices { display: flex; gap: 4px; }

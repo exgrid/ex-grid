@@ -19,7 +19,7 @@ Cores, which make every decision this report is about.
 
 ## Report date
 
-2026-12-14, revised 2026-12-15 (ADR-0583). A later change that alters what a row says changes the row in the same pull request.
+2026-12-14, revised 2026-12-15 (ADR-0583) and 2026-12-26 (ADR-1010). A later change that alters what a row says changes the row in the same pull request.
 
 ## Product description
 
@@ -123,11 +123,11 @@ WCAG criteria only, and their editions are not reported separately.
 | 1.2.4 – 1.2.5 Captions (Live), Audio Description | Not Applicable | No audio or video. |
 | 1.3.4 Orientation | Supports | Nothing is locked to an orientation; the grid fills the box it is given. |
 | 1.3.5 Identify Input Purpose | Not Applicable | The components collect no information about the user. |
-| 1.4.3 Contrast (Minimum) | Supports | The Built-in Chrome paints with the system colours `Canvas` and `CanvasText`; the Wrappers' tokens are their design system's palette, with every colour the Wrapper derives itself held to 4.5:1 for text (ADR-0029, ADR-0030). A developer's own tokens and theme are theirs. Disabled menu items are exempt and are dimmed. |
+| 1.4.3 Contrast (Minimum) | Supports | Text is held to 4.5:1, large text to 3:1, in the light and the dark scheme, under the Built-in Chrome and the three Wrappers, whose tones, errors and quiet text are their palette's colours darkened or lightened until they read so ([ADR-1010](adr/1010-a-rule-that-gives-a-ground-states-the-colour-on-it-and-text-reads-at-four-and-a-half-to-one.md)). Layer 3 measures every text its tests bring up, also beside three stylesheets an application may carry. Until 2026-12-26 this row said Supports too, and was wrong: losses and gains under the MudBlazor and Mantine Wrappers read 1.9:1 to 3.7:1. A developer's own tokens and theme are theirs. Disabled controls are exempt and are dimmed. |
 | 1.4.4 Resize Text | Supports | The browser's zoom scales the grid with the page: its geometry is CSS pixels, and a number that no longer fits its column becomes `####`, never a cut figure. A developer who resizes text by the font size alone must give the grid the matching row height (ADR-0013). |
 | 1.4.5 Images of Text | Supports | Text is text; a chart's labels are SVG text. |
 | 1.4.10 Reflow | Supports | A data grid and a chart need two dimensions to be understood, which the criterion exempts; the toolbars, menus and dialogs around them wrap. |
-| 1.4.11 Non-text Contrast | Supports | The Focus outline and the selection outline are held to 3:1 against the surface in each scheme (UX-9, ADR-0030); under forced colours every mark drawn only by a shadow or a ground is restated in system colours (UX-22, ADR-0582). Chart series colours against each other are the palette's, with View as table as the alternative. |
+| 1.4.11 Non-text Contrast | Supports | The Focus outline and the selection outline are held to 3:1 against the surface in each scheme (UX-9, ADR-0030); icons and marks that carry a meaning are measured with the text ([ADR-1010](adr/1010-a-rule-that-gives-a-ground-states-the-colour-on-it-and-text-reads-at-four-and-a-half-to-one.md)); under forced colours every mark drawn only by a shadow or a ground is restated in system colours (UX-22, ADR-0582). Chart series colours against each other are the palette's, with View as table as the alternative. |
 | 1.4.12 Text Spacing | Partially Supports | Text in menus, dialogs and messages takes the user's spacing. A cell's height is the grid's row height, a parameter, so a line height raised by a user stylesheet beyond the row height is clipped in the cell; the cell's accessible name still holds its whole value. |
 | 1.4.13 Content on Hover or Focus | Supports | A cell's message stands while its cell holds it and does not move with the pointer; a size tip shows only during a drag. The whole text of a cell or a header that is cut stands under it while the pointer rests there, and Escape dismisses it wherever the keyboard is (ADR-0859); the pointer cannot move onto it, because the cells it covers must stay reachable, and the text is the cell's name for assistive technology. A chart's tooltip follows the pointer over the plot and goes when it leaves, or stands while the keyboard is on the plots (ADR-0930), and Escape dismisses it wherever the keyboard is, until the pointer or a key reads another point (ADR-0583). |
 | 2.4.5 Multiple Ways | Not Applicable | The developer's site. |

@@ -15,7 +15,7 @@ import { MantineToolbarItem } from './toolbar-item';
 function MantineSheetTab({ context }: { readonly context: SheetTabSlotContext }): ReactElement {
     const size = useContext(MantineSizeContext);
     return createElement(Text<'span'>, {
-        span: true, size, className: 'mantine-ex-sheet-tab-face', ...(context.selected ? { fw: 600, c: 'var(--mantine-primary-color-filled)' } : {}),
+        span: true, size, className: 'mantine-ex-sheet-tab-face', ...(context.selected ? { fw: 600, c: 'var(--mantine-ex-ink, var(--mantine-primary-color-filled))' } : {}),
     }, context.name);
 }
 

@@ -300,3 +300,8 @@ to the boundary above.
   note of the same day). The frame around the Paper, which is the Headings, the Name Box and the
   Formula Bar, stays the Wrapper's to theme.
 
+## A tone is the palette's hue, held to 4.5 to 1 *(2026-12-26, [ADR-1010](./1010-a-rule-that-gives-a-ground-states-the-colour-on-it-and-text-reads-at-four-and-a-half-to-one.md))*
+
+The Wrappers mapped the two tones and the Error colour onto the palette's error and success as they are. A figure is text, and those
+colours are made to be filled, so each Wrapper now holds their lightness until they read at 4.5 to 1 on every ground a cell can have, hue
+kept. MudBlazor's dark stripe is held to 8% for the same reason.
