@@ -137,6 +137,12 @@ that .NET.
 **A trial there is nothing to try for is not run**, and the plan says why: a family whose newest is the
 pin already, an upstream that tags nothing ahead of its latest.
 
+**Node's security releases** (`tools/scripts/node-security.mjs`) *(added 2026-12-26)*. The rule of (1) moves Node by
+hand on a security release, and nothing said when one landed: 26.13.1 had been out for six weeks and 26.15.0 for
+nearly three before anybody looked. The watch asks nodejs.org's own index, which marks them, and is red while
+the Node `.node-version` names, or the version at which a line of the `engines` range begins, is older than the last
+of its line. It installs and tries nothing: a person moves the three places together, as before, and CI judges that.
+
 ### 4. The watch gates nothing
 
 No pull request waits on it, it is not a required check, and `release.yml` does not call it. A red trial
@@ -245,7 +251,8 @@ seen on the hosts, which CI does not run on it.
 ## Consequences
 
 - `.github/dependabot.yml`, `.github/workflows/upstream.yml`, `tools/scripts/upstream.mjs`,
-  `tools/scripts/dotnet-trial.mjs`; `tools/npm-package/check.mjs` holds the peer ranges.
+  `tools/scripts/dotnet-trial.mjs`, `tools/scripts/node-security.mjs`; `tools/npm-package/check.mjs` holds the peer
+  ranges.
 - Dependabot runs only from the default branch, so what it first proposes is seen once this merges, and
   three things are read then, not before: whether it updates the Vite plugin in the templates' `package.json`,
   which have no lock, whether its NuGet updater reaches the Blazor template's project under `dotnet/starters` (whose MudBlazor
@@ -278,6 +285,11 @@ seen on the hosts, which CI does not run on it.
   the sign-off's Step 1 ([ADR-0041](./0041-ci-runs-every-layer-and-layer-three-gates-on-linux.md)'s note of that day).
   The flake's released SDK came with it, because the release candidate's `dotnet test` could not build a project named
   by a relative path, so `global.json` names a release again, `11.0.100`.)*
+- *(2026-12-26, later. **Node moved from 26.12.1 to 26.15.1**, over two security releases, 26.13.1 of 2026-11-10 and
+  26.15.0 of 2026-12-07, which mends seventeen vulnerabilities. Each line of the `engines` range begins at its own
+  release of 2026-12-07 now, 22.24.0, 24.24.0 and 26.15.0, in `@ex-grid/create` too, the one place a Consumer meets it:
+  `npm create @ex-grid` on an older Node warns and goes on, and refuses only under `engine-strict`. Its npm is 11.21.3,
+  which moves a dist-tag through Trusted Publishing, so `release.yml` no longer fetches another npm for that.)*
 - A new family of npm packages with a peer of its own (a third design system) adds its upstream to
   `upstream.mjs` and its ranges to `check.mjs`; a package that declares a peer no upstream there names
   refuses the package check.

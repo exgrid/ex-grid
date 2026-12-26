@@ -425,13 +425,14 @@ jobs:
             || { echo "::error::the artifact holds a file that is neither a program npm publishes nor the one .nupkg"; exit 1; }
           cat "$RUNNER_TEMP/programs.txt" >> npm-tarballs/publish-order.txt
 
-      # Trusted Publishing asks npm 11.5.1 or later; the Node .node-version names brings it.
+      # Trusted Publishing asks npm 11.5.1 or later to publish, and 11.21.0 or later to move a dist-tag, as the last
+      # step does; the Node .node-version names brings it.
       - name: npm takes Trusted Publishing
         run: |
           set -euo pipefail
           npm_version=$(npm --version)
-          if [ "$(printf '%s\n' 11.5.1 "$npm_version" | sort -V | head -n 1)" != 11.5.1 ]; then
-            echo "::error::npm $npm_version cannot publish through Trusted Publishing, which asks 11.5.1 or later."
+          if [ "$(printf '%s\n' 11.21.0 "$npm_version" | sort -V | head -n 1)" != 11.21.0 ]; then
+            echo "::error::npm $npm_version cannot move a dist-tag through Trusted Publishing, which asks 11.21.0 or later."
             exit 1
           fi
 
@@ -475,9 +476,9 @@ jobs:
       # A stable version that no tag is above, a prerelease's included (the admit job's site), moves next to it too:
       # next names the newest version, and never one older than latest. Without it, next kept 0.5.0-rc.2 after 0.5.0
       # was published, and npm install @ex-grid/react@next took the candidate (ADR-0042's note of 2026-12-17).
-      # npm moves a dist-tag through Trusted Publishing from 11.21.0, which Node's npm is older than, and only for a
-      # package whose Trusted Publisher allows npm dist-tag on npmjs.com; the move refuses the job otherwise. It
-      # comes after every publish, so a refusal leaves no package unpublished, and a re-run moves the rest.
+      # npm moves a dist-tag through Trusted Publishing from 11.21.0, and only for a package whose Trusted Publisher
+      # allows npm dist-tag on npmjs.com; the move refuses the job otherwise. It comes after every publish, so a
+      # refusal leaves no package unpublished, and a re-run moves the rest.
       - name: next follows a stable version that is the newest
         if: ${{ needs.admit.outputs.kind == 'stable' && needs.admit.outputs.site == 'true' }}
         env:
@@ -491,7 +492,7 @@ jobs:
               echo "$name's next is $VERSION already"
               continue
             fi
-            npx --yes npm@11.21.3 dist-tag add "$name@$VERSION" next
+            npm dist-tag add "$name@$VERSION" next
           done < npm-tarballs/publish-order.txt
 
   # The Docs Site for this version, once nuget.org and npm have it (ADR-0110, ADR-0042): the site states a
