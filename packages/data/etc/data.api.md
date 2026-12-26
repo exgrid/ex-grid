@@ -355,6 +355,66 @@ export interface EnteredColumnInput {
 }
 
 // @public
+export interface ExportColumn<Row> {
+    readonly header?: string;
+    readonly name: string;
+    readonly text?: (row: Row) => string;
+    readonly value: (row: Row) => unknown;
+}
+
+// @public
+export function exportCsv<Row>(table: ExportTable<Row>, options?: ExportCsvOptions): Promise<Blob>;
+
+// @public
+export interface ExportCsvOptions {
+    readonly byteOrderMark?: boolean;
+    readonly headers?: boolean;
+    readonly onProgress?: (progress: ExportProgress) => void;
+    readonly sanitizeFormulas?: boolean;
+    readonly separator?: CsvSeparator;
+    readonly signal?: AbortSignal;
+    readonly values?: 'value' | 'text';
+}
+
+// @public
+export class ExportError extends Error {
+    constructor(refusal: ExportRefusal, reason: string, place?: ExportPlace);
+    readonly column: string | undefined;
+    readonly refusal: ExportRefusal;
+    readonly row: number | undefined;
+}
+
+// @public
+export interface ExportHeader {
+    readonly columnCount: number;
+    readonly firstColumn: number;
+    readonly label: string;
+}
+
+// @public
+export interface ExportPlace {
+    readonly column?: string;
+    readonly row?: number;
+}
+
+// @public
+export interface ExportProgress {
+    readonly rows: number;
+    readonly totalRows: number;
+}
+
+// @public
+export type ExportRefusal = 'value' | 'text' | 'tooManyRows' | 'tooManyColumns' | 'source';
+
+// @public
+export interface ExportTable<Row> {
+    readonly columns: readonly ExportColumn<Row>[];
+    readonly emphasised?: (row: Row) => boolean;
+    readonly headerTiers?: readonly (readonly ExportHeader[])[];
+    readonly rows: readonly Row[];
+}
+
+// @public
 export function finishExtremes(extremes: AggregateExtremes): void;
 
 // @public

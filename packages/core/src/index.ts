@@ -86,6 +86,8 @@ export type { FilterUi } from './dom/filter-panel';
 export type { TemporalLike } from './chrome/operand-reading';
 export { readTypedValue, typedValueText, type ReadTypedValueOptions, type TypedValue } from './chrome/typed-value';
 export { GridSource, type GridRowsReading } from './source/grid-source';
+export { gridTable, readGridTable } from './source/grid-table';
+export type { GridTableOptions, ReadGridTableOptions } from './source/grid-table';
 export type { ColumnType, DateType, QueryColumn } from './query/columns';
 export { foldCase } from '../../shared/src/text-casing';
 export type { CellAlign, CellState, CellTone } from './paint/cell-classes';

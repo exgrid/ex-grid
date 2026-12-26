@@ -4,6 +4,9 @@
 
 ```ts
 
+import { ExportProgress } from '@ex-grid/data';
+import { ExportTable } from '@ex-grid/data';
+
 // @public
 export function applyTint(argb: number, tint: number): number;
 
@@ -45,6 +48,18 @@ export const elementMaxDepth = 3;
 
 // @public
 export const elementMaxText = 1024;
+
+// @public
+export function exportXlsx<Row>(table: ExportTable<Row>, options?: ExportXlsxOptions): Promise<Blob>;
+
+// @public
+export interface ExportXlsxOptions {
+    readonly numberFormats?: ReadonlyMap<string, string>;
+    readonly onProgress?: (progress: ExportProgress) => void;
+    readonly sheetName?: string;
+    readonly signal?: AbortSignal;
+    readonly tableName?: string;
+}
 
 // @public
 export const firstCustomNumberFormat = 164;

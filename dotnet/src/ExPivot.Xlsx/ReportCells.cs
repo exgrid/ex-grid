@@ -139,8 +139,8 @@ internal sealed class ReportCells
             var shows = Text(await FilterShowsAsync(source, metadata, placement, cancellationToken).ConfigureAwait(false),
                 $"What the report filter '{placement.Field}' shows");
             filterCells.Add((caption, shows));
-            Widen(0, TextWidth(caption));
-            Widen(1, TextWidth(shows));
+            Widen(0, TextWidth.Of(caption));
+            Widen(1, TextWidth.Of(shows));
             cancellationToken.ThrowIfCancellationRequested();
         }
 
@@ -148,18 +148,18 @@ internal sealed class ReportCells
         for (var index = 0; index < labelCount; index++)
         {
             var column = metadata.LabelColumns[index];
-            Widen(index, TextWidth(Text(column.Header, $"The header of the label column '{column.Name}'")));
+            Widen(index, TextWidth.Of(Text(column.Header, $"The header of the label column '{column.Name}'")));
         }
         for (var index = 0; index < metadata.ValueColumns.Count; index++)
         {
             var column = metadata.ValueColumns[index];
-            Widen(labelCount + index, TextWidth(Text(column.Header, $"The header of the value column '{column.Name}'")));
+            Widen(labelCount + index, TextWidth.Of(Text(column.Header, $"The header of the value column '{column.Name}'")));
         }
         foreach (var (column, text) in captions.SelectMany(line => line))
-            Widen(column, TextWidth(Text(text, $"The header '{(text.Length > 40 ? text[..40] : text)}'")));
+            Widen(column, TextWidth.Of(Text(text, $"The header '{(text.Length > 40 ? text[..40] : text)}'")));
         foreach (var span in metadata.HeaderSpans)
         {
-            var width = TextWidth(Text(span.Label, $"The header '{(span.Label.Length > 40 ? span.Label[..40] : span.Label)}'"));
+            var width = TextWidth.Of(Text(span.Label, $"The header '{(span.Label.Length > 40 ? span.Label[..40] : span.Label)}'"));
             var share = (width + span.ColumnCount - 1) / span.ColumnCount;
             for (var i = 0; i < span.ColumnCount; i++)
                 Widen(labelCount + span.FirstColumn + i, share);
@@ -186,7 +186,7 @@ internal sealed class ReportCells
                     continue;
                 Text(label, string.Create(CultureInfo.InvariantCulture, $"The label of row {index + 1}"));
                 plan.Style(0, IsBold(row), cell.Indent);
-                Widen(column, TextWidth(label) + 2 * cell.Indent);
+                Widen(column, TextWidth.Of(label) + 2 * cell.Indent);
             }
             for (var column = 0; column < row.Values.Count; column++)
             {
@@ -196,12 +196,12 @@ internal sealed class ReportCells
                     if (!row.CarriesValues || empty is null)
                         continue;
                     plan.Style(0, IsBold(row), 0);
-                    Widen(labelCount + column, TextWidth(empty));
+                    Widen(labelCount + column, TextWidth.Of(empty));
                     continue;
                 }
                 var format = FormatOf(row, column);
                 plan.Style(format.Id, IsBold(row), 0);
-                Widen(labelCount + column, value.Error is not null || format.Carried ? TextWidth(value.Text) : GeneralWidth);
+                Widen(labelCount + column, value.Error is not null || format.Carried ? TextWidth.Of(value.Text) : GeneralWidth);
             }
             if (index % RowBatch == RowBatch - 1)
                 cancellationToken.ThrowIfCancellationRequested();
@@ -294,33 +294,6 @@ internal sealed class ReportCells
         if (!Carried(value))
             throw new PivotXlsxException(PivotXlsxRefusal.Text, $"{what} holds half of a surrogate pair, which a file cannot carry.");
         return value;
-    }
-
-    // How wide a text is, in characters of the default font: a UTF-16 unit counts one, a wide East Asian character and a
-    // character outside the Basic Multilingual Plane two. It is an estimate (Excel measures in its own font), made of
-    // whole numbers so that both writers make the same one.
-    internal static int TextWidth(string text)
-    {
-        var width = 0;
-        for (var i = 0; i < text.Length; i++)
-        {
-            var c = text[i];
-            if (c is >= '\uD800' and <= '\uDBFF')
-            {
-                width += 2;
-                i++;
-            }
-            else if (c is (>= 'ᄀ' and <= 'ᅟ') or (>= '⺀' and <= '꓏') or (>= '가' and <= '힣') or (>= '豈' and <= '﫿')
-                or (>= '︰' and <= '﹏') or (>= '＀' and <= '｠') or (>= '￠' and <= '￦'))
-            {
-                width += 2;
-            }
-            else
-            {
-                width++;
-            }
-        }
-        return width;
     }
 
     // Whether a file carries the text in a cell: no half of a surrogate pair without the other.

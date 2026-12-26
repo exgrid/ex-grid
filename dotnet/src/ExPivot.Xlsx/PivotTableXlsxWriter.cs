@@ -106,7 +106,7 @@ public static class PivotTableXlsxWriter
             sheet.AddPivotTable(new XlsxPivotTable(parts.TableDefinition(), parts.CacheDefinition()));
             await cells.WriteAsync(sheet, cancellationToken).ConfigureAwait(false);
             var columns = data.Select((column, index) => new XlsxColumn(index, index,
-                Math.Min(ReportCells.MaxColumnWidth, Math.Max(12, ReportCells.TextWidth(column.Caption) + 4)))).ToList();
+                Math.Min(ReportCells.MaxColumnWidth, Math.Max(12, TextWidth.Of(column.Caption) + 4)))).ToList();
             var records = writer.AddSheet(options.DataSheetName, new XlsxFrozenPanes(1, 0), columns);
             records.AddTable(new XlsxTable(TableName, 0, 0, [.. data.Select(column => column.Caption)], recordCount));
             for (var index = 0; index < data.Count; index++)

@@ -1,0 +1,922 @@
+{
+  "about": "An Export Table written as CSV (ADR-1004): the values and the shown texts, the separators, the quoting of RFC 4180, the header tiers, numbers and dates in the form a program and a spreadsheet read alike, the formula option (ADR-0591) and the refusals. A case names its table and its options, and is answered by the whole text of the file, or by how the table was refused. The answers are ExGrid.Data's.",
+  "kind": "exportCsv",
+  "cases": [
+    {
+      "name": "ADR-1004 §3: the headers and the rows, values in invariant digits and ISO's dates, a Blank an empty field, behind a byte order mark",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Rates",
+            {
+              "decimal": "1250000"
+            },
+            {
+              "date": "2026-09-30"
+            },
+            true
+          ],
+          [
+            2,
+            "Credit",
+            {
+              "decimal": "-3000.5"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            false
+          ],
+          [
+            3,
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "expect": {
+        "text": "\uFEFFId,Book,Notional (EUR),Trade date,Confirmed\r\n1,Rates,1250000,2026-09-30,TRUE\r\n2,Credit,-3000.5,2026-10-01,FALSE\r\n3,,,,\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: the texts a screen shows, where the file is asked for them",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Rates",
+            {
+              "decimal": "1250000"
+            },
+            {
+              "date": "2026-09-30"
+            },
+            true
+          ],
+          [
+            2,
+            "Credit",
+            {
+              "decimal": "-3000.5"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            false
+          ],
+          [
+            3,
+            null,
+            null,
+            null,
+            null
+          ]
+        ]
+      },
+      "options": {
+        "values": "text"
+      },
+      "expect": {
+        "text": "\uFEFFId,Book,Notional (EUR),Trade date,Confirmed\r\n1,Rates,\"1,250,000.00\",30 Sep 2026,Yes\r\n2,Credit,\"-3,000.50\",1 Oct 2026,No\r\n3,,,,\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: a column without a shown text writes its value into a file of texts",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Day"
+          }
+        ],
+        "rows": [
+          [
+            1.5,
+            {
+              "date": "2026-09-30"
+            }
+          ],
+          [
+            null,
+            null
+          ]
+        ]
+      },
+      "options": {
+        "values": "text"
+      },
+      "expect": {
+        "text": "\uFEFFId,Day\r\n1.5,2026-09-30\r\n,\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: semicolons between the fields, and a field that holds one quoted",
+      "table": {
+        "columns": [
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Note"
+          }
+        ],
+        "rows": [
+          [
+            "Rates",
+            "a;b"
+          ],
+          [
+            "Credit",
+            "a,b"
+          ]
+        ]
+      },
+      "options": {
+        "separator": "semicolon"
+      },
+      "expect": {
+        "text": "\uFEFFBook;Note\r\nRates;\"a;b\"\r\nCredit;a,b\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: tabs between the fields, and a field that holds one quoted",
+      "table": {
+        "columns": [
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Note"
+          }
+        ],
+        "rows": [
+          [
+            "Rates",
+            "a\tb"
+          ],
+          [
+            "Credit",
+            "a,b"
+          ]
+        ]
+      },
+      "options": {
+        "separator": "tab"
+      },
+      "expect": {
+        "text": "\uFEFFBook\tNote\r\nRates\t\"a\tb\"\r\nCredit\ta,b\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: pipes between the fields, and a field that holds one quoted",
+      "table": {
+        "columns": [
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Note"
+          }
+        ],
+        "rows": [
+          [
+            "Rates",
+            "a|b"
+          ],
+          [
+            "Credit",
+            "a,b"
+          ]
+        ]
+      },
+      "options": {
+        "separator": "pipe"
+      },
+      "expect": {
+        "text": "\uFEFFBook|Note\r\nRates|\"a|b\"\r\nCredit|a,b\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: RFC 4180: a field that holds the separator, a quote or a line break is quoted, its quotes doubled",
+      "table": {
+        "columns": [
+          {
+            "name": "A, B"
+          },
+          {
+            "name": "Note",
+            "header": "\"Note\""
+          }
+        ],
+        "rows": [
+          [
+            "a,b",
+            "say \"yes\""
+          ],
+          [
+            "one\ntwo",
+            "one\r\ntwo"
+          ],
+          [
+            " spaced ",
+            "'"
+          ]
+        ]
+      },
+      "expect": {
+        "text": "\uFEFF\"A, B\",\"\"\"Note\"\"\"\r\n\"a,b\",\"say \"\"yes\"\"\"\r\n\"one\ntwo\",\"one\r\ntwo\"\r\n spaced ,'\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: neither headers nor a byte order mark, for a program that asks for neither",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Rates",
+            {
+              "decimal": "1250000"
+            },
+            {
+              "date": "2026-09-30"
+            },
+            true
+          ],
+          [
+            2,
+            "Credit",
+            {
+              "decimal": "-3000.5"
+            },
+            {
+              "date": "2026-10-01"
+            },
+            false
+          ],
+          [
+            3,
+            null,
+            null,
+            null,
+            null
+          ]
+        ],
+        "headerTiers": [
+          [
+            [
+              "All",
+              0,
+              5
+            ]
+          ],
+          [
+            [
+              "Trade",
+              0,
+              2
+            ],
+            [
+              "Figures",
+              2,
+              2
+            ]
+          ]
+        ]
+      },
+      "options": {
+        "headers": false,
+        "byteOrderMark": false
+      },
+      "expect": {
+        "text": "1,Rates,1250000,2026-09-30,TRUE\r\n2,Credit,-3000.5,2026-10-01,FALSE\r\n3,,,,\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: header tiers are lines above the headers, a label in the first cell of its span",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Rates",
+            {
+              "decimal": "1250000"
+            },
+            {
+              "date": "2026-09-30"
+            },
+            true
+          ]
+        ],
+        "headerTiers": [
+          [
+            [
+              "All",
+              0,
+              5
+            ]
+          ],
+          [
+            [
+              "Trade",
+              0,
+              2
+            ],
+            [
+              "Figures",
+              2,
+              2
+            ]
+          ]
+        ]
+      },
+      "expect": {
+        "text": "\uFEFFAll,,,,\r\nTrade,,Figures,,\r\nId,Book,Notional (EUR),Trade date,Confirmed\r\n1,Rates,1250000,2026-09-30,TRUE\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: a table of no rows is its headers",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Book"
+          },
+          {
+            "name": "Notional",
+            "header": "Notional (EUR)",
+            "shown": [
+              "1,250,000.00",
+              "-3,000.50",
+              ""
+            ]
+          },
+          {
+            "name": "Trade date",
+            "shown": [
+              "30 Sep 2026",
+              "1 Oct 2026",
+              ""
+            ]
+          },
+          {
+            "name": "Confirmed",
+            "shown": [
+              "Yes",
+              "No",
+              ""
+            ]
+          }
+        ],
+        "rows": []
+      },
+      "expect": {
+        "text": "\uFEFFId,Book,Notional (EUR),Trade date,Confirmed\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §3: a line of one empty field is written as an empty quoted one, which a reader does not take for no row",
+      "table": {
+        "columns": [
+          {
+            "name": "V"
+          }
+        ],
+        "rows": [
+          [
+            "a"
+          ],
+          [
+            null
+          ],
+          [
+            ""
+          ],
+          [
+            "b"
+          ]
+        ]
+      },
+      "expect": {
+        "text": "\uFEFFV\r\na\r\n\"\"\r\n\"\"\r\nb\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §2: a number is written in its shortest full digits, a negative zero as zero, and what is not finite by its name",
+      "table": {
+        "columns": [
+          {
+            "name": "V"
+          }
+        ],
+        "rows": [
+          [
+            1
+          ],
+          [
+            0.1
+          ],
+          [
+            -2.5
+          ],
+          [
+            {
+              "double": "-0"
+            }
+          ],
+          [
+            1e+21
+          ],
+          [
+            1e-07
+          ],
+          [
+            {
+              "double": "NaN"
+            }
+          ],
+          [
+            {
+              "double": "Infinity"
+            }
+          ],
+          [
+            {
+              "double": "-Infinity"
+            }
+          ],
+          [
+            {
+              "decimal": "0.0000001"
+            }
+          ],
+          [
+            {
+              "decimal": "79228162514264337593543950335"
+            }
+          ],
+          [
+            {
+              "integer": "9007199254740993"
+            }
+          ]
+        ]
+      },
+      "expect": {
+        "text": "\uFEFFV\r\n1\r\n0.1\r\n-2.5\r\n0\r\n1E+21\r\n1E-07\r\nNaN\r\nInfinity\r\n-Infinity\r\n0.0000001\r\n79228162514264337593543950335\r\n9007199254740993\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §2: a day alone, a time with it, a moment with its offset, and a time of day",
+      "table": {
+        "columns": [
+          {
+            "name": "V"
+          }
+        ],
+        "rows": [
+          [
+            {
+              "date": "2026-09-30"
+            }
+          ],
+          [
+            {
+              "dateTime": "2026-09-30T00:00:00"
+            }
+          ],
+          [
+            {
+              "dateTime": "2026-09-30T13:45:10.5"
+            }
+          ],
+          [
+            {
+              "offset": "2026-09-30T13:45:00+09:00"
+            }
+          ],
+          [
+            {
+              "offset": "2026-09-30T13:45:00-03:30"
+            }
+          ],
+          [
+            {
+              "offset": "2026-09-30T13:45:00+00:00"
+            }
+          ],
+          [
+            {
+              "time": "13:45:00"
+            }
+          ],
+          [
+            {
+              "time": "08:05:09.25"
+            }
+          ],
+          [
+            {
+              "date": "1899-12-31"
+            }
+          ],
+          [
+            {
+              "date": "0099-01-02"
+            }
+          ]
+        ]
+      },
+      "expect": {
+        "text": "\uFEFFV\r\n2026-09-30\r\n2026-09-30 00:00:00\r\n2026-09-30 13:45:10.5\r\n2026-09-30 13:45:00+09:00\r\n2026-09-30 13:45:00-03:30\r\n2026-09-30 13:45:00+00:00\r\n13:45:00\r\n08:05:09.25\r\n1899-12-31\r\n0099-01-02\r\n"
+      }
+    },
+    {
+      "name": "ADR-0591, ADR-1004 §3: a text a spreadsheet would run is written as it is unless the Consumer asks otherwise",
+      "table": {
+        "columns": [
+          {
+            "name": "V"
+          }
+        ],
+        "rows": [
+          [
+            "=SUM(A1:A9)"
+          ],
+          [
+            "+1 for this"
+          ],
+          [
+            "-"
+          ],
+          [
+            "@risk"
+          ],
+          [
+            "＝A1"
+          ],
+          [
+            "\t=A1"
+          ],
+          [
+            "-12.5"
+          ],
+          [
+            "+3e5"
+          ],
+          [
+            "plain"
+          ],
+          [
+            {
+              "utf16": "a \\uD83D\\uDE00 b"
+            }
+          ]
+        ]
+      },
+      "expect": {
+        "text": "\uFEFFV\r\n=SUM(A1:A9)\r\n+1 for this\r\n-\r\n@risk\r\n＝A1\r\n\t=A1\r\n-12.5\r\n+3e5\r\nplain\r\na \uD83D\uDE00 b\r\n"
+      }
+    },
+    {
+      "name": "ADR-0591, ADR-1004 §3: asked to, a quote before each text a spreadsheet would run, and not before a plain number, a number or a date",
+      "table": {
+        "columns": [
+          {
+            "name": "=Head"
+          },
+          {
+            "name": "N",
+            "shown": [
+              "=1",
+              "-2",
+              "=3",
+              "-4"
+            ]
+          }
+        ],
+        "rows": [
+          [
+            "=A1",
+            -1
+          ],
+          [
+            "-12.5",
+            -2
+          ],
+          [
+            "@risk, now",
+            {
+              "date": "2026-09-30"
+            }
+          ],
+          [
+            "plain",
+            "=B1"
+          ]
+        ],
+        "headerTiers": [
+          [
+            [
+              "+Tier",
+              0,
+              2
+            ]
+          ]
+        ]
+      },
+      "options": {
+        "sanitizeFormulas": true
+      },
+      "expect": {
+        "text": "\uFEFF'+Tier,\r\n'=Head,N\r\n'=A1,-1\r\n-12.5,-2\r\n\"'@risk, now\",2026-09-30\r\nplain,'=B1\r\n"
+      }
+    },
+    {
+      "name": "ADR-0591, ADR-1004 §3: in a file of texts, the quote is put by what the value is, never by what its text looks like",
+      "table": {
+        "columns": [
+          {
+            "name": "N",
+            "shown": [
+              "-1.00 EUR",
+              "=B1"
+            ]
+          }
+        ],
+        "rows": [
+          [
+            -1
+          ],
+          [
+            "=B1"
+          ]
+        ]
+      },
+      "options": {
+        "sanitizeFormulas": true,
+        "values": "text"
+      },
+      "expect": {
+        "text": "\uFEFFN\r\n-1.00 EUR\r\n'=B1\r\n"
+      }
+    },
+    {
+      "name": "ADR-1004 §5: half of a surrogate pair is refused, naming its row and column",
+      "table": {
+        "columns": [
+          {
+            "name": "Id"
+          },
+          {
+            "name": "Note"
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "whole"
+          ],
+          [
+            2,
+            {
+              "utf16": "half \\uD83D"
+            }
+          ]
+        ]
+      },
+      "expect": {
+        "refused": {
+          "refusal": "text",
+          "row": 2,
+          "column": "Note",
+          "message": "Row 2, column 'Note': the text holds half of a surrogate pair, which a file cannot carry."
+        }
+      }
+    },
+    {
+      "name": "ADR-1004 §5: half of a surrogate pair in a header is refused, naming its column",
+      "table": {
+        "columns": [
+          {
+            "name": "Note",
+            "header": {
+              "utf16": "\\uDE00"
+            }
+          }
+        ],
+        "rows": []
+      },
+      "expect": {
+        "refused": {
+          "refusal": "text",
+          "row": null,
+          "column": "Note",
+          "message": "Column 'Note': the text holds half of a surrogate pair, which a file cannot carry."
+        }
+      }
+    },
+    {
+      "name": "ADR-1004 §5: a label that stands past the last column is refused",
+      "table": {
+        "columns": [
+          {
+            "name": "A"
+          }
+        ],
+        "rows": [],
+        "headerTiers": [
+          [
+            [
+              "Over",
+              0,
+              2
+            ]
+          ]
+        ]
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1004 §5: two labels over one column are refused",
+      "table": {
+        "columns": [
+          {
+            "name": "A"
+          },
+          {
+            "name": "B"
+          }
+        ],
+        "rows": [],
+        "headerTiers": [
+          [
+            [
+              "One",
+              0,
+              2
+            ],
+            [
+              "Two",
+              1,
+              1
+            ]
+          ]
+        ]
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    },
+    {
+      "name": "ADR-1004 §1: a table without a column is refused",
+      "table": {
+        "columns": [],
+        "rows": []
+      },
+      "expect": {
+        "refused": "argument"
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@
     "types": ["node"],
     "resolveJsonModule": true,
     "paths": {
+      "@ex-grid/data": ["../data/src/index.ts"],
       "@ex-grid/data-xlsx": ["../data-xlsx/src/index.ts"],
       "@ex-grid/sheet-engine": ["../sheet-engine/src/index.ts"]
     }

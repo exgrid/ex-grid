@@ -46,7 +46,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `exportCsv`, `exportXlsx`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -703,6 +703,36 @@ row, column}}`, the `SnapshotException` or `SnapshotError` whole; or `{"refused"
 byte is read (`ArgumentException`, `TypeError`). A reading the Script Core refuses where .NET reads it (a calendar other
 than the Gregorian or the Thai Buddhist, a standard date format in a culture, `U`, the era) is not a shared case; Vitest holds
 it in `csv-read.test.ts`.
+
+## `exportCsv` and `exportXlsx`
+
+An Export Table written as a file ([ADR-1004](../../docs/adr/1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md)),
+under `export/`: `csv.json` run against ExGrid.Data (`dotnet/tests/ExGrid.Data.Tests/Cases/ExportCsvCaseTests.cs`) and
+`@ex-grid/data` (`packages/data/test/export-csv-cases.test.ts`), `xlsx.json` against ExGrid.Data.Xlsx
+(`dotnet/tests/ExGrid.Data.Xlsx.Tests/Cases/ExportXlsxCaseTests.cs`) and `@ex-grid/data-xlsx`
+(`packages/data-xlsx/test/export-xlsx-cases.test.ts`). Both sides stay, for the reason `csvRead`'s do. The C# runners write
+the answers, with `EXGRID_WRITE_DATA_CASES=1` and `EXGRID_WRITE_XLSX_CASES=1`, and nobody types one.
+
+A case gives a `table`: its `columns`, each with its `name` and any of `header` and `shown`, the texts the column shows in
+the order of the rows; its `rows`, each a list of values; and any of `headerTiers`, lines of `[label, first column, columns]`,
+and `emphasised`, the numbers of the rows that stand out, from 1. A value is a JSON `null`, text, boolean or number, which is
+a double, or an object for what JSON has no word for:
+
+| Value | Is |
+|---|---|
+| `{"integer": "9007199254740993"}` | A `long`; a `bigint` |
+| `{"decimal": "1250000.00"}` | A `decimal`; `{ mantissa, scale }` |
+| `{"double": "NaN"}`, `"Infinity"`, `"-Infinity"`, `"-0"` | A `double`; a `number` |
+| `{"date": "2026-09-30"}` | A `DateOnly`; a `Temporal.PlainDate` |
+| `{"dateTime": "2026-09-30T12:00:00"}` | A `DateTime`; a `Temporal.PlainDateTime` |
+| `{"offset": "2026-09-30T12:00:00+09:00"}` | A `DateTimeOffset`; a `Temporal.ZonedDateTime` of that offset |
+| `{"time": "09:30:00"}` | A `TimeOnly`; a `Temporal.PlainTime` |
+| `{"utf16": "a \\uD83D b"}` | The string, its `\\uXXXX` read as code units, for half of a surrogate pair |
+| `{"repeat": "x", "times": 32768}` | The string that many times |
+
+Its `options` are the writer's, as TypeScript names them. Its `expect` is `{"text": …}`, the whole CSV with its byte order mark;
+`{"parts": …}`, the workbook's parts that hold what was asked, by their names; or `{"refused": {…}}`, the refusal, with the row
+and the column it names.
 
 ## `csvSuggest`
 

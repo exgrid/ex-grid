@@ -7,6 +7,7 @@
 import { AggregateErrorKind } from '@ex-grid/data';
 import { AggregateResult } from '@ex-grid/data';
 import { Aggregation } from '@ex-grid/data';
+import { ExportTable } from '@ex-grid/data';
 import { SnapshotDecimal } from '@ex-grid/data';
 
 // @public
@@ -2591,6 +2592,15 @@ export type GridSummaryResult = {
 };
 
 // @public
+export function gridTable<Row>(rows: readonly Row[], columns: readonly GridColumn<Row>[], options?: GridTableOptions<Row>): ExportTable<Row>;
+
+// @public
+export interface GridTableOptions<Row> {
+    readonly headerGroups?: readonly GridHeaderGroup[];
+    readonly rowKind?: (row: Row) => RowKind;
+}
+
+// @public
 export type GridTemplate<Row> = (slot: HTMLElement, cell: GridTemplateCell<Row>) => () => void;
 
 // @public
@@ -3026,6 +3036,14 @@ export type QueryInForce = Omit<GridQuery, 'range'>;
 
 // @public
 export function readGridQueryJson(json: string): GridQuery;
+
+// @public
+export function readGridTable<Row>(source: GridSource<Row>, columns: readonly GridColumn<Row>[], options?: ReadGridTableOptions<Row>): Promise<ExportTable<Row>>;
+
+// @public
+export interface ReadGridTableOptions<Row> extends GridTableOptions<Row> {
+    readonly signal?: AbortSignal;
+}
 
 // @public
 export function readGridViewStateJson(json: string, columns: Iterable<string> | Iterable<ViewStateColumnDeclaration>): GridViewState;

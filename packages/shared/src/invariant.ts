@@ -66,7 +66,10 @@ export function roundTrip(value: number): string {
     if (Number.isNaN(value)) return 'NaN';
     if (!Number.isFinite(value)) return value > 0 ? 'Infinity' : '-Infinity';
     if (value === 0) return Object.is(value, -0) ? '-0' : '0';
-    const match = /^(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(Math.abs(value).toExponential());
+    // Between the two exponent forms JavaScript writes the same digits by itself, several times as fast.
+    const magnitude = Math.abs(value);
+    if (magnitude >= 0.001 && magnitude < 1e15) return String(value);
+    const match = /^(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(magnitude.toExponential());
     if (match === null) throw new Error(`Internal: ${String(value)} is not written in exponent form.`);
     const [, first = '', rest = '', exponent = ''] = match;
     const digits = first + rest;

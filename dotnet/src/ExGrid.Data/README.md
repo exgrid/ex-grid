@@ -14,6 +14,7 @@ pass over a million rows is a loop over arrays rather than over objects.
   itself.
 - **Loads in slices**, yielding between them and reporting progress, with a `CancellationToken`,
   so a browser keeps painting while a million rows load.
+- **A table out as CSV**: `ExportCsv` writes an `ExportTable`, columns and rows of any object, to a stream.
 - **Change Batches**: records added, changed and removed by a **Record Key** make the next Snapshot,
   sharing everything the batch did not touch. A reader is told what left and what came, so it can
   fold the change in rather than start again.
@@ -136,6 +137,20 @@ Snapshot snapshot = await columns.BuildAsync();
 
 Whole spans append at once, a text column may come as codes into another producer's dictionary,
 which is taken under the Snapshot's rules, and a bulk append takes Blanks as a bit set.
+
+## A table as CSV
+
+```csharp
+var table = new ExportTable<Trade>(
+    [new("Desk", t => t.Desk), new("Pv", t => t.Pv, header: "PV (EUR)"), new("TradeDate", t => t.TradeDate)],
+    trades);
+await ExportCsv.WriteAsync(table, stream, new() { SanitizeFormulas = true }, token);
+```
+
+A cell is written by what its value is: a number in invariant digits and in full, a date as `2026-09-30`. A value no file
+holds refuses the write by name (`ExportException`) before a byte is written. An ExGrid grid's own table is
+`GridTable.ReadAsync(source, columns)` in `ExGrid`, and `ExGrid.Data.Xlsx` writes the same table as an `.xlsx`.
+`SanitizeFormulas`, off unless set, puts a single quote before a text a spreadsheet would read as a formula.
 
 ## Live data
 

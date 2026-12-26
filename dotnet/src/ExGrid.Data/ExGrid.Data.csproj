@@ -32,4 +32,10 @@
     <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
     <Using Include="ExGrid.Readings" />
   </ItemGroup>
+
+  <!-- What a row's value is in a file (ADR-1004): compiled into each package that writes one. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Exports\Export*.cs" LinkBase="Exports" />
+    <Using Include="ExGrid.Exports" />
+  </ItemGroup>
 </Project>

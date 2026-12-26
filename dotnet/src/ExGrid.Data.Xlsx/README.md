@@ -34,6 +34,22 @@ dotnet add package ExGrid.Data.Xlsx
 
 Add `--prerelease` for a prerelease, a version with a suffix such as `-rc.1`.
 
+## A table in one call
+
+```csharp
+await ExportXlsx.WriteAsync(table, stream, new()
+{
+    SheetName = "Trades",
+    TableName = "Trades",                                     // an Excel Table, with filter buttons
+    NumberFormats = new Dictionary<string, string> { ["Pv"] = "#,##0.00" },
+}, token);
+```
+
+`table` is an `ExportTable` of `ExGrid.Data`: your own columns over your own rows, or an ExGrid grid's whole result
+(`GridTable.ReadAsync(source, columns)` in `ExGrid`). Numbers, dates and booleans are cells of their own kind, text is text,
+the headers are bold and frozen, and each column is as wide as what it holds. What a worksheet cannot hold refuses the write
+by name (`ExportException`) before a byte is written.
+
 ## Reading
 
 ```csharp

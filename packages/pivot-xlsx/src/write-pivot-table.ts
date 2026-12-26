@@ -14,8 +14,9 @@ import { defined, elementAt, unreachable } from './must';
 import {
     cacheDefinition, nextItem, previousItem, serialOf, subtotalNames, tableDefinition, type TableField, type TableItem, type TableModel, type TableValue,
 } from './pivot-table';
-import { askReport, cellText, maxColumnWidth, planReport, rowBatch, shared, textWidth, type HeaderCaption, type StylePlan } from './report-cells';
+import { askReport, cellText, maxColumnWidth, planReport, rowBatch, shared, type HeaderCaption, type StylePlan } from './report-cells';
 import { roundTrip } from './round-trip';
+import { textWidth } from '../../shared/src/text-width';
 import { PivotXlsxError, type PivotTableXlsxNotCarried, type PivotTableXlsxOptions, type PivotTableXlsxResult } from './write-contract';
 
 /** The records' Table, which the PivotTable reads by name. */

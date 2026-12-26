@@ -2,69 +2,78 @@
 @using ExGrid.Docs.Examples.Grid
 
 <DocsPage Product="ExGrid" Title="Export to CSV and Excel"
-          Lead="The grid paints a Window of the result and holds none of the rest, so a file of every row is written where the result lives: by your page, or by your server. This page shows the two files a user asks for, a CSV and an .xlsx workbook, written from the source's result with the grid's own columns.">
-
-    <DocsSection Title="Why the grid has no export command">
-        <p>
-            A grid over a million rows on a server has in hand only the page around what it shows. An export command
-            of the grid's could write only those rows, and a file that looks complete and is not is the kind of wrong
-            this grid refuses: a copy past its cap is refused whole for the same reason, and its words point the user
-            at an export (<a href="exgrid/clipboard#why-a-copy-refuses-rather-than-truncates">why a copy refuses
-            rather than truncates</a>). The result is
-            the source's, so the file is written by whoever holds the source
-            (<MudLink Href="@DocsBuild.BlobUrl("docs/adr/0001-consumer-pushes-the-window-grid-does-not-fetch.md")" Target="_blank">ADR-0001</MudLink>).
-        </p>
-        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
-            <thead><tr><th style="width: 30%">Your rows are</th><th style="width: 34%">The whole result is</th><th>The file is written</th></tr></thead>
-            <tbody>
-                <tr>
-                    <td>In memory, <code>Rows</code> or <code>GridSource.From</code></td>
-                    <td>The source's <code>Window</code> (<code>snapshot().window</code> in React), under the Filter and Sorts in force</td>
-                    <td>By the page, as the Example below does.</td>
-                </tr>
-                <tr>
-                    <td>On a server, <code>GridSource.Fetch</code></td>
-                    <td>On the server. The source holds a page of it</td>
-                    <td>By the server, sent the same sort and filter (<a href="exgrid/export#results-on-a-server-and-large-results">below</a>).</td>
-                </tr>
-                <tr>
-                    <td>In a source of your own</td>
-                    <td>Wherever your source keeps it</td>
-                    <td>There.</td>
-                </tr>
-            </tbody>
-        </MudSimpleTable>
-        <p>
-            No package writes the file for you. The writers below are the Example's own code, to copy and change:
-            which columns a file holds, what it calls them and how a value is written differ from one application
-            to the next, and are yours to decide. The <code>.xlsx</code> file itself, its zip, parts, shared
-            strings and styles, is written by <code>ExGrid.Data.Xlsx</code> (<code>@@ex-grid/data-xlsx</code> in
-            React), which has no dependency and no component, so the same code runs on a server.
-        </p>
-    </DocsSection>
+          Lead="Write every row of the grid's result to a CSV or an .xlsx workbook, with the grid's own columns. Your page or your server calls the functions, over the source the grid reads.">
 
     <DocsSection Title="A file of what the grid shows">
         <p>
             Filter the grid or sort it, then export. Each file holds every row of the result, 2,000 before a
-            filter and not the dozen painted, in the order the grid shows them. The columns are the grid's
-            <code>Columns</code> list: a header from each column's <code>Header</code>, a value from its
-            <code>Value</code>.
+            filter and not the dozen painted, in the order the grid shows them, under the grid's own headers.
         </p>
         <DocsExample Title="Export the result as .csv and .xlsx" Builtin="typeof(ExportGrid)" Mud="typeof(ExportGridMud)"
-                     Files="@(["Examples/Grid/ExportFiles.cs", "Examples/Grid/ExportedTrades.cs", "Examples/Data/Trade.cs"])">
+                     Files="@(["Examples/Grid/ExportedTrades.cs", "Examples/Data/Trade.cs"])">
             The first five trades carry a note someone typed. Export the <code>.csv</code> and read its first
             lines under the grid, then clear the switch and export again.
         </DocsExample>
         <p>
-            The link under the grid is of the result it was written from. Sort or filter again and it goes, so a
-            file never downloads as the grid's when it is an earlier result's. The <code>.xlsx</code> is written
-            asynchronously, and a result that changed while it was written leaves no link either.
+            A file is written in two calls. The first makes an <strong>Export Table</strong>, plain data that holds the
+            columns and every row; the second writes it.
         </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
+            <thead><tr><th style="width: 34%">Blazor, or a .NET server</th><th style="width: 30%">React, or Node</th><th>Does</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><code>GridTable.ReadAsync(source, columns)</code></td>
+                    <td><code>readGridTable(source, columns)</code></td>
+                    <td>Reads the source's whole result, under the Filter and the Sorts in force.</td>
+                </tr>
+                <tr>
+                    <td><code>GridTable.Of(rows, columns)</code></td>
+                    <td><code>gridTable(rows, columns)</code></td>
+                    <td>Takes rows you already hold: a server's, or the ones the user selected.</td>
+                </tr>
+                <tr>
+                    <td><code>ExportCsv.WriteAsync(table, stream)</code> in <code>ExGrid.Data</code></td>
+                    <td><code>exportCsv(table)</code> in <code>@@ex-grid/data</code>, a <code>Blob</code></td>
+                    <td>Writes the CSV.</td>
+                </tr>
+                <tr>
+                    <td><code>ExportXlsx.WriteAsync(table, stream)</code> in <code>ExGrid.Data.Xlsx</code></td>
+                    <td><code>exportXlsx(table)</code> in <code>@@ex-grid/data-xlsx</code>, a <code>Blob</code></td>
+                    <td>Writes the workbook. Add that package for it; the CSV needs none.</td>
+                </tr>
+            </tbody>
+        </MudSimpleTable>
+        <ul>
+            <li>
+                <strong>The columns are the list you hand the grid</strong>, in the user's order and without what the user
+                hid where your page keeps the user's view (<a href="exgrid/columns#keeping-a-view">Keeping a view</a>). A
+                column of buttons and the mark column hold no value and are left out.
+            </li>
+            <li>
+                <strong>Header Groups and Row Kinds</strong>: hand them in as you hand them to the grid. A group's label
+                stands on a line above the headers, and a group's or a total's row is bold in the <code>.xlsx</code>.
+            </li>
+            <li>
+                <strong>A Filter the user has just set is in the file</strong>: an answer still on its way is waited for. A
+                source whose last answer failed is refused, never written as the rows it had before.
+            </li>
+            <li>
+                <strong>Offer the file only while it is the grid's.</strong> In the Example the link goes when the grid is
+                sorted or filtered again, so a file never downloads as the grid's when it is an earlier result's.
+            </li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="Why the grid has no export command">
         <p>
-            A user who has reordered or hidden columns expects the file to follow. The Example declares its columns
-            once and answers no column gesture, so it writes those. Where your page keeps the user's view, the list
-            you hand the grid as <code>Columns</code> is already theirs, in their order and without the columns they
-            hid: pass that list to the writers (<a href="exgrid/columns#keeping-a-view">Keeping a view</a>).
+            The grid draws no export button and writes no file by itself. It holds only the page of rows around what it
+            shows, and a file that looks complete and is not is the kind of wrong this grid refuses: a copy past its cap is
+            refused whole for the same reason, and its words point the user at an export
+            (<a href="exgrid/clipboard#why-a-copy-refuses-rather-than-truncates">why a copy refuses rather than
+            truncates</a>). So the functions ask the source for the whole result
+            (<MudLink Href="@DocsBuild.BlobUrl("docs/adr/0001-consumer-pushes-the-window-grid-does-not-fetch.md")" Target="_blank">ADR-0001</MudLink>,
+            <MudLink Href="@DocsBuild.BlobUrl("docs/adr/1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md")" Target="_blank">ADR-1004</MudLink>),
+            and where the button stands, who may press it and where the file goes are your application's.
         </p>
     </DocsSection>
 
@@ -72,29 +81,42 @@
         <p>
             A cell of the grid shows text, the column's <code>format</code> applied. A file a program or a
             spreadsheet reads wants the value: <code>12,500</code> is twelve thousand five hundred in <code>en-US</code>,
-            two fields in a CSV, and twelve and a half in <code>de-DE</code>. So both writers read the column's
-            <code>Value</code>, never the cell's text, and write it by the column's <code>Type</code>.
+            two fields in a CSV, and twelve and a half in <code>de-DE</code>. So both files are written from the column's
+            <code>Value</code>, by what the value is.
         </p>
         <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
-            <thead><tr><th style="width: 18%">Column type</th><th style="width: 41%">In the <code>.csv</code></th><th>In the <code>.xlsx</code></th></tr></thead>
+            <thead><tr><th style="width: 18%">Value</th><th style="width: 41%">In the <code>.csv</code></th><th>In the <code>.xlsx</code></th></tr></thead>
             <tbody>
-                <tr><td>Number</td><td>Invariant digits, as the value holds them: <code>12500000</code>, <code>101.234</code></td><td>A number, shown in the Number Format the page names for the column (<code>#,##0</code>)</td></tr>
-                <tr><td>Date</td><td>ISO 8601: <code>2026-09-14</code></td><td>A date Excel can sort and subtract: the days since 1899-12-30, shown as <code>yyyy-mm-dd</code></td></tr>
-                <tr><td>Boolean</td><td><code>TRUE</code> or <code>FALSE</code></td><td>A boolean</td></tr>
-                <tr><td>Text</td><td>As it is, quoted where it holds a comma, a quote or a line break</td><td>Text, held in the workbook's shared strings</td></tr>
+                <tr><td>A number</td><td>Invariant digits, in full: <code>12500000</code>, <code>101.234</code></td><td>A number, shown in the column's format code (<code>#,##0</code>) where you name one</td></tr>
+                <tr><td>A date</td><td><code>2026-09-14</code>, with <code>12:00:00</code> after a space where it has a time, and its offset where it has one</td><td>A date Excel can sort and subtract, shown as <code>yyyy-mm-dd</code> unless you name another format code. One before 1900, which Excel has none of, is its text</td></tr>
+                <tr><td>A boolean</td><td><code>TRUE</code> or <code>FALSE</code></td><td>A boolean</td></tr>
+                <tr><td>Text</td><td>As it is, quoted where it holds a comma, a quote or a line break</td><td>Text, which Excel never evaluates</td></tr>
                 <tr><td>No value</td><td>An empty field</td><td>No cell</td></tr>
             </tbody>
         </MudSimpleTable>
+        <p><strong>The CSV's options</strong></p>
+        <ul>
+            <li><b>Values = ExportCsvValues.Text</b> (<code>values: 'text'</code>) writes the text the grid shows instead, for a file only people read.</li>
+            <li><b>Separator</b>: a comma, a semicolon, a tab or a pipe. An Excel whose decimal separator is a comma opens semicolons.</li>
+            <li><b>Headers = false</b> and <b>ByteOrderMark = false</b> are for a program that asks for neither. Without the byte order mark, Excel reads the file in the machine's own code page.</li>
+            <li><b>SanitizeFormulas</b> is <a href="exgrid/export#formulas-in-text-people-typed">below</a>.</li>
+        </ul>
+        <p><strong>The workbook's options</strong></p>
+        <ul>
+            <li>
+                <b>NumberFormats</b> (<code>numberFormats</code>) gives a column Excel's format code, by the column's name.
+                The grid's own <code>format</code> is a function, which no spreadsheet can run, so nothing is guessed from it.
+            </li>
+            <li>
+                <b>TableName</b> (<code>tableName</code>) makes the rows an Excel Table, with filter buttons on its header and
+                banded rows. The headers must then differ.
+            </li>
+            <li><b>SheetName</b> (<code>sheetName</code>) is <code>Sheet1</code> unless you name it.</li>
+            <li>The headers are bold and stay in sight, and each column is as wide as what it holds.</li>
+        </ul>
         <p>
-            A value the writers were not taught, a date with a time in this Example, throws and names its column.
-            Nothing is written as a guess. The CSV begins with a byte order mark, without which Excel reads a
-            UTF-8 file in the machine's own code page, and ends each line with CR LF (RFC 4180).
-        </p>
-        <p>
-            The workbook's rows are an <strong>Excel Table</strong> (<code>AddTable</code>), which gives the file
-            filter buttons on its header and banded rows with no styling of your own. A Table holds at least one
-            row, so an empty result is written as the header alone. Column widths are in characters
-            (<code>XlsxColumn</code>): a date in a column too narrow shows as hashes in Excel too.
+            Excel shows fifteen digits of a number. Give an identifier longer than that as text, or Excel shows its last
+            digits as zeros.
         </p>
     </DocsSection>
 
@@ -103,22 +125,19 @@
             A spreadsheet that opens a CSV reads a field beginning with <code>=</code>, <code>+</code>,
             <code>-</code> or <code>@@</code> as a formula, and a formula can fetch an address or start a program.
             If people you do not trust can type into your data and your users open exports in a spreadsheet, that
-            is an attack, known as formula injection or CSV injection. The family writes your data as it is and
-            leaves the defence to you, because only your application knows which text people typed: the same rule
-            applied to every field would turn <code>-1,234.50</code> into text
+            is an attack, known as formula injection or CSV injection. The family writes your data as it is unless you ask,
+            because a value changed on its way out is no longer the one shown
             (<a href="security#formulas-in-copied-and-exported-data">Security</a>,
             <MudLink Href="@DocsBuild.BlobUrl("docs/adr/0591-what-is-copied-or-exported-is-the-data-as-it-is-and-a-formula-in-it-is-the-consumers-to-neutralise.md")" Target="_blank">ADR-0591</MudLink>).
         </p>
         <ul>
             <li>
-                <strong>In the <code>.csv</code>, the page names the columns people type into</strong>, here
-                <code>Note</code>, and the writer puts a single quote before a text of those columns that a
-                spreadsheet would read as a formula. The field then begins with the quote, so it is read as
-                text, and the quote stays in it for the reader to see. The honest notes
+                <strong>In the <code>.csv</code>, set <code>SanitizeFormulas</code></strong> (<code>sanitizeFormulas</code>).
+                A single quote then stands before a text that a spreadsheet would read as a formula. The field begins with
+                the quote, so it is read as text, and the quote stays in it for the reader to see. The honest notes
                 <code>+44 20 7946 0000</code> and <code>-5 bp against mid</code> get it too, since nothing tells
-                them from an attack, and numbers are untouched because their column is not named. The characters are
-                the ones <code>SanitizeFormulas</code> reads in a chart's CSV
-                (<a href="exchart/export">Reading and export</a>). Clear the switch to see the file without it.
+                them from an attack. A number, a date and a boolean are never changed, so <code>-1234.5</code> stays a
+                number. Clear the Example's switch to see the file without it.
             </li>
             <li>
                 <strong>In the <code>.xlsx</code>, nothing is changed.</strong> A text cell is written as text, and
@@ -137,34 +156,57 @@
 
     <DocsSection Title="Results on a server and large results">
         <p>
-            Over <code>GridSource.Fetch</code> the page holds one page of the result, so the file is the server's
-            to write. Send it what the grid sent for its rows, the sort and the filter in force
-            (<code>GridViewStateJson.WriteQuery</code>, read back with <code>ReadQuery</code>), run them over every
-            row and not a range, and write the rows to the response: <code>XlsxWriter.Create</code> takes any stream
-            and writes to it asynchronously, so an ASP.NET Core response body takes the workbook as it is written
-            (<a href="exgrid/data#a-server--a-page-at-a-time">A server, a page at a time</a>).
+            Over <code>GridSource.Fetch</code> your page holds one page of the result. <code>GridTable.ReadAsync</code>
+            still works there: it asks your server for every row in one request, so the file is one answer and not pages
+            taken at different moments, and a result that grew or shrank meanwhile is refused. For more than some tens of
+            thousands of rows, let the server write the file. Send it the sort and the filter the grid sent for its rows
+            (<code>GridViewStateJson.WriteQuery</code>, <a href="exgrid/data#a-server--a-page-at-a-time">A server, a page at
+            a time</a>), and hand the rows it finds to the same functions, which need no browser.
         </p>
+        <pre class="docs-code"><code>// ASP.NET Core, over rows the server holds. A database runs a query of its own in place of Apply.
+app.MapPost("/api/trades/export", async (HttpContext context, CancellationToken token) =>
+{
+    var body = await new StreamReader(context.Request.Body).ReadToEndAsync(token);
+    var query = GridViewStateJson.ReadQuery(body);
+    var infos = columns.Select(column => column.Info).ToArray();
+    var rows = GridQueryEngine.Apply(trades, infos, query.Filter, query.Sorts);
+    context.Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    context.Response.Headers.ContentDisposition = "attachment; filename=trades.xlsx";
+    var table = GridTable.Of(rows, columns);
+    await ExportXlsx.WriteAsync(table, context.Response.Body, new() { SheetName = "Trades" }, token);
+});</code></pre>
         <ul>
             <li>
-                <strong>Flush between batches.</strong> <code>FlushAsync</code> (<code>flush()</code>) hands on
-                what is written so far, so a large sheet is not held in memory whole. The Example calls it every
-                thousand rows.
+                <strong>Time.</strong> A million rows of eight columns took the .NET functions about 1 second as a CSV and 7 as
+                an <code>.xlsx</code>, and the TypeScript ones about 3 and 19, on the machine that builds this site. The
+                <code>.xlsx</code> is 40&nbsp;MB, the CSV 70.
             </li>
             <li>
-                <strong>A sheet holds 1,048,576 rows and 16,384 columns.</strong> The writer refuses a cell past
-                either. A larger result is several sheets, or a CSV.
+                <strong>The page stays alive.</strong> A write works in slices of about 30&nbsp;ms, tells
+                <code>Progress</code> (<code>onProgress</code>) how many rows are written, and ends when you cancel it
+                (a <code>CancellationToken</code>, or <code>signal</code>).
+            </li>
+            <li>
+                <strong>A file is whole or it is refused.</strong> A sheet holds 1,048,576 rows and 16,384 columns, and a cell
+                32,767 characters. Past any of them the write throws an <code>ExportException</code>
+                (<code>ExportError</code>) that names the row and the column, before a byte is written. A larger result is a
+                CSV, or several sheets of your own.
             </li>
             <li>
                 <strong>In Blazor, the Example hands the file to a link that carries it in its address</strong>,
                 which needs no script and suits a small file: Chromium takes 2&nbsp;MB there. Hand a larger one to
                 the browser as a stream (<code>DotNetStreamReference</code>, and a few lines of script of your own) or
-                serve it from an endpoint. On
-                Blazor Server the file is written on the server either way. In React the file is a
-                <code>Blob</code> and the link an object URL, with no such cap.
+                serve it from an endpoint. On Blazor Server the file is written on the server either way. In React the file
+                is a <code>Blob</code> and the link an object URL, with no such cap.
             </li>
             <li>
-                <strong>Printing.</strong> The grid does not print its rows, for the reason it does not export
-                them. A user who wants paper opens the <code>.xlsx</code> and prints from there.
+                <strong>Another format, or a workbook with fonts, fills and several sheets</strong>, is yours to write:
+                from the same Export Table, or with <code>XlsxWriter</code> (<code>createXlsxWriter</code>), the writer
+                <code>ExportXlsx</code> stands on.
+            </li>
+            <li>
+                <strong>Printing.</strong> The grid does not print its rows. A user who wants paper opens the
+                <code>.xlsx</code> and prints from there.
             </li>
         </ul>
     </DocsSection>

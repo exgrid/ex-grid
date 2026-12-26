@@ -44,7 +44,9 @@ ExSheet.Xlsx       → ExGrid.Data.Xlsx, ExSheet.Engine
 - **The file layer is shared**, so that reading a worksheet into a Snapshot for ExGrid and ExPivot
   later does not read the zip and the XML a second time. It sits beside `ExGrid.Data.Arrow`, in the same
   shape: an application that never touches `.xlsx` carries none of it, and an ExSheet application
-  already carries `ExGrid.Data` through ExGrid.
+  already carries `ExGrid.Data` through ExGrid. *(2026-12-26: it writes an Export Table of `ExGrid.Data`'s as a sheet as well,
+  [ADR-1004](./1004-a-table-leaves-the-grid-as-csv-or-xlsx-by-functions-the-application-calls-over-its-own-source.md), so
+  `@ex-grid/data-xlsx` now depends on `@ex-grid/data`, as this package always has on `ExGrid.Data`.)*
 - **Neither package references a component**, so a server converts files with no Blazor in the process.
 - **Choosing a file and delivering the written one are the application's**, as persisting a document
   already is (ADR-0048): `InputFile` gives a stream, and the application sends the written one where
