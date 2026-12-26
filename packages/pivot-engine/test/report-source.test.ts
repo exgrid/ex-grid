@@ -46,6 +46,13 @@ function texts(state: PivotReportState): string[] {
     return state.rows.map(row => `${row.labels[0]?.text ?? ''} ${row.values[0]?.text ?? ''}`); // oxlint-disable-line ex-grid/no-stand-in-default -- an empty cell reads as nothing
 }
 
+// Sorted by a Value Field one of its Items has no value of, and an empty cell's text that would read as a number.
+const sparse = (emptyCells: string): PivotLayout => createPivotLayout({
+    rows: [{ field: 'Region', sort: { direction: 'descending', byValue: 0 } }],
+    columns: [{ field: 'Product' }], values: [{ field: 'Amount', aggregation: 'sum', numberFormat: '0' }], emptyCells,
+});
+const textsOf = (answer: PivotReportAnswer): (readonly (string | undefined)[])[] => answer.rows.map(row => [row.labels[0]?.text, ...row.values.map(value => value?.text)]);
+
 describe('LocalPivotReportSource', () => {
     it('ADR-0153: a row the new Window shows alike is the very row the Consumer holds; a changed row and its total are new', async () => {
         const data = new SnapshotPivotSource(entries([[1, 'A', '10'], [2, 'B', '20'], [3, 'C', '30']]));
@@ -98,6 +105,29 @@ describe('LocalPivotReportSource', () => {
             if (engineRow === undefined) throw new Error(`The report has no row ${r}.`);
             for (let c = -1; c < shown.metadata.valueColumns.length; c++) {
                 expect(pivotReportDetailsQuery(shown.metadata, row, c)).toEqual(report.detailsQuery(engineRow, c));
+            }
+        });
+        source.dispose();
+    });
+
+    it('ADR-0885 (PV-90): no total, sort or Show Details reads the text an empty cell shows', async () => {
+        const source = new LocalPivotReportSource(new SnapshotPivotSource(createSnapshot({
+            recordKey: 'Id',
+            columns: [
+                { name: 'Id', kind: 'integer', values: [1, 2, 3, 4, 5] },
+                { name: 'Region', kind: 'text', values: ['Central', 'East', 'North', 'West', 'West'] },
+                { name: 'Product', kind: 'text', values: ['Apples', 'Apples', 'Pears', 'Apples', 'Pears'] },
+                { name: 'Amount', kind: 'decimal', values: [null, ...['10', '-20', '30', '40'].map(decimalFromText)] },
+            ],
+        })));
+        const [plain, filled] = [answered(await source.window(request(0, 100, { layout: sparse('') }))), answered(await source.window(request(0, 100, { layout: sparse('999') })))];
+        expect(textsOf(plain)).toEqual([['West', '30', '40', '70'], ['East', '10', undefined, '10'], ['North', undefined, '-20', '-20'], ['Central', undefined, undefined, undefined], ['Grand Total', '40', '20', '60']]);
+        expect(textsOf(filled)).toEqual(textsOf(plain));
+        filled.rows.forEach((row, r) => {
+            const same = plain.rows[r];
+            if (same === undefined) throw new Error(`The report has no row ${r}.`);
+            for (let c = -1; c < filled.metadata.valueColumns.length; c++) {
+                expect(pivotReportDetailsQuery(filled.metadata, row, c)).toEqual(pivotReportDetailsQuery(plain.metadata, same, c));
             }
         });
         source.dispose();

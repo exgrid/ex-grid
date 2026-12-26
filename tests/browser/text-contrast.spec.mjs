@@ -38,6 +38,24 @@ test.describe('text whose letters are left to the page', () => {
         ]);
     });
 
+    test('UX-24 / ADR-1010: a Wrapper\'s popover that wears a header of its own colours is named, where the theme\'s own surface is undone @behaviour', async ({ page }) => {
+        await page.goto('/mui');
+        const said = lines(page);
+        const grid = page.locator('.ex-grid').first();
+        await expect(grid.locator('.ex-row').first()).toBeVisible();
+        // What a Wrapper's popover did until 2026-12-26: it wore the header's ground, under the design system's own letters.
+        await alterPage(page, () => {
+            const undone = document.createElement('style');
+            undone.textContent = '.ex-popover { --ex-header-background: inherit !important; --ex-header-color: inherit !important; }';
+            document.head.append(undone);
+            return () => undone.remove();
+        });
+        await grid.locator('.ex-header-cell', { hasText: 'Trade date' }).locator('.ex-menu-button').click();
+        await expect.poll(() => said.filter((line) => line.includes('"Period: (none)"'))).toEqual([
+            expect.stringMatching(/in a popover, under a header of its own colours: 2\.\d\d to 1/),
+        ]);
+    });
+
     test('UX-24 / ADR-1010: the reading puts every application\'s stylesheet on and takes it off within one task, and the page keeps its own @behaviour', async ({ page }) => {
         await page.goto('/wide');
         await settled(page.locator('.ex-grid').first());

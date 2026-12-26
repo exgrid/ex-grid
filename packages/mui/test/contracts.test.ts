@@ -7,7 +7,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { formulaBarSlotContract } from '../../react/test/bar-slot-contract';
 import { completionSlotContract } from '../../react/test/completion-slot-contract';
 import { cellEditorSlotContract } from '../../react/test/editor-slot-contract';
-import { filterPanelSlotContract } from '../../react/test/filter-slot-contract';
+import { filterPanelSlotContract, filterPeriodSlotContract } from '../../react/test/filter-slot-contract';
 import { findPanelSlotContract } from '../../react/test/find-slot-contract';
 import { menuSlotContract } from '../../react/test/menu-slot-contract';
 import { shownSlotContract } from '../../react/test/shown-slot-contract';
@@ -19,6 +19,7 @@ const host: ContractHost = { wrapper: ({ children }: { readonly children: ReactN
 
 menuSlotContract('the MUI Chrome', muiChrome, host);
 filterPanelSlotContract('the MUI Chrome', muiChrome, 'OK', 'input[type=search]', host);
+filterPeriodSlotContract('the MUI Chrome', muiChrome, host);
 findPanelSlotContract('the MUI Chrome', muiChrome, 'Replace All', host);
 shownSlotContract('the MUI Chrome', muiChrome, host);
 cellEditorSlotContract('the MUI Chrome', muiChrome, host);

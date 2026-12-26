@@ -114,6 +114,24 @@ describe('ADR-0370: a report laid out from Sibling Windows', () => {
         expect(ordered({ valuesAxis: 'columns', columns: ['Region'], rows: [{ field: 'Book', sort: { direction: 'descending', byValue: 0 } }], valuesPosition: 0 })).toEqual([true]);
     });
 
+    it('ADR-0782 (PV-67): moving Σ Values asks a source the same question, on either axis', async () => {
+        const values = [{ field: 'Amount' }, { field: 'Amount', aggregation: 'count' as const }];
+        const askedAt = async (axes: PivotLayoutInput, valuesPosition?: number): Promise<PivotQuery> => {
+            const asked: PivotQuery[] = [];
+            const reports = new LocalPivotReportSource(serverOver(asked));
+            const layout = createPivotLayout({ values, ...axes, ...(valuesPosition === undefined ? {} : { valuesPosition }) });
+            answered(await reports.window({ requestId: 'r', layout, settings: { locale: 'invariant', words: {} }, window: at(0) }));
+            reports.dispose();
+            expect(asked).toHaveLength(1);
+            return elementAt(asked, 0);
+        };
+        const onRows: PivotLayoutInput = { rows: ['Region', 'Book'], valuesAxis: 'rows' };
+        const innermost = await askedAt(onRows);
+        expect([await askedAt(onRows, 0), await askedAt(onRows, 1)]).toEqual([innermost, innermost]);
+        const onColumns: PivotLayoutInput = { rows: ['Book'], columns: ['Region'], valuesAxis: 'columns' };
+        expect(await askedAt(onColumns, 0)).toEqual(await askedAt(onColumns));
+    });
+
     it('ADR-0370: a Pending Row is read by none of the report\'s readings, each refusal naming its parent', async () => {
         const source = new RecordPivotSource(books, fields);
         const layout = layoutOf();

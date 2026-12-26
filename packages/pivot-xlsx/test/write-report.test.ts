@@ -3,8 +3,9 @@
 // or a text no case file writes; dotnet/tests/ExPivot.Xlsx.Tests/PivotReportXlsxWriterTests.cs holds the same of
 // ExPivot.Xlsx.
 import { createSnapshot } from '@ex-grid/data';
-import { createPivotLayout, LocalPivotReportSource, SnapshotPivotSource, type PivotReportAnswer, type PivotReportSource } from '@ex-grid/pivot-engine';
+import { createPivotLayout, LocalPivotReportSource, SnapshotPivotSource, textItemKey, type PivotReportAnswer, type PivotReportSource } from '@ex-grid/pivot-engine';
 import { describe, expect, it } from 'vitest';
+import { partsOf } from '../../data-xlsx/test/xlsx-case-io';
 import { writePivotReportXlsx } from '../src/index';
 
 function sourceOf(regions: readonly string[]): LocalPivotReportSource {
@@ -103,6 +104,24 @@ describe('a report written', () => {
         expect(written.columnCount).toBe(2);
         const bytes = new Uint8Array(await written.file.arrayBuffer());
         expect([...bytes.subarray(0, 2)]).toEqual([0x50, 0x4B]);
+        source.dispose();
+    });
+
+    it('ADR-0781 (PV-64): a collapsed column Item\'s column is named by the Item', async () => {
+        const source = sourceOf(['East', 'West']);
+        const collapsed = createPivotLayout({
+            columns: [{ field: 'Region', toggledItems: [textItemKey('East')] }, { field: 'Id' }], values: [{ field: 'Amount', aggregation: 'sum' }],
+        });
+        const written = await writePivotReportXlsx(source, collapsed, { settings: { locale: 'en-US' } });
+        const parts = new Map(await partsOf(written.file) as [string, string][]);
+        const part = (name: string): string => {
+            const text = parts.get(name);
+            if (text === undefined) throw new Error(`The file has no ${name}.`);
+            return text;
+        };
+        const texts = [...part('xl/sharedStrings.xml').matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(match => match[1]);
+        const header = [...part('xl/worksheets/sheet1.xml').matchAll(/<c r="([A-Z]2)"[^>]* t="s"><v>(\d+)<\/v>/g)];
+        expect(header.map(cell => [cell[1], texts[Number(cell[2])]])).toEqual([['A2', 'East'], ['B2', '2'], ['C2', 'West Total'], ['D2', 'Grand Total']]);
         source.dispose();
     });
 });

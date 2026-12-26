@@ -1,4 +1,4 @@
-import { test, expect, circuitQuiet, holdAnswers, scrollToShare, settled } from './fixtures.mjs';
+import { alterPage, test, expect, circuitQuiet, holdAnswers, scrollToShare, settled } from './fixtures.mjs';
 import { edgePixels, exactColour, onDevicePixels } from './pixels.mjs';
 import { activeDescendant, expectActiveDescendant, keyboardIsOn } from './keyboard.mjs';
 
@@ -109,6 +109,32 @@ test('VZ-75, VZ-79: a drag over an open panel selects its row and nothing in the
     await settled(nestedRoot(page, 3));
     await expectActiveDescendant(nestedRoot(page, 3), /r2c1$/);
     expect(await focus(page)).toBe(outer);
+});
+
+test('VZ-79: a wheel over what scrolls in a panel is that\'s own, and beside it the rows\' (ADR-0876 section 7) @behaviour', async ({ page }) => {
+    await alterPage(page, () => {
+        const list = document.createElement('div');
+        list.id = 'scrolls-in-panel';
+        list.style.cssText = 'height: 60px; overflow: auto;';
+        const long = document.createElement('div');
+        long.style.height = '600px';
+        list.append(long);
+        document.querySelector('.ex-row-panel-slot').prepend(list);
+        return () => list.remove();
+    });
+    await answered(page);
+    const tops = () => page.evaluate(() => [document.querySelector('#scrolls-in-panel').scrollTop, document.querySelector('.ex-grid > .ex-scroller').scrollTop]);
+    const list = await page.locator('#scrolls-in-panel').boundingBox();
+    await page.mouse.move(list.x + 60, list.y + 30);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(async () => (await tops())[0]).toBe(100);
+    await answered(page);
+    expect(await tops(), 'the rows stand').toEqual([100, 0]);
+    // On the row above the panel, the same wheel.
+    await page.mouse.move(list.x + 60, list.y - 14);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(async () => (await tops())[1]).toBe(100);
+    expect((await tops())[0], 'and the list does').toBe(100);
 });
 
 test('VZ-75: the Focus\'s outline is whole on a row with a panel under it and on the one below that panel, as between two rows with none (ADR-0876, ADR-0008) @behaviour', async ({ page }) => {
