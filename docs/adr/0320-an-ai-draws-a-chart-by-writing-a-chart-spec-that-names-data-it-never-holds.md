@@ -68,6 +68,7 @@ colour bar, a marker's size, and a legend hidden by the page's stylesheet.
   as `SurfaceDefinition.FromPoints` refuses them. A series' interval is two columns and its meaning.
   A Board does not yet take a surface as a view, and refuses one by its path rather than drawing no
   chart in its place; drawing it there is a later step, not decided here.
+  *2026-12-26: a Board draws one since [ADR-0965](0965-a-board-draws-a-surface-and-one-of-many-waits-for-the-selection-that-names-it.md).*
 
 ## Rewritten 2026-10-20: a Chart Spec is one view of a Board
 

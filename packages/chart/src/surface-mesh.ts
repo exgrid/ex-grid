@@ -4,7 +4,7 @@
 // coloured (ADR-0310) — and the entry only projects, orders and draws it. The port of the C# engine's
 // `SurfaceMesh`, held to it by the shared cases under tests/cases/chart/ (ADR-0370).
 import { contourLevels } from './contours';
-import { elementAt } from './must';
+import { defined, elementAt } from './must';
 import { firstBy, greatest, least, roundToDigits } from './numbers';
 import { surfaceBandCount, type SurfaceAxis, type SurfaceDefinition, type SurfaceSlice, type SurfaceValue } from './surface';
 import { decades, logSteps, nice, steps } from './ticks';
@@ -269,6 +269,22 @@ export function surfaceSummary(definition: SurfaceDefinition, title?: string, de
         + (definition.effectiveZScale === 'logarithmic' ? (flat ? ' The values are read on a logarithmic scale.' : ' The vertical scale is logarithmic.') : '')
         + (method === undefined ? '' : ` Interpolated by the Consumer: ${method}.`);
     return blank(description) ? text : `${text} ${description}`;
+}
+
+/**
+ * Where a surface's least and its greatest value stand, in words, for an AI that drew it (ADR-0965): the first point that holds each, in the order of the data, and how many
+ * more do. The counterpart of C#'s `SurfaceMesh.Figures`.
+ */
+export function surfaceFigures(definition: SurfaceDefinition): string {
+    const points = Array.from({ length: definition.nodeCount }, (_, k) => definition.node(k));
+    const standing = (isBeyond: (a: number, b: number) => boolean): string => {
+        const value = firstBy(definition.present(), toNumber, isBeyond);
+        const [first, ...others] = points.filter(([, , z]) => z !== null && toNumber(z) === toNumber(value));
+        const [x, y] = defined(first, 'the point that holds the value');
+        const more = others.length === 0 ? '' : ` and ${String(others.length)} more ${others.length === 1 ? 'point' : 'points'}`;
+        return `${definition.writeZ(value)} at ${axisLabel(definition.x, 'x')} ${definition.x.writeValue(x)}, ${axisLabel(definition.y, 'y')} ${definition.y.writeValue(y)}${more}`;
+    };
+    return `Lowest ${standing((a, b) => a < b)}; highest ${standing((a, b) => a > b)}.`;
 }
 
 // The most levels a sentence names one by one.

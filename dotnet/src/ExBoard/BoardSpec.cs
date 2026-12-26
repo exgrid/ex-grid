@@ -94,7 +94,7 @@ public sealed record BoardPivotView : BoardView
 /// ADR-0340), kept as written and read against its inputs' data when the Board is drawn.</summary>
 public sealed record BoardChartView : BoardView
 {
-    internal BoardChartView(string id, string title, string spec, IReadOnlyList<string> data, IReadOnlyList<BoardChartSeries> series, AxisValues? axis, ChartPeriod? shows)
+    internal BoardChartView(string id, string title, string spec, IReadOnlyList<string> data, IReadOnlyList<BoardChartSeries> series, AxisValues? axis, ChartPeriod? shows, bool isSurface = false)
         : base(id, title)
     {
         Spec = spec;
@@ -102,6 +102,7 @@ public sealed record BoardChartView : BoardView
         Series = series;
         Axis = axis;
         Shows = shows;
+        IsSurface = isSurface;
     }
 
     /// <summary>The Chart Spec, as JSON.</summary>
@@ -118,6 +119,9 @@ public sealed record BoardChartView : BoardView
 
     /// <summary>The Chart Period it opens at, its axis' <c>shows</c> (ADR-0939); null for the whole.</summary>
     public ChartPeriod? Shows { get; }
+
+    /// <summary>Whether it is a 3D surface or a contour map (ADR-0965), which has no series: a link may narrow it, and none starts at it.</summary>
+    public bool IsSurface { get; }
 }
 
 /// <summary>A Figure View (ADR-0760): one Aggregation of one column, large, with what it is compared with.</summary>
@@ -262,17 +266,7 @@ public static partial class BoardSpec
         var named = new List<string>();
         try
         {
-            using (var document = JsonDocument.Parse(chartSpec))
-                if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("surface", out _))
-                    throw new BoardRefusedException("surface", SurfaceRefusal);
-        }
-        catch (JsonException)
-        {
-            // Not JSON: the Chart Spec's reader says so below, in its own words.
-        }
-        try
-        {
-            ChartSpec.Read(chartSpec, handle =>
+            ChartSpec.Check(chartSpec, handle =>
             {
                 if (!tables.TryGetValue(handle, out var shape))
                     return null;
@@ -422,6 +416,8 @@ public static partial class BoardSpec
                     throw new BoardRefusedException(at, $"The list names view '{id}', the chart of a pivot, which is read with no other chart.");
                 if (view is not BoardChartView chart)
                     throw new BoardRefusedException(at, $"The list names view '{id}', a {KindOf(view)}; charts are read together, and no other view.");
+                if (chart.IsSurface)
+                    throw new BoardRefusedException(at, $"The list names view '{id}', a 3D surface, which is read with no other chart.");
                 if (chart.Axis is null)
                     throw new BoardRefusedException(at, $"The list names view '{id}', whose chart is read along no axis.");
                 if (!placed.Add(id))
@@ -523,6 +519,8 @@ public static partial class BoardSpec
                 throw new BoardRefusedException($"{path}.from", $"The link starts at view '{fromId}', the chart of a pivot; start it at the pivot, whose selected cells narrow.");
             if (from is not (BoardGridView or BoardPivotView or BoardChartView))
                 throw new BoardRefusedException($"{path}.from", $"The link starts at view '{fromId}', a {KindOf(from)}; a link starts at a grid, whose selected rows narrow, a pivot, whose selected cells do, or a chart, whose selected points do.");
+            if (from is BoardChartView { IsSurface: true })
+                throw new BoardRefusedException($"{path}.from", $"The link starts at view '{fromId}', a 3D surface, whose points are not selected; a link may narrow it, and starts at another view.");
             // A point of any of a chart's series may be selected, so each one's input says every column compared (ADR-0936).
             var selectedIn = from is BoardChartView chart ? [.. chart.Series.Select(s => s.Data).Distinct(StringComparer.Ordinal)] : from.Data;
             var fromData = selectedIn[0];
@@ -789,19 +787,31 @@ public static partial class BoardSpec
         }
     }
 
-    private const string SurfaceRefusal =
-        "A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board.";
-
     private static BoardChartView ReadChart(string id, string title, JsonElement spec, string path, Func<string, DataShape?> shape)
     {
         if (spec.ValueKind != JsonValueKind.Object)
             throw new BoardRefusedException(path, "A chart is a Chart Spec, an object.");
-        // A Board draws a chart of series; a spec of a 3D surface is drawn by ExSurface on its own.
-        if (spec.TryGetProperty("surface", out _))
-            throw new BoardRefusedException($"{path}.surface", SurfaceRefusal);
         // The inputs its series, their targets, its lines and its events name are checked first, so that one the Board does not declare is said
         // in the Board's words; the rest is the Chart Spec's reader's, below.
         var data = new List<string>();
+        var raw = spec.GetRawText();
+        IChartData? Declared(string name) => shape(name) is { } declared ? new DeclaredColumns(declared) : null;
+        if (spec.TryGetProperty("surface", out var surface))
+        {
+            // A surface stands on the rows' own grid, which a declaration has none of: its columns are checked, and its rows once they are bound (ADR-0965).
+            if (surface.ValueKind == JsonValueKind.Object)
+            {
+                CheckChartData(surface, $"{path}.surface", shape, data);
+                if (surface.TryGetProperty("triangles", out var triangles) && triangles.ValueKind == JsonValueKind.Object)
+                    CheckChartData(triangles, $"{path}.surface.triangles", shape, data);
+            }
+            InBoard(path, () =>
+            {
+                ChartSpec.Check(raw, Declared);
+                return true;
+            });
+            return new BoardChartView(id, title, raw, data, [], null, null, isSurface: true);
+        }
         if (spec.TryGetProperty("series", out var series) && series.ValueKind == JsonValueKind.Array)
         {
             var i = 0;
@@ -846,16 +856,7 @@ public static partial class BoardSpec
         // Read once against the declarations alone, with no rows, so that a series naming a column its
         // input does not declare, or a spec its reader refuses, is refused now, by path, with the rest of
         // the Board, not when data is first bound (ADR-0320 as rewritten by ADR-0340, Q4).
-        var raw = spec.GetRawText();
-        ChartPeriod? shows;
-        try
-        {
-            shows = ChartSpec.Read(raw, name => shape(name) is { } declared ? new DeclaredColumns(declared) : null).Shows;
-        }
-        catch (ChartSpecRefusedException e)
-        {
-            throw new BoardRefusedException(e.Path.Length == 0 ? path : $"{path}.{e.Path}", e.Message);
-        }
+        var shows = InBoard(path, () => ChartSpec.Read(raw, Declared)).Shows;
         // Each has its input, and every one but the slices of one circle and the row of one dial its x: the reader has refused any that lacks them.
         var reads = new List<BoardChartSeries>();
         // A task stands where it begins (ADR-0962).
@@ -870,6 +871,19 @@ public static partial class BoardSpec
             var other => throw new InvalidOperationException($"Internal: a chart read along '{other}'."),
         };
         return new BoardChartView(id, title, raw, data, reads.AsReadOnly(), axis, shows);
+    }
+
+    // What the Chart Spec's reader refuses, refused by the Board where the spec stands in it.
+    private static T InBoard<T>(string path, Func<T> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (ChartSpecRefusedException e)
+        {
+            throw new BoardRefusedException(e.Path.Length == 0 ? path : $"{path}.{e.Path}", e.Message);
+        }
     }
 
     // An input's declared columns as a table of no rows.

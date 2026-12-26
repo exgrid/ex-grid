@@ -3,7 +3,7 @@
 // their packages: here each is a stand-in that records what the Board hands it, and the tests judge what the Board
 // decides — what it lays out, what a selection narrows, what a press hands on, which Diff it raises, what it refuses.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ChartSync, thinChartData, type ChartHandle, type ChartOptions } from '@ex-grid/chart';
+import { ChartSync, thinChartData, type ChartHandle, type ChartOptions, type SurfaceHandle, type SurfaceOptions, type SurfaceView } from '@ex-grid/chart';
 import type { GridHandle, GridOptions, GridSelection } from '@ex-grid/core';
 import { ticksFromText, type Snapshot } from '@ex-grid/data';
 import type { PivotHandle, PivotViewOptions } from '@ex-grid/pivot';
@@ -88,6 +88,7 @@ class StandIns implements BoardMounts {
     readonly grids: Mounted<GridOptions<ShapedRow>>[] = [];
     readonly pivots: Mounted<PivotViewOptions>[] = [];
     readonly charts: Mounted<ChartOptions>[] = [];
+    readonly surfaces: Mounted<SurfaceOptions>[] = [];
     readonly sheets: Mounted<SheetOptions>[] = [];
     readonly pushed: (readonly [string, SheetTableRows])[] = [];
 
@@ -137,6 +138,12 @@ class StandIns implements BoardMounts {
         return { ...made.handle(), download: () => Promise.resolve(false), raiseSelection: () => { throw new Error('A Board raises no selection of its charts again.'); }, dropRange: () => { throw new Error('A Board drops no range of its charts.'); } };
     };
 
+    readonly surface = (element: HTMLElement, options: SurfaceOptions): SurfaceHandle => {
+        const made = new Mounted(element, options);
+        this.surfaces.push(made);
+        return { ...made.handle(), download: () => Promise.resolve(false), svgText: () => undefined };
+    };
+
     readonly sheet = (element: HTMLElement, options: SheetOptions): SheetHandle => {
         const made = new Mounted(element, options);
         this.sheets.push(made);
@@ -175,7 +182,8 @@ function draw(options: Partial<BoardOptions> & Pick<BoardOptions, 'board'>, moun
     document.body.append(element);
     const diffs: BoardDiff[] = [];
     const outputs: BoardOutput[] = [];
-    const full: BoardOptions = { data: data(options.board), onDiff: diff => { diffs.push(diff); }, onOutput: output => { outputs.push(output); }, ...options };
+    const { data: handed = data(options.board) } = options;
+    const full: BoardOptions = { data: handed, onDiff: diff => { diffs.push(diff); }, onOutput: output => { outputs.push(output); }, ...options };
     const view = new BoardDrawing(element, full, mounts);
     drawn.push(view);
     return { element, view, mounts, diffs, outputs, options: full };
@@ -193,6 +201,22 @@ function call<A extends unknown[]>(handler: ((...args: A) => void) | undefined, 
 
 /** A chart's view of the trades' P&L by day, by its id. */
 const pnlChart = (id: string) => ({ id, chart: { version: 1, axis: { values: 'dates' }, series: [{ id: 'pnl', name: 'P&L', kind: 'level', data: 'trades', x: 'day', y: 'pnl' }] } });
+
+/** A grid of pairs that narrows a 3D surface beside it (ADR-0965). */
+const pairs = (surface = {}): BoardReading => readBoard(JSON.stringify({
+    version: 1,
+    inputs: { vols: { columns: [['pair', 'text'], ['tenor', 'text'], ['delta', 'integer'], ['vol', 'decimal']].map(([name, type]) => ({ name, type })) } },
+    views: [{ id: 'pairs', title: 'Pairs', grid: { data: 'vols', columns: [{ column: 'pair' }] } },
+        { id: 'smile', chart: { version: 1, title: 'Volatility', surface: { data: 'vols', x: 'tenor', y: 'delta', z: 'vol', ...surface } } }],
+    layout: [{ views: ['pairs', 'smile'], widths: [1, 3], height: 360 }], links: [{ from: 'pairs', to: ['smile'], on: ['pair'] }],
+}));
+const volOf = (pair: string, tenor: string, delta: number) => ({ pair, tenor, delta, vol: (pair === 'EURUSD' ? 7 : 9) + delta / 100 });
+/** What `pairs` reads: two tenors by two deltas of each pair. */
+const vols = (reading: BoardReading, ...of: string[]): Record<string, Snapshot> => {
+    const input = boardInput(reading, 'vols');
+    if (input === undefined) throw new Error('No input vols.');
+    return { vols: input.fromJson(JSON.stringify(of.flatMap(pair => ['1M', '1Y'].flatMap(tenor => [25, 50].map(delta => volOf(pair, tenor, delta)))))) };
+};
 
 describe('createBoard (ADR-0340)', () => {
     it('lays out each row\'s views at the row\'s height, a chart at its share of the Board\'s width', () => {
@@ -541,6 +565,54 @@ describe('createBoard (ADR-0340)', () => {
         expect(pivot.options.source).toBe(before);
         // A selection narrows the page while it is made, and is no change of the user's to keep.
         expect(diffs).toEqual([]);
+    });
+
+    describe('a 3D surface (ADR-0965)', () => {
+        it('is drawn as a surface at its share of the width and its row\'s height, under the title its spec gives', () => {
+            const reading = pairs();
+            const { mounts } = draw({ board: reading, data: vols(reading, 'EURUSD'), width: 1012 });
+            expect(mounts.charts).toHaveLength(0);
+            expect(only(mounts.surfaces).options).toMatchObject({ title: 'Volatility', width: 750, height: 360, view: null });
+            expect(only(mounts.surfaces).options.definition.x.values).toEqual(['1M', '1Y']);
+            // A slice would stand beside it, in the room of the next view.
+            expect(only(mounts.surfaces).options.onSliceChanged).toBeUndefined();
+        });
+
+        it('stands as its reader turned it, narrowed or the Board sent again, until the Board writes it anew, and that is no change of the user\'s', () => {
+            const reading = pairs();
+            const { view, mounts, diffs, options } = draw({ board: reading, data: vols(reading, 'EURUSD') });
+            const turned: SurfaceView = { yaw: 10, pitch: 20, zoom: 1, panX: 0, panY: 0 };
+            call(only(mounts.surfaces).options.onViewChanged, turned);
+            expect(only(mounts.surfaces).options.view).toBe(turned);
+            call(only(mounts.grids).options.onSelectionChanged, rows(0));
+            expect(only(mounts.surfaces).options.view).toBe(turned);
+            expect(diffs).toEqual([]);
+
+            const again = pairs();
+            view.update({ ...options, board: again, data: vols(again, 'EURUSD') });
+            expect(mounts.surfaces[0]?.destroyed).toBe(true);
+            expect(mounts.surfaces[1]?.options.view).toBe(turned);
+            const flat = pairs({ flat: true });
+            view.update({ ...options, board: flat, data: vols(flat, 'EURUSD') });
+            expect(mounts.surfaces[2]?.options.view).toBeNull();
+        });
+
+        it('waits, where its rows hold those of many pairs, for the selection that narrows it, and says so in its place', () => {
+            const reading = pairs();
+            const { element, mounts } = draw({ board: reading, data: vols(reading, 'EURUSD', 'USDJPY') });
+            const said = () => element.querySelector('[data-ex-view="smile"] .ex-board-refusal')?.textContent;
+            expect(said()).toBe('Select in "Pairs" to draw this surface.');
+            expect(mounts.surfaces).toHaveLength(0);
+
+            call(only(mounts.grids).options.onSelectionChanged, rows(4));
+            expect(said()).toBeUndefined();
+            expect(only(mounts.surfaces).options.definition.z.flat().map(Number)).toEqual([9.25, 9.25, 9.5, 9.5]);
+
+            call(only(mounts.grids).options.onSelectionChanged, rows(0, 4));
+            expect(said()).toMatch(/^Select in "Pairs" to draw this surface\. What is selected now cannot be drawn: surface: two rows of "vols" lie at tenor 1M and delta 25/);
+            call(only(mounts.grids).options.onSelectionChanged, rows());
+            expect(said()).toBe('Select in "Pairs" to draw this surface.');
+        });
     });
 
     it('hands the charts the Board lists together one Chart Sync, and the others none; each narrowed is its own change of the user\'s (ADR-0932)', () => {

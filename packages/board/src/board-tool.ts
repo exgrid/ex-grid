@@ -4,7 +4,7 @@
 // composes. A host in TypeScript answers the model as a .NET host does (ADR-0370 section 3).
 
 import { sameGridFilter } from '@ex-grid/core';
-import { buildScene, chartSummary, ChartRefusedError, ChartSpecRefusedError, readChartSpec, type ChartScene } from '@ex-grid/chart';
+import { buildScene, chartSummary, ChartRefusedError, ChartSpecRefusedError, checkChartSpec, surfaceSummary, type ChartScene } from '@ex-grid/chart';
 import {
     BoardRefusedError, decimalAdd, decimalCanonical, decimalText, decimalZero, isJsonArray, isJsonObject, jsonDoubleText, jsonMember, jsonMemberNames,
     jsonRawText, jsonStringText, JsonTextError, readJsonText, type BoardInput, type DataShape, type EnteredColumn, type JsonValue, type Snapshot,
@@ -16,7 +16,7 @@ import { BoardDiff, BoardEnteredChange, BoardSheetChange, sameSorts } from './bo
 import { sayFigures } from './board-figures';
 import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundGridView, type BoundView } from './bound-board';
 import { boardInput, boardVersion, readBoard, type BoardReading, type BoardSheetView } from './board-spec';
-import { declarationOf, surfaceRefusal } from './chart-view';
+import { declarationOf } from './chart-view';
 import { members } from './json-members';
 import {
     figureName, keptText, measureName, trendAxis, whereText, type DifferenceTone, type FigureMeasure, type FigurePart,
@@ -107,17 +107,10 @@ export function boardDeclarationOf(shape: DataShape): string {
  * refused with a {@link @ex-grid/data#BoardRefusedError} in the spec's own path. The counterpart of C#'s `BoardSpec.OfChart`.
  */
 export function boardOfChart(chartSpec: string, tables: (handle: string) => DataShape | undefined): BoardReading {
-    let root: JsonValue | undefined;
-    try {
-        root = readJsonText(chartSpec);
-    } catch (error) { // oxlint-disable-line ex-grid/no-catch -- not JSON: the Chart Spec's reader says so below, in its own words, as C#'s
-        if (!(error instanceof JsonTextError)) throw error;
-    }
-    if (isJsonObject(root) && jsonMember(root, 'surface') !== undefined) throw new BoardRefusedError('surface', surfaceRefusal);
     // Each handle the spec names, in the order first named, with the shape the host gave for it then.
     const named = new Map<string, DataShape>();
     try {
-        readChartSpec(chartSpec, handle => {
+        checkChartSpec(chartSpec, handle => {
             const shape = tables(handle);
             if (shape === undefined) return undefined;
             if (!named.has(handle)) named.set(handle, shape);
@@ -647,7 +640,11 @@ function sayView(view: BoundView): string {
             return `${named} is a pivot of ${rows} of ${view.view.input}: ${parts.join('; ')}.`;
         }
         case 'chart': {
+            if (view.refusal !== undefined && view.waits !== undefined) {
+                return `${named} is a chart, a 3D surface drawn once a selection narrows its rows, and until then in its place: ${view.waits.shown} Every row together is refused: ${view.waits.reason}`;
+            }
             const reading = view.reading;
+            if (reading.surface !== undefined) return `${named} is a chart. ${surfaceSummary(reading.surface, reading.title)}`;
             let scene: ChartScene;
             try {
                 scene = buildScene(reading.definition, { width: 800, height: 400 });

@@ -1,6 +1,6 @@
 {
   "name": "draw_board",
-  "description": "Draws a Board: grids, pivots, charts, spreadsheets and single figures laid out in rows over data capabilities already made, with links that narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input's columns and types as the capability or describe_data said its shape; a column its data does not hold, such as a variance or a margin, is computed by a formula beside them, never by you, and one the user is to fill in, such as a decision or a note, is entered. In 'data', bind each input to the Data Handle the capability returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot's report, a grid's sums and its groups', what a sheet's formulas come to and a chart's first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot or grouped grid is told by its first ten items, so sort it by its value to be told the greatest. Where it finds cells of a sheet worth checking, correct what is a mistake of yours before you answer. You cannot see the screen: where it says that something is cut or out of sight, make the column, the row or the view larger and send the Board again before you answer. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, and the answer says what was kept and dropped; name views or a sheet's cells in 'reset' to drop the user's changes on them.",
+  "description": "Draws a Board: grids, pivots, charts, spreadsheets and single figures laid out in rows over data capabilities already made, with links that narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input's columns and types as the capability or describe_data said its shape; a column its data does not hold, such as a variance or a margin, is computed by a formula beside them, never by you, and one the user is to fill in, such as a decision or a note, is entered. In 'data', bind each input to the Data Handle the capability returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot's report, a grid's sums and its groups', what a sheet's formulas come to a chart's first, last, least and greatest values, and where a surface is lowest and highest. Answer the user from those figures, and never state one you worked out yourself; a large pivot or grouped grid is told by its first ten items, so sort it by its value to be told the greatest. Where it finds cells of a sheet worth checking, correct what is a mistake of yours before you answer. You cannot see the screen: where it says that something is cut or out of sight, make the column, the row or the view larger and send the Board again before you answer. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, and the answer says what was kept and dropped; name views or a sheet's cells in 'reset' to drop the user's changes on them.",
   "inputSchema": {
     "type": "object",
     "required": ["board", "data"],
@@ -324,6 +324,18 @@
                           "items": { "type": "string" },
                           "description": "Lines said under the chart, such as the data's source."
                         }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["version", "surface"],
+                      "description": "A Chart Spec of a 3D surface or a contour map: a value at each of two things at once, such as a volatility by tenor and strike, or a P&L by moves in two prices. Its data are inputs of the Board. A link may narrow it, such as to the currency pair selected where one input holds the surfaces of many; none starts at it, and it is in no sync.",
+                      "properties": {
+                        "version": { "const": 1, "description": "The version of the Chart Spec." },
+                        "title": { "type": "string", "description": "The chart's title." },
+                        "surface": { "$ref": "#/$defs/surface" },
+                        "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
                       }
                     },
                     {

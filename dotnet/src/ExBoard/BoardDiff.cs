@@ -377,6 +377,11 @@ public sealed class BoardDiff
             }
             if (Of<BoardChartView>(board, id, "chart", dropped) is not { } view)
                 continue;
+            if (view.IsSurface)
+            {
+                dropped.Add($"views.{id}.chart: the chart is a 3D surface now, which has none of the series, the range or the scale the user had changed.");
+                continue;
+            }
             var columns = DrillOf(view.Spec);
             var fits = change.Opened.Count <= columns;
             if (!fits)
@@ -531,7 +536,8 @@ public sealed class BoardDiff
         }
         foreach (var (id, change) in Charts)
         {
-            if (drawn.View(id) is not (BoardChartView or BoardPivotChartView) || board.View(id) is not (BoardChartView or BoardPivotChartView))
+            // A chart that is a 3D surface now has none of it, which FitTo says once (ADR-0965).
+            if (drawn.View(id) is not (BoardChartView or BoardPivotChartView) || board.View(id) is not (BoardChartView { IsSurface: false } or BoardPivotChartView))
             {
                 charts[id] = change;
             }

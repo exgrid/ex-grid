@@ -473,6 +473,10 @@ export class BoardDiff {
             // A pivot's chart opens into nothing (ADR-0895).
             if (view?.kind === 'pivotChart' && !change.isNone) charts.set(id, change);
             if (view?.kind !== 'chart') continue;
+            if (view.isSurface) {
+                dropped.push(`views.${id}.chart: the chart is a 3D surface now, which has none of the series, the range or the scale the user had changed.`);
+                continue;
+            }
             const { length } = drillOf(view.spec);
             const fits = change.opened.length <= length;
             if (!fits) dropped.push(`views.${id}.chart.opened: the chart opens into ${count(length, 'column')}, and the user had gone into ${change.opened.join(' › ')}.`);
@@ -538,7 +542,8 @@ export class BoardDiff {
             const was = drawn.views.find(view => view.id === id);
             const now = board.views.find(view => view.id === id);
             const [before, after] = [was === undefined ? undefined : axisOf(drawn, was), now === undefined ? undefined : axisOf(board, now)];
-            if (before === undefined || after === undefined) {
+            // A chart that is a 3D surface now has none of it, which `fitTo` says once (ADR-0965).
+            if (before === undefined || after === undefined || (now?.kind === 'chart' && now.isSurface)) {
                 charts.set(id, change);
             } else if (before !== after && !new BoardChartChange([], change.range, change.scale, change.opened).isNone) {
                 dropped.push(`views.${id}.chart.axis: the Board sets this chart's axis anew, so the range and the scale the user chose${change.opened.length === 0 ? '' : ', and what they had gone into,'} are dropped.`);

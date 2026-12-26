@@ -69,10 +69,10 @@ export type {
     SurfaceAxisOptions, SurfaceGridOptions, SurfaceNode, SurfacePoint, SurfacePointsOptions, SurfaceSampledOptions, SurfaceScaleOptions,
     SurfaceSlice, SurfaceSliceAxis, SurfaceTriangle, SurfaceTrianglesOptions, SurfaceValue, SurfaceView,
 } from './surface';
-export { surfaceMesh, surfaceSlicePath, surfaceSummary } from './surface-mesh';
+export { surfaceFigures, surfaceMesh, surfaceSlicePath, surfaceSummary } from './surface-mesh';
 export { chartDataOf } from './chart-data';
 export type { ChartData } from './chart-data';
-export { ChartSpecReading, ChartSpecRefusedError, chartSpecVersion, readChartSpec, readChartSpecThrough } from './spec';
+export { ChartSpecReading, ChartSpecRefusedError, chartSpecVersion, checkChartSpec, readChartSpec, readChartSpecThrough } from './spec';
 export type { ChartPointRows, ChartSourceReading, ChartSpecReadingOptions, ReadChartSpecOptions } from './spec';
 export { chartSourceOver, thinChartData } from './chart-source';
 export type { ChartSource, ChartSourceAnswer, ChartSourceQuery } from './chart-source';

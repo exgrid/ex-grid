@@ -708,7 +708,11 @@ public sealed class BoundBoard
     {
         var id = chart.View.Id;
         var conditions = NarrowingOf(id);
-        if (conditions.Count == 0 && chart.Opened.Count == 0)
+        if (conditions.Count == 0 && chart.Waits is { } waits)
+        {
+            chart.Refusal = waits.Shown;
+        }
+        else if (conditions.Count == 0 && chart.Opened.Count == 0)
         {
             chart.Reading = chart.Whole;
             chart.Refusal = null;
@@ -718,14 +722,15 @@ public sealed class BoundBoard
             var path = $"views[{Board.Views.ToList().FindIndex(v => v.Id == id)}].chart";
             try
             {
-                // Each series looks as it does in the whole: a colour that changed hands would name another desk (ADR-0936).
-                chart.Reading = ReadChart((BoardChartView)chart.View, _read, Board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal), path,
-                    conditions.Count == 0 ? null : name => Narrowing.Positions(_read[name], conditions), chart.Opened).WithLooksOf(chart.Whole);
+                var reading = ReadChart((BoardChartView)chart.View, _read, Board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal), path,
+                    conditions.Count == 0 ? null : name => Narrowing.Positions(_read[name], conditions), chart.Opened);
+                // Each series looks as it does in the whole: a colour that changed hands would name another desk (ADR-0936). A surface has none.
+                chart.Reading = reading.Surface is null ? reading.WithLooksOf(chart.Whole) : reading;
                 chart.Refusal = null;
             }
             catch (BoardRefusedException refused)
             {
-                chart.Refusal = $"{refused.Path}: {refused.Message}";
+                chart.Refusal = chart.Waits is { } waiting ? $"{waiting.Shown} What is selected now cannot be drawn: {refused.Message}" : $"{refused.Path}: {refused.Message}";
             }
         }
         NarrowBy(id, chart.Select([]));
@@ -1112,10 +1117,13 @@ public sealed class BoundBoard
                     ? new BoundPivotView(pivot, PivotReportSource.From(over([])), inputs[pivot.Input].Shape)
                     : throw new BoardRefusedException($"{path}.pivot", $"Input '{pivot.Input}' is held on a server, and its source makes no Pivot Source for a pivot (BoardSource.Pivot)."),
                 BoardPivotView pivot => new BoundPivotView(pivot, PivotSource.From(bound[pivot.Input]), inputs[pivot.Input].Shape),
+                BoardChartView { IsSurface: true } chart when chart.Data.FirstOrDefault(held.ContainsKey) is { } whole => throw new BoardRefusedException($"{path}.chart",
+                    $"Input '{whole}' is held on a server, and a 3D surface stands on every row of its grid, which no source thins: bind it to a Snapshot."),
                 BoardChartView chart when chart.Data.FirstOrDefault(d => held.TryGetValue(d, out var s) && s.Thin is null) is { } unthinned => throw new BoardRefusedException($"{path}.chart",
                     $"Input '{unthinned}' is held on a server, and its source thins no chart's points (BoardSource.Thin)."),
                 // Read through Chart Sources, the server's thinning where the data lives, once bound (ADR-0344).
                 BoardChartView chart when chart.Data.Any(held.ContainsKey) => new BoundChartView(chart, null!) { Thinned = true },
+                BoardChartView { IsSurface: true } chart => SurfaceOf(board, chart, bound, inputs, $"{path}.chart"),
                 BoardChartView chart => new BoundChartView(chart, ReadChart(chart, bound, inputs, $"{path}.chart", null, [])),
                 BoardPivotChartView chart => new BoundPivotChartView(chart),
                 BoardFigureView figure => FigureOf(figure, $"{path}.figure", held, culture),
@@ -1172,6 +1180,26 @@ public sealed class BoundBoard
         foreach (var chart in views.OfType<BoundChartView>().Where(c => c.Opened.Count > 0))
             made.DrawChart(chart);
         return made;
+    }
+
+    // A surface over every row (ADR-0965), or, where those stand on no one grid and a link narrows it, as one table holds the surfaces of many currency pairs, one that waits for a
+    // selection. That one would draw it is seen from the rows alike to the first: where they cannot be drawn either, the Board is refused.
+    private static BoundChartView SurfaceOf(BoardReading board, BoardChartView view, IReadOnlyDictionary<string, Snapshot> bound, Dictionary<string, BoardInput> inputs, string path)
+    {
+        var links = board.Links.Where(link => link.To.Contains(view.Id)).ToList();
+        var held = bound[view.Data[0]];
+        try
+        {
+            return new BoundChartView(view, ReadChart(view, bound, inputs, path, null, []));
+        }
+        catch (BoardRefusedException refused) when (links.Count > 0 && held.RowCount > 0)
+        {
+            var alike = links.Select(link => new LinkCondition(link.On, [link.On.Select(name => held.ValueAt(held.Rows[0], held[name])).ToArray()])).ToList();
+            ReadChart(view, bound, inputs, path, name => Narrowing.Positions(bound[name], alike), []);
+            var from = links.Select(link => link.From).Distinct(StringComparer.Ordinal).Select(id => board.View(id)!).Select(one => $"\"{(one.Title.Length == 0 ? one.Id : one.Title)}\"");
+            var shown = $"Select in {Words.And(from)} to draw this surface.";
+            return new BoundChartView(view, null!) { Waits = (shown, refused.Message), Refusal = shown };
+        }
     }
 
     // A figure, each of its parts over an input its source can answer (ADR-0760, section 10).
@@ -1531,6 +1559,9 @@ public sealed class BoundChartView : BoundView
     // The chart of every row, read as the Board was bound, whose looks a narrowed one takes (ADR-0936). Not asked of a chart read
     // through its sources.
     internal ChartSpecReading Whole { get; }
+
+    // Of a surface no one grid holds every row of, until a selection narrows it (ADR-0965): what is said in its place, and why the whole is not drawn.
+    internal (string Shown, string Reason)? Waits { get; init; }
 
     /// <summary>The chart's title and definition, read from the rows its links let through.</summary>
     public ChartSpecReading Reading { get; internal set; }

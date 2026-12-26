@@ -168,6 +168,32 @@ public sealed class BoardLinkTests : BunitContext
         Assert.Equal(5, chart.Reading.Definition.Series[0].Points.Count);
     }
 
+    [Fact] // ADR-0965: a surface whose rows hold those of many pairs waits for a selection, is drawn of the pair selected, and says what it cannot draw
+    public void A_surface_waits_for_the_selection_that_narrows_it()
+    {
+        const string Pairs = """
+            {"version": 1, "inputs": {"vols": {"columns": [{"name": "pair", "type": "text"}, {"name": "tenor", "type": "text"}, {"name": "delta", "type": "integer"}, {"name": "vol", "type": "decimal"}]}},
+             "views": [{"id": "pairs", "title": "Pairs", "grid": {"data": "vols", "columns": [{"column": "pair"}]}},
+                       {"id": "smile", "chart": {"version": 1, "surface": {"data": "vols", "x": "tenor", "y": "delta", "z": "vol"}}}],
+             "layout": [{"views": ["pairs", "smile"]}], "links": [{"from": "pairs", "to": ["smile"], "on": ["pair"]}]}
+            """;
+        var reading = BoardSpec.Read(Pairs);
+        var rows = from pair in new[] { "EURUSD", "USDJPY" } from tenor in new[] { "1M", "1Y" } from delta in new[] { 25, 50 } select $$"""{"pair": "{{pair}}", "tenor": "{{tenor}}", "delta": {{delta}}, "vol": {{(pair == "EURUSD" ? 7 : 9)}}.{{delta}}}""";
+        var board = BoundBoard.Bind(reading, new Dictionary<string, Snapshot> { ["vols"] = Declared(reading, "vols").FromJson($"[{string.Join(", ", rows)}]") });
+        var smile = (BoundChartView)board["smile"];
+        Assert.Equal("Select in \"Pairs\" to draw this surface.", smile.Refusal);
+
+        board.Narrow(reading.Links[0], new LinkCondition(["pair"], [["USDJPY"]]));
+        Assert.Null(smile.Refusal);
+        Assert.Equal([9.25, 9.25, 9.5, 9.5], smile.Reading.Surface!.Z.SelectMany(row => row).Select(z => z!.Value.ToDouble()));
+
+        board.Narrow(reading.Links[0], new LinkCondition(["pair"], [["USDJPY"], ["EURUSD"]]));
+        Assert.StartsWith("Select in \"Pairs\" to draw this surface. What is selected now cannot be drawn: surface: two rows of \"vols\" lie at tenor 1M and delta 25", smile.Refusal, StringComparison.Ordinal);
+
+        board.Narrow(reading.Links[0], null);
+        Assert.Equal("Select in \"Pairs\" to draw this surface.", smile.Refusal);
+    }
+
     [Fact] // ADR-0815: a link narrows a chart's events with its points, so only the selected desk's stand on it
     public void A_charts_events_are_narrowed_with_its_points()
     {

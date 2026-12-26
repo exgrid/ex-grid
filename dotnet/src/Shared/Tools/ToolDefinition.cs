@@ -24,7 +24,8 @@ internal sealed record ToolDefinition(string Name, string Description, string In
         var schema = tool["inputSchema"]!.AsObject();
         if (definitions is not null)
         {
-            var own = schema["$defs"]!.AsObject();
+            if (schema["$defs"] is not JsonObject own)
+                schema["$defs"] = own = [];
             foreach (var (name, definition) in Embedded(definitions))
                 own.Add(name, definition!.DeepClone());
         }
