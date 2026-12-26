@@ -116,6 +116,11 @@ counted it from its own first row, so over hidden rows a list said "Row 5" of th
 Sheet's row number wherever rows are hidden or left out, whether or not the Row Headings are shown. Without it a row's
 number is its place in the order shown, as before; `aria-rowindex` stays that place.
 
+*(2026-12-26.)* The Row height… form ([ADR-0871](./0871-a-row-is-made-taller-by-its-headings-edge-and-the-consumer-keeps-the-height.md)) is one of those words: its accessible name, which a
+screen reader says as it opens, names the row as its Row Heading does, and by `rowNumber` where no Row Headings are
+shown. It had counted the place there, so with the headings off and row 3 hidden, it said "Row height, 3" and changed
+row 4.
+
 ## Questions to Excel (ADR-0208)
 
 Asked on the next Windows run, each built as written above until answered:

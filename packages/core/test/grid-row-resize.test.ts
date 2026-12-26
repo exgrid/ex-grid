@@ -243,6 +243,31 @@ describe('A row\'s height without a drag (ADR-0871)', () => {
         expect(changes.at(-1)?.heightPx).toBeUndefined();
     });
 
+    it('ADR-0871 / ADR-0731: with no Row Headings shown, the form names the row by the Consumer\'s number, or by its place where the Consumer numbers none', async () => {
+        // Rows 3 to 5 of the Consumer's own are left out of the grid: its third row is their sixth.
+        const { rowHeadings: _shown, rowHeadingWidth: _wide, ...withoutHeadings } = base;
+        for (const [numbered, title] of [[{ rowNumber: (row: number): number => row < 2 ? row + 1 : row + 4 }, 'Row height, 6'], [{}, 'Row height, 3']] as const) {
+            const changes: GridRowHeightChange[] = [];
+            const { root } = mount<Trade>({
+                ...withoutHeadings, ...numbered, source: GridSource.from(trades(1000)), onRowHeightChanged: change => { changes.push(change); },
+            });
+            await painted();
+            key(root, 'Home', { ctrlKey: true });
+            key(root, 'ArrowDown');
+            key(root, 'ArrowDown');
+            key(root, 'F10', { shiftKey: true });
+            await painted();
+            item(root, 'Row height…').click();
+            const input = field(root);
+            expect(input.closest('[role="dialog"]')?.getAttribute('aria-label')).toBe(title);
+            input.value = '80';
+            input.form?.requestSubmit();
+            // What is said is the row's place in the order, as every row the grid tells of is.
+            expect(changes).toEqual([{ rows: [{ start: 2, count: 1 }], heightPx: 80, rowSequenceVersion: 0 }]);
+            unmountAll();
+        }
+    });
+
     it('ADR-0871: a height outside the form\'s range is refused where it was typed, and nothing is said', async () => {
         const { root, changes } = heard();
         await painted();

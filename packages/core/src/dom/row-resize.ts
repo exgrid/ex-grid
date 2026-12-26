@@ -148,8 +148,10 @@ export class RowResize<Row> {
         return grip;
     }
 
-    /** Row height… (ADR-0871): a column width's form for a row, its field holding the height it is painted at. It names the row by
-     * position, so it goes with the order it was opened under. */
+    /** Row height… (ADR-0871): a column width's form for a row, its field holding the height it is painted at. Its
+     * accessible name names the row as its Row Heading does, or by the number every sentence of the grid names it by
+     * where none is shown (ADR-0731). What it changes is the row at a position, so it goes with the order it was opened
+     * under. */
     openForm(row: number, against: OrderTaken): void {
         const geometry = this.#grid.scroll.geometry;
         if (geometry === undefined || !this.#grid.stillUnder(against)) return;
@@ -164,7 +166,7 @@ export class RowResize<Row> {
             cancel: () => { this.#grid.popovers.close(true); },
             refused: words => { this.#grid.live.sayRefusal(words); },
         });
-        const title = this.#grid.labelOf(rowHeightLabelIds.title).replaceAll('{row}', this.#grid.rowHeadings.labelOf(row) ?? String(row + 1));
+        const title = this.#grid.labelOf(rowHeightLabelIds.title).replaceAll('{row}', this.#grid.rowHeadings.labelOf(row) ?? this.#grid.rowHeadings.numbered(row));
         this.#grid.popovers.standFrame(() => form.element, title, { against });
         form.field.select();
     }
