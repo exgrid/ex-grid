@@ -540,6 +540,18 @@ widened run, and both reds were the products'.
    asks a server asked it twice. Layer 2 held its keys with no time passing, which is why it had not seen it: it lets a second pass now. A key has no rest any more,
    and one let go in another window, which nobody tells this page, is over as its window loses the keyboard.
 
+## The hunt of 2026-12-26, begun at 09:15 UTC
+
+Run 51926817725, the whole Hunt on every runner at once, from a scratch branch, on `main` at 3a056be2e: everything new in 0.7.0 was in it, the
+surfaces, the copies that say how far they have come and the ten data formats among it. One test was red, in the slowed run, and the red was the test's own.
+
+**A scroll at the edge judged by its length** (`presentation.spec.mjs`, SL-14, Server host, Edge): the page stood at 360 pixels after a drag had left
+the grid, where the test allowed less than the Viewport's 320. A drag held in the edge band takes a step every 50 ms (ADR-0008), so how far it has come when
+the pointer leaves says how long the machine took to move the pointer, and nothing of the grid. Timed at a quarter of the CPU and a round trip of 150 ms, a pointer
+that stood in the band for 213 ms scrolled three steps, the Hunt's own 360 pixels, and one that stood there for 45 ms scrolled none; no step came after a
+leaving in any run. The test now reads where the page stands once the steps taken before the leaving are painted, and asks that it stays there: green in
+16 slowed runs of 16, and red on a grid made deaf to the leaving, which ran on to the last row, at 9,336 pixels.
+
 ## Still open
 
 - **Cause 4**, the edit opened on a row its predecessor's write replaced, did not reproduce in 25 local runs

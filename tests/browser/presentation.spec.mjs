@@ -665,6 +665,16 @@ test('a drag that leaves the grid before its press is answered stops the auto-sc
     const g = grid(page);
     const box = await g.locator('.ex-scroller').boundingBox();
 
+    // Where the page stands once the steps taken before the leaving are painted. How far that is says how long the
+    // machine took to move the pointer out, not whether the leaving was heard: the band steps every 50 ms the pointer
+    // stands in it, and the Hunt's slowed run made three (2026-12-26, 360 px, where this test allowed a page of 320).
+    const leaving = await g.evaluateHandle((root) => ({
+        painted: new Promise((done) => {
+            root.addEventListener('mouseleave', () => requestAnimationFrame(() => requestAnimationFrame(
+                () => done(root.querySelector('.ex-scroller').scrollTop))), { once: true });
+        }),
+    }));
+
     // On a circuit the host's answers are held across the gesture, so every move and the leaving
     // are made while the press is unanswered, however fast the browser takes them (ADR-0220).
     await holdAnswers(true);
@@ -677,11 +687,10 @@ test('a drag that leaves the grid before its press is answered stops the auto-sc
     await settled(g);
     await circuitQuiet();
 
-    // Stopped by the leaving within a step or two of the move in the band: far short of a page, where
-    // a scroll nothing stopped runs on to the last row.
-    const { atRest, page: onePage } = await g.locator('.ex-scroller')
-        .evaluate((el) => ({ atRest: el.scrollTop, page: el.clientHeight }));
-    expect(atRest, 'the scroll stopped when the pointer left (SL-14)').toBeLessThan(onePage);
+    // Stopped by the leaving: no step came after it, where a scroll nothing stopped runs on to the last row.
+    const atLeave = await leaving.evaluate((left) => left.painted);
+    const atRest = await g.locator('.ex-scroller').evaluate((el) => el.scrollTop);
+    expect(atRest, 'the scroll stopped when the pointer left (SL-14)').toBe(atLeave);
     // spec-lint: fixed-wait: the band's steps run on the core's own timer, which the Settled Mark does not cover (ADR-0220, As built); nothing marks that no further step will come
     await page.waitForTimeout(800);
     expect(await g.locator('.ex-scroller').evaluate((el) => el.scrollTop), 'no runaway scroll after the pointer left (SL-14)')
