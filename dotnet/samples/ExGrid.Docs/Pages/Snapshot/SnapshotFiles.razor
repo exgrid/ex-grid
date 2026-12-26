@@ -22,6 +22,14 @@
                     <td>A Snapshot, as a stream: the same</td>
                 </tr>
                 <tr>
+                    <td>Apache Parquet<br /><code>.parquet</code></td>
+                    <td>
+                        Into a Snapshot, by the types the file says: <a href="data#from-a-parquet-file"><code>ExGrid.Data</code>, <code>@@ex-grid/data</code></a>.
+                        Packed with Snappy, GZIP, ZSTD or LZ4_RAW or not, and only the columns you name
+                    </td>
+                    <td></td>
+                </tr>
+                <tr>
                     <td>CSV and other separated text<br /><code>.csv</code>, <code>.tsv</code>, <code>.txt</code>, <code>.csv.gz</code></td>
                     <td>
                         Into a Snapshot, under a declared Schema: <a href="data#from-a-csv--under-a-schema"><code>ExGrid.Data</code>, <code>@@ex-grid/data</code></a>.
@@ -44,7 +52,9 @@
                     <td>
                         <a href="exsheet/xlsx">By ExSheet</a>, as a workbook. One worksheet of it into a Snapshot, under a declared
                         Schema: <a href="data#from-an--xlsx-worksheet--under-a-schema"><code>ExGrid.Data.Xlsx</code>, <code>@@ex-grid/data-xlsx</code></a>.
-                        Protected with a password or not, and without its macros
+                        Either way
+                        <a href="exsheet/xlsx#workbooks-with-macros">without its macros</a>, and
+                        <a href="exsheet/xlsx#workbooks-with-a-password">with its password</a> when it has one
                     </td>
                     <td><a href="exgrid/export">An ExGrid table</a>, an ExSheet workbook, an ExPivot report</td>
                 </tr>
@@ -67,8 +77,8 @@
 
     <DocsSection Title="Opening a file">
         <p>
-            The files here hold the same trades. An Arrow file says for itself what its columns are and how it is packed. A CSV
-            says neither, so the page asks for a <a href="data#from-a-csv--under-a-schema">suggested Schema</a>, reads the file
+            The files here hold the same trades. An Arrow file and a Parquet file say for themselves what their columns are and
+            how they are packed. A CSV says neither, so the page asks for a <a href="data#from-a-csv--under-a-schema">suggested Schema</a>, reads the file
             under it, and shows what the suggestion was not sure of: a title it skipped, a column that could be read two ways.
             An application lets the user confirm those first. JSON names its columns and not their kinds, so the page's code
             declares the trades' columns, and a JSON file of others is refused. A file you choose is read by the page and goes
@@ -88,6 +98,10 @@
             more. A buffer that truly holds more than you want to take is still unpacked, up to 2 GB, so check the size of a
             file you did not write before you hand it over, and read it where running out of memory harms nobody else. A CSV or
             a JSON file packed with gzip unpacks to at most 2 GiB, or to what <code>MaxUnpackedBytes</code> (<code>maxUnpackedBytes</code>) allows.
+        </p>
+        <p>
+            A Parquet file can say a billion rows of one value in a few bytes. The same limit holds for it: its rows times the
+            columns read, at eight bytes each, are checked before any page is, and so is what its pages unpack to.
         </p>
     </DocsSection>
 </DocsPage>

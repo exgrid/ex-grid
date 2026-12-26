@@ -2,7 +2,7 @@
 // OLE compound file, a zip of the parts given, and a workbook of one worksheet laid out as the C# tests' `Fixtures.Book`
 // lays it out; a zip's parts stored rather than deflated, one part's deflate stream damaged, or one part's size declared
 // smaller than it is; and any of them protected with a password.
-import { crc32 } from '../src/crc32';
+import { crc32 } from '../../shared/src/crc32';
 import { type Json, flag, isObject, key, known, list, number, object, optional, string, text } from './case-json';
 import { protect } from './protected-files';
 

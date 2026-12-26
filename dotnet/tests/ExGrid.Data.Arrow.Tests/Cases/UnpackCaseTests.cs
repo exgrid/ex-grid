@@ -6,7 +6,7 @@ using Xunit;
 namespace ExGrid.Data.Arrow.Tests.Cases;
 
 /// <summary>
-/// The shared unpacking cases (<c>tests/cases/compression</c>; ADR-1000): what LZ4's and ZSTD's own libraries packed is
+/// The shared unpacking cases (<c>tests/cases/compression</c>; ADR-1000, ADR-1008): what the codecs' own libraries packed is
 /// unpacked to the bytes it was, or refused with its reason. The Script Core's runner is
 /// <c>packages/data/test/unpack-cases.test.ts</c>; <c>tests/cases/README.md</c> says what a file holds.
 /// </summary>
@@ -35,7 +35,7 @@ public class UnpackCaseTests
         Assert.Equal(entry.GetProperty("sha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(content)));
     }
 
-    [Fact] // ADR-1000: bytes changed on the way are refused with a reason or unpacked, and never read outside
+    [Fact] // ADR-1000, ADR-1008: bytes changed on the way are refused with a reason or unpacked, and never read outside
     public void Changed_bytes_are_refused_or_unpacked()
     {
         var random = new Random(1);
@@ -73,6 +73,9 @@ public class UnpackCaseTests
         {
             "zstd" => Zstd.UnpackFrames(packed, size),
             "lz4Frame" => Lz4.UnpackFrames(packed, size),
+            "lz4Raw" => Lz4.UnpackRaw(packed, size),
+            "snappy" => Snappy.Unpack(packed, size),
+            "gzip" => GZip.Unpack(packed, size),
             var codec => throw new InvalidOperationException($"No codec is called {codec}."),
         };
     }

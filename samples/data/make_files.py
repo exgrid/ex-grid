@@ -33,6 +33,7 @@ frame = pd.DataFrame(trades)
 frame["Traded"] = pd.to_datetime(frame["Traded"])
 frame.to_feather(FILES / "trades.feather")
 pl.DataFrame(trades).write_ipc(FILES / "trades.arrow", compression="zstd")
+frame.to_parquet(FILES / "trades.parquet")
 
 # pandas packs with gzip because of the name; the time is fixed here so that the file is the same whenever it is made.
 frame.to_csv(FILES / "trades.csv.gz", index=False, compression={"method": "gzip", "mtime": 0})

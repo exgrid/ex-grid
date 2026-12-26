@@ -5,7 +5,7 @@ namespace ExGrid.Data;
 
 /// <summary>
 /// Builds a Snapshot from columns (ADR-0064's fourth way in): for data a reader has read itself — a
-/// CSV, a <c>DbDataReader</c>, an Arrow stream, Parquet, a message stream. Each declared column is
+/// CSV, a <c>DbDataReader</c>, an Arrow stream, a Parquet file, a message stream. Each declared column is
 /// appended to on its own, a value at a time or a whole span at a time; a row is complete when every
 /// column has reached it.
 /// <para>
@@ -114,6 +114,16 @@ public sealed class SnapshotColumnsBuilder
         cancellationToken.ThrowIfCancellationRequested();
         return pacer.Due
             ? pacer.EndSliceAsync(new SnapshotProgress(RowCount, TotalRows, bytes, totalBytes))
+            : ValueTask.CompletedTask;
+    }
+
+    /// <summary>A checkpoint of a reader that reads a column after another, and says itself how many rows that comes
+    /// to.</summary>
+    internal ValueTask CheckpointAtAsync(long rows, long bytes, long totalBytes)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return pacer.Due
+            ? pacer.EndSliceAsync(new SnapshotProgress(rows, TotalRows, bytes, totalBytes))
             : ValueTask.CompletedTask;
     }
 

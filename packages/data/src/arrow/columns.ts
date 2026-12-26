@@ -2,8 +2,9 @@
 // ExGrid.Data.Arrow's ColumnReaders does (ADR-0065), with the same refusals in the same order: a value the
 // column's kind cannot hold fails the load, naming its row and the column.
 
-import { decimalLimit, maxDecimalScale, unscaledText } from '../decimal';
+import { exactDecimal, unscaledText } from '../decimal';
 import { epochTicks, maxTicks, ticksPerDay } from '../dates';
+import { widenFloat } from '../float32';
 import { SnapshotError, grouped } from '../snapshot-error';
 import { BooleanBuilder, DecimalBuilder, DoubleBuilder, TextBuilder, WholeBuilder, type AnyColumnBuilder } from '../snapshot';
 import { fieldTypeName, typeName, type ArrowField, type IntType, type TimeUnit } from './schema';
@@ -398,7 +399,7 @@ class DecimalReader extends ColumnReader {
                 continue;
             }
             const unscaled = this.#unscaled(values, (start + i) * this.#width);
-            const exact = toDecimal(unscaled < 0n ? -unscaled : unscaled, this.#scale);
+            const exact = exactDecimal(unscaled < 0n ? -unscaled : unscaled, this.#scale);
             if (typeof exact === 'string') {
                 const shown = unscaledText(unscaled.toString(), this.#scale);
                 throw this.refuse(rowBase, i, exact === 'places'
@@ -418,29 +419,12 @@ class DecimalReader extends ColumnReader {
     }
 }
 
-/** `magnitude` × 10^-`places` as a Decimal's digits and places, exactly; or why no Decimal holds it. */
-function toDecimal(magnitude: bigint, places: number): { magnitude: bigint; places: number } | 'places' | 'range' {
-    let digits = magnitude;
-    let scale = places;
-    if (scale < 0) {
-        digits *= 10n ** BigInt(-scale);
-        scale = 0;
-    }
-    while (scale > maxDecimalScale || digits >= decimalLimit) {
-        if (scale === 0 || digits % 10n !== 0n) return scale > maxDecimalScale && digits < decimalLimit ? 'places' : 'range';
-        digits /= 10n;
-        scale -= 1;
-    }
-    return { magnitude: digits, places: scale };
-}
-
 /** `float64`, its bits kept, and `float32`, widened exactly; non-finite values are kept. */
 class DoubleReader extends ColumnReader {
     readonly buffers = 1;
     readonly #number: DoubleBuilder;
     readonly #single: boolean;
     readonly #widened = new DataView(new ArrayBuffer(8));
-    readonly #narrow = new DataView(new ArrayBuffer(4));
 
     constructor(number: DoubleBuilder, single: boolean) {
         super(number);
@@ -459,26 +443,10 @@ class DoubleReader extends ColumnReader {
             } else if (!this.#single) {
                 this.#number.appendBytes(bytes, (start + i) * 8);
             } else {
-                this.#widen(values.getUint32((start + i) * 4, true));
+                widenFloat(values.getUint32((start + i) * 4, true), this.#widened, 0);
                 this.#number.appendBytes(widened, 0);
             }
         }
-    }
-
-    /** A float32's bits widened to a float64's, as a processor widens one: exactly, and a NaN's payload
-     * carried into the wider mantissa, quieted, as C#'s widening does. */
-    #widen(bits: number): void {
-        const sign = bits >>> 31;
-        const exponent = (bits >>> 23) & 0xff;
-        const mantissa = bits & 0x7fffff;
-        if (exponent === 0xff && mantissa !== 0) {
-            const quiet = mantissa | 0x400000;
-            this.#widened.setUint32(4, (sign << 31) | (0x7ff << 20) | (quiet >>> 3), true);
-            this.#widened.setUint32(0, (quiet & 0x7) << 29, true);
-            return;
-        }
-        this.#narrow.setUint32(0, bits, true);
-        this.#widened.setFloat64(0, this.#narrow.getFloat32(0, true), true);
     }
 }
 

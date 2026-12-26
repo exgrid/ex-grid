@@ -7,6 +7,9 @@ import { BrokenCompression, endsEarly, otherLength } from './broken-compression'
 import { copyMatch } from './copy-match';
 import { xxh32 } from './xxhash';
 
+/** The bytes one byte unpacks to at most, so a length the bytes cannot hold is refused before it is allocated. */
+const most = 255;
+
 const frameMagic = 0x184d2204;
 
 /** The magics of a frame that holds something else, which a reader passes over: 0x184D2A50 to 0x184D2A5F. */
@@ -54,12 +57,19 @@ export function unpackLz4Block(input: Uint8Array, output: Uint8Array, start: num
     }
 }
 
+/** Unpacks one block with no frame around it, which Parquet calls LZ4_RAW (ADR-1008), that holds exactly `size` bytes. */
+export function unpackLz4Raw(input: Uint8Array, size: number): Uint8Array {
+    if (size > input.byteLength * most) throw otherLength(size);
+    const output = new Uint8Array(size);
+    if (unpackLz4Block(input, output, 0, 0) !== size) throw otherLength(size);
+    return output;
+}
+
 /** Unpacks LZ4 frames that hold exactly `size` bytes. */
 export function unpackLz4Frame(input: Uint8Array, size: number): Uint8Array {
     const view = new DataView(input.buffer, input.byteOffset, input.byteLength);
     const end = input.byteLength;
-    // One byte unpacks to 255 at most, so a length the bytes cannot hold is refused before it is allocated.
-    if (size > end * 255) throw otherLength(size);
+    if (size > end * most) throw otherLength(size);
     const output = new Uint8Array(size);
     let at = 0;
     let to = 0;

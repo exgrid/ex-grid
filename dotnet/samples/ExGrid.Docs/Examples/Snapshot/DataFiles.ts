@@ -1,4 +1,7 @@
-import { readArrowSnapshot, readCsvSnapshot, readJsonSnapshot, SnapshotError, suggestCsvSchema, type JsonTableColumn, type Snapshot } from '@ex-grid/data';
+import {
+    readArrowSnapshot, readCsvSnapshot, readJsonSnapshot, readParquetSnapshot, SnapshotError, suggestCsvSchema, type JsonTableColumn,
+    type Snapshot,
+} from '@ex-grid/data';
 
 /** A file to open, and the line that wrote it. */
 export interface DataFile {
@@ -10,6 +13,7 @@ export interface DataFile {
 export const files: readonly DataFile[] = [
     { name: 'trades.feather', writtenBy: "pandas: frame.to_feather('trades.feather'), packed with LZ4" },
     { name: 'trades.arrow', writtenBy: "Polars: frame.write_ipc('trades.arrow', compression='zstd')" },
+    { name: 'trades.parquet', writtenBy: "pandas: frame.to_parquet('trades.parquet'), packed with Snappy" },
     { name: 'trades.csv.gz', writtenBy: "pandas: frame.to_csv('trades.csv.gz', index=False), packed with gzip" },
     { name: 'trades-report.txt', writtenBy: 'Excel: Save As, Unicode Text, from a report with its title above the table' },
     { name: 'trades.ndjson', writtenBy: "Polars: frame.write_ndjson('trades.ndjson'), an object on each line" },
@@ -34,7 +38,7 @@ export interface ReadFile {
 }
 
 /** What a file's name ends in, which file inputs filter by too. */
-export const accepted = '.feather,.arrow,.arrows,.csv,.tsv,.txt,.ndjson,.jsonl,.json,.gz';
+export const accepted = '.feather,.arrow,.arrows,.parquet,.csv,.tsv,.txt,.ndjson,.jsonl,.json,.gz';
 
 /** Reads a file whole into a Snapshot, by what its name ends in, or refuses it whole with a SnapshotError. */
 export async function readDataFile(name: string, bytes: Uint8Array): Promise<ReadFile> {
@@ -47,6 +51,9 @@ export async function readDataFile(name: string, bytes: Uint8Array): Promise<Rea
         case '.arrow':
         case '.arrows':
             return { snapshot: await readArrowSnapshot(bytes), notes: [] };
+        // It says its columns and their types itself too.
+        case '.parquet':
+            return { snapshot: await readParquetSnapshot(bytes), notes: [] };
         case '.csv':
         case '.tsv':
         case '.txt':

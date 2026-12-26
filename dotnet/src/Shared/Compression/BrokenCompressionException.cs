@@ -4,7 +4,7 @@ namespace ExGrid.Compression;
 /// Compressed bytes that do not hold what their format says (ADR-1000). Internal: a reader catches it where it
 /// knows what was compressed, and refuses its file by name.
 /// </summary>
-internal sealed class BrokenCompressionException(string reason) : Exception(reason)
+internal sealed class BrokenCompressionException(string reason, Exception? innerException = null) : Exception(reason, innerException)
 {
     public static BrokenCompressionException EndsEarly() => new("it ends early");
 

@@ -50,7 +50,7 @@ A million rows of ten columns, Node 22 on 4 vCPUs, five reads each:
 | ZSTD | 21.9 MB | 1.07 s |
 
 The read yields between one buffer and the next, as it does between chunks of rows. No slice was longer than 43 ms, which is what the
-uncompressed read's longest was.
+uncompressed read's longest was. In .NET `Apache.Arrow` unpacks a record batch whole, so there the read yields between two batches.
 
 ## Where it is held
 
