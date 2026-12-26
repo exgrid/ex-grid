@@ -5,7 +5,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
-| ExGrid | 95.2% | 87.4% | 89.3% | 76.1% |
+| ExGrid | 95.2% | 87.4% | 89.3% | 76.2% |
 | ExSheet | 95.9% | 86.7% | 92.1% | 86.2% |
 | ExPivot | 92.9% | 84.2% | 84.8% | 82.3% |
 | ExChart | 95.8% | 90.8% | 96.9% | 92% |
@@ -26,7 +26,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/sheet-engine` | ExSheet | 97.5% | 88.5% | 18388 |
 | `packages/sheet-xlsx` | ExSheet | 97.1% | 91.3% | 2325 |
 | `packages/sheet-react` | ExSheet | 88.6% | 81.9% | 229 |
-| `packages/sheet-mantine` | ExSheet | 85.4% | 79% | 192 |
+| `packages/sheet-mantine` | ExSheet | 85.4% | 79% | 193 |
 | `packages/sheet-mui` | ExSheet | 88.2% | 79.2% | 204 |
 | `packages/sheet-blazor` | ExSheet | 81.4% | 58.7% | 759 |
 | `packages/pivot` | ExPivot | 92% | 81.2% | 5663 |
@@ -34,7 +34,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/pivot-xlsx` | ExPivot | 92.6% | 84.9% | 502 |
 | `packages/pivot-chart` | ExPivot | 100% | 95.9% | 185 |
 | `packages/pivot-react` | ExPivot | 94.1% | 76.6% | 86 |
-| `packages/pivot-mantine` | ExPivot | 70.1% | 61.9% | 164 |
+| `packages/pivot-mantine` | ExPivot | 70.3% | 61.9% | 165 |
 | `packages/pivot-mui` | ExPivot | 74.8% | 63.4% | 175 |
 | `packages/pivot-blazor` | ExPivot | 72.9% | 57.1% | 683 |
 | `packages/chart` | ExChart | 95.9% | 91.1% | 23409 |
@@ -56,19 +56,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/26/2026 - 10:24:34 |
+| Generated on: | 12/26/2026 - 12:05:56 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2302 |
 | Files: | 840 |
-| **Line coverage:** | 90.5% (128703 of 142077) |
-| Covered lines: | 128703 |
+| **Line coverage:** | 90.5% (128704 of 142078) |
+| Covered lines: | 128704 |
 | Uncovered lines: | 13374 |
-| Coverable lines: | 142077 |
-| Total lines: | 194883 |
-| **Branch coverage:** | 86% (95991 of 111601) |
-| Covered branches: | 95991 |
-| Total branches: | 111601 |
+| Coverable lines: | 142078 |
+| Total lines: | 194884 |
+| **Branch coverage:** | 86% (95996 of 111599) |
+| Covered branches: | 95996 |
+| Total branches: | 111599 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -90,7 +90,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExBoard.BoardChartQuery|100%||
 |ExBoard.BoardChartSeries|100%||
 |ExBoard.BoardChartView|93.7%||
-|ExBoard.BoardDiff|98.1%|92.1%|
+|ExBoard.BoardDiff|98.1%|92.2%|
 |ExBoard.BoardDiffReading|100%||
 |ExBoard.BoardEnteredChange|84.6%|78.5%|
 |ExBoard.BoardEnteredRow|90.9%|50%|
@@ -1106,7 +1106,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Selection.SelectionRange|95.6%|70%|
 |ExGrid.ShapedColumn|100%||
 |ExGrid.ShapedFigure|82.3%|78.5%|
-|ExGrid.ShapedGrid|98.1%|89.4%|
+|ExGrid.ShapedGrid|98.1%|89.9%|
 |ExGrid.ShapedPage|93.3%|100%|
 |ExGrid.ShapedRow|100%|100%|
 |ExGrid.SortDocument|100%||
@@ -1366,7 +1366,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Storage.DoubleColumnWriter|100%||
 |ExGrid.Data.Storage.DoubleData|100%||
 |ExGrid.Data.Storage.DoubleObjectColumn<T>|100%|100%|
-|ExGrid.Data.Storage.FixedCodes|93.5%|75%|
+|ExGrid.Data.Storage.FixedCodes|96.7%|87.5%|
 |ExGrid.Data.Storage.Gather|98.8%|96.1%|
 |ExGrid.Data.Storage.Int32ObjectColumn<T>|82.3%|100%|
 |ExGrid.Data.Storage.IntegerColumnWriter|100%||
@@ -2254,7 +2254,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.StructuredReferenceNode|100%||
 |ExSheet.Engine.Formulas.TextNode|100%||
 |ExSheet.Engine.Formulas.TextOrder|100%|97.5%|
-|ExSheet.Engine.Formulas.TextSearch|95%|83.4%|
+|ExSheet.Engine.Formulas.TextSearch|95%|83.6%|
 |ExSheet.Engine.Formulas.TextSearch.Character|100%||
 |ExSheet.Engine.Formulas.TextSearch.Keys|100%||
 |ExSheet.Engine.Formulas.TextSearch.Piece|100%||
@@ -2404,7 +2404,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.MudBlazor.MudExSheetStylesheet|100%||
 |ExSheet.MudBlazor.MudScriptFormatCells|0%|0%|
 |ExSheet.MudBlazor.MudScriptToolbarItem|0%|0%|
-|ExSheet.MudBlazor.MudSheetChrome|25%|50%|
+|ExSheet.MudBlazor.MudSheetChrome|24.6%|57.1%|
 |ExSheet.MudBlazor.MudToolbarIcons|0%|0%|
 
 </details>
