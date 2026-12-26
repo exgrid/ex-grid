@@ -315,7 +315,7 @@ public sealed record SurfaceDefinition
     /// Every function of the Consumer's own script the surface names (ADR-0420 section 3), its axes' and its values';
     /// empty for a surface a component drawing in .NET can draw.
     /// </summary>
-    public IEnumerable<ScriptFunction> ScriptFunctions => new[] { X.FormatScript, Y.FormatScript, ZFormatScript }.OfType<ScriptFunction>();
+    public IEnumerable<ScriptFunction> ScriptFunctions => new[] { X.FormatScript, Y.FormatScript, ZFormatScript, Colour?.FormatScript }.OfType<ScriptFunction>();
 
     /// <summary>
     /// The vertical scale (ADR-0312): proportional, or logarithmic. A value at or below zero, or a
@@ -342,6 +342,7 @@ public sealed record SurfaceDefinition
         get;
         init => field = value is { } c && !double.IsFinite(c)
             ? throw new ChartRefusedException("The value the colours diverge from is a finite number.")
+            : value is not null && Colour is { } colour ? throw CentreBeside(colour.Title)
             : value;
     }
 
@@ -361,6 +362,96 @@ public sealed record SurfaceDefinition
                 ? throw new ChartRefusedException("The values contour lines are drawn at are finite numbers, one at least, each above the one before it.")
                 : [.. value];
     }
+
+    /// <summary>
+    /// What the faces are coloured by where that is not their height (ADR-0967): the volume traded at each strike and tenor on a surface of volatility. The
+    /// contour lines stay the height's.
+    /// </summary>
+    /// <exception cref="ChartRefusedException">Its table has another shape than the surface's, it holds no value where the surface has one, or the surface has a
+    /// <see cref="Centre"/> of its own.</exception>
+    public SurfaceColour? Colour
+    {
+        get;
+        init
+        {
+            if (value is not null)
+            {
+                if (Centre is not null) throw CentreBeside(value.Title);
+                Shaped(value.Title, value.Values);
+                if (!Points().Any(p => p.Z is not null && value.Values[p.Row][p.Column] is not null))
+                    throw new ChartRefusedException($"{value.Title}, which the surface is coloured by, holds no value where the surface has one.");
+            }
+            field = value;
+        }
+    }
+
+    private static ChartRefusedException CentreBeside(string title) =>
+        new($"The surface is coloured by {title}: the value its colours diverge from stands in the colour, not beside it.");
+
+    /// <summary>
+    /// Whether the surface is drawn as its lines alone, each in the colour of what it passes, so that what lies behind it is seen through it (ADR-0967).
+    /// </summary>
+    public bool Wireframe { get; init; }
+
+    /// <summary>Whether its contour lines are drawn on the floor under it as well (ADR-0967).</summary>
+    public bool FloorContours { get; init; }
+
+    /// <summary>
+    /// Whether the axes' values are where a function was sampled, and none that the reader looks for (ADR-0967): they are numbers, placed by value, the axes are
+    /// marked at round numbers, and a slice is read along numbers. A surface made by <c>Sampled</c> says so of itself.
+    /// </summary>
+    /// <exception cref="ChartRefusedException">Set on a grid with an axis whose values are no numbers, or do not rise.</exception>
+    public bool IsSampled
+    {
+        get;
+        init
+        {
+            if (value && !IsMesh)
+            {
+                Placed(X, "x", sampled: true);
+                Placed(Y, "y", sampled: true);
+            }
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// A table in the surface's shape for what stands beside its values, such as a <see cref="SurfaceColour"/>: what <paramref name="at"/> says of each point, by
+    /// its x and its y as the axes hold them, null where it has none. A mesh's is one row, a value per node.
+    /// </summary>
+    /// <param name="at">The value at a point.</param>
+    public IReadOnlyList<IReadOnlyList<ChartValue?>> Table(Func<object, object, ChartValue?> at)
+    {
+        ArgumentNullException.ThrowIfNull(at);
+        return Nodes is { } nodes ? [nodes.Select(n => at(n.X, n.Y)).ToArray()] : Y.Values.Select(y => (IReadOnlyList<ChartValue?>)X.Values.Select(x => at(x, y)).ToArray()).ToArray();
+    }
+
+    // The points in the shape of the surface's table: a grid's rows, or a mesh's nodes as one.
+    private IEnumerable<(int Row, int Column, ChartValue? Z)> Points() =>
+        Nodes is { } nodes ? nodes.Select((n, k) => (0, k, n.Z)) : Z.SelectMany((row, j) => row.Select((z, i) => (j, i, z)));
+
+    // Refuses a table given beside the surface's values that has not their shape.
+    private void Shaped(string title, IReadOnlyList<IReadOnlyList<ChartValue?>> table)
+    {
+        var (rows, columns) = Nodes is { } nodes ? (1, nodes.Count) : (Y.Values.Count, X.Values.Count);
+        if (table.Count != rows || table.Any(r => r.Count != columns))
+            throw new ChartRefusedException($"The table of {title} needs the surface's shape, {rows} {(rows == 1 ? "row" : "rows")} of {columns} values; a value that is missing is handed in as null, never left out.");
+    }
+
+    // What the point at an index is coloured by, or null where it has none: its own value where no other is given.
+    internal ChartValue? ColourOf(int index)
+    {
+        if (Colour is not { } colour) return Node(index).Z;
+        var count = Nodes?.Count ?? X.Values.Count;
+        return colour.Values[index / count][index % count];
+    }
+
+    /// <summary>Writes a value the faces are coloured by (ADR-0967), as its own format or code does; the height's own way where they are coloured by it.</summary>
+    /// <param name="value">The value.</param>
+    public string WriteColour(ChartValue value) => Colour is { } colour ? colour.Write(value) : WriteZ(value);
+
+    // What the points that have a height are coloured by.
+    internal IEnumerable<ChartValue> Coloured() => Enumerable.Range(0, NodeCount).Where(k => Node(k).Z is not null).Select(ColourOf).OfType<ChartValue>();
 
     /// <summary>The vertical scale as drawn: <see cref="ZScale"/>, unless a value or the <see cref="Centre"/> cannot lie on it.</summary>
     public AxisScale EffectiveZScale => ZScaleNote is null ? ZScale : AxisScale.Proportional;
@@ -391,6 +482,12 @@ public sealed record SurfaceDefinition
             var lines = new List<string>(Notes);
             if (Method is not null) lines.Add($"Interpolated by the Consumer: {Method}.");
             if (ZScaleNote is { } note) lines.Add(note);
+            if (Colour is { } colour)
+            {
+                var bare = Enumerable.Range(0, NodeCount).Count(k => Node(k).Z is not null && ColourOf(k) is null);
+                lines.Add($"The colours are {colour.Title}, not the height.");
+                if (bare > 0) lines.Add($"{bare} {(bare == 1 ? "point has" : "points have")} no {colour.Title}: the faces there have no colour.");
+            }
             return lines;
         }
     }
@@ -532,7 +629,7 @@ public sealed record SurfaceDefinition
         return Coded(new SurfaceDefinition(
             Coded(SurfaceAxis.Of(xTitle, xs, xFormat ?? (xFormatCode is null ? SurfaceMesh.Plain : null)) with { Scale = xScale }, xFormatCode),
             Coded(SurfaceAxis.Of(yTitle, ys, yFormat ?? (yFormatCode is null ? SurfaceMesh.Plain : null)) with { Scale = yScale }, yFormatCode),
-            table, zTitle, zFormat, method), zFormatCode);
+            table, zTitle, zFormat, method), zFormatCode) with { IsSampled = true };
     }
 
     /// <summary>A surface interpolated by one of <see cref="Interpolation.Interpolate"/>'s methods, sampled across its rectangle under its method's name.</summary>
@@ -571,7 +668,8 @@ public sealed record SurfaceDefinition
 
         var at = fixedAxis.IndexOf(slice.Value);
         if (at < 0) return null;
-        var placed = along.Scale != AxisScale.Categories;
+        // A sampled axis holds where it was sampled, no value of the data's: its slice is read along numbers.
+        var placed = along.Scale != AxisScale.Categories || IsSampled;
         var points = Enumerable.Range(0, along.Values.Count)
             .Select(k => new ChartPoint(placed ? along.Number(k) : k, slice.Axis == SurfaceSliceAxis.X ? At(at, k) : At(k, at)));
         var name = $"{Name(ZTitle, "Value")} at {fixedAxis.Write(at)}";
@@ -588,7 +686,7 @@ public sealed record SurfaceDefinition
     }
 
     private static ChartAxis NumberAxis(SurfaceAxis along) =>
-        ChartAxis.Numbers(along.Title) with { Scale = along.Scale, Format = along.WriteTick };
+        ChartAxis.Numbers(along.Title) with { Scale = along.Scale == AxisScale.Logarithmic ? AxisScale.Logarithmic : AxisScale.Proportional, Format = along.WriteTick };
 
     /// <summary>
     /// A mesh cut at the slice's value (ADR-0311): the runs of positions along the other axis and the
@@ -714,13 +812,13 @@ public sealed record SurfaceDefinition
     }
 
     // An axis that places its values by value holds numbers, rising, above zero when logarithmic (ADR-0312).
-    private static void Placed(SurfaceAxis axis, string fallback)
+    private static void Placed(SurfaceAxis axis, string fallback, bool sampled = false)
     {
-        if (axis.Scale == AxisScale.Categories) return;
+        if (axis.Scale == AxisScale.Categories && !sampled) return;
         for (var i = 0; i < axis.Values.Count; i++)
         {
             if (!SurfaceAxis.IsNumber(axis.Values[i]))
-                throw new ChartRefusedException($"{Name(axis.Title, fallback)} {axis.Write(i)} is not a number, which a {Scaled(axis)} axis cannot place; leave the axis evenly spaced (ADR-0312).");
+                throw new ChartRefusedException($"{Name(axis.Title, fallback)} {axis.Write(i)} is not a number, which a {Scaled(axis)} axis cannot place; {(sampled ? "a sampled surface's axes are numbers (ADR-0967)" : "leave the axis evenly spaced (ADR-0312)")}.");
             var v = axis.Number(i);
             if (axis.Scale == AxisScale.Logarithmic && !(v > 0))
                 throw new ChartRefusedException($"{Name(axis.Title, fallback)} {axis.Write(i)} is at or below zero, which a logarithmic axis cannot place: every position must be above zero.");

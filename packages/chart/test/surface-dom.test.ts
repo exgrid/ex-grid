@@ -9,7 +9,7 @@ import { japaneseChartWords } from '../src/dom/chart-words';
 import { createSurface, type SurfaceHandle } from '../src/dom/create-surface';
 import type { SurfaceOptions } from '../src/dom/surface-element';
 import { elementAt } from '../src/must';
-import { defaultSurfaceView, SurfaceDefinition, type SurfaceSlice, type SurfaceView } from '../src/surface';
+import { defaultSurfaceView, SurfaceDefinition, type SurfaceGridOptions, type SurfaceSlice, type SurfaceView } from '../src/surface';
 
 const mounted: SurfaceHandle[] = [];
 
@@ -52,6 +52,11 @@ function vol(run = 0, notes: readonly string[] = [], flat = false): SurfaceDefin
     });
 }
 
+// A grid's own parts, to be made again with more said of it.
+const parts = ({ x, y, z, zTitle, zFormat }: SurfaceDefinition): SurfaceGridOptions => ({
+    x: { title: x.title, values: x.values }, y: { title: y.title, values: y.values }, z, zTitle, ...(zFormat === undefined ? {} : { zFormat }),
+});
+
 function mesh(): SurfaceDefinition {
     return SurfaceDefinition.fromTriangles({
         nodes: [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 1 }, { x: 0, y: 1, z: 1 }, { x: 1, y: 1, z: 2 }],
@@ -68,12 +73,9 @@ const box = (root: HTMLElement): HTMLElement => {
     return found;
 };
 
-// Where the n-th dot was drawn on the box.
+// Where the dot of the point of an index, row by row, was drawn on the box.
 function dot(root: HTMLElement, index: number): readonly [number, number] {
-    const circle = root.querySelectorAll('circle.ex-chart-surface-point')[index];
-    if (circle === undefined) {
-        throw new Error(`There is no dot ${String(index)}.`);
-    }
+    const circle = q(root, `circle.ex-chart-surface-point[data-ex-node="${String(index)}"]`);
     return [Number(circle.getAttribute('cx')), Number(circle.getAttribute('cy'))];
 }
 
@@ -116,7 +118,7 @@ describe('createSurface', () => {
         expect(b.style.width).toBe('640px');
         expect(root.querySelectorAll('circle.ex-chart-surface-point')).toHaveLength(39);
         expect(root.querySelectorAll('polygon.ex-chart-surface-face')).toHaveLength(4 * 7 - 4);
-        expect(root.querySelectorAll('.ex-chart-surface-bar-band')).toHaveLength(9);
+        expect(root.querySelectorAll('.ex-chart-surface-bar-band')).toHaveLength(7);
         expect(root.hasAttribute('aria-busy')).toBe(false);
     });
 
@@ -130,6 +132,51 @@ describe('createSurface', () => {
         expect(q(root, '.ex-chart-surface-tooltip')).toBe(tooltip);
         box(root).dispatchEvent(new PointerEvent('pointerleave'));
         expect(root.querySelector('.ex-chart-surface-tooltip')).toBeNull();
+    });
+
+    it('ADR-0967: a surface coloured by another value names it beside its height, on the colour bar, in the tooltip and in its Notes', () => {
+        const height = vol();
+        const definition = SurfaceDefinition.grid({
+            x: { title: 'Delta', values: deltas }, y: { title: 'Tenor', values: tenors }, z: elementAt([height], 0).z, zTitle: 'Volatility',
+            colour: { title: 'Volume', at: (x, y) => (x === '10P' ? 1200 : 40 * tenors.indexOf(String(y))), formatCode: '#,##0' },
+        });
+        const { root } = mount({ definition });
+        expect([...root.querySelectorAll('.ex-chart-surface-title')].map(t => t.textContent)).toContain('Volume');
+        const [x, y] = dot(root, 0);
+        pointer(root, 'pointermove', x, y);
+        expect([...root.querySelectorAll('.ex-chart-surface-tooltip .ex-chart-tooltip-line')].map(l => l.textContent)).toEqual(['Delta10P', 'Tenor1W', 'Volatility12.9', 'Volume1,200']);
+        expect(root.textContent).toContain('The colours are Volume, not the height.');
+    });
+
+    it('ADR-0967: a surface drawn as its lines alone has no face that hides what is behind it, and its lines take the colours', () => {
+        const { root } = mount({ definition: SurfaceDefinition.grid({ ...parts(vol()), wireframe: true }) });
+        expect(root.querySelectorAll('.ex-chart-surface-face')).toHaveLength(0);
+        const wires = [...root.querySelectorAll('.ex-chart-surface-wire')];
+        expect(new Set(wires.map(w => /ex-chart-heat-\d/u.exec(w.getAttribute('class') ?? '')?.[0])).size).toBeGreaterThan(3);
+    });
+
+    it('ADR-0967: the contour lines stand on the floor as well where they are asked for', () => {
+        expect(mount({ definition: vol() }).root.querySelectorAll('.ex-chart-surface-floor-line')).toHaveLength(0);
+        expect(mount({ definition: SurfaceDefinition.grid({ ...parts(vol()), floorContours: true }) }).root.querySelectorAll('.ex-chart-surface-floor-line').length).toBeGreaterThan(0);
+    });
+
+    it('ADR-0967: a point no face reaches stands on a line down to the floor', () => {
+        const alone = SurfaceDefinition.grid({
+            x: { title: 'Delta', values: ['25P', 'ATM', '25C'] }, y: { title: 'Tenor', values: ['1M', '1Y'] }, z: [[1, 2, null], [2, 3, 4]],
+        });
+        expect(mount({ definition: alone }).root.querySelectorAll('.ex-chart-surface-stem')).toHaveLength(1);
+        // The demo's hole stands in the row before the last, a column from the edge: it takes the faces of the three points behind and beside it.
+        expect(mount({ definition: vol() }).root.querySelectorAll('.ex-chart-surface-stem')).toHaveLength(3);
+        expect(mount({ definition: mesh() }).root.querySelectorAll('.ex-chart-surface-stem')).toHaveLength(0);
+    });
+
+    it('ADR-0967: a colour bar has the room its longest label needs', () => {
+        const long = SurfaceDefinition.grid({ x: { title: 'Delta', values: ['25P', '25C'] }, y: { title: 'Tenor', values: ['1M', '1Y'] }, z: [[1.5e6, 2.5e6], [3.5e6, 12.5e6]], zFormatCode: '#,##0' });
+        const { root } = mount({ definition: long });
+        const last = [...root.querySelectorAll('.ex-chart-surface-bar text')].map(t => ({ at: Number(t.getAttribute('x')), said: t.textContent }));
+        const label = last.find(l => l.said === '12,000,000');
+        // Five letters of a digit's width beyond what the bar once had.
+        expect((label?.at ?? Number.NaN) + '12,000,000'.length * 6.5).toBeLessThanOrEqual(640);
     });
 
     it('ADR-0274, ADR-0272: a drag turns the surface and raises the view once, when it ends; the echo leaves it, and Reset view returns it', () => {

@@ -21,7 +21,8 @@ import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { contoursOf, drawContours, type Contours } from './contour-drawing';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { dropSelection, refuseSelection } from './page-text';
-import { clamp, drawSurface, sliceAxisAt, type DrawnSurfacePoint, type SurfaceDrawing } from './surface-drawing';
+import { clamp, drawSurface, mostElements, sliceAxisAt, surfaceModel, type DrawnSurfacePoint, type SurfaceDrawing, type SurfaceModel } from './surface-drawing';
+import { CanvasPen, SurfaceInks, SvgPen } from './surface-pens';
 import { n } from './svg-markup';
 import { drawTable, setText, tableBlock, type TableCell, type TableContent } from './table-block';
 
@@ -114,6 +115,15 @@ const nameOr = (title: string, fallback: string): string => (title.trim() === ''
 
 const blank = (text: string | undefined): text is undefined => text === undefined || text.trim() === '';
 
+// What a surface of many faces is painted on: the canvas between what stands behind it and what stands over it, and the colours it is painted in.
+interface Painted {
+    readonly under: SVGSVGElement;
+    readonly canvas: HTMLCanvasElement;
+    readonly to: CanvasRenderingContext2D;
+    readonly inks: SurfaceInks;
+    readonly stop: () => void;
+}
+
 /** A 3D surface drawn into an element, which becomes its instance root. */
 export class SurfaceElement {
     readonly #root: HTMLElement;
@@ -132,9 +142,10 @@ export class SurfaceElement {
     // The mesh and what it was built from.
     #builtFrom: readonly unknown[] = [];
     #mesh: SurfaceMesh | undefined;
-    // Its contours, once it is seen flat, and whether its points then stand too close together to be marked (ADR-0948).
+    // The mesh with its colours cut, once it is seen turned.
+    #model: SurfaceModel | undefined;
+    // Its contours, once it is seen flat (ADR-0948).
     #contours: Contours | undefined;
-    #crowded = false;
     #summary = '';
     #version = 0;
     #slicePath: readonly (readonly SurfaceMeshPoint[])[] | null = null;
@@ -163,6 +174,9 @@ export class SurfaceElement {
     readonly #box: HTMLDivElement;
     readonly #svg: SVGSVGElement;
     #markup = '';
+    // A surface of many faces is painted between what stands behind it and what stands over it.
+    #painted: Painted | null = null;
+    #underMarkup = '';
     #tooltip: HTMLDivElement | null = null;
     #tooltipShape = '';
     #sliceBlock: HTMLDivElement | null = null;
@@ -258,6 +272,8 @@ export class SurfaceElement {
         }
         this.#sliceHandle?.destroy();
         this.#sliceHandle = null;
+        this.#painted?.stop();
+        this.#painted = null;
         this.#root.replaceChildren();
         this.#root.classList.remove('ex-chart', 'ex-chart-surface');
         this.#root.style.removeProperty('font-size');
@@ -282,7 +298,17 @@ export class SurfaceElement {
         const notes = fileNotes(this.#notesShown(), { width, height: this.#height, fontSize: font.fontSizePx, lineHeight: Math.ceil(font.fontSizePx * 1.4) },
             text => font.textWidthPx(text), [['style', `fill:${getComputedStyle(this.#notes ?? this.#root).color}`]]);
         const height = this.#height + notes.height;
-        const svg = this.#svg;
+        const drawing = this.#drawing;
+        if (drawing === null) {
+            throw new Error('Internal: a surface is saved before it is drawn.');
+        }
+        // One painted on a canvas is written as elements for the file, beside the drawing while its colours are read.
+        const svg = this.#painted === null ? this.#svg : document.createElementNS(svgNs, 'svg');
+        if (svg !== this.#svg) {
+            svg.setAttribute('class', 'ex-chart-surface-svg ex-chart-surface-inks');
+            svg.innerHTML = whole(drawing);
+            this.#box.append(svg);
+        }
         const copy = svg.cloneNode(true);
         if (!(copy instanceof SVGSVGElement)) {
             throw new Error('Internal: a copy of the surface\'s drawing is not an SVG element.');
@@ -298,13 +324,25 @@ export class SurfaceElement {
         copy.setAttribute('style', `font-family:${rootStyle.fontFamily};font-size:${rootStyle.fontSize}`);
         const from = svg.querySelectorAll('*');
         const to = copy.querySelectorAll('*');
-        const properties = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'opacity', 'paint-order', 'stroke-linejoin', 'font-weight'];
+        const properties = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'opacity', 'paint-order', 'stroke-linejoin', 'font-weight'];
+        // What an element looks like is said by its class and its group's, so elements of one class are read once: a surface may have thousands.
+        const read = new Map<string, string>();
         from.forEach((element, k) => {
-            const style = getComputedStyle(element);
+            const key = `${element.tagName} ${String(element.getAttribute('class'))} ${String(element.parentElement?.getAttribute('class'))}`;
+            const known = read.get(key);
+            const computed = known === undefined ? getComputedStyle(element) : null;
+            const style = computed === null ? known : properties.map(p => `${p}:${computed.getPropertyValue(p)}`).join(';');
             const target = to.item(k);
-            target.setAttribute('style', properties.map(p => `${p}:${style.getPropertyValue(p)}`).join(';'));
+            if (style !== undefined) {
+                read.set(key, style);
+                target.setAttribute('style', style);
+            }
             target.removeAttribute('class');
+            target.removeAttribute('data-ex-node');
         });
+        if (svg !== this.#svg) {
+            svg.remove();
+        }
         // A file has no page behind it: the background is drawn, so a PNG is not transparent (ADR-0282).
         const backdrop = document.createElementNS(svgNs, 'rect');
         backdrop.setAttribute('width', n(width));
@@ -433,9 +471,13 @@ export class SurfaceElement {
             if (this.#builtFrom[0] !== o.definition || this.#mesh === undefined) {
                 this.#mesh = surfaceMesh(o.definition);
                 this.#contours = undefined;
+                this.#model = undefined;
             }
             if (flat && this.#contours === undefined) {
                 this.#contours = contoursOf(o.definition, this.#mesh);
+            }
+            if (!flat && this.#model === undefined) {
+                this.#model = surfaceModel(o.definition, this.#mesh);
             }
             this.#builtFrom = builtFrom;
             this.#summary = surfaceSummary(o.definition, o.title, o.description, flat);
@@ -470,47 +512,136 @@ export class SurfaceElement {
     // ---- The pointer and the keys (ADR-0274) ----
 
     #redraw(): void {
-        const mesh = this.#mesh;
-        if (mesh === undefined) {
-            throw new Error('Internal: the surface is drawn before its mesh is built.');
-        }
         const density = this.#density;
         const contours = this.#flat ? this.#contours : undefined;
-        const from = [mesh, contours === undefined ? this.#view : contours, this.#slicePath, this.#width, this.#height, density];
+        const model = this.#flat ? undefined : this.#model;
+        const from = [contours, model, contours === undefined ? this.#view : null, this.#slicePath, this.#width, this.#height, density];
         if (this.#drawing !== null && from.every((v, i) => v === this.#drawnFrom[i])) {
             return;
         }
         this.#drawnFrom = from;
         let drawing: SurfaceDrawing;
-        if (contours === undefined) {
-            drawing = drawSurface(mesh, this.#view, this.#slicePath, this.#width, this.#height, densityText(density));
+        if (contours !== undefined && this.#mesh !== undefined) {
+            drawing = drawContours(this.#mesh, contours, this.#slicePath, this.#width, this.#height, densityText(density));
+        } else if (model === undefined) {
+            throw new Error('Internal: the surface is drawn before what it is drawn from is built.');
         } else {
-            const flat = drawContours(mesh, contours, this.#slicePath, this.#width, this.#height, densityText(density));
-            this.#crowded = flat.crowded;
-            drawing = flat;
+            drawing = drawSurface(model, this.#view, this.#slicePath, this.#width, this.#height, densityText(density));
         }
         this.#drawing = drawing;
         const svg = this.#svg;
+        this.#sized(svg);
+        const painted = model !== undefined && drawing.paint !== null && model.mesh.faces.length > mostElements ? this.#canvas() : null;
+        if (painted === null) {
+            this.#painted?.stop();
+            this.#painted = null;
+        } else {
+            this.#sized(painted.under);
+            if (drawing.under !== this.#underMarkup) {
+                this.#underMarkup = drawing.under;
+                painted.under.innerHTML = drawing.under;
+            }
+            this.#paintCanvas();
+        }
+        const markup = painted === null ? whole(drawing) : drawing.over;
+        if (markup !== this.#markup) {
+            this.#markup = markup;
+            svg.innerHTML = markup;
+        }
+        // Zoomed into, points that stood too close together to be marked may be marked.
+        this.#paintNotes();
+    }
+
+    #sized(svg: SVGSVGElement): void {
         svg.setAttribute('width', n(this.#width));
         svg.setAttribute('height', n(this.#height));
         svg.setAttribute('viewBox', `0 0 ${n(this.#width)} ${n(this.#height)}`);
-        if (drawing.markup !== this.#markup) {
-            this.#markup = drawing.markup;
-            svg.innerHTML = drawing.markup;
+    }
+
+    // The canvas a surface of many faces is painted on, made when one is first drawn; `null` where the browser gives none, and it is drawn as elements.
+    #canvas(): Painted | null {
+        if (this.#painted !== null) {
+            return this.#painted;
         }
+        const canvas = document.createElement('canvas');
+        const to = canvas.getContext('2d');
+        const view = this.#root.ownerDocument.defaultView;
+        if (to === null || view === null) {
+            return null;
+        }
+        canvas.className = 'ex-chart-surface-canvas';
+        canvas.setAttribute('aria-hidden', 'true');
+        const under = document.createElementNS(svgNs, 'svg');
+        under.setAttribute('class', 'ex-chart-surface-svg ex-chart-surface-under');
+        under.setAttribute('aria-hidden', 'true');
+        const probes = document.createElementNS(svgNs, 'svg');
+        probes.setAttribute('class', 'ex-chart-surface-inks');
+        probes.setAttribute('aria-hidden', 'true');
+        const inks = new SurfaceInks(probes.appendChild(document.createElementNS(svgNs, 'g')));
+        this.#box.prepend(under, canvas, probes);
+        // Painted again when a colour of the page's has become another, once for all that change together, and when the browser reports another Device
+        // Pixel (ADR-0090).
+        let frame: number | undefined;
+        const again = (): void => {
+            inks.forget();
+            frame ??= view.requestAnimationFrame(() => {
+                frame = undefined;
+                this.#paintCanvas();
+            });
+        };
+        probes.addEventListener('transitionrun', again);
+        const queries = ['(prefers-color-scheme: dark)', '(forced-colors: active)'].map(q => view.matchMedia(q));
+        queries.forEach(q => { q.addEventListener('change', again); });
+        let pixels: MediaQueryList | undefined;
+        const watch = (): void => {
+            pixels?.removeEventListener('change', moved);
+            pixels = view.matchMedia(`(resolution: ${String(view.devicePixelRatio)}dppx)`);
+            pixels.addEventListener('change', moved);
+        };
+        const moved = (): void => {
+            watch();
+            this.#paintCanvas();
+        };
+        watch();
+        this.#underMarkup = '';
+        this.#painted = {
+            under, canvas, to, inks,
+            stop: () => {
+                if (frame !== undefined) {
+                    view.cancelAnimationFrame(frame);
+                }
+                pixels?.removeEventListener('change', moved);
+                queries.forEach(q => { q.removeEventListener('change', again); });
+                under.remove();
+                canvas.remove();
+                probes.remove();
+            },
+        };
+        return this.#painted;
+    }
+
+    #paintCanvas(): void {
+        const painted = this.#painted;
+        const drawing = this.#drawing;
+        const view = this.#root.ownerDocument.defaultView;
+        if (painted === null || drawing === null || drawing.paint === null || view === null) {
+            return;
+        }
+        const { canvas, to, inks } = painted;
+        const ratio = view.devicePixelRatio;
+        const [wide, high] = [Math.round(this.#width * ratio), Math.round(this.#height * ratio)];
+        if (canvas.width !== wide || canvas.height !== high) {
+            canvas.width = wide;
+            canvas.height = high;
+            canvas.style.cssText = `width:${n(this.#width)}px;height:${n(this.#height)}px`;
+        }
+        to.setTransform(ratio, 0, 0, ratio, 0, 0);
+        to.clearRect(0, 0, this.#width, this.#height);
+        drawing.paint(new CanvasPen(to, drawing.xy, inks.inkOf));
     }
 
     #nearest(x: number, y: number): DrawnSurfacePoint | null {
-        let best: DrawnSurfacePoint | null = null;
-        let bestDistance = reach * reach;
-        for (const p of this.#drawing === null ? [] : this.#drawing.points) {
-            const d = (p.x - x) ** 2 + (p.y - y) ** 2;
-            if (d <= bestDistance) {
-                best = p;
-                bestDistance = d;
-            }
-        }
-        return best;
+        return this.#drawing === null ? null : this.#drawing.pick(x, y, reach);
     }
 
     // The point read in the tooltip changes only when the pointer comes nearer another (ADR-0255).
@@ -773,6 +904,13 @@ export class SurfaceElement {
             lines.push(['ex-chart-tooltip-line', nameOr(definition.x.title, 'x'), definition.x.writeValue(x)]);
             lines.push(['ex-chart-tooltip-line', nameOr(definition.y.title, 'y'), definition.y.writeValue(y)]);
             lines.push(['ex-chart-tooltip-line ex-chart-tooltip-position', nameOr(definition.zTitle, this.#word(chartWordIds.surfaceValue)), definition.writeZ(z)]);
+            const { colour } = definition;
+            if (colour !== undefined) {
+                const said = definition.colourOf(tip.k);
+                if (said !== null) {
+                    lines.push(['ex-chart-tooltip-line', colour.title, definition.writeColour(said)]);
+                }
+            }
             const method = definition.method;
             if (method !== undefined) {
                 note = definition.isInterpolatedNode(tip.k) ? this.#word(chartWordIds.interpolated, method) : this.#word(chartWordIds.quoted);
@@ -854,7 +992,7 @@ export class SurfaceElement {
 
     #notesShown(): readonly string[] {
         return [...this.#definition.allNotes, ...(this.#flat ? contourNotes(this.#definition) : []),
-            ...(this.#flat && this.#crowded ? ['The points stand too close together to be marked.'] : []), ...(this.#sliceNote === null ? [] : [this.#sliceNote])];
+            ...(this.#drawing?.crowded === true ? ['The points stand too close together to be marked.'] : []), ...(this.#sliceNote === null ? [] : [this.#sliceNote])];
     }
 
     #paintNotes(): void {
@@ -928,6 +1066,17 @@ export class SurfaceElement {
         };
     }
 
+}
+
+// A drawing as one piece of markup, the surface itself between what stands behind it and what stands over it.
+function whole(drawing: SurfaceDrawing): string {
+    const { under, over, paint, xy } = drawing;
+    if (paint === null) {
+        return under + over;
+    }
+    const pen = new SvgPen(xy);
+    paint(pen);
+    return `${under}<g class="ex-chart-surface-faces">${pen.markup}</g>${over}`;
 }
 
 function toolbarButton(cls: string): HTMLButtonElement {

@@ -664,6 +664,23 @@
 .ex-chart-surface-wall { fill: var(--_ex-chart-surface-wall); stroke: var(--_ex-chart-grid); stroke-width: 1; }
 .ex-chart-surface-grid { stroke: var(--_ex-chart-grid); stroke-width: 1; }
 .ex-chart-surface-face { stroke: var(--_ex-chart-surface-mesh); stroke-width: 0.6; }
+.ex-chart-surface-face-cut, .ex-chart-surface-area { stroke: none; }
+/* The lines along the faces' edges, and the contour lines where one colour ends and the next begins (ADR-0967). */
+.ex-chart-surface-rim { fill: none; stroke: var(--_ex-chart-surface-mesh); stroke-width: 0.6; }
+.ex-chart-surface-contour { fill: none; stroke: var(--_ex-chart-contour); stroke-width: 1; stroke-opacity: 0.65; stroke-linecap: square; }
+/* A face with a corner that has no value to be coloured by. */
+.ex-chart-surface-bare { fill: color-mix(in srgb, var(--_ex-chart-text) 14%, var(--_ex-chart-background)); }
+.ex-chart-surface-wire { fill: none; stroke-width: 1.5; }
+.ex-chart-surface-floor-line { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1; stroke-opacity: 0.55; }
+.ex-chart-surface-floor-centre { stroke-width: 2; stroke-opacity: 0.8; }
+/* From a point beside a hole down to where it stands on the floor. */
+.ex-chart-surface-stem { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1; stroke-opacity: 0.45; stroke-dasharray: 2 2; }
+/* A surface of many faces, between what stands behind it and what stands over it; and an element of each colour it is painted in, seen by nobody. */
+.ex-chart-surface-canvas, .ex-chart-surface-under { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ex-chart-surface-canvas ~ .ex-chart-surface-svg { position: relative; }
+.ex-chart-surface-inks { position: absolute; left: 0; top: 0; width: 0; height: 0; visibility: hidden; }
+/* Not for the eye: the browser says that one begins, and from its first moment it has the colour it goes to. */
+.ex-chart-surface-inks path { transition: fill 1ms step-start, stroke 1ms step-start; }
 .ex-chart-surface-point { fill: var(--_ex-chart-text); opacity: 0.55; }
 .ex-chart-surface-slice polyline { fill: none; stroke: var(--_ex-chart-text); stroke-width: 2.5; stroke-linejoin: round; }
 .ex-chart-surface-label { fill: var(--_ex-chart-muted); stroke: var(--_ex-chart-background); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
@@ -713,6 +730,26 @@
 .ex-chart-diverge-6 { fill: var(--_ex-chart-diverge-6); }
 .ex-chart-diverge-7 { fill: var(--_ex-chart-diverge-7); }
 .ex-chart-diverge-8 { fill: var(--_ex-chart-diverge-8); }
+/* A surface drawn as its lines alone: each in the colour of what it passes. */
+.ex-chart-surface-wire.ex-chart-heat-0 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-heat-0) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-heat-1 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-heat-1) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-heat-2 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-heat-2) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-heat-3 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-heat-3) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-heat-4 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-heat-4) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-heat-5 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-heat-5) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-heat-6 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-heat-6) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-heat-7 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-heat-7) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-heat-8 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-heat-8) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-diverge-0 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-diverge-0) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-diverge-1 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-diverge-1) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-diverge-2 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-diverge-2) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-diverge-3 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-diverge-3) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-diverge-4 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-diverge-4) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-diverge-5 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-diverge-5) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-diverge-6 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-diverge-6) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-diverge-7 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-diverge-7) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-diverge-8 { fill: none; stroke: color-mix(in srgb, var(--_ex-chart-diverge-8) 80%, var(--_ex-chart-text)); }
+.ex-chart-surface-wire.ex-chart-surface-bare { fill: none; stroke: var(--_ex-chart-muted); }
 
 /* Forced colors (ADR-0582): the chart's frame — its text, axes, ticks, plot frame, buttons, tooltip,
    menu, notes and table — is restated in the system colours at full strength, because the

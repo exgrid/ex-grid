@@ -145,6 +145,38 @@
         2.2,
         3.3
       ]
+    },
+    "traded": {
+      "strike": [
+        90.0,
+        110.0,
+        90.0,
+        110.0
+      ],
+      "tenor": [
+        "1M",
+        "1M",
+        "1Y",
+        "1Y"
+      ],
+      "vol": [
+        8.1,
+        7.9,
+        8.4,
+        8.7
+      ],
+      "volume": [
+        120.0,
+        null,
+        40.0,
+        300.0
+      ],
+      "change": [
+        -0.02,
+        0.01,
+        0.0,
+        0.03
+      ]
     }
   },
   "cases": [
@@ -1198,17 +1230,17 @@
           "x": "tenor",
           "y": "delta",
           "z": "vol",
-          "colour": "red",
           "xTitle": "Tenor",
-          "zTitle": "Volatility"
+          "zTitle": "Volatility",
+          "lighting": "glossy"
         },
         "notes": [
           "Mid quotes."
         ]
       },
       "refused": {
-        "path": "surface.colour",
-        "message": "surface.colour is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, flat, contours, method, interpolated, key, triangles, xFormat, yFormat, zFormat."
+        "path": "surface.lighting",
+        "message": "surface.lighting is not part of a Chart Spec: surface takes data, x, y, z, xTitle, yTitle, zTitle, xScale, yScale, zScale, centre, flat, contours, method, interpolated, key, triangles, xFormat, yFormat, zFormat, colour, wireframe, floorContours."
       }
     },
     {
@@ -1511,6 +1543,231 @@
       "refused": {
         "path": "surface.contours",
         "message": "surface.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it."
+      }
+    },
+    {
+      "name": "ADR-0967: a surface spec colours the faces by another column, in the surface's own shape",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "volume",
+            "title": "Volume",
+            "format": "#,##0"
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.colour.title",
+          "is": "Volume"
+        },
+        {
+          "at": "surface.colour.values",
+          "is": [
+            [
+              120,
+              null
+            ],
+            [
+              40,
+              300
+            ]
+          ]
+        },
+        {
+          "at": "surface.colour.formatCode",
+          "is": "#,##0"
+        },
+        {
+          "at": "surface.centre",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface's colour is named by its column where it has no title, and may diverge from a value of its own",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "change",
+            "centre": 0
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.colour.title",
+          "is": "change"
+        },
+        {
+          "at": "surface.colour.centre",
+          "is": 0
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a mesh's colour is read a value per node",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "nodes",
+          "x": "strike",
+          "y": "expiry",
+          "z": "pnl",
+          "key": "node",
+          "triangles": {
+            "data": "triangles",
+            "a": "a",
+            "b": "b",
+            "c": "c"
+          },
+          "colour": {
+            "column": "strike"
+          }
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.colour.values",
+          "is": [
+            [
+              90,
+              110,
+              90,
+              110
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface spec draws the lines alone, and its contour lines on the floor",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "wireframe": true,
+          "floorContours": true
+        }
+      },
+      "expect": [
+        {
+          "at": "surface.wireframe",
+          "is": true
+        },
+        {
+          "at": "surface.floorContours",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0967: a surface's colour is an object",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": "volume"
+        }
+      },
+      "refused": {
+        "path": "surface.colour",
+        "message": "surface.colour is a JSON object naming the column a surface is coloured by."
+      }
+    },
+    {
+      "name": "ADR-0967: a surface's colour names a column its table has",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "traded"
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.colour.column",
+        "message": "surface.colour.column: \"traded\" has no column \"traded\"; its columns are strike, tenor, vol, volume, change."
+      }
+    },
+    {
+      "name": "ADR-0967: a surface's colour takes no scale: its centre says whether it diverges",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "volume",
+            "scale": "diverging"
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.colour.scale",
+        "message": "surface.colour.scale is not part of a Chart Spec: surface.colour takes column, title, format, centre."
+      }
+    },
+    {
+      "name": "ADR-0967: a surface coloured by another column takes the centre there, not beside it",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "change"
+          },
+          "centre": 8
+        }
+      },
+      "refused": {
+        "path": "surface",
+        "message": "surface: The surface is coloured by change: the value its colours diverge from stands in the colour, not beside it."
+      }
+    },
+    {
+      "name": "ADR-0967, ADR-0420: a date's code is refused for a surface's colour, by its path",
+      "spec": {
+        "version": 1,
+        "surface": {
+          "data": "traded",
+          "x": "strike",
+          "y": "tenor",
+          "z": "vol",
+          "colour": {
+            "column": "volume",
+            "format": "yyyy"
+          }
+        }
+      },
+      "refused": {
+        "path": "surface.colour.format",
+        "startsWith": "surface.colour.format:"
       }
     },
     {

@@ -66,7 +66,7 @@ export { chartCsvLong, chartCsvWide, chartTable } from './csv';
 export type { ChartCsvOptions, ChartTable } from './csv';
 export { SurfaceAxis, SurfaceDefinition, defaultSurfaceView, surfaceBandCount, trianglesMethod } from './surface';
 export type {
-    SurfaceAxisOptions, SurfaceGridOptions, SurfaceNode, SurfacePoint, SurfacePointsOptions, SurfaceSampledOptions, SurfaceScaleOptions,
+    SurfaceAxisOptions, SurfaceColour, SurfaceColourOptions, SurfaceGridOptions, SurfaceNode, SurfacePoint, SurfacePointsOptions, SurfaceSampledOptions, SurfaceScaleOptions,
     SurfaceSlice, SurfaceSliceAxis, SurfaceTriangle, SurfaceTrianglesOptions, SurfaceValue, SurfaceView,
 } from './surface';
 export { surfaceFigures, surfaceMesh, surfaceSlicePath, surfaceSummary } from './surface-mesh';

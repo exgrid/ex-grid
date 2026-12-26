@@ -1,0 +1,10 @@
+@using ExChart.Components
+@using ExChart.Engine
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSurface Definition="Gamma" Title="Gamma of the book" FileName="gamma" Width="560" Height="420" SliceWidth="360" />
+</MudExGridPaper>
+
+@code {
+    private static readonly SurfaceDefinition Gamma = SurfaceShapes.Gamma();
+}

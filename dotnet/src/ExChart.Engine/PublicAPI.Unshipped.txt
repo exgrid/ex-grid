@@ -1343,10 +1343,34 @@ ExChart.Engine.SpanEnds.From.init -> void
 ExChart.Engine.SpanEnds.SpanEnds(string! From, string! To) -> void
 ExChart.Engine.SpanEnds.To.get -> string!
 ExChart.Engine.SpanEnds.To.init -> void
+ExChart.Engine.SurfaceColour
+ExChart.Engine.SurfaceColour.<Clone>$() -> ExChart.Engine.SurfaceColour!
+ExChart.Engine.SurfaceColour.Centre.get -> double?
+ExChart.Engine.SurfaceColour.Centre.init -> void
+ExChart.Engine.SurfaceColour.Equals(ExChart.Engine.SurfaceColour? other) -> bool
+ExChart.Engine.SurfaceColour.Format.get -> System.Func<object!, string!>?
+ExChart.Engine.SurfaceColour.Format.init -> void
+ExChart.Engine.SurfaceColour.FormatCode.get -> string?
+ExChart.Engine.SurfaceColour.FormatCode.init -> void
+ExChart.Engine.SurfaceColour.FormatScript.get -> ExGrid.Data.ScriptFunction?
+ExChart.Engine.SurfaceColour.FormatScript.init -> void
+ExChart.Engine.SurfaceColour.SurfaceColour(string! title, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!>! values) -> void
+ExChart.Engine.SurfaceColour.Title.get -> string!
+ExChart.Engine.SurfaceColour.Values.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!>!
+ExChart.Engine.SurfaceDefinition.Colour.get -> ExChart.Engine.SurfaceColour?
+ExChart.Engine.SurfaceDefinition.Colour.init -> void
 ExChart.Engine.SurfaceDefinition.Contours.get -> System.Collections.Generic.IReadOnlyList<double>?
 ExChart.Engine.SurfaceDefinition.Contours.init -> void
 ExChart.Engine.SurfaceDefinition.Flat.get -> bool
 ExChart.Engine.SurfaceDefinition.Flat.init -> void
+ExChart.Engine.SurfaceDefinition.FloorContours.get -> bool
+ExChart.Engine.SurfaceDefinition.FloorContours.init -> void
+ExChart.Engine.SurfaceDefinition.IsSampled.get -> bool
+ExChart.Engine.SurfaceDefinition.IsSampled.init -> void
+ExChart.Engine.SurfaceDefinition.Table(System.Func<object!, object!, ExChart.Engine.ChartValue?>! at) -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>!>!
+ExChart.Engine.SurfaceDefinition.Wireframe.get -> bool
+ExChart.Engine.SurfaceDefinition.Wireframe.init -> void
+ExChart.Engine.SurfaceDefinition.WriteColour(ExChart.Engine.ChartValue value) -> string!
 ExChart.Engine.SurfaceView.Flat.get -> bool?
 ExChart.Engine.SurfaceView.Flat.init -> void
 ExChart.Engine.TargetValue
@@ -1610,6 +1634,9 @@ override ExChart.Engine.SketchEnd.ToString() -> string!
 override ExChart.Engine.SpanEnds.Equals(object? obj) -> bool
 override ExChart.Engine.SpanEnds.GetHashCode() -> int
 override ExChart.Engine.SpanEnds.ToString() -> string!
+override ExChart.Engine.SurfaceColour.Equals(object? obj) -> bool
+override ExChart.Engine.SurfaceColour.GetHashCode() -> int
+override ExChart.Engine.SurfaceColour.ToString() -> string!
 override ExChart.Engine.TargetValue.Equals(object? obj) -> bool
 override ExChart.Engine.TargetValue.GetHashCode() -> int
 override ExChart.Engine.TargetValue.ToString() -> string!
@@ -1825,6 +1852,8 @@ static ExChart.Engine.SketchEnd.operator !=(ExChart.Engine.SketchEnd? left, ExCh
 static ExChart.Engine.SketchEnd.operator ==(ExChart.Engine.SketchEnd? left, ExChart.Engine.SketchEnd? right) -> bool
 static ExChart.Engine.SpanEnds.operator !=(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
 static ExChart.Engine.SpanEnds.operator ==(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
+static ExChart.Engine.SurfaceColour.operator !=(ExChart.Engine.SurfaceColour? left, ExChart.Engine.SurfaceColour? right) -> bool
+static ExChart.Engine.SurfaceColour.operator ==(ExChart.Engine.SurfaceColour? left, ExChart.Engine.SurfaceColour? right) -> bool
 static ExChart.Engine.SurfaceMesh.Figures(ExChart.Engine.SurfaceDefinition! definition) -> string!
 static ExChart.Engine.TargetValue.operator !=(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool

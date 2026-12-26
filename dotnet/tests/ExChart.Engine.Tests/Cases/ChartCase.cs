@@ -685,7 +685,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
         Allow(e, "a surface", "x", "y", "z", "zTitle", "zFormat", "zFormatCode", "method", "interpolated", "notes", "points", "xTitle", "yTitle", "nodes", "triangles",
-            "xScale", "yScale", "xFormatCode", "yFormatCode", "sampled", "zScale", "centre", "flat", "contours", "interpolant", "samples");
+            "xScale", "yScale", "xFormatCode", "yFormatCode", "sampled", "zScale", "centre", "flat", "contours", "interpolant", "samples", "colour",
+            "wireframe", "floorContours", "isSampled");
         var forms = new[] { "z", "points", "nodes", "sampled", "interpolant" }.Where(k => e.TryGetProperty(k, out _)).ToList();
         if (forms.Count != 1)
             throw new InvalidOperationException($"\"{Name}\": a surface is one of a grid, points, nodes, a sampled function and an interpolant, not {forms.Count}.");
@@ -728,15 +729,32 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("centre", out var centre)) surface = surface with { Centre = Number(centre) };
         if (e.TryGetProperty("flat", out var flat)) surface = surface with { Flat = flat.GetBoolean() };
         if (e.TryGetProperty("contours", out var contours)) surface = surface with { Contours = contours.EnumerateArray().Select(Number).ToList() };
+        if (e.TryGetProperty("colour", out var colour)) surface = surface with { Colour = SurfaceColourOf(colour) };
+        if (e.TryGetProperty("wireframe", out var wireframe)) surface = surface with { Wireframe = wireframe.GetBoolean() };
+        if (e.TryGetProperty("floorContours", out var floor)) surface = surface with { FloorContours = floor.GetBoolean() };
+        if (e.TryGetProperty("isSampled", out var isSampled)) surface = surface with { IsSampled = isSampled.GetBoolean() };
         return surface;
     }
 
+    // What a surface's faces are coloured by (ADR-0967): a table in its shape, a mesh's as one row.
+    private static SurfaceColour SurfaceColourOf(JsonElement e)
+    {
+        Allow(e, "a surface's colour", "title", "values", "format", "formatCode", "centre");
+        return new SurfaceColour(e.GetProperty("title").GetString()!,
+            e.GetProperty("values").EnumerateArray().Select(r => (IReadOnlyList<ChartValue?>)r.EnumerateArray().Select(Value).ToList()).ToList())
+        {
+            Format = e.TryGetProperty("format", out var format) ? ValueFormat(format) : null,
+            FormatCode = Text(e, "formatCode"),
+            Centre = e.TryGetProperty("centre", out var centre) ? Number(centre) : null,
+        };
+    }
+
     // What every form of surface may say, and what each form reads besides.
-    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre", "flat", "contours"];
+    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre", "flat", "contours", "colour", "wireframe", "floorContours"];
 
     private static readonly Dictionary<string, string[]> SurfaceFormKeys = new()
     {
-        ["z"] = ["x", "y", "z", "method", "interpolated", "notes"],
+        ["z"] = ["x", "y", "z", "method", "interpolated", "notes", "isSampled"],
         ["points"] = ["points", "xTitle", "yTitle", "xFormatCode", "yFormatCode"],
         ["nodes"] = ["nodes", "triangles", "xTitle", "yTitle", "xScale", "yScale", "xFormatCode", "yFormatCode", "notes"],
         ["sampled"] = ["sampled", "xTitle", "yTitle", "xFormatCode", "yFormatCode"],

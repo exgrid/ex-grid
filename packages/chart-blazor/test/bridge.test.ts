@@ -6,7 +6,7 @@
 // once the component has let go.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attachChart, attachSurface, type DotNetHandle, type WireChart, type WireChartOptions } from '../src/blazor-chart';
-import { datePosition, interpolateNaturalCubicSpline } from '@ex-grid/chart';
+import { datePosition, interpolateNaturalCubicSpline, surfaceMesh } from '@ex-grid/chart';
 import { ScriptFunctionError, type ScriptCalls, type WireScript } from '../src/scripts';
 import {
     HeldTexts, readDefinition, readOutlines, readSurface, readUpdates, scriptsOf, wireNumber, type WireDefinition, type WireOutline, type WireSeries, type WireSurfaceGrid, type WireUpdate, type WireUpdates,
@@ -446,7 +446,7 @@ function grid(writing: WireSurfaceGrid['x']['writing']): WireSurfaceGrid {
         x: { title: 'Strike', values: [0.5, 1.25, 2], scale: 'proportional', writing, formatCode: null, formatScript: null },
         y: { title: 'Tenor', values: ['1M', '1Y'], scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: [[1, 2, 3], [4, 5, 6]],
-        method: null, interpolated: null, zTitle: 'Vol', zScale: 'proportional', centre: null, flat: false, contours: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, sampled: false, zTitle: 'Vol', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     };
 }
 
@@ -478,11 +478,37 @@ describe('a surface .NET wrote', () => {
         expect([read.flat, read.contours]).toEqual([true, [2.5, 4]]);
     });
 
+    it('ADR-0967: what a surface is coloured by crosses with its writing and its centre, and so do its lines alone, its floor\'s contours and its sampling', () => {
+        const wire = grid(null);
+        const plain = readSurface(wire);
+        expect([plain.colour, plain.wireframe, plain.floorContours, plain.x.writeTick(1.5)]).toEqual([undefined, false, false, '1.5']);
+        const read = readSurface({
+            ...wire, wireframe: true, floorContours: true,
+            colour: {
+                title: 'Change', values: [[-0.01, 0, 0.02], [null, 0.01, 0.03]], texts: null, formatCode: '0.0%', formatScript: null, centre: 0,
+            },
+        });
+        expect([read.colour?.title, read.colour?.centre, read.wireframe, read.floorContours]).toEqual(['Change', 0, true, true]);
+        expect(read.writeColour(0.02)).toBe('2.0%');
+        const texts = readSurface({
+            ...wire, colour: { title: 'Volume', values: [[1200, 2, 3], [4, 5, 6]], texts: [[1200, '1,200 lots']], formatCode: null, formatScript: null, centre: null },
+        });
+        expect(texts.writeColour(1200)).toBe('1,200 lots');
+    });
+
+    it('ADR-0967: a grid .NET sampled is a sampled one in the browser too', () => {
+        const wire = grid('plain');
+        const y: WireSurfaceGrid['y'] = { title: 'Years', values: [0.25, 1.75], scale: 'categories', writing: 'plain', formatCode: null, formatScript: null };
+        const labels = (sampled: boolean): readonly (string | null)[] => surfaceMesh(readSurface({ ...wire, x: { ...wire.x, scale: 'categories' }, y, sampled })).yLines.map(l => l.label);
+        expect(labels(false)).toEqual(['0.25', '1.75']);
+        expect(labels(true)).not.toContain('0.25');
+    });
+
     it('ADR-0370: a mesh\'s plain writing reaches its axes', () => {
         const mesh = readSurface({
             form: 'triangles', xTitle: 'x', yTitle: 'y', xScale: 'proportional', yScale: 'proportional', xWriting: 'plain', yWriting: null,
             xFormatCode: null, yFormatCode: null, xFormatScript: null, yFormatScript: null,
-            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, zTexts: null,
+            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, zTexts: null,
             zFormatCode: null, zFormatScript: null, notes: [],
         });
         expect(mesh.x.writeValue(1)).toBe(mesh.x.writeTick(1));
@@ -539,7 +565,7 @@ const surfaceJson = (circuit: boolean, side = 2): string => JSON.stringify({
         x: { title: 'x', values: Array.from({ length: side }, (_, i) => i + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         y: { title: 'y', values: Array.from({ length: side }, (_, j) => j + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: Array.from({ length: side }, (_row, j) => Array.from({ length: side }, (_column, i) => i + j * side + 1)),
-        method: null, interpolated: null, zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, sampled: false, zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, colour: null, wireframe: false, floorContours: false, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     },
     generation: 1,
 });

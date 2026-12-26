@@ -3,10 +3,11 @@
 // bar. The core decides all of it — where each value lies on each scale (ADR-0312) and how each face is
 // coloured (ADR-0310) — and the entry only projects, orders and draws it. The port of the C# engine's
 // `SurfaceMesh`, held to it by the shared cases under tests/cases/chart/ (ADR-0370).
-import { contourLevels } from './contours';
+import { colourLevels, contourLevels } from './contours';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least, roundToDigits } from './numbers';
 import { surfaceBandCount, type SurfaceAxis, type SurfaceDefinition, type SurfaceSlice, type SurfaceValue } from './surface';
+import { bandAt } from './surface-shape';
 import { decades, logSteps, nice, steps } from './ticks';
 import { toNumber } from './values';
 
@@ -34,7 +35,7 @@ export interface SurfaceMeshNode {
 export interface SurfaceFace {
     /** Four corners for a grid's cell, three for a mesh's triangle. */
     readonly corners: readonly number[];
-    /** Its colour band, 0 to `surfaceBandCount` - 1. */
+    /** The colour its middle lies in, 0 to `surfaceBandCount` - 1; drawn, it is cut where one band ends and the next begins (ADR-0967). */
     readonly band: number;
 }
 
@@ -46,9 +47,9 @@ export interface SurfaceColourBar {
     readonly to: number;
     /** The labelled values along it. */
     readonly ticks: readonly SurfaceTick[];
-    /** Whether the bands diverge from a centre, which the middle band holds. */
+    /** Whether the bands diverge from a centre. */
     readonly diverging: boolean;
-    /** How many bands it is drawn in: `surfaceBandCount`, handed to the entry so it holds no copy. */
+    /** How many colours the bands are taken from: `surfaceBandCount`. */
     readonly bands: number;
 }
 
@@ -94,8 +95,6 @@ export interface SurfaceMesh {
     readonly holes: number;
 }
 
-const half = Math.trunc(surfaceBandCount / 2);
-
 const tick = (value: number, label: string | null): SurfaceTick => Object.freeze({ value, label });
 
 const point = (x: number, y: number, z: number): SurfaceMeshPoint => Object.freeze({ x, y, z });
@@ -126,22 +125,13 @@ export function surfaceMesh(definition: SurfaceDefinition): SurfaceMesh {
         zTicks = steps(n.min, n.max, n.step);
     }
 
-    // A face is coloured by the mean of its corners on the vertical scale (ADR-0310): through the values'
-    // own range, or by its distance from the centre, alike on both sides of it.
-    const centre = definition.centre === undefined ? undefined : frame.scale(definition.centre);
-    let reach = centre === undefined ? 0 : Math.max(Math.abs(hi - centre), Math.abs(lo - centre));
-    if (centre !== undefined && reach === 0) {
-        reach = frame.logarithmic || centre === 0 ? 1 : Math.abs(centre) / 10;
-    }
-    const band = (value: number): number => {
-        if (centre !== undefined) {
-            const t = (value - centre) / reach;
-            const depth = Math.min(half, Math.floor(Math.abs(t) * surfaceBandCount / 2 + 0.5));
-            return half + Math.sign(t) * depth;
-        }
-        const u = hi > lo ? (value - lo) / (hi - lo) : 0.5;
-        return Math.min(Math.max(Math.floor(u * surfaceBandCount), 0), surfaceBandCount - 1);
-    };
+    // The colours are the contour map's, so that both forms read alike (ADR-0967): a face is in the band its middle lies in.
+    const { bands, ticks } = colourLevels(definition);
+    const own = definition.colour === undefined;
+    const colours = nodes.map((n, k) => {
+        const other = own || n.z === null ? null : definition.colourOf(k);
+        return own ? n.z : other === null ? null : toNumber(other);
+    });
 
     const nx = definition.isMesh ? 0 : definition.x.values.length;
     const ny = definition.isMesh ? 0 : definition.y.values.length;
@@ -149,22 +139,17 @@ export function surfaceMesh(definition: SurfaceDefinition): SurfaceMesh {
     const cornerSets = triangles === undefined ? cells(nx, ny) : triangles.map(t => [t.a, t.b, t.c]);
     const faces: SurfaceFace[] = [];
     for (const corners of cornerSets) {
-        const zs = corners.flatMap(k => {
-            const z = elementAt(nodes, k).z;
-            return z === null ? [] : [z];
-        });
-        if (zs.length < corners.length) {
+        if (corners.some(k => elementAt(nodes, k).z === null)) {
             continue;
         }
-        const sum = zs.reduce((total, z) => total + z, 0);
-        faces.push(Object.freeze({ corners: Object.freeze(corners), band: band(sum / corners.length) }));
+        // One with a corner that has no value to be coloured by is drawn without a colour; its other corners say which it would have.
+        const values = corners.map(k => elementAt(colours, k)).filter(v => v !== null);
+        const middle = values.reduce((total, v) => total + v, 0) / Math.max(1, values.length);
+        faces.push(Object.freeze({ corners: Object.freeze(corners), band: elementAt(bands, bandAt(bands, middle)).band }));
     }
 
-    const away = (v: number): number => (frame.logarithmic || v === 0 ? 1 : Math.abs(v) / 10);
-    const [barFrom, barTo] = centre !== undefined ? [centre - reach, centre + reach]
-        : hi > lo ? [lo, hi] : [lo - away(lo), hi + away(hi)];
     const bar: SurfaceColourBar = Object.freeze({
-        from: barFrom, to: barTo, ticks: frame.barTicks(barFrom, barTo, centre), diverging: centre !== undefined, bands: surfaceBandCount,
+        from: elementAt(bands, 0).from, to: elementAt(bands, bands.length - 1).to, ticks, diverging: (own ? definition.centre : definition.colour?.centre) !== undefined, bands: surfaceBandCount,
     });
 
     const rows = Array.from({ length: ny }, (_, j) => Object.freeze(Array.from({ length: nx }, (__, i) => j * nx + i)));
@@ -238,7 +223,8 @@ export function surfaceSlicePath(definition: SurfaceDefinition, slice: SurfaceSl
 }
 
 // The least distance, as a fraction of the floor, between two labels on an axis placed by value.
-const labelRoom = 1 / 12;
+const mostLabelled = 12;
+const labelRoom = 1 / mostLabelled;
 
 /**
  * The surface said in words, for a screen reader (ADR-0275's shape): what it is of, its grid or its mesh,
@@ -266,6 +252,7 @@ export function surfaceSummary(definition: SurfaceDefinition, title?: string, de
         + (holes === 0 ? '.' : `, with ${String(holes)} ${hole}.`)
         + (flat ? ` ${linesSaid(contourLevels(definition).lines.map(l => (l.label === null ? '' : l.label)))}` : '')
         + (centre === undefined ? '' : ` Coloured by distance from ${definition.writeZTick(centre)}, below and above.`)
+        + colourSaid(definition)
         + (definition.effectiveZScale === 'logarithmic' ? (flat ? ' The values are read on a logarithmic scale.' : ' The vertical scale is logarithmic.') : '')
         + (method === undefined ? '' : ` Interpolated by the Consumer: ${method}.`);
     return blank(description) ? text : `${text} ${description}`;
@@ -285,6 +272,18 @@ export function surfaceFigures(definition: SurfaceDefinition): string {
         return `${definition.writeZ(value)} at ${axisLabel(definition.x, 'x')} ${definition.x.writeValue(x)}, ${axisLabel(definition.y, 'y')} ${definition.y.writeValue(y)}${more}`;
     };
     return `Lowest ${standing((a, b) => a < b)}; highest ${standing((a, b) => a > b)}.`;
+}
+
+// What the faces are coloured by where that is not their height (ADR-0967).
+function colourSaid(definition: SurfaceDefinition): string {
+    const { colour } = definition;
+    if (colour === undefined) {
+        return '';
+    }
+    const held = Array.from({ length: definition.nodeCount }, (_, k) => (definition.node(k)[2] === null ? null : definition.colourOf(k))).filter(v => v !== null);
+    const [lo, hi] = [firstBy(held, toNumber, (a, b) => a < b), firstBy(held, toNumber, (a, b) => a > b)];
+    const from = colour.centre === undefined ? '' : `, by its distance from ${definition.writeColourTick(colour.centre)}`;
+    return ` Coloured by ${colour.title}, from ${definition.writeColour(lo)} to ${definition.writeColour(hi)}${from}.`;
 }
 
 // The most levels a sentence names one by one.
@@ -321,12 +320,12 @@ class Frame {
     atX(node: number, value: SurfaceValue): number {
         const d = this.#definition;
         const count = d.x.values.length;
-        return d.x.scale === 'categories' && !d.isMesh ? even(node % count, count) : this.placeX(numberOf(value));
+        return d.x.scale === 'categories' && !d.isMesh && !d.isSampled ? even(node % count, count) : this.placeX(numberOf(value));
     }
 
     atY(node: number, value: SurfaceValue): number {
         const d = this.#definition;
-        return d.y.scale === 'categories' && !d.isMesh
+        return d.y.scale === 'categories' && !d.isMesh && !d.isSampled
             ? even(Math.trunc(node / d.x.values.length), d.y.values.length)
             : this.placeY(numberOf(value));
     }
@@ -340,13 +339,14 @@ class Frame {
     }
 
     // A grid has a line at each of its values: evenly spaced, labelled where twelve fit; placed by value,
-    // labelled where a label does not crowd the last one. A mesh has no lines of its own, so its floor's are
-    // at round numbers, as a 2D number axis' are (ADR-0312).
+    // labelled where a label does not crowd the last one. A mesh has no lines of its own, one ExChart
+    // sampled only where it was sampled, and one placed by value more than can all be labelled, so their
+    // floor's are at round numbers, as a 2D number axis' are (ADR-0312, ADR-0967).
     floorLines(axis: SurfaceAxis): readonly SurfaceTick[] {
         const n = axis.values.length;
-        const mesh = this.#definition.isMesh;
+        const mesh = this.#definition.isMesh || this.#definition.isSampled || (axis.scale !== 'categories' && n > mostLabelled);
         if (!mesh && axis.scale === 'categories') {
-            const step = Math.ceil(n / 12);
+            const step = Math.ceil(n / mostLabelled);
             return Object.freeze(Array.from({ length: n }, (_, i) => tick(even(i, n), i % step === 0 ? axis.write(i) : null)));
         }
         if (!mesh) {
@@ -369,19 +369,6 @@ class Frame {
         }
         const ticks = axis.scale === 'logarithmic' ? logSteps(min, max) : niceWithin(min, max);
         return Object.freeze(ticks.map(t => tick(place(axis, t), axis.writeTick(t))));
-    }
-
-    barTicks(from: number, to: number, centre: number | undefined): readonly SurfaceTick[] {
-        let ticks = this.logarithmic ? logSteps(10 ** from, 10 ** to).map(Math.log10) : [...niceWithin(from, to)];
-        // The centre is always labelled, clearing the round numbers that would crowd its label; a bar whose
-        // span holds fewer than two round numbers is labelled at its ends, so it always reads back.
-        if (centre !== undefined) {
-            ticks = [...ticks.filter(t => !(Math.abs(t - centre) < (to - from) / 20)), centre];
-        }
-        if (ticks.length < 2) {
-            ticks = [...ticks.filter(t => Math.abs(t - from) >= (to - from) / 20 && Math.abs(t - to) >= (to - from) / 20), from, to];
-        }
-        return Object.freeze(ticks.toSorted((a, b) => a - b).map(t => tick(t, this.label(t))));
     }
 
     label(scaled: number): string {

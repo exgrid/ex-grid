@@ -479,6 +479,37 @@ public class ScriptChartTests : BunitContext
         Assert.False(update.GetProperty("options").GetProperty("view").TryGetProperty("flat", out _));
     }
 
+    [Fact] // ADR-0967: what a surface is coloured by crosses in its shape with its writing and its centre, and so do its lines alone, its floor's contours and its sampling
+    public void What_a_surface_is_coloured_by_and_how_it_is_drawn_cross_with_the_definition()
+    {
+        var plain = Parsed(ChartWire.Surface(Vol()).Json);
+        Assert.Equal(JsonValueKind.Null, plain.GetProperty("colour").ValueKind);
+        Assert.Equal([false, false, false], new[] { "wireframe", "floorContours", "sampled" }.Select(k => plain.GetProperty(k).GetBoolean()));
+
+        var vol = Vol();
+        var volumes = vol.Table((x, y) => Equals(y, "1M") && Equals(x, 0.50m) ? null : ChartValue.Of(1000m * (decimal)x));
+        var read = Parsed(ChartWire.Surface(vol with
+        {
+            Colour = new SurfaceColour("Volume", volumes) { Format = v => ((decimal)v).ToString("#,##0", CultureInfo.InvariantCulture), Centre = 1500 },
+            Wireframe = true,
+            FloorContours = true,
+        }).Json);
+        var colour = read.GetProperty("colour");
+        Assert.Equal("Volume", colour.GetProperty("title").GetString());
+        Assert.Equal("[[null,1250,2000],[500,1250,2000]]", colour.GetProperty("values").GetRawText());
+        Assert.Equal("""[[1250,"1,250"],[2000,"2,000"]]""", colour.GetProperty("texts").GetRawText());
+        Assert.Equal(1500, colour.GetProperty("centre").GetDouble());
+        Assert.Equal([true, true], new[] { "wireframe", "floorContours" }.Select(k => read.GetProperty(k).GetBoolean()));
+
+        var coded = Parsed(ChartWire.Surface(vol with { Colour = new SurfaceColour("Volume", volumes) { FormatCode = "#,##0" } }).Json).GetProperty("colour");
+        Assert.Equal(("#,##0", JsonValueKind.Null), (coded.GetProperty("formatCode").GetString(), coded.GetProperty("texts").ValueKind));
+
+        // A function's axes hold where it was sampled: they cross as sampled, writing plainly at their ticks.
+        var sampled = Parsed(ChartWire.Surface(SurfaceDefinition.Sampled("f", 0, 1, 0, 1, (x, y) => ChartValue.Of(x + y), "x", "y")).Json);
+        Assert.True(sampled.GetProperty("sampled").GetBoolean());
+        Assert.Equal("plain", sampled.GetProperty("x").GetProperty("writing").GetString());
+    }
+
     [Fact] // ADR-0274 / ADR-0370 s1: a slice crosses as the value the browser holds, and comes back as the axis' own
     public async Task A_slice_crosses_as_the_browsers_value_and_comes_back_as_the_axis_own()
     {
