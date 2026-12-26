@@ -226,6 +226,12 @@ whose round numbers are **rings**. Its Levels are shapes, one a series, which is
 ([ADR-0960](./docs/adr/0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md)).
 _Avoid_: spider chart, web chart, rose (its slices widen, and bars here do not), a kind of series (it is how one is drawn), an axis a name (columns of different units are Profiles)
 
+**Task**:
+Something that runs from one moment to another in a **row** of its name, or a **milestone**, which is a moment: a step of a project, a job in the night. A Series Kind whose series holds them. One that has no
+end yet says so. A **link** says that one begins when another has ended, and holds, does not hold, or is not known to. The Consumer's dates are what is drawn: the chart plans nothing
+([ADR-0962](./docs/adr/0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md)).
+_Avoid_: activity, event (that is an Event Mark, which has no length and no row), dependency in the API, lane, resource, x-range, Gantt in the API (it is what a chart of Tasks with links is called)
+
 **Map Chart**:
 A way to draw a chart whose names stand on a map: each at the **Map Outline** of exactly its name, the borders of a region, or at the **Map Place** of its name, a longitude and a latitude,
 both handed in by the Consumer. Its Level colours the region on one scale, and its Amount is a disc whose area is its value. What the chart has no name for is **ground**, drawn pale and read by nothing

@@ -1,0 +1,28 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap" Class="mb-2">
+    <MudSwitch T="bool" Value="_planned" ValueChanged="Show" Color="Color.Primary" Label="Beside what was planned" />
+</MudStack>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="_definition" Title="The move to the new risk system" Width="760" Height="440"
+             Selected="_selected" OnSelectionChanged="s => _selected = s" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<p class="docs-muted">@SystemMove.Say(_selected)</p>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="SystemMove.Night" Title="A night's jobs by machine" Width="760" Height="260" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private bool _planned;
+    private ChartDefinition _definition = SystemMove.Plan(planned: false);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool planned)
+    {
+        _planned = planned;
+        _definition = SystemMove.Plan(planned);
+    }
+}

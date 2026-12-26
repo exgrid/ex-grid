@@ -56,3 +56,5 @@ A source answers two ends ([ADR-0344](0344-a-chart-source-answers-thinned-points
 - **Counting positions** (`the last 20`): a bar chart of names has no end to count from, and on dates a day missing from the data would move the start. A page that means rows hands the range.
 - **A calendar's own periods** (this month, last quarter): they are ranges of two dates that need the clock of the page, which the grid and the chart never read. `year to date` is counted from the data's last day, not from today's.
 - **The period in the definition of what is drawn**, so that a new chart opened at it by itself: an absent range means the whole, and a page that hands back `null` after *All* could not be told from one that never said.
+
+*Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* a period of a chart of tasks is counted back from the last day a task ends, or begins where none has an end.

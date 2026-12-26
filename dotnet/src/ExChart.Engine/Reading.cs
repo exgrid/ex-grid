@@ -522,6 +522,66 @@ public static class ChartReadings
             : Named("Joined to", Nodes.JoinedTo(graph)[node]);
     }
 
+    /// <summary>
+    /// What the tooltip says over a task, or over a heading's bracket (ADR-0962): of a task when it is and how long, how far it is done, what it waits for and what waits
+    /// for it, those of a hidden series among them; of a bracket from when to when, and how many tasks are under it.
+    /// </summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="index">The task by its place among those drawn, or the bracket by its own after all of them.</param>
+    public static ChartReading OfTask(ChartDefinition definition, ChartScene scene, int index)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var placed = scene.Tasks ?? throw new ArgumentOutOfRangeException(nameof(index), index, "The scene has no tasks.");
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, TaskLayout.CountOf(placed));
+        var plan = Tasks.PlanOf(definition);
+        if (index >= placed.Tasks.Count)
+            return OfHeading(definition.Axis, plan, placed.Groups[index - placed.Tasks.Count]);
+        var (axis, own) = (definition.Axis, placed.Tasks[index]);
+        var (s, _, task) = plan.Tasks[own.Task];
+        var done = Tasks.DoneSaid(task) ?? (Tasks.Of(s).Any(t => t.Done is not null) ? "how far done is not said" : null);
+        var length = task.Milestone ? "milestone" : task.To is null ? "no end yet" : Tasks.LengthSaid(axis, task);
+        var note = length is null || done is null ? length ?? done : $"{length}, {done}";
+        var line = new ReadingLine(s.Id, s.Name, scene.Panels[0].Series.First(p => p.Id == s.Id).Look, Tasks.StretchSaid(axis, task), note, own.Box.Y + own.Box.Height / 2) { Kind = s.Kind };
+        return new ChartReading(Tasks.Called(task), new[] { line }.ToEquatableList(), 0)
+        {
+            Columns = (string.IsNullOrWhiteSpace(task.Label) ? [] : new[] { new ReadingColumn("Label", task.Label, false) })
+                .Concat(JoinedTasks(axis, plan, plan.Links.Where(l => l.To == own.Task).ToList(), waits: true))
+                .Concat(JoinedTasks(axis, plan, plan.Links.Where(l => l.From == own.Task).ToList(), waits: false)).ToEquatableList(),
+        };
+    }
+
+    private static ChartReading OfHeading(ChartAxis axis, Tasks.Plan plan, PlacedTaskGroup heading)
+    {
+        var under = heading.Tasks.Select(i => plan.Tasks[i].Task).ToList();
+        var running = under.Count(Tasks.IsRunning);
+        return new ChartReading(heading.Name, EquatableList<ReadingLine>.Empty, 0)
+        {
+            Columns = new ReadingColumn[]
+            {
+                new("From", axis.Write(under.Min(t => t.From)), false),
+                new("To", running > 0 ? "no end yet" : axis.Write(under.Max(Tasks.LastOf)), false),
+                new("Tasks", $"{Grouped(under.Count)}{(running == 0 ? "" : $", {Grouped(running)} without an end yet")}", false),
+            }.ToEquatableList(),
+        };
+    }
+
+    // The tasks at the other end of these links, a line each, as many as are worth reading.
+    private static IEnumerable<ReadingColumn> JoinedTasks(ChartAxis axis, Tasks.Plan plan, List<Tasks.LinkAt> links, bool waits)
+    {
+        var what = waits ? "Waits for" : "Waited for by";
+        foreach (var link in links.Take(MostJoined))
+        {
+            var other = plan.Tasks[waits ? link.From : link.To].Task;
+            var stands = !waits ? $"begins {axis.Write(other.From)}" : other.Milestone ? $"on {axis.Write(other.From)}" : other.To is { } to ? $"ends {axis.Write(to)}" : "no end yet";
+            yield return new(what, $"{other.Name}, {stands}{(link.State != TaskLinkState.Fails ? "" : waits ? ", after this begins" : ", before this ends")}", false);
+        }
+        if (links.Count > MostJoined)
+            yield return new(what, $"and {Grouped(links.Count - MostJoined)} more", false);
+    }
+
     // What a line or a dot of a chart of Profiles says (ADR-0949): the row, and its value on every column wherever it is read.
     private static ChartReading OfRow(ChartDefinition definition, PlacedProfiles placed, ChartSeries s, ChartMark m, SeriesLook look)
     {

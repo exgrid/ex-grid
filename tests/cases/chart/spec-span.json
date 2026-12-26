@@ -768,7 +768,7 @@
       },
       "refused": {
         "path": "series[0].from",
-        "message": "series[0].from belongs to a span, which lies between two values, and to a flow, which runs between two names; a series of kind \"amount\" does neither."
+        "message": "series[0].from belongs to a span, which lies between two values, to a flow, which runs between two names, and to a task, which runs between two moments; a series of kind \"amount\" does none of them."
       }
     },
     {
@@ -781,7 +781,7 @@
       },
       "refused": {
         "path": "series[0].to",
-        "message": "series[0].to belongs to a span, which lies between two values, and to a flow, which runs between two names; a series of kind \"amount\" does neither."
+        "message": "series[0].to belongs to a span, which lies between two values, to a flow, which runs between two names, and to a task, which runs between two moments; a series of kind \"amount\" does none of them."
       }
     },
     {

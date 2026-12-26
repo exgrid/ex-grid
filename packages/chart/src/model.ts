@@ -36,7 +36,9 @@ export type SeriesKind =
     /** How much of something got as far as its position, of what was at the one before: a bar as wide as its value, in a funnel or a pyramid (ADR-0952). */
     | 'stage'
     /** One thing by its name, which Edges join to others: a box in a tree or a dot in a network, where the chart places it (ADR-0954). */
-    | 'node';
+    | 'node'
+    /** Something that goes on from one position to another, in a row of its own name: a bar as long as it takes (ADR-0962). */
+    | 'task';
 
 /** What a point of a Change is in its walk (ADR-0751): a change; a total handed in, such as an opening or a closing value;
  * or a sum the chart adds up, whose point has no value. */
@@ -211,6 +213,45 @@ export interface NodeDrawing {
     readonly directed?: boolean;
     /** Whether a tree runs across the page, from left to right, or down it; `null`, the default, takes the first in which every word is whole. */
     readonly across?: boolean | null;
+}
+
+/** What a task waits for (ADR-0962): `to` begins when `from` has ended. */
+export interface TaskLink {
+    /** The task waited for: its Row Key, or its name where it has none. */
+    readonly from: unknown;
+    /** The task that waits. */
+    readonly to: unknown;
+}
+
+/** What joins the tasks of a chart (ADR-0962). */
+export interface TaskDrawing {
+    /** What waits for what, drawn as lines, those that do not hold apart. None by default. */
+    readonly links?: readonly TaskLink[];
+    /**
+     * The series the links are among, by their ids: every one by default. A key is one task's among them, so what was planned and what became of it may stand in one chart under the same
+     * keys, and the links be those of one of the two.
+     */
+    readonly among?: readonly string[];
+}
+
+/** Something that goes on from one position to another, or a moment (ADR-0962). */
+export interface ChartTask {
+    /** The row it stands in; tasks of one name share a row. */
+    readonly name: string;
+    /** Where it begins: on an axis of days, the first day it takes. */
+    readonly from: number;
+    /** Where it ends: on an axis of days, the last day it takes. `null` where it has no end yet, and for a milestone. */
+    readonly to: number | null;
+    /** Whether it is a moment, drawn as a diamond at `from`. Not by default. */
+    readonly milestone?: boolean;
+    /** How much of it is done, from 0 to 1; of a milestone, 1 or 0. `null`, or absent, where nothing says. */
+    readonly done?: number | null;
+    /** What is written in its bar, or beside it, where there is room. */
+    readonly label?: string;
+    /** The heading its row stands under; none by default. */
+    readonly group?: string;
+    /** Its Row Key, by which a link names it and which a click and a selection carry; absent for one known by its name. */
+    readonly row?: unknown;
 }
 
 /** A Node: one thing by its name (ADR-0954). */
@@ -792,6 +833,8 @@ export interface ChartSeriesOptions {
     readonly flows?: readonly ChartFlow[];
     /** The Nodes of a series of them (ADR-0954); its points then stand at each one's place among them, from 0, and hold its value. */
     readonly nodes?: readonly ChartNode[];
+    /** The tasks of a series of them (ADR-0962); its points then stand at each one's place among them, from 0, and hold how much of it is done. */
+    readonly tasks?: readonly ChartTask[];
     /** What each bar of an Amount is read against (ADR-0909). */
     readonly target?: SeriesTarget;
     /** The vertical Interval (ADR-0303, ADR-0304). */
@@ -897,6 +940,8 @@ export interface ChartSeries {
     readonly flows?: readonly ChartFlow[];
     /** The Nodes of a series of them, if it is one (ADR-0954). */
     readonly nodes?: readonly ChartNode[];
+    /** The tasks of a series of them, if it is one (ADR-0962). */
+    readonly tasks?: readonly ChartTask[];
     /** What each of its bars is read against, if anything (ADR-0909). */
     readonly target?: SeriesTarget;
     /** Its vertical Interval, if any. */

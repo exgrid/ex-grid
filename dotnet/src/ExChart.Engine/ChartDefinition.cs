@@ -28,6 +28,7 @@ public sealed record ChartDefinition
         Gauge = null;
         Polar = null;
         Map = null;
+        Tasks = null;
         ValidatePacked();
         if (Boxes.Refusal(Axis, Series) is { } inBoxes) throw new ChartRefusedException(inBoxes);
         if (Engine.BackToBack.Refusal(Series) is { } sides) throw new ChartRefusedException(sides);
@@ -61,6 +62,7 @@ public sealed record ChartDefinition
             CheckGauge(Gauge);
             CheckPolar(Polar);
             CheckMap(Map);
+            CheckTasks(Tasks);
             foreach (var line in value)
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -98,6 +100,7 @@ public sealed record ChartDefinition
             CheckGauge(Gauge);
             CheckPolar(Polar);
             CheckMap(Map);
+            CheckTasks(Tasks);
             foreach (var mark in value)
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -283,6 +286,18 @@ public sealed record ChartDefinition
         }
     }
 
+    /// <summary>What its tasks wait for (ADR-0962): for nothing where null is handed in; null for a chart that has none.</summary>
+    /// <exception cref="ChartRefusedException">The chart cannot draw its tasks so, or a link names none of them.</exception>
+    public TaskDrawing? Tasks
+    {
+        get;
+        init
+        {
+            CheckTasks(value);
+            field = Engine.Tasks.Whole(value, Series);
+        }
+    }
+
     /// <summary>
     /// Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this chart
     /// draws a part of, so that what is left of it looks as it did there. None by default.
@@ -331,7 +346,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, Stages = Stages, Nodes = Nodes, Gauge = Gauge, Polar = Polar, Map = Map, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, Stages = Stages, Nodes = Nodes, Gauge = Gauge, Polar = Polar, Map = Map, Tasks = Tasks, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;
@@ -398,6 +413,12 @@ public sealed record ChartDefinition
             throw new ChartRefusedException(refusal);
     }
 
+    private void CheckTasks(TaskDrawing? drawing)
+    {
+        if (Engine.Tasks.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap)) is { } refusal)
+            throw new ChartRefusedException(refusal);
+    }
+
     private static void CheckOneOf(GaugeDrawing? gauge, PolarDrawing? polar, MapDrawing? map)
     {
         if (gauge is not null && polar is not null)
@@ -406,7 +427,7 @@ public sealed record ChartDefinition
             throw new ChartRefusedException($"A map is one way to draw a chart and a {(gauge is null ? "polar chart" : "gauge")} is another: ask for one of them.");
     }
 
-    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950, ADR-0951, ADR-0952, ADR-0954, ADR-0959, ADR-0960, ADR-0961).
+    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950, ADR-0951, ADR-0952, ADR-0954, ADR-0959, ADR-0960, ADR-0961, ADR-0962).
     private void CheckDrawnAs()
     {
         CheckProfiles(Profiles);
@@ -417,6 +438,7 @@ public sealed record ChartDefinition
         CheckGauge(Gauge);
         CheckPolar(Polar);
         CheckMap(Map);
+        CheckTasks(Tasks);
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
             throw new ChartRefusedException(unnarrowed);
         if (ChartAxis.CrosshairRefusal(Axis.Crosshair, Round, HeatMap) is { } unread)
@@ -500,8 +522,8 @@ public sealed record ChartDefinition
                 throw new ChartRefusedException($"'{s.Name}' is an Observation, which needs a value axis across: numbers or dates, not categories.");
             if (s.Kind == SeriesKind.Observation && s.Sampler is not null)
                 throw new ChartRefusedException($"'{s.Name}' is an Observation, which is handed in as its points, not as a function.");
-            if (logarithmic && s.Points.Any(p => !(p.X > 0)))
-                throw new ChartRefusedException($"'{s.Name}' has a point at {s.Points.First(p => !(p.X > 0)).X}, which a logarithmic axis cannot place: every position must be above zero.");
+            if (logarithmic && Engine.Tasks.Held(s).Any(x => !(x > 0)))
+                throw new ChartRefusedException($"'{s.Name}' has a point at {Engine.Tasks.Held(s).First(x => !(x > 0))}, which a logarithmic axis cannot place: every position must be above zero.");
             if (logarithmic && s.Sampler is { } sampled && !(sampled.From > 0))
                 throw new ChartRefusedException($"'{s.Name}' is sampled from {sampled.From}, which a logarithmic axis cannot place: every position must be above zero.");
             if (Axis.Down && NotLying(s) is { } across)
@@ -572,6 +594,7 @@ public sealed record ChartDefinition
         { Kind: SeriesKind.Part } => "is a Part, which stands along no axis",
         { Kind: SeriesKind.Flow } => "is a Flow, which runs between names and along no axis",
         { Kind: SeriesKind.Node } => "is of Nodes, which stand along no axis",
+        { Kind: SeriesKind.Task } => "is of tasks, whose rows are down the page and which run across it",
         _ => null,
     };
 

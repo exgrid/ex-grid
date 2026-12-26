@@ -811,8 +811,9 @@ public static partial class BoardSpec
                 if (one.ValueKind != JsonValueKind.Object)
                     continue;
                 CheckChartData(one, at, shape, data);
-                if (one.TryGetProperty("edges", out var edges) && edges.ValueKind == JsonValueKind.Object)
-                    CheckChartData(edges, $"{at}.edges", shape, data);
+                foreach (var key in new[] { "edges", "links" })
+                    if (one.TryGetProperty(key, out var joins) && joins.ValueKind == JsonValueKind.Object)
+                        CheckChartData(joins, $"{at}.{key}", shape, data);
                 if (one.TryGetProperty("target", out var target) && target.ValueKind == JsonValueKind.Object && target.TryGetProperty("data", out _))
                     CheckChartData(target, $"{at}.target", shape, data);
             }
@@ -857,8 +858,9 @@ public static partial class BoardSpec
         }
         // Each has its input, and every one but the slices of one circle and the row of one dial its x: the reader has refused any that lacks them.
         var reads = new List<BoardChartSeries>();
+        // A task stands where it begins (ADR-0962).
         foreach (var one in series.EnumerateArray())
-            reads.Add(new BoardChartSeries(one.GetProperty("data").GetString()!, one.TryGetProperty("x", out var x) ? x.GetString() : null));
+            reads.Add(new BoardChartSeries(one.GetProperty("data").GetString()!, one.TryGetProperty(one.GetProperty("kind").GetString() == "task" ? "from" : "x", out var x) ? x.GetString() : null));
         var isAlong = !new[] { "round", "gauge", "polar", "map" }.Any(shape => spec.TryGetProperty(shape, out _)) && !series.EnumerateArray().Any(one => one.GetProperty("kind").GetString() is "profile" or "part" or "flow" or "stage" or "node");
         AxisValues? axis = !isAlong ? null : spec.GetProperty("axis").GetProperty("values").GetString() switch
         {

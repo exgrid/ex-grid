@@ -805,6 +805,29 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json).GetProperty("stages").ValueKind);
     }
 
+    [Fact] // ADR-0962: tasks cross as a row, from when to when, and what is said of them, and with what waits for what
+    public void Tasks_reach_the_browser_half_with_what_waits_for_what()
+    {
+        var axis = new ChartAxis { Values = AxisValues.Dates };
+        var first = ChartAxis.PositionOf(new DateOnly(2026, 10, 5));
+        var chart = new ChartDefinition(axis, [ChartSeries.Planned("p", "Plan",
+        [
+            new("Design", first, first + 4) { Done = 0.5, Label = "Mori", Group = "Prepare", Row = 1 }, new("Sign-off", first + 5, null) { Milestone = true, Done = 1, Row = 2 },
+            new("Build", first + 6, null),
+        ])]) { Tasks = new TaskDrawing { Links = [new(1, 2), new(2, "Build")], Among = ["p"] } };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("task", series.GetProperty("kind").GetString());
+        Assert.Equal($"""[["Design",{first},{first + 4},false,0.5,"Mori","Prepare",1],["Sign-off",{first + 5},null,true,1,null,null,2],["Build",{first + 6},null,false,null,null,null,null]]""", series.GetProperty("tasks").GetRawText());
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"links":[[1,2],[2,"Build"]],"among":["p"]}""", sent.GetProperty("tasks").GetRawText());
+        // One that says nothing of what waits for what has no links, and they are of every series.
+        Assert.Equal("""{"links":[],"among":null}""", Parsed(ChartWire.Definition(new ChartDefinition(axis, [ChartSeries.Planned("p", "Plan", [new("Design", first, first)])])).Json).GetProperty("tasks").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("tasks").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("tasks").ValueKind);
+    }
+
     [Fact] // ADR-0954: Nodes cross as a name, a second line, a value and a Row Key, and with the Edges that join them
     public void Nodes_reach_the_browser_half_with_the_edges_that_join_them()
     {

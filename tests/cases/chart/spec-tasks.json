@@ -1,0 +1,2402 @@
+{
+  "about": "Tasks in a Chart Spec (ADR-0962): a row of a table is one, in the row of its name, with what it waits for from its own row or from a table of links; what the answer tells the AI, and what is refused.",
+  "kind": "chart",
+  "tables": {
+    "work": {
+      "id": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "task": [
+        "Design",
+        "Sign-off",
+        "Build",
+        "Clean data",
+        "Test"
+      ],
+      "phase": [
+        "Prepare",
+        "Prepare",
+        "Make",
+        "Make",
+        "Make"
+      ],
+      "start": [
+        {
+          "date": "2026-01-05"
+        },
+        {
+          "date": "2026-01-12"
+        },
+        {
+          "date": "2026-01-12"
+        },
+        {
+          "date": "2026-01-20"
+        },
+        {
+          "date": "2026-01-22"
+        }
+      ],
+      "end": [
+        {
+          "date": "2026-01-09"
+        },
+        null,
+        {
+          "date": "2026-01-23"
+        },
+        null,
+        {
+          "date": "2026-01-30"
+        }
+      ],
+      "done": [
+        1,
+        0,
+        0.5,
+        null,
+        0
+      ],
+      "percent": [
+        100,
+        0,
+        50,
+        null,
+        0
+      ],
+      "moment": [
+        "No",
+        "Yes",
+        "No",
+        null,
+        "no"
+      ],
+      "flag": [
+        false,
+        true,
+        false,
+        false,
+        false
+      ],
+      "odd": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ],
+      "who": [
+        "Ito",
+        "",
+        "Berg",
+        null,
+        "Novak"
+      ],
+      "after": [
+        null,
+        "1",
+        "2",
+        null,
+        "3, 4"
+      ],
+      "far": [
+        null,
+        "1",
+        "9",
+        null,
+        null
+      ],
+      "self": [
+        "1",
+        null,
+        null,
+        null,
+        null
+      ],
+      "twice": [
+        null,
+        "1, 1",
+        null,
+        null,
+        null
+      ],
+      "name after": [
+        null,
+        "Design",
+        "Sign-off",
+        null,
+        "Build; Clean data"
+      ],
+      "really from": [
+        {
+          "date": "2026-01-05"
+        },
+        {
+          "date": "2026-01-14"
+        },
+        {
+          "date": "2026-01-15"
+        },
+        {
+          "date": "2026-01-20"
+        },
+        null
+      ],
+      "really to": [
+        {
+          "date": "2026-01-13"
+        },
+        null,
+        {
+          "date": "2026-01-27"
+        },
+        null,
+        null
+      ],
+      "back": [
+        {
+          "date": "2026-01-04"
+        },
+        null,
+        {
+          "date": "2026-01-23"
+        },
+        null,
+        {
+          "date": "2026-01-30"
+        }
+      ],
+      "number": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "actual": {
+      "id": [
+        1,
+        2,
+        3
+      ],
+      "task": [
+        "Design",
+        "Sign-off",
+        "Build"
+      ],
+      "start": [
+        {
+          "date": "2026-01-05"
+        },
+        {
+          "date": "2026-01-14"
+        },
+        {
+          "date": "2026-01-15"
+        }
+      ],
+      "end": [
+        {
+          "date": "2026-01-13"
+        },
+        null,
+        {
+          "date": "2026-01-27"
+        }
+      ],
+      "moment": [
+        false,
+        true,
+        false
+      ],
+      "after": [
+        null,
+        "1",
+        "2"
+      ]
+    },
+    "links": {
+      "from": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "to": [
+        2,
+        3,
+        5,
+        5
+      ],
+      "blank": [
+        2,
+        null,
+        5,
+        5
+      ],
+      "same": [
+        1,
+        3,
+        5,
+        5
+      ],
+      "unknown": [
+        2,
+        3,
+        5,
+        8
+      ]
+    },
+    "jobs": {
+      "node": [
+        "Node 1",
+        "Node 1",
+        "Node 2"
+      ],
+      "job": [
+        "Load",
+        "Price",
+        "Load"
+      ],
+      "start": [
+        {
+          "dateTime": "2026-01-05T18:05:00"
+        },
+        {
+          "dateTime": "2026-01-05T19:40:00"
+        },
+        {
+          "dateTime": "2026-01-05T18:10:00"
+        }
+      ],
+      "end": [
+        {
+          "dateTime": "2026-01-05T19:40:00"
+        },
+        {
+          "dateTime": "2026-01-05T23:10:00"
+        },
+        null
+      ],
+      "state": [
+        "done",
+        "done",
+        "running"
+      ]
+    },
+    "dates": {
+      "what": [
+        "First cut",
+        "Release"
+      ],
+      "when": [
+        {
+          "date": "2026-01-12"
+        },
+        {
+          "date": "2026-02-02"
+        }
+      ],
+      "kind": [
+        "a",
+        "b"
+      ]
+    },
+    "steps": {
+      "step": [
+        "Mix",
+        "Bake"
+      ],
+      "a": [
+        0,
+        2.5
+      ],
+      "b": [
+        2.5,
+        8
+      ]
+    },
+    "blanks": {
+      "task": [
+        "Design",
+        null
+      ],
+      "start": [
+        {
+          "date": "2026-01-05"
+        },
+        {
+          "date": "2026-01-07"
+        }
+      ],
+      "end": [
+        {
+          "date": "2026-01-06"
+        },
+        {
+          "date": "2026-01-08"
+        }
+      ]
+    },
+    "later": {
+      "task": [
+        "Design",
+        "Move"
+      ],
+      "start": [
+        {
+          "date": "2026-01-05"
+        },
+        null
+      ],
+      "end": [
+        {
+          "date": "2026-01-06"
+        },
+        null
+      ]
+    },
+    "same names": {
+      "task": [
+        "Rate",
+        "Rate"
+      ],
+      "start": [
+        {
+          "date": "2026-01-05"
+        },
+        {
+          "date": "2026-01-12"
+        }
+      ],
+      "end": [
+        {
+          "date": "2026-01-06"
+        },
+        {
+          "date": "2026-01-13"
+        }
+      ],
+      "after": [
+        null,
+        "Rate"
+      ],
+      "id": [
+        7,
+        7
+      ]
+    },
+    "none": {
+      "id": [],
+      "task": [],
+      "start": [],
+      "end": [],
+      "after": []
+    },
+    "today": {
+      "when": [
+        {
+          "date": "2026-01-15"
+        }
+      ],
+      "what": [
+        "Today"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0962: a row is a task in the row of its name, from its first day to its last",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ],
+        "title": "Plan"
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.tasks",
+          "is": [
+            "Design",
+            "Sign-off",
+            "Build",
+            "Clean data",
+            "Test"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series.0.tasks",
+          "is": [
+            739620,
+            739627,
+            739627,
+            739635,
+            739637
+          ],
+          "map": "from"
+        },
+        {
+          "at": "definition.series.0.tasks",
+          "is": [
+            739624,
+            null,
+            739638,
+            null,
+            739645
+          ],
+          "map": "to"
+        },
+        {
+          "at": "definition.tasks.links",
+          "is": 0,
+          "count": true
+        },
+        {
+          "at": "answer.text",
+          "is": "Plan. Date, 2026-01-05 to 2026-01-31. 5 tasks in 5 rows, from 2026-01-05 to 2026-01-30. 2 without an end yet. The longest is Build, 12 days. Laid out at 800 by 400 pixels, where every name is written beside its row. 2 tasks have no end yet and are drawn to the edge, ending in a point: Sign-off, Clean data."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: how far each is done, which are milestones, under which heading and what is written in it",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "done": "done",
+            "group": "phase",
+            "label": "who"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.tasks",
+          "is": [
+            "Prepare",
+            "Prepare",
+            "Make",
+            "Make",
+            "Make"
+          ],
+          "map": "group"
+        },
+        {
+          "at": "definition.series.0.tasks",
+          "is": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "map": "row"
+        },
+        {
+          "at": "definition.series.0.points",
+          "is": [
+            1,
+            0,
+            0.5,
+            null,
+            0
+          ],
+          "map": "y"
+        },
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-01-05 to 2026-01-31. 5 tasks in 5 rows, from 2026-01-05 to 2026-01-30. 1 milestone among them. 1 without an end yet. Done: 1 of 4 that say how far they are. The longest is Make / Build, 12 days. Laid out at 800 by 400 pixels, where every name is written beside its row. 1 task has no end yet and is drawn to the edge, ending in a point: Clean data. 1 task does not say how far it is done, and has a broken outline. The full part of a bar is the share of it that is done."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: what is done, from a column that counts to 100",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "done": {
+              "column": "percent",
+              "of": 100
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.points",
+          "is": [
+            1,
+            0,
+            0.5,
+            null,
+            0
+          ],
+          "map": "y"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: a milestone said by a word",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "milestone": "moment"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-01-05 to 2026-01-31. 5 tasks in 5 rows, from 2026-01-05 to 2026-01-30. 1 milestone among them. 1 without an end yet. The longest is Build, 12 days. Laid out at 800 by 400 pixels, where every name is written beside its row. 1 task has no end yet and is drawn to the edge, ending in a point: Clean data."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: every row a milestone",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "dates",
+            "task": "what",
+            "from": "when",
+            "milestone": true
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-01-12 to 2026-02-02. 2 tasks in 2 rows, from 2026-01-12 to 2026-02-02. 2 milestones among them. Laid out at 800 by 400 pixels, where every name is written beside its row."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: a task waits for the ones whose keys its cell holds, parted by commas",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "after": "after"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "map": "from"
+        },
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "2",
+            "3",
+            "5",
+            "5"
+          ],
+          "map": "to"
+        },
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-01-05 to 2026-01-31. 5 tasks in 5 rows, from 2026-01-05 to 2026-01-30. 1 milestone among them. 1 without an end yet. The longest is Build, 12 days. 1 link does not hold: Test begins before Build ends. Laid out at 800 by 400 pixels, where every name is written beside its row. 1 task has no end yet and is drawn to the edge, ending in a point: Clean data. What has no end yet is waited for: Test waits for Clean data."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: or for the ones it names, where the tasks have no keys",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "milestone": "flag",
+            "after": "name after"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "Design",
+            "Sign-off",
+            "Build",
+            "Clean data"
+          ],
+          "map": "from"
+        },
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "Sign-off",
+            "Build",
+            "Test",
+            "Test"
+          ],
+          "map": "to"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: one said twice in a cell is one link, and is said",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "after": "twice"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "1"
+          ],
+          "map": "from"
+        },
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "2"
+          ],
+          "map": "to"
+        },
+        {
+          "at": "definition.notes",
+          "is": [
+            "Plan: 2 links are 1, one for every two tasks."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: the links in a table of their own",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "links": {
+              "data": "links",
+              "from": "from",
+              "to": "to"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "map": "from"
+        },
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "2",
+            "3",
+            "5",
+            "5"
+          ],
+          "map": "to"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: what was planned and what became of it, the links among one of the two",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "plan",
+            "name": "Planned",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "milestone": "flag",
+            "key": "id"
+          },
+          {
+            "id": "act",
+            "name": "Actual",
+            "kind": "task",
+            "data": "actual",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "milestone": "moment",
+            "key": "id",
+            "after": "after"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.tasks.among",
+          "is": [
+            "act"
+          ]
+        },
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "1",
+            "2"
+          ],
+          "map": "from"
+        },
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "2",
+            "3"
+          ],
+          "map": "to"
+        },
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-01-05 to 2026-01-31. 8 tasks in 5 rows, from 2026-01-05 to 2026-01-30. 2 milestones among them. 1 without an end yet. The longest is Build, 13 days. Laid out at 800 by 400 pixels, where every name is written beside its row. 1 task has no end yet and is drawn to the edge, ending in a point: Clean data."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: a series for each value of a column, whose tasks wait for each other's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "split": "phase",
+            "after": "after"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "p/Prepare",
+            "p/Make"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "map": "from"
+        },
+        {
+          "at": "definition.tasks.links",
+          "is": [
+            "2",
+            "3",
+            "5",
+            "5"
+          ],
+          "map": "to"
+        },
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-01-05 to 2026-01-31. 5 tasks in 5 rows, from 2026-01-05 to 2026-01-30. 1 milestone among them. 1 without an end yet. The longest is Build, 12 days. 1 link does not hold: Test begins before Build ends. Laid out at 800 by 400 pixels, where every name is written beside its row. 1 task has no end yet and is drawn to the edge, ending in a point: Clean data. What has no end yet is waited for: Test waits for Clean data."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: tasks by the clock",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "jobs",
+            "task": "node",
+            "from": "start",
+            "to": "end",
+            "label": "job",
+            "split": "state"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.clock",
+          "is": "minute"
+        },
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-01-05 18:05 to 2026-01-05 23:22. 3 tasks in 2 rows, from 2026-01-05 18:05 to 2026-01-05 23:10. 1 without an end yet. The longest is Node 1, 3 h 30 min. Laid out at 800 by 400 pixels, where every name is written beside its row. 1 task has no end yet and is drawn to the edge, ending in a point: Node 2."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: tasks along numbers",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers",
+          "title": "Hours"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "steps",
+            "task": "step",
+            "from": "a",
+            "to": "b"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.tasks",
+          "is": [
+            "Mix",
+            "Bake"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series.0.tasks",
+          "is": [
+            0,
+            2.5
+          ],
+          "map": "from"
+        },
+        {
+          "at": "definition.series.0.tasks",
+          "is": [
+            2.5,
+            8
+          ],
+          "map": "to"
+        },
+        {
+          "at": "answer.text",
+          "is": "Hours, 0 to 8. 2 tasks in 2 rows, from 0 to 8. Laid out at 800 by 400 pixels, where every name is written beside its row."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: what happened, from a table and as the spec writes it",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ],
+        "eventMarks": [
+          {
+            "data": "today",
+            "x": "when",
+            "label": "what"
+          },
+          {
+            "at": "2026-01-19",
+            "name": "Audit"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.eventMarks",
+          "is": [
+            "Today",
+            "Audit"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-01-05 to 2026-01-31. 2 events: Today at 2026-01-15; Audit at 2026-01-19. 5 tasks in 5 rows, from 2026-01-05 to 2026-01-30. 2 without an end yet. The longest is Build, 12 days. Laid out at 800 by 400 pixels, where every name is written beside its row. Written in the Chart Spec, not read from the data: Audit. 2 tasks have no end yet and are drawn to the edge, ending in a point: Sign-off, Clean data."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: buttons of periods, and the one it opens at",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "periods": [
+            "1 week",
+            "2 months",
+            "all"
+          ],
+          "shows": "1 week"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.periods",
+          "is": [
+            "1 week",
+            "2 months",
+            "all"
+          ]
+        },
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-01-05 to 2026-01-31. 5 tasks in 5 rows, from 2026-01-05 to 2026-01-30. 2 without an end yet. The longest is Build, 12 days. Laid out at 800 by 400 pixels, where every name is written beside its row. It opens at \"1 week\", 2026-01-24 to 2026-01-30; what is said here is of the whole. It has buttons for \"1 week\", \"2 months\", \"all\". The data are too short for \"2 months\", which cannot be pressed. 2 tasks have no end yet and are drawn to the edge, ending in a point: Sign-off, Clean data."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: how the axis writes its days",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "format": "d mmm"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Date, 5 Jan to 31 Jan. 5 tasks in 5 rows, from 5 Jan to 30 Jan. 2 without an end yet. The longest is Build, 12 days. Laid out at 800 by 400 pixels, where every name is written beside its row. 2 tasks have no end yet and are drawn to the edge, ending in a point: Sign-off, Clean data."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: no rows",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "none",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "after": "after"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.tasks",
+          "is": 0,
+          "count": true
+        },
+        {
+          "at": "answer.text",
+          "is": "There are no tasks."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0962: a kind beside it",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          },
+          {
+            "id": "c",
+            "name": "Cost",
+            "kind": "level",
+            "data": "work",
+            "x": "start",
+            "y": "done"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1].kind",
+        "message": "series[1].kind is not \"task\": the rows of a chart of tasks are theirs, and what has values is a chart of its own beside it."
+      }
+    },
+    {
+      "name": "ADR-0962: an axis of names",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.values",
+        "message": "axis.values is \"dates\" or \"numbers\" where a series is of tasks: they run along the axis, and their names, in task, stand beside their rows."
+      }
+    },
+    {
+      "name": "ADR-0962: a scale",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "scale": "categories"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.scale",
+        "message": "axis.scale is not said of a chart of tasks, which run across a proportional axis, each as long as it takes: axis takes values, title, format, periods, shows."
+      }
+    },
+    {
+      "name": "ADR-0962: a down axis",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down is not said of a chart of tasks, which run across a proportional axis, each as long as it takes: axis takes values, title, format, periods, shows."
+      }
+    },
+    {
+      "name": "ADR-0962: a Navigator",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "navigator": true
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.navigator",
+        "message": "axis.navigator is not said of a chart of tasks, which run across a proportional axis, each as long as it takes: axis takes values, title, format, periods, shows."
+      }
+    },
+    {
+      "name": "ADR-0962: a Reference Line",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Today",
+            "at": 1
+          }
+        ]
+      },
+      "refused": {
+        "path": "referenceLines",
+        "message": "referenceLines is not said of a chart of tasks, which has rows and no values: a moment, such as today or a deadline, is an event mark."
+      }
+    },
+    {
+      "name": "ADR-0962: a pie",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ],
+        "round": "pie"
+      },
+      "refused": {
+        "path": "round",
+        "message": "round is not said of a chart of tasks, which has rows and no values."
+      }
+    },
+    {
+      "name": "ADR-0962: an event about the series",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ],
+        "eventMarks": [
+          {
+            "at": "2026-01-19",
+            "name": "Audit",
+            "series": "p"
+          }
+        ]
+      },
+      "refused": {
+        "path": "",
+        "message": "'Audit' is about a series, and what happened over tasks goes through every row: leave the series out."
+      }
+    },
+    {
+      "name": "ADR-0962: an x",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "x": "start"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x is not a task's, which begins at the position in from, ends at the one in to, and stands in the row of the name in task: it says task, from, to, done, milestone, group, label, after, links, key, split, colourAs."
+      }
+    },
+    {
+      "name": "ADR-0962: a y",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "y": "done"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y is not a task's, which begins at the position in from, ends at the one in to, and stands in the row of the name in task: it says task, from, to, done, milestone, group, label, after, links, key, split, colourAs."
+      }
+    },
+    {
+      "name": "ADR-0962: a Stack",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "stack": "All"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack is not a task's: it says task, from, to, done, milestone, group, label, after, links, key, split, colourAs."
+      }
+    },
+    {
+      "name": "ADR-0962: no name to stand by",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].task",
+        "message": "series[0].task is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0962: no beginning",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0962: no column of ends",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].to",
+        "message": "series[0].to is missing: the column of where each task ends, its last day where the axis counts days, and blank for one that has no end yet; where every row is a moment, write \"milestone\": true."
+      }
+    },
+    {
+      "name": "ADR-0962: an end where every row is a milestone",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "milestone": true
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].to",
+        "message": "series[0].to is not said beside milestone true: each row is then a moment, the one in from."
+      }
+    },
+    {
+      "name": "ADR-0962: milestone false",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "milestone": false
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].milestone",
+        "message": "series[0].milestone is text, not false."
+      }
+    },
+    {
+      "name": "ADR-0962: a column the table does not have",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "group": "team"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].group",
+        "message": "series[0].group: \"work\" has no column \"team\"; its columns are id, task, phase, start, end, done, percent, moment, flag, odd, who, after, far, self, twice, name after, really from, really to, back, number."
+      }
+    },
+    {
+      "name": "ADR-0962: a task without a name",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "blanks",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].task",
+        "message": "series[0].task: row 2 of \"blanks\" has no name, and nothing else says which row it stands in."
+      }
+    },
+    {
+      "name": "ADR-0962: a task without a beginning",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "later",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from: row 2 of \"later\", \"Move\", has no beginning, and stands nowhere: leave out the rows of what is not planned yet."
+      }
+    },
+    {
+      "name": "ADR-0962: a beginning that is no date",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "task",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from: row 1 of \"work\" holds \"Design\", but the axis is dates and needs a date."
+      }
+    },
+    {
+      "name": "ADR-0962: an end before its beginning",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "back"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0]",
+        "message": "series[0]: 'Design' of 'Plan' begins at 2026-01-05 and ends before it, at 2026-01-04."
+      }
+    },
+    {
+      "name": "ADR-0962: a word that is neither yes nor no",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "milestone": "odd"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].milestone",
+        "message": "series[0].milestone: row 1 of \"work\" holds \"a\", which says neither yes nor no: a milestone's row holds true, yes or 1, and another's false, no, 0 or nothing."
+      }
+    },
+    {
+      "name": "ADR-0962: a share done above 1",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "done": "percent"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].done",
+        "message": "series[0].done: row 1 of \"work\" holds 100, and what is done runs from 0 to 1; of a column that counts to 100, write {\"column\": \"percent\", \"of\": 100}."
+      }
+    },
+    {
+      "name": "ADR-0962: more done than what the column counts to",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "done": {
+              "column": "percent",
+              "of": 10
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].done",
+        "message": "series[0].done: row 1 of \"work\" holds 100, and what is done runs from 0 to 10."
+      }
+    },
+    {
+      "name": "ADR-0962: what a column counts to, below zero",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "done": {
+              "column": "percent",
+              "of": -1
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].done.of",
+        "message": "series[0].done.of is a number above zero: what the column counts to where a task is all done, such as 100."
+      }
+    },
+    {
+      "name": "ADR-0962: done without a column",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "done": {
+              "of": 100
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].done.column",
+        "message": "series[0].done.column is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0962: what done does not take",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "done": {
+              "column": "done",
+              "unit": "%"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].done.unit",
+        "message": "series[0].done.unit is not part of a Chart Spec: series[0].done takes column, of."
+      }
+    },
+    {
+      "name": "ADR-0962: done that is no number",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "done": "who"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].done",
+        "message": "series[0].done: row 1 of \"work\" holds \"Ito\", which is not a number."
+      }
+    },
+    {
+      "name": "ADR-0962: after and links",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "after": "after",
+            "links": {
+              "data": "links",
+              "from": "from",
+              "to": "to"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].links",
+        "message": "series[0].links is not said beside after: what a task waits for is in a column of its own row, in after, or in a table of links."
+      }
+    },
+    {
+      "name": "ADR-0962: after in two series",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "plan",
+            "name": "Planned",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "after": "after"
+          },
+          {
+            "id": "act",
+            "name": "Actual",
+            "kind": "task",
+            "data": "actual",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "milestone": "moment",
+            "key": "id",
+            "after": "after"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1].after",
+        "message": "series[1].after is said beside series[0].after: what waits for what is said of one series of a chart, such as what was planned or what became of it."
+      }
+    },
+    {
+      "name": "ADR-0962: a key no row has",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "after": "far"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].after",
+        "message": "series[0].after: row 3 of \"work\" says \"9\", and no row of \"work\" has that in \"id\"."
+      }
+    },
+    {
+      "name": "ADR-0962: a task that waits for itself",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "after": "self"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].after",
+        "message": "series[0].after: row 1 of \"work\" says that \"1\" waits for itself."
+      }
+    },
+    {
+      "name": "ADR-0962: two tasks of one name that a link means",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "same names",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "after": "after"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].task",
+        "message": "series[0].task: rows 1 and 2 of \"same names\" are both \"Rate\", so a link could not say which it means: name the column that tells them apart in key."
+      }
+    },
+    {
+      "name": "ADR-0962: two tasks of one key",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "same names",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "after": "after"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].key",
+        "message": "series[0].key: rows 1 and 2 of \"same names\" both have \"7\", so a link could not say which it means."
+      }
+    },
+    {
+      "name": "ADR-0962: links written into the spec",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "links": [
+              [
+                1,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].links",
+        "message": "series[0].links is a JSON object, such as {\"data\": \"links\", \"from\": \"task\", \"to\": \"waiting\"}."
+      }
+    },
+    {
+      "name": "ADR-0962: what links does not take",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "links": {
+              "data": "links",
+              "from": "from",
+              "to": "to",
+              "text": "to"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].links.text",
+        "message": "series[0].links.text is not part of a Chart Spec: series[0].links takes data, from, to."
+      }
+    },
+    {
+      "name": "ADR-0962: a blank in a table of links",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "links": {
+              "data": "links",
+              "from": "from",
+              "to": "blank"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].links.to",
+        "message": "series[0].links.to: row 2 of \"links\" is blank, and a link is of two tasks: the one waited for, and the one that waits."
+      }
+    },
+    {
+      "name": "ADR-0962: a link of a task to itself",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "links": {
+              "data": "links",
+              "from": "from",
+              "to": "same"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].links.to",
+        "message": "series[0].links.to: row 1 of \"links\" says that \"1\" waits for itself."
+      }
+    },
+    {
+      "name": "ADR-0962: a link to a key no row has",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end",
+            "key": "id",
+            "milestone": "flag",
+            "links": {
+              "data": "links",
+              "from": "from",
+              "to": "unknown"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].links.to",
+        "message": "series[0].links.to: row 4 of \"links\" says \"8\", and no row of \"work\" has that in \"id\"."
+      }
+    },
+    {
+      "name": "ADR-0962: an id twice",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          },
+          {
+            "id": "p",
+            "name": "Plan",
+            "kind": "task",
+            "data": "work",
+            "task": "task",
+            "from": "start",
+            "to": "end"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1].id",
+        "message": "series[1].id \"p\" is series[0]'s too: each series needs an identity of its own."
+      }
+    },
+    {
+      "name": "ADR-0962: after on another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cost",
+            "kind": "level",
+            "data": "links",
+            "x": "from",
+            "y": "to",
+            "after": "blank"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].after",
+        "message": "series[0].after belongs to a task, which runs from one moment to another in a row of its own name; a series of kind \"level\" has none."
+      }
+    },
+    {
+      "name": "ADR-0962: links on another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cost",
+            "kind": "level",
+            "data": "links",
+            "x": "from",
+            "y": "to",
+            "links": {
+              "data": "links",
+              "from": "from",
+              "to": "to"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].links",
+        "message": "series[0].links belongs to a task, which runs from one moment to another in a row of its own name; a series of kind \"level\" has none."
+      }
+    },
+    {
+      "name": "ADR-0962: task on another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cost",
+            "kind": "level",
+            "data": "links",
+            "x": "from",
+            "y": "to",
+            "task": "blank"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].task",
+        "message": "series[0].task belongs to a task, which runs from one moment to another in a row of its own name; a series of kind \"level\" has none."
+      }
+    },
+    {
+      "name": "ADR-0962: done on another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cost",
+            "kind": "level",
+            "data": "links",
+            "x": "from",
+            "y": "to",
+            "done": "blank"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].done",
+        "message": "series[0].done belongs to a task, which runs from one moment to another in a row of its own name; a series of kind \"level\" has none."
+      }
+    },
+    {
+      "name": "ADR-0962: milestone on another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cost",
+            "kind": "level",
+            "data": "links",
+            "x": "from",
+            "y": "to",
+            "milestone": true
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].milestone",
+        "message": "series[0].milestone belongs to a task, which runs from one moment to another in a row of its own name; a series of kind \"level\" has none."
+      }
+    },
+    {
+      "name": "ADR-0962: group on another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "c",
+            "name": "Cost",
+            "kind": "level",
+            "data": "links",
+            "x": "from",
+            "y": "to",
+            "group": "blank"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].group",
+        "message": "series[0].group belongs to a task, which runs from one moment to another in a row of its own name; a series of kind \"level\" has none."
+      }
+    }
+  ]
+}

@@ -187,6 +187,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'How a holding changed by country as the colour of each, with what is held there as a disc on it, the change alone, and what each office around the globe sold at its place, with what a click chose said under the chart.',
     },
     {
+        route: 'chart-tasks', title: 'Tasks from when to when', group: 'ExChart',
+        description: 'A plan as bars from the first day of each step to its last, with how far each is, what it waits for and one that has no end yet, and a night\'s jobs by the clock, a row for each machine, with what a click chose and a drag narrowed to said under the chart.',
+    },
+    {
         route: 'chart-polar', title: 'Names around a middle', group: 'ExChart',
         description: 'Three funds rated by six criteria as the shapes of a radar chart, the orders of each hour of a day and the result of each month as bars around a middle, with what a click chose said under the chart.',
     },

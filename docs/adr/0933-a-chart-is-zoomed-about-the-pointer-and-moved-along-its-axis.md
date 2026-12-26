@@ -62,3 +62,5 @@ no end a browser tells**, so it is taken as over once it has rested for 200 ms, 
 
 *Note of 2026-12-25, [ADR-0938](./0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md):* a gesture goes on over an axis that has grown at its end or let go of its first positions, names
 and bins among them, and an end it left open follows the data.
+
+*Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* a chart of tasks is zoomed and moved like any other of dates or numbers. A plain drag narrows from wherever in the plot it begins, on a bar or beside one, since no position stands there to begin from.

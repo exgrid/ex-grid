@@ -95,6 +95,8 @@ ExChart.Engine.ChartDefinition.Round.get -> ExChart.Engine.RoundShape?
 ExChart.Engine.ChartDefinition.Round.init -> void
 ExChart.Engine.ChartDefinition.StackLabels.get -> ExChart.Engine.PointLabels?
 ExChart.Engine.ChartDefinition.StackLabels.init -> void
+ExChart.Engine.ChartDefinition.Tasks.get -> ExChart.Engine.TaskDrawing?
+ExChart.Engine.ChartDefinition.Tasks.init -> void
 ExChart.Engine.ChartDefinition.Updated(ExChart.Engine.ChartUpdate! update) -> ExChart.Engine.ChartDefinition!
 ExChart.Engine.ChartDefinition.UpdatesSince(ExChart.Engine.ChartDefinition! before) -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartUpdate!>?
 ExChart.Engine.ChartDefinition.Whole.get -> ExChart.Engine.ChartDefinition?
@@ -135,6 +137,8 @@ ExChart.Engine.ChartScene.Rises.get -> bool
 ExChart.Engine.ChartScene.Rises.init -> void
 ExChart.Engine.ChartScene.Round.get -> ExChart.Engine.RoundShape?
 ExChart.Engine.ChartScene.Round.init -> void
+ExChart.Engine.ChartScene.Tasks.get -> ExChart.Engine.PlacedTasks?
+ExChart.Engine.ChartScene.Tasks.init -> void
 ExChart.Engine.ChartScene.XAngle.get -> int
 ExChart.Engine.ChartScene.XAngle.init -> void
 ExChart.Engine.ChartScene.XGroups.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedGroup!>!
@@ -157,6 +161,8 @@ ExChart.Engine.ChartSeries.Stack.get -> string?
 ExChart.Engine.ChartSeries.Stack.init -> void
 ExChart.Engine.ChartSeries.Target.get -> ExChart.Engine.SeriesTarget?
 ExChart.Engine.ChartSeries.Target.init -> void
+ExChart.Engine.ChartSeries.Tasks.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartTask!>?
+ExChart.Engine.ChartSeries.Tasks.init -> void
 ExChart.Engine.ChartSpan
 ExChart.Engine.ChartSpan.<Clone>$() -> ExChart.Engine.ChartSpan!
 ExChart.Engine.ChartSpan.ChartSpan(double X, ExChart.Engine.ChartValue? From, ExChart.Engine.ChartValue? To) -> void
@@ -181,6 +187,27 @@ ExChart.Engine.ChartSpecReading.RowsOpened.init -> void
 ExChart.Engine.ChartSpecReading.Shows.get -> ExChart.Engine.ChartPeriod?
 ExChart.Engine.ChartSpecReading.Shows.init -> void
 ExChart.Engine.ChartSpecReading.WithLooksOf(ExChart.Engine.ChartSpecReading! whole) -> ExChart.Engine.ChartSpecReading!
+ExChart.Engine.ChartTask
+ExChart.Engine.ChartTask.<Clone>$() -> ExChart.Engine.ChartTask!
+ExChart.Engine.ChartTask.ChartTask(string! Name, double From, double? To) -> void
+ExChart.Engine.ChartTask.Deconstruct(out string! Name, out double From, out double? To) -> void
+ExChart.Engine.ChartTask.Done.get -> double?
+ExChart.Engine.ChartTask.Done.init -> void
+ExChart.Engine.ChartTask.Equals(ExChart.Engine.ChartTask? other) -> bool
+ExChart.Engine.ChartTask.From.get -> double
+ExChart.Engine.ChartTask.From.init -> void
+ExChart.Engine.ChartTask.Group.get -> string?
+ExChart.Engine.ChartTask.Group.init -> void
+ExChart.Engine.ChartTask.Label.get -> string?
+ExChart.Engine.ChartTask.Label.init -> void
+ExChart.Engine.ChartTask.Milestone.get -> bool
+ExChart.Engine.ChartTask.Milestone.init -> void
+ExChart.Engine.ChartTask.Name.get -> string!
+ExChart.Engine.ChartTask.Name.init -> void
+ExChart.Engine.ChartTask.Row.get -> object?
+ExChart.Engine.ChartTask.Row.init -> void
+ExChart.Engine.ChartTask.To.get -> double?
+ExChart.Engine.ChartTask.To.init -> void
 ExChart.Engine.ChartUpdate
 ExChart.Engine.ChartUpdate.<Clone>$() -> ExChart.Engine.ChartUpdate!
 ExChart.Engine.ChartUpdate.Bars.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<ExChart.Engine.PriceBar>!>!
@@ -1028,6 +1055,88 @@ ExChart.Engine.PlacedTarget.X.get -> double
 ExChart.Engine.PlacedTarget.X.init -> void
 ExChart.Engine.PlacedTarget.Y.get -> double
 ExChart.Engine.PlacedTarget.Y.init -> void
+ExChart.Engine.PlacedTask
+ExChart.Engine.PlacedTask.<Clone>$() -> ExChart.Engine.PlacedTask!
+ExChart.Engine.PlacedTask.After.get -> bool
+ExChart.Engine.PlacedTask.After.init -> void
+ExChart.Engine.PlacedTask.Before.get -> bool
+ExChart.Engine.PlacedTask.Before.init -> void
+ExChart.Engine.PlacedTask.Box.get -> ExChart.Engine.Box
+ExChart.Engine.PlacedTask.Box.init -> void
+ExChart.Engine.PlacedTask.Deconstruct(out string! SeriesId, out int Point, out int Task, out int Line, out ExChart.Engine.Box Box, out ExChart.Engine.TaskFill Fill, out double? DoneTo) -> void
+ExChart.Engine.PlacedTask.DoneTo.get -> double?
+ExChart.Engine.PlacedTask.DoneTo.init -> void
+ExChart.Engine.PlacedTask.Equals(ExChart.Engine.PlacedTask? other) -> bool
+ExChart.Engine.PlacedTask.Fill.get -> ExChart.Engine.TaskFill
+ExChart.Engine.PlacedTask.Fill.init -> void
+ExChart.Engine.PlacedTask.Line.get -> int
+ExChart.Engine.PlacedTask.Line.init -> void
+ExChart.Engine.PlacedTask.Milestone.get -> bool
+ExChart.Engine.PlacedTask.Milestone.init -> void
+ExChart.Engine.PlacedTask.Open.get -> bool
+ExChart.Engine.PlacedTask.Open.init -> void
+ExChart.Engine.PlacedTask.PlacedTask(string! SeriesId, int Point, int Task, int Line, ExChart.Engine.Box Box, ExChart.Engine.TaskFill Fill, double? DoneTo) -> void
+ExChart.Engine.PlacedTask.Point.get -> int
+ExChart.Engine.PlacedTask.Point.init -> void
+ExChart.Engine.PlacedTask.SeriesId.get -> string!
+ExChart.Engine.PlacedTask.SeriesId.init -> void
+ExChart.Engine.PlacedTask.Task.get -> int
+ExChart.Engine.PlacedTask.Task.init -> void
+ExChart.Engine.PlacedTask.Text.get -> ExChart.Engine.TaskText?
+ExChart.Engine.PlacedTask.Text.init -> void
+ExChart.Engine.PlacedTaskGroup
+ExChart.Engine.PlacedTaskGroup.<Clone>$() -> ExChart.Engine.PlacedTaskGroup!
+ExChart.Engine.PlacedTaskGroup.After.get -> bool
+ExChart.Engine.PlacedTaskGroup.After.init -> void
+ExChart.Engine.PlacedTaskGroup.Before.get -> bool
+ExChart.Engine.PlacedTaskGroup.Before.init -> void
+ExChart.Engine.PlacedTaskGroup.Box.get -> ExChart.Engine.Box
+ExChart.Engine.PlacedTaskGroup.Box.init -> void
+ExChart.Engine.PlacedTaskGroup.Deconstruct(out string! Name, out int Line, out ExChart.Engine.Box Box, out ExChart.Engine.EquatableList<int>! Tasks) -> void
+ExChart.Engine.PlacedTaskGroup.Equals(ExChart.Engine.PlacedTaskGroup? other) -> bool
+ExChart.Engine.PlacedTaskGroup.Line.get -> int
+ExChart.Engine.PlacedTaskGroup.Line.init -> void
+ExChart.Engine.PlacedTaskGroup.Name.get -> string!
+ExChart.Engine.PlacedTaskGroup.Name.init -> void
+ExChart.Engine.PlacedTaskGroup.Open.get -> bool
+ExChart.Engine.PlacedTaskGroup.Open.init -> void
+ExChart.Engine.PlacedTaskGroup.PlacedTaskGroup(string! Name, int Line, ExChart.Engine.Box Box, ExChart.Engine.EquatableList<int>! Tasks) -> void
+ExChart.Engine.PlacedTaskGroup.Tasks.get -> ExChart.Engine.EquatableList<int>!
+ExChart.Engine.PlacedTaskGroup.Tasks.init -> void
+ExChart.Engine.PlacedTaskLink
+ExChart.Engine.PlacedTaskLink.<Clone>$() -> ExChart.Engine.PlacedTaskLink!
+ExChart.Engine.PlacedTaskLink.Arrow.get -> ExChart.Engine.EquatableList<ExChart.Engine.NodePlace>!
+ExChart.Engine.PlacedTaskLink.Arrow.init -> void
+ExChart.Engine.PlacedTaskLink.Deconstruct(out int From, out int To, out ExChart.Engine.TaskLinkState State, out ExChart.Engine.EquatableList<ExChart.Engine.NodePlace>! Line, out ExChart.Engine.EquatableList<ExChart.Engine.NodePlace>! Arrow) -> void
+ExChart.Engine.PlacedTaskLink.Equals(ExChart.Engine.PlacedTaskLink? other) -> bool
+ExChart.Engine.PlacedTaskLink.From.get -> int
+ExChart.Engine.PlacedTaskLink.From.init -> void
+ExChart.Engine.PlacedTaskLink.Line.get -> ExChart.Engine.EquatableList<ExChart.Engine.NodePlace>!
+ExChart.Engine.PlacedTaskLink.Line.init -> void
+ExChart.Engine.PlacedTaskLink.PlacedTaskLink(int From, int To, ExChart.Engine.TaskLinkState State, ExChart.Engine.EquatableList<ExChart.Engine.NodePlace>! Line, ExChart.Engine.EquatableList<ExChart.Engine.NodePlace>! Arrow) -> void
+ExChart.Engine.PlacedTaskLink.State.get -> ExChart.Engine.TaskLinkState
+ExChart.Engine.PlacedTaskLink.State.init -> void
+ExChart.Engine.PlacedTaskLink.To.get -> int
+ExChart.Engine.PlacedTaskLink.To.init -> void
+ExChart.Engine.PlacedTasks
+ExChart.Engine.PlacedTasks.<Clone>$() -> ExChart.Engine.PlacedTasks!
+ExChart.Engine.PlacedTasks.Box.get -> ExChart.Engine.Box
+ExChart.Engine.PlacedTasks.Box.init -> void
+ExChart.Engine.PlacedTasks.Deconstruct(out ExChart.Engine.Box Box, out ExChart.Engine.EquatableList<ExChart.Engine.TaskName!>! Names, out ExChart.Engine.EquatableList<double>! Rules, out ExChart.Engine.EquatableList<double>! Grid, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedTask!>! Tasks, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedTaskGroup!>! Groups, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedTaskLink!>! Links) -> void
+ExChart.Engine.PlacedTasks.Equals(ExChart.Engine.PlacedTasks? other) -> bool
+ExChart.Engine.PlacedTasks.Grid.get -> ExChart.Engine.EquatableList<double>!
+ExChart.Engine.PlacedTasks.Grid.init -> void
+ExChart.Engine.PlacedTasks.Groups.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedTaskGroup!>!
+ExChart.Engine.PlacedTasks.Groups.init -> void
+ExChart.Engine.PlacedTasks.Links.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedTaskLink!>!
+ExChart.Engine.PlacedTasks.Links.init -> void
+ExChart.Engine.PlacedTasks.Names.get -> ExChart.Engine.EquatableList<ExChart.Engine.TaskName!>!
+ExChart.Engine.PlacedTasks.Names.init -> void
+ExChart.Engine.PlacedTasks.PlacedTasks(ExChart.Engine.Box Box, ExChart.Engine.EquatableList<ExChart.Engine.TaskName!>! Names, ExChart.Engine.EquatableList<double>! Rules, ExChart.Engine.EquatableList<double>! Grid, ExChart.Engine.EquatableList<ExChart.Engine.PlacedTask!>! Tasks, ExChart.Engine.EquatableList<ExChart.Engine.PlacedTaskGroup!>! Groups, ExChart.Engine.EquatableList<ExChart.Engine.PlacedTaskLink!>! Links) -> void
+ExChart.Engine.PlacedTasks.Rules.get -> ExChart.Engine.EquatableList<double>!
+ExChart.Engine.PlacedTasks.Rules.init -> void
+ExChart.Engine.PlacedTasks.Tasks.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedTask!>!
+ExChart.Engine.PlacedTasks.Tasks.init -> void
 ExChart.Engine.PlacedTotal
 ExChart.Engine.PlacedTotal.Deconstruct(out string! Stack, out double Position, out double X, out double HalfWidth, out double Y) -> void
 ExChart.Engine.PlacedTotal.Equals(ExChart.Engine.PlacedTotal other) -> bool
@@ -1143,6 +1252,7 @@ ExChart.Engine.SeriesKind.Amount = 6 -> ExChart.Engine.SeriesKind
 ExChart.Engine.SeriesKind.Change = 7 -> ExChart.Engine.SeriesKind
 ExChart.Engine.SeriesKind.Distribution = 8 -> ExChart.Engine.SeriesKind
 ExChart.Engine.SeriesKind.Span = 9 -> ExChart.Engine.SeriesKind
+ExChart.Engine.SeriesKind.Task = 15 -> ExChart.Engine.SeriesKind
 ExChart.Engine.SeriesPiece.Areas.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedArea!>!
 ExChart.Engine.SeriesPiece.Areas.init -> void
 ExChart.Engine.SeriesPiece.Bars.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedBar>!
@@ -1192,6 +1302,57 @@ ExChart.Engine.TargetValue.Value.get -> ExChart.Engine.ChartValue?
 ExChart.Engine.TargetValue.Value.init -> void
 ExChart.Engine.TargetValue.X.get -> double
 ExChart.Engine.TargetValue.X.init -> void
+ExChart.Engine.TaskDrawing
+ExChart.Engine.TaskDrawing.<Clone>$() -> ExChart.Engine.TaskDrawing!
+ExChart.Engine.TaskDrawing.Among.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExChart.Engine.TaskDrawing.Among.init -> void
+ExChart.Engine.TaskDrawing.Equals(ExChart.Engine.TaskDrawing? other) -> bool
+ExChart.Engine.TaskDrawing.Links.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.TaskLink!>!
+ExChart.Engine.TaskDrawing.Links.init -> void
+ExChart.Engine.TaskDrawing.TaskDrawing() -> void
+ExChart.Engine.TaskFill
+ExChart.Engine.TaskFill.Share = 1 -> ExChart.Engine.TaskFill
+ExChart.Engine.TaskFill.Unsaid = 2 -> ExChart.Engine.TaskFill
+ExChart.Engine.TaskFill.Whole = 0 -> ExChart.Engine.TaskFill
+ExChart.Engine.TaskLink
+ExChart.Engine.TaskLink.<Clone>$() -> ExChart.Engine.TaskLink!
+ExChart.Engine.TaskLink.Deconstruct(out object! From, out object! To) -> void
+ExChart.Engine.TaskLink.Equals(ExChart.Engine.TaskLink? other) -> bool
+ExChart.Engine.TaskLink.From.get -> object!
+ExChart.Engine.TaskLink.From.init -> void
+ExChart.Engine.TaskLink.TaskLink(object! From, object! To) -> void
+ExChart.Engine.TaskLink.To.get -> object!
+ExChart.Engine.TaskLink.To.init -> void
+ExChart.Engine.TaskLinkState
+ExChart.Engine.TaskLinkState.Fails = 1 -> ExChart.Engine.TaskLinkState
+ExChart.Engine.TaskLinkState.Holds = 0 -> ExChart.Engine.TaskLinkState
+ExChart.Engine.TaskLinkState.Open = 2 -> ExChart.Engine.TaskLinkState
+ExChart.Engine.TaskName
+ExChart.Engine.TaskName.<Clone>$() -> ExChart.Engine.TaskName!
+ExChart.Engine.TaskName.Deconstruct(out string? Text, out double X, out double Y, out bool Heading) -> void
+ExChart.Engine.TaskName.Equals(ExChart.Engine.TaskName? other) -> bool
+ExChart.Engine.TaskName.Heading.get -> bool
+ExChart.Engine.TaskName.Heading.init -> void
+ExChart.Engine.TaskName.TaskName(string? Text, double X, double Y, bool Heading) -> void
+ExChart.Engine.TaskName.Text.get -> string?
+ExChart.Engine.TaskName.Text.init -> void
+ExChart.Engine.TaskName.X.get -> double
+ExChart.Engine.TaskName.X.init -> void
+ExChart.Engine.TaskName.Y.get -> double
+ExChart.Engine.TaskName.Y.init -> void
+ExChart.Engine.TaskText
+ExChart.Engine.TaskText.<Clone>$() -> ExChart.Engine.TaskText!
+ExChart.Engine.TaskText.Anchor.get -> ExChart.Engine.LabelAnchor
+ExChart.Engine.TaskText.Anchor.init -> void
+ExChart.Engine.TaskText.Deconstruct(out string! Text, out double X, out double Y, out ExChart.Engine.LabelAnchor Anchor) -> void
+ExChart.Engine.TaskText.Equals(ExChart.Engine.TaskText? other) -> bool
+ExChart.Engine.TaskText.TaskText(string! Text, double X, double Y, ExChart.Engine.LabelAnchor Anchor) -> void
+ExChart.Engine.TaskText.Text.get -> string!
+ExChart.Engine.TaskText.Text.init -> void
+ExChart.Engine.TaskText.X.get -> double
+ExChart.Engine.TaskText.X.init -> void
+ExChart.Engine.TaskText.Y.get -> double
+ExChart.Engine.TaskText.Y.init -> void
 ExChart.Engine.VerticalAxis.Gap.get -> double
 ExChart.Engine.VerticalAxis.Gap.init -> void
 ExChart.Engine.VerticalAxis.LeftOut.get -> ExChart.Engine.EquatableList<ExChart.Engine.LeftOut>!
@@ -1220,6 +1381,9 @@ override ExChart.Engine.ChartPointRows.ToString() -> string!
 override ExChart.Engine.ChartSpan.Equals(object? obj) -> bool
 override ExChart.Engine.ChartSpan.GetHashCode() -> int
 override ExChart.Engine.ChartSpan.ToString() -> string!
+override ExChart.Engine.ChartTask.Equals(object? obj) -> bool
+override ExChart.Engine.ChartTask.GetHashCode() -> int
+override ExChart.Engine.ChartTask.ToString() -> string!
 override ExChart.Engine.ChartUpdate.Equals(object? obj) -> bool
 override ExChart.Engine.ChartUpdate.GetHashCode() -> int
 override ExChart.Engine.ChartUpdate.ToString() -> string!
@@ -1346,6 +1510,18 @@ override ExChart.Engine.PlacedSpan.ToString() -> string!
 override ExChart.Engine.PlacedTarget.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedTarget.GetHashCode() -> int
 override ExChart.Engine.PlacedTarget.ToString() -> string!
+override ExChart.Engine.PlacedTask.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedTask.GetHashCode() -> int
+override ExChart.Engine.PlacedTask.ToString() -> string!
+override ExChart.Engine.PlacedTaskGroup.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedTaskGroup.GetHashCode() -> int
+override ExChart.Engine.PlacedTaskGroup.ToString() -> string!
+override ExChart.Engine.PlacedTaskLink.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedTaskLink.GetHashCode() -> int
+override ExChart.Engine.PlacedTaskLink.ToString() -> string!
+override ExChart.Engine.PlacedTasks.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedTasks.GetHashCode() -> int
+override ExChart.Engine.PlacedTasks.ToString() -> string!
 override ExChart.Engine.PlacedTotal.GetHashCode() -> int
 override ExChart.Engine.PolarDrawing.Equals(object? obj) -> bool
 override ExChart.Engine.PolarDrawing.GetHashCode() -> int
@@ -1372,6 +1548,18 @@ override ExChart.Engine.SpanEnds.ToString() -> string!
 override ExChart.Engine.TargetValue.Equals(object? obj) -> bool
 override ExChart.Engine.TargetValue.GetHashCode() -> int
 override ExChart.Engine.TargetValue.ToString() -> string!
+override ExChart.Engine.TaskDrawing.Equals(object? obj) -> bool
+override ExChart.Engine.TaskDrawing.GetHashCode() -> int
+override ExChart.Engine.TaskDrawing.ToString() -> string!
+override ExChart.Engine.TaskLink.Equals(object? obj) -> bool
+override ExChart.Engine.TaskLink.GetHashCode() -> int
+override ExChart.Engine.TaskLink.ToString() -> string!
+override ExChart.Engine.TaskName.Equals(object? obj) -> bool
+override ExChart.Engine.TaskName.GetHashCode() -> int
+override ExChart.Engine.TaskName.ToString() -> string!
+override ExChart.Engine.TaskText.Equals(object? obj) -> bool
+override ExChart.Engine.TaskText.GetHashCode() -> int
+override ExChart.Engine.TaskText.ToString() -> string!
 static ExChart.Engine.AxisBreak.operator !=(ExChart.Engine.AxisBreak? left, ExChart.Engine.AxisBreak? right) -> bool
 static ExChart.Engine.AxisBreak.operator ==(ExChart.Engine.AxisBreak? left, ExChart.Engine.AxisBreak? right) -> bool
 static ExChart.Engine.Bins.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartValue?>! values, double? width = null, int? count = null) -> ExChart.Engine.Bins!
@@ -1399,12 +1587,16 @@ static ExChart.Engine.ChartReadings.OfGauge(ExChart.Engine.ChartDefinition! defi
 static ExChart.Engine.ChartReadings.OfMap(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int index) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartReadings.OfPolar(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, ExChart.Engine.ChartMetrics! metrics, int piece) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartReadings.OfSlice(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int slice) -> ExChart.Engine.ChartReading!
+static ExChart.Engine.ChartReadings.OfTask(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int index) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartSeries.Between(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartSpan!>! spans, ExChart.Engine.SpanEnds? ends = null) -> ExChart.Engine.ChartSeries!
 static ExChart.Engine.ChartSeries.Boxes(string! id, string! name, ExChart.Engine.Distribution! distribution) -> ExChart.Engine.ChartSeries!
+static ExChart.Engine.ChartSeries.Planned(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartTask!>! tasks) -> ExChart.Engine.ChartSeries!
 static ExChart.Engine.ChartSpan.operator !=(ExChart.Engine.ChartSpan? left, ExChart.Engine.ChartSpan? right) -> bool
 static ExChart.Engine.ChartSpan.operator ==(ExChart.Engine.ChartSpan? left, ExChart.Engine.ChartSpan? right) -> bool
 static ExChart.Engine.ChartSpec.Read(string! json, System.Func<string!, ExChart.Engine.IChartData?>! tables, System.Collections.Generic.IReadOnlyList<string!>! opened) -> ExChart.Engine.ChartSpecReading!
 static ExChart.Engine.ChartSpec.ReadAsync(string! json, System.Func<string!, ExChart.Engine.IChartSource?>! sources, int pixels, ExChart.Engine.ChartPeriod! period, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<ExChart.Engine.ChartSourceReading!>!
+static ExChart.Engine.ChartTask.operator !=(ExChart.Engine.ChartTask? left, ExChart.Engine.ChartTask? right) -> bool
+static ExChart.Engine.ChartTask.operator ==(ExChart.Engine.ChartTask? left, ExChart.Engine.ChartTask? right) -> bool
 static ExChart.Engine.ChartUpdate.Of(string! seriesId, params System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPoint>! points) -> ExChart.Engine.ChartUpdate!
 static ExChart.Engine.ChartUpdate.Of(string! seriesId, params System.Collections.Generic.IEnumerable<ExChart.Engine.PriceBar>! bars) -> ExChart.Engine.ChartUpdate!
 static ExChart.Engine.ChartUpdate.operator !=(ExChart.Engine.ChartUpdate? left, ExChart.Engine.ChartUpdate? right) -> bool
@@ -1529,6 +1721,14 @@ static ExChart.Engine.PlacedSpan.operator !=(ExChart.Engine.PlacedSpan? left, Ex
 static ExChart.Engine.PlacedSpan.operator ==(ExChart.Engine.PlacedSpan? left, ExChart.Engine.PlacedSpan? right) -> bool
 static ExChart.Engine.PlacedTarget.operator !=(ExChart.Engine.PlacedTarget? left, ExChart.Engine.PlacedTarget? right) -> bool
 static ExChart.Engine.PlacedTarget.operator ==(ExChart.Engine.PlacedTarget? left, ExChart.Engine.PlacedTarget? right) -> bool
+static ExChart.Engine.PlacedTask.operator !=(ExChart.Engine.PlacedTask? left, ExChart.Engine.PlacedTask? right) -> bool
+static ExChart.Engine.PlacedTask.operator ==(ExChart.Engine.PlacedTask? left, ExChart.Engine.PlacedTask? right) -> bool
+static ExChart.Engine.PlacedTaskGroup.operator !=(ExChart.Engine.PlacedTaskGroup? left, ExChart.Engine.PlacedTaskGroup? right) -> bool
+static ExChart.Engine.PlacedTaskGroup.operator ==(ExChart.Engine.PlacedTaskGroup? left, ExChart.Engine.PlacedTaskGroup? right) -> bool
+static ExChart.Engine.PlacedTaskLink.operator !=(ExChart.Engine.PlacedTaskLink? left, ExChart.Engine.PlacedTaskLink? right) -> bool
+static ExChart.Engine.PlacedTaskLink.operator ==(ExChart.Engine.PlacedTaskLink? left, ExChart.Engine.PlacedTaskLink? right) -> bool
+static ExChart.Engine.PlacedTasks.operator !=(ExChart.Engine.PlacedTasks? left, ExChart.Engine.PlacedTasks? right) -> bool
+static ExChart.Engine.PlacedTasks.operator ==(ExChart.Engine.PlacedTasks? left, ExChart.Engine.PlacedTasks? right) -> bool
 static ExChart.Engine.PlacedTotal.operator !=(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.PlacedTotal.operator ==(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.PolarDrawing.operator !=(ExChart.Engine.PolarDrawing? left, ExChart.Engine.PolarDrawing? right) -> bool
@@ -1553,6 +1753,14 @@ static ExChart.Engine.SpanEnds.operator !=(ExChart.Engine.SpanEnds? left, ExChar
 static ExChart.Engine.SpanEnds.operator ==(ExChart.Engine.SpanEnds? left, ExChart.Engine.SpanEnds? right) -> bool
 static ExChart.Engine.TargetValue.operator !=(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
 static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, ExChart.Engine.TargetValue? right) -> bool
+static ExChart.Engine.TaskDrawing.operator !=(ExChart.Engine.TaskDrawing? left, ExChart.Engine.TaskDrawing? right) -> bool
+static ExChart.Engine.TaskDrawing.operator ==(ExChart.Engine.TaskDrawing? left, ExChart.Engine.TaskDrawing? right) -> bool
+static ExChart.Engine.TaskLink.operator !=(ExChart.Engine.TaskLink? left, ExChart.Engine.TaskLink? right) -> bool
+static ExChart.Engine.TaskLink.operator ==(ExChart.Engine.TaskLink? left, ExChart.Engine.TaskLink? right) -> bool
+static ExChart.Engine.TaskName.operator !=(ExChart.Engine.TaskName? left, ExChart.Engine.TaskName? right) -> bool
+static ExChart.Engine.TaskName.operator ==(ExChart.Engine.TaskName? left, ExChart.Engine.TaskName? right) -> bool
+static ExChart.Engine.TaskText.operator !=(ExChart.Engine.TaskText? left, ExChart.Engine.TaskText? right) -> bool
+static ExChart.Engine.TaskText.operator ==(ExChart.Engine.TaskText? left, ExChart.Engine.TaskText? right) -> bool
 ~override ExChart.Engine.DepthRow.Equals(object obj) -> bool
 ~override ExChart.Engine.DepthRow.ToString() -> string
 ~override ExChart.Engine.DrawnBar.Equals(object obj) -> bool

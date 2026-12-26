@@ -1,0 +1,23 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px">
+    <label><input type="checkbox" checked="@_planned" @onchange="e => Show(e.Value is true)" /> Beside what was planned</label>
+</div>
+<ExChart Definition="_definition" Title="The move to the new risk system" Width="760" Height="440"
+         Selected="_selected" OnSelectionChanged="s => _selected = s" />
+<p class="docs-muted">@SystemMove.Say(_selected)</p>
+<ExChart Definition="SystemMove.Night" Title="A night's jobs by machine" Width="760" Height="260" />
+
+@code {
+    private bool _planned;
+    private ChartDefinition _definition = SystemMove.Plan(planned: false);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool planned)
+    {
+        _planned = planned;
+        _definition = SystemMove.Plan(planned);
+    }
+}

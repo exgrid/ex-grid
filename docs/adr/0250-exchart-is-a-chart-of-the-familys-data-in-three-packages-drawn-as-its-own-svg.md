@@ -99,3 +99,5 @@ Consumer computes and may draw as a Heat Map.
 *Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* Levels and Amounts by name may stand around a middle: the shapes of a radar chart, or bars. It is a second way to draw those kinds and no kind of its own.
 
 *Note of 2026-12-25, [ADR-0961](./0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md):* Levels and Amounts by name may stand on a map: a Level is the colour of its region, an Amount a disc whose area is its value. It is a third way to draw those kinds and no kind of its own. The outlines are the Consumer's; the packages ship none.
+
+*Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* a chart may draw tasks from one moment to another, with what waits for what. It draws the dates it is handed. Working out when a task could begin, or which tasks set the end of a plan, is the Consumer's.

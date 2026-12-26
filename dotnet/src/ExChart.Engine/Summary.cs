@@ -27,6 +27,14 @@ public static class ChartSummary
             if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
             return string.Join(" ", parts);
         }
+        if (scene.Tasks is not null)
+        {
+            if (ShownIn(definition, scene).Any(s => Tasks.Of(s).Count > 0)) parts.Add($"{ChartCsv.Title(axis)}, {Across(axis, scene)}.");
+            if (EventMarks.Summary(definition, scene.EventStrip) is { } happened) parts.Add(happened);
+            parts.AddRange(TasksOf(definition, scene));
+            if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
+            return string.Join(" ", parts);
+        }
         parts.Add(scene.Round is { } shape && definition.Series.Count > 0 ? Circles(axis, scene, Round.Name(shape)) : $"{ChartCsv.Title(axis)}, {Across(axis, scene)}.");
         // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
         parts.AddRange(scene.Panels.SelectMany(p => p.ReferenceLines).Where(l => l.Axis == ReferenceAxis.Positions).Select(l => $"{l.Says}.").Distinct());
@@ -102,6 +110,17 @@ public static class ChartSummary
     {
         var shown = scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet();
         return Nodes.Said(definition.Nodes!, definition.Series, [.. definition.Series.Where(s => shown.Contains(s.Id))]);
+    }
+
+    // A chart of tasks (ADR-0962): how many in how many rows, from when to when, and what does not hold.
+    private static IEnumerable<string> TasksOf(ChartDefinition definition, ChartScene scene) =>
+        Tasks.Said(definition.Axis, Tasks.PlanOf(definition), ShownIn(definition, scene), scene.XFrom, scene.XTo);
+
+    // The series that are not hidden.
+    private static List<ChartSeries> ShownIn(ChartDefinition definition, ChartScene scene)
+    {
+        var shown = scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet();
+        return [.. definition.Series.Where(s => shown.Contains(s.Id))];
     }
 
     // What a chart of Profiles shows (ADR-0949): its form, what each column holds of the rows drawn, and how many rows each series has.
@@ -359,7 +378,7 @@ public static class ChartSummary
     /// The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
     /// a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
     /// least and the greatest, each with its position and written as the series writes it, and what it comes to against its
-    /// target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles, Parts, Flows, Stages, Nodes, a gauge and a
+    /// target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles, Parts, Flows, Stages, Nodes, a gauge, tasks and a
     /// volume panel, what <see cref="Of"/> says of it, and after a panel's series what its Stacks add up to, in its words.
     /// </summary>
     /// <param name="definition">The chart.</param>
@@ -377,6 +396,7 @@ public static class ChartSummary
         if (scene.Polar is { } polar) return [.. Around(definition, scene, polar)];
         if (scene.Map is { } map) return [.. OnMap(definition, scene, map)];
         if (scene.Nodes is not null) return NodesOf(definition, scene);
+        if (scene.Tasks is not null) return [.. TasksOf(definition, scene)];
         var axis = definition.Axis;
         var byId = definition.Series.ToDictionary(s => s.Id);
         return [.. scene.Panels.SelectMany(panel =>

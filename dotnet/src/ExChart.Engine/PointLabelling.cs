@@ -93,6 +93,8 @@ internal static class PointLabelling
             return $"'{s.Name}' asks for Point Labels, but a Stage's value is written in its bar or beside it wherever it fits.";
         if (s.Kind == SeriesKind.Node)
             return $"'{s.Name}' asks for Point Labels, but a Node's name is written in its box or beside its dot wherever it fits.";
+        if (s.Kind == SeriesKind.Task)
+            return $"'{s.Name}' asks for Point Labels, but a task has a label of its own, written in its bar or beside it wherever it fits.";
         if (s.Kind == SeriesKind.Profile)
             return $"'{s.Name}' asks for Point Labels, but each of its rows has a value on every column: the tooltip says each.";
         if (s.Sampler is not null)

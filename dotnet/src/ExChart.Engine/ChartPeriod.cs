@@ -92,8 +92,8 @@ public sealed partial record ChartPeriod
         var (from, to) = (double.PositiveInfinity, double.NegativeInfinity);
         foreach (var series in definition.Series)
         {
-            foreach (var point in series.Points)
-                (from, to) = (Math.Min(from, point.X), Math.Max(to, point.X));
+            foreach (var x in Tasks.Held(series))
+                (from, to) = (Math.Min(from, x), Math.Max(to, x));
             if (series.Sampler is { } sampler)
                 (from, to) = (Math.Min(from, sampler.From), Math.Max(to, sampler.To));
         }

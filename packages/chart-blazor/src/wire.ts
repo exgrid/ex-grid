@@ -159,6 +159,10 @@ export interface WireSeries extends WirePoints {
     readonly flows: readonly (readonly [from: string, to: string, value: WireValue, row: WireRow | null])[] | null;
     /** The Nodes of a series of them, each its name, what it says beside that, its value and its Row Key; `null` for any other series (ADR-0954). */
     readonly nodes: readonly (readonly [name: string, detail: string | null, value: WireValue, row: WireRow | null])[] | null;
+    /** The tasks of a series of them, each its row's name, from when to when, whether it is a milestone, how much of it is done, what is written in it, its heading and its Row Key; `null` for any other series (ADR-0962). */
+    readonly tasks: readonly (readonly [
+        name: string, from: WireNumber, to: WireNumber | null, milestone: boolean, done: WireNumber | null, label: string | null, group: string | null, row: WireRow | null,
+    ])[] | null;
     /** What an Amount's bars are read against, `null` where nothing (ADR-0909). */
     readonly target: { readonly name: string; readonly values: readonly (readonly [x: WireNumber, value: WireValue])[] } | null;
     readonly mergeTo: CandlePeriod | null;
@@ -254,6 +258,8 @@ export interface WireDefinition {
         readonly directed: boolean;
         readonly across: boolean | null;
     } | null;
+    /** What waits for what among its tasks, and the series that is said of, `null` where it has none (ADR-0962). */
+    readonly tasks: { readonly links: readonly (readonly [from: WireRow, to: WireRow])[]; readonly among: readonly string[] | null } | null;
     readonly notes: readonly string[];
     /** The chart of everything there is, where this one holds a part of it (ADR-0934). */
     readonly whole: WireDefinition | null;
@@ -535,6 +541,12 @@ function series(s: WireSeries, calls: ScriptCalls, texts: HeldTexts): ChartSerie
             : s.tree !== null ? { parts: s.tree.map(([path, value, row]) => ({ path, value: wireValue(value), ...(row === null ? {} : { row }) })) }
             : s.flows !== null ? { flows: s.flows.map(([from, to, value, row]) => ({ from, to, value: wireValue(value), ...(row === null ? {} : { row }) })) }
             : s.nodes !== null ? { nodes: s.nodes.map(([name, detail, value, row]) => ({ name, value: wireValue(value), ...(detail === null ? {} : { detail }), ...(row === null ? {} : { row }) })) }
+            : s.tasks !== null ? {
+                tasks: s.tasks.map(([name, from, to, milestone, done, label, group, row]) => ({
+                    name, from: wireNumber(from), to: to === null ? null : wireNumber(to), milestone, done: done === null ? null : wireNumber(done),
+                    ...(label === null ? {} : { label }), ...(group === null ? {} : { group }), ...(row === null ? {} : { row }),
+                })),
+            }
             : s.bars === null
             ? { points: points(s, s.name) }
             : {
@@ -654,6 +666,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.polar === null ? {} : { polar: { fill: wire.polar.fill, ...endsOf(wire.polar) } }),
         ...(wire.map === null ? {} : { map: mapDrawing(wire.map, outlines) }),
         ...(wire.nodes === null ? {} : { nodes: { ...wire.nodes, edges: wire.nodes.edges.map(([from, to, text]) => ({ from, to, ...(text === null ? {} : { text }) })) } }),
+        ...(wire.tasks === null ? {} : { tasks: { links: wire.tasks.links.map(([from, to]) => ({ from, to })), ...(wire.tasks.among === null ? {} : { among: wire.tasks.among }) } }),
         firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,
         ...(wire.whole === null ? {} : { whole: readDefinition(wire.whole, calls, new HeldTexts(), outlines) }),

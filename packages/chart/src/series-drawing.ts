@@ -142,6 +142,9 @@ export function drawSeries(series: ChartSeries, axis: ChartAxis, range: DrawingR
         case 'node':
             // The chart chooses where each stands: `TreeLayout` and `NetworkLayout` place them (ADR-0954).
             return seriesDrawing([], []);
+        case 'task':
+            // Its rows are down the page: `TaskLayout` places them (ADR-0962).
+            return seriesDrawing([], []);
         case 'distribution':
             return seriesDrawing([], [], { boxes: boxesOf(series) });
         case 'span':

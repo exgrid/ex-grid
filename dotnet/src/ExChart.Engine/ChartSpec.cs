@@ -209,7 +209,7 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "held", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "outline", "dots", "from", "to", "ends", "target", "columns", "levels", "mirrored", "under", "detail", "text"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "outline", "dots", "from", "to", "ends", "target", "columns", "levels", "mirrored", "under", "detail", "text", "task", "done", "milestone", "group", "after", "links"];
 
     // What is said of a chart of Profiles, of its axis and of its series, which stand on scales of their own and at no positions (ADR-0949).
     internal static readonly string[] ProfileRootKeys = ["version", "title", "axis", "series", "matrix", "notes"];
@@ -253,6 +253,12 @@ public static class ChartSpec
     internal static readonly string[] MapKeys = ["outlines", "places", "centre", "title", "extent"];
     internal static readonly string[] OutlineTableKeys = ["data", "name", "shape"];
     internal static readonly string[] PlaceTableKeys = ["data", "name", "longitude", "latitude"];
+
+    // What is said of a chart of tasks, of its axis and of its series, which run across it in rows of their own names (ADR-0962).
+    internal static readonly string[] TaskRootKeys = ["version", "title", "axis", "series", "eventMarks", "notes"];
+    internal static readonly string[] TaskAxisKeys = ["values", "title", "format", "periods", "shows"];
+    internal static readonly string[] TaskSeriesKeys = ["id", "name", "kind", "data", "task", "from", "to", "done", "milestone", "group", "label", "after", "links", "key", "split", "colourAs"];
+    internal static readonly string[] DoneKeys = ["column", "of"];
     internal static readonly string[] FormKeys = ["kind", "box", "reversal", "read"];
     internal static readonly string[] DepthKeys = ["of", "within", "where"];
     internal static readonly string[] IndicatorKeys = ["kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts"];
@@ -302,6 +308,7 @@ public static class ChartSpec
         ["flow"] = SeriesKind.Flow,
         ["stage"] = SeriesKind.Stage,
         ["node"] = SeriesKind.Node,
+        ["task"] = SeriesKind.Task,
     };
 
     internal static IEnumerable<string> KindNames => Kinds.Keys;
@@ -350,14 +357,14 @@ public static class ChartSpec
         }
         var parts = new List<string> { ChartSummary.Of(reading.Definition, scene, ChartView.All, reading.Title) };
         var laidOut = $"Laid out at {size.Width.ToString("R", CultureInfo.InvariantCulture)} by {size.Height.ToString("R", CultureInfo.InvariantCulture)} pixels, where ";
-        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : scene.Stages is { } stages ? ValuesSaid(stages, laidOut) : scene.Nodes is { } nodes ? JoinedSaid(reading.Definition, nodes, laidOut) : scene.Gauge is { } gauge ? DialsSaid(gauge, laidOut) : scene.Polar is { } polar ? SpokesSaid(reading.Definition, polar, laidOut) : scene.Map is { } map ? StandingSaid(reading.Definition, map, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
+        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : scene.Flows is { } flows ? NodesSaid(reading.Definition, flows, laidOut) : scene.Stages is { } stages ? ValuesSaid(stages, laidOut) : scene.Nodes is { } nodes ? JoinedSaid(reading.Definition, nodes, laidOut) : scene.Gauge is { } gauge ? DialsSaid(gauge, laidOut) : scene.Polar is { } polar ? SpokesSaid(reading.Definition, polar, laidOut) : scene.Map is { } map ? StandingSaid(reading.Definition, map, laidOut) : scene.Tasks is { } tasks ? BesideSaid(tasks, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
         // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
         if (reading.OpensInto.Count > 0)
             parts.Add($"A click on a bar opens it into {string.Join(", then ", reading.OpensInto)}.");
         parts.AddRange(reading.PeriodsInWords());
         parts.AddRange(reading.OtherNamesInWords());
-        // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
-        parts.AddRange(scene.Notes.Except(reading.Definition.Notes.Except(reading.Remarks)));
+        // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812). What does not hold among tasks is said once, though the page says it in two places (ADR-0962).
+        parts.AddRange(scene.Notes.Except(reading.Definition.Notes.Except(reading.Remarks)).Except(scene.Tasks is null ? [] : ChartSummary.Figures(reading.Definition, scene)));
         return new ChartSpecAnswer(true, string.Join(" ", parts), reading);
     }
 
@@ -431,6 +438,14 @@ public static class ChartSpec
         if (placed.Nodes.Count > 0)
             yield return $"{laidOut}{(named == placed.Nodes.Count ? $"every name is written {one}" : $"{named} of {placed.Nodes.Count} names are written {several}")}.";
         if (Nodes.HasValues(definition.Series) && definition.Series.All(s => Nodes.Of(s).All(n => n.Value is not null))) yield return "No value is missing.";
+    }
+
+    // How many of the rows of a chart of tasks have their name beside them (ADR-0962). Its notes say which labels have no room.
+    private static IEnumerable<string> BesideSaid(PlacedTasks placed, string laidOut)
+    {
+        var named = placed.Names.Count(n => n.Text is not null);
+        if (placed.Names.Count > 0)
+            yield return $"{laidOut}{(named == placed.Names.Count ? "every name is written beside its row" : $"{named} of {placed.Names.Count} names are written beside their rows")}.";
     }
 
     // How many of the names Flows run between are written beside them (ADR-0951). Its notes say which flows cannot be drawn, and why.
@@ -759,6 +774,8 @@ public static class ChartSpec
             foreach (var key in new[] { "nodes", "directed", "across" })
                 if (root.TryGetProperty(key, out _))
                     throw Refuse(key, $"{key} says how names that edges join are drawn, and no series here is of kind \"node\".");
+            if (seriesArray.EnumerateArray().Any(SaysTask))
+                return TaskChart(root, axisElement, values, seriesArray, title);
             var stages = seriesArray.EnumerateArray().Any(SaysStage) ? StagesAsked(root, axisElement, values, seriesArray) : null;
             if (stages is null && root.TryGetProperty("stages", out _))
                 throw Refuse("stages", "stages says how the stages something goes through are drawn, and no series here is of kind \"stage\".");
@@ -1406,6 +1423,224 @@ public static class ChartSpec
             string NameAt(string column, string key, int r) => RowName(table.Value(column, r), $"{path}.{key}", handle, r, "names that edges join").Trim();
         }
 
+        // Whether a series of a spec says it is one of tasks (ADR-0962).
+        private static bool SaysTask(JsonElement s) =>
+            s.ValueKind == JsonValueKind.Object && s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() == "task";
+
+        // A series of tasks, and what they wait for where it says so, by the path that does.
+        private sealed record TasksRead(SeriesRead Read, (string Path, List<TaskLink> Links)? Waits);
+
+        // A chart of tasks (ADR-0962): a row of its table is one, in the row of its name, and runs from one moment to another.
+        private ChartSpecReading TaskChart(JsonElement root, JsonElement axisElement, AxisValues values, JsonElement list, string title)
+        {
+            foreach (var (i, own) in list.EnumerateArray().Index())
+                if (!SaysTask(own))
+                    throw Refuse($"series[{i}].kind", $"series[{i}].kind is not \"task\": the rows of a chart of tasks are theirs, and what has values is a chart of its own beside it.");
+            if (values == AxisValues.Labels)
+                throw Refuse("axis.values", "axis.values is \"dates\" or \"numbers\" where a series is of tasks: they run along the axis, and their names, in task, stand beside their rows.");
+            foreach (var key in RootKeys.Except(TaskRootKeys))
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} is not said of a chart of tasks, which has rows and no values{(key == "referenceLines" ? ": a moment, such as today or a deadline, is an event mark" : "")}.");
+            foreach (var key in AxisKeys.Except(TaskAxisKeys))
+                if (axisElement.TryGetProperty(key, out _))
+                    throw Refuse($"axis.{key}", $"axis.{key} is not said of a chart of tasks, which run across a proportional axis, each as long as it takes: axis takes {string.Join(", ", TaskAxisKeys)}.");
+            if (_opened.Count > 0) throw NotOpened(0);
+            var (periods, shows) = PeriodsOfAxis(axisElement, values);
+            var asked = list.EnumerateArray().Select((s, i) => TasksAsked(s, $"series[{i}]", values)).ToList();
+            var waits = asked.Where(a => a.Waits is not null).ToList();
+            if (waits.Count > 1)
+                throw Refuse(waits[1].Waits!.Value.Path, $"{waits[1].Waits!.Value.Path} is said beside {waits[0].Waits!.Value.Path}: what waits for what is said of one series of a chart, such as what was planned or what became of it.");
+            var read = asked.ConvertAll(a => a.Read);
+            var placed = Placed(read);
+            var notes = Notes(root);
+            var uncoded = new ChartAxis { Values = values, Title = String(axisElement, "title", "axis") ?? "", Periods = periods };
+            var axis = uncoded with { FormatCode = String(axisElement, "format", "axis") };
+            Defined("axis.format", () => ChartCodes.CheckAxis(axis, Moments.ClockOf(placed.Select(p => p.Series))));
+            var first = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (own, path, _, _, _, _) in placed)
+            {
+                if (!first.TryAdd(own.Id, path))
+                    throw Refuse($"{path}.id", $"{path}.id \"{own.Id}\" is {first[own.Id]}'s too: each series needs an identity of its own.");
+                Defined(path, () => new ChartDefinition(uncoded, [own]));
+            }
+            var series = placed.Select(p => p.Series).ToList();
+            Defined("", () => new ChartDefinition(axis, series));
+            // The keys of one series are links' own, whatever another series of the same rows calls its tasks.
+            var tasks = waits is not [{ Waits: { } said, Read: var of }] ? null
+                : new TaskDrawing { Links = said.Links, Among = read.Count == 1 ? null : [.. placed.Where(p => p.Own.Series.Id == of.Series.Id).Select(p => p.Series.Id)] };
+            IReadOnlyList<EventMark> events = root.TryGetProperty("eventMarks", out var eventsElement) ? EventMarksOf(eventsElement, values, read, axis, series) : [];
+            notes.AddRange(_remarks);
+            return new ChartSpecReading(title, Defined(waits is [{ Waits.Path: var at }] ? at : "", () => new ChartDefinition(axis, series, notes) { EventMarks = events, Tasks = tasks }))
+            {
+                Remarks = _remarks,
+                Shows = shows,
+                Rows = RowsUnder(placed, null, values),
+            };
+        }
+
+        // The tasks of a series, a row each, and what they wait for.
+        private TasksRead TasksAsked(JsonElement s, string path, AxisValues values)
+        {
+            if (s.ValueKind != JsonValueKind.Object)
+                throw Refuse(path, $"{path} is a JSON object.");
+            Known(s, path, SeriesKeys);
+            foreach (var key in SeriesKeys.Except(TaskSeriesKeys))
+                if (s.TryGetProperty(key, out _))
+                    throw Refuse($"{path}.{key}", $"{path}.{key} is not a task's{(key is "x" or "y" ? ", which begins at the position in from, ends at the one in to, and stands in the row of the name in task" : "")}: it says {string.Join(", ", TaskSeriesKeys.Skip(4))}.");
+            var id = String(s, "id", path) ?? throw Missing(path, "id", "a series' identity, unique in the chart");
+            var name = String(s, "name", path) ?? throw Missing(path, "name", "what its tasks are, such as Plan, said in the legend and the tooltip");
+            var handle = String(s, "data", path) ?? throw Missing(path, "data", "the Data Handle of the table its values are read from");
+            var table = tables(handle) ?? throw Refuse($"{path}.data", $"{path}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
+            var task = Column(s, "task", path, handle, table, required: true)!;
+            var from = Column(s, "from", path, handle, table, required: true)!;
+            var isMoments = s.TryGetProperty("milestone", out var every) && every.ValueKind == JsonValueKind.True;
+            if (isMoments && s.TryGetProperty("to", out _))
+                throw Refuse($"{path}.to", $"{path}.to is not said beside milestone true: each row is then a moment, the one in from.");
+            if (!isMoments && !s.TryGetProperty("to", out _))
+                throw Refuse($"{path}.to", $"{path}.to is missing: the column of where each task ends, its last day where the axis counts days, and blank for one that has no end yet; where every row is a moment, write \"milestone\": true.");
+            var to = Column(s, "to", path, handle, table, required: false);
+            var milestone = isMoments ? null : Column(s, "milestone", path, handle, table, required: false);
+            var group = Column(s, "group", path, handle, table, required: false);
+            var label = Column(s, "label", path, handle, table, required: false);
+            var rowKey = Column(s, "key", path, handle, table, required: false);
+            var split = Column(s, "split", path, handle, table, required: false);
+            var colourAs = String(s, "colourAs", path);
+            var done = DoneOfRows(s, path, handle, table);
+            string? Said(string? column, int r) => column is not null && WhereText(table.Value(column, r)) is var text && !string.IsNullOrWhiteSpace(text) ? text : null;
+            var tasks = new List<ChartTask>();
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                var own = RowName(table.Value(task, r), $"{path}.task", handle, r, "names of tasks");
+                if (string.IsNullOrWhiteSpace(own))
+                    throw Refuse($"{path}.task", $"{path}.task: row {r + 1} of \"{handle}\" has no name, and nothing else says which row it stands in.");
+                if (table.Value(from, r) is not { } begins)
+                    throw Refuse($"{path}.from", $"{path}.from: row {r + 1} of \"{handle}\", \"{own}\", has no beginning, and stands nowhere: leave out the rows of what is not planned yet.");
+                tasks.Add(new(own, Position(begins, values, $"{path}.from", handle, r), to is not null && table.Value(to, r) is { } ends ? Position(ends, values, $"{path}.to", handle, r) : null)
+                {
+                    Milestone = isMoments || (milestone is not null && SaysYes(table.Value(milestone, r), $"{path}.milestone", handle, r)),
+                    Done = done?[r],
+                    Label = Said(label, r),
+                    Group = Said(group, r),
+                    Row = rowKey is null ? null : Key(table.Value(rowKey, r), $"{path}.key", handle, r),
+                });
+            }
+            var read = new SeriesRead(ChartSeries.Planned(id, name, tasks), split is null ? null : SplitValues(table, split, $"{path}.split", handle, _ => true), null, null, colourAs, null,
+                [.. Enumerable.Range(0, tasks.Count).Select(n => (double)n)], null, null, null, null, false, null, handle, new(table, null, split, rowKey, null, null, null));
+            return new(read, WaitsAsked(s, path, name, handle, table, task, rowKey, tasks));
+        }
+
+        // How much of each row's task is done, as a share, from a column that counts to 1 or to what `of` says; null where the spec names none, and in a row that does not say.
+        private static double?[]? DoneOfRows(JsonElement s, string path, string handle, IChartData table)
+        {
+            if (!s.TryGetProperty("done", out var said))
+                return null;
+            var at = $"{path}.done";
+            var isWhole = said.ValueKind == JsonValueKind.Object;
+            if (isWhole) Known(said, at, DoneKeys);
+            var column = isWhole ? Column(said, "column", at, handle, table, required: true)! : Column(s, "done", path, handle, table, required: true)!;
+            var of = 1d;
+            var isCounted = isWhole && said.TryGetProperty("of", out var counted);
+            if (isCounted && !(said.GetProperty("of") is { ValueKind: JsonValueKind.Number } number && number.TryGetDouble(out of) && double.IsFinite(of) && of > 0))
+                throw Refuse($"{at}.of", $"{at}.of is a number above zero: what the column counts to where a task is all done, such as 100.");
+            return [.. Values(table, column, at, handle).Select((value, r) =>
+            {
+                if (value is not { } held) return (double?)null;
+                var share = held.ToDouble() / of;
+                return share >= 0 && share <= 1 ? share
+                    : throw Refuse(at, $"{at}: row {r + 1} of \"{handle}\" holds {Ranking.Figure(held)}, and what is done runs from 0 to {of.ToString(CultureInfo.InvariantCulture)}{(isCounted ? "" : $"; of a column that counts to 100, write {{\"column\": \"{column}\", \"of\": 100}}")}.");
+            })];
+        }
+
+        // Whether a cell says yes, for a column of true and false however a table holds them: as such, or written as text or as 1 or 0; a blank one says no.
+        private static bool SaysYes(object? value, string path, string handle, int row)
+        {
+            var text = ColumnText(value).Trim();
+            return text.ToLowerInvariant() switch
+            {
+                "true" or "yes" or "1" => true,
+                "" or "false" or "no" or "0" => false,
+                _ => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds \"{text}\", which says neither yes nor no: a milestone's row holds true, yes or 1, and another's false, no, 0 or nothing."),
+            };
+        }
+
+        // What the tasks of a series wait for: a column of their own rows with the keys of the ones each waits for, or a table of links. A task is known by its key, or by its
+        // name where it has none.
+        private (string Path, List<TaskLink> Links)? WaitsAsked(JsonElement s, string path, string name, string handle, IChartData table, string task, string? rowKey, List<ChartTask> tasks)
+        {
+            var isAfter = s.TryGetProperty("after", out _);
+            var isTable = s.TryGetProperty("links", out var own);
+            if (!isAfter && !isTable)
+                return null;
+            if (isAfter && isTable)
+                throw Refuse($"{path}.links", $"{path}.links is not said beside after: what a task waits for is in a column of its own row, in after, or in a table of links.");
+            var keys = tasks.ConvertAll(t => t.Row as string ?? t.Name);
+            var places = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (var r = 0; r < keys.Count; r++)
+                if (!places.TryAdd(keys[r], r))
+                    throw rowKey is null
+                        ? Refuse($"{path}.task", $"{path}.task: rows {places[keys[r]] + 1} and {r + 1} of \"{handle}\" are both \"{keys[r]}\", so a link could not say which it means: name the column that tells them apart in key.")
+                        : Refuse($"{path}.key", $"{path}.key: rows {places[keys[r]] + 1} and {r + 1} of \"{handle}\" both have \"{keys[r]}\", so a link could not say which it means.");
+            var at = isAfter ? $"{path}.after" : $"{path}.links";
+            var read = isAfter ? LinksInRows() : LinksOfTable();
+            var links = read.Distinct().ToList();
+            if (links.Count < read.Count)
+                Remark($"{name}: {Grouped(read.Count)} links are {Grouped(links.Count)}, one for every two tasks.");
+            return (at, links);
+
+            string Held(string key, string where, string of, int r) =>
+                places.ContainsKey(key) ? key : throw Refuse(where, $"{where}: row {r + 1} of \"{of}\" says \"{key}\", and no row of \"{handle}\" has that in \"{rowKey ?? task}\".");
+
+            string KeyIn(IChartData of, string column, string where, string called, int r)
+            {
+                var value = of.Value(column, r);
+                return string.IsNullOrWhiteSpace(Text(value)) ? "" : rowKey is null ? RowName(value, where, called, r, "names of tasks") : Key(value, where, called, r);
+            }
+
+            // In the rows of the tasks themselves: a cell holds the key of the one waited for, or those of several, parted by commas or semicolons as project tools write them.
+            List<TaskLink> LinksInRows()
+            {
+                var column = Column(s, "after", path, handle, table, required: true)!;
+                var found = new List<TaskLink>();
+                for (var r = 0; r < table.RowCount; r++)
+                {
+                    var text = KeyIn(table, column, at, handle, r);
+                    foreach (var key in text.Length == 0 ? [] : places.ContainsKey(text) ? [text] : text.Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        if (key == keys[r])
+                            throw Refuse(at, $"{at}: row {r + 1} of \"{handle}\" says that \"{key}\" waits for itself.");
+                        found.Add(new(Held(key, at, handle, r), keys[r]));
+                    }
+                }
+                return found;
+            }
+
+            // In a table of their own, a row each: the task waited for, and the one that waits.
+            List<TaskLink> LinksOfTable()
+            {
+                if (own.ValueKind != JsonValueKind.Object)
+                    throw Refuse(at, $"{at} is a JSON object, such as {{\"data\": \"links\", \"from\": \"task\", \"to\": \"waiting\"}}.");
+                Known(own, at, EdgeKeys);
+                var called = String(own, "data", at) ?? throw Missing(at, "data", "the Data Handle of the links' table");
+                var held = tables(called) ?? throw Refuse($"{at}.data", $"{at}.data \"{called}\" is not known: name a Data Handle a capability returned.");
+                var from = Column(own, "from", at, called, held, required: true)!;
+                var to = Column(own, "to", at, called, held, required: true)!;
+                var found = new List<TaskLink>();
+                for (var r = 0; r < held.RowCount; r++)
+                {
+                    var (a, b) = (KeyIn(held, from, $"{at}.from", called, r), KeyIn(held, to, $"{at}.to", called, r));
+                    if (a.Length == 0 || b.Length == 0)
+                    {
+                        var key = a.Length == 0 ? "from" : "to";
+                        throw Refuse($"{at}.{key}", $"{at}.{key}: row {r + 1} of \"{called}\" is blank, and a link is of two tasks: the one waited for, and the one that waits.");
+                    }
+                    if (a == b)
+                        throw Refuse($"{at}.to", $"{at}.to: row {r + 1} of \"{called}\" says that \"{a}\" waits for itself.");
+                    found.Add(new(Held(a, $"{at}.from", called, r), Held(b, $"{at}.to", called, r)));
+                }
+                return found;
+            }
+        }
+
         // A chart of flows between names (ADR-0951): one series, a row of which is a flow, or runs through a name in each of its levels, which are then the columns.
         private ChartSpecReading FlowChart(JsonElement root, JsonElement axisElement, AxisValues values, JsonElement list, string title)
         {
@@ -1721,8 +1956,8 @@ public static class ChartSpec
                     sought[seriesId] = stood = new([], [], []);
                     for (var r = 0; r < table.RowCount; r++)
                     {
-                        // A Profile, a Part, a Flow and a Node stand at their place among their series' own (ADR-0949, ADR-0950, ADR-0951, ADR-0954).
-                        if ((of.Series.Kind is not (SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow or SeriesKind.Node) ? PlaceOf(of, r, bins, values) : IsOfSplit(of, r) ? stood.All.Count : null) is not { } at) continue;
+                        // A Profile, a Part, a Flow, a Node and a task stand at their place among their series' own (ADR-0949, ADR-0950, ADR-0951, ADR-0954, ADR-0962).
+                        if ((of.Series.Kind is not (SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow or SeriesKind.Node or SeriesKind.Task) ? PlaceOf(of, r, bins, values) : IsOfSplit(of, r) ? stood.All.Count : null) is not { } at) continue;
                         stood.All.Add(r);
                         AddTo(stood.At, at, r);
                         if (key is not null) AddTo(stood.Keyed, Key(table.Value(key, r), "", of.Own.Handle, r), r);
@@ -2239,7 +2474,7 @@ public static class ChartSpec
                 }
                 if (colourAs is not null)
                     throw Refuse($"{path}.colourAs", $"{path}.colourAs is not said beside split: each value of the split has a colour of its own.");
-                var drawnAsBars = series.Kind is SeriesKind.Amount or SeriesKind.Change or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Stage;
+                var drawnAsBars = series.Kind is SeriesKind.Amount or SeriesKind.Change or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Stage or SeriesKind.Task;
                 var nth = splitIn.GetValueOrDefault((drawnAsBars, series.Panel));
                 splitIn[(drawnAsBars, series.Panel)] = nth + 1;
                 var lineStyle = line ?? (nth > 0 && !drawnAsBars ? Appearance.LinePatterns[nth % Appearance.LinePatterns.Length] : null);
@@ -2290,6 +2525,7 @@ public static class ChartSpec
                 : s.Profiles is { } profiles ? s with { Profiles = Pick(profiles) }
                 : s.Parts is { } parts ? s with { Parts = Pick(parts), ColourBy = s.ColourBy is { } by ? by with { Values = Pick(by.Values) } : null }
                 : s.Flows is { } flows ? s with { Flows = Pick(flows) }
+                : s.Tasks is { } tasks ? s with { Tasks = Pick(tasks) }
                 : s.Nodes is { } nodes ? s with { Nodes = Pick(nodes) } : s with { Points = Pick(s.Points) };
             return own with
             {
@@ -3365,10 +3601,13 @@ public static class ChartSpec
             if (kind != SeriesKind.Span)
                 foreach (var end in new[] { "from", "to", "ends" })
                     if (s.TryGetProperty(end, out _))
-                        throw Refuse($"{path}.{end}", $"{path}.{end} belongs to a span, which lies between two values{(end == "ends" ? "" : ", and to a flow, which runs between two names")}; a series of kind \"{kindText}\" does {(end == "ends" ? "not" : "neither")}.");
+                        throw Refuse($"{path}.{end}", $"{path}.{end} belongs to a span, which lies between two values{(end == "ends" ? "" : ", to a flow, which runs between two names, and to a task, which runs between two moments")}; a series of kind \"{kindText}\" does {(end == "ends" ? "not" : "none of them")}.");
             foreach (var joined in new[] { "under", "detail", "text" })
                 if (s.TryGetProperty(joined, out _))
                     throw Refuse($"{path}.{joined}", $"{path}.{joined} belongs to a node, a name that edges join to others; a series of kind \"{kindText}\" is of none.");
+            foreach (var ofTask in new[] { "task", "done", "milestone", "group", "after", "links" })
+                if (s.TryGetProperty(ofTask, out _))
+                    throw Refuse($"{path}.{ofTask}", $"{path}.{ofTask} belongs to a task, which runs from one moment to another in a row of its own name; a series of kind \"{kindText}\" has none.");
             if (s.TryGetProperty("levels", out _))
                 throw Refuse($"{path}.levels", $"{path}.levels belongs to a part, which stands in a tree of names, and to a flow, which runs through columns of them; a series of kind \"{kindText}\" does neither.");
             if (s.TryGetProperty("columns", out _))

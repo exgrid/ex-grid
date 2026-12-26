@@ -75,3 +75,5 @@ refuses circles: none of the three is read along an axis.
 *Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* a Board's `sync` refuses a polar chart as well, whose names go around a middle and stand along no axis.
 
 *Note of 2026-12-25, [ADR-0961](./0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md):* a Board's `sync` refuses a map as well, whose names stand along no axis.
+
+*Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* a chart of tasks shares its range with the others of a `sync` and not the reading, which is a task and no position.

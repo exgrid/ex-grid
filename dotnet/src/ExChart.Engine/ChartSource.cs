@@ -210,8 +210,8 @@ public static class ChartSource
                 throw new ChartSpecRefusedException(path, $"{path} is not an object: each series names its id, name, kind, data, x and y.");
             foreach (var p in s.EnumerateObject())
             {
-                // What a distribution's whiskers reach, and what a span lies between, are refused with their kinds, below, or by the reader where they are said of another.
-                if (!SeriesKeys.Contains(p.Name) && ChartSpec.SeriesKeys.Contains(p.Name) && p.Name is not ("whiskers" or "outline" or "dots" or "from" or "to" or "ends" or "columns" or "levels"))
+                // What a distribution's whiskers reach, what a span lies between, and what a task says of itself, are refused with their kinds, below, or by the reader where they are said of another.
+                if (!SeriesKeys.Contains(p.Name) && ChartSpec.SeriesKeys.Contains(p.Name) && p.Name is not ("whiskers" or "outline" or "dots" or "from" or "to" or "ends" or "columns" or "levels" or "mirrored" or "task" or "done" or "milestone" or "group" or "after" or "links"))
                     throw new ChartSpecRefusedException($"{path}.{p.Name}", p.Name == "stack"
                         ? $"{path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel."
                         : p.Name == "noRow" ? $"{path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are."

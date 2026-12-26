@@ -12,7 +12,7 @@ import { forecastRefusal } from './forecast';
 import { heldRefusal } from './held';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartFlow, ChartNode, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, GaugeDrawing, HeatMap, MapDrawing, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget, StageDrawing,
+    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartFlow, ChartNode, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, GaugeDrawing, HeatMap, MapDrawing, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget, StageDrawing, TaskDrawing,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { boxesRefusal } from './price-boxes';
@@ -30,6 +30,7 @@ import { nodeDrawing, nodeRefusal, valueOf } from './nodes';
 import { partDrawing, partRefusal, writePath } from './parts';
 import { profileDrawing, profileRefusal } from './profiles';
 import { roundRefusal } from './round';
+import { doneOf, heldPositions, heldTasks, taskRefusal, type HeldTasks } from './tasks';
 import { stageDrawing, stageRefusal } from './stages';
 import { partsWritten, writesDate } from './ticks';
 import { spanRefusal } from './spans';
@@ -39,7 +40,7 @@ import { ownUpdate, updatedSeries } from './updates';
 import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writeObject, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
 
-const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part', 'flow', 'stage', 'node']);
+const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part', 'flow', 'stage', 'node', 'task']);
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
@@ -66,7 +67,7 @@ export function chartAxis(options: ChartAxisOptions): ChartAxis {
 }
 
 /** The Clock of the series' positions (ADR-0816), or `undefined` where they have none, as a chart checked before its rows are read. */
-export function clockOfSeries(series: readonly Pick<ChartSeries, 'points' | 'sampler'>[]): AxisClock | undefined {
+export function clockOfSeries(series: readonly Pick<ChartSeries, 'points' | 'sampler' | 'tasks'>[]): AxisClock | undefined {
     let clock: AxisClock | undefined;
     const take = (x: number): void => {
         if (isDatePosition(x)) {
@@ -74,8 +75,8 @@ export function clockOfSeries(series: readonly Pick<ChartSeries, 'points' | 'sam
             clock = clock === undefined ? own : finerClock(clock, own);
         }
     };
-    for (const { points, sampler } of series) {
-        points.forEach(p => { take(p.x); });
+    for (const { points, sampler, tasks } of series) {
+        heldPositions(tasks === undefined ? { points } : { points, tasks }).forEach(take);
         if (sampler !== undefined) {
             take(sampler.from);
             take(sampler.to);
@@ -92,7 +93,7 @@ function timed(axis: ChartAxis, series: readonly ChartSeries[]): ChartAxis {
     const { formatCode } = axis;
     // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0816: a chart with no position is one of days, which has nothing to say yet
     const clock = clockOfSeries(series) ?? 'day';
-    const saysInFull = formatCode !== undefined && !tellsApart(formatCode, new Set(series.flatMap(s => s.points.flatMap(p => (isDatePosition(p.x) ? [p.x] : [])))));
+    const saysInFull = formatCode !== undefined && !tellsApart(formatCode, new Set(series.flatMap(s => heldPositions(s).filter(isDatePosition))));
     return Object.freeze({ ...axis, clock, saysInFull });
 }
 
@@ -165,9 +166,11 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
     const parts = options.parts === undefined ? undefined : checkedParts(options.parts, where);
     const flows = options.flows === undefined ? undefined : checkedFlows(options.flows, where);
     const nodes = options.nodes === undefined ? undefined : checkedNodes(options.nodes, where);
+    const tasks = options.tasks === undefined ? undefined : Object.freeze(options.tasks.map(t => Object.freeze({ ...t })));
     // A Distribution's are its boxes' medians (ADR-0907), a Span series' where each ends (ADR-0908), a Profile series' one a row, at no height (ADR-0949), and a
-    // Part's, a Flow's and a Node's one each, with its value (ADR-0950, ADR-0951, ADR-0954).
-    const points: readonly ChartPoint[] = nodes !== undefined ? nodes.map((n, x) => Object.freeze({ x, y: valueOf(n), name: n.name, ...(n.row === undefined ? {} : { row: n.row }) }))
+    // Part's, a Flow's and a Node's one each, with its value (ADR-0950, ADR-0951, ADR-0954). So is a task's, with the share of it that is done (ADR-0962).
+    const points: readonly ChartPoint[] = tasks !== undefined ? tasks.map((t, x) => Object.freeze({ x, y: doneOf(t), name: t.name, ...(t.row === undefined ? {} : { row: t.row }) }))
+        : nodes !== undefined ? nodes.map((n, x) => Object.freeze({ x, y: valueOf(n), name: n.name, ...(n.row === undefined ? {} : { row: n.row }) }))
         : flows !== undefined ? flows.map(({ from, to, value, row }, x) => Object.freeze({ x, y: value, name: `${from} → ${to}`, ...(row === undefined ? {} : { row }) }))
         : parts !== undefined ? parts.map(({ path, value, row }, x) => Object.freeze({ x, y: value, name: writePath([options.name, ...path]), ...(row === undefined ? {} : { row }) }))
         : profiles !== undefined ? profiles.map(({ name, row }, x) => Object.freeze({ x, y: null, ...(name === undefined ? {} : { name }), ...(row === undefined ? {} : { row }) }))
@@ -180,7 +183,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
     const effectiveKeys: AppearanceKeys = Object.freeze(keys === undefined ? { colour: options.id } : { ...keys });
     const kind = options.kind;
     const reachesZero = kind === 'amountPerPeriod' || kind === 'amount'
-        || (kind === 'observation' || kind === 'priceRange' || kind === 'distribution' || kind === 'span' || kind === 'profile' || kind === 'part' || kind === 'flow' || kind === 'node' ? options.fromZero === true : options.fromZero !== false);
+        || (kind === 'observation' || kind === 'priceRange' || kind === 'distribution' || kind === 'span' || kind === 'profile' || kind === 'part' || kind === 'flow' || kind === 'node' || kind === 'task' ? options.fromZero === true : options.fromZero !== false);
     const scaled = (values: readonly (ChartValue | null)[], title: string): readonly (ChartValue | null)[] =>
         Object.freeze(values.map(v => checkedValue(v, () => `${where}'s ${title}`)));
     // The Consumer's function answers at the boundary as a point does: a value it cannot be is refused where
@@ -226,6 +229,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         ...(parts === undefined ? {} : { parts }),
         ...(flows === undefined ? {} : { flows }),
         ...(nodes === undefined ? {} : { nodes }),
+        ...(tasks === undefined ? {} : { tasks }),
         ...(options.target === undefined ? {} : { target: checkedTarget(options.target, where) }),
         ...(options.interval === undefined ? {} : { interval: checkedInterval(options.interval, where) }),
         ...(options.xInterval === undefined ? {} : { xInterval: checkedInterval(options.xInterval, where) }),
@@ -395,6 +399,8 @@ export interface ChartDefinitionOptions {
     readonly stages?: StageDrawing;
     /** How its Nodes are drawn, and the Edges that join them (ADR-0954); as a tree by default. */
     readonly nodes?: NodeDrawing;
+    /** What its tasks wait for (ADR-0962). */
+    readonly tasks?: TaskDrawing;
     /** That its one series is read on dials, an arc as long as each value or as its share of its target (ADR-0959); as bars or marks by default. */
     readonly gauge?: GaugeDrawing;
     /** That its names stand around a middle and its values are read outward (ADR-0960): Levels as the shapes of a radar chart, Amounts as bars. */
@@ -434,6 +440,7 @@ export class ChartDefinition {
     readonly #flows: Required<FlowDrawing> | undefined;
     readonly #stages: Required<StageDrawing> | undefined;
     readonly #nodes: Required<NodeDrawing> | undefined;
+    readonly #tasks: HeldTasks | undefined;
     readonly #gauge: GaugeAsked | undefined;
     readonly #polar: PolarDrawing | undefined;
     readonly #map: HeldMap | undefined;
@@ -479,6 +486,11 @@ export class ChartDefinition {
         }
         this.#nodes = nodeDrawing(this.#series, options.nodes);
         const beside = { referenceLines, eventMarks, axisBreaks, round: options.round, heatMap: options.heatMap };
+        const taskProblem = taskRefusal(options.tasks, this.#axis, this.#series, beside);
+        if (taskProblem !== undefined) {
+            throw new ChartRefusedError(taskProblem);
+        }
+        this.#tasks = heldTasks(this.#series, options.tasks);
         const gaugeProblem = gaugeRefusal(options.gauge, this.#axis, this.#series, beside);
         if (gaugeProblem !== undefined) {
             throw new ChartRefusedError(gaugeProblem);
@@ -615,6 +627,11 @@ export class ChartDefinition {
         return this.#nodes;
     }
 
+    /** What its tasks wait for (ADR-0962); `undefined` for a chart that has none. */
+    get tasks(): HeldTasks | undefined {
+        return this.#tasks;
+    }
+
     /** How its series is read on dials (ADR-0959); `undefined` for a chart that is not. */
     get gauge(): GaugeAsked | undefined {
         return this.#gauge;
@@ -693,6 +710,7 @@ export class ChartDefinition {
             ...(this.#flows === undefined ? {} : { flows: this.#flows }),
             ...(this.#stages === undefined ? {} : { stages: this.#stages }),
             ...(this.#nodes === undefined ? {} : { nodes: this.#nodes }),
+            ...(this.#tasks === undefined ? {} : { tasks: this.#tasks }),
             ...(this.#gauge === undefined ? {} : { gauge: this.#gauge }),
             ...(this.#polar === undefined ? {} : { polar: this.#polar }),
             ...(this.#map === undefined ? {} : { map: this.#map }),
@@ -943,6 +961,8 @@ function notLying(s: ChartSeries): string | undefined {
             return 'is a Flow, which runs between names and along no axis';
         case 'node':
             return 'is of Nodes, which stand along no axis';
+        case 'task':
+            return 'is of tasks, whose rows are down the page and which run across it';
         default:
             return unreachable(s.kind);
     }
@@ -999,9 +1019,9 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         if (s.kind === 'observation' && s.sampler !== undefined) {
             throw new ChartRefusedError(`'${s.name}' is an Observation, which is handed in as its points, not as a function.`);
         }
-        const unplaced = logarithmic ? s.points.find(p => !(p.x > 0)) : undefined;
+        const unplaced = logarithmic ? heldPositions(s).find(x => !(x > 0)) : undefined;
         if (unplaced !== undefined) {
-            throw new ChartRefusedError(`'${s.name}' has a point at ${roundTrip(unplaced.x)}, which a logarithmic axis cannot place: every position must be above zero.`);
+            throw new ChartRefusedError(`'${s.name}' has a point at ${roundTrip(unplaced)}, which a logarithmic axis cannot place: every position must be above zero.`);
         }
         if (logarithmic && s.sampler !== undefined && !(s.sampler.from > 0)) {
             throw new ChartRefusedError(`'${s.name}' is sampled from ${roundTrip(s.sampler.from)}, which a logarithmic axis cannot place: every position must be above zero.`);

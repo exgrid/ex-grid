@@ -228,6 +228,8 @@ export function kindName(kind: SeriesKind): string {
             return 'Stage';
         case 'node':
             return 'Node';
+        case 'task':
+            return 'Task';
         default:
             return unreachable(kind);
     }

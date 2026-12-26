@@ -253,16 +253,18 @@ internal static class BoardSight
             return [];
         var definition = view.Reading.Definition;
         // Circles, columns read together, parts of a whole and flows stand at no names along an axis, and stages, names that edges join and dials say themselves which have no room.
-        if (definition.Axis.Values != AxisValues.Labels || definition.Round is not null || definition.Profiles is not null || definition.Parts is not null || definition.Flows is not null || definition.Stages is not null || definition.Nodes is not null || definition.Gauge is not null)
+        // The rows of tasks have their names beside them, whatever runs along the axis (ADR-0962).
+        if ((definition.Axis.Values != AxisValues.Labels && definition.Tasks is null) || definition.Round is not null || definition.Profiles is not null || definition.Parts is not null || definition.Flows is not null || definition.Stages is not null || definition.Nodes is not null || definition.Gauge is not null)
             return [];
         try
         {
             var scene = ChartScene.Build(definition, new ChartMetrics(px, height), new ChartView(view.HiddenSeries, null, null, null));
             // A name that is not on the map at all is told with the chart itself.
-            var names = scene.Map is { } map ? map.Names.Count : definition.Axis.Labels.Count;
-            var written = scene.Map is { } drawn ? drawn.Names.Count(n => n.Text is not null) : scene.Polar is { } polar ? names - polar.Unnamed : scene.XTicks.Count(tick => tick.Label is not null);
+            var own = scene.Tasks is { } tasks ? tasks.Names.Select(n => n.Text is not null).ToList() : scene.Map?.Names.Select(n => n.Text is not null).ToList();
+            var names = own?.Count ?? definition.Axis.Labels.Count;
+            var written = own is not null ? own.Count(isWritten => isWritten) : scene.Polar is { } polar ? names - polar.Unnamed : scene.XTicks.Count(tick => tick.Label is not null);
             var (wide, high) = (string.Create(CultureInfo.InvariantCulture, $"{px:N0} pixels wide"), string.Create(CultureInfo.InvariantCulture, $"{Math.Round(height):N0} pixels high"));
-            var (where, room) = scene.Map is not null || scene.Polar is not null ? (scene.Map is null ? "around" : "on", $"{wide} and {high}") : definition.Axis.Down ? ("beside", high) : ("under", wide);
+            var (where, room) = own is not null || scene.Polar is not null ? (scene.Tasks is not null ? "beside" : scene.Map is null ? "around" : "on", $"{wide} and {high}") : definition.Axis.Down ? ("beside", high) : ("under", wide);
             return written >= names ? []
                 : [string.Create(CultureInfo.InvariantCulture, $"{written:N0} of its {names:N0} names are written {where} it: there is no room for the others at {room}.")];
         }

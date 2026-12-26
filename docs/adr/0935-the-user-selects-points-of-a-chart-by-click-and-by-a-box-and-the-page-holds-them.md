@@ -96,3 +96,5 @@ range to narrow, and a plain drag narrows what is chosen: it chooses where nothi
 *Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* a Selected Point of a polar chart is a Level's or an Amount's, as in the line and the bars it would otherwise be.
 
 *Note of 2026-12-25, [ADR-0961](./0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md):* a Selected Point of a map is a Level's or an Amount's. A click on a region chooses every series' point at its name, and `onPointClick` is told of the Level's where it has one.
+
+*Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* a Selected Point of a chart of tasks is a task, by its place in its series and its Row Key. A click on a heading's bracket selects every task under it. No box is drawn over them: with Shift held a drag narrows as it does without.

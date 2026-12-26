@@ -57,6 +57,9 @@ function outsideBins(s: ChartSeries): string | undefined {
             return 'a Stage';
         case 'node':
             return 'of Nodes';
+        case 'task':
+            // Refused with what else of an axis tasks do not take (ADR-0962).
+            return undefined;
         default:
             return unreachable(s.kind);
     }

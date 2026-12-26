@@ -16,10 +16,11 @@ import type { PlacedMap } from './map-layout';
 import { mapReadings } from './maps';
 import type { PlacedPolar } from './polar-layout';
 import type { PlacedStages } from './stage-layout';
+import type { PlacedTasks } from './task-layout';
 import { buildScene, type ChartScene } from './scene';
 import { spansOf } from './spans';
 import { ChartSpecRefusedError, readChartSpec, type ChartSpecReading } from './spec';
-import { chartSummary } from './summary';
+import { chartFigures, chartSummary } from './summary';
 import { contourNotes } from './contours';
 import { surfaceSummary } from './surface-mesh';
 import { ChartRefusedError } from './values';
@@ -76,15 +77,15 @@ export function answerChartSpec(
         }
         throw error;
     }
-    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : scene.nodes !== null ? joinedSaid(definition, scene.nodes, metrics) : scene.gauge !== null ? dialsSaid(scene.gauge, metrics) : scene.polar !== null ? spokesSaid(definition, scene.polar, metrics) : scene.map !== null ? standingSaid(definition, scene.map, metrics) : pointsSaid(definition, scene, metrics))];
+    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : scene.nodes !== null ? joinedSaid(definition, scene.nodes, metrics) : scene.gauge !== null ? dialsSaid(scene.gauge, metrics) : scene.polar !== null ? spokesSaid(definition, scene.polar, metrics) : scene.map !== null ? standingSaid(definition, scene.map, metrics) : scene.tasks !== null ? besideSaid(scene.tasks, metrics) : pointsSaid(definition, scene, metrics))];
     // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
     const { opensInto } = reading;
     if (opensInto.length > 0) {
         parts.push(`A click on a bar opens it into ${opensInto.join(', then ')}.`);
     }
     parts.push(...reading.periodsInWords(), ...reading.otherNamesInWords());
-    // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
-    parts.push(...except(scene.notes, definition.notes.filter(n => !reading.remarks.includes(n))));
+    // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812). What does not hold among tasks is said once, though the page says it in two places (ADR-0962).
+    parts.push(...except(scene.notes, [...definition.notes.filter(n => !reading.remarks.includes(n)), ...(scene.tasks === null ? [] : chartFigures(definition, scene))]));
     return { accepted: true, text: parts.join(' '), reading };
 }
 
@@ -166,6 +167,12 @@ function joinedSaid({ series }: ChartDefinition, { nodes }: PlacedNodes, metrics
     const where = nodes.some(n => n.box !== null) ? ['in its box', 'in their boxes'] as const : ['beside its dot', 'beside their dots'] as const;
     return [...(nodes.length === 0 ? [] : [`${laidOut(metrics)} ${named === nodes.length ? `every name is written ${where[0]}` : `${String(named)} of ${String(nodes.length)} names are written ${where[1]}`}.`]),
         ...(hasValues(series) && series.every(s => nodesOf(s).every(n => valueOf(n) !== null)) ? ['No value is missing.'] : [])];
+}
+
+// How many of the rows of a chart of tasks have their name beside them (ADR-0962). Its notes say which labels have no room.
+function besideSaid({ names }: PlacedTasks, metrics: ChartMetrics): readonly string[] {
+    const written = names.filter(n => n.text !== null).length;
+    return names.length === 0 ? [] : [`${laidOut(metrics)} ${written === names.length ? 'every name is written beside its row' : `${String(written)} of ${String(names.length)} names are written beside their rows`}.`];
 }
 
 // The distinct lines of `lines` that `said` does not hold, in their order, as C#'s `Except` gives them.

@@ -35,6 +35,13 @@ public static partial class ChartCsv
                 Row(sb, row, sanitizeFormulas);
             return sb.ToString();
         }
+        if (definition.Tasks is not null)
+        {
+            Row(sb, [.. TaskColumns.Select(c => c.Header)], sanitizeFormulas);
+            foreach (var row in TaskRows(definition, metrics, view))
+                Row(sb, [.. TaskColumns.Select(c => c.Value(row))], sanitizeFormulas);
+            return sb.ToString();
+        }
         var named = definition.Series.Any(s => s.Kind == SeriesKind.Observation);
         Row(sb, named ? ["Series", "Point", Title(definition.Axis), "Value", "Kind", "Method"] : ["Series", Title(definition.Axis), "Value", "Kind", "Method"], sanitizeFormulas);
         foreach (var (s, points) in Shown(definition, metrics, view ?? ChartView.All))
@@ -122,6 +129,8 @@ public static partial class ChartCsv
             return new ChartTable(["From", "To", "Series", flows.Title], FlowRows(definition, metrics, view).Select(f => (IReadOnlyList<string>)[f.From, f.To, f.Series, f.Value]).ToList());
         if (definition.Nodes is { } nodes)
             return NodesTable(definition, nodes, metrics, view);
+        if (definition.Tasks is not null)
+            return TasksTable(definition, metrics, view);
         var shown = Shown(definition, metrics, view ?? ChartView.All);
         var events = ShownEvents(definition, metrics, view ?? ChartView.All);
         // A scatter's points share positions across, so its table is a row per point, never a column
@@ -235,6 +244,58 @@ public static partial class ChartCsv
         var quantity = Nodes.HasValues(d.Series) ? drawing.Title : "";
         return NodeRows(d, drawing, metrics, view).Select(r => (IReadOnlyList<string>)[r.Name, r.To, r.Edge, r.Detail, r.Series, r.IsEdge ? "" : quantity, r.Value, r.IsEdge ? "edge" : "node"])
             .Prepend(["Name", JoinedTitle(drawing), "Edge", "Detail", "Series", "Quantity", "Value", "Kind"]);
+    }
+
+    // A task a row (ADR-0962), those in the range shown whole: the heading and the row it stands in, from when to when and how long, how far it is done, what is written in it, what
+    // it waits for, its series, and whether it is a task, one without an end yet or a milestone. What happened follows, an Event Mark a row.
+    private sealed record TaskFileRow(string Name, string From, string Kind)
+    {
+        public string Group { get; init; } = "";
+        public string To { get; init; } = "";
+        public string Length { get; init; } = "";
+        public string Done { get; init; } = "";
+        public string Label { get; init; } = "";
+        public string Waits { get; init; } = "";
+        public string Series { get; init; } = "";
+    }
+
+    private static readonly (string Header, Func<TaskFileRow, string> Value)[] TaskColumns =
+    [
+        ("Group", r => r.Group), ("Task", r => r.Name), ("From", r => r.From), ("To", r => r.To), ("Length", r => r.Length), ("Done", r => r.Done), ("Label", r => r.Label),
+        ("Waits for", r => r.Waits), ("Series", r => r.Series), ("Kind", r => r.Kind),
+    ];
+
+    private static List<TaskFileRow> TaskRows(ChartDefinition d, ChartMetrics metrics, ChartView? view)
+    {
+        var (_, visible, from, to, _, _, _, _) = ChartScene.Frame(d, metrics, view ?? ChartView.All);
+        var plan = Tasks.PlanOf(d);
+        var rows = new List<TaskFileRow>();
+        for (var i = 0; i < plan.Tasks.Count; i++)
+        {
+            var (series, _, task) = plan.Tasks[i];
+            if (!visible.Contains(series, ReferenceEqualityComparer.Instance) || !Tasks.IsWithin(d.Axis, task, from, to))
+                continue;
+            rows.Add(new(task.Name, X(d.Axis, task.From), task.Milestone ? "milestone" : task.To is null ? "no end yet" : "task")
+            {
+                Group = task.Group ?? "",
+                To = task.Milestone || task.To is not { } end ? "" : X(d.Axis, end),
+                Length = Tasks.LengthSaid(d.Axis, task) ?? "",
+                Done = task.Done?.ToString(CultureInfo.InvariantCulture) ?? "",
+                Label = task.Label ?? "",
+                Waits = string.Join("; ", plan.Links.Where(l => l.To == i).Select(l => plan.Tasks[l.From].Task.Name)),
+                Series = series.Name,
+            });
+        }
+        rows.AddRange(ShownEvents(d, metrics, view ?? ChartView.All).Select(mark => new TaskFileRow(EventMarks.Write(mark), Place(d.Axis, mark.At), "event")));
+        return rows;
+    }
+
+    // A column nothing is in is left out, and so is the kind where every row is a task that has ended.
+    private static ChartTable TasksTable(ChartDefinition d, ChartMetrics metrics, ChartView? view)
+    {
+        var rows = TaskRows(d, metrics, view);
+        var columns = TaskColumns.Where(c => c.Header is "Task" or "From" or "To" or "Series" || rows.Exists(r => c.Value(r) is not ("" or "task"))).ToList();
+        return new ChartTable(columns.Select(c => c.Header).ToList(), rows.Select(r => (IReadOnlyList<string>)columns.Select(c => c.Value(r)).ToList()).ToList());
     }
 
     // The names of a part at every level, an empty one where it ends early (ADR-0950).

@@ -72,6 +72,9 @@ public enum SeriesKind
 
     /// <summary>One thing by its name, which Edges join to others: a box in a tree or a dot in a network, where the chart places it (<see cref="ChartSeries.Nodes"/>, ADR-0954).</summary>
     Node,
+
+    /// <summary>Something that runs from one moment to another, in a row of its own name: a bar as long as it takes, or a diamond at a moment (<see cref="ChartSeries.Tasks"/>, ADR-0962).</summary>
+    Task,
 }
 
 /// <summary>What a point of a Change is in its walk (ADR-0751).</summary>

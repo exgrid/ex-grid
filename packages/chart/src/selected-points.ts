@@ -11,6 +11,8 @@ import { lowerBound } from './numbers';
 import type { PlacedNodes } from './node-layout';
 import type { PlacedPart } from './part-layout';
 import type { PlacedStage } from './stage-layout';
+import type { PlacedTasks } from './task-layout';
+import type { TaskPlan } from './tasks';
 import { writePath } from './parts';
 import { bandsOf, dotAt, heightsOf, isInBox, linePlace, profilesOf, type PlacedProfiles } from './profiles';
 import { onAxis, standingIn, yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
@@ -21,7 +23,7 @@ import { labelName } from './values';
 /**
  * A point of a chart the user has chosen (ADR-0935): never a pixel nor a mark. A point that has a Row Key is known by it,
  * and any other by its series and its position, so two of one series at one position are selected together. A row of a Profile
- * series stands at no one position: its own is its place among the series' rows, from 0 (ADR-0949).
+ * series stands at no one position, nor does a task: its own is its place among the series' rows, from 0 (ADR-0949, ADR-0962).
  */
 export interface SelectedPoint {
     /** The series' identity, as the Chart Definition gives it. */
@@ -60,6 +62,10 @@ function holds(s: ChartSeries, i: number): boolean {
     }
     // A Node is there by its name, whether it has a value or not (ADR-0954).
     if (s.nodes !== undefined) {
+        return true;
+    }
+    // And a task by its row and when it is, however far it is done (ADR-0962).
+    if (s.tasks !== undefined) {
         return true;
     }
     const { y, part } = elementAt(s.points, i);
@@ -261,6 +267,16 @@ export function pointsOfJoined({ nodes, edges }: PlacedNodes, index: number): Ch
     const points = new Map<string, Set<number>>();
     for (const { seriesId, point } of [elementAt(nodes, from), elementAt(nodes, to)]) {
         points.set(seriesId, new Set([...(points.get(seriesId) ?? noneOf), point]));
+    }
+    return points;
+}
+
+/** The point of a task, or those of every task under a heading (ADR-0962). */
+export function pointsOfTasks({ tasks, groups }: PlacedTasks, plan: TaskPlan, index: number): ChosenPoints {
+    const points = new Map<string, Set<number>>();
+    for (const i of index < tasks.length ? [elementAt(tasks, index).task] : elementAt(groups, index - tasks.length).tasks) {
+        const { series: { id }, point } = elementAt(plan.tasks, i);
+        points.set(id, new Set([...(points.get(id) ?? noneOf), point]));
     }
     return points;
 }

@@ -16,6 +16,7 @@ import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
 import { flowsSaid } from './flows';
 import { nodesSaid } from './nodes';
+import { planIn, tasksOf, tasksSaid } from './tasks';
 import { partsSaid } from './parts';
 import { gaugeSaid } from './gauges';
 import type { PlacedMap } from './map-layout';
@@ -73,6 +74,12 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     }
     if (scene.nodes !== null) {
         parts.push(...nodesOfChartSaid(definition, scene), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
+        return parts.join(' ');
+    }
+    if (scene.tasks !== null) {
+        const happened = summaryOfEvents(definition.eventMarks, axis, definition.series, scene.eventStrip);
+        parts.push(...(shownIn(definition, scene).every(s => tasksOf(s).length === 0) ? [] : [`${axisTitle(axis)}, ${shownRange(axis, scene)}.`]), ...(happened === undefined ? [] : [happened]), ...tasksOfChartSaid(definition, scene),
+            ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
         return parts.join(' ');
     }
     parts.push(scene.round !== null && definition.series.length > 0 ? circles(definition, scene, scene.round) : `${axisTitle(axis)}, ${shownRange(axis, scene)}.`);
@@ -452,6 +459,9 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
     if (scene.nodes !== null) {
         return Object.freeze(nodesOfChartSaid(definition, scene));
     }
+    if (scene.tasks !== null) {
+        return Object.freeze(tasksOfChartSaid(definition, scene));
+    }
     const byId = new Map(definition.series.map(s => [s.id, s] as const));
     return Object.freeze(scene.panels.flatMap(panel => {
         const said = panel.series.map(piece => {
@@ -474,6 +484,16 @@ const nodesOfChartSaid = ({ series: all, nodes }: ChartDefinition, { panels }: C
     const shown = new Set(panels.flatMap(p => p.series.map(s => s.id)));
     return nodesSaid(defined(nodes, 'how the Nodes are drawn'), all, all.filter(s => shown.has(s.id)));
 };
+
+// A chart of tasks (ADR-0962): how many in how many rows, from when to when, and what does not hold.
+const tasksOfChartSaid = (definition: ChartDefinition, scene: ChartScene): readonly string[] =>
+    tasksSaid(definition.axis, planIn(definition), shownIn(definition, scene), scene.xFrom, scene.xTo);
+
+// The series that are not hidden.
+function shownIn({ series: all }: ChartDefinition, { panels }: ChartScene): readonly ChartSeries[] {
+    const shown = new Set(panels.flatMap(p => p.series.map(s => s.id)));
+    return all.filter(s => shown.has(s.id));
+}
 
 // A series read on dials (ADR-0959): its form and its scale, and what stands on each.
 const dialsSaid = ({ axis, series: [s], gauge, referenceLines }: ChartDefinition, { panels }: ChartScene): readonly string[] =>

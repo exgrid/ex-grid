@@ -94,3 +94,5 @@ not need, and a cell needs its own.
 ## Later
 
 Ends of the scale given by the Consumer, so that two heat maps can be compared by colour; Reference Lines, Event Marks and Forecast Parts; a down axis; a calendar of weeks and weekdays.
+
+*Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* a chart of tasks draws no row where a line would have no two pixels, and says so, as a heat map does.

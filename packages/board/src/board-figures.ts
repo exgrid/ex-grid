@@ -225,7 +225,9 @@ function stretchOf({ range, reading: { definition } }: BoundChartView): { readon
     if (range === undefined) return {};
     if (range.period === undefined || range.from !== undefined) return range;
     let [first, last] = [Infinity, -Infinity];
-    for (const { points } of definition.series) for (const { x } of points) [first, last] = [Math.min(first, x), Math.max(last, x)];
+    for (const { points, tasks = [] } of definition.series) {
+        for (const x of [...points.map(p => p.x), ...tasks.flatMap(t => (t.to === null ? [t.from] : [t.from, t.to]))]) [first, last] = [Math.min(first, x), Math.max(last, x)];
+    }
     if (first > last) return {};
     const from = periodStart(range.period, last, definition.axis.clock);
     return from <= first ? {} : { from, to: last };

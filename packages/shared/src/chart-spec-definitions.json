@@ -86,7 +86,7 @@
     "properties": {
       "id": { "type": "string", "description": "Its identity, unique in the chart." },
       "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-      "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile", "part", "flow", "stage", "node"] },
+      "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile", "part", "flow", "stage", "node", "task"] },
       "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
       "x": { "type": "string", "description": "The column of its positions across, or of a node's names; left out only beside round, for one circle, beside gauge, for one dial, and for a node with from and to." },
       "y": { "type": "string", "description": "The column of its values; every kind but priceRange, profile and a span with from and to, and left out for an amount on an axis with bins and for a node without a quantity. A part's is its size and a flow's how wide it is: name a magnitude, and for a part colour by a value of either sign." },
@@ -118,7 +118,7 @@
       "close": { "type": "string", "description": "A priceRange's close column." },
       "volume": { "type": "string", "description": "A priceRange's volume column, optional." },
       "mergeTo": { "enum": ["minute", "fiveMinutes", "fifteenMinutes", "halfHour", "hour", "fourHours", "day", "week", "month", "quarter", "year"], "description": "A priceRange's candle period; else the finest that fits the width." },
-      "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
+      "label": { "type": "string", "description": "A column naming each point, for its tooltip; a task's is written on its bar, such as who does it." },
       "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
       "stack": { "type": "string", "description": "The stack of an amount or a level, for quantities that add up: a panel's series naming the same one stand on top of one another, amounts as bars and levels as areas, and their total is said under this name." },
       "share": { "type": "boolean", "description": "Whether a series of a stack is drawn as its share of the stack's total, on an axis from 0% to 100%: give it to every series of the stack. Leave it out where the total matters as well." },
@@ -251,11 +251,44 @@
         "type": "boolean",
         "description": "true draws every value of a distribution as a dot beside those as high: for up to some hundreds of rows a position. With outline too, the outline stands on one side of the box and the dots on the other."
       },
-      "from": { "type": "string", "description": "A span's column of where it begins: the lower value, or the first of two that ends names. A flow's, of the name it comes from. A node's, where a row is an edge, of the one name it joins, or the one above; the axis is then {\"values\": \"labels\"} and says nothing else, as for every node." },
-      "to": { "type": "string", "description": "A span's column of where it ends. A flow's, of the name it goes to: where that is another flow's from, the one goes on into the other. A node's, of the other name." },
+      "from": { "type": "string", "description": "A span's column of where it begins: the lower value, or the first of two that ends names. A flow's, of the name it comes from. A node's, where a row is an edge, of the one name it joins, or the one above; the axis is then {\"values\": \"labels\"} and says nothing else, as for every node. A task's, of its first day, or of the moment it begins at." },
+      "to": { "type": "string", "description": "A span's column of where it ends. A flow's, of the name it goes to: where that is another flow's from, the one goes on into the other. A node's, of the other name. A task's, of its last day, or of the moment it ends at; blank for one with no end yet, and left out where milestone is true." },
       "under": { "type": "string", "description": "A node's column of the one above it: its name, or its key where key is given; blank for one at the top." },
       "detail": { "type": "string", "description": "A node's column of a second line under its name, such as a job title." },
       "text": { "type": "string", "description": "The column of what is written beside each edge of a node, such as the share owned, where the rows say the edges in under or in from and to." },
+      "task": { "type": "string", "description": "A task's column of names, such as what is to be done: each is a row, its name beside it, and rows with one name share theirs. Its rows run along an axis of dates or numbers." },
+      "done": {
+        "description": "A task's column of how much of it is done, from 0 to 1, or with of what it counts to, such as {\"column\": \"percent\", \"of\": 100}.",
+        "anyOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["column"],
+            "properties": {
+              "column": { "type": "string" },
+              "of": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        ]
+      },
+      "milestone": {
+        "description": "A task's column of true for a moment with no length, such as a sign-off, drawn as a diamond at from; or true where every row is one.",
+        "anyOf": [{ "type": "string" }, { "const": true }]
+      },
+      "group": { "type": "string", "description": "A task's column of the heading its row stands under, such as a phase or a team." },
+      "after": { "type": "string", "description": "A task's column of what it waits for: the key, or the name, of a task that ends before it begins, or several parted by commas; blank for none. Each is an arrow, and the chart says which do not hold." },
+      "links": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["data", "from", "to"],
+        "description": "What waits for what, in place of after, from a table of its own, a row each.",
+        "properties": {
+          "data": { "type": "string", "description": "The Data Handle of the links' table." },
+          "from": { "type": "string", "description": "Its column of the task waited for." },
+          "to": { "type": "string", "description": "Its column of the task that waits." }
+        }
+      },
       "ends": {
         "anyOf": [
           {
@@ -318,7 +351,7 @@
       },
       "colour": { "$ref": "#/$defs/colour" },
       "size": { "$ref": "#/$defs/size" },
-      "key": { "type": "string", "description": "An observation's or a node's column of keys, which its edges name; a node without one is known by its name, which no other may share." },
+      "key": { "type": "string", "description": "An observation's, a node's or a task's column of keys, which its edges, or its after or links, name; a node or a task without one is known by its name, which no other may then share." },
       "edges": { "$ref": "#/$defs/edges" },
       "tooltip": {
         "type": "array",
@@ -336,7 +369,7 @@
       },
       "split": {
         "type": "string",
-        "description": "A column whose values each become a series, such as desk in a table of date, desk and pnl: a line or a bar a desk, named and coloured by it, at most 50. Needed wherever rows share an x; not beside edges, colour or size. A flow's gives its bands their colours, such as by the kind of each row; without it they take those of the first of its levels. A node's colours its names, such as by office."
+        "description": "A column whose values each become a series, such as desk in a table of date, desk and pnl: a line or a bar a desk, named and coloured by it, at most 50. Needed wherever rows share an x; not beside edges, colour or size. A flow's gives its bands their colours, such as by the kind of each row; without it they take those of the first of its levels. A node's colours its names, such as by office, and a task's its bars, such as by team."
       },
       "line": { "enum": ["solid", "dashed", "dotted", "dashDotted"], "description": "The line's pattern, such as dashed for a plan; by default solid." },
       "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },

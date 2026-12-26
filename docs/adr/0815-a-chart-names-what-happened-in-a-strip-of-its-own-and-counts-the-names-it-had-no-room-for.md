@@ -124,3 +124,5 @@ Change was refused.*
 - **A click on an event**, which would tell the Consumer which one, is with the clicks of the third stage of the list.
 - **A span with a text**, such as an outage of three days, is a band's (ADR-0814), which has a name and no text.
 - **Bars whose positions run down** ([ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md)): the strip would stand at the side. Until then an Event Mark on such a chart is refused, in a sentence that says so.
+
+*Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* an Event Mark on a chart of tasks is a moment for all of its rows, such as today or a deadline. A milestone is a task's, in a row.

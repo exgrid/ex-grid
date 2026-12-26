@@ -10,7 +10,7 @@ import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, AxisBreak, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, EventMark, ForecastPart, GaugeDrawing, HeatMap, MapDrawing, MapOutline, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler, StageDrawing,
+    AxisScale, EventMark, ForecastPart, GaugeDrawing, HeatMap, MapDrawing, MapOutline, NodeDrawing, PartDrawing, PointLabels, ChartTask, TaskDrawing, PolarDrawing, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler, StageDrawing,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
@@ -26,7 +26,7 @@ import { indicatorOf, indicatorRecipes, type IndicatorRule } from '../src/indica
 import { marketDepthOf, type DepthRow } from '../src/market-depth';
 import { priceFormKinds, priceFormOf, type PriceFormKind, type PriceFormRule } from '../src/price-forms';
 import { cumulativeOf, rankingOf } from '../src/ranking';
-import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfGauge, readingOfMap, readingOfMark, readingOfNode, readingOfPart, readingOfPolar, readingOfSlice, readingOfStage } from '../src/reading';
+import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfGauge, readingOfMap, readingOfMark, readingOfNode, readingOfPart, readingOfPolar, readingOfSlice, readingOfStage, readingOfTask } from '../src/reading';
 import { cellAt } from '../src/heat-map';
 import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
@@ -359,6 +359,10 @@ export class ChartCase {
                     // The Nodes one after another, and then the Edges drawn between them (ADR-0954).
                     return readingOfNode(d, laid, whole(allow(at, 'at', ['node'])['node'], 'node'));
                 }
+                if (isObject(at) && at['task'] !== undefined) {
+                    // The tasks one after another, and then the brackets of the headings (ADR-0962).
+                    return readingOfTask(d, laid, whole(allow(at, 'at', ['task'])['task'], 'task'));
+                }
                 if (isObject(at) && at['mark'] !== undefined) {
                     return readingOfMark(d, laid, whole(allow(at, 'at', ['mark'])['mark'], 'mark'));
                 }
@@ -598,7 +602,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'nodes', 'gauge', 'polar', 'map', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'nodes', 'gauge', 'polar', 'map', 'tasks', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
@@ -621,6 +625,7 @@ export class ChartCase {
             ...optionalPart('gauge', optional(d, 'gauge', gaugeDrawn)),
             ...optionalPart('polar', optional(d, 'polar', polarDrawn)),
             ...optionalPart('map', optional(d, 'map', mapDrawn)),
+            ...optionalPart('tasks', optional(d, 'tasks', tasksDrawn)),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
             ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
@@ -730,10 +735,10 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'held', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share', 'mirrored', 'profiles', 'parts', 'flows', 'nodes',
+            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share', 'mirrored', 'profiles', 'parts', 'flows', 'nodes', 'tasks',
         ]);
         const id = string(e['id'], 'a series\' id');
-        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part', 'flow', 'stage', 'node'], 'SeriesKind'));
+        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part', 'flow', 'stage', 'node', 'task'], 'SeriesKind'));
         return {
             id,
             name: string(e['name'], 'a series\' name'),
@@ -787,6 +792,7 @@ export class ChartCase {
                 const [from, to, value, row] = list(f, 'a flow');
                 return { from: string(from, 'a name'), to: string(to, 'a name'), value: chartValue(value), ...(row === undefined ? {} : { row: rowKey(row) }) };
             }))),
+            ...optionalPart('tasks', optional(e, 'tasks', v => list(v, 'tasks').map(taskOf))),
             ...optionalPart('nodes', optional(e, 'nodes', v => list(v, 'nodes').map(one => {
                 // A Node by its name alone, or with its second line, its value and its Row Key.
                 if (typeof one === 'string') {
@@ -1385,6 +1391,30 @@ function nodesDrawn(given: Json): NodeDrawing {
         }))),
         ...optionalPart('directed', optional(g, 'directed', v => boolean(v, 'directed'))),
         ...optionalPart('across', optional(g, 'across', v => boolean(v, 'across'))),
+    };
+}
+
+// A task: its row, from when to when, `null` where it has no end yet, and what it says of itself (ADR-0962).
+function taskOf(given: Json): ChartTask {
+    const t = allow(given, 'a task', ['name', 'from', 'to', 'milestone', 'done', 'label', 'group', 'row']);
+    return {
+        name: string(t['name'], 'name'), from: position(t['from']), to: t['to'] === null || t['to'] === undefined ? null : position(t['to']),
+        ...optionalPart('milestone', optional(t, 'milestone', v => boolean(v, 'milestone'))),
+        ...(t['done'] === undefined ? {} : { done: t['done'] === null ? null : number(t['done']) }),
+        ...optionalPart('label', optional(t, 'label', v => string(v, 'label'))), ...optionalPart('group', optional(t, 'group', v => string(v, 'group'))),
+        ...(t['row'] === undefined ? {} : { row: rowKey(t['row']) }),
+    };
+}
+
+// What a chart's tasks wait for, each link by the keys of its two (ADR-0962).
+function tasksDrawn(given: Json): TaskDrawing {
+    const g = allow(given, 'tasks', ['links', 'among']);
+    return {
+        ...optionalPart('links', optional(g, 'links', v => list(v, 'links').map(l => {
+            const [from, to] = list(l, 'a link');
+            return { from: rowKey(from), to: rowKey(to) };
+        }))),
+        ...optionalPart('among', optional(g, 'among', v => list(v, 'among').map(id => string(id, 'among')))),
     };
 }
 

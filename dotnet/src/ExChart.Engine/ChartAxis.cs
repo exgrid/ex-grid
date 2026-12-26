@@ -196,7 +196,7 @@ public sealed record ChartAxis
     {
         if (Values != AxisValues.Dates) return this;
         var clock = Moments.ClockOf(series) ?? AxisClock.Day;
-        var saysInFull = CodeRefusal is null && ReadCode is { } code && !TellsApart(code, series.SelectMany(s => s.Points).Select(p => p.X).Where(Moments.IsDate).ToHashSet());
+        var saysInFull = CodeRefusal is null && ReadCode is { } code && !TellsApart(code, series.SelectMany(Tasks.Held).Where(Moments.IsDate).ToHashSet());
         return clock == Clock && saysInFull == SaysInFull ? this : this with { Clock = clock, SaysInFull = saysInFull };
     }
 
