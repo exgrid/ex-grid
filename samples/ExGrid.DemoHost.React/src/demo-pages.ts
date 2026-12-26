@@ -179,6 +179,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'A quarter\'s requests for a quote and how many got as far as each step, a lane for each kind of client, as a funnel or a pyramid, down the page or across it.',
     },
     {
+        route: 'chart-gauge', title: 'How much of its limit each desk uses', group: 'ExChart',
+        description: 'What each desk has used of its limit, what it made or lost and one level on a scale of its own, a dial each or a ring of one, with those chosen by a click said under the chart.',
+    },
+    {
         route: 'chart-nodes', title: 'Names and what joins them', group: 'ExChart',
         description: 'Who reports to whom on a trading floor and who owns how much of whom, as trees of boxes, and who deals with whom in a market, as a network the chart places, with those chosen by a click on a name or on what joins two said under the chart.',
     },

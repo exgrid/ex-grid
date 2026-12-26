@@ -299,7 +299,7 @@ function freely(ends: Stretch, logarithmic: boolean, clock: ChartAxis['clock'] |
 const byNumber = (a: number, b: number): number => a - b;
 
 /**
- * What a chart is zoomed along, from its scene laid out whole, or `null` where there is nothing to zoom: circles have no axis, columns are read together, and Parts, Flows and Nodes stand along none, and Stages are read together. `seen` is how far the chart
+ * What a chart is zoomed along, from its scene laid out whole, or `null` where there is nothing to zoom: circles have no axis, columns are read together, and Parts, Flows, Nodes and dials stand along none, and Stages are read together. `seen` is how far the chart
  * was seen to reach before it was narrowed, which a definition read again for the range alone does not say (ADR-0344).
  */
 export function zoomAxesOf(definition: ChartDefinition, view: ChartView, whole: ChartScene, seen: Stretch | null): ZoomAxes | null {

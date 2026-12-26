@@ -88,7 +88,7 @@
       "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
       "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile", "part", "flow", "stage", "node"] },
       "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
-      "x": { "type": "string", "description": "The column of its positions across, or of a node's names; left out only beside round, for one circle, and for a node with from and to." },
+      "x": { "type": "string", "description": "The column of its positions across, or of a node's names; left out only beside round, for one circle, beside gauge, for one dial, and for a node with from and to." },
       "y": { "type": "string", "description": "The column of its values; every kind but priceRange, profile and a span with from and to, and left out for an amount on an axis with bins and for a node without a quantity. A part's is its size and a flow's how wide it is: name a magnitude, and for a part colour by a value of either sign." },
       "columns": {
         "type": "array",

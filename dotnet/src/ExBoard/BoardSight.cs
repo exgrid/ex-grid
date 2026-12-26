@@ -252,8 +252,8 @@ internal static class BoardSight
         if (view.Thinned || view.Refusal is not null)
             return [];
         var definition = view.Reading.Definition;
-        // Circles, columns read together, parts of a whole and flows stand at no names along an axis, and stages and names that edges join say themselves which have no room.
-        if (definition.Axis.Values != AxisValues.Labels || definition.Round is not null || definition.Profiles is not null || definition.Parts is not null || definition.Flows is not null || definition.Stages is not null || definition.Nodes is not null)
+        // Circles, columns read together, parts of a whole and flows stand at no names along an axis, and stages, names that edges join and dials say themselves which have no room.
+        if (definition.Axis.Values != AxisValues.Labels || definition.Round is not null || definition.Profiles is not null || definition.Parts is not null || definition.Flows is not null || definition.Stages is not null || definition.Nodes is not null || definition.Gauge is not null)
             return [];
         try
         {

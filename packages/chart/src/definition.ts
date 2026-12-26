@@ -12,7 +12,7 @@ import { forecastRefusal } from './forecast';
 import { heldRefusal } from './held';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartFlow, ChartNode, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, HeatMap, NodeDrawing, PartDrawing, PointLabels, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget, StageDrawing,
+    AppearanceKeys, AxisBreak, AxisClock, ChartAxis, ChartAxisOptions, ChartFlow, ChartNode, ChartPart, ChartPoint, ChartProfile, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, FlowDrawing, GaugeDrawing, HeatMap, NodeDrawing, PartDrawing, PointLabels, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget, StageDrawing,
 } from './model';
 import { elementAt, unreachable } from './must';
 import { boxesRefusal } from './price-boxes';
@@ -21,6 +21,7 @@ import { pointScaleRefusal } from './point-scales';
 import { isPeriodChoice, periodsAreWritten } from './periods';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
+import { gaugeDrawing, gaugeRefusal, type GaugeAsked } from './gauges';
 import { heatRefusal } from './heat-map';
 import { flowDrawing, flowRefusal } from './flows';
 import { nodeDrawing, nodeRefusal, valueOf } from './nodes';
@@ -392,6 +393,8 @@ export interface ChartDefinitionOptions {
     readonly stages?: StageDrawing;
     /** How its Nodes are drawn, and the Edges that join them (ADR-0954); as a tree by default. */
     readonly nodes?: NodeDrawing;
+    /** That its one series is read on dials, an arc as long as each value or as its share of its target (ADR-0959); as bars or marks by default. */
+    readonly gauge?: GaugeDrawing;
     /**
      * Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this
      * chart draws a part of, so that what is left of it looks as it did there. None by default.
@@ -425,6 +428,7 @@ export class ChartDefinition {
     readonly #flows: Required<FlowDrawing> | undefined;
     readonly #stages: Required<StageDrawing> | undefined;
     readonly #nodes: Required<NodeDrawing> | undefined;
+    readonly #gauge: GaugeAsked | undefined;
     readonly #firstKeys: readonly AppearanceKeys[];
     readonly #whole: ChartDefinition | undefined;
     // What an update says it was made from, which keeps none of what this chart holds (ADR-0938), and how this one came of others, if it did.
@@ -466,6 +470,11 @@ export class ChartDefinition {
             throw new ChartRefusedError(nodeProblem);
         }
         this.#nodes = nodeDrawing(this.#series, options.nodes);
+        const gaugeProblem = gaugeRefusal(options.gauge, this.#axis, this.#series, { referenceLines, eventMarks, axisBreaks, round: options.round, heatMap: options.heatMap });
+        if (gaugeProblem !== undefined) {
+            throw new ChartRefusedError(gaugeProblem);
+        }
+        this.#gauge = gaugeDrawing(this.#series, options.gauge);
         validatePacked(this.#axis, this.#series);
         const inBoxes = boxesRefusal(this.#axis, this.#series);
         if (inBoxes !== undefined) {
@@ -585,6 +594,11 @@ export class ChartDefinition {
         return this.#nodes;
     }
 
+    /** How its series is read on dials (ADR-0959); `undefined` for a chart that is not. */
+    get gauge(): GaugeAsked | undefined {
+        return this.#gauge;
+    }
+
     /** The Appearance Keys that take their looks before those of its own series (ADR-0936). */
     get firstKeys(): readonly AppearanceKeys[] {
         return this.#firstKeys;
@@ -648,6 +662,7 @@ export class ChartDefinition {
             ...(this.#flows === undefined ? {} : { flows: this.#flows }),
             ...(this.#stages === undefined ? {} : { stages: this.#stages }),
             ...(this.#nodes === undefined ? {} : { nodes: this.#nodes }),
+            ...(this.#gauge === undefined ? {} : { gauge: this.#gauge }),
             ...(this.#whole === undefined ? {} : { whole: this.#whole }),
         };
     }

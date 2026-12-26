@@ -80,5 +80,5 @@ export function againstTarget(s: ChartSeries, x: number, value: ChartValue | nul
     return value !== null && toNumber(value) > 0 && toNumber(at.value) > 0 ? `${writeReached(toNumber(value) / toNumber(at.value))} of ${said}` : said;
 }
 
-// A share that may pass the whole, never written as the whole where it is not (ADR-0909).
-const writeReached = (share: number): string => (share > 1 && share < 1.0005 ? '>100%' : writeShare(share));
+/** A share that may pass the whole, never written as the whole where it is not (ADR-0909). */
+export const writeReached = (share: number): string => (share > 1 && share < 1.0005 ? '>100%' : writeShare(share));

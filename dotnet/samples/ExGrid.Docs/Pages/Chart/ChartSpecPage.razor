@@ -181,6 +181,12 @@
             others or in a loop, are refused by their row or their names. The answer says how many levels a tree has and who has the most under them, or which names of a network have the most Edges and in how many pieces it falls apart.
         </p>
         <p>
+            <code>"gauge"</code> at the top of the spec (ADR-0959) reads its one <code>amount</code> or <code>level</code> on <a href="exchart/series#gauges">dials</a>: <code>"dials"</code>, one for each name in <code>x</code>, or
+            <code>"rings"</code>, as the "A dial a desk" button shows. Beside a <code>target</code> each is the share of it. An object says where the scale ends too, as <code>{ "from": 0.8, "to": 1.6 }</code>, which a
+            <code>level</code> needs. <code>x</code> may be left out for a table of one row, whose dial then has the series' name. The answer gives the scale and every name's value with what it is of; past eight names, the highest and
+            the lowest.
+        </p>
+        <p>
             <code>"mirrored"</code> (ADR-0955) on an <code>amount</code> stands its bars <a href="exchart/series#bars-back-to-back">back to back</a> with the others': <code>true</code> for a series from a column of its own, or beside a
             <code>split</code> the values of it that run the other way, as <code>"mirrored": ["Put"]</code> in the "Puts and calls" button's spec. The model never turns a value below zero to get there, and the answer gives every value as the table
             has it. A value no row holds mirrors nothing, and the answer names those there are.

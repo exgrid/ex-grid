@@ -89,6 +89,31 @@
         <DocsExample Builtin="typeof(Targets)" Mud="typeof(TargetsMud)" Files="@(["Examples/Chart/DeskTargets.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Gauges">
+        <p>
+            How much of the limit is used? <code>Gauge = new GaugeDrawing()</code> on the definition (ADR-0959), and <code>gauge: {}</code> in TypeScript, reads the one series of a chart
+            <strong>on dials, one for each name</strong>, and with <code>As = GaugeShape.Rings</code> on rings of one dial, the first name the outermost. It is a way to draw a series and not a kind of one, so the table, the
+            files, the click and the tooltip are those of <a href="exchart/series#bars-against-a-target">the bars</a>, and taking the line away gives the bars back.
+        </p>
+        <p>
+            An <strong>Amount</strong> is an arc from zero as long as its value. With a <code>Target</code> it is as long as <strong>its share of the target</strong>, and the line across every dial is 100%, so that desks with
+            different limits compare. A <strong>Level</strong> has a place and no length: it is a needle, and since its scale need not hold zero, <code>From</code> and <code>To</code> are required of it.
+        </p>
+        <p>
+            <strong>Every dial has the same scale, its ends are written, and no value is cut off at one.</strong> The scale ends at a round number past the largest value; <code>To</code> asks for another end, and where a value lies
+            past it the scale goes on and a note under the chart says for whom. A name without a value says "no value" and one without a limit "no Limit", as Structured credit and Repo do here; neither is drawn as zero.
+        </p>
+        <p>
+            <a href="exchart/series#limits--targets-and-averages">Reference Lines</a> stand on the scale: a band beside the arc, a line across it, and beside a target both are shares, so 0.8 is 80% of each desk's limit. The notes say
+            each one's name and value. <strong>The arc keeps its series' colour</strong> and never turns red by itself: past a limit is bad and past a budget is good, and the chart is not told which it has.
+        </p>
+        <p>
+            A dial takes the room of a dozen bars and is read less exactly, so use it for one figure or a few. For more than about eight, or to see which of two is larger, draw
+            <a href="exchart/series#bars-against-a-target">bars against a target</a>.
+        </p>
+        <DocsExample Builtin="typeof(LimitDials)" Mud="typeof(LimitDialsMud)" Files="@(["Examples/Chart/DeskTargets.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Stacked areas">
         <p>
             What a balance came to over the year, and what it was made of, is one picture: give the Levels that make it up the same

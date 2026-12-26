@@ -1,0 +1,852 @@
+{
+  "about": "A Chart Spec of a gauge (ADR-0959): a dial or a ring for each name in x, or one named by its series where the table is one row, the ends of its scale, a target and lines on it, what the AI is told, and what is refused, each in the data's words.",
+  "kind": "chart",
+  "tables": {
+    "desks": {
+      "desk": [
+        "Rates",
+        "Credit",
+        "FX"
+      ],
+      "used": [
+        42,
+        66,
+        12
+      ],
+      "limit": [
+        50,
+        60,
+        40
+      ],
+      "note": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    "now": {
+      "spread": [
+        0.62
+      ],
+      "level": [
+        3
+      ]
+    },
+    "rows": {
+      "desk": [
+        "Rates",
+        "Rates",
+        "FX"
+      ],
+      "used": [
+        20,
+        22,
+        12
+      ],
+      "limit": [
+        50,
+        50,
+        40
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0959: a series is read on dials, each row's share of its limit",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used",
+            "target": {
+              "name": "Limit",
+              "column": "limit"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.gauge.as",
+          "is": "dials"
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Rates",
+            "Credit",
+            "FX"
+          ]
+        },
+        {
+          "at": "definition.series.0.target.values",
+          "is": [
+            {
+              "x": 0,
+              "value": 50
+            },
+            {
+              "x": 1,
+              "value": 60
+            },
+            {
+              "x": 2,
+              "value": 40
+            }
+          ]
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: or on rings of one",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "rings",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.gauge.as",
+          "is": "rings"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: with where the scale ends",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": {
+          "to": 100
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.gauge.as",
+          "is": "dials"
+        },
+        {
+          "at": "definition.gauge.to",
+          "is": 100
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a level has both ends",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": {
+          "as": "dials",
+          "from": -1,
+          "to": 3
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "level",
+            "data": "now",
+            "y": "spread"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.gauge.from",
+          "is": -1
+        },
+        {
+          "at": "definition.gauge.to",
+          "is": 3
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Exposure"
+          ]
+        },
+        {
+          "at": "definition.series.0.kind",
+          "is": "level"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: one row needs no name, and is called by its series",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "now",
+            "y": "level"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Exposure"
+          ]
+        },
+        {
+          "at": "answer.text",
+          "is": "A dial, on a scale from 0 to 5. Exposure: 3. Laid out at 800 by 400 pixels, where every value is written in its dial. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: two rows of one name",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "rows",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 2 of \"rows\" both stand at Rates, and an amount holds one value a position: name the column that tells such rows apart in split, or in axis.groups where they are two positions, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0959: the largest first",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "order": {
+            "by": "used",
+            "first": "largest"
+          }
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Credit",
+            "Rates",
+            "FX"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: lines and bands on the scale, a share where there is a target",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used",
+            "target": {
+              "name": "Limit",
+              "column": "limit"
+            }
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Warning",
+            "from": 0.8,
+            "to": 1
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.referenceLines.0.from",
+          "is": 0.8
+        },
+        {
+          "at": "answer.text",
+          "is": "3 dials, on a scale from 0% to 125% of Limit. Warning: 80% to 100%. Exposure: Rates 42, 84% of Limit 50; Credit 66, 110% of Limit 60; FX 12, 30% of Limit 40. Laid out at 800 by 400 pixels, where every value is written in its dial. No value is missing. Warning: 0.8 and 1 are written in the Chart Spec, not read from the data. Exposure: an arc is as long as its share of Limit, and the line across it is 100%. Warning: 80% to 100%."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: the AI is told each dial's share",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used",
+            "target": {
+              "name": "Limit",
+              "column": "limit"
+            },
+            "format": "#,##0"
+          }
+        ],
+        "title": "Limits"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Limits. 3 dials, on a scale from 0% to 125% of Limit. Exposure: Rates 42, 84% of Limit 50; Credit 66, 110% of Limit 60; FX 12, 30% of Limit 40. Laid out at 800 by 400 pixels, where every value is written in its dial. No value is missing. Exposure: an arc is as long as its share of Limit, and the line across it is 100%."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a level's place on its scale",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": {
+          "from": -1,
+          "to": 3
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "level",
+            "data": "now",
+            "y": "spread"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "A dial, on a scale from -1 to 3. Exposure: 0.62. Laid out at 800 by 400 pixels, where every value is written in its dial. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0959: a gauge of an unknown form",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "speedometer",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "gauge",
+        "message": "gauge \"speedometer\" is not known: it is one of dials, rings."
+      }
+    },
+    {
+      "name": "ADR-0959: what a gauge does not take",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": {
+          "needle": true
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "gauge.needle",
+        "message": "gauge.needle is not part of a Chart Spec: gauge takes as, from, to."
+      }
+    },
+    {
+      "name": "ADR-0959: an end that is no number",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": {
+          "to": "100"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "gauge.to",
+        "message": "gauge.to is a number of the scale: where it ends, as a share where the series has a target, such as 1.2 for 120%."
+      }
+    },
+    {
+      "name": "ADR-0959: nor the other",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": {
+          "from": "0"
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "gauge.from",
+        "message": "gauge.from is a number of the scale: where it begins."
+      }
+    },
+    {
+      "name": "ADR-0959: a gauge of nothing said",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": true,
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "gauge",
+        "message": "gauge is \"dials\", \"rings\", or an object of \"as\" and of \"from\" and \"to\", where its scale begins and ends."
+      }
+    },
+    {
+      "name": "ADR-0959: a level without its ends",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "level",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "gauge",
+        "message": "gauge: 'Exposure' is a Level, whose scale need not hold zero: say where the gauge's begins and ends, in from and to."
+      }
+    },
+    {
+      "name": "ADR-0959: an amount with a beginning",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": {
+          "from": 1
+        },
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "gauge",
+        "message": "gauge: 'Exposure' is an Amount, whose arc is as long as its value and starts at zero: only a Level's gauge says where its scale begins."
+      }
+    },
+    {
+      "name": "ADR-0959: two rows without names",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x is left out, which names one dial by its series, and \"desks\" has 3 rows: name the column whose names have a dial each, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0959: two series",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          },
+          {
+            "id": "b",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1]",
+        "message": "series[1] is one too many: a gauge reads one series. Draw another chart for it, or both as bars, without gauge."
+      }
+    },
+    {
+      "name": "ADR-0959: a split makes several",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used",
+            "split": "note"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].split",
+        "message": "series[0].split is not said beside gauge, which reads one value at each name in x."
+      }
+    },
+    {
+      "name": "ADR-0959: another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "change",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"change\" is no value a dial: a gauge reads an amount, whose arc is as long as its value, or a level, which a needle points at."
+      }
+    },
+    {
+      "name": "ADR-0959: an axis of numbers",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.values",
+        "message": "axis.values is \"numbers\", and a gauge has a dial for each name of an axis of labels."
+      }
+    },
+    {
+      "name": "ADR-0959: an axis that runs down",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "down": true
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down is not said beside gauge: its names have a dial each and stand along no axis."
+      }
+    },
+    {
+      "name": "ADR-0959: a stack",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used",
+            "stack": "All"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack is not said beside gauge, which reads one value at each name in x."
+      }
+    },
+    {
+      "name": "ADR-0959: a pie",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ],
+        "round": "pie"
+      },
+      "refused": {
+        "path": "round",
+        "message": "round is not said beside gauge, which reads one series on dials."
+      }
+    },
+    {
+      "name": "ADR-0959: events",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ],
+        "eventMarks": []
+      },
+      "refused": {
+        "path": "eventMarks",
+        "message": "eventMarks is not said beside gauge, which reads one series on dials."
+      }
+    },
+    {
+      "name": "ADR-0959: a gauge of a surface",
+      "spec": {
+        "version": 1,
+        "gauge": "dials",
+        "surface": {
+          "data": "desks",
+          "x": "used",
+          "y": "limit",
+          "z": "used"
+        }
+      },
+      "refused": {
+        "path": "gauge",
+        "message": "gauge belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    },
+    {
+      "name": "ADR-0959: a gauge of stages",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "gauge": "dials",
+        "series": [
+          {
+            "id": "used",
+            "name": "Exposure",
+            "kind": "stage",
+            "data": "desks",
+            "x": "desk",
+            "y": "used"
+          }
+        ]
+      },
+      "refused": {
+        "path": "gauge",
+        "message": "gauge is not said of a chart of stages, which are read by how wide they are and on no axis of values."
+      }
+    }
+  ]
+}

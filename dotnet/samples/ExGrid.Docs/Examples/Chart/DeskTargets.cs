@@ -1,3 +1,4 @@
+using ExChart;
 using ExChart.Engine;
 
 namespace ExGrid.Docs.Examples.Chart;
@@ -30,6 +31,39 @@ public static class DeskTargets
             FormatCode = "0.0",
         },
     ]);
+
+    /// <summary>The same exposures on dials, each as its share of its desk's limit, with where a warning is given and what is over.</summary>
+    public static ChartDefinition Dials(GaugeShape shape) => new(ChartAxis.Categories([.. Desks.Select(d => d.Desk)]),
+    [
+        ChartSeries.Of("exposure", "Exposure", SeriesKind.Amount, [.. Desks.Select((d, x) => new ChartPoint(x, d.Exposure) { Row = d.Desk })]) with
+        {
+            Target = new("Limit", [.. Desks.Select((d, x) => new TargetValue(x, d.Limit))]),
+            FormatCode = "0.0",
+        },
+    ])
+    {
+        Gauge = new GaugeDrawing { As = shape },
+        ReferenceLines = [new("Warning") { From = 0.8m, To = 1 }, new("Over the limit") { From = 1, Tone = ReferenceTone.Negative }],
+    };
+
+    /// <summary>One figure that has a place on a scale and no length from zero: a needle, on a scale whose ends the page says.</summary>
+    public static readonly ChartDefinition Coverage = new(ChartAxis.Categories(["Liquidity coverage"]),
+        [ChartSeries.Of("coverage", "Liquidity coverage", SeriesKind.Level, [new ChartPoint(0, 1.27m)]) with { FormatCode = "0%" }])
+    {
+        Gauge = new GaugeDrawing { From = 0.8, To = 1.6 },
+        ReferenceLines = [new("Below the minimum") { To = 1, Tone = ReferenceTone.Negative }],
+    };
+
+    /// <summary>What is said of the desks chosen: how much of its limit each has left.</summary>
+    public static string Say(ChartSelection selection)
+    {
+        var chosen = Desks.Where(d => selection.Points.Any(p => d.Desk.Equals(p.Row))).ToList();
+        return chosen.Count == 0 ? "Click a desk to see how much of its limit is left." : string.Join(" ", chosen.Select(Left));
+    }
+
+    private static string Left((string Desk, decimal? Exposure, decimal? Limit) d) => d is not { Exposure: { } used, Limit: { } limit } ? $"{d.Desk} has no limit."
+        : used > limit ? $"{d.Desk} is {used - limit:0.0} million past its limit."
+        : $"{d.Desk} has {limit - used:0.0} of {limit:0.0} million left.";
 
     private static readonly decimal[] Earned = [2.1m, 2.6m, 3.4m, 2.2m, 1.7m, 2.9m, 2.4m, 1.1m, 2.8m, 2.7m, 2.6m, 2.3m];
     private static readonly decimal[] Budget = [2.0m, 2.2m, 2.8m, 2.4m, 2.4m, 2.8m, 2.4m, 1.6m, 2.6m, 2.8m, 2.6m, 2.0m];

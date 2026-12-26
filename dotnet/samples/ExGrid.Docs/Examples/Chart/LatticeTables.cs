@@ -603,6 +603,21 @@ public static class LatticeTables
         }
         """;
 
+    /// <summary>The same on dials, each as its share of its desk's limit, with a band for what is over.</summary>
+    public const string GaugeSpec = """
+        {
+          "version": 1,
+          "title": "How much of its limit each desk uses",
+          "axis": { "values": "labels" },
+          "gauge": "dials",
+          "referenceLines": [{ "name": "Over the limit", "from": 1, "tone": "negative" }],
+          "series": [
+            { "id": "exposure", "name": "Exposure", "kind": "amount", "data": "desk-exposure", "x": "desk", "y": "exposure",
+              "target": { "name": "Limit", "data": "desk-limits", "column": "limit" }, "format": "0.0" }
+          ]
+        }
+        """;
+
     /// <summary>A morning, fill by fill: the column has times, so the axis does, and the spec asks for nothing. The event stands at its minute.</summary>
     public const string MorningSpec = """
         {

@@ -14,7 +14,7 @@
 
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
-    AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, FlowShape, NodeShape, ForecastPart, IntervalBound,
+    AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, FlowShape, GaugeShape, NodeShape, ForecastPart, IntervalBound,
     HeatMap, IntervalStyle, NamedPosition, OutlineWidths, PartShape, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StageShape, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
@@ -240,6 +240,8 @@ export interface WireDefinition {
     readonly flows: { readonly as: FlowShape; readonly title: string } | null;
     /** How its Stages are drawn, `null` where it has none (ADR-0952). */
     readonly stages: { readonly as: StageShape; readonly title: string } | null;
+    /** How its series is read on dials, `null` where it is not (ADR-0959). */
+    readonly gauge: { readonly as: GaugeShape; readonly from: number | null; readonly to: number | null } | null;
     /** How its Nodes are drawn and the Edges that join them, `null` where it has none (ADR-0954). */
     readonly nodes: {
         readonly as: NodeShape;
@@ -618,6 +620,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.parts === null ? {} : { parts: wire.parts }),
         ...(wire.flows === null ? {} : { flows: wire.flows }),
         ...(wire.stages === null ? {} : { stages: wire.stages }),
+        ...(wire.gauge === null ? {} : { gauge: { as: wire.gauge.as, ...(wire.gauge.from === null ? {} : { from: wire.gauge.from }), ...(wire.gauge.to === null ? {} : { to: wire.gauge.to }) } }),
         ...(wire.nodes === null ? {} : { nodes: { ...wire.nodes, edges: wire.nodes.edges.map(([from, to, text]) => ({ from, to, ...(text === null ? {} : { text }) })) } }),
         firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,

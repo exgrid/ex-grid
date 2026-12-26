@@ -313,6 +313,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>Its Nodes and the Edges between them, or null for a chart that has none (ADR-0954): its one panel is then all of them.</summary>
     public PlacedNodes? Nodes { get; init; }
 
+    /// <summary>What its series is on dials, or null for a chart read otherwise (ADR-0959): its one panel is then all of them.</summary>
+    public PlacedGauge? Gauge { get; init; }
+
     /// <summary>Whether a visible series is an Observation, and a drag then narrows both axes (ADR-0290), or a Profile (ADR-0949): the pointer finds the nearest mark.</summary>
     public bool Scatter { get; init; }
 
@@ -421,6 +424,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return PartScene(definition, tree, metrics, view, legend);
         if (definition.Flows is { } flows)
             return FlowScene(definition, flows, metrics, view, legend);
+        if (definition.Gauge is { } gauge)
+            return GaugeScene(definition, gauge, metrics, view, legend);
         if (definition.Stages is { } stages)
             return StageScene(definition, stages, metrics, view, legend);
         if (definition.Nodes is { } nodes)
@@ -1087,6 +1092,27 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             EquatableList<(double, double, string?)>.Empty, from, to, notes.ToEquatableList(), EquatableList<(double, double)>.Empty)
         {
             Stages = stages,
+        };
+    }
+
+    // A series read on dials (ADR-0959): the legend, and in what is left of the chart a dial for each name, or a ring of one.
+    private static ChartScene GaugeScene(ChartDefinition definition, GaugeDrawing drawing, ChartMetrics metrics, ChartView view, LegendPlacement placement)
+    {
+        var (visible, looks, coloursRepeat, from, to, box, legendOf, _, _) = Pieces(definition, metrics, view, placement);
+        var (gauge, said) = GaugeLayout.Place(new(definition.Axis, drawing, visible.FirstOrDefault(), definition.ReferenceLines, box, metrics));
+        var notes = new List<string>(definition.Notes);
+        notes.AddRange(Unmatched(definition, view));
+        if (view.YScale == AxisScale.Logarithmic)
+            notes.Add("A gauge has no axis to be logarithmic.");
+        notes.AddRange(said);
+        if (coloursRepeat)
+            notes.Add(Repeating);
+        var pieces = visible.Select(s => new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, looks[s.Id], s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty, EquatableList<DrawnMarker>.Empty,
+            EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty)).ToEquatableList();
+        return new ChartScene(new[] { new PanelScene(definition.Series[0].Panel, box, null, null, null, pieces, legendOf(SeriesKind.Amount)) }.ToEquatableList(),
+            EquatableList<(double, double, string?)>.Empty, from, to, notes.ToEquatableList(), EquatableList<(double, double)>.Empty)
+        {
+            Gauge = gauge,
         };
     }
 

@@ -81,6 +81,8 @@ ExChart.Engine.ChartDefinition.AxisBreaks.get -> System.Collections.Generic.IRea
 ExChart.Engine.ChartDefinition.AxisBreaks.init -> void
 ExChart.Engine.ChartDefinition.FirstKeys.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.AppearanceKeys!>!
 ExChart.Engine.ChartDefinition.FirstKeys.init -> void
+ExChart.Engine.ChartDefinition.Gauge.get -> ExChart.Engine.GaugeDrawing?
+ExChart.Engine.ChartDefinition.Gauge.init -> void
 ExChart.Engine.ChartDefinition.HeatMap.get -> ExChart.Engine.HeatMap?
 ExChart.Engine.ChartDefinition.HeatMap.init -> void
 ExChart.Engine.ChartDefinition.PanelHeights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
@@ -117,6 +119,8 @@ ExChart.Engine.ChartScene.Circles.get -> ExChart.Engine.EquatableList<ExChart.En
 ExChart.Engine.ChartScene.Circles.init -> void
 ExChart.Engine.ChartScene.Down.get -> bool
 ExChart.Engine.ChartScene.Down.init -> void
+ExChart.Engine.ChartScene.Gauge.get -> ExChart.Engine.PlacedGauge?
+ExChart.Engine.ChartScene.Gauge.init -> void
 ExChart.Engine.ChartScene.HeatMap.get -> ExChart.Engine.PlacedHeatMap?
 ExChart.Engine.ChartScene.HeatMap.init -> void
 ExChart.Engine.ChartScene.Rises.get -> bool
@@ -337,6 +341,59 @@ ExChart.Engine.EventFrame.Tone.init -> void
 ExChart.Engine.FigureReading
 ExChart.Engine.FigureReading.Close = 1 -> ExChart.Engine.FigureReading
 ExChart.Engine.FigureReading.HighLow = 0 -> ExChart.Engine.FigureReading
+ExChart.Engine.GaugeArc
+ExChart.Engine.GaugeArc.Deconstruct(out double From, out double To) -> void
+ExChart.Engine.GaugeArc.Equals(ExChart.Engine.GaugeArc other) -> bool
+ExChart.Engine.GaugeArc.From.get -> double
+ExChart.Engine.GaugeArc.From.init -> void
+ExChart.Engine.GaugeArc.GaugeArc() -> void
+ExChart.Engine.GaugeArc.GaugeArc(double From, double To) -> void
+ExChart.Engine.GaugeArc.To.get -> double
+ExChart.Engine.GaugeArc.To.init -> void
+ExChart.Engine.GaugeDrawing
+ExChart.Engine.GaugeDrawing.<Clone>$() -> ExChart.Engine.GaugeDrawing!
+ExChart.Engine.GaugeDrawing.As.get -> ExChart.Engine.GaugeShape
+ExChart.Engine.GaugeDrawing.As.init -> void
+ExChart.Engine.GaugeDrawing.Equals(ExChart.Engine.GaugeDrawing? other) -> bool
+ExChart.Engine.GaugeDrawing.From.get -> double?
+ExChart.Engine.GaugeDrawing.From.init -> void
+ExChart.Engine.GaugeDrawing.GaugeDrawing() -> void
+ExChart.Engine.GaugeDrawing.To.get -> double?
+ExChart.Engine.GaugeDrawing.To.init -> void
+ExChart.Engine.GaugeRim
+ExChart.Engine.GaugeRim.Deconstruct(out double Radius, out double Hole) -> void
+ExChart.Engine.GaugeRim.Equals(ExChart.Engine.GaugeRim other) -> bool
+ExChart.Engine.GaugeRim.GaugeRim() -> void
+ExChart.Engine.GaugeRim.GaugeRim(double Radius, double Hole) -> void
+ExChart.Engine.GaugeRim.Hole.get -> double
+ExChart.Engine.GaugeRim.Hole.init -> void
+ExChart.Engine.GaugeRim.Radius.get -> double
+ExChart.Engine.GaugeRim.Radius.init -> void
+ExChart.Engine.GaugeSays
+ExChart.Engine.GaugeSays.Name = 0 -> ExChart.Engine.GaugeSays
+ExChart.Engine.GaugeSays.Scale = 3 -> ExChart.Engine.GaugeSays
+ExChart.Engine.GaugeSays.Under = 2 -> ExChart.Engine.GaugeSays
+ExChart.Engine.GaugeSays.Value = 1 -> ExChart.Engine.GaugeSays
+ExChart.Engine.GaugeShape
+ExChart.Engine.GaugeShape.Dials = 0 -> ExChart.Engine.GaugeShape
+ExChart.Engine.GaugeShape.Rings = 1 -> ExChart.Engine.GaugeShape
+ExChart.Engine.GaugeText
+ExChart.Engine.GaugeText.<Clone>$() -> ExChart.Engine.GaugeText!
+ExChart.Engine.GaugeText.Anchor.get -> ExChart.Engine.LabelAnchor
+ExChart.Engine.GaugeText.Anchor.init -> void
+ExChart.Engine.GaugeText.Deconstruct(out string! Text, out double X, out double Y, out ExChart.Engine.LabelAnchor Anchor, out ExChart.Engine.GaugeSays Says, out double Size) -> void
+ExChart.Engine.GaugeText.Equals(ExChart.Engine.GaugeText? other) -> bool
+ExChart.Engine.GaugeText.GaugeText(string! Text, double X, double Y, ExChart.Engine.LabelAnchor Anchor, ExChart.Engine.GaugeSays Says, double Size) -> void
+ExChart.Engine.GaugeText.Says.get -> ExChart.Engine.GaugeSays
+ExChart.Engine.GaugeText.Says.init -> void
+ExChart.Engine.GaugeText.Size.get -> double
+ExChart.Engine.GaugeText.Size.init -> void
+ExChart.Engine.GaugeText.Text.get -> string!
+ExChart.Engine.GaugeText.Text.init -> void
+ExChart.Engine.GaugeText.X.get -> double
+ExChart.Engine.GaugeText.X.init -> void
+ExChart.Engine.GaugeText.Y.get -> double
+ExChart.Engine.GaugeText.Y.init -> void
 ExChart.Engine.HeatCell
 ExChart.Engine.HeatCell.Band.get -> int?
 ExChart.Engine.HeatCell.Band.init -> void
@@ -571,6 +628,19 @@ ExChart.Engine.PlacedCircle.X.get -> double
 ExChart.Engine.PlacedCircle.X.init -> void
 ExChart.Engine.PlacedCircle.Y.get -> double
 ExChart.Engine.PlacedCircle.Y.init -> void
+ExChart.Engine.PlacedDial
+ExChart.Engine.PlacedDial.<Clone>$() -> ExChart.Engine.PlacedDial!
+ExChart.Engine.PlacedDial.Bands.get -> ExChart.Engine.GaugeRim?
+ExChart.Engine.PlacedDial.Bands.init -> void
+ExChart.Engine.PlacedDial.Deconstruct(out ExChart.Engine.StageCorner Middle, out ExChart.Engine.GaugeRim Rim, out ExChart.Engine.GaugeRim? Bands, out ExChart.Engine.EquatableList<ExChart.Engine.GaugeText!>! Texts) -> void
+ExChart.Engine.PlacedDial.Equals(ExChart.Engine.PlacedDial? other) -> bool
+ExChart.Engine.PlacedDial.Middle.get -> ExChart.Engine.StageCorner
+ExChart.Engine.PlacedDial.Middle.init -> void
+ExChart.Engine.PlacedDial.PlacedDial(ExChart.Engine.StageCorner Middle, ExChart.Engine.GaugeRim Rim, ExChart.Engine.GaugeRim? Bands, ExChart.Engine.EquatableList<ExChart.Engine.GaugeText!>! Texts) -> void
+ExChart.Engine.PlacedDial.Rim.get -> ExChart.Engine.GaugeRim
+ExChart.Engine.PlacedDial.Rim.init -> void
+ExChart.Engine.PlacedDial.Texts.get -> ExChart.Engine.EquatableList<ExChart.Engine.GaugeText!>!
+ExChart.Engine.PlacedDial.Texts.init -> void
 ExChart.Engine.PlacedDot
 ExChart.Engine.PlacedDot.Beyond.get -> bool
 ExChart.Engine.PlacedDot.Beyond.init -> void
@@ -582,6 +652,71 @@ ExChart.Engine.PlacedDot.X.get -> double
 ExChart.Engine.PlacedDot.X.init -> void
 ExChart.Engine.PlacedDot.Y.get -> double
 ExChart.Engine.PlacedDot.Y.init -> void
+ExChart.Engine.PlacedGauge
+ExChart.Engine.PlacedGauge.<Clone>$() -> ExChart.Engine.PlacedGauge!
+ExChart.Engine.PlacedGauge.As.get -> ExChart.Engine.GaugeShape
+ExChart.Engine.PlacedGauge.As.init -> void
+ExChart.Engine.PlacedGauge.Begins.get -> double
+ExChart.Engine.PlacedGauge.Begins.init -> void
+ExChart.Engine.PlacedGauge.Deconstruct(out ExChart.Engine.GaugeShape As, out double Begins, out double Ends, out double? Zero, out double? Whole, out ExChart.Engine.EquatableList<double>! Ticks, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedGaugeLine!>! Lines, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedDial!>! Dials, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedGaugeReading!>! Readings) -> void
+ExChart.Engine.PlacedGauge.Dials.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedDial!>!
+ExChart.Engine.PlacedGauge.Dials.init -> void
+ExChart.Engine.PlacedGauge.Ends.get -> double
+ExChart.Engine.PlacedGauge.Ends.init -> void
+ExChart.Engine.PlacedGauge.Equals(ExChart.Engine.PlacedGauge? other) -> bool
+ExChart.Engine.PlacedGauge.Lines.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedGaugeLine!>!
+ExChart.Engine.PlacedGauge.Lines.init -> void
+ExChart.Engine.PlacedGauge.PlacedGauge(ExChart.Engine.GaugeShape As, double Begins, double Ends, double? Zero, double? Whole, ExChart.Engine.EquatableList<double>! Ticks, ExChart.Engine.EquatableList<ExChart.Engine.PlacedGaugeLine!>! Lines, ExChart.Engine.EquatableList<ExChart.Engine.PlacedDial!>! Dials, ExChart.Engine.EquatableList<ExChart.Engine.PlacedGaugeReading!>! Readings) -> void
+ExChart.Engine.PlacedGauge.Readings.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedGaugeReading!>!
+ExChart.Engine.PlacedGauge.Readings.init -> void
+ExChart.Engine.PlacedGauge.Ticks.get -> ExChart.Engine.EquatableList<double>!
+ExChart.Engine.PlacedGauge.Ticks.init -> void
+ExChart.Engine.PlacedGauge.Whole.get -> double?
+ExChart.Engine.PlacedGauge.Whole.init -> void
+ExChart.Engine.PlacedGauge.Zero.get -> double?
+ExChart.Engine.PlacedGauge.Zero.init -> void
+ExChart.Engine.PlacedGaugeLine
+ExChart.Engine.PlacedGaugeLine.<Clone>$() -> ExChart.Engine.PlacedGaugeLine!
+ExChart.Engine.PlacedGaugeLine.Band.get -> bool
+ExChart.Engine.PlacedGaugeLine.Band.init -> void
+ExChart.Engine.PlacedGaugeLine.Deconstruct(out string! Says, out ExChart.Engine.ReferenceTone? Tone, out bool Band, out double From, out double To) -> void
+ExChart.Engine.PlacedGaugeLine.Equals(ExChart.Engine.PlacedGaugeLine? other) -> bool
+ExChart.Engine.PlacedGaugeLine.From.get -> double
+ExChart.Engine.PlacedGaugeLine.From.init -> void
+ExChart.Engine.PlacedGaugeLine.PlacedGaugeLine(string! Says, ExChart.Engine.ReferenceTone? Tone, bool Band, double From, double To) -> void
+ExChart.Engine.PlacedGaugeLine.Says.get -> string!
+ExChart.Engine.PlacedGaugeLine.Says.init -> void
+ExChart.Engine.PlacedGaugeLine.To.get -> double
+ExChart.Engine.PlacedGaugeLine.To.init -> void
+ExChart.Engine.PlacedGaugeLine.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.PlacedGaugeLine.Tone.init -> void
+ExChart.Engine.PlacedGaugeReading
+ExChart.Engine.PlacedGaugeReading.<Clone>$() -> ExChart.Engine.PlacedGaugeReading!
+ExChart.Engine.PlacedGaugeReading.Arc.get -> ExChart.Engine.GaugeArc?
+ExChart.Engine.PlacedGaugeReading.Arc.init -> void
+ExChart.Engine.PlacedGaugeReading.Deconstruct(out string! SeriesId, out int Position, out int? Point, out ExChart.Engine.ChartValue? Value, out double? Share, out int Dial, out ExChart.Engine.GaugeRim Rim, out ExChart.Engine.GaugeArc? Arc, out double? Needle, out ExChart.Engine.StageCorner Middle, out ExChart.Engine.EquatableList<ExChart.Engine.GaugeText!>! Texts) -> void
+ExChart.Engine.PlacedGaugeReading.Dial.get -> int
+ExChart.Engine.PlacedGaugeReading.Dial.init -> void
+ExChart.Engine.PlacedGaugeReading.Equals(ExChart.Engine.PlacedGaugeReading? other) -> bool
+ExChart.Engine.PlacedGaugeReading.Middle.get -> ExChart.Engine.StageCorner
+ExChart.Engine.PlacedGaugeReading.Middle.init -> void
+ExChart.Engine.PlacedGaugeReading.Needle.get -> double?
+ExChart.Engine.PlacedGaugeReading.Needle.init -> void
+ExChart.Engine.PlacedGaugeReading.PlacedGaugeReading(string! SeriesId, int Position, int? Point, ExChart.Engine.ChartValue? Value, double? Share, int Dial, ExChart.Engine.GaugeRim Rim, ExChart.Engine.GaugeArc? Arc, double? Needle, ExChart.Engine.StageCorner Middle, ExChart.Engine.EquatableList<ExChart.Engine.GaugeText!>! Texts) -> void
+ExChart.Engine.PlacedGaugeReading.Point.get -> int?
+ExChart.Engine.PlacedGaugeReading.Point.init -> void
+ExChart.Engine.PlacedGaugeReading.Position.get -> int
+ExChart.Engine.PlacedGaugeReading.Position.init -> void
+ExChart.Engine.PlacedGaugeReading.Rim.get -> ExChart.Engine.GaugeRim
+ExChart.Engine.PlacedGaugeReading.Rim.init -> void
+ExChart.Engine.PlacedGaugeReading.SeriesId.get -> string!
+ExChart.Engine.PlacedGaugeReading.SeriesId.init -> void
+ExChart.Engine.PlacedGaugeReading.Share.get -> double?
+ExChart.Engine.PlacedGaugeReading.Share.init -> void
+ExChart.Engine.PlacedGaugeReading.Texts.get -> ExChart.Engine.EquatableList<ExChart.Engine.GaugeText!>!
+ExChart.Engine.PlacedGaugeReading.Texts.init -> void
+ExChart.Engine.PlacedGaugeReading.Value.get -> ExChart.Engine.ChartValue?
+ExChart.Engine.PlacedGaugeReading.Value.init -> void
 ExChart.Engine.PlacedGroup
 ExChart.Engine.PlacedGroup.<Clone>$() -> ExChart.Engine.PlacedGroup!
 ExChart.Engine.PlacedGroup.Away.get -> double
@@ -862,6 +997,14 @@ override ExChart.Engine.DrawnSpan.ToString() -> string!
 override ExChart.Engine.EventFrame.Equals(object? obj) -> bool
 override ExChart.Engine.EventFrame.GetHashCode() -> int
 override ExChart.Engine.EventFrame.ToString() -> string!
+override ExChart.Engine.GaugeArc.GetHashCode() -> int
+override ExChart.Engine.GaugeDrawing.Equals(object? obj) -> bool
+override ExChart.Engine.GaugeDrawing.GetHashCode() -> int
+override ExChart.Engine.GaugeDrawing.ToString() -> string!
+override ExChart.Engine.GaugeRim.GetHashCode() -> int
+override ExChart.Engine.GaugeText.Equals(object? obj) -> bool
+override ExChart.Engine.GaugeText.GetHashCode() -> int
+override ExChart.Engine.GaugeText.ToString() -> string!
 override ExChart.Engine.HeatCell.GetHashCode() -> int
 override ExChart.Engine.HeatColumn.GetHashCode() -> int
 override ExChart.Engine.HeatKey.Equals(object? obj) -> bool
@@ -889,7 +1032,19 @@ override ExChart.Engine.PlacedBrick.GetHashCode() -> int
 override ExChart.Engine.PlacedCircle.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedCircle.GetHashCode() -> int
 override ExChart.Engine.PlacedCircle.ToString() -> string!
+override ExChart.Engine.PlacedDial.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedDial.GetHashCode() -> int
+override ExChart.Engine.PlacedDial.ToString() -> string!
 override ExChart.Engine.PlacedDot.GetHashCode() -> int
+override ExChart.Engine.PlacedGauge.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedGauge.GetHashCode() -> int
+override ExChart.Engine.PlacedGauge.ToString() -> string!
+override ExChart.Engine.PlacedGaugeLine.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedGaugeLine.GetHashCode() -> int
+override ExChart.Engine.PlacedGaugeLine.ToString() -> string!
+override ExChart.Engine.PlacedGaugeReading.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedGaugeReading.GetHashCode() -> int
+override ExChart.Engine.PlacedGaugeReading.ToString() -> string!
 override ExChart.Engine.PlacedGroup.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedGroup.GetHashCode() -> int
 override ExChart.Engine.PlacedGroup.ToString() -> string!
@@ -946,6 +1101,7 @@ static ExChart.Engine.ChartPeriod.operator ==(ExChart.Engine.ChartPeriod? left, 
 static ExChart.Engine.ChartPointRows.operator !=(ExChart.Engine.ChartPointRows? left, ExChart.Engine.ChartPointRows? right) -> bool
 static ExChart.Engine.ChartPointRows.operator ==(ExChart.Engine.ChartPointRows? left, ExChart.Engine.ChartPointRows? right) -> bool
 static ExChart.Engine.ChartReadings.OfCell(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int cell) -> ExChart.Engine.ChartReading!
+static ExChart.Engine.ChartReadings.OfGauge(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int dial) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartReadings.OfSlice(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int slice) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartSeries.Between(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartSpan!>! spans, ExChart.Engine.SpanEnds? ends = null) -> ExChart.Engine.ChartSeries!
 static ExChart.Engine.ChartSeries.Boxes(string! id, string! name, ExChart.Engine.Distribution! distribution) -> ExChart.Engine.ChartSeries!
@@ -979,6 +1135,14 @@ static ExChart.Engine.DrawnSpan.operator !=(ExChart.Engine.DrawnSpan? left, ExCh
 static ExChart.Engine.DrawnSpan.operator ==(ExChart.Engine.DrawnSpan? left, ExChart.Engine.DrawnSpan? right) -> bool
 static ExChart.Engine.EventFrame.operator !=(ExChart.Engine.EventFrame? left, ExChart.Engine.EventFrame? right) -> bool
 static ExChart.Engine.EventFrame.operator ==(ExChart.Engine.EventFrame? left, ExChart.Engine.EventFrame? right) -> bool
+static ExChart.Engine.GaugeArc.operator !=(ExChart.Engine.GaugeArc left, ExChart.Engine.GaugeArc right) -> bool
+static ExChart.Engine.GaugeArc.operator ==(ExChart.Engine.GaugeArc left, ExChart.Engine.GaugeArc right) -> bool
+static ExChart.Engine.GaugeDrawing.operator !=(ExChart.Engine.GaugeDrawing? left, ExChart.Engine.GaugeDrawing? right) -> bool
+static ExChart.Engine.GaugeDrawing.operator ==(ExChart.Engine.GaugeDrawing? left, ExChart.Engine.GaugeDrawing? right) -> bool
+static ExChart.Engine.GaugeRim.operator !=(ExChart.Engine.GaugeRim left, ExChart.Engine.GaugeRim right) -> bool
+static ExChart.Engine.GaugeRim.operator ==(ExChart.Engine.GaugeRim left, ExChart.Engine.GaugeRim right) -> bool
+static ExChart.Engine.GaugeText.operator !=(ExChart.Engine.GaugeText? left, ExChart.Engine.GaugeText? right) -> bool
+static ExChart.Engine.GaugeText.operator ==(ExChart.Engine.GaugeText? left, ExChart.Engine.GaugeText? right) -> bool
 static ExChart.Engine.HeatCell.operator !=(ExChart.Engine.HeatCell left, ExChart.Engine.HeatCell right) -> bool
 static ExChart.Engine.HeatCell.operator ==(ExChart.Engine.HeatCell left, ExChart.Engine.HeatCell right) -> bool
 static ExChart.Engine.HeatColumn.operator !=(ExChart.Engine.HeatColumn left, ExChart.Engine.HeatColumn right) -> bool
@@ -1020,8 +1184,16 @@ static ExChart.Engine.PlacedBrick.operator !=(ExChart.Engine.PlacedBrick left, E
 static ExChart.Engine.PlacedBrick.operator ==(ExChart.Engine.PlacedBrick left, ExChart.Engine.PlacedBrick right) -> bool
 static ExChart.Engine.PlacedCircle.operator !=(ExChart.Engine.PlacedCircle? left, ExChart.Engine.PlacedCircle? right) -> bool
 static ExChart.Engine.PlacedCircle.operator ==(ExChart.Engine.PlacedCircle? left, ExChart.Engine.PlacedCircle? right) -> bool
+static ExChart.Engine.PlacedDial.operator !=(ExChart.Engine.PlacedDial? left, ExChart.Engine.PlacedDial? right) -> bool
+static ExChart.Engine.PlacedDial.operator ==(ExChart.Engine.PlacedDial? left, ExChart.Engine.PlacedDial? right) -> bool
 static ExChart.Engine.PlacedDot.operator !=(ExChart.Engine.PlacedDot left, ExChart.Engine.PlacedDot right) -> bool
 static ExChart.Engine.PlacedDot.operator ==(ExChart.Engine.PlacedDot left, ExChart.Engine.PlacedDot right) -> bool
+static ExChart.Engine.PlacedGauge.operator !=(ExChart.Engine.PlacedGauge? left, ExChart.Engine.PlacedGauge? right) -> bool
+static ExChart.Engine.PlacedGauge.operator ==(ExChart.Engine.PlacedGauge? left, ExChart.Engine.PlacedGauge? right) -> bool
+static ExChart.Engine.PlacedGaugeLine.operator !=(ExChart.Engine.PlacedGaugeLine? left, ExChart.Engine.PlacedGaugeLine? right) -> bool
+static ExChart.Engine.PlacedGaugeLine.operator ==(ExChart.Engine.PlacedGaugeLine? left, ExChart.Engine.PlacedGaugeLine? right) -> bool
+static ExChart.Engine.PlacedGaugeReading.operator !=(ExChart.Engine.PlacedGaugeReading? left, ExChart.Engine.PlacedGaugeReading? right) -> bool
+static ExChart.Engine.PlacedGaugeReading.operator ==(ExChart.Engine.PlacedGaugeReading? left, ExChart.Engine.PlacedGaugeReading? right) -> bool
 static ExChart.Engine.PlacedGroup.operator !=(ExChart.Engine.PlacedGroup? left, ExChart.Engine.PlacedGroup? right) -> bool
 static ExChart.Engine.PlacedGroup.operator ==(ExChart.Engine.PlacedGroup? left, ExChart.Engine.PlacedGroup? right) -> bool
 static ExChart.Engine.PlacedHeatMap.operator !=(ExChart.Engine.PlacedHeatMap? left, ExChart.Engine.PlacedHeatMap? right) -> bool
@@ -1058,6 +1230,10 @@ static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, 
 ~override ExChart.Engine.DrawnBar.ToString() -> string
 ~override ExChart.Engine.DrawnOutlinePlace.Equals(object obj) -> bool
 ~override ExChart.Engine.DrawnOutlinePlace.ToString() -> string
+~override ExChart.Engine.GaugeArc.Equals(object obj) -> bool
+~override ExChart.Engine.GaugeArc.ToString() -> string
+~override ExChart.Engine.GaugeRim.Equals(object obj) -> bool
+~override ExChart.Engine.GaugeRim.ToString() -> string
 ~override ExChart.Engine.HeatCell.Equals(object obj) -> bool
 ~override ExChart.Engine.HeatCell.ToString() -> string
 ~override ExChart.Engine.HeatColumn.Equals(object obj) -> bool

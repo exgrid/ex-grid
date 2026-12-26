@@ -98,6 +98,13 @@
       "text": "The Board: 1 view in 1 row. rfq, by value: 4 rows; count sums to 2640. rfq is a chart. Funnel. Requests at 4 stages, Asked to Settled. 1200 at Asked, 240 at Settled, 20% of it. The least got through from Quoted to Traded, 33.3%. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- rfq: Funnel. Requests at 4 stages, Asked to Settled. 1200 at Asked, 240 at Settled, 20% of it. The least got through from Quoted to Traded, 33.3%."
     },
     {
+      "name": "ADR-0892, ADR-0959: a gauge says itself which of its names and values lack room, and is asked for nothing beside",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{\"credit\":{\"columns\":[{\"name\":\"counterparty\",\"type\":\"text\"},{\"name\":\"exposure\",\"type\":\"decimal\"},{\"name\":\"limit\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"used\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"labels\"},\"gauge\":\"dials\",\"series\":[{\"id\":\"s\",\"name\":\"Exposure\",\"kind\":\"amount\",\"data\":\"credit\",\"x\":\"counterparty\",\"y\":\"exposure\",\"target\":{\"name\":\"Limit\",\"column\":\"limit\"}}]}}],\"layout\":[{\"views\":[\"used\"]}]},\"data\":{\"credit\":[[\"Alpha\",\"42000\",\"50000\"],[\"Beta\",\"66000\",\"60000\"]]}}",
+      "width": 900,
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. credit, by value: 2 rows; exposure sums to 108000; limit sums to 110000. used is a chart. 2 dials, on a scale from 0% to 125% of Limit. Exposure: Alpha 42000, 84% of Limit 50000; Beta 66000, 110% of Limit 60000. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- used: 2 dials, on a scale from 0% to 125% of Limit. Exposure: Alpha 42000, 84% of Limit 50000; Beta 66000, 110% of Limit 60000."
+    },
+    {
       "name": "ADR-0892, ADR-0954: a chart of names that edges join says itself which of them lack room, and is asked for nothing beside",
       "call": "{\"board\":{\"version\":1,\"inputs\":{\"banks\":{\"columns\":[{\"name\":\"bank\",\"type\":\"text\"},{\"name\":\"exposure\",\"type\":\"decimal\"}]},\"deals\":{\"columns\":[{\"name\":\"a\",\"type\":\"text\"},{\"name\":\"b\",\"type\":\"text\"}]}},\"views\":[{\"id\":\"net\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"labels\"},\"series\":[{\"id\":\"s\",\"name\":\"Banks\",\"kind\":\"node\",\"data\":\"banks\",\"x\":\"bank\",\"y\":\"exposure\",\"edges\":{\"data\":\"deals\",\"from\":\"a\",\"to\":\"b\"}}]}}],\"layout\":[{\"views\":[\"net\"]}]},\"data\":{\"banks\":[[\"Akari\",\"400\"],[\"Borealis\",\"100\"],[\"Cobalt\",\"225\"]],\"deals\":[[\"Akari\",\"Borealis\"],[\"Akari\",\"Cobalt\"]]}}",
       "width": 900,

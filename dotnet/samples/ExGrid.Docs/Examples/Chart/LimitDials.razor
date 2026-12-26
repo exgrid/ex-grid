@@ -1,0 +1,23 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px">
+    <label><input type="checkbox" checked="@_rings" @onchange="e => Show(e.Value is true)" /> As rings of one dial</label>
+</div>
+<ExChart Definition="_definition" Title="How much of its limit each desk uses" Width="720" Height="420"
+         Selected="_selected" OnSelectionChanged="s => _selected = s" />
+<p class="docs-muted">@DeskTargets.Say(_selected)</p>
+<ExChart Definition="DeskTargets.Coverage" Title="Liquidity coverage ratio" Width="380" Height="300" />
+
+@code {
+    private bool _rings;
+    private ChartDefinition _definition = DeskTargets.Dials(GaugeShape.Dials);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool rings)
+    {
+        _rings = rings;
+        _definition = DeskTargets.Dials(rings ? GaugeShape.Rings : GaugeShape.Dials);
+    }
+}

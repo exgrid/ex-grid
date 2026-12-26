@@ -25,6 +25,7 @@ public sealed record ChartDefinition
         Flows = null;
         Stages = null;
         Nodes = null;
+        Gauge = null;
         ValidatePacked();
         if (Boxes.Refusal(Axis, Series) is { } inBoxes) throw new ChartRefusedException(inBoxes);
         if (Engine.BackToBack.Refusal(Series) is { } sides) throw new ChartRefusedException(sides);
@@ -55,6 +56,7 @@ public sealed record ChartDefinition
             CheckFlows(_flows);
             CheckStages(Stages);
             CheckNodes(Nodes);
+            CheckGauge(Gauge);
             foreach (var line in value)
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -89,6 +91,7 @@ public sealed record ChartDefinition
             CheckFlows(_flows);
             CheckStages(Stages);
             CheckNodes(Nodes);
+            CheckGauge(Gauge);
             foreach (var mark in value)
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -232,6 +235,18 @@ public sealed record ChartDefinition
         }
     }
 
+    /// <summary>That its one series is read on dials, an arc as long as each value or as its share of its target (ADR-0959); null, the default, for a chart that is not.</summary>
+    /// <exception cref="ChartRefusedException">The chart cannot be read on dials so.</exception>
+    public GaugeDrawing? Gauge
+    {
+        get;
+        init
+        {
+            CheckGauge(value);
+            field = Series.Count == 0 ? null : value;
+        }
+    }
+
     /// <summary>
     /// Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this chart
     /// draws a part of, so that what is left of it looks as it did there. None by default.
@@ -280,7 +295,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, Stages = Stages, Nodes = Nodes, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, Stages = Stages, Nodes = Nodes, Gauge = Gauge, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;
@@ -326,7 +341,13 @@ public sealed record ChartDefinition
             throw new ChartRefusedException(refusal);
     }
 
-    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950, ADR-0951, ADR-0952, ADR-0954).
+    private void CheckGauge(GaugeDrawing? drawing)
+    {
+        if (Gauges.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap)) is { } refusal)
+            throw new ChartRefusedException(refusal);
+    }
+
+    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950, ADR-0951, ADR-0952, ADR-0954, ADR-0959).
     private void CheckDrawnAs()
     {
         CheckProfiles(Profiles);
@@ -334,6 +355,7 @@ public sealed record ChartDefinition
         CheckFlows(_flows);
         CheckStages(Stages);
         CheckNodes(Nodes);
+        CheckGauge(Gauge);
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
             throw new ChartRefusedException(unnarrowed);
         if (ChartAxis.CrosshairRefusal(Axis.Crosshair, Round, HeatMap) is { } unread)

@@ -200,6 +200,7 @@ export class ChartDefinition {
     get eventMarks(): readonly EventMark[];
     get firstKeys(): readonly AppearanceKeys[];
     get flows(): Required<FlowDrawing> | undefined;
+    get gauge(): GaugeAsked | undefined;
     get heatMap(): HeatMap | undefined;
     get nodes(): Required<NodeDrawing> | undefined;
     get notes(): readonly string[];
@@ -228,6 +229,7 @@ export interface ChartDefinitionOptions {
     readonly eventMarks?: readonly EventMark[];
     readonly firstKeys?: readonly AppearanceKeys[];
     readonly flows?: FlowDrawing;
+    readonly gauge?: GaugeDrawing;
     readonly heatMap?: HeatMap;
     readonly nodes?: NodeDrawing;
     readonly notes?: readonly string[];
@@ -451,6 +453,7 @@ export interface ChartScene {
     readonly edgeMarks: readonly ChartEdgeMark[];
     readonly eventStrip: EventStrip | null;
     readonly flows: PlacedFlows | null;
+    readonly gauge: PlacedGauge | null;
     readonly heatMap: PlacedHeatMap | null;
     readonly logarithmicX: boolean;
     readonly marks: readonly ChartMark[];
@@ -1081,6 +1084,41 @@ export interface ForecastPart {
 }
 
 // @public
+export interface GaugeArc {
+    readonly from: number;
+    readonly to: number;
+}
+
+// @public
+export type GaugeAsked = GaugeDrawing & Required<Pick<GaugeDrawing, 'as'>>;
+
+// @public
+export interface GaugeDrawing {
+    readonly as?: GaugeShape;
+    readonly from?: number;
+    readonly to?: number;
+}
+
+// @public
+export interface GaugeRim {
+    readonly hole: number;
+    readonly radius: number;
+}
+
+// @public
+export type GaugeShape = 'dials' | 'rings';
+
+// @public
+export interface GaugeText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly says: 'name' | 'value' | 'under' | 'scale';
+    readonly size: number;
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
 export interface GridCell {
     readonly column: string;
     readonly rowKey: RowKey;
@@ -1644,6 +1682,14 @@ export interface PlacedCircle {
 }
 
 // @public
+export interface PlacedDial {
+    readonly bands: GaugeRim | null;
+    readonly middle: StageCorner;
+    readonly rim: GaugeRim;
+    readonly texts: readonly GaugeText[];
+}
+
+// @public
 export interface PlacedDot {
     readonly beyond: boolean;
     readonly x: number;
@@ -1694,6 +1740,43 @@ export interface PlacedFlows {
     readonly heads: readonly FlowText[];
     readonly nodes: readonly PlacedFlowNode[];
     readonly title: string;
+}
+
+// @public
+export interface PlacedGauge {
+    readonly as: GaugeShape;
+    readonly begins: number;
+    readonly dials: readonly PlacedDial[];
+    readonly ends: number;
+    readonly lines: readonly PlacedGaugeLine[];
+    readonly readings: readonly PlacedGaugeReading[];
+    readonly ticks: readonly number[];
+    readonly whole: number | null;
+    readonly zero: number | null;
+}
+
+// @public
+export interface PlacedGaugeLine {
+    readonly band: boolean;
+    readonly from: number;
+    readonly says: string;
+    readonly to: number;
+    readonly tone: ReferenceTone | null;
+}
+
+// @public
+export interface PlacedGaugeReading {
+    readonly arc: GaugeArc | null;
+    readonly dial: number;
+    readonly middle: StageCorner;
+    readonly needle: number | null;
+    readonly point: number | null;
+    readonly position: number;
+    readonly rim: GaugeRim;
+    readonly seriesId: string;
+    readonly share: number | null;
+    readonly texts: readonly GaugeText[];
+    readonly value: ChartValue | null;
 }
 
 // @public
@@ -2118,6 +2201,9 @@ export function readingOfEvents(definition: ChartDefinition, scene: ChartScene, 
 
 // @public
 export function readingOfFlow(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export function readingOfGauge(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
 
 // @public
 export function readingOfMark(definition: ChartDefinition, scene: ChartScene, mark: number): ChartReading;

@@ -113,7 +113,7 @@ public sealed record BoardChartView : BoardView
     /// <summary>What each of its series reads its points from: what a link that starts at the chart is held to (ADR-0936).</summary>
     public IReadOnlyList<BoardChartSeries> Series { get; }
 
-    /// <summary>What the positions of its axis are: what charts read together share (ADR-0932). Null for one that shares none: circles, rows on several columns, the parts of a whole, flows, stages, or names that edges join.</summary>
+    /// <summary>What the positions of its axis are: what charts read together share (ADR-0932). Null for one that shares none: circles, rows on several columns, the parts of a whole, flows, stages, names that edges join, or dials.</summary>
     public AxisValues? Axis { get; }
 
     /// <summary>The Chart Period it opens at, its axis' <c>shows</c> (ADR-0939); null for the whole.</summary>
@@ -851,11 +851,11 @@ public static partial class BoardSpec
         {
             throw new BoardRefusedException(e.Path.Length == 0 ? path : $"{path}.{e.Path}", e.Message);
         }
-        // Each has its input, and every one but the slices of one circle its x: the reader has refused any that lacks them.
+        // Each has its input, and every one but the slices of one circle and the row of one dial its x: the reader has refused any that lacks them.
         var reads = new List<BoardChartSeries>();
         foreach (var one in series.EnumerateArray())
             reads.Add(new BoardChartSeries(one.GetProperty("data").GetString()!, one.TryGetProperty("x", out var x) ? x.GetString() : null));
-        var isAlong = !spec.TryGetProperty("round", out _) && !series.EnumerateArray().Any(one => one.GetProperty("kind").GetString() is "profile" or "part" or "flow" or "stage" or "node");
+        var isAlong = !spec.TryGetProperty("round", out _) && !spec.TryGetProperty("gauge", out _) && !series.EnumerateArray().Any(one => one.GetProperty("kind").GetString() is "profile" or "part" or "flow" or "stage" or "node");
         AxisValues? axis = !isAlong ? null : spec.GetProperty("axis").GetProperty("values").GetString() switch
         {
             "dates" => AxisValues.Dates,

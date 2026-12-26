@@ -214,6 +214,12 @@ the top, or as a **pyramid**, the first at the foot, a bar as wide as its value
 ([ADR-0952](./docs/adr/0952-a-stage-is-what-got-that-far-a-bar-as-wide-as-its-value-with-its-share-of-the-one-before.md)).
 _Avoid_: funnel in the API but for the form (a kind is the data's, not the drawing's), step (how a Rate over an interval is drawn), phase, conversion rate (say the share of the Stage before)
 
+**Gauge**:
+A way to read one series of Amounts or a Level on **dials**, one for each name of the axis, or on **rings** of one dial. An Amount is an arc from zero as long as its
+value, or as its share of its target where it has one; a Level is a needle. All its dials are on one scale, whose ends are written and which no value lies past
+([ADR-0959](./docs/adr/0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md)).
+_Avoid_: speedometer, meter, a kind of series (it is how one is drawn), bullet chart for it (a bar against its target), progress ring
+
 **Node**:
 A Series Kind for things that are known by their names and joined to one another: people, companies, counterparties. A Node may have a second line and a value of
 its own, and stands at no position: the chart finds its place, the same one for the same data. What joins two of them is an **Edge**, of whichever series they are,

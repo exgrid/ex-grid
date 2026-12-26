@@ -366,6 +366,15 @@
 .ex-chart-stage-labels { fill: var(--_ex-chart-text); font-variant-numeric: tabular-nums; }
 .ex-chart-stage-share { font-size: 0.92em; }
 
+/* Dials (ADR-0959): the track every arc runs along is there whether or not a value is, and a band beside it is as strong as what it says matters. */
+.ex-chart-gauge-track { fill: color-mix(in srgb, var(--_ex-chart-muted) 22%, var(--_ex-chart-background)); }
+.ex-chart-gauge-band { fill: currentColor; fill-opacity: 0.6; }
+.ex-chart-gauge-line { fill: none; stroke-width: 2; }
+.ex-chart-gauge-tick { fill: none; stroke: var(--_ex-chart-axis); stroke-width: 1; }
+.ex-chart-gauge-labels { fill: var(--_ex-chart-text); font-variant-numeric: tabular-nums; }
+.ex-chart-gauge-name, .ex-chart-gauge-value { font-weight: 600; }
+.ex-chart-gauge-scale, .ex-chart-gauge-under { fill: var(--_ex-chart-muted); }
+
 /* Nodes that Edges join (ADR-0954): a pale box with a strong rim, so that its text reads as the page's does, or a dot; a ring is one without a value. The Edges are
    grey and under them: they are of no series. */
 .ex-chart-node-edge { fill: none; stroke: var(--_ex-chart-muted); stroke-width: 1; stroke-linecap: square; }

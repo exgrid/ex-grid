@@ -241,6 +241,21 @@
                         },
                         "directed": { "type": "boolean", "description": "true where a network's edges run one way, such as from who lends to who borrows: each ends in an arrow." },
                         "across": { "type": "boolean", "description": "true runs a tree across the page, from left to right, and false down it; left out, it takes the one with room for its words." },
+                        "gauge": {
+                          "anyOf": [
+                            { "enum": ["dials", "rings"] },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "as": { "enum": ["dials", "rings"] },
+                                "from": { "type": "number", "description": "Where a level's scale begins; an amount's begins at zero." },
+                                "to": { "type": "number", "description": "Where the scale ends: required of a level, and a share beside target, as 1.2 for 120%. It goes on past it to hold a larger value, and says so." }
+                              }
+                            }
+                          ],
+                          "description": "Reads one series of kind amount or level on dials, for a few figures each against a limit, a target or bands of a scale, such as how much of its limit each counterparty uses: dials, one for each name in x, or rings around one middle. An amount is an arc from zero, or beside target as long as its share of it; a level is a needle and needs from and to. Reference lines with from and to are its bands. More than some eight names compare better as bars."
+                        },
                         "notes": {
                           "type": "array",
                           "items": { "type": "string" },

@@ -68,14 +68,14 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
         if (!(error instanceof ChartSpecRefusedError)) throw error;
         throw new BoardRefusedError(error.path === '' ? path : `${path}.${error.path}`, error.message, { cause: error });
     }
-    // Each has its input, and every one but the slices of one circle its x: the reader has refused any that lacks them.
+    // Each has its input, and every one but the slices of one circle and the row of one dial its x: the reader has refused any that lacks them.
     const read = (isJsonArray(series) ? series : []).flatMap((one): BoardChartSeries[] => {
         const from = isJsonObject(one) ? jsonMember(one, 'data') : undefined;
         const x = isJsonObject(one) ? jsonMember(one, 'x') : undefined;
         return typeof from === 'string' ? [Object.freeze({ data: from, x: typeof x === 'string' ? x : undefined })] : [];
     });
     const axis = jsonMember(spec, 'axis');
-    const isAlong = jsonMember(spec, 'round') === undefined
+    const isAlong = jsonMember(spec, 'round') === undefined && jsonMember(spec, 'gauge') === undefined
         && !(isJsonArray(series) ? series : []).some(one => isJsonObject(one) && ['profile', 'part', 'flow', 'stage', 'node'].some(kind => jsonMember(one, 'kind') === kind));
     const values = isJsonObject(axis) && isAlong ? jsonMember(axis, 'values') : undefined;
     return Object.freeze({
