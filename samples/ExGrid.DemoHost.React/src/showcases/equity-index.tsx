@@ -110,7 +110,7 @@ type Colours = (typeof colourChoices)[number][0];
 /** Daily bars: the sessions in a grid beside their candles, the volume below and the page's average. */
 function BarsView(): ReactElement {
     const [packed, setPacked] = useState(false);
-    const [colours, setColours] = useState<Colours>('shape');
+    const [colours, setColours] = useState<Colours>('west');
     // The chart holds no View State (ADR-0272): a narrowing comes back as an event, and the page hands it back.
     const [range, setRange] = useState<ChartRange | null>(null);
     const [said, setSaid] = useState('');
@@ -153,7 +153,7 @@ function BarsView(): ReactElement {
             <div className="xs-side">
                 <div className="xs-panel xs-side-grid">
                     <ExGrid ref={grid} hideColumnMenu columns={columns} source={source} pinnedColumnCount={1}
-                        viewportHeight={520} viewportWidth="stretch" temporal={Temporal} />
+                        viewportHeight={560} viewportWidth="stretch" temporal={Temporal} />
                 </div>
                 <div className={`xs-panel xs-candles-${colours}`}>
                     <ExChart definition={packed ? packedSessions : calendar} title={name} fileName={name} width={760} height={480}

@@ -1,70 +1,180 @@
 @* The frame every ExChart Showcase shares: an application bar with the application's name, which says what it
    does, and the screen's, and the screen below it. Under MudBlazor's Chrome the bar is a MudPaper; under the built-in one, plain
-   markup. The colours are the page's own, as an application's stylesheet would set them. *@
+   markup. The colours are the page's own, as an application's stylesheet would set them, and the products take them
+   through their Visual Tokens. *@
 <style>
     .xs-app {
-        --xs-bg: light-dark(#f4f6f9, #121418);
-        --xs-surface: light-dark(#ffffff, #1b1e24);
-        --xs-line: light-dark(#e1e5ea, #2c3038);
-        --xs-text: light-dark(#1d2330, #e4e7ec);
-        --xs-muted: light-dark(#667085, #98a2b3);
-        --xs-accent: light-dark(#2457c5, #7aa2f7);
+        --xs-bg: light-dark(#f5f7fa, #0f1216);
+        --xs-surface: light-dark(#ffffff, #171b21);
+        --xs-raised: light-dark(#f8fafc, #1d222a);
+        --xs-line: light-dark(#e4e8ee, #272d36);
+        --xs-control: light-dark(#d5dbe4, #363e4a);
+        --xs-text: light-dark(#151a21, #e7eaee);
+        --xs-muted: light-dark(#647082, #97a1af);
+        --xs-accent: light-dark(#1b6ac9, #6ea8f7);
+        --xs-accent-soft: light-dark(#e9f1fc, #1c2c42);
+        --xs-up: light-dark(#0d8050, #4cc38a);
+        --xs-down: light-dark(#cd2b31, #ff7b7b);
+        --xs-font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 14px;
         min-height: calc(100vh - var(--docs-banner-height, 0px));
-        padding: 0 16px 16px;
+        padding: 0 20px 20px;
         box-sizing: border-box;
         background: var(--xs-bg);
         color: var(--xs-text);
-        font-family: Roboto, Helvetica, Arial, sans-serif;
+        font: 14px/1.45 var(--xs-font);
+        -webkit-font-smoothing: antialiased;
     }
-    .xs-bar { display: flex; align-items: center; gap: 16px; min-height: 52px; margin: 0 -16px; padding: 0 16px; flex-wrap: wrap; }
+    /* A screen as tall as its window, whose grid takes what the rest of it leaves. */
+    .xs-app.xs-fill { height: calc(100vh - var(--docs-banner-height, 0px)); overflow: hidden; }
+    .xs-fill > .xs-grow { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+    .xs-bar { display: flex; align-items: center; gap: 12px; min-height: 56px; margin: 0 -20px; padding: 0 20px; flex: none; flex-wrap: wrap; }
     .xs-builtin .xs-bar { background: var(--xs-surface); border-bottom: 1px solid var(--xs-line); }
     .xs-mark {
-        display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px;
-        background: var(--xs-accent); color: light-dark(#fff, #10131a); font-weight: 700; font-size: 14px;
+        display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+        background: var(--xs-accent); color: light-dark(#fff, #10151c);
     }
-    .xs-name { font-weight: 600; font-size: 16px; }
+    .xs-mark svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .xs-name { font-weight: 650; font-size: 15px; letter-spacing: -0.01em; }
     .xs-crumb { color: var(--xs-muted); font-size: 13px; }
+    .xs-name + .xs-crumb { padding-left: 12px; border-left: 1px solid var(--xs-line); }
     .xs-spacer { flex: 1; }
-    .xs-panel { padding: 10px; border-radius: 8px; background: var(--xs-surface); border: 1px solid var(--xs-line); }
-    .xs-mud .xs-panel { padding: 0; border: 0; background: none; }
-    .xs-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--xs-muted); }
-    .xs-builtin .xs-button, .xs-builtin .xs-tools select {
-        font: inherit; color: var(--xs-text); background: var(--xs-surface); border: 1px solid var(--xs-line);
-        border-radius: 6px; padding: 5px 10px; cursor: pointer;
+
+    .xs-panel {
+        padding: 14px; border-radius: 12px; background: var(--xs-surface); border: 1px solid var(--xs-line);
+        box-shadow: 0 1px 2px light-dark(rgb(20 30 50 / 0.04), rgb(0 0 0 / 0.3));
     }
-    .xs-builtin .xs-button[aria-pressed="true"] { border-color: var(--xs-accent); color: var(--xs-accent); font-weight: 600; }
-    .xs-builtin .xs-button:disabled { opacity: 0.5; cursor: default; }
+    /* A panel that is all grid: the grid meets the panel's edges, and the panel's corners cut the grid's. */
+    .xs-panel.xs-flush, .xs-builtin .xs-panel:has(> .ex-grid) { padding: 0; overflow: hidden; }
+    .xs-mud .xs-panel { padding: 0; border: 0; background: none; box-shadow: none; }
+
+    .xs-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--xs-muted); }
+    .xs-builtin .xs-tools label { display: inline-flex; align-items: center; gap: 6px; color: var(--xs-text); }
+    .xs-builtin :is(.xs-button, .xs-tools select, .ex-chart-button, .ex-pivot-toolbar-button) {
+        display: inline-flex; align-items: center; gap: 6px; min-height: 30px; box-sizing: border-box;
+        font: 500 13px/1.2 var(--xs-font); color: var(--xs-text); background: var(--xs-surface);
+        border: 1px solid var(--xs-control); border-radius: 8px; padding: 0 11px; cursor: pointer;
+    }
+    .xs-builtin :is(.xs-button, .ex-chart-button, .ex-pivot-toolbar-button):hover:not(:disabled) { background: var(--xs-raised); }
+    .xs-builtin :is(.xs-button, .ex-chart-button, .ex-pivot-toolbar-button):is([aria-pressed="true"], [aria-expanded="true"]) {
+        border-color: var(--xs-accent); color: var(--xs-accent); background: var(--xs-accent-soft);
+    }
+    .xs-builtin :is(.xs-button, .ex-chart-button):disabled { opacity: 0.45; cursor: default; }
+    .xs-builtin .xs-button.xs-primary { background: var(--xs-accent); border-color: var(--xs-accent); color: light-dark(#fff, #10151c); }
+    .xs-builtin .xs-button.xs-icon { width: 30px; padding: 0; justify-content: center; }
+    .xs-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .xs-avatar {
+        display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+        background: var(--xs-accent-soft); color: var(--xs-accent); font-size: 11px; font-weight: 650;
+    }
+
     .xs-note { font-size: 13px; color: var(--xs-muted); margin: 0; }
-    .xs-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--xs-line); margin-bottom: 8px; }
+    .xs-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--xs-line); margin-bottom: 10px; }
     .xs-tab {
-        font: inherit; font-size: 13px; color: var(--xs-muted); background: none; border: 0;
-        border-bottom: 2px solid transparent; padding: 6px 10px; cursor: pointer;
+        font: 500 13px/1.4 var(--xs-font); color: var(--xs-muted); background: none; border: 0;
+        border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 6px 8px 10px; cursor: pointer;
     }
     .xs-tab[aria-selected="true"] { color: var(--xs-accent); border-bottom-color: var(--xs-accent); }
     .xs-tab-close { font: inherit; background: none; border: 0; color: var(--xs-muted); cursor: pointer; padding: 0 6px 0 0; }
-    .xs-views { display: flex; gap: 2px; background: light-dark(#eef1f5, #262a32); border-radius: 6px; padding: 2px; }
-    .xs-view { appearance: none; border: 0; background: none; color: var(--xs-muted); font: 500 12px system-ui, sans-serif; padding: 5px 11px; border-radius: 4px; cursor: pointer; }
+    .xs-views { display: flex; gap: 2px; background: light-dark(#eef1f6, #232932); border-radius: 9px; padding: 3px; }
+    .xs-view {
+        appearance: none; border: 0; background: none; color: var(--xs-muted); font: 500 13px/1.2 var(--xs-font);
+        padding: 6px 12px; border-radius: 7px; cursor: pointer;
+    }
     .xs-view:hover { color: var(--xs-text); }
-    .xs-view-on { background: var(--xs-accent); color: light-dark(#fff, #10131a); }
-    .xs-mud .xs-mud-views { background: light-dark(#eef1f5, #262a32); }
+    .xs-view-on { background: light-dark(#ffffff, #38414e); color: var(--xs-text); box-shadow: 0 1px 2px light-dark(rgb(20 30 50 / 0.14), rgb(0 0 0 / 0.4)); }
+    .xs-mud .xs-mud-views {
+        background: light-dark(#eef1f6, #232932); border-radius: 9px; padding: 3px;
+        grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr);
+    }
+    .xs-mud .xs-mud-views .mud-toggle-item { border-radius: 7px; padding: 4px 14px; }
     .xs-mud .xs-mud-view-selected { background: var(--mud-palette-primary) !important; color: var(--mud-palette-primary-text) !important; }
-    .xs-fx-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+
+    /* Headline figures over a grid: what each is, its number, and what it is read against. */
+    .xs-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; flex: none; }
+    .xs-figure {
+        position: relative; display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 10px 14px 11px; border-radius: 12px; overflow: hidden;
+        background: var(--xs-surface); border: 1px solid var(--xs-line); box-shadow: 0 1px 2px light-dark(rgb(20 30 50 / 0.04), rgb(0 0 0 / 0.3));
+    }
+    .xs-mud .xs-figure { border: 0; background: var(--mud-palette-surface); box-shadow: var(--mud-elevation-1); border-radius: var(--mud-default-borderradius); }
+    .xs-figure-label { font-size: 12.5px; color: var(--xs-muted); white-space: nowrap; }
+    .xs-figure-value { font-size: 21px; line-height: 1.3; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .xs-figure-note { font-size: 12px; color: var(--xs-muted); white-space: nowrap; }
+    .xs-figure-picture { position: absolute; right: 14px; top: 14px; width: 40%; height: 34px; overflow: visible; color: var(--xs-accent); }
+    .xs-trend-line { fill: none; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+    .xs-trend-under { fill: currentColor; opacity: 0.1; }
+    .xs-bar-gain { fill: currentColor; opacity: 0.75; }
+    .xs-bar-loss { fill: var(--xs-down); opacity: 0.75; }
+    .xs-figure-signed .xs-bar-gain { fill: var(--xs-up); }
+    .xs-figure-share { height: 5px; margin-top: 7px; border-radius: 3px; background: light-dark(#e8ecf2, #2a313b); overflow: hidden; }
+    .xs-figure-share > span { display: block; height: 100%; border-radius: 3px; background: var(--xs-accent); }
+    .xs-up { color: var(--xs-up); }
+    .xs-down { color: var(--xs-down); }
+
+    .xs-fx-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; }
     .xs-fx-quotes { flex: 1 1 520px; min-width: 320px; }
-    .xs-side { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+    .xs-side { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; }
     .xs-side-grid { flex: 1 1 360px; min-width: 300px; }
-    .xs-builtin .xs-tools label { display: inline-flex; align-items: center; gap: 6px; color: var(--xs-text); }
     .xs-refusal { color: light-dark(#a15c00, #f5b754); font-size: 13px; margin: 0 0 8px; }
+
+    /* What the products read: their Visual Tokens, set once for every screen under the built-in Chrome. MudBlazor's theme
+       sets them under its own. */
+    .xs-builtin {
+        --ex-font-family: var(--xs-font);
+        --ex-background: var(--xs-surface);
+        --ex-color: var(--xs-text);
+        --ex-pinned-background: var(--xs-surface);
+        --ex-header-background: var(--xs-raised);
+        --ex-header-color: var(--xs-muted);
+        --ex-header-font-weight: 600;
+        --ex-header-rule-color: var(--xs-line);
+        --ex-row-rule-color: light-dark(#eef1f5, #222831);
+        --ex-column-rule-color: transparent;
+        --ex-pinned-trailing-rule-color: var(--xs-line);
+        --ex-row-stripe-background: transparent;
+        --ex-row-hover-background: light-dark(#f5f8fc, #1c222a);
+        --ex-row-group-background: light-dark(#f5f7fa, #1c2129);
+        --ex-selection-fill: light-dark(rgb(27 106 201 / 0.12), rgb(110 168 247 / 0.2));
+        --ex-selection-outline: var(--xs-accent);
+        --ex-focus-outline: var(--xs-accent);
+        --ex-heading-mark-background: light-dark(#dfeaf8, #24364d);
+        --ex-focus-row-fill: light-dark(rgb(27 106 201 / 0.05), rgb(110 168 247 / 0.08));
+        --ex-tone-positive-color: var(--xs-up);
+        --ex-tone-negative-color: var(--xs-down);
+        --ex-scrollbar-color: light-dark(#c3cad5, #434c59);
+        --ex-filter-field-border-color: var(--xs-control);
+        --ex-filter-field-radius: 6px;
+        --ex-chart-grid: light-dark(#e9edf2, #272d36);
+        --ex-chart-axis: light-dark(#c3cad5, #4a5462);
+        --ex-chart-muted: var(--xs-muted);
+        --ex-chart-background: var(--xs-surface);
+        --ex-chart-text: var(--xs-text);
+        --ex-cell-button-background: var(--xs-surface);
+        --ex-cell-button-border: var(--xs-control);
+        --ex-cell-button-color: var(--xs-muted);
+        --ex-pivot-accent-color: var(--xs-accent);
+        --ex-pivot-drop-color: var(--xs-accent);
+        --ex-pivot-muted-color: var(--xs-muted);
+        --ex-pivot-rule-color: var(--xs-line);
+        --ex-pivot-hover-background: var(--xs-raised);
+        --ex-pivot-entry-background: var(--xs-surface);
+        --ex-pivot-entry-color: var(--xs-text);
+        --ex-pivot-entry-border-color: var(--xs-control);
+        --ex-pivot-area-background: var(--xs-raised);
+        --ex-pivot-toggle-color: var(--xs-muted);
+        --ex-pivot-toggle-border-color: var(--xs-control);
+    }
 </style>
 
-<div class="@($"xs-app {(Mud ? "xs-mud" : "xs-builtin")}")">
+<div class="@($"xs-app {(Mud ? "xs-mud" : "xs-builtin")}{(Fill ? " xs-fill" : "")}")">
     @if (Mud)
     {
         <MudPaper Square="true" Elevation="1" Class="xs-bar" Style="min-height: 56px">
-            <span class="xs-mark">@Mark</span>
-            <MudText Typo="Typo.subtitle1" Style="font-weight: 600">@App</MudText>
+            <span class="xs-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="@Glyph" /></svg></span>
+            <MudText Typo="Typo.subtitle1" Class="xs-name">@App</MudText>
             <MudText Typo="Typo.body2" Class="xs-crumb">@Crumb</MudText>
             <MudSpacer />
             @Tools
@@ -73,7 +183,7 @@
     else
     {
         <header class="xs-bar">
-            <span class="xs-mark">@Mark</span>
+            <span class="xs-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="@Glyph" /></svg></span>
             <span class="xs-name">@App</span>
             <span class="xs-crumb">@Crumb</span>
             <span class="xs-spacer"></span>
@@ -99,5 +209,9 @@
     /// <summary>The screen.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    private string Mark => App.Length > 0 ? App[..1] : "";
+    /// <summary>The application's mark, as an SVG path's lines in a box of 24 by 24: a line that rises, unless given.</summary>
+    [Parameter] public string Glyph { get; set; } = "M4 17l5-6 4 3 7-8";
+
+    /// <summary>Whether the screen is as tall as its window, its <c>xs-grow</c> child taking what the others leave.</summary>
+    [Parameter] public bool Fill { get; set; }
 }

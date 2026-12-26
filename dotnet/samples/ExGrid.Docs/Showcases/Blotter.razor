@@ -9,168 +9,76 @@
 @using ExGrid.Selection
 @using ExGrid.Summarizing
 @using ExGrid.Docs.Examples.Grid.Blotter
+@using global::ExChart.Showcases
 
 <ShowcaseFrame Title="Trade blotter">
-    @if (State.Mud)
-    {
-        <div class="blotter blotter-mud">
-            <MudAppBar Fixed="false" Dense="true" Elevation="0" Color="@(State.Dark ? Color.Surface : Color.Primary)" Class="blotter-mud-bar">
-                <MudIcon Icon="@Icons.Material.Filled.ShowChart" Class="mr-2" />
-                <MudText Typo="Typo.h6" Class="mr-6">Blotter</MudText>
+    <ShowcaseShell Mud="State.Mud" Fill="true" App="Blotter" Crumb="Macro desk" Glyph="M7 4v3M7 15v4M4.5 7h5v8h-5zM17 5v4M17 17v3M14.5 9h5v8h-5z">
+        <Tools>
+            @if (State.Mud)
+            {
                 <MudToggleGroup T="string" Value="_desk" ValueChanged="SelectDesk" Size="Size.Small" Outlined="false"
-                                Delimiters="false" SelectedClass="blotter-mud-desk-selected" Class="blotter-mud-desks">
+                                Delimiters="false" SelectedClass="xs-mud-view-selected" Class="xs-mud-views">
                     @foreach (var desk in Desks)
                     {
                         <MudToggleItem Value="@desk" Text="@desk" />
                     }
                 </MudToggleGroup>
-                <MudSpacer />
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(_live ? Color.Success : Color.Default)"
-                         Icon="@Icons.Material.Filled.FiberManualRecord" Class="blotter-mud-live">@(_live ? "LIVE" : "PAUSED")</MudChip>
-                <MudText Typo="Typo.body2" Class="mx-3 blotter-clock">@_clock</MudText>
-                <MudIconButton Icon="@(_live ? Icons.Material.Filled.Pause : Icons.Material.Filled.PlayArrow)" Color="Color.Inherit"
-                               OnClick="ToggleLive" aria-label="@(_live ? "Pause prices" : "Resume prices")" />
-                <MudAvatar Size="Size.Small" Color="Color.Secondary" Class="ml-2">KO</MudAvatar>
-            </MudAppBar>
-            <div class="blotter-body">
-            <div class="blotter-kpis">
-                @foreach (var kpi in Kpis())
-                {
-                    <MudPaper Elevation="0" Outlined="true" Class="blotter-kpi">
-                        <MudText Typo="Typo.caption" Class="blotter-kpi-label">@kpi.Label</MudText>
-                        <MudText Typo="Typo.h6" Class="@($"blotter-kpi-value {kpi.Tone}")">@kpi.Value</MudText>
-                    </MudPaper>
-                }
-            </div>
-            <MudExGridPaper Class="blotter-mud-paper" Elevation="0" Outlined="true" Square="true" Striped="true" Hover="true" Dense="true">
-                <ExGrid TRow="BlotterTrade" Source="_source" Columns="_columns" HeaderGroups="Groups" PinnedColumnCount="2"
-                        CellChangedAt="_changedAt" CellState="StateOf"
-                        ShowSelectionSummary="false" SummaryFigures="Figures" OnSelectionSummaryChanged="OnSummaryChanged"
-                        HighlightFocusRow="true" Chrome="_mudChrome"
-                        ViewportHeight="ViewportSize.Stretch" ViewportWidth="ViewportSize.Stretch" />
-            </MudExGridPaper>
-            <div class="blotter-status">
-                <span>@StatusLeft()</span>
-                <span class="blotter-status-right">@_selectionText</span>
-            </div>
-            </div>
-        </div>
-    }
-    else
-    {
-        <div class="blotter blotter-builtin">
-            <header class="blotter-bar">
-                <span class="blotter-logo" aria-hidden="true"></span>
-                <span class="blotter-title">Blotter</span>
-                <nav class="blotter-desks" aria-label="Desk">
+                @LiveMark
+                <MudTooltip Text="@(_live ? "Pause prices" : "Resume prices")">
+                    <MudIconButton Icon="@(_live ? Icons.Material.Filled.Pause : Icons.Material.Filled.PlayArrow)" Size="Size.Small"
+                                   OnClick="ToggleLive" aria-label="@(_live ? "Pause prices" : "Resume prices")" />
+                </MudTooltip>
+            }
+            else
+            {
+                <nav class="xs-views" aria-label="Desk">
                     @foreach (var desk in Desks)
                     {
-                        <button type="button" class="@(desk == _desk ? "blotter-desk blotter-desk-on" : "blotter-desk")"
+                        <button type="button" class="@(desk == _desk ? "xs-view xs-view-on" : "xs-view")" aria-pressed="@(desk == _desk ? "true" : "false")"
                                 @onclick="() => SelectDesk(desk)">@desk</button>
                     }
                 </nav>
-                <span class="blotter-spacer"></span>
-                <span class="@(_live ? "blotter-live" : "blotter-live blotter-live-off")">@(_live ? "LIVE" : "PAUSED")</span>
-                <span class="blotter-clock">@_clock</span>
-                <button type="button" class="blotter-bar-button" @onclick="ToggleLive">@(_live ? "Pause" : "Resume")</button>
-                <span class="blotter-avatar">KO</span>
-            </header>
-            <div class="blotter-body">
-            <div class="blotter-kpis">
+                @LiveMark
+                <button type="button" class="xs-button xs-icon" aria-label="@(_live ? "Pause prices" : "Resume prices")" @onclick="ToggleLive">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="@(_live ? "M9 5v14M15 5v14" : "M8 5l11 7-11 7z")" /></svg>
+                </button>
+            }
+            <span class="xs-avatar" aria-hidden="true">KO</span>
+        </Tools>
+        <ChildContent>
+            <div class="xs-figures">
                 @foreach (var kpi in Kpis())
                 {
-                    <div class="blotter-kpi">
-                        <div class="blotter-kpi-label">@kpi.Label</div>
-                        <div class="@($"blotter-kpi-value {kpi.Tone}")">@kpi.Value</div>
-                    </div>
+                    <ShowcaseFigure Label="@kpi.Label" Value="@kpi.Value" Note="@kpi.Note" Tone="kpi.Tone" Trend="kpi.Trend" Bars="kpi.Bars" Share="kpi.Share" />
                 }
             </div>
-            <div class="blotter-grid">
-                <ExGrid TRow="BlotterTrade" Source="_source" Columns="_columns" HeaderGroups="Groups" PinnedColumnCount="2"
-                        CellChangedAt="_changedAt" CellState="StateOf"
-                        ShowSelectionSummary="false" SummaryFigures="Figures" OnSelectionSummaryChanged="OnSummaryChanged"
-                        HighlightFocusRow="true" StripeRows="true" Density="GridDensity.Excel"
-                        ViewportHeight="ViewportSize.Stretch" ViewportWidth="ViewportSize.Stretch" />
+            <div class="xs-panel xs-flush xs-grow">
+                @if (State.Mud)
+                {
+                    <MudExGridPaper Class="blotter-paper" Elevation="1" Hover="true">
+                        @Trades(_mudChrome)
+                    </MudExGridPaper>
+                }
+                else
+                {
+                    @Trades(null)
+                }
             </div>
             <footer class="blotter-status">
                 <span>@StatusLeft()</span>
                 <span class="blotter-status-right">@_selectionText</span>
             </footer>
-            </div>
-        </div>
-    }
+        </ChildContent>
+    </ShowcaseShell>
 </ShowcaseFrame>
 
 <style>
-    /* The window's height: the bar, the figures and the status line take theirs, and the grid
-       takes the rest, at any window size. */
-    .blotter { height: calc(100vh - var(--docs-banner-height, 0px)); display: flex; flex-direction: column; overflow: hidden; }
-    .blotter-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-    .blotter-grid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-    .blotter-kpis { display: flex; gap: 10px; height: 74px; box-sizing: border-box; padding: 8px 14px; flex: none; }
-    .blotter-kpi { flex: 1; min-width: 0; padding: 6px 14px; border-radius: 6px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
-    .blotter .blotter-kpi-label { font-size: 11px; line-height: 16px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
-    .blotter .blotter-kpi-value { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .blotter-status { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 14px; font-size: 12px; flex: none; font-variant-numeric: tabular-nums; }
-    .blotter-status-right { margin-left: auto; }
-
-    /* The built-in shell: plain HTML, coloured by the page's scheme. */
-    .blotter-builtin {
-        color-scheme: inherit;
-        background: light-dark(#eef1f5, #0b0f14);
-        color: light-dark(#1b2430, #d5dde6);
-        font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
-        --ex-background: light-dark(#ffffff, #10161d);
-        --ex-pinned-background: light-dark(#ffffff, #10161d);
-        --ex-header-background: light-dark(#f4f6f9, #161e27);
-        --ex-header-color: light-dark(#3a4655, #aeb9c6);
-        --ex-row-rule-color: light-dark(#edf0f4, #19212b);
-        --ex-column-rule-color: light-dark(#f1f3f6, #141b23);
-        --ex-row-stripe-background: light-dark(rgba(20, 50, 90, 0.025), rgba(140, 170, 210, 0.035));
-        --ex-selection-fill: rgba(47, 129, 247, 0.15);
-        --ex-focus-row-fill: light-dark(rgba(47, 129, 247, 0.06), rgba(88, 166, 255, 0.08));
-        --ex-tone-positive-color: light-dark(#0f7b3a, #3fb950);
-        --ex-tone-negative-color: light-dark(#c62828, #f85149);
-        --ex-change-highlight-background: light-dark(rgba(255, 196, 0, 0.32), rgba(210, 153, 34, 0.28));
-    }
-    .blotter-bar {
-        display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 14px; flex: none;
-        background: light-dark(#0f2138, #0d1520); color: #e8eef5;
-        border-bottom: 1px solid light-dark(#0f2138, #1d2835);
-    }
-    .blotter-logo { width: 22px; height: 22px; border-radius: 5px; background: linear-gradient(135deg, #2f81f7, #3fb950); }
-    .blotter-title { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; margin-right: 8px; }
-    .blotter-desks { display: flex; gap: 2px; background: rgba(255, 255, 255, 0.07); border-radius: 6px; padding: 2px; }
-    .blotter-desk { appearance: none; border: 0; background: none; color: #b8c4d2; font: 500 12px system-ui, sans-serif; padding: 5px 11px; border-radius: 4px; cursor: pointer; }
-    .blotter-desk:hover { color: #fff; }
-    .blotter-desk-on { background: #2f81f7; color: #fff; }
-    .blotter-spacer { flex: 1; }
-    .blotter-live { font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #3fb950; display: inline-flex; align-items: center; gap: 6px; }
-    .blotter-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px rgba(63, 185, 80, 0.25); }
-    .blotter-live-off { color: #8b96a3; }
-    .blotter-live-off::before { box-shadow: none; }
-    .blotter-clock { font-variant-numeric: tabular-nums; color: #b8c4d2; }
-    .blotter-bar-button { appearance: none; border: 1px solid rgba(255, 255, 255, 0.25); background: none; color: #e8eef5; font: 500 12px system-ui, sans-serif; padding: 4px 12px; border-radius: 4px; cursor: pointer; }
-    .blotter-bar-button:hover { background: rgba(255, 255, 255, 0.08); }
-    .blotter-avatar { width: 28px; height: 28px; border-radius: 50%; background: #6e40c9; color: #fff; display: grid; place-items: center; font: 600 11px system-ui, sans-serif; }
-    .blotter-builtin .blotter-kpi { background: light-dark(#ffffff, #10161d); border: 1px solid light-dark(#dde3ea, #1d2733); }
-    .blotter-builtin .blotter-grid { margin: 0 14px; border: 1px solid light-dark(#dde3ea, #1d2733); border-radius: 6px; overflow: hidden; background: light-dark(#ffffff, #10161d); }
-    .blotter-builtin .blotter-status { color: light-dark(#5b6876, #8b96a3); }
-    .blotter-up { color: light-dark(#0f7b3a, #3fb950); }
-    .blotter-down { color: light-dark(#c62828, #f85149); }
-
-    /* The MudBlazor shell: the palette does the colouring. */
-    .blotter-mud { background: var(--mud-palette-background); }
-    .blotter-mud .blotter-mud-bar { flex: none; }
-    .blotter-mud .blotter-mud-desks { background: rgba(255, 255, 255, 0.12); }
-    .blotter-mud .blotter-mud-desks .mud-toggle-item { color: rgba(255, 255, 255, 0.8); }
-    .blotter-mud .blotter-mud-desk-selected { background: rgba(255, 255, 255, 0.22) !important; color: #fff !important; }
-    .blotter-mud .blotter-mud-live { font-weight: 700; letter-spacing: 0.06em; }
-    .blotter-mud .blotter-mud-paper { flex: 1 1 auto; min-height: 0; display: flex; margin: 0 14px; }
-    .blotter-mud .blotter-mud-bar { height: 48px; border-bottom: 1px solid var(--mud-palette-lines-default); }
-    .blotter-mud .blotter-status { color: var(--mud-palette-text-secondary); }
-    .blotter-mud .blotter-up { color: var(--mud-palette-success); }
-    .blotter-mud .blotter-down { color: var(--mud-palette-error); }
+    .blotter-paper { flex: 1 1 auto; min-height: 0; display: flex; }
+    .blotter-status { display: flex; align-items: center; gap: 16px; height: 18px; margin: -4px 2px -8px; flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--xs-muted); }
+    .blotter-status-right { margin-left: auto; color: var(--xs-text); font-weight: 500; }
+    .blotter-live { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--xs-muted); }
+    .blotter-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--xs-up); box-shadow: 0 0 0 3px color-mix(in srgb, var(--xs-up) 22%, transparent); }
+    .blotter-live-off::before { background: var(--xs-muted); box-shadow: none; }
 </style>
 
 @code {
@@ -189,42 +97,67 @@
     [
         new("Trade", ["Id", "Instrument"]),
         new("Position", ["Side", "Quantity", "TradePrice"]),
-        new("Market", ["Last", "Change", "Bid", "Ask"]),
+        new("Market", ["Last", "Change"]),
         new("P&L", ["DayPnl", "TotalPnl"]),
-        new("Booking", ["Desk", "Book", "Trader", "Counterparty"]),
-        new("Settlement", ["Currency", "Notional", "TradeDate", "Status"]),
+        new("Booking", ["Status", "Trader", "Desk", "Book", "Counterparty"]),
+        new("Settlement", ["Currency", "Notional", "TradeDate", "Bid", "Ask"]),
     ];
 
     private static readonly GridColumn<BlotterTrade>[] Columns =
     [
-        new("Id", ColumnType.Number, t => t.Id, header: "Trade ID", width: Fixed(96), align: CellAlign.Left),
-        new("Instrument", ColumnType.Text, t => t.Instrument, width: Fixed(126), filterUi: FilterUiMode.Both),
-        new("Side", ColumnType.Text, t => t.Side, width: Fixed(72), filterUi: FilterUiMode.ValueList),
-        new("Quantity", ColumnType.Number, t => t.Quantity, width: Fixed(112), format: v => ((long)v).ToString("N0", Invariant)),
+        new("Id", ColumnType.Number, t => t.Id, header: "ID", width: Fixed(88), align: CellAlign.Left),
+        new("Instrument", ColumnType.Text, t => t.Instrument, width: Fixed(130), filterUi: FilterUiMode.Both),
+        new("Side", ColumnType.Text, t => t.Side, width: Fixed(74), filterUi: FilterUiMode.ValueList),
+        new("Quantity", ColumnType.Number, t => t.Quantity, width: Fixed(110), format: v => ((long)v).ToString("N0", Invariant)),
         new("TradePrice", ColumnType.Number, t => t.TradePrice, header: "Trade px", width: Fixed(100), format: Price),
-        new("Last", ColumnType.Number, t => t.Last, width: Fixed(96), format: Price),
-        new("Change", ColumnType.Number, t => t.Change, header: "Chg %", width: Fixed(84), tone: Sign,
+        new("Last", ColumnType.Number, t => t.Last, width: Fixed(190), format: Price),
+        new("Change", ColumnType.Number, t => t.Change, header: "Chg", width: Fixed(84), tone: Sign,
             format: v => ((decimal)v).ToString("+0.00%;-0.00%;0.00%", Invariant)),
-        new("Bid", ColumnType.Number, t => t.Bid, width: Fixed(92), format: Price),
-        new("Ask", ColumnType.Number, t => t.Ask, width: Fixed(92), format: Price),
-        new("DayPnl", ColumnType.Number, t => t.DayPnl, header: "Day P&L", width: Fixed(118), tone: Sign, format: Money),
-        new("TotalPnl", ColumnType.Number, t => t.TotalPnl, header: "Total P&L", width: Fixed(124), tone: Sign, format: Money),
-        new("Desk", ColumnType.Text, t => t.Desk, width: Fixed(100), filterUi: FilterUiMode.ValueList),
-        new("Book", ColumnType.Text, t => t.Book, width: Fixed(128), filterUi: FilterUiMode.Both),
-        new("Trader", ColumnType.Text, t => t.Trader, width: Fixed(110), filterUi: FilterUiMode.Both),
-        new("Counterparty", ColumnType.Text, t => t.Counterparty, width: Fixed(160), filterUi: FilterUiMode.Both),
-        new("Currency", ColumnType.Text, t => t.Currency, header: "Ccy", width: Fixed(56), filterUi: FilterUiMode.ValueList),
+        new("DayPnl", ColumnType.Number, t => t.DayPnl, header: "Day P&L", width: Fixed(112), tone: Sign, format: Money),
+        new("TotalPnl", ColumnType.Number, t => t.TotalPnl, header: "Total P&L", width: Fixed(118), tone: Sign, format: Money),
+        new("Status", ColumnType.Text, t => t.Status, width: Fixed(118), filterUi: FilterUiMode.ValueList),
+        new("Trader", ColumnType.Text, t => t.Trader, width: Fixed(114), filterUi: FilterUiMode.Both),
+        new("Desk", ColumnType.Text, t => t.Desk, width: Fixed(112), filterUi: FilterUiMode.ValueList),
+        new("Book", ColumnType.Text, t => t.Book, width: Fixed(140), filterUi: FilterUiMode.Both),
+        new("Counterparty", ColumnType.Text, t => t.Counterparty, width: Fixed(170), filterUi: FilterUiMode.Both),
+        new("Currency", ColumnType.Text, t => t.Currency, header: "Ccy", width: Fixed(64), filterUi: FilterUiMode.ValueList),
         new("Notional", ColumnType.Number, t => t.Notional, width: Fixed(136), format: v => ((decimal)v).ToString("N0", Invariant)),
         new("TradeDate", ColumnType.Date, t => t.TradeDate, header: "Trade date", width: Fixed(104), dateType: DateType.DateOnly),
-        new("Status", ColumnType.Text, t => t.Status, width: Fixed(100), filterUi: FilterUiMode.ValueList),
+        new("Bid", ColumnType.Number, t => t.Bid, width: Fixed(96), format: Price),
+        new("Ask", ColumnType.Number, t => t.Ask, width: Fixed(96), format: Price),
     ];
+
+    // The colours of what a cell draws, in tones that show on either scheme.
+    // One blue, the mark's own, in as many strengths as there is something to tell. Green and red are a gain's and a loss's alone.
+    private static readonly RgbColour Brand = RgbColour.FromRgb(0x2474d6);
+    private static readonly RgbColour Slate = RgbColour.FromRgb(0x6b7789);
+
+    // A dot before each Status, the fuller the nearer the trade is to settled.
+    private static readonly Dictionary<string, CellAppearance> StatusMarks = new()
+    {
+        ["Confirmed"] = Dot("the counterparty has confirmed", Brand),
+        ["Affirmed"] = Dot("waiting for the confirmation", RgbColour.FromRgb(0x7aaee8)),
+        ["Pending"] = Dot("waiting for the counterparty", RgbColour.FromRgb(0xc4cdd9)),
+        ["Amended"] = Dot("a term has changed since booking", RgbColour.FromRgb(0x8794a6)),
+    };
+    private static readonly CellAppearance Bought = new() { FontColour = Brand, Bold = true };
+    private static readonly CellAppearance Sold = new() { FontColour = Slate, Bold = true };
 
     private readonly BlotterMarket _market = new();
     private readonly CancellationTokenSource _leaving = new();
     private readonly IReadOnlyList<GridColumn<BlotterTrade>> _columns = Columns;
     private readonly Dictionary<string, DateTimeOffset> _movedAt = [];
+    // Each instrument's last quotes and the small line they draw; the desk's profit at the last ticks.
+    private readonly Dictionary<string, Queue<double>> _quotes = [];
+    private readonly Dictionary<string, CellAppearance> _lines = [];
+    private readonly Queue<Dictionary<string, decimal>> _ticksPast = [];
     private BlotterSource _source = default!;
     private CellChangeOf<BlotterTrade> _changedAt = default!;
+    private CellAppearanceOf<BlotterTrade> _appearance = default!;
+    private Dictionary<string, Exposure> _shown = [];
+    private int _shownVersion;
+    private decimal _bought, _sold;
+    private int _toConfirm;
     private string _selectionText = "";
     private string _desk = "All";
     private string _clock = "";
@@ -238,8 +171,21 @@
 
     protected override void OnInitialized()
     {
+        // The morning, before the page opens: enough quotes for every line to have a shape.
+        foreach (var instrument in _market.Instruments)
+            _quotes[instrument.Symbol] = [];
+        for (var i = 0; i < 700; i++)
+            Quoted(_market.Move(3));
         _source = new BlotterSource(_market.Book(25_000), LiveColumns);
         _source.StateChanged += OnSourceChanged;
+        Show();
+        _appearance = (trade, column) => column.Name switch
+        {
+            "Side" => trade.Side == "Buy" ? Bought : Sold,
+            "Last" => _lines[trade.Instrument],
+            "Status" => StatusMarks[trade.Status],
+            _ => CellAppearance.None,
+        };
         // A price cell is marked when its instrument's quote last moved.
         _changedAt = (trade, column) => Array.IndexOf(LiveColumns, column.Name) >= 0 && _movedAt.TryGetValue(trade.Instrument, out var at) ? at : null;
         _clock = DateTime.Now.ToString("HH:mm:ss", Invariant);
@@ -265,6 +211,7 @@
                     var now = DateTimeOffset.Now;
                     foreach (var quote in moved)
                         _movedAt[quote.Symbol] = now;
+                    Quoted(moved);
                     _source.Reprice(moved);
                     _ticks++;
                 }
@@ -276,9 +223,37 @@
         }
     }
 
+    // The quotes that moved join their instruments' lines, and the tick joins the desk's past.
+    private void Quoted(IReadOnlyList<BlotterInstrument> moved)
+    {
+        foreach (var quote in moved)
+        {
+            var past = _quotes[quote.Symbol];
+            past.Enqueue((double)(quote.Bid + quote.Ask) / 2);
+            if (past.Count > 32)
+                past.Dequeue();
+            _lines[quote.Symbol] = LineOf(quote, past);
+        }
+        _ticksPast.Enqueue(_market.Instruments.ToDictionary(i => i.Symbol, i => (i.Bid + i.Ask) / 2));
+        if (_ticksPast.Count > 60)
+            _ticksPast.Dequeue();
+    }
+
+    private static CellAppearance LineOf(BlotterInstrument quote, IEnumerable<double> past) => new()
+    {
+        Sparkline = CellSparkline.Of(past.Select(value => (double?)value),
+            new($"from {Price(quote.PreviousClose)} at yesterday's close", RgbColour.FromRgb(0x4b8fdb)) { WidthPx = 74, LineWidth = 1.4 }),
+    };
+
+    private static CellAppearance Dot(string says, RgbColour colour) =>
+        new() { Icon = new(says, new CellIconPath("M8 4.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z") { Fill = colour }) };
+
     private void OnSourceChanged()
     {
         _desk = DeskOf(_source.Filter);
+        // Which trades are shown changes with the filter, and a price never changes it.
+        if (_source.RowSequenceVersion != _shownVersion)
+            Show();
         InvokeAsync(StateHasChanged);
     }
 
@@ -316,6 +291,15 @@
     private static string Whole(ExGrid.Data.AggregateResult? count)
         => count is { IsNumber: true } value ? value.Number.ToString("N0", Invariant) : "0";
 
+    private RenderFragment LiveMark => @<span class="@(_live ? "blotter-live" : "blotter-live blotter-live-off")">@(_live ? "Live" : "Paused") @_clock</span>;
+
+    private RenderFragment Trades(global::ExGrid.Chrome.IGridChrome? chrome) =>
+        @<ExGrid TRow="BlotterTrade" Source="_source" Columns="_columns" HeaderGroups="Groups" PinnedColumnCount="2"
+                 CellChangedAt="_changedAt" CellState="StateOf" CellAppearance="_appearance"
+                 ShowSelectionSummary="false" SummaryFigures="Figures" OnSelectionSummaryChanged="OnSummaryChanged"
+                 HighlightFocusRow="true" RowHeight="24" Chrome="chrome"
+                 ViewportHeight="ViewportSize.Stretch" ViewportWidth="ViewportSize.Stretch" />;
+
     private string StatusLeft()
     {
         var sorted = _source.Sorts.Count == 0 ? "" : " · sorted by " + string.Join(", ", _source.Sorts.Select(s => Columns.First(c => c.Name == s.Column).Header));
@@ -323,27 +307,48 @@
         return $"{_source.Window.Count:N0} of {_source.All.Count:N0} trades{filtered}{sorted} · {_ticks:N0} price updates";
     }
 
-    private sealed record Kpi(string Label, string Value, string Tone);
+    // What the trades shown hold of one instrument, in dollars a point: the desk's profit follows from it and the quotes.
+    private readonly record struct Exposure(decimal PerPoint, decimal AtClose, decimal AtTrade);
+
+    private void Show()
+    {
+        _shownVersion = _source.RowSequenceVersion;
+        _shown = [];
+        (_bought, _sold, _toConfirm) = (0, 0, 0);
+        foreach (var t in _source.Window)
+        {
+            var usd = ToUsd[t.Currency];
+            var perPoint = t.Signed * t.Multiplier * usd;
+            var held = _shown.GetValueOrDefault(t.Instrument);
+            _shown[t.Instrument] = new(held.PerPoint + perPoint, held.AtClose + perPoint * t.PreviousClose, held.AtTrade + perPoint * t.TradePrice);
+            if (t.Side == "Buy")
+                _bought += t.Notional * usd;
+            else
+                _sold += t.Notional * usd;
+            if (t.Status is "Pending" or "Amended")
+                _toConfirm++;
+        }
+    }
+
+    private static decimal Profit(Exposure held, decimal last, decimal from) => held.PerPoint * last - from;
+
+    private sealed record Kpi(string Label, string Value, string Note, int Tone = 0, IReadOnlyList<double>? Trend = null, IReadOnlyList<double>? Bars = null, double? Share = null);
 
     private IEnumerable<Kpi> Kpis()
     {
-        var rows = _source.Window;
-        decimal day = 0, total = 0, notional = 0;
-        var pending = 0;
-        foreach (var t in rows)
-        {
-            var usd = ToUsd[t.Currency];
-            day += t.DayPnl * usd;
-            total += t.TotalPnl * usd;
-            notional += t.Notional * usd;
-            if (t.Status is "Pending" or "Amended")
-                pending++;
-        }
-        yield return new("Day P&L · USD", Signed(day), ToneOf(day));
-        yield return new("Total P&L · USD", Signed(total), ToneOf(total));
-        yield return new("Gross notional · USD", Short(notional), "");
-        yield return new("Trades", rows.Count.ToString("N0", Invariant), "");
-        yield return new("Pending or amended", pending.ToString("N0", Invariant), "");
+        var quotes = _ticksPast.Last();
+        List<double> day = [.. _ticksPast.Select(then => (double)_shown.Sum(held => Profit(held.Value, then[held.Key], held.Value.AtClose)))];
+        // What makes the total up: each desk's part, or each instrument's where one desk is shown.
+        var total = _market.Instruments.Where(i => _shown.ContainsKey(i.Symbol))
+            .GroupBy(i => _desk == "All" ? i.Desk : i.Symbol, i => (double)Profit(_shown[i.Symbol], quotes[i.Symbol], _shown[i.Symbol].AtTrade))
+            .Select(part => part.Sum()).ToList();
+        var (trades, gross) = (_source.Window.Count, _bought + _sold);
+        double Of(decimal part, decimal whole) => whole == 0 ? 0 : (double)(part / whole);
+        yield return new("Day P&L, USD", Signed((decimal)day[^1]), "since yesterday's close", Math.Sign(day[^1]), Trend: day);
+        yield return new("Total P&L, USD", Signed((decimal)total.Sum()), _desk == "All" ? "by desk" : "by instrument", Math.Sign(total.Sum()), Bars: total);
+        yield return new("Gross notional, USD", Short(gross), $"{Of(_bought, gross).ToString("0%", Invariant)} bought", Share: Of(_bought, gross));
+        yield return new("Trades shown", trades.ToString("N0", Invariant), $"of {_source.All.Count.ToString("N0", Invariant)}", Share: Of(trades, _source.All.Count));
+        yield return new("To confirm", _toConfirm.ToString("N0", Invariant), $"{Of(_toConfirm, trades).ToString("0.0%", Invariant)} of the trades", Share: Of(_toConfirm, trades));
     }
 
     private static string Signed(decimal usd) => (usd >= 0 ? "+" : "−") + Short(Math.Abs(usd));
@@ -354,8 +359,6 @@
         >= 1_000_000m => (usd / 1_000_000m).ToString("0.00", Invariant) + "m",
         _ => usd.ToString("N0", Invariant),
     };
-
-    private static string ToneOf(decimal value) => value > 0 ? "blotter-up" : value < 0 ? "blotter-down" : "";
 
     private static CellTone Sign(object value) => (decimal)value switch
     {

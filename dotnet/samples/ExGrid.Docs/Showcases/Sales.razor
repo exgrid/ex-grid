@@ -7,107 +7,13 @@
 @using global::ExPivot.Components
 @using global::ExPivot.Engine
 @using global::ExPivot.MudBlazor
+@using global::ExChart.Showcases
 
 <ShowcaseFrame Title="Sales analysis">
-    <style>
-        .sales-app {
-            --sales-bg: light-dark(#f4f6f9, #121418);
-            --sales-surface: light-dark(#ffffff, #1b1e24);
-            --sales-line: light-dark(#e1e5ea, #2c3038);
-            --sales-text: light-dark(#1d2330, #e4e7ec);
-            --sales-muted: light-dark(#667085, #98a2b3);
-            --sales-accent: light-dark(#2457c5, #7aa2f7);
-            --sales-up: light-dark(#127a4a, #5fd39a);
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            min-height: calc(100vh - var(--docs-banner-height, 0px));
-            padding: 0 16px 16px;
-            box-sizing: border-box;
-            background: var(--sales-bg);
-            color: var(--sales-text);
-            font-family: Roboto, Helvetica, Arial, sans-serif;
-        }
-        .sales-builtin .sales-bar {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            height: 52px;
-            margin: 0 -16px;
-            padding: 0 16px;
-            background: var(--sales-surface);
-            border-bottom: 1px solid var(--sales-line);
-        }
-        .sales-mark {
-            display: inline-grid;
-            place-items: center;
-            width: 28px;
-            height: 28px;
-            border-radius: 7px;
-            background: var(--sales-accent);
-            color: light-dark(#fff, #10131a);
-            font-weight: 700;
-            font-size: 14px;
-        }
-        .sales-name { font-weight: 600; font-size: 16px; }
-        .sales-crumb { color: var(--sales-muted); font-size: 13px; }
-        .sales-spacer { flex: 1; }
-        .sales-builtin .sales-control {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 13px;
-            color: var(--sales-muted);
-        }
-        .sales-builtin .sales-control select,
-        .sales-builtin .sales-button {
-            font: inherit;
-            color: var(--sales-text);
-            background: var(--sales-surface);
-            border: 1px solid var(--sales-line);
-            border-radius: 6px;
-            padding: 5px 10px;
-            cursor: pointer;
-        }
-        .sales-avatar {
-            display: inline-grid;
-            place-items: center;
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            background: light-dark(#dfe7f7, #2a3550);
-            color: var(--sales-accent);
-            font-size: 12px;
-            font-weight: 600;
-        }
-        .sales-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
-        .sales-kpi {
-            padding: 10px 14px;
-            border-radius: 8px;
-            background: var(--sales-surface);
-            border: 1px solid var(--sales-line);
-        }
-        .sales-kpi-label { font-size: 12px; color: var(--sales-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-        .sales-kpi-value { font-size: 22px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
-        .sales-kpi-note { font-size: 12px; color: var(--sales-up); }
-        .sales-report {
-            padding: 8px 10px 10px;
-            border-radius: 8px;
-            background: var(--sales-surface);
-            border: 1px solid var(--sales-line);
-        }
-        .sales-mud .sales-report { padding: 0; border: 0; background: none; }
-        .sales-mud .sales-kpi { border: 0; }
-    </style>
-
-    <div class="@($"sales-app {(State.Mud ? "sales-mud" : "sales-builtin")}")">
-        @if (State.Mud)
-        {
-            <MudPaper Square="true" Elevation="1" Class="d-flex align-center gap-4 px-4 mx-n4" Style="height: 56px">
-                <span class="sales-mark">M</span>
-                <MudText Typo="Typo.subtitle1" Style="font-weight: 600">Meridian Analytics</MudText>
-                <MudText Typo="Typo.body2" Class="sales-crumb">Sales · Performance by market</MudText>
-                <MudSpacer />
+    <ShowcaseShell Mud="State.Mud" Fill="true" App="Sales" Crumb="Performance by market" Glyph="M12 3v9h9M20.5 15A9 9 0 1 1 9 3.5">
+        <Tools>
+            @if (State.Mud)
+            {
                 <MudSelect T="string" Value="_view" ValueChanged="ShowView" Dense="true" Variant="Variant.Outlined"
                            Margin="Margin.Dense" Label="View" Style="width: 220px">
                     @foreach (var view in Views.Keys)
@@ -115,81 +21,77 @@
                         <MudSelectItem Value="view">@view</MudSelectItem>
                     }
                 </MudSelect>
-                <MudTooltip Text="@(_showFieldList ? "Hide the field list" : "Show the field list")">
-                    <MudIconButton Icon="@Icons.Material.Outlined.ViewSidebar" OnClick="() => _showFieldList = !_showFieldList"
-                                   Color="@(_showFieldList ? Color.Primary : Color.Default)" aria-label="Field list" />
-                </MudTooltip>
-                <MudAvatar Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">AK</MudAvatar>
-            </MudPaper>
-            <div class="sales-kpis">
+            }
+            else
+            {
+                <nav class="xs-views" aria-label="View">
+                    @foreach (var view in Views.Keys)
+                    {
+                        <button type="button" class="@(view == _view ? "xs-view xs-view-on" : "xs-view")" aria-pressed="@(view == _view ? "true" : "false")"
+                                @onclick="() => ShowView(view)">@view</button>
+                    }
+                </nav>
+            }
+            <span class="xs-avatar" aria-hidden="true">AK</span>
+        </Tools>
+        <ChildContent>
+            <div class="xs-figures">
                 @foreach (var kpi in _kpis)
                 {
-                    <MudPaper Elevation="1" Class="sales-kpi">
-                        <MudText Typo="Typo.caption" Class="sales-kpi-label">@kpi.Label</MudText>
-                        <MudText Typo="Typo.h5" Class="sales-kpi-value">@kpi.Value</MudText>
-                        <MudText Typo="Typo.caption" Class="sales-kpi-note">@kpi.Note</MudText>
-                    </MudPaper>
+                    <ShowcaseFigure Label="@kpi.Label" Value="@kpi.Value" Note="@kpi.Note" Bars="kpi.Bars" Trend="kpi.Trend" />
                 }
             </div>
-            <MudExGridPaper Elevation="1" Hover="true" Class="sales-report">
-                <ExPivot Source="_source" @bind-Layout="_layout" @bind-ShowFieldList="_showFieldList"
-                         Chrome="MudPivotChrome.Default" Culture="Culture"
-                         ViewportWidth="ReportWidth" ViewportHeight="ReportHeight" FieldListWidth="FieldListWidth" />
-            </MudExGridPaper>
-        }
-        else
-        {
-            <header class="sales-bar">
-                <span class="sales-mark">M</span>
-                <span class="sales-name">Meridian Analytics</span>
-                <span class="sales-crumb">Sales · Performance by market</span>
-                <span class="sales-spacer"></span>
-                <label class="sales-control">
-                    View
-                    <select @bind:get="_view" @bind:set="ShowView">
-                        @foreach (var view in Views.Keys)
-                        {
-                            <option value="@view">@view</option>
-                        }
-                    </select>
-                </label>
-                <button class="sales-button" @onclick="() => _showFieldList = !_showFieldList">
-                    @(_showFieldList ? "Hide field list" : "Show field list")
-                </button>
-                <span class="sales-avatar" aria-hidden="true">AK</span>
-            </header>
-            <div class="sales-kpis">
-                @foreach (var kpi in _kpis)
-                {
-                    <div class="sales-kpi">
-                        <div class="sales-kpi-label">@kpi.Label</div>
-                        <div class="sales-kpi-value">@kpi.Value</div>
-                        <div class="sales-kpi-note">@kpi.Note</div>
-                    </div>
-                }
-            </div>
-            <div class="sales-report">
-                <ExPivot Source="_source" @bind-Layout="_layout" @bind-ShowFieldList="_showFieldList" Culture="Culture"
-                         ViewportWidth="ReportWidth" ViewportHeight="ReportHeight" FieldListWidth="FieldListWidth" />
-            </div>
-        }
-    </div>
+            @if (State.Mud)
+            {
+                <MudExGridPaper Elevation="1" Hover="true" Class="xs-grow sales-report">
+                    @Report(MudPivotChrome.Default)
+                </MudExGridPaper>
+            }
+            else
+            {
+                <div class="xs-panel xs-grow sales-report">
+                    @Report(null)
+                </div>
+            }
+        </ChildContent>
+    </ShowcaseShell>
 </ShowcaseFrame>
 
+<style>
+    .xs-app .sales-report { padding: 12px 0 0 14px; overflow: hidden; }
+    /* The built-in pane beside the report, in the application's own type and corners. */
+    .xs-builtin .sales-report {
+        --ex-pivot-font-size: 13px;
+        --ex-header-background: var(--xs-surface);
+    }
+    .xs-builtin .sales-report :is(.ex-pivot-search, .ex-pivot-fields, .ex-pivot-area, .ex-pivot-entry-button) { border-radius: 7px; }
+    .xs-builtin .sales-report .ex-pivot-search { padding: 5px 9px; }
+    .xs-builtin .sales-report .ex-pivot-entry-button { padding: 3px 8px; }
+    .xs-builtin .sales-report .ex-pivot-fields { padding: 4px 6px; }
+    .xs-builtin .sales-report input[type="checkbox"] { accent-color: var(--xs-accent); }
+    .xs-builtin .sales-report .ex-pivot-toolbar { padding: 0 14px 10px 0; }
+</style>
+
 @code {
-    private sealed record Kpi(string Label, string Value, string Note);
+    private sealed record Kpi(string Label, string Value, string Note, IReadOnlyList<double>? Bars = null, IReadOnlyList<double>? Trend = null);
 
     private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
 
     // The report takes the width the window leaves beside the Fields pane.
-    private const double FieldListWidth = 280;
+    private const double FieldListWidth = 272;
     private static readonly ViewportSize ReportWidth = ViewportSize.Stretch;
-    private static readonly ViewportSize ReportHeight = 468;
+    private static readonly ViewportSize ReportHeight = ViewportSize.Stretch;
 
     private static readonly Sale[] AllSales = SalesData.Sample(60_000);
 
     // In thousands: the trailing comma of "#,##0," divides by 1,000, and the caption says so.
     private static readonly PivotValueField Revenue = new("Revenue", PivotAggregation.Sum) { Caption = "Revenue $K", NumberFormat = "#,##0," };
+
+    // The same, each figure on a blue that deepens with it; a subtotal and a total, sums of the others, keep the page's ground.
+    private static readonly PivotValueField Shaded = Revenue with
+    {
+        ConditionalFormats = [new PivotColourScaleRule([new(PivotScalePlace.Min, "#F1F6FD"), new(PivotScalePlace.Max, "#9CC3F0")])],
+    };
 
     private static readonly PivotValueField Share = new("Revenue", PivotAggregation.Sum)
     {
@@ -206,10 +108,10 @@
             Rows = [new PivotFieldPlacement("Region"), new PivotFieldPlacement("Country")],
             Columns =
             [
-                new PivotFieldPlacement("Year") { Subtotals = false, ToggledItems = [PivotItemKey.Number(2025)] },
+                new PivotFieldPlacement("Year") { Subtotals = false },
                 new PivotFieldPlacement("Quarter"),
             ],
-            Values = [Revenue, Share],
+            Values = [Shaded],
         },
         ["Categories by channel"] = new PivotLayout
         {
@@ -251,15 +153,26 @@
         var revenue = AllSales.Sum(s => s.Revenue);
         var profit = AllSales.Sum(s => s.Profit);
         var growth = Revenue(2026) / Revenue(2025) - 1;
+        // Each quarter's figures, oldest first; a quarter still running is left out, as it would read as a fall.
+        var quarters = AllSales.GroupBy(s => (s.Date.Year, Quarter: (s.Date.Month + 2) / 3))
+            .Where(q => q.Max(s => s.Date) is var last && last.Month % 3 == 0)
+            .OrderBy(q => q.Key)
+            .Select(q => (Revenue: q.Sum(s => s.Revenue), Profit: q.Sum(s => s.Profit), Units: q.Sum(s => (long)s.Units)))
+            .ToArray();
+        var regions = AllSales.GroupBy(s => s.Region).Select(r => (double)r.Sum(s => s.Revenue)).OrderDescending().ToArray();
         return
         [
-            new("Revenue", Money(revenue), $"{growth.ToString("+0.0%;-0.0%", Culture)} YTD vs 2025"),
-            new("Gross profit", Money(profit), "after cost of goods"),
-            new("Gross margin", (profit / revenue).ToString("0.0%", Culture), "profit ÷ revenue"),
-            new("Units sold", AllSales.Sum(s => (long)s.Units).ToString("N0", Culture), $"{AllSales.Length.ToString("N0", Culture)} order lines"),
-            new("Markets", AllSales.Select(s => s.Country).Distinct().Count().ToString(Culture), "in 4 regions"),
+            new("Revenue", Money(revenue), $"{growth.ToString("+0.0%;-0.0%", Culture)} this year", Bars: [.. quarters.Select(q => (double)q.Revenue)]),
+            new("Gross profit", Money(profit), "after cost of goods", Bars: [.. quarters.Select(q => (double)q.Profit)]),
+            new("Gross margin", (profit / revenue).ToString("0.0%", Culture), "profit ÷ revenue", Trend: [.. quarters.Select(q => (double)(q.Profit / q.Revenue))]),
+            new("Units sold", AllSales.Sum(s => (long)s.Units).ToString("N0", Culture), $"{AllSales.Length.ToString("N0", Culture)} order lines", Bars: [.. quarters.Select(q => (double)q.Units)]),
+            new("Markets", AllSales.Select(s => s.Country).Distinct().Count().ToString(Culture), $"in {regions.Length} regions", Bars: regions),
         ];
     }
+
+    private RenderFragment Report(global::ExPivot.Chrome.IPivotChrome? chrome) =>
+        @<ExPivot Source="_source" @bind-Layout="_layout" @bind-ShowFieldList="_showFieldList" Chrome="chrome" Culture="Culture"
+                  ViewportWidth="ReportWidth" ViewportHeight="ReportHeight" FieldListWidth="FieldListWidth" />;
 
     private static string Money(decimal value) => "$" + (value / 1_000_000m).ToString("N1", Culture) + "M";
 }

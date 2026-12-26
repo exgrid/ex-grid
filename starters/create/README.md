@@ -36,7 +36,7 @@ a package's name, and when an option is not one it knows.
 
 ## Requirements
 
-Node 22.23, 24.22 or 26.12, or later within those lines. Chrome, Edge, and Safari 26 or later on a Mac are the browsers the family supports.
+Node 22.23, 24.22 or 26.12, or later within those lines. Chrome, Edge, Firefox 153 or later, and Safari 26 or later on a Mac are the browsers the family supports.
 
 ## License
 

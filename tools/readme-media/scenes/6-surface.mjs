@@ -24,8 +24,7 @@ export default {
   path: 'showcase/fx-volatility',
   chromes: ['builtin'],
   // Wide enough for the slice to stand beside the surface and the surface beside the quotes.
-  viewport: { width: 1440, height: 810 },
-  gif: { width: 800, fps: 6, colours: 64, dither: 'none' },
+  viewport: { width: 1440, height: 640 },
   async ready(page) {
     await rowsPainted(page);
     await page.locator('.ex-chart-surface-box polygon.ex-chart-surface-face').first().waitFor();

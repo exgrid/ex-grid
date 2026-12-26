@@ -19,7 +19,6 @@ export default {
   name: 'scatter',
   path: 'showcase/cds-spread',
   chromes: ['builtin'],
-  gif: { width: 800, fps: 6, colours: 48, dither: 'none' },
   async ready(page) {
     await rowsPainted(page);
     await chartsDrawn(page);

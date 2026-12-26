@@ -128,7 +128,7 @@ your environment alone.
 | [`dotnet/samples/ExGrid.DemoApi/`](dotnet/samples/ExGrid.DemoApi/) | The demo API server both hosts' pages call: SQLite, Arrow, a Pivot Source answered in SQL, and live changes over SignalR. A Consumer's server, not shipped |
 | [`dotnet/samples/ExGrid.Docs/`](dotnet/samples/ExGrid.Docs/) | The Docs Site, published to GitHub Pages by `docs.yml` ([ADR-0110](docs/adr/0110-the-docs-site-is-a-webassembly-app-on-github-pages-and-its-examples-show-the-code-they-run.md)). A Consumer, not shipped, and not layer 3's fixture |
 | [`dotnet/samples/ExGrid.Docs.Generator/`](dotnet/samples/ExGrid.Docs.Generator/) | The Docs Site's build step: highlights each Example's source and reads the API documentation |
-| [`tools/readme-media/`](tools/readme-media/) | Records the README's GIFs from the Docs Site's Showcases (see its README) |
+| [`tools/readme-media/`](tools/readme-media/) | Takes the README's pictures and animations and the Docs Site's numbered figures from the running site (see its README) |
 | [`spikes/render-bench/`](spikes/render-bench/) | Disposable render-cost measurement harness (see its README) |
 | [`AGENTS.md`](AGENTS.md) | Working rules for AI agents; useful reading for humans too |
 

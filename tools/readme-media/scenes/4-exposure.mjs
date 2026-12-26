@@ -11,7 +11,8 @@ export default {
   name: 'exposure',
   path: 'showcase/exposure',
   chromes: ['mud'],
-  gif: { width: 800, fps: 6, colours: 48, dither: 'none' },
+  // As wide as its chart, and tall enough for the grid and the chart under it.
+  viewport: { width: 1130, height: 780 },
   async ready(page) {
     await rowsPainted(page);
     await chartsDrawn(page);
@@ -27,7 +28,7 @@ export default {
     await page.keyboard.up('Shift');
 
     // The context menu over the Selection, and its Chart.
-    const cell = await page.locator('.ex-grid [role=gridcell]').filter({ hasText: '2,238,064.61' }).first().boundingBox();
+    const cell = await page.locator('.ex-grid [role=gridcell]').filter({ hasText: '3,045,205.85' }).first().boundingBox();
     const at = await moveTo(page, { x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 });
     await pause(page, 200);
     await page.mouse.click(at.x, at.y, { button: 'right' });

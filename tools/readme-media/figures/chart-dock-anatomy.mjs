@@ -1,5 +1,5 @@
 // The Chart Dock beside the grid it charts, each part named by its term in the glossary (CONTEXT.md) or
-// the ADR that decided it, for the ExChart Overview and the README. The figure makes a Selection of a
+// the ADR that decided it, for the ExChart Overview. The figure makes a Selection of a
 // curve history, charts it from the grid's context menu as a user would, and opens the menu over the
 // Selection again, so the commands that make a chart and the tab they made stand side by side.
 import { cellAt, rowsPainted } from '../grid.mjs';
@@ -11,7 +11,6 @@ const panel = page => page.locator('.mud-ex-chart-dock-panel');
 export default {
   name: 'chart-dock-anatomy',
   path: 'figure/chart-dock-anatomy',
-  overview: 'exchart',
   alt: 'A grid of a curve history under MudBlazor with a range selected and its context menu open, beside the Chart Dock holding the chart made from that range; each part the list names is ringed and numbered',
   frame: '.anatomy-dock',
   async ready(page) {

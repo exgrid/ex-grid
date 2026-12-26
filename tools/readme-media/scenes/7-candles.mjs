@@ -9,7 +9,6 @@ export default {
   name: 'candles',
   path: 'showcase/equity-index',
   chromes: ['builtin'],
-  gif: { width: 800, fps: 6, colours: 48, dither: 'none' },
   async ready(page) {
     await rowsPainted(page);
     await chartsDrawn(page);

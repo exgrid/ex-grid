@@ -404,6 +404,8 @@ said the release would do and `release.yml` had not yet done. What holds for NuG
   over the version signed off from it, and the README's npm badge, which reads `next` beside NuGet's newest
   version, showed the candidate. npm moves a dist-tag through Trusted Publishing from npm 11.21.0, for a package
   whose Trusted Publisher allows npm dist-tag, so the move takes no stored key.)*
+  *(2026-12-26: the README gives the commands without a tag, and its badges read `latest` and NuGet's newest version
+  without a suffix, so it names what was signed off. It names `next` and `--prerelease` once, for the next version.)*
   *(2026-11-03: until then the admit job's `site` said it, the same question while only a stable version could
   publish the Docs Site. Once a prerelease could, ADR-0205, the two came apart: `0.1.1` after `0.2.0-beta.3`
   publishes no site and is still the latest stable line.)* One exception npm makes itself: a package's first version also takes `latest`, whatever its tag, and
