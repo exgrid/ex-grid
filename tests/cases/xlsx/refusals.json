@@ -1043,6 +1043,70 @@
           "message": "Sheet 'Sheet1': The columns 2 to 3 are at the outline level 9, and a worksheet has the levels 0 to 7."
         }
       }
+    },
+    {
+      "name": "ADR-0330 §9: a worksheet's element that nests more than 64 levels deep is refused by name, not read until the stack ends",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1\"><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></conditionalFormatting>"
+        }
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": "xl/worksheets/sheet1.xml",
+          "sheet": "Sheet1",
+          "cell": null,
+          "message": "Sheet 'Sheet1': The part nests its elements more than 64 levels deep, which no workbook needs; it is not read."
+        }
+      }
+    },
+    {
+      "name": "ADR-0330 §9: an element of 64 levels is read",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "tail": "<conditionalFormatting sqref=\"A1\"><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></conditionalFormatting>"
+        }
+      },
+      "expect": {
+        "sheets": [
+          {
+            "columns": [],
+            "rows": [],
+            "cells": [
+              {
+                "at": "A1",
+                "type": "number",
+                "value": "1"
+              }
+            ],
+            "otherElements": [],
+            "customRowHeights": false,
+            "hiddenRows": false,
+            "frozenPanes": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ADR-0330 §9: the styles' differential formats nested more than 64 levels deep are refused by name",
+      "file": {
+        "book": {
+          "sheetData": "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+          "styles": "<styleSheet xmlns=\"{Main}\"><fonts count=\"1\"><font/></fonts><fills count=\"1\"><fill/></fills><borders count=\"1\"><border/></borders><cellXfs count=\"1\"><xf/></cellXfs><dxfs count=\"1\"><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></a></dxfs></styleSheet>"
+        }
+      },
+      "expect": {
+        "refused": {
+          "reason": "malformed",
+          "part": "xl/styles.xml",
+          "sheet": null,
+          "cell": null,
+          "message": "Part 'xl/styles.xml': The part nests its elements more than 64 levels deep, which no workbook needs; it is not read."
+        }
+      }
     }
   ]
 }

@@ -1,7 +1,7 @@
 // An element of a part read whole, for the parts of a worksheet and of the styles whose shape the package reads after they
 // are read: an AutoFilter, a conditional format, a differential format, a table part.
 
-import type { XmlReader } from './xml-reader';
+import { XmlTooDeepError, type XmlReader } from './xml-reader';
 
 /** An element read whole: its name, its attributes by local name, its child elements, and its own text. */
 export interface WholeElement {
@@ -12,8 +12,19 @@ export interface WholeElement {
     readonly text: string;
 }
 
-/** The element at the reader with every element below it; the reader is left past its end. */
+/**
+ * The levels of elements read below the one asked for. Excel nests fewer than ten. Without a limit a file of a few kilobytes
+ * nests them deep enough to overflow the stack (ADR-0330 §9).
+ */
+const maxDepth = 64;
+
+/** The element at the reader with every element below it; the reader is left past its end. More than `maxDepth` levels are refused. */
 export function readWhole(xml: XmlReader): WholeElement {
+    return readAt(xml, 0);
+}
+
+function readAt(xml: XmlReader, depth: number): WholeElement {
+    if (depth > maxDepth) throw new XmlTooDeepError(maxDepth);
     const name = xml.localName();
     const attributes = new Map<string, string>();
     for (const attribute of xml.attributes()) {
@@ -32,7 +43,7 @@ export function readWhole(xml: XmlReader): WholeElement {
     while (!xml.eof() && !(xml.nodeType() === 'endElement' && xml.depth() === end)) {
         const node = xml.nodeType();
         if (node === 'element') {
-            children.push(readWhole(xml));
+            children.push(readAt(xml, depth + 1));
             continue;
         }
         if (node === 'text' || node === 'cdata' || node === 'significantWhitespace') text += xml.value();

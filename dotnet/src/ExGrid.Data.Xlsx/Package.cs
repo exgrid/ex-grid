@@ -207,13 +207,13 @@ internal sealed class Package : IDisposable
 
     /// <summary>
     /// The refusal an <see cref="XmlException"/> met in <paramref name="part"/> stands for: a part that declares a
-    /// document type, or one that is not well-formed.
+    /// document type, one that nests its elements too deep, or one that is not well-formed.
     /// </summary>
     public XlsxException Refuse(XmlException e, string part, string? sheet = null)
     {
         if (DeclaresDoctype(part))
             return new XlsxException(XlsxRefusal.Dtd, "The part declares a document type (<!DOCTYPE), which a workbook never needs; it is not read.", part, sheet, innerException: e);
-        return new XlsxException(XlsxRefusal.Malformed, "The part is not well-formed XML: " + e.Message, part, sheet, innerException: e);
+        return new XlsxException(XlsxRefusal.Malformed, e is XmlTooDeepException ? e.Message : "The part is not well-formed XML: " + e.Message, part, sheet, innerException: e);
     }
 
     private bool DeclaresDoctype(string part)
