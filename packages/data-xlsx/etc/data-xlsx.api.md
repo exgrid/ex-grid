@@ -6,6 +6,8 @@
 
 import { ExportProgress } from '@ex-grid/data';
 import { ExportTable } from '@ex-grid/data';
+import { Snapshot } from '@ex-grid/data';
+import type { SnapshotKind } from '@ex-grid/data';
 
 // @public
 export function applyTint(argb: number, tint: number): number;
@@ -99,6 +101,9 @@ export function openXlsx(file: Uint8Array | ArrayBuffer | Blob, options?: XlsxRe
 
 // @public
 export function parseCell(text: string): XlsxPlaceOfCell | undefined;
+
+// @public
+export function readXlsxSnapshot(schema: XlsxSchema, source: Uint8Array | ArrayBuffer | Blob | XlsxReader, options?: XlsxReadOptions): Promise<Snapshot>;
 
 // @public
 export function referenceOf(cell: {
@@ -746,6 +751,27 @@ export interface XlsxRowHeightRun extends XlsxRowRun {
 export interface XlsxRowRun {
     readonly first: number;
     readonly last: number;
+}
+
+// @public
+export interface XlsxSchema {
+    readonly blankText?: readonly string[];
+    readonly columns: readonly XlsxSchemaColumn[];
+    readonly hasHeader?: boolean;
+    readonly range?: string;
+    readonly recordKey?: string;
+    readonly sheet?: string;
+    readonly table?: string;
+}
+
+// @public
+export interface XlsxSchemaColumn {
+    readonly blankText?: readonly string[];
+    readonly caption?: string;
+    readonly header?: string;
+    readonly kind: SnapshotKind;
+    readonly name: string;
+    readonly position?: number;
 }
 
 // @public

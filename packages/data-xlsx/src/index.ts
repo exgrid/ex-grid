@@ -4,6 +4,8 @@
 export { openXlsx, type XlsxReader, type XlsxWorksheet } from './reader';
 export { batchSize, type XlsxSheetReader } from './sheet-reader';
 export { defaultMaxCells, defaultMaxUncompressedBytes, type XlsxProgress, type XlsxReadOptions } from './pacer';
+export { readXlsxSnapshot } from './worksheet-read';
+export type { XlsxSchema, XlsxSchemaColumn } from './xlsx-schema';
 export { XlsxSharedStrings } from './shared-strings';
 export { XlsxError, type XlsxPlace, type XlsxRefusal } from './xlsx-error';
 export { exportXlsx, type ExportXlsxOptions } from './export-xlsx';

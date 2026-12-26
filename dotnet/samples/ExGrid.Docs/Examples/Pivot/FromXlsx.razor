@@ -1,0 +1,72 @@
+@using ExGrid.Data
+@using ExGrid.Data.Xlsx
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<p>
+    <button @onclick="() => ReadAsync(malformed: false)" disabled="@_reading">Read 5,000 sales from an .xlsx</button>
+    <button @onclick="() => ReadAsync(malformed: true)" disabled="@_reading">Read a file with a bad row</button>
+    <span>@_status</span>
+</p>
+
+@if (_source is not null)
+{
+    <ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="320" />
+}
+
+@code {
+    // The workbook this application knows, declared: nothing is guessed. A column the Schema does
+    // not declare is skipped; a declared one missing from the table is refused by name.
+    private static readonly XlsxSchema Workbook = new(
+    [
+        new XlsxSchemaColumn("Order", SnapshotKind.Integer),
+        new XlsxSchemaColumn("Region", SnapshotKind.Text),
+        new XlsxSchemaColumn("Country", SnapshotKind.Text),
+        new XlsxSchemaColumn("Category", SnapshotKind.Text),
+        new XlsxSchemaColumn("Channel", SnapshotKind.Text),
+        new XlsxSchemaColumn("Date", SnapshotKind.Date) { Header = "Order date" },
+        new XlsxSchemaColumn("Units", SnapshotKind.Integer),
+        new XlsxSchemaColumn("Revenue", SnapshotKind.Decimal),
+    ])
+    {
+        Table = "Sales",          // the Excel Table's name, on whichever sheet it stands
+        RecordKey = "Order",
+    };
+
+    private PivotSource? _source;
+    private bool _reading;
+    private string _status = "";
+
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Region"), new PivotFieldPlacement("Country")],
+        Columns = [new PivotFieldPlacement("Channel")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+
+    private async Task ReadAsync(bool malformed)
+    {
+        _reading = true;
+        _status = "Reading…";
+        await Task.Yield();
+        var file = await SalesXlsx.WriteAsync(5_000, malformed);
+        try
+        {
+            var snapshot = await Workbook.ReadAsync(new MemoryStream(file));
+            // One field per column, captioned and typed by it.
+            _source = PivotSource.From(snapshot);
+            _status = $"{snapshot.RowCount:N0} rows read.";
+        }
+        catch (SnapshotException refused)
+        {
+            // The whole file is refused, naming the row, the column and the cell: a report over the
+            // rows that could be read would be quietly short.
+            _source = null;
+            _status = refused.Message;
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
+}

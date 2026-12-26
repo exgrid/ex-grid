@@ -137,18 +137,19 @@ function ole(names: readonly string[]): Uint8Array {
     return file;
 }
 
-const contentTypes = [
+/** The content types of a workbook of one worksheet, with `extra` beside them. */
+export const contentTypesWith = (extra: string): string => [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
     '  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
     '  <Default Extension="xml" ContentType="application/xml"/>',
     '  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
     '  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>',
-    '  ',
+    `  ${extra}`,
     '</Types>',
 ].join('\n');
 
-const rootRels = [
+export const rootRels = [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
     '  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>',
@@ -166,7 +167,7 @@ function workbookRels(extra: string): string {
         '</Relationships>']);
 }
 
-function sheet(data: string, head: string, tail: string): string {
+export function sheet(data: string, head: string, tail: string): string {
     return text(['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',
         `<worksheet xmlns="{Main}" xmlns:r="{Rel}">${head}<sheetData>${data}</sheetData>${tail}</worksheet>`]);
 }
@@ -180,7 +181,7 @@ function book(given: Json): (readonly [string, string])[] {
         ? text(parts['sheet'])
         : sheet(text(key(parts, 'sheetData')), optional(parts, 'head', text, ''), optional(parts, 'tail', text, ''));
     const result: (readonly [string, string])[] = [
-        ['[Content_Types].xml', contentTypes],
+        ['[Content_Types].xml', contentTypesWith('')],
         ['_rels/.rels', rootRels],
         ['xl/workbook.xml', optional(parts, 'workbook', text, workbook)],
         ['xl/worksheets/sheet1.xml', sheetXml],

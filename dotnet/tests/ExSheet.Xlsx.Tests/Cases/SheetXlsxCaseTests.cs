@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ExGrid.Data.Xlsx;
+using ExGrid.Workbooks;
 using ExSheet.Engine;
 using ExSheet.Engine.Tests.Cases;
 using Xunit;

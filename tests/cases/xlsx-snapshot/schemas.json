@@ -1,0 +1,360 @@
+{
+  "about": "A Schema of a worksheet that contradicts itself (ADR-1002), refused before the file is read, in the words a CSV's is.",
+  "kind": "xlsxSnapshot",
+  "cases": [
+    {
+      "name": "ADR-1002: no column",
+      "schema": {
+        "columns": []
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "A Schema declares at least one column."
+      }
+    },
+    {
+      "name": "ADR-1002: a column with no name",
+      "schema": {
+        "columns": [
+          {
+            "name": "",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "The Schema's column 0 has no name; every column has one."
+      }
+    },
+    {
+      "name": "ADR-1002: a name declared twice",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "A",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "A column named 'A' is declared twice; a column's name is unique within a Snapshot."
+      }
+    },
+    {
+      "name": "ADR-1002: two columns of one header",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          },
+          {
+            "name": "B",
+            "kind": "text",
+            "header": "A"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "Columns 'A' and 'B' both match the header 'A'."
+      }
+    },
+    {
+      "name": "ADR-1002: an empty header",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text",
+            "header": ""
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "Column 'A' matches an empty header; declare its Position instead."
+      }
+    },
+    {
+      "name": "ADR-1002: a position before the first",
+      "schema": {
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text",
+            "position": -1
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "Column 'A' is declared at position -1; a position is counted from zero."
+      }
+    },
+    {
+      "name": "ADR-1002: two columns at one position",
+      "schema": {
+        "hasHeader": false,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text",
+            "position": 1
+          },
+          {
+            "name": "B",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "Columns 'A' and 'B' are both declared at position 1."
+      }
+    },
+    {
+      "name": "ADR-1002: a position outside the Range",
+      "schema": {
+        "range": "B2:C9",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text",
+            "position": 2
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "Column 'A' is declared at position 2, but the Range 'B2:C9' has 2 columns."
+      }
+    },
+    {
+      "name": "ADR-1002: a Range that is none",
+      "schema": {
+        "range": "B:C",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "The Range 'B:C' is not one: write it as B3:F200, or B3 for everything right of that cell and below."
+      }
+    },
+    {
+      "name": "ADR-1002: a Range that ends before it begins",
+      "schema": {
+        "range": "C3:B9",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "The Range 'C3:B9' is not one: write it as B3:F200, or B3 for everything right of that cell and below."
+      }
+    },
+    {
+      "name": "ADR-1002: a Table beside a Sheet",
+      "schema": {
+        "table": "T",
+        "sheet": "Trades",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "The Schema reads the table 'T', which says which cells it is; leave its Sheet out."
+      }
+    },
+    {
+      "name": "ADR-1002: a Table beside a Range",
+      "schema": {
+        "table": "T",
+        "range": "A1",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "The Schema reads the table 'T', which says which cells it is; leave its Range out."
+      }
+    },
+    {
+      "name": "ADR-1002: a Table with no header row",
+      "schema": {
+        "table": "T",
+        "hasHeader": false,
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "The Schema reads the table 'T', which names its columns itself; leave HasHeader out."
+      }
+    },
+    {
+      "name": "ADR-1002: a Record Key that is no column",
+      "schema": {
+        "recordKey": "B",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "text"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "The Record Key names 'B', which is not a declared column."
+      }
+    },
+    {
+      "name": "ADR-1002: a Record Key of another kind",
+      "schema": {
+        "recordKey": "A",
+        "columns": [
+          {
+            "name": "A",
+            "kind": "decimal"
+          }
+        ]
+      },
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Trades",
+            "data": "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row><row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>x</t></is></c></row>"
+          }
+        ]
+      },
+      "expect": {
+        "schema": "Only a Text or an Integer column can be the Record Key; 'A' is Decimal."
+      }
+    }
+  ]
+}

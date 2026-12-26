@@ -839,3 +839,51 @@ static ExGrid.Data.Xlsx.XlsxTableTotal.operator ==(ExGrid.Data.Xlsx.XlsxTableTot
 virtual ExGrid.Data.Xlsx.XlsxTableTotal.EqualityContract.get -> System.Type!
 virtual ExGrid.Data.Xlsx.XlsxTableTotal.Equals(ExGrid.Data.Xlsx.XlsxTableTotal? other) -> bool
 virtual ExGrid.Data.Xlsx.XlsxTableTotal.PrintMembers(System.Text.StringBuilder! builder) -> bool
+ExGrid.Data.Xlsx.XlsxSchema
+ExGrid.Data.Xlsx.XlsxSchema.<Clone>$() -> ExGrid.Data.Xlsx.XlsxSchema!
+ExGrid.Data.Xlsx.XlsxSchema.BlankText.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Data.Xlsx.XlsxSchema.BlankText.init -> void
+ExGrid.Data.Xlsx.XlsxSchema.Columns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxSchemaColumn!>!
+ExGrid.Data.Xlsx.XlsxSchema.Columns.init -> void
+ExGrid.Data.Xlsx.XlsxSchema.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxSchemaColumn!>! Columns) -> void
+ExGrid.Data.Xlsx.XlsxSchema.Equals(ExGrid.Data.Xlsx.XlsxSchema? other) -> bool
+ExGrid.Data.Xlsx.XlsxSchema.HasHeader.get -> bool
+ExGrid.Data.Xlsx.XlsxSchema.HasHeader.init -> void
+ExGrid.Data.Xlsx.XlsxSchema.Range.get -> string?
+ExGrid.Data.Xlsx.XlsxSchema.Range.init -> void
+ExGrid.Data.Xlsx.XlsxSchema.ReadAsync(ExGrid.Data.Xlsx.XlsxReader! workbook, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.Snapshot!>
+ExGrid.Data.Xlsx.XlsxSchema.ReadAsync(System.IO.Stream! stream, ExGrid.Data.Xlsx.XlsxReadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExGrid.Data.Snapshot!>
+ExGrid.Data.Xlsx.XlsxSchema.RecordKey.get -> string?
+ExGrid.Data.Xlsx.XlsxSchema.RecordKey.init -> void
+ExGrid.Data.Xlsx.XlsxSchema.Sheet.get -> string?
+ExGrid.Data.Xlsx.XlsxSchema.Sheet.init -> void
+ExGrid.Data.Xlsx.XlsxSchema.Table.get -> string?
+ExGrid.Data.Xlsx.XlsxSchema.Table.init -> void
+ExGrid.Data.Xlsx.XlsxSchema.XlsxSchema(System.Collections.Generic.IReadOnlyList<ExGrid.Data.Xlsx.XlsxSchemaColumn!>! Columns) -> void
+ExGrid.Data.Xlsx.XlsxSchemaColumn
+ExGrid.Data.Xlsx.XlsxSchemaColumn.<Clone>$() -> ExGrid.Data.Xlsx.XlsxSchemaColumn!
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Deconstruct(out string! Name, out ExGrid.Data.SnapshotKind Kind) -> void
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Kind.get -> ExGrid.Data.SnapshotKind
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Kind.init -> void
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Name.get -> string!
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Name.init -> void
+ExGrid.Data.Xlsx.XlsxSchemaColumn.XlsxSchemaColumn(string! Name, ExGrid.Data.SnapshotKind Kind) -> void
+override ExGrid.Data.Xlsx.XlsxSchema.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxSchema.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxSchema.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxSchemaColumn.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxSchemaColumn.ToString() -> string!
+static ExGrid.Data.Xlsx.XlsxSchema.operator !=(ExGrid.Data.Xlsx.XlsxSchema? left, ExGrid.Data.Xlsx.XlsxSchema? right) -> bool
+static ExGrid.Data.Xlsx.XlsxSchema.operator ==(ExGrid.Data.Xlsx.XlsxSchema? left, ExGrid.Data.Xlsx.XlsxSchema? right) -> bool
+static ExGrid.Data.Xlsx.XlsxSchemaColumn.operator !=(ExGrid.Data.Xlsx.XlsxSchemaColumn? left, ExGrid.Data.Xlsx.XlsxSchemaColumn? right) -> bool
+static ExGrid.Data.Xlsx.XlsxSchemaColumn.operator ==(ExGrid.Data.Xlsx.XlsxSchemaColumn? left, ExGrid.Data.Xlsx.XlsxSchemaColumn? right) -> bool
+ExGrid.Data.Xlsx.XlsxSchemaColumn.BlankText.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Data.Xlsx.XlsxSchemaColumn.BlankText.init -> void
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Caption.get -> string?
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Caption.init -> void
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Equals(ExGrid.Data.Xlsx.XlsxSchemaColumn? other) -> bool
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Header.get -> string?
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Header.init -> void
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Position.get -> int?
+ExGrid.Data.Xlsx.XlsxSchemaColumn.Position.init -> void
+override ExGrid.Data.Xlsx.XlsxSchemaColumn.GetHashCode() -> int

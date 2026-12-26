@@ -36,7 +36,7 @@ what is refused, and how opening a file takes its place in the Input Order
 
 ```
 ExGrid.Data.Xlsx   → ExGrid.Data        the file: parts, shared strings, styles, cells read and written as a stream;
-                                         later, a worksheet read into a Snapshot under a Schema (an ADR of its own)
+                                         a worksheet read into a Snapshot under a Schema (ADR-1002)
 ExSheet.Xlsx       → ExGrid.Data.Xlsx, ExSheet.Engine
                                          a Workbook Document read from a file, a Workbook written to one
 ```
@@ -237,7 +237,7 @@ and nothing comes between.
 - A workbook ExSheet writes with a Linked Table in it cannot be opened in ExSheet until Excel Tables
   are; that ADR is the next one this one points at. *(2026-12-24: it is ADR-0833, and such a workbook opens.)*
 - Reading a worksheet into a Snapshot for ExGrid and ExPivot is left to an ADR of its own, over the same
-  file layer.
+  file layer. *(2026-12-26: it is [ADR-1002](./1002-an-xlsx-worksheet-is-read-into-a-snapshot-under-a-schema-as-a-csv-is.md).)*
 - The Docs Site gains a page for `.xlsx` on ExSheet, with an Example that opens a file, shows its Open
   Report and saves it, and a Change Note is written when it is built.
 

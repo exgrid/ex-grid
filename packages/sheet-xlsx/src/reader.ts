@@ -14,7 +14,7 @@ import { annotationsFromFile, type AnnotationNotCarried } from './annotation-fil
 import { dataValidationsFromFile, type DataValidationNotCarried } from './data-validation-file';
 import { chosenFilter, FileTables, type FileTable, type FormulaPlace, type TableLeftOut } from './excel-tables';
 import { readWidth } from './column-width-unit';
-import { days1904, showsDate } from './date-formats';
+import { days1904, showsDate } from '../../shared/src/date-formats';
 import { defaultFormat, FormatParts } from './format-parts';
 import { parseDouble } from '../../shared/src/invariant';
 import { isoDateSerial } from './iso-date';

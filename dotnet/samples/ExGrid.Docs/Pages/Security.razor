@@ -136,8 +136,9 @@
 
     <DocsSection Title="Excel files from outside">
         <p>
-            An <code>.xlsx</code> or <code>.xlsm</code> file your users open may come from anyone. The packages read it
-            themselves, and nothing in it runs:
+            An <code>.xlsx</code> or <code>.xlsm</code> file your users open may come from anyone, whether ExSheet opens it or a
+            worksheet of it is <a href="data#from-an--xlsx-worksheet--under-a-schema">read as data</a> for a pivot or a Board. The
+            packages read it themselves, and nothing in it runs:
         </p>
         <ul>
             <li><strong>A macro is never run, read or kept.</strong> The reader sees that the file holds a VBA project and does not
@@ -146,8 +147,12 @@
             <li><strong>Nothing outside the file is fetched</strong>: a link to another workbook, a query or an address in it is
                 not followed.</li>
             <li><strong>A small file cannot grow without end.</strong> What a file may expand to, and how many cells it may
-                hold, is bounded, and a file past a bound is refused by name
+                hold, is bounded, and a file past a bound is refused by name. So is one whose parts nest deeper than any workbook
+                does, before the reading of it can exhaust a server's stack
                 (<MudLink Href="exsheet/xlsx">Open and save .xlsx</MudLink>).</li>
+            <li><strong>No Formula of a file is computed when a worksheet is read as data.</strong> The Value the file saved is
+                taken, so the figures are the file's own claim. Where it matters that they follow from its Formulas, open the workbook in
+                ExSheet, which computes them again.</li>
             <li><strong>A password stays with your page.</strong> A protected workbook is decrypted where it is read, in the
                 browser or in your server's process. The password is not kept, logged or put into a message, and a file saved
                 from the Workbook has none

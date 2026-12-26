@@ -1,6 +1,6 @@
 # @ex-grid/data-xlsx
 
-The cells of an .xlsx workbook read and written as a stream, with no dependency outside the family, as ExGrid.Data.Xlsx reads and writes them: the workbook's sheets, shared strings, cells with their Formulas, the styles a sheet carries and the theme's colours, with every file it cannot read faithfully refused by name. A table, such as an ExGrid grid's whole result, is written as a workbook in one call.
+The cells of an .xlsx workbook read and written as a stream, with no dependency outside the family, as ExGrid.Data.Xlsx reads and writes them: the workbook's sheets, shared strings, cells with their Formulas, the styles a sheet carries and the theme's colours, with every file it cannot read faithfully refused by name. A table, such as an ExGrid grid's whole result, is written as a workbook in one call. A worksheet is read into a Snapshot, for ExPivot and ExBoard, under a declared Schema.
 
 It is one of the packages of the ExGrid family: Excel-like grids, sheets, pivot tables and charts for reading
 money and risk numbers, published to npm under `@ex-grid` and to NuGet for Blazor, at one shared version.

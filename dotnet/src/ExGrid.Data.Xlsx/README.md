@@ -56,6 +56,30 @@ await ExportXlsx.WriteAsync(table, stream, new()
 the headers are bold and frozen, and each column is as wide as what it holds. What a worksheet cannot hold refuses the write
 by name (`ExportException`) before a byte is written.
 
+## A worksheet as data
+
+```csharp
+var schema = new XlsxSchema(
+[
+    new XlsxSchemaColumn("Account", SnapshotKind.Text),
+    new XlsxSchemaColumn("Balance", SnapshotKind.Decimal),
+    new XlsxSchemaColumn("Opened", SnapshotKind.Date) { Header = "Opened on" },
+])
+{
+    Table = "Accounts",                 // an Excel Table; or Sheet = "2026", Range = "B3:F200"
+    BlankText = ["n/a", "#N/A"],
+    RecordKey = "Account",
+};
+
+Snapshot snapshot = await schema.ReadAsync(stream, new XlsxReadOptions { Progress = progress }, token);
+```
+
+A Schema is declared as `ExGrid.Data`'s `CsvSchema` is, and nothing is guessed. A cell is read as what it is: a number held as text,
+a number that no date format shows in a Date column, an Error Value that `BlankText` does not name and a Formula with no saved
+Value refuse the read, naming the row, the column and the cell (`SnapshotException`). So do an empty row among the records and an
+Excel Table's totals row, because reading past either would add what is no record. A workbook already open (`XlsxReader`) is read
+the same way, so an application can list its `Sheets` first and let the user choose.
+
 ## Reading
 
 ```csharp
@@ -141,6 +165,3 @@ positions.Write(new XlsxCell(0, 1, XlsxCellType.SharedString, null, Text: "PV"))
 positions.Write(new XlsxCell(1, 0, XlsxCellType.SharedString, null, Text: "EMEA"));
 positions.Write(new XlsxCell(1, 1, XlsxCellType.Number, "1000000.25"));
 ```
-
-The reader does not read a table part yet: a worksheet's `tableParts` is among the elements it keeps
-unread.

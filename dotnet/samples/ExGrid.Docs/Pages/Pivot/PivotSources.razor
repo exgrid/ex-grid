@@ -74,6 +74,22 @@
         <DocsExample Builtin="typeof(FromCsv)" Mud="typeof(FromCsvMud)" Files="@(["Examples/Pivot/SalesCsv.cs", "Examples/Pivot/Sales.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="From an .xlsx worksheet">
+        <p>
+            A workbook is read the same way, without saving it as a CSV first: <code>ExGrid.Data.Xlsx</code> reads one worksheet
+            into a Snapshot under an <code>XlsxSchema</code>, and <code>@@ex-grid/data-xlsx</code> with
+            <code>readXlsxSnapshot</code>. The Schema names the Excel Table, the sheet or the range that holds the records, and each
+            column's kind. A number is read as the number Excel holds, whatever format shows it, and a date as a date.
+        </p>
+        <p>
+            The Example makes a workbook in memory, with the sales in an Excel Table, and pivots what it reads. The second button
+            reads one where a revenue is a text, as a hand-edited workbook might hold: the read is refused, naming the row, the
+            column and the cell to look at in Excel, because a pivot over the rest would be short by that sale. See
+            <a href="data#from-an--xlsx-worksheet--under-a-schema">Snapshot</a> for what a Schema can say and what a cell may hold.
+        </p>
+        <DocsExample Builtin="typeof(FromXlsx)" Mud="typeof(FromXlsxMud)" Files="@(["Examples/Pivot/SalesXlsx.cs", "Examples/Pivot/Sales.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="A server's source">
         <p>
             <code>PivotSource.Fetch</code> carries your Aggregate, Items and Details transports: the server answers the
