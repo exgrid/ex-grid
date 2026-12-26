@@ -157,8 +157,8 @@ export function onCircle({ x, y }: { readonly x: number; readonly y: number }, r
     return [x + radius * Math.sin(2 * Math.PI * turn), y - radius * Math.cos(2 * Math.PI * turn)];
 }
 
-// Where a point stands around a centre, in turns clockwise from the top.
-function turnOf(dx: number, dy: number): number {
+/** Where a point stands around a centre, in turns clockwise from the top. */
+export function turnOf(dx: number, dy: number): number {
     const turn = Math.atan2(dx, -dy) / (2 * Math.PI);
     return turn < 0 ? turn + 1 : turn;
 }

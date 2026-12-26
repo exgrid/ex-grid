@@ -122,3 +122,5 @@ positions along which anything is read; Reference Lines, Event Marks, breaks, po
 ## Later
 
 Moving a scale beside another by dragging its name; a plot of the matrix enlarged by a click; half a matrix, with something of the page's in the other half.
+
+*Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* Levels compared by name are drawn as shapes around a middle in a polar chart, on one scale for all the names. Columns of different units stay here, with a scale for each.

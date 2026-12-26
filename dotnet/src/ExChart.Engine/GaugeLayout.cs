@@ -49,7 +49,7 @@ internal static class GaugeLayout
     /// <summary>What a gauge is laid out from: its series, null where it is hidden, and the box all of it has.</summary>
     public sealed record Room(ChartAxis Axis, GaugeDrawing Drawing, ChartSeries? Series, IReadOnlyList<ReferenceLine> Lines, Box Box, ChartMetrics Metrics);
 
-    private sealed record Laying(ChartSeries Series, ChartAxis Axis, IReadOnlyList<Gauges.Reading> Readings, Gauges.Scale Scale, Box Box, double LineHeight, Func<string, double> TextWidth,
+    private sealed record Laying(ChartSeries Series, ChartAxis Axis, IReadOnlyList<Gauges.Reading> Readings, BareScales.Scale Scale, Box Box, double LineHeight, Func<string, double> TextWidth,
         Func<double, double> TurnOf, double Beside);
 
     private readonly record struct Laid(IEnumerable<PlacedDial> Dials, IEnumerable<PlacedGaugeReading> Readings, IEnumerable<double> Ticks, IEnumerable<string> Notes);
@@ -77,7 +77,7 @@ internal static class GaugeLayout
     private static StageCorner On(StageCorner middle, double radius, double turn) => new(middle.X + radius * Math.Sin(2 * Math.PI * turn), middle.Y - radius * Math.Cos(2 * Math.PI * turn));
 
     // The numbers of the scale, each beside the place it says on a circle.
-    private static List<GaugeText> Around(Laying laying, IEnumerable<Gauges.Tick> ticks, StageCorner middle, double radius)
+    private static List<GaugeText> Around(Laying laying, IEnumerable<BareScales.Tick> ticks, StageCorner middle, double radius)
     {
         var lh = laying.LineHeight;
         return ticks.Select(tick =>
@@ -261,8 +261,8 @@ internal static class GaugeLayout
     {
         var (s, axis, readings, scale, box, lh, textWidth, turnOf, beside) = laying;
         var count = readings.Count;
-        double RadiusWith(IReadOnlyList<Gauges.Tick> numbers) => Math.Min(box.Width / 2 - numbers.Max(t => textWidth(t.Text)) - lh / 2, box.Height / 2 - lh * 1.1) - beside;
-        IReadOnlyList<Gauges.Tick> ends = [scale.Ticks[0], scale.Ticks[^1]];
+        double RadiusWith(IReadOnlyList<BareScales.Tick> numbers) => Math.Min(box.Width / 2 - numbers.Max(t => textWidth(t.Text)) - lh / 2, box.Height / 2 - lh * 1.1) - beside;
+        IReadOnlyList<BareScales.Tick> ends = [scale.Ticks[0], scale.Ticks[^1]];
         var whole = RadiusWith(scale.Ticks);
         var isNumbered = whole >= RadiusWith(ends) * BareShare && AreApart(laying, Around(laying, scale.Ticks, default, whole));
         var numbers = isNumbered ? scale.Ticks : ends;

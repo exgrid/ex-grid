@@ -21,9 +21,9 @@ public static class ChartSummary
         var axis = definition.Axis;
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(title)) parts.Add(title.Trim().TrimEnd('.') + ".");
-        if (scene.Profiles is not null || scene.Parts is not null || scene.Flows is not null || scene.Stages is not null || scene.Nodes is not null || scene.Gauge is not null)
+        if (scene.Profiles is not null || scene.Parts is not null || scene.Flows is not null || scene.Stages is not null || scene.Nodes is not null || scene.Gauge is not null || scene.Polar is not null)
         {
-            parts.AddRange(scene.Profiles is { } placed ? Rows(definition, scene, placed) : scene.Parts is not null ? Tree(definition, scene) : scene.Flows is not null ? FlowsOf(definition, scene) : scene.Stages is not null ? Funnel(definition, scene) : scene.Gauge is not null ? Dials(definition, scene) : NodesOf(definition, scene));
+            parts.AddRange(scene.Profiles is { } placed ? Rows(definition, scene, placed) : scene.Parts is not null ? Tree(definition, scene) : scene.Flows is not null ? FlowsOf(definition, scene) : scene.Stages is not null ? Funnel(definition, scene) : scene.Gauge is not null ? Dials(definition, scene) : scene.Polar is { } polar ? Around(definition, scene, polar) : NodesOf(definition, scene));
             if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
             return string.Join(" ", parts);
         }
@@ -73,6 +73,14 @@ public static class ChartSummary
     // A series read on dials (ADR-0959): its form and its scale, and what stands on each.
     private static IEnumerable<string> Dials(ChartDefinition definition, ChartScene scene) =>
         scene.Panels.All(p => p.Series.Count == 0) ? ["A gauge of nothing shown."] : Gauges.Said(definition.Axis, definition.Series[0], definition.Gauge!, definition.ReferenceLines);
+
+    // Names around a middle (ADR-0960): the form, the names and the scale, and what each series shown is at them.
+    private static IEnumerable<string> Around(ChartDefinition definition, ChartScene scene, PlacedPolar polar)
+    {
+        var shown = scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet();
+        var visible = definition.Series.Where(s => shown.Contains(s.Id)).ToList();
+        return visible.Count == 0 ? ["A polar chart of nothing shown."] : Polars.Said(definition.Axis, visible, definition.Series, polar);
+    }
 
     // A chart of Stages (ADR-0952): its form, how many there are, and how each series drawn goes through them.
     private static IEnumerable<string> Funnel(ChartDefinition definition, ChartScene scene)
@@ -358,6 +366,7 @@ public static class ChartSummary
         if (scene.Flows is not null) return [.. FlowsOf(definition, scene)];
         if (scene.Stages is not null) return [.. Funnel(definition, scene)];
         if (scene.Gauge is not null) return [.. Dials(definition, scene)];
+        if (scene.Polar is { } polar) return [.. Around(definition, scene, polar)];
         if (scene.Nodes is not null) return NodesOf(definition, scene);
         var axis = definition.Axis;
         var byId = definition.Series.ToDictionary(s => s.Id);

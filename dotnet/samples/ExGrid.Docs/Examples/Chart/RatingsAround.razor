@@ -1,0 +1,23 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px">
+    <label><input type="checkbox" checked="@_fill" @onchange="e => Show(e.Value is true)" /> Fill the shapes</label>
+</div>
+<ExChart Definition="_definition" Title="Three funds by their ratings, out of five" Width="600" Height="440"
+         Selected="_selected" OnSelectionChanged="s => _selected = s" />
+<p class="docs-muted">@FundRatings.Say(_selected)</p>
+<ExChart Definition="FundRatings.Hours" Title="Orders by the hour of the day" Width="600" Height="460" />
+
+@code {
+    private bool _fill;
+    private ChartDefinition _definition = FundRatings.Shapes(fill: false);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool fill)
+    {
+        _fill = fill;
+        _definition = FundRatings.Shapes(fill);
+    }
+}

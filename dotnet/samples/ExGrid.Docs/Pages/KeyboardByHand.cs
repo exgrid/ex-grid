@@ -28,6 +28,7 @@ internal static class KeyboardByHand
     private const string Funnel = "exchart/series#funnels-and-pyramids";
     private const string Org = "exchart/series#organization-charts";
     private const string Gauges = "exchart/series#gauges";
+    private const string Around = "exchart/series#radar-charts-and-bars-around-a-middle";
     private const string Network = "exchart/series#networks";
     private const string Drawing = "exchart/tooltip#drawing-on-the-chart";
     private const string Opening = "exchart/tooltip#bars-that-open";
@@ -251,6 +252,8 @@ internal static class KeyboardByHand
         new("Organization charts", "[←] / [→]", "Go to the next name on the same level. Where the tree runs across the page, [↑] and [↓] do.", Org, ["ADR-0954"]),
         new("Gauges", "[←] / [→]", "Go to the dial before or after, or to the ring outside or inside, and read its value and its share.", Gauges, ["ADR-0959"]),
         new("Gauges", "[↑] / [↓]", "Go to the dial above or below, or to the ring outside or inside.", Gauges, ["ADR-0959"]),
+        new("Charts around a middle", "[←] / [→]", "Go around to the name before or after, from the last to the first, and read every series there.", Around, ["ADR-0960"]),
+        new("Charts around a middle", "[↑] / [↓]", "Go to the series further out or further in at the same name.", Around, ["ADR-0960"]),
         new("Networks", "[←] / [→]", "Go to the Edge before or after, and read the names it joins; from a name, to the last or the first that meets it.", Network, ["ADR-0954"]),
         new("Networks", "[↑] / [↓]", "Go from an Edge to either of the names it joins, and from name to name.", Network, ["ADR-0954"]),
         new("Networks", "Click a line", "Select the two names it joins; with [Ctrl], those as well.", Network, ["ADR-0954"]),

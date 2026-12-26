@@ -85,63 +85,10 @@ internal static class Gauges
         }).ToArray();
     }
 
-    /// <summary>A place on a gauge's scale that says its value.</summary>
-    public readonly record struct Tick(double Value, string Text);
-
-    /// <summary>A Reference Line as a gauge draws it: at one value, or from one to another as far as the scale goes.</summary>
-    public readonly record struct Line(ReferenceLine Of, string Says, double From, double To);
-
-    /// <summary>The one scale a gauge's dials are read on.</summary>
-    /// <param name="From">Where it begins.</param>
-    /// <param name="To">Where it ends.</param>
-    /// <param name="Ticks">Its two ends and the round numbers between them, in order.</param>
-    /// <param name="Lines">The Reference Lines on it.</param>
-    /// <param name="Notes">What the Notes say of it.</param>
-    public sealed record Scale(double From, double To, IReadOnlyList<Tick> Ticks, IReadOnlyList<Line> Lines, IReadOnlyList<string> Notes);
-
-    /// <summary>The scale <paramref name="readings"/> are read on: the ends asked for, and a round number past either where something lies beyond it.</summary>
-    public static Scale ScaleOf(ChartAxis axis, ChartSeries s, GaugeDrawing drawing, IReadOnlyList<Reading> readings, IReadOnlyList<ReferenceLine> lines)
-    {
-        var code = s.Target is null ? s.FormatCode : "0%";
-        var held = readings.Where(r => r.At is not null).Select(r => (At: r.At!.Value, Name: axis.LabelName(r.Position)))
-            .Concat(lines.Where(l => l.Reach).SelectMany(l => ReferenceLines.Values(l).Select(at => (At: at, l.Name)))).ToList();
-        var (first, last) = (drawing.From ?? 0, drawing.To ?? (s.Target is null ? 0 : 1));
-        var (lowest, highest) = (held.Select(h => h.At).Append(first).Min(), held.Select(h => h.At).Append(last).Max());
-        var (min, max) = lowest == highest ? (0, 1) : TickLayout.Nice(lowest, highest) is var round ? (round.Min, round.Max) : default;
-        var (from, to) = (lowest < first ? min : first, highest > last || last == first ? max : last);
-        var step = TickLayout.Nice(from, to).Step;
-        var digits = TickWriting.OfStep(step, from, to);
-        var ticks = new List<Tick> { Written(from) };
-        for (var i = Math.Ceiling(from / step + 0.499); i * step < to - step * 0.499; i++)
-        {
-            // Never "-0".
-            var value = Math.Round(i * step, 12) + 0;
-            ticks.Add(new Tick(value, TickWriting.Write(value, digits, code)));
-        }
-        ticks.Add(Written(to));
-        var placed = lines.Select(line =>
-        {
-            var (a, b) = ReferenceLines.Ends(line);
-            return new Line(line, ReferenceLines.Say(line, v => ReferenceLines.Write(line, v, to - from, code)), a ?? from, b ?? to);
-        }).ToList();
-        bool IsSeen(Line l) => l.To >= from && l.From <= to;
-        return new Scale(from, to, ticks, [.. placed.Where(IsSeen).Select(l => l with { From = Math.Max(l.From, from), To = Math.Min(l.To, to) })],
-        [
-            .. Beyond(ticks[0], drawing.From, at => at < first, "begins at"), .. Beyond(ticks[^1], drawing.To, at => at > last, "goes on to"),
-            .. placed.Where(IsSeen).Select(l => $"{l.Says}."),
-            .. ReferenceLines.Notes([.. placed.Where(l => !IsSeen(l)).Select(l => l.Says)], [], lines),
-        ]);
-
-        // An end that was asked for need stand on no step, and is written whole all the same.
-        Tick Written(double value) => new(value, TickWriting.Write(value,
-            Math.Abs(value / step - Math.Round(value / step)) < 1e-9 ? digits : digits with { Places = Math.Max(digits.Places, TickWriting.OfTick(value).Places) }, code));
-
-        IEnumerable<string> Beyond(Tick end, double? asked, Func<double, bool> past, string way)
-        {
-            var names = held.Where(h => past(h.At)).Select(h => h.Name).Distinct().ToList();
-            return asked is not { } was || names.Count == 0 ? [] : [$"The scale {way} {end.Text}, past the {Written(was).Text} asked for, to hold {Distributions.Listed(names)}."];
-        }
-    }
+    /// <summary>The one scale <paramref name="readings"/> are read on: from zero or the end asked for, to the whole of a target or the other end.</summary>
+    public static BareScales.Scale ScaleOf(ChartAxis axis, ChartSeries s, GaugeDrawing drawing, IReadOnlyList<Reading> readings, IReadOnlyList<ReferenceLine> lines) =>
+        BareScales.Of(new(readings.Where(r => r.At is not null).Select(r => (r.At!.Value, axis.LabelName(r.Position))), drawing.From, drawing.To, s.Target is null ? 0 : 1,
+            s.Target is null ? s.FormatCode : "0%", lines));
 
     /// <summary>What the Notes say of what a gauge reads: what its arcs are of, and the names that have none, with why.</summary>
     public static IEnumerable<string> Notes(ChartAxis axis, ChartSeries s, GaugeDrawing drawing, IReadOnlyList<Reading> readings)

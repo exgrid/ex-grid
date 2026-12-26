@@ -40,3 +40,5 @@ It is no view state ([ADR-0272](0272-a-chart-holds-no-view-state-it-raises-what-
 - **A thicker line instead.** Among twelve, one of them half as thick again is not found faster.
 - **A click that keeps it.** A click already names a point, selects it or goes into it. A page that wants a series to stay sets `followedSeries` from `onPointClick`.
 - **The same series in every chart of a Chart Sync.** Two charts read together rarely hold the same series, and nothing says that two of one name are one. The page knows, and has both ends.
+
+*Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* in a polar chart the series the pointer is on is the one whose line or point it is beside, or whose bar holds it. The inside of a shape follows none, because the shapes lie over one another there.

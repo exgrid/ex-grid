@@ -37,7 +37,7 @@ import {
     type ChosenPoints, type SelectedPoint,
 } from '../selected-points';
 import { buildScene, isInArea, isOfPieces, legendKeyOf, legendMembers, positionAt, standingIn, valuesBetween, type ChangeWords, type ChartScene, type LegendPlacement, type PanelScene } from '../scene';
-import { seriesUnder } from '../series-under';
+import { seriesAround, seriesUnder } from '../series-under';
 import { sketchSpace, type ScenePlace, type SketchSpace } from '../sketch-layout';
 import { checkSketches, type Sketch } from '../sketches';
 import { chartSummary } from '../summary';
@@ -64,6 +64,7 @@ import { partGuideMarkup, partsChosenMarkup } from './part-drawing';
 import { rowGuideMarkup } from './profile-drawing';
 import { nodeGuideMarkup, nodesChosenMarkup } from './node-drawing';
 import { gaugeChosenMarkup, gaugeGuideMarkup } from './gauge-drawing';
+import { polarChosenMarkup, polarGuideMarkup } from './polar-drawing';
 import { stageGuideMarkup, stagesChosenMarkup } from './stage-drawing';
 import { rowsChosenMarkup, selectionMarkup } from './selection-drawing';
 import { SketchPad } from './sketch-pad';
@@ -208,7 +209,7 @@ export interface ChartOptions {
 const aboveMarks: ReadonlySet<string> = new Set(['event-rings', 'reference-labels', 'labels', 'legend']);
 
 // The parts written over the pointer's own marks as well: a Node's name stands on the bands that leave it (ADR-0951), and a value close beside the bar of its stage
-// (ADR-0952), and what a dial says is across its arc and in the middle of it (ADR-0959): an outline would strike any of them through.
+// (ADR-0952), and what a dial says is across its arc and in the middle of it (ADR-0959), and a ring's number stands on the ring (ADR-0960): an outline would strike any of them through.
 const aboveGuide: ReadonlySet<string> = new Set(['names']);
 const isAboveGuide = ({ key }: DrawingPart): boolean => aboveGuide.has(elementAt(key.split(':'), 0));
 
@@ -969,7 +970,7 @@ export class ChartElement {
 
         const scene = this.#scene;
         if (definitionChanged || !alike(previous.positions, scene.positions) || !alike(previous.marks, scene.marks)
-            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.profiles, scene.profiles) || !alike(previous.parts, scene.parts) || !alike(previous.flows, scene.flows) || !alike(previous.stages, scene.stages) || !alike(previous.nodes, scene.nodes) || !alike(previous.gauge, scene.gauge) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
+            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.profiles, scene.profiles) || !alike(previous.parts, scene.parts) || !alike(previous.flows, scene.flows) || !alike(previous.stages, scene.stages) || !alike(previous.nodes, scene.nodes) || !alike(previous.gauge, scene.gauge) || !alike(previous.polar, scene.polar) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
             this.#version += 1;
             this.#clearPointer();
             press?.();
@@ -1081,7 +1082,7 @@ export class ChartElement {
             return readingOfCell(definition, scene, index);
         }
         if (isOfPieces(scene)) {
-            return readingOfPiece(definition, scene, index);
+            return readingOfPiece(definition, scene, this.#metrics, index);
         }
         if (scene.scatter) {
             return index < scene.marks.length ? readingOfMark(definition, scene, index) : readingOfEdge(definition, scene, index - scene.marks.length);
@@ -1188,6 +1189,10 @@ export class ChartElement {
     #seriesAt(point: Pointer): string | null {
         const scene = this.#scene;
         const panel = scene.panels[point.panel];
+        if (scene.polar !== null) {
+            const { x, y } = this.#laid(point);
+            return seriesAround(scene.polar, x, y, this.#lineHeight * onLine);
+        }
         if (panel === undefined || scene.heatMap !== null || isOfPieces(scene)) {
             return null;
         }
@@ -1364,7 +1369,7 @@ export class ChartElement {
             return kept.parts;
         }
         const { devicePixelRatio } = resolveMetrics(this.#metrics);
-        const { profiles, parts: tree, flows, stages, nodes, gauge, panels: [first] } = this.#scene;
+        const { profiles, parts: tree, flows, stages, nodes, gauge, polar, panels: [first] } = this.#scene;
         const parts = new Map(points.size === 0 ? [] : tree !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: partsChosenMarkup(tree, first.series, points),
         }] as const] : flows !== null && first !== undefined ? [[first.name, {
@@ -1375,6 +1380,8 @@ export class ChartElement {
             key: `selected:${first.name}`, markup: nodesChosenMarkup(nodes, first.series, points),
         }] as const] : gauge !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: gaugeChosenMarkup(gauge, first.series, points),
+        }] as const] : polar !== null && first !== undefined ? [[first.name, {
+            key: `selected:${first.name}`, markup: polarChosenMarkup(polar, first.series, points, this.#lineHeight),
         }] as const] : profiles !== null && first !== undefined ? [[first.name, {
             key: `selected:${first.name}`, markup: rowsChosenMarkup(this.#options.definition, this.#scene, profiles, points, this.#lineHeight, devicePixelRatio),
         }] as const] : this.#scene.panels.map((p, i) => [p.name, {
@@ -1821,7 +1828,7 @@ export class ChartElement {
         // With nothing to read it is no tab stop; a keyboard that is on it stays, and reads what the next data brings.
         reader.tabIndex = place === undefined ? -1 : 0;
         const said = place === undefined ? this.#word(chartWordIds.nothingToRead)
-            : readingText(this.#readingOf(place.index, place.panel, this.#heightOf(place)), scene.scatter || scene.round !== null || scene.heatMap !== null || isOfPieces(scene) ? null : place.series)
+            : readingText(this.#readingOf(place.index, place.panel, this.#heightOf(place)), scene.scatter || scene.round !== null || scene.heatMap !== null || (isOfPieces(scene) && scene.polar === null) ? null : place.series)
                 + (this.#isChosen(place) ? `, ${this.#word(chartWordIds.selected)}` : '')
                 + (!this.#selecting && this.#openingAt(place.panel, place.index) !== null ? `, ${this.#word(chartWordIds.openByKey)}` : '');
         reader.setAttribute('aria-valuemin', '1');
@@ -2106,7 +2113,7 @@ export class ChartElement {
         // The columns of a chart of Profiles are no range to narrow, so there a plain drag draws a box as well, and narrows the rows chosen (ADR-0949).
         const drawsRows = scene.profiles !== null && event.pointerType !== 'touch';
         this.#narrowsRows = scene.profiles !== null && !event.shiftKey && !event.ctrlKey && !event.metaKey;
-        // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles, Parts, Flows, Stages, Nodes or dials.
+        // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles, Parts, Flows, Stages, Nodes, dials or names around a middle.
         if (this.#selectable && scene.round === null && !isOfPieces(scene) && (this.#selecting || event.shiftKey || drawsRows) && at.panel >= 0 && at.panel < scene.panels.length) {
             this.#box = { version: this.#version, index, down: at, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel, at: null };
             return;
@@ -3952,7 +3959,7 @@ export class ChartElement {
 
     #guidePart(): DrawingPart {
         const i = this.#pointerIndex;
-        const { round, circles, heatMap, profiles, parts, flows, stages, nodes, gauge } = this.#scene;
+        const { round, circles, heatMap, profiles, parts, flows, stages, nodes, gauge, polar } = this.#scene;
         if (parts !== null) {
             return { key: 'guide', markup: i === null ? '' : partGuideMarkup(parts, i) };
         }
@@ -3967,6 +3974,9 @@ export class ChartElement {
         }
         if (gauge !== null) {
             return { key: 'guide', markup: i === null ? '' : gaugeGuideMarkup(gauge, i) };
+        }
+        if (polar !== null) {
+            return { key: 'guide', markup: i === null ? '' : polarGuideMarkup(polar, i, this.#lineHeight) };
         }
         if (heatMap !== null) {
             return { key: 'guide', markup: i === null ? '' : cellGuideMarkup(heatMap, i) };

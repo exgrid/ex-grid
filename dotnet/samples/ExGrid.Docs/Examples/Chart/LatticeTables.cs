@@ -55,6 +55,7 @@ public static class LatticeTables
         "desk-risk" => DeskRisk.Table,
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
+        "fund-ratings" => FundRatings.Table,
         "regional-pnl" => RegionalPnl.Table,
         "index" => Prices,
         "orders" => OrderBook.Table,
@@ -599,6 +600,20 @@ public static class LatticeTables
           "series": [
             { "id": "exposure", "name": "Exposure", "kind": "amount", "data": "desk-exposure", "x": "desk", "y": "exposure",
               "target": { "name": "Limit", "data": "desk-limits", "column": "limit" }, "format": "0.0" }
+          ]
+        }
+        """;
+
+    /// <summary>Three funds by six ratings, each the shape of a radar chart, on one scale to five.</summary>
+    public const string RadarSpec = """
+        {
+          "version": 1,
+          "title": "Three funds by their ratings, out of five",
+          "axis": { "values": "labels" },
+          "polar": { "to": 5 },
+          "referenceLines": [{ "name": "Asked of every fund", "at": 2, "tone": "negative" }],
+          "series": [
+            { "id": "score", "name": "Score", "kind": "level", "data": "fund-ratings", "x": "criterion", "y": "score", "split": "fund", "format": "0.0" }
           ]
         }
         """;

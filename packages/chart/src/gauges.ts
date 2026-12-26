@@ -1,13 +1,11 @@
 // A series read on dials (ADR-0959): what such a chart refuses, what each name's arc is as long as, the one scale they all are read on, and what is said of
 // them. The port of the C# engine's `Gauges`, held to it by the shared cases under tests/cases/chart/.
+import { bareScale, type BareScale } from './bare-scale';
 import { listed } from './distributions';
 import type { AxisBreak, ChartAxis, ChartSeries, ChartValue, EventMark, GaugeDrawing, HeatMap, ReferenceLine, RoundShape } from './model';
 import { elementAt } from './must';
-import { firstBy, greatest, least, roundToDigits } from './numbers';
-import { endsOf, referenceNotes, sayReference, writeReference } from './reference-lines';
+import { firstBy } from './numbers';
 import { againstTarget, writeReached } from './targets';
-import { digitsOfStep, digitsOfTick, writeTick } from './tick-writing';
-import { nice } from './ticks';
 import { labelName, toNumber, writeValue } from './values';
 
 /** What a chart has beside its series that dials refuse. */
@@ -125,75 +123,11 @@ export function gaugeReadings(axis: ChartAxis, s: ChartSeries): readonly GaugeRe
     }));
 }
 
-/** A place on a gauge's scale that says its value. */
-export interface GaugeTick {
-    readonly value: number;
-    readonly text: string;
-}
-
-/** A Reference Line as a gauge draws it: at one value, or from one to another as far as the scale goes. */
-export interface GaugeLine {
-    readonly line: ReferenceLine;
-    readonly says: string;
-    readonly from: number;
-    readonly to: number;
-}
-
-/** The one scale a gauge's dials are read on (ADR-0959). */
-export interface GaugeScale {
-    readonly from: number;
-    readonly to: number;
-    /** Its two ends and the round numbers between them, in order. */
-    readonly ticks: readonly GaugeTick[];
-    /** The Reference Lines on it. */
-    readonly lines: readonly GaugeLine[];
-    /** What the Notes say of it. */
-    readonly notes: readonly string[];
-}
-
-/** The scale `readings` are read on: the ends asked for, and a round number past either where something lies beyond it. */
-export function gaugeScale(axis: ChartAxis, s: ChartSeries, drawing: GaugeDrawing, readings: readonly GaugeReading[], lines: readonly ReferenceLine[]): GaugeScale {
-    const code = s.target === undefined ? s.formatCode : '0%';
-    const held = [
-        ...readings.flatMap(({ at, position }) => (at === null ? [] : [{ at, name: labelName(axis, position) }])),
-        ...lines.filter(l => l.reach !== false).flatMap(line => { const { from, to } = endsOf(line); return [from, to].flatMap(at => (at === undefined ? [] : [{ at, name: line.name }])); }),
-    ];
-    const [first, last] = [drawing.from === undefined ? 0 : drawing.from, drawing.to !== undefined ? drawing.to : s.target === undefined ? 0 : 1];
-    const [lowest, highest] = [least([first, ...held.map(h => h.at)]), greatest([last, ...held.map(h => h.at)])];
-    const round = lowest === highest ? { min: 0, max: 1 } : nice(lowest, highest);
-    const [from, to] = [lowest < first ? round.min : first, highest > last || last === first ? round.max : last];
-    const { step } = nice(from, to);
-    const digits = digitsOfStep(step, from, to);
-    const between: number[] = [];
-    for (let i = Math.ceil(from / step + 0.499); i * step < to - step * 0.499; i++) {
-        // Never "-0".
-        between.push(roundToDigits(i * step, 12) + 0);
-    }
-    // An end that was asked for need stand on no step, and is written whole all the same.
-    const isStep = (value: number): boolean => Math.abs(value / step - Math.round(value / step)) < 1e-9;
-    const written = (value: number): GaugeTick => Object.freeze({ value, text: writeTick(value, isStep(value) ? digits : { ...digits, places: Math.max(digits.places, digitsOfTick(value).places) }, code) });
-    const inner = between.map(value => Object.freeze({ value, text: writeTick(value, digits, code) }));
-    const ends = [written(from), written(to)] as const;
-    const placed = lines.map((line): GaugeLine => {
-        const { from: a, to: b } = endsOf(line);
-        const says = sayReference(line, v => writeReference(line, v, to - from, code));
-        return Object.freeze({ line, says, from: a === undefined ? from : a, to: b === undefined ? to : b });
-    });
-    const isSeen = ({ from: a, to: b }: GaugeLine): boolean => b >= from && a <= to;
-    const beyond = (end: GaugeTick, asked: number | undefined, past: (at: number) => boolean, way: string): readonly string[] => {
-        const names = [...new Set(held.filter(h => past(h.at)).map(h => h.name))];
-        return asked === undefined || names.length === 0 ? [] : [`The scale ${way} ${end.text}, past the ${written(asked).text} asked for, to hold ${listed(names)}.`];
-    };
-    return Object.freeze({
-        from, to, ticks: Object.freeze([ends[0], ...inner, ends[1]]),
-        lines: Object.freeze(placed.filter(isSeen).map(l => Object.freeze({ ...l, from: Math.max(l.from, from), to: Math.min(l.to, to) }))),
-        notes: Object.freeze([
-            ...beyond(ends[0], drawing.from, at => at < first, 'begins at'), ...beyond(ends[1], drawing.to, at => at > last, 'goes on to'),
-            ...placed.filter(isSeen).map(l => `${l.says}.`),
-            ...referenceNotes(placed.filter(l => !isSeen(l)).map(l => l.says), [], lines),
-        ]),
-    });
-}
+/** The scale `readings` are read on (ADR-0959): from zero or the end asked for, to the whole of a target or the other end. */
+export const gaugeScale = (axis: ChartAxis, s: ChartSeries, asked: GaugeDrawing, readings: readonly GaugeReading[], lines: readonly ReferenceLine[]): BareScale => bareScale({
+    values: readings.flatMap(({ at, position }) => (at === null ? [] : [{ at, name: labelName(axis, position) }])),
+    asked, last: s.target === undefined ? 0 : 1, code: s.target === undefined ? s.formatCode : '0%', lines,
+});
 
 /** What the Notes say of what a gauge reads: what its arcs are of, and the names that have none, with why. */
 export function gaugeNotes(axis: ChartAxis, s: ChartSeries, { as }: GaugeAsked, readings: readonly GaugeReading[]): readonly string[] {

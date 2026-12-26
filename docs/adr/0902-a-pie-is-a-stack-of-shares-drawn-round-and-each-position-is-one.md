@@ -81,3 +81,5 @@ A gauge, a sunburst and circles whose size is their total; a pivot chart drawn r
 *Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* the sunburst left for later here is drawn: the slices of a pie are one level of a tree, and a **Part** stands in several.
 
 *Note of 2026-12-25, [ADR-0959](./0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md):* the gauge left for later here is drawn: a dial a name, laid out as the circles are, or a ring of one.
+
+*Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* names stand around a middle in a polar chart as well, each on a spoke of the same width with its value read outward. A slice stays a share of a whole.

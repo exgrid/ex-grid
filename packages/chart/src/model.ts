@@ -132,6 +132,16 @@ export interface GaugeDrawing {
     readonly to?: number;
 }
 
+/** How a chart's names stand around a middle (ADR-0960), its Levels as shapes and its Amounts as bars, and the least their one scale holds; it goes on past either end for a value that lies beyond. */
+export interface PolarDrawing {
+    /** Whether each shape is filled, faintly; not by default, its area being no figure. For Levels alone. */
+    readonly fill?: boolean;
+    /** What the middle is; zero by default, or a round number below the values where some are below zero. For Levels alone. */
+    readonly from?: number;
+    /** What the outermost ring is, as 5 for ratings out of five; a round number past the values by default. */
+    readonly to?: number;
+}
+
 /** The form Nodes are drawn in (ADR-0954): each under the one above it, or each about as far from every other as there are Edges on the way between them. */
 export type NodeShape = 'tree' | 'network';
 

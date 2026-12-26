@@ -118,3 +118,5 @@ against the other's figures, and the Notes say so.
 - **Point Labels on bars**, which ADR-0813 adds next, take their places before a line's label as every other last or highest value does.
 
 *Note of 2026-12-25, [ADR-0959](./0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md):* on a gauge a line stands across every dial and a band beside its arc. There is no room there for a label, so the Notes say the name and the value of each.
+
+*Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* in a polar chart a line of values is a ring, and a band what lies between two. There is no margin there for a label, so the Notes say the name and the value of each.

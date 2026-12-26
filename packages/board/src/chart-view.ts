@@ -75,7 +75,7 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
         return typeof from === 'string' ? [Object.freeze({ data: from, x: typeof x === 'string' ? x : undefined })] : [];
     });
     const axis = jsonMember(spec, 'axis');
-    const isAlong = jsonMember(spec, 'round') === undefined && jsonMember(spec, 'gauge') === undefined
+    const isAlong = jsonMember(spec, 'round') === undefined && jsonMember(spec, 'gauge') === undefined && jsonMember(spec, 'polar') === undefined
         && !(isJsonArray(series) ? series : []).some(one => isJsonObject(one) && ['profile', 'part', 'flow', 'stage', 'node'].some(kind => jsonMember(one, 'kind') === kind));
     const values = isJsonObject(axis) && isAlong ? jsonMember(axis, 'values') : undefined;
     return Object.freeze({

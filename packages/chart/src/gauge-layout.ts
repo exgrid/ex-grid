@@ -1,6 +1,7 @@
 // Where the dials of a gauge stand (ADR-0959): a dial for each name, or a ring of one, all of one size and on one scale, with the arc, the needle and the
 // texts of each. The port of the C# engine's `GaugeLayout`, held to it by the shared cases under tests/cases/chart/.
-import { gaugeNotes, gaugeReadings, gaugeScale, gaugeWords, type GaugeAsked, type GaugeReading, type GaugeScale, type GaugeWords } from './gauges';
+import type { BareScale } from './bare-scale';
+import { gaugeNotes, gaugeReadings, gaugeScale, gaugeWords, type GaugeAsked, type GaugeReading, type GaugeWords } from './gauges';
 import type { Box, ChartMetricsResolved } from './metrics';
 import type { ChartAxis, ChartSeries, ChartValue, GaugeShape, ReferenceLine, ReferenceTone } from './model';
 import { elementAt } from './must';
@@ -181,7 +182,7 @@ interface Laying {
     readonly s: ChartSeries;
     readonly axis: ChartAxis;
     readonly readings: readonly GaugeReading[];
-    readonly scale: GaugeScale;
+    readonly scale: BareScale;
     readonly box: Box;
     readonly lh: number;
     readonly textWidth: (text: string) => number;
@@ -426,7 +427,7 @@ function layRings(laying: Laying): Laid {
     const count = readings.length;
     const radiusWith = (numbers: readonly { readonly text: string }[]): number =>
         Math.min(box.width / 2 - greatest(numbers.map(t => textWidth(t.text))) - lh / 2, box.height / 2 - lh * 1.1) - beside;
-    const around = (middle: StageCorner, radius: number, numbers: GaugeScale['ticks']): readonly GaugeText[] => numbers.map(({ value, text }) => numberAt(text, middle, radius + beside, turnOf(value), lh));
+    const around = (middle: StageCorner, radius: number, numbers: BareScale['ticks']): readonly GaugeText[] => numbers.map(({ value, text }) => numberAt(text, middle, radius + beside, turnOf(value), lh));
     const ends = [elementAt(ticks, 0), elementAt(ticks, ticks.length - 1)];
     const isNumbered = radiusWith(ticks) >= radiusWith(ends) * bareShare && areApart(around({ x: 0, y: 0 }, radiusWith(ticks), ticks), lh, textWidth);
     const numbers = isNumbered ? ticks : ends;

@@ -240,6 +240,8 @@ export interface WireDefinition {
     readonly flows: { readonly as: FlowShape; readonly title: string } | null;
     /** How its Stages are drawn, `null` where it has none (ADR-0952). */
     readonly stages: { readonly as: StageShape; readonly title: string } | null;
+    /** How its names stand around a middle, `null` where they do not (ADR-0960). */
+    readonly polar: { readonly fill: boolean; readonly from: number | null; readonly to: number | null } | null;
     /** How its series is read on dials, `null` where it is not (ADR-0959). */
     readonly gauge: { readonly as: GaugeShape; readonly from: number | null; readonly to: number | null } | null;
     /** How its Nodes are drawn and the Edges that join them, `null` where it has none (ADR-0954). */
@@ -584,6 +586,9 @@ function referenceLine(l: WireReferenceLine): ReferenceLine {
     };
 }
 
+// The ends asked for of a scale that no axis has, of which either may be left out.
+const endsOf = ({ from, to }: { readonly from: number | null; readonly to: number | null }): { readonly from?: number; readonly to?: number } => ({ ...(from === null ? {} : { from }), ...(to === null ? {} : { to }) });
+
 /** The Chart Definition .NET wrote, made again in the Script Core, which checks it as C# did, the Consumer's functions it
  * names taken from `calls`, and the texts it writes values with kept in `texts`, to which an update's are added. */
 export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScripts, texts: HeldTexts = new HeldTexts()): ChartDefinition {
@@ -620,7 +625,8 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.parts === null ? {} : { parts: wire.parts }),
         ...(wire.flows === null ? {} : { flows: wire.flows }),
         ...(wire.stages === null ? {} : { stages: wire.stages }),
-        ...(wire.gauge === null ? {} : { gauge: { as: wire.gauge.as, ...(wire.gauge.from === null ? {} : { from: wire.gauge.from }), ...(wire.gauge.to === null ? {} : { to: wire.gauge.to }) } }),
+        ...(wire.gauge === null ? {} : { gauge: { as: wire.gauge.as, ...endsOf(wire.gauge) } }),
+        ...(wire.polar === null ? {} : { polar: { fill: wire.polar.fill, ...endsOf(wire.polar) } }),
         ...(wire.nodes === null ? {} : { nodes: { ...wire.nodes, edges: wire.nodes.edges.map(([from, to, text]) => ({ from, to, ...(text === null ? {} : { text }) })) } }),
         firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,

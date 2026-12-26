@@ -114,6 +114,29 @@
         <DocsExample Builtin="typeof(LimitDials)" Mud="typeof(LimitDialsMud)" Files="@(["Examples/Chart/DeskTargets.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Radar charts and bars around a middle">
+        <p>
+            Which fund is strong where? <code>Polar = new PolarDrawing()</code> on the definition (ADR-0960), and <code>polar: {}</code> in TypeScript, stands the names of a chart <strong>around a middle</strong>, clockwise from the
+            top, and reads their values outward. It is a way to draw series and not a kind of one, so the table, the files and the click are those of the same series along an axis, and taking the line away gives that chart back.
+            <strong>Levels are shapes</strong>, one a series: a radar chart. <strong>Amounts are bars</strong>, beside or on top of one another as <a href="exchart/series#amounts-as-bars">along an axis</a>, for names that go round,
+            such as the hours of a day or the months. A bar is as wide at its end as at its foot, so that twice the value is twice the ink.
+        </p>
+        <p>
+            <strong>Every name has the same scale, and its rings say it.</strong> The middle is zero, and the scale ends at a round number past the largest value; <code>To</code> asks for another end, as 5 for ratings out of five,
+            without which a chart of threes would look like full marks. For Levels <code>From</code> says what the middle is, and a note under the chart then says so. A value past either end makes the scale longer, and the note
+            says whose it is. Columns of different units have no scale in common: draw them <a href="exchart/scatter#rows-read-on-many-columns">as rows on many columns</a>.
+        </p>
+        <p>
+            <strong>A missing value is no value at the middle.</strong> The shape is open on both sides of it, as Nordic Credit's is here, and a note names it. <code>Fill</code> fills the shapes faintly, which helps where they
+            cross; it is off by default, because the area of a shape is no figure and changes when the names change places.
+        </p>
+        <p>
+            Point near a spoke to read every series at its name; on a line or a bar, its series stands out. <a href="exchart/series#limits--targets-and-averages">Reference Lines</a> of values are rings, and bands lie between two;
+            the notes say each one's name and value. For values to be compared exactly, or more than a handful of series, draw them along an axis.
+        </p>
+        <DocsExample Builtin="typeof(RatingsAround)" Mud="typeof(RatingsAroundMud)" Files="@(["Examples/Chart/FundRatings.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Stacked areas">
         <p>
             What a balance came to over the year, and what it was made of, is one picture: give the Levels that make it up the same

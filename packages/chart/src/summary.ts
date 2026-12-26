@@ -18,6 +18,8 @@ import { flowsSaid } from './flows';
 import { nodesSaid } from './nodes';
 import { partsSaid } from './parts';
 import { gaugeSaid } from './gauges';
+import type { PlacedPolar } from './polar-layout';
+import { polarSaid } from './polars';
 import { stagesSaid } from './stages';
 import { columnsSaid, profilesOf, type PlacedProfiles } from './profiles';
 import type { ChartScene } from './scene';
@@ -57,6 +59,10 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     }
     if (scene.gauge !== null) {
         parts.push(...dialsSaid(definition, scene), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
+        return parts.join(' ');
+    }
+    if (scene.polar !== null) {
+        parts.push(...aroundSaid(definition, scene, scene.polar), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
         return parts.join(' ');
     }
     if (scene.nodes !== null) {
@@ -431,6 +437,9 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
     if (scene.gauge !== null) {
         return Object.freeze(dialsSaid(definition, scene));
     }
+    if (scene.polar !== null) {
+        return Object.freeze(aroundSaid(definition, scene, scene.polar));
+    }
     if (scene.nodes !== null) {
         return Object.freeze(nodesOfChartSaid(definition, scene));
     }
@@ -460,6 +469,13 @@ const nodesOfChartSaid = ({ series: all, nodes }: ChartDefinition, { panels }: C
 // A series read on dials (ADR-0959): its form and its scale, and what stands on each.
 const dialsSaid = ({ axis, series: [s], gauge, referenceLines }: ChartDefinition, { panels }: ChartScene): readonly string[] =>
     (s === undefined || panels.every(p => p.series.length === 0) ? ['A gauge of nothing shown.'] : gaugeSaid(axis, s, defined(gauge, 'how the gauge is drawn'), referenceLines));
+
+// Names around a middle (ADR-0960): the form, the names and the scale, and what each series shown is at them.
+const aroundSaid = ({ axis, series: all }: ChartDefinition, { panels }: ChartScene, polar: PlacedPolar): readonly string[] => {
+    const shown = new Set(panels.flatMap(p => p.series.map(s => s.id)));
+    const visible = all.filter(s => shown.has(s.id));
+    return visible.length === 0 ? ['A polar chart of nothing shown.'] : polarSaid(axis, visible, all, polar);
+};
 
 // A chart of Stages (ADR-0952): its form, how many there are, and how each series drawn goes through them.
 const funnelSaid = ({ axis, series: all, stages }: ChartDefinition, { panels }: ChartScene): readonly string[] => {

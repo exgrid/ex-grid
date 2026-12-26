@@ -2,12 +2,10 @@
 // and each flow a ribbon as wide at both ends as its value. The port of the C# engine's `ChordLayout`, held to it by the shared cases under tests/cases/chart/.
 import type { FlowRoom, FlowText, LaidFlows, PlacedFlow, PlacedFlowNode, PlacedFlows } from './flow-layout';
 import { graphNotes, graphOf, isFlowing, type FlowAt, type FlowNode } from './flows';
-import type { Box } from './metrics';
 import { defined, elementAt } from './must';
-import { greatest } from './numbers';
+import { nameLines, namesAround, radiusWithin } from './names-around';
 import { ribbonOf, type RingPlace, type RingStretch } from './ribbons';
 import { toNumber } from './values';
-import { wholeWords } from './wrapped-text';
 
 /** How wide the ring is, in lines of text. */
 const ringLines = 0.75;
@@ -16,18 +14,8 @@ const ringLines = 0.75;
 const gapTurns = 1 / 90;
 const gapShare = 0.25;
 
-/** How far a name stands from the ring, in lines of text, and how many lines it takes at most: four would reach it. */
+/** How far a name stands from the ring, in lines of text. */
 const nameGap = 0.4;
-const mostLines = 3;
-
-/** How far to a side of the top or the bottom a name's arc is, as a share of the radius, for the name to stand over its middle and not beside it. */
-const overShare = 0.1;
-
-/** The most of the chart's width the names on each side take. */
-const outsideShare = 0.25;
-
-/** How far the ring gives way to the names: to no less than this share of the chart's smaller side, from its middle. */
-const leastShare = 0.28;
 
 /** The least the ring's inner edge is from its middle, in lines of text. */
 const leastRadius = 2;
@@ -59,7 +47,7 @@ interface Arc {
 
 /** Lays Flows out as a chord diagram. */
 export function layChord(room: FlowRoom): LaidFlows {
-    const { axis, drawing: { as, title }, all, visible, box, metrics: { lineHeight: lh } } = room;
+    const { axis, drawing: { as, title }, all, visible, box, metrics: { lineHeight: lh, textWidth } } = room;
     const graph = graphOf(axis, all, as);
     const notes = [...graphNotes(graph, axis, visible)];
     const nothing: PlacedFlows = Object.freeze({ as, title, nodes: Object.freeze([]), flows: Object.freeze([]), heads: Object.freeze([]), centre: null });
@@ -68,8 +56,8 @@ export function layChord(room: FlowRoom): LaidFlows {
         return { flows: nothing, notes: graph.flows.length === 0 ? notes : [...notes, 'No flow has a value above zero: there is nothing to draw.'] };
     }
     const centre: RingPlace = Object.freeze({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-    const names = arcs.map(({ node, stretch }) => ({ turn: (stretch.from + stretch.to) / 2, ...linesOf(elementAt(axis.labels, node.node), room) }));
-    const outer = radiusFor(names, box, lh);
+    const names = arcs.map(({ node, stretch, size }) => ({ turn: (stretch.from + stretch.to) / 2, weight: size, ...nameLines(elementAt(axis.labels, node.node), box.width, textWidth) }));
+    const outer = radiusWithin(names, box, lh, nameGap * lh);
     const inner = outer - ringLines * lh;
     if (inner < leastRadius * lh) {
         return { flows: nothing, notes: [...notes, 'The ring does not fit; make the chart larger.'] };
@@ -77,7 +65,8 @@ export function layChord(room: FlowRoom): LaidFlows {
     const shown = new Set(visible);
     const perUnit = (elementAt(arcs, 0).stretch.to - elementAt(arcs, 0).stretch.from) / elementAt(arcs, 0).size;
     const isSeen = ({ flow, size }: End): boolean => shown.has(flow.series) && size * perUnit * 2 * Math.PI * inner >= leastSeen;
-    const texts = namesBeside(arcs, names, centre, outer, box, lh);
+    // Where two names would meet, the longer arc's stands.
+    const texts = namesAround(names, centre, outer, box, lh, nameGap * lh).map(own => own.map((text): FlowText => Object.freeze({ ...text, isName: true })));
     const nodes: PlacedFlowNode[] = [];
     const placeOf = new Map<number, number>();
     arcs.forEach(({ node, ends, stretch }, i) => {
@@ -155,56 +144,4 @@ function arcsOf(flows: readonly FlowAt[], nodes: readonly FlowNode[]): readonly 
         at = to + gap;
         return { node, size, ends: own, stretch: { from, to } };
     });
-}
-
-interface NameLines {
-    /** Its lines, or none where its words or their number do not fit. */
-    readonly lines: readonly string[];
-    readonly width: number;
-}
-
-function linesOf(name: string, { box, metrics: { textWidth } }: FlowRoom): NameLines {
-    const lines = wholeWords(name, outsideShare * box.width, textWidth);
-    return lines === null || lines.length > mostLines ? { lines: [], width: 0 } : { lines, width: greatest(lines.map(textWidth)) };
-}
-
-type NamedArc = NameLines & { readonly turn: number };
-
-const wayOut = (turn: number): readonly [across: number, up: number] => [Math.sin(2 * Math.PI * turn), Math.cos(2 * Math.PI * turn)];
-
-// How far the ring's outer edge may be from the middle for every name to stand beyond it in the chart.
-function radiusFor(names: readonly NamedArc[], box: Box, lh: number): number {
-    const [halfWidth, halfHeight] = [box.width / 2, box.height / 2];
-    const whole = Math.min(halfWidth, halfHeight);
-    const room = names.filter(n => n.lines.length > 0).flatMap(({ turn, lines, width }) => {
-        const [x, y] = wayOut(turn);
-        const [across, up] = [Math.abs(x), Math.abs(y)];
-        const half = lines.length * lh / 2;
-        // Beside the top and the bottom a name takes no width, and beside the sides no height.
-        return [...(across > 1e-9 ? [(halfWidth - width) / across - nameGap * lh] : []), ...(up > 1e-9 ? [(halfHeight - half * (1 + up)) / up - nameGap * lh] : [])];
-    });
-    return Math.min(whole, Math.max(2 * leastShare * whole, Math.min(whole, ...room)));
-}
-
-// Each name level beside the middle of its arc, clear of the ring, in the chart whole and over no other: where two would meet, the longer arc's stands.
-function namesBeside(arcs: readonly Arc[], names: readonly NamedArc[], centre: RingPlace, outer: number, box: Box, lh: number): readonly (readonly FlowText[])[] {
-    const placed: Box[] = [];
-    const texts = arcs.map((): readonly FlowText[] => []);
-    for (const i of arcs.map((_, at) => at).toSorted((a, b) => elementAt(arcs, b).size - elementAt(arcs, a).size)) {
-        const { turn, lines, width } = elementAt(names, i);
-        const [across, up] = wayOut(turn);
-        const height = lines.length * lh;
-        const away = outer + nameGap * lh;
-        // Its middle goes up with its place, so that near the top it stands on the ring and at the side beside it.
-        const [x, y] = [centre.x + away * across, centre.y - (away + height / 2) * up];
-        const anchor = Math.abs(across) < overShare ? 'middle' : across < 0 ? 'end' : 'start';
-        const own: Box = { x: anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2, y: y - height / 2, width, height };
-        const isInside = own.x >= box.x - 1e-6 && own.x + own.width <= box.x + box.width + 1e-6 && own.y >= box.y - 1e-6 && own.y + own.height <= box.y + box.height + 1e-6;
-        if (lines.length === 0 || !isInside || placed.some(p => own.x < p.x + p.width && p.x < own.x + own.width && own.y < p.y + p.height - 1e-6 && p.y < own.y + own.height - 1e-6)) {
-            continue;
-        }
-        placed.push(own);
-        texts[i] = lines.map((text, line) => Object.freeze({ text, x, y: y + lh * (line - (lines.length - 1) / 2), anchor, isName: true } as const));
-    }
-    return texts;
 }

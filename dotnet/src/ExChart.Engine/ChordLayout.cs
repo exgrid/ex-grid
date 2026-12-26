@@ -13,18 +13,8 @@ internal static class ChordLayout
     private const double GapTurns = 1.0 / 90;
     private const double GapShare = 0.25;
 
-    // How far a name stands from the ring, in lines of text, and how many lines it takes at most.
+    // How far a name stands from the ring, in lines of text.
     private const double NameGap = 0.4;
-    private const int MostLines = 3;
-
-    // How far to a side of the top or the bottom a name's arc is, as a share of the radius, for the name to stand over its middle and not beside it.
-    private const double OverShare = 0.1;
-
-    // The most of the chart's width the names on each side take.
-    private const double OutsideShare = 0.25;
-
-    // How far the ring gives way to the names: to no less than this share of the chart's smaller side, from its middle.
-    private const double LeastShare = 0.28;
 
     // The least the ring's inner edge is from its middle, in lines of text.
     private const double LeastRadius = 2;
@@ -44,9 +34,6 @@ internal static class ChordLayout
         public double Turn => (Stretch.From + Stretch.To) / 2;
     }
 
-    // A name's lines, or none where its words or their number do not fit.
-    private sealed record NameLines(List<string> Lines, double Width);
-
     /// <summary>Lays Flows out as a chord diagram, with what the Notes say of them.</summary>
     public static (PlacedFlows Flows, List<string> Notes) Place(FlowLayout.Room room)
     {
@@ -63,8 +50,8 @@ internal static class ChordLayout
             return (nothing, notes);
         }
         var centre = new PartCentre(box.X + box.Width / 2, box.Y + box.Height / 2);
-        var names = arcs.ConvertAll(arc => LinesOf(axis.Labels[arc.Node.Place], room));
-        var outer = RadiusFor(arcs, names, box, lh);
+        var names = arcs.ConvertAll(arc => NamesAround.In(axis.Labels[arc.Node.Place], arc.Turn, arc.Size, box.Width, metrics.EffectiveTextWidth));
+        var outer = NamesAround.RadiusWithin(names, box, lh, NameGap * lh);
         var inner = outer - RingLines * lh;
         if (inner < LeastRadius * lh)
         {
@@ -74,7 +61,8 @@ internal static class ChordLayout
         var shown = visible.Select(s => s.Id).ToHashSet();
         var perUnit = (arcs[0].Stretch.To - arcs[0].Stretch.From) / arcs[0].Size;
         bool IsSeen(End end) => shown.Contains(end.Flow.Series.Id) && end.Size * perUnit * 2 * Math.PI * inner >= LeastSeen;
-        var texts = NamesBeside(arcs, names, centre, outer, box, lh);
+        // Where two names would meet, the longer arc's stands.
+        var texts = NamesAround.Place(names, (centre.X, centre.Y), outer, box, lh, NameGap * lh, []);
         var nodes = new List<PlacedFlowNode>();
         var placeOf = new Dictionary<int, int>();
         // Where each flow stands on the arcs of its two names, those of the hidden series too, whose places stay empty.
@@ -85,7 +73,7 @@ internal static class ChordLayout
             if (ends.Exists(IsSeen))
             {
                 placeOf[node.Place] = nodes.Count;
-                nodes.Add(new PlacedFlowNode(node.Place, 0, node.ComesIn, node.GoesOut, null, new PartArc(stretch.From, stretch.To, inner, outer), texts[i].ToEquatableList()));
+                nodes.Add(new PlacedFlowNode(node.Place, 0, node.ComesIn, node.GoesOut, null, new PartArc(stretch.From, stretch.To, inner, outer), texts[i].Select(t => new FlowText(t.Says, t.X, t.Y, t.Anchor, true)).ToEquatableList()));
             }
             var at = 0.0;
             foreach (var end in ends)
@@ -146,61 +134,5 @@ internal static class ChordLayout
             at = to + gap;
         }
         return arcs;
-    }
-
-    private static NameLines LinesOf(string name, FlowLayout.Room room)
-    {
-        var textWidth = room.Metrics.EffectiveTextWidth;
-        return WrappedText.WholeWords(name, OutsideShare * room.Box.Width, textWidth) is { Count: <= MostLines } lines ? new(lines, lines.Select(textWidth).DefaultIfEmpty(0).Max()) : new([], 0);
-    }
-
-    private static (double Across, double Up) WayOut(double turn) => (Math.Sin(2 * Math.PI * turn), Math.Cos(2 * Math.PI * turn));
-
-    // How far the ring's outer edge may be from the middle for every name to stand beyond it in the chart.
-    private static double RadiusFor(List<Arc> arcs, List<NameLines> names, Box box, double lh)
-    {
-        var (halfWidth, halfHeight) = (box.Width / 2, box.Height / 2);
-        var whole = Math.Min(halfWidth, halfHeight);
-        var room = whole;
-        for (var i = 0; i < arcs.Count; i++)
-        {
-            if (names[i].Lines.Count == 0)
-                continue;
-            var (x, y) = WayOut(arcs[i].Turn);
-            var (across, up) = (Math.Abs(x), Math.Abs(y));
-            var half = names[i].Lines.Count * lh / 2;
-            // Beside the top and the bottom a name takes no width, and beside the sides no height.
-            if (across > 1e-9)
-                room = Math.Min(room, (halfWidth - names[i].Width) / across - NameGap * lh);
-            if (up > 1e-9)
-                room = Math.Min(room, (halfHeight - half * (1 + up)) / up - NameGap * lh);
-        }
-        return Math.Min(whole, Math.Max(2 * LeastShare * whole, room));
-    }
-
-    // Each name level beside the middle of its arc, clear of the ring, in the chart whole and over no other: where two would meet, the longer arc's stands.
-    private static List<FlowText>[] NamesBeside(List<Arc> arcs, List<NameLines> names, PartCentre centre, double outer, Box box, double lh)
-    {
-        var placed = new List<Box>();
-        var texts = arcs.Select(_ => new List<FlowText>()).ToArray();
-        foreach (var i in Enumerable.Range(0, arcs.Count).OrderByDescending(i => arcs[i].Size))
-        {
-            var (lines, width) = names[i];
-            var (across, up) = WayOut(arcs[i].Turn);
-            var height = lines.Count * lh;
-            var away = outer + NameGap * lh;
-            // Its middle goes up with its place, so that near the top it stands on the ring and at the side beside it.
-            var (x, y) = (centre.X + away * across, centre.Y - (away + height / 2) * up);
-            var anchor = Math.Abs(across) < OverShare ? LabelAnchor.Middle : across < 0 ? LabelAnchor.End : LabelAnchor.Start;
-            var own = new Box(anchor switch { LabelAnchor.Start => x, LabelAnchor.End => x - width, _ => x - width / 2 }, y - height / 2, width, height);
-            var isInside = own.X >= box.X - 1e-6 && own.X + own.Width <= box.X + box.Width + 1e-6 && own.Y >= box.Y - 1e-6 && own.Y + own.Height <= box.Y + box.Height + 1e-6;
-            if (lines.Count == 0 || !isInside
-                || placed.Exists(p => own.X < p.X + p.Width && p.X < own.X + own.Width && own.Y < p.Y + p.Height - 1e-6 && p.Y < own.Y + own.Height - 1e-6))
-                continue;
-            placed.Add(own);
-            for (var line = 0; line < lines.Count; line++)
-                texts[i].Add(new FlowText(lines[line], x, y + lh * (line - (lines.Count - 1) / 2.0), anchor, true));
-        }
-        return texts;
     }
 }

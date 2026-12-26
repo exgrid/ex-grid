@@ -206,6 +206,7 @@ export class ChartDefinition {
     get notes(): readonly string[];
     get panelHeights(): Readonly<Record<string, number>>;
     get parts(): Required<PartDrawing> | undefined;
+    get polar(): PolarDrawing | undefined;
     get profiles(): Required<ProfileDrawing> | undefined;
     get referenceLines(): readonly ReferenceLine[];
     get round(): RoundShape | undefined;
@@ -235,6 +236,7 @@ export interface ChartDefinitionOptions {
     readonly notes?: readonly string[];
     readonly panelHeights?: Readonly<Record<string, number>>;
     readonly parts?: PartDrawing;
+    readonly polar?: PolarDrawing;
     readonly profiles?: ProfileDrawing;
     readonly referenceLines?: readonly ReferenceLine[];
     readonly round?: RoundShape;
@@ -461,6 +463,7 @@ export interface ChartScene {
     readonly notes: readonly string[];
     readonly panels: readonly PanelScene[];
     readonly parts: PlacedParts | null;
+    readonly polar: PlacedPolar | null;
     readonly positions: readonly PointerPosition[];
     readonly profiles: PlacedProfiles | null;
     readonly rises: boolean;
@@ -1884,6 +1887,53 @@ export interface PlacedParts {
 }
 
 // @public
+export interface PlacedPolar {
+    readonly as: PolarShape;
+    readonly centre: StageCorner;
+    readonly fill: boolean;
+    readonly hole: number;
+    readonly lines: readonly PlacedPolarLine[];
+    readonly pieces: readonly PlacedPolarPiece[];
+    readonly radius: number;
+    readonly rings: readonly PolarRing[];
+    readonly scale: readonly [begins: string, ends: string];
+    readonly shapes: readonly PlacedPolarShape[];
+    readonly spokes: readonly number[];
+    readonly straight: boolean;
+    readonly texts: readonly PolarText[];
+    readonly unnamed: number;
+    readonly width: number;
+}
+
+// @public
+export interface PlacedPolarLine {
+    readonly band: boolean;
+    readonly from: number;
+    readonly says: string;
+    readonly to: number;
+    readonly tone: ReferenceTone | null;
+}
+
+// @public
+export interface PlacedPolarPiece {
+    readonly from: number | null;
+    readonly middle: StageCorner;
+    readonly point: number | null;
+    readonly position: number;
+    readonly seriesId: string;
+    readonly to: number | null;
+    readonly turn: number;
+    readonly value: ChartValue | null;
+}
+
+// @public
+export interface PlacedPolarShape {
+    readonly closed: boolean;
+    readonly lines: readonly (readonly StageCorner[])[];
+    readonly seriesId: string;
+}
+
+// @public
 export interface PlacedProfile {
     readonly band: number | null;
     readonly count: number;
@@ -2024,6 +2074,31 @@ export interface PointLabels {
 export interface PointSize {
     readonly title: string;
     readonly values: readonly (ChartValue | null)[];
+}
+
+// @public
+export interface PolarDrawing {
+    readonly fill?: boolean;
+    readonly from?: number;
+    readonly to?: number;
+}
+
+// @public
+export interface PolarRing {
+    readonly radius: number;
+    readonly value: number;
+}
+
+// @public
+export type PolarShape = 'shapes' | 'bars';
+
+// @public
+export interface PolarText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly says: 'name' | 'scale';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
 }
 
 // @public
@@ -2213,6 +2288,9 @@ export function readingOfNode(input: ChartDefinition, scene: ChartScene, index: 
 
 // @public
 export function readingOfPart(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
+export function readingOfPolar(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, index: number): ChartReading;
 
 // @public
 export function readingOfSlice(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
