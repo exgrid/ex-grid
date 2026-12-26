@@ -4,14 +4,57 @@
 
 ```ts
 
+import { CsvEncoding } from '@ex-grid/data';
+import { CsvRecordOptions } from '@ex-grid/data';
+import { CsvSeparator } from '@ex-grid/data';
 import { Culture } from '@ex-grid/sheet-engine';
+import { ExportProgress } from '@ex-grid/data';
+import { KeptAsText } from '@ex-grid/sheet-engine';
 import type { NumberFormat } from '@ex-grid/sheet-engine';
 import type { UnreadReason } from '@ex-grid/sheet-engine';
 import { Workbook } from '@ex-grid/sheet-engine';
-import type { WorkbookDocument } from '@ex-grid/sheet-engine';
+import { WorkbookDocument } from '@ex-grid/sheet-engine';
 import { XlsxError } from '@ex-grid/data-xlsx';
 import { XlsxReadOptions } from '@ex-grid/data-xlsx';
 import { XlsxRefusal } from '@ex-grid/data-xlsx';
+
+// @public
+export interface CsvKeptAsText {
+    readonly column: number;
+    readonly count: number;
+    readonly firstCell: string;
+    readonly firstText: string;
+    readonly reason: KeptAsText;
+}
+
+// @public
+export interface CsvOpenOptions extends CsvRecordOptions {
+    readonly allText?: boolean;
+    readonly culture?: string;
+    readonly maxCells?: number;
+    readonly sheetName?: string;
+    readonly textColumns?: readonly number[];
+}
+
+// @public
+export interface CsvOpenResult {
+    readonly document: WorkbookDocument;
+    readonly encoding: CsvEncoding;
+    readonly keptAsText: readonly CsvKeptAsText[];
+    readonly separator: CsvSeparator;
+}
+
+// @public
+export interface CsvSaveOptions {
+    readonly byteOrderMark?: boolean;
+    readonly culture?: string;
+    readonly onProgress?: (progress: ExportProgress) => void;
+    readonly sanitizeFormulas?: boolean;
+    readonly separator?: CsvSeparator;
+    readonly sheet?: string;
+    readonly signal?: AbortSignal;
+    readonly values?: 'value' | 'text';
+}
 
 // @public
 export const maxFormulaLength = 8192;
@@ -145,6 +188,9 @@ export type NotCarriedKind =
 | 'macros';
 
 // @public
+export function openCsvWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture: Culture | string, options?: CsvOpenOptions): Promise<CsvOpenResult>;
+
+// @public
 export class OpenReport {
     // @internal
     constructor(notCarried: readonly NotCarried[], unsupportedFunctions: readonly UnsupportedFunctionCell[], unreadCells: readonly UnreadCellRead[]);
@@ -156,6 +202,9 @@ export class OpenReport {
 
 // @public
 export function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture: Culture | string, options?: XlsxOpenOptions): Promise<XlsxOpenResult>;
+
+// @public
+export function saveCsvWorkbook(workbook: Workbook, options?: CsvSaveOptions): Promise<Blob>;
 
 // @public
 export function saveXlsxWorkbook(workbook: Workbook, options?: XlsxSaveOptions): Promise<Blob>;

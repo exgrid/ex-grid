@@ -24,7 +24,7 @@ public class JsonTableReadCaseTests
     public void Json_table_read(string name)
     {
         var entry = CsvReadCaseTests.Read(Root)["cases"]!.AsArray().Single(c => (string?)c!["name"] == name)!.AsObject();
-        var bytes = CsvReadCaseTests.Bytes(CsvReadCaseTests.Must(entry, "file"));
+        var bytes = CaseFile.Bytes(CsvReadCaseTests.Must(entry, "file"));
         var answer = Answer(entry, bytes, CsvLoad.DefaultBufferSize, int.MaxValue);
         Assert.Equal(answer.ToJsonString(), Answer(entry, bytes, 16, 5).ToJsonString());
         if (CsvReadCaseTests.Writing)

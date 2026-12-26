@@ -188,6 +188,22 @@ internal static class CsvSuggester
         return new CsvSuggestion(schema, suggestions.AsReadOnly(), fileMarks.AsReadOnly(), data.Count);
     }
 
+    /// <summary>The records a separator nobody declared is looked for in.</summary>
+    private const int SeparatorRecords = 1000;
+
+    /// <summary>The separator that parts the first records of <paramref name="bytes"/> best, as a suggestion finds it
+    /// (ADR-1003); a comma where none parts any.</summary>
+    public static CsvSeparator SeparatorFound(ReadOnlySpan<byte> bytes, CsvEncoding encoding, bool eof, CsvQuote quote, char? comment, CultureInfo? culture)
+    {
+        var cuttings = new List<Cutting>();
+        foreach (var each in Separators)
+        {
+            if (CsvForm.SeparatorByte(each) != comment && Cut(bytes, 0, each, CsvForm.Of(each, quote, comment, false), eof, SeparatorRecords, encoding, leads: true) is { } cutting)
+                cuttings.Add(cutting);
+        }
+        return Detect(cuttings, HeldCulture.Of(culture ?? CultureInfo.InvariantCulture), [])?.Separator ?? CsvSeparator.Comma;
+    }
+
     /// <summary>Reads from the start of the stream until it holds more line breaks than twice
     /// <paramref name="records"/> — a CR LF counts twice, and a quoted field may hold breaks — or ends.</summary>
     private static async ValueTask<(byte[] Sample, bool Eof)> SampleAsync(Stream stream, long records, CancellationToken cancellationToken)

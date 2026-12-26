@@ -112,6 +112,7 @@ public static class DocsNav
             new("Linked Tables", "exsheet/linked-tables"),
             new("Workbook", "exsheet/workbook"),
             new("Open and save .xlsx", "exsheet/xlsx"),
+            new("Open and save CSV", "exsheet/csv"),
         ]),
         new("ExPivot", DocsNavSection.Docs,
         [

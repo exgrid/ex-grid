@@ -3,7 +3,7 @@
 ExSheet's **`.xlsx` support**: a workbook read into a **Workbook Document**, beside an **Open
 Report** of what the file held that was not carried, and a Workbook written back to a file. It
 references no component, so a server converts files with no Blazor in the process; the file itself
-is read and written by `ExGrid.Data.Xlsx`.
+is read and written by `ExGrid.Data.Xlsx`. A **CSV** is opened and saved as a Sheet too ([below](#a-csv)).
 
 - **Every worksheet becomes a Sheet**, in the file's order, and the worksheet shown is the Sheet
   shown.
@@ -159,6 +159,25 @@ an ASP.NET response body accepts.
   `XlsxSaveOptions.MaxUncompressedBytes`. Both limits are by default the most a file is read with,
   so what is written opens again; a Sheet formatted on many rows and many columns counts a cell
   wherever a formatted row crosses a formatted column that records a part the row does not.
+
+## A CSV
+
+```csharp
+await using var file = File.OpenRead("settlements.csv");
+var opened = await CsvWorkbookReader.ReadAsync(file, CultureInfo.GetCultureInfo("en-GB"));
+foreach (var kept in opened.KeptAsText)
+    Console.WriteLine($"Column {kept.Column + 1}: {kept.Count} kept as text ({kept.Reason}), such as {kept.FirstText} in {kept.FirstCell}");
+var workbook = Workbook.Open(opened.Document);
+
+await using var saved = File.Create("saved.csv");
+await CsvWorkbookWriter.WriteAsync(workbook, saved);
+```
+
+- **A field is a number or a date only where nothing written is lost.** `00123`, a number of more than fifteen digits, `3-4`,
+  `+81312345678` and `=A1+1` stay the text the file holds, and `KeptAsText` says so by column and reason.
+  `CsvOpenOptions.TextColumns` keeps a whole column as text, and `Culture` says which country's numbers the file holds.
+- **One Sheet is saved**, its Values in full and its dates as `2026-09-30`, so the numbers and dates come back as they were. The
+  Formulas, the formats and the other Sheets are not in a CSV.
 
 ## Opening and saving in an ExSheet
 

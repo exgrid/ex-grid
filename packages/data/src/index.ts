@@ -25,6 +25,8 @@ export { writeArrowSnapshot } from './arrow/writer';
 export type { CsvColumn, CsvEncoding, CsvQuote, CsvSchema, CsvSeparator } from './csv/schema';
 export { csvExcelFalse, csvExcelTrue, csvIsoDateFormats } from './csv/schema';
 export { readCsvSnapshot } from './csv/csv-read';
+export type { CsvRecordOptions, CsvRecordReader } from './csv/csv-records';
+export { openCsvRecords } from './csv/csv-records';
 export type { CsvColumnSuggestion, CsvDoubt, CsvMark, CsvSuggestion, CsvSuggestionOptions } from './csv/suggest';
 export { suggestCsvSchema } from './csv/suggest';
 export type { ExportColumn, ExportHeader, ExportPlace, ExportProgress, ExportRefusal, ExportTable } from './export/export-table';

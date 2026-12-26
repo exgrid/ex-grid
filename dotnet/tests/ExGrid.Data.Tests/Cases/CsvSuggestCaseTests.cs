@@ -50,7 +50,7 @@ public class CsvSuggestCaseTests
         CsvSuggestion suggestion;
         try
         {
-            var bytes = CsvReadCaseTests.Bytes(CsvReadCaseTests.Must(entry, "file"));
+            var bytes = CaseFile.Bytes(CsvReadCaseTests.Must(entry, "file"));
             var options = Options(entry["options"]?.AsObject());
             suggestion = CsvSchema.SuggestAsync(new MemoryStream(bytes), options, TestContext.Current.CancellationToken).AsTask().GetAwaiter().GetResult();
         }

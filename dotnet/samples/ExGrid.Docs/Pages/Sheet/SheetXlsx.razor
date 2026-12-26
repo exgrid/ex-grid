@@ -10,7 +10,7 @@
             file itself — the zip, its parts, shared strings, styles and cells read as a stream — is
             <code>ExGrid.Data.Xlsx</code>'s. Neither references a component or anything outside .NET, so a server
             converts files with no Blazor in the process, and an application that never touches <code>.xlsx</code>
-            carries neither. ExSheet itself references no file format: <b>choosing the file and delivering the
+            carries neither. <a href="exsheet/csv">A CSV</a> is opened and saved by the same package. ExSheet itself references no file format: <b>choosing the file and delivering the
             written one are your application's</b>, as persisting a Sheet Document is. Both are published with the
             rest of the family, at its one version, from <code>0.2.0</code> and its release candidates.
         </p>

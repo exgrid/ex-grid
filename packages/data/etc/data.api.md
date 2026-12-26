@@ -236,6 +236,24 @@ export interface CsvMark {
 export type CsvQuote = 'double' | 'single' | 'none';
 
 // @public
+export interface CsvRecordOptions extends SnapshotReadOptions {
+    readonly comment?: string;
+    readonly culture?: string;
+    readonly encoding?: CsvEncoding;
+    readonly quote?: CsvQuote;
+    readonly separator?: CsvSeparator;
+    readonly skipEmptyLines?: boolean;
+    readonly skipLines?: number;
+}
+
+// @public
+export interface CsvRecordReader {
+    readonly encoding: CsvEncoding;
+    read(): Promise<readonly (readonly string[])[] | undefined>;
+    readonly separator: CsvSeparator;
+}
+
+// @public
 export interface CsvSchema {
     readonly blankText?: readonly string[];
     readonly columns: readonly CsvColumn[];
@@ -613,6 +631,9 @@ export function noVariance(): AggregateVariance;
 
 // @public
 export type NumberConventions = Partial<HeldNumberConventions>;
+
+// @public
+export function openCsvRecords(file: Uint8Array | ArrayBuffer | Blob, options?: CsvRecordOptions): Promise<CsvRecordReader>;
 
 // @public
 export interface ParquetReadOptions extends SnapshotReadOptions {

@@ -1,4 +1,60 @@
 #nullable enable
+ExSheet.Xlsx.CsvKeptAsText
+ExSheet.Xlsx.CsvKeptAsText.<Clone>$() -> ExSheet.Xlsx.CsvKeptAsText!
+ExSheet.Xlsx.CsvKeptAsText.Column.get -> int
+ExSheet.Xlsx.CsvKeptAsText.Column.init -> void
+ExSheet.Xlsx.CsvKeptAsText.Count.get -> int
+ExSheet.Xlsx.CsvKeptAsText.Count.init -> void
+ExSheet.Xlsx.CsvKeptAsText.CsvKeptAsText(int Column, ExSheet.Engine.KeptAsText Reason, int Count, ExSheet.Engine.CellAddress FirstCell, string! FirstText) -> void
+ExSheet.Xlsx.CsvKeptAsText.Deconstruct(out int Column, out ExSheet.Engine.KeptAsText Reason, out int Count, out ExSheet.Engine.CellAddress FirstCell, out string! FirstText) -> void
+ExSheet.Xlsx.CsvKeptAsText.Equals(ExSheet.Xlsx.CsvKeptAsText? other) -> bool
+ExSheet.Xlsx.CsvKeptAsText.FirstCell.get -> ExSheet.Engine.CellAddress
+ExSheet.Xlsx.CsvKeptAsText.FirstCell.init -> void
+ExSheet.Xlsx.CsvKeptAsText.FirstText.get -> string!
+ExSheet.Xlsx.CsvKeptAsText.FirstText.init -> void
+ExSheet.Xlsx.CsvKeptAsText.Reason.get -> ExSheet.Engine.KeptAsText
+ExSheet.Xlsx.CsvKeptAsText.Reason.init -> void
+ExSheet.Xlsx.CsvOpenOptions
+ExSheet.Xlsx.CsvOpenOptions.AllText.get -> bool
+ExSheet.Xlsx.CsvOpenOptions.AllText.init -> void
+ExSheet.Xlsx.CsvOpenOptions.CsvOpenOptions() -> void
+ExSheet.Xlsx.CsvOpenOptions.MaxCells.get -> long
+ExSheet.Xlsx.CsvOpenOptions.MaxCells.init -> void
+ExSheet.Xlsx.CsvOpenOptions.SheetName.get -> string!
+ExSheet.Xlsx.CsvOpenOptions.SheetName.init -> void
+ExSheet.Xlsx.CsvOpenOptions.TextColumns.get -> System.Collections.Generic.IReadOnlyCollection<int>!
+ExSheet.Xlsx.CsvOpenOptions.TextColumns.init -> void
+ExSheet.Xlsx.CsvOpenResult
+ExSheet.Xlsx.CsvOpenResult.<Clone>$() -> ExSheet.Xlsx.CsvOpenResult!
+ExSheet.Xlsx.CsvOpenResult.CsvOpenResult(ExSheet.Engine.WorkbookDocument! Document, System.Collections.Generic.IReadOnlyList<ExSheet.Xlsx.CsvKeptAsText!>! KeptAsText, ExGrid.Data.CsvSeparator Separator, ExGrid.Data.CsvEncoding! Encoding) -> void
+ExSheet.Xlsx.CsvOpenResult.Deconstruct(out ExSheet.Engine.WorkbookDocument! Document, out System.Collections.Generic.IReadOnlyList<ExSheet.Xlsx.CsvKeptAsText!>! KeptAsText, out ExGrid.Data.CsvSeparator Separator, out ExGrid.Data.CsvEncoding! Encoding) -> void
+ExSheet.Xlsx.CsvOpenResult.Document.get -> ExSheet.Engine.WorkbookDocument!
+ExSheet.Xlsx.CsvOpenResult.Document.init -> void
+ExSheet.Xlsx.CsvOpenResult.Encoding.get -> ExGrid.Data.CsvEncoding!
+ExSheet.Xlsx.CsvOpenResult.Encoding.init -> void
+ExSheet.Xlsx.CsvOpenResult.Equals(ExSheet.Xlsx.CsvOpenResult? other) -> bool
+ExSheet.Xlsx.CsvOpenResult.KeptAsText.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Xlsx.CsvKeptAsText!>!
+ExSheet.Xlsx.CsvOpenResult.KeptAsText.init -> void
+ExSheet.Xlsx.CsvOpenResult.Separator.get -> ExGrid.Data.CsvSeparator
+ExSheet.Xlsx.CsvOpenResult.Separator.init -> void
+ExSheet.Xlsx.CsvSaveOptions
+ExSheet.Xlsx.CsvSaveOptions.ByteOrderMark.get -> bool
+ExSheet.Xlsx.CsvSaveOptions.ByteOrderMark.init -> void
+ExSheet.Xlsx.CsvSaveOptions.CsvSaveOptions() -> void
+ExSheet.Xlsx.CsvSaveOptions.Culture.get -> System.Globalization.CultureInfo?
+ExSheet.Xlsx.CsvSaveOptions.Culture.init -> void
+ExSheet.Xlsx.CsvSaveOptions.Progress.get -> System.IProgress<ExGrid.Data.ExportProgress>?
+ExSheet.Xlsx.CsvSaveOptions.Progress.init -> void
+ExSheet.Xlsx.CsvSaveOptions.SanitizeFormulas.get -> bool
+ExSheet.Xlsx.CsvSaveOptions.SanitizeFormulas.init -> void
+ExSheet.Xlsx.CsvSaveOptions.Separator.get -> ExGrid.Data.CsvSeparator?
+ExSheet.Xlsx.CsvSaveOptions.Separator.init -> void
+ExSheet.Xlsx.CsvSaveOptions.Sheet.get -> string?
+ExSheet.Xlsx.CsvSaveOptions.Sheet.init -> void
+ExSheet.Xlsx.CsvSaveOptions.Values.get -> ExGrid.Data.ExportCsvValues
+ExSheet.Xlsx.CsvSaveOptions.Values.init -> void
+ExSheet.Xlsx.CsvWorkbookReader
+ExSheet.Xlsx.CsvWorkbookWriter
 ExSheet.Xlsx.NotCarriedKind.AutoFilterCriterion = 35 -> ExSheet.Xlsx.NotCarriedKind
 ExSheet.Xlsx.NotCarriedKind.Macros = 38 -> ExSheet.Xlsx.NotCarriedKind
 ExSheet.Xlsx.XlsxOpenOptions
@@ -36,9 +92,21 @@ ExSheet.Xlsx.XlsxUnreadCells.Refuse = 1 -> ExSheet.Xlsx.XlsxUnreadCells
 ExSheet.Xlsx.XlsxUnreadFormulas
 ExSheet.Xlsx.XlsxUnreadFormulas.Refuse = 0 -> ExSheet.Xlsx.XlsxUnreadFormulas
 ExSheet.Xlsx.XlsxUnreadFormulas.Values = 1 -> ExSheet.Xlsx.XlsxUnreadFormulas
+override ExSheet.Xlsx.CsvKeptAsText.Equals(object? obj) -> bool
+override ExSheet.Xlsx.CsvKeptAsText.GetHashCode() -> int
+override ExSheet.Xlsx.CsvKeptAsText.ToString() -> string!
+override ExSheet.Xlsx.CsvOpenResult.Equals(object? obj) -> bool
+override ExSheet.Xlsx.CsvOpenResult.GetHashCode() -> int
+override ExSheet.Xlsx.CsvOpenResult.ToString() -> string!
 override ExSheet.Xlsx.UnreadCellRead.Equals(object? obj) -> bool
 override ExSheet.Xlsx.UnreadCellRead.GetHashCode() -> int
 override ExSheet.Xlsx.UnreadCellRead.ToString() -> string!
+static ExSheet.Xlsx.CsvKeptAsText.operator !=(ExSheet.Xlsx.CsvKeptAsText? left, ExSheet.Xlsx.CsvKeptAsText? right) -> bool
+static ExSheet.Xlsx.CsvKeptAsText.operator ==(ExSheet.Xlsx.CsvKeptAsText? left, ExSheet.Xlsx.CsvKeptAsText? right) -> bool
+static ExSheet.Xlsx.CsvOpenResult.operator !=(ExSheet.Xlsx.CsvOpenResult? left, ExSheet.Xlsx.CsvOpenResult? right) -> bool
+static ExSheet.Xlsx.CsvOpenResult.operator ==(ExSheet.Xlsx.CsvOpenResult? left, ExSheet.Xlsx.CsvOpenResult? right) -> bool
+static ExSheet.Xlsx.CsvWorkbookReader.ReadAsync(System.IO.Stream! stream, System.Globalization.CultureInfo! culture, ExSheet.Xlsx.CsvOpenOptions? options = null, ExGrid.Data.SnapshotLoadOptions? load = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ExSheet.Xlsx.CsvOpenResult!>
+static ExSheet.Xlsx.CsvWorkbookWriter.WriteAsync(ExSheet.Engine.Workbook! workbook, System.IO.Stream! stream, ExSheet.Xlsx.CsvSaveOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 static ExSheet.Xlsx.UnreadCellRead.operator !=(ExSheet.Xlsx.UnreadCellRead? left, ExSheet.Xlsx.UnreadCellRead? right) -> bool
 static ExSheet.Xlsx.UnreadCellRead.operator ==(ExSheet.Xlsx.UnreadCellRead? left, ExSheet.Xlsx.UnreadCellRead? right) -> bool
 ExSheet.Xlsx.XlsxSaveRefusal.UnreadFormula = 7 -> ExSheet.Xlsx.XlsxSaveRefusal

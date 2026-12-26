@@ -101,6 +101,11 @@ export function isPlainNumber(typed: string, culture: Culture): boolean {
     return read !== undefined && !read.shape.percent;
 }
 
+/** Whether the text, with no space around it, is a number or a dollar amount, and no date or time. */
+export function isWrittenNumber(text: string, culture: Culture): boolean {
+    return readNumber(text, culture) !== undefined || readDollars(text, culture) !== undefined;
+}
+
 /** Text read as a number the way a typed number is: what Excel's arithmetic does with numeric text; `undefined` where it is none. */
 export function parseNumber(text: string, culture: Culture): number | undefined {
     const trimmed = trimSpaces(text);

@@ -1,0 +1,156 @@
+@page "/exsheet/csv"
+@using ExGrid.Docs.Examples.Sheet
+
+<DocsPage Product="ExSheet" Title="Open and save CSV"
+          Lead="A CSV opened into an ExSheet with every code kept as the file writes it, and a list of what stayed text and why; and a Sheet saved as a CSV that Excel, a database and ExSheet itself read back.">
+
+    <DocsSection Title="Example">
+        <p>
+            Open <code>settlements.csv</code>, a custodian's file. Its account numbers begin with zeros, its references have
+            sixteen digits and its lots look like days. A spreadsheet that reads every field as if it were typed shows
+            <code>12345</code>, a reference ending in <code>0</code> and a date in March. Here each stays what the file says,
+            and the list above the Sheet names it. The dates and amounts are dates and numbers, ready to add up.
+        </p>
+        <p>
+            <code>umsatz.csv</code> comes from a German branch: semicolons between the fields, <code>1.234,56</code> for an
+            amount. The application says that it is German, and the amounts open as numbers. Then change a cell and save.
+        </p>
+        <DocsExample Builtin="typeof(CsvOpenSave)" Mud="typeof(CsvOpenSaveMud)" Files="@(["Examples/Sheet/CsvFiles.cs", "Examples/Sheet/Expenses.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Opening">
+        <p>
+            <code>CsvWorkbookReader.ReadAsync(stream, culture)</code> of <code>ExSheet.Xlsx</code> answers a
+            <code>WorkbookDocument</code> of one Sheet, what stayed text, and the separator it found. In TypeScript it is
+            <code>openCsvWorkbook(file, culture)</code> of <code>@@ex-grid/sheet-xlsx</code>. Hand it to the Sheet's
+            <code>OpenAsync</code> (<code>open</code>), <a href="exsheet/xlsx#opening-a-file-in-the-sheet">as for an <code>.xlsx</code></a>:
+            the file takes its place among the user's keys, and <kbd>Escape</kbd> cancels it.
+        </p>
+        <ul>
+            <li>
+                <b>Every field is in the cell its line and its place give.</b> The first line is row 1. Lines may have fewer or
+                more fields than one another, and an empty field is an empty cell, so a file with a title over its table opens
+                too.
+            </li>
+            <li>
+                <b>A field is read as typing reads it, where nothing written is lost</b>: a number, <code>TRUE</code>, a
+                percentage, a date with its day, month and year. A date such as <code>2026-12-30</code> or
+                <code>2026-12-30 18:00:00</code> is read in every culture.
+            </li>
+            <li>
+                <b>A field that begins with <code>=</code> is text.</b> A CSV from outside never becomes a Formula.
+            </li>
+            <li>
+                <b>The separator is found</b>: a comma, a tab, a semicolon or a pipe, whichever parts the lines alike, or the one
+                a first line <code>sep=;</code> names. Set <code>Separator</code> to say it. Files in UTF-8 are read with or
+                without a byte order mark; for Shift-JIS, UTF-16 or Windows-1252 set <code>Encoding</code>, which is never
+                guessed.
+            </li>
+            <li>
+                <b>Columns open as wide as what they hold</b>, up to 60 characters.
+            </li>
+            <li>
+                <b>A file that cannot be read is refused whole</b>, naming the line: a quote never closed, a character that is
+                not of its encoding, more than 1,048,576 rows or 16,384 columns. The Workbook stays as it was.
+            </li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="What stays text">
+        <p>
+            Someone who types <code>00123</code> sees <code>123</code> appear and can type it again. A file of ten thousand of
+            them has nobody watching. So a field that a number or a date would not hold whole stays text, and
+            <code>KeptAsText</code> (<code>keptAsText</code>) counts it by column and reason, with the first cell. Show it to your
+            user, as the Example does.
+        </p>
+        <MudSimpleTable Dense="true" Outlined="true" Class="docs-api-table">
+            <thead>
+                <tr><th>Reason</th><th>In the file</th><th>As a value it would</th></tr>
+            </thead>
+            <tbody>
+                <tr><td><code>LeadingZeros</code></td><td><code>00123</code></td><td>lose its zeros</td></tr>
+                <tr><td><code>TooManyDigits</code></td><td><code>4000123412341234</code></td><td>lose its last digit: a number holds 15</td></tr>
+                <tr><td><code>Exponent</code></td><td><code>12E5</code></td><td>become 1,200,000. <code>1.2E+6</code> is a number</td></tr>
+                <tr><td><code>PlusSign</code></td><td><code>+81312345678</code></td><td>lose its plus sign</td></tr>
+                <tr><td><code>Date</code></td><td><code>3-4</code>, <code>9/30/26</code>, <code>Sep 2026</code></td><td>be given a year, a century or a day nobody wrote</td></tr>
+                <tr><td><code>Offset</code></td><td><code>2026-12-30T12:00:00Z</code></td><td>lose its time zone</td></tr>
+                <tr><td><code>AnotherCulture</code></td><td><code>1.234,56</code> read as en-US</td><td>not be a number. Say the file's <code>Culture</code></td></tr>
+                <tr><td><code>Formula</code></td><td><code>=A1+1</code></td><td>be computed</td></tr>
+            </tbody>
+        </MudSimpleTable>
+        <ul>
+            <li>
+                <b>Each field is judged by itself.</b> A column of codes with <code>00123</code> and <code>125</code> opens with
+                text in one cell and a number in the other. Name such a column in <code>TextColumns</code>, counted from 0, and all of it is
+                text; <code>AllText</code> keeps the whole file so.
+            </li>
+            <li>
+                <b><code>Culture</code> is the file's</b>, the Workbook's own when you leave it out. Numbers and days are read by
+                it and shown by the Workbook's, so a German file opens in an American Sheet as <code>1,234.56</code>.
+            </li>
+            <li>
+                <b>To make a text a number</b>, type it, or use <code>VALUE</code>.
+            </li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="Saving">
+        <p>
+            <code>CsvWorkbookWriter.WriteAsync(workbook, stream)</code>, <code>saveCsvWorkbook(workbook)</code> in TypeScript,
+            writes the Sheet shown, or the one <code>Sheet</code> names. Hand it to the Sheet's <code>SaveAsync</code>
+            (<code>save</code>).
+        </p>
+        <ul>
+            <li>
+                <b>A cell's Value is written, in full and without its format</b>: <code>1234.5</code> where the cell shows
+                <code>$1,234.50</code>, and <code>0.125</code> where it shows <code>12.5%</code>. A Formula's field is its result, and an error's is its text,
+                <code>#DIV/0!</code>. With <code>Values</code> set to <code>ExportCsvValues.Text</code> (<code>values: 'text'</code>) each field is
+                what the cell shows, whatever the width of its column.
+            </li>
+            <li>
+                <b>A date is written as <code>2026-12-30</code></b>, with its time after a space, <code>2026-12-30 18:00:00</code>, to
+                the millisecond, whatever its format, so that nobody reads the day for the month.
+            </li>
+            <li>
+                <b>Numbers have the Workbook's decimal separator</b>, and where that is a comma the fields are parted by
+                semicolons, as Excel does. <code>Culture</code> and <code>Separator</code> say otherwise.
+            </li>
+            <li>
+                <b>Every row and column up to the last that holds something</b> is written, hidden ones and those a filter leaves
+                out among them, as Excel writes them.
+            </li>
+            <li>
+                <b>A CSV holds one Sheet of values.</b> The other Sheets, the Formulas, the formats, notes and widths are not in it.
+                <a href="exsheet/xlsx#saving">Save an <code>.xlsx</code></a> for those.
+            </li>
+            <li>
+                <b>Opened again</b>, the numbers and dates are the ones saved, to the last digit. A CSV cannot say that <code>125</code>
+                was a text, so a text that reads as a number opens as one; name its column in <code>TextColumns</code>.
+            </li>
+            <li>
+                <b>A file for others to open in a spreadsheet</b>, with text people typed: set <code>SanitizeFormulas</code>
+                (<code>sanitizeFormulas</code>), which writes a single quote before a text that would be read as a formula
+                (<a href="security">Security</a>). It is off unless set, because the file then no longer holds what the cell does.
+            </li>
+        </ul>
+    </DocsSection>
+
+    <DocsSection Title="The records alone">
+        <p>
+            For a preview, a mapping dialog or a file of a shape of its own, <code>CsvRecordReader</code> of
+            <code>ExGrid.Data</code> (<code>openCsvRecords</code> of <code>@@ex-grid/data</code>) reads the lines as texts and reads
+            nothing out of them: no header, no kinds, lines of any length, up to 1,024 at a time. To read a CSV into a table whose
+            columns you know, for a grid, a pivot or a chart, declare a
+            <a href="data#from-a-csv--under-a-schema">Schema</a> instead: it refuses a value that is not of its column.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="API">
+        <ApiTable Type="typeof(global::ExSheet.Xlsx.CsvWorkbookReader)" />
+        <ApiTable Type="typeof(global::ExSheet.Xlsx.CsvOpenOptions)" />
+        <ApiTable Type="typeof(global::ExSheet.Xlsx.CsvOpenResult)" />
+        <ApiTable Type="typeof(global::ExSheet.Xlsx.CsvWorkbookWriter)" />
+        <ApiTable Type="typeof(global::ExSheet.Xlsx.CsvSaveOptions)" />
+        <ApiTable Type="typeof(global::ExGrid.Data.CsvRecordReader)" />
+    </DocsSection>
+</DocsPage>

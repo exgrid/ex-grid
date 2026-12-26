@@ -123,11 +123,12 @@
             </li>
         </ul>
         <p>
-            The files the packages write as CSV, a grid's rows, a chart's data and a pivot report, can do it for you, as AG
+            The files the packages write as CSV, a grid's rows, a Sheet, a chart's data and a pivot report, can do it for you, as AG
             Grid's CSV export can: set <code>SanitizeFormulas</code> (<code>sanitizeFormulas</code> in React, and on <code>ExBoard</code>),
             and a field a spreadsheet would read as a formula is written after a single quote. It is off unless set, for the
             reason above. In an <code>.xlsx</code> text is text and needs nothing.
             <MudLink Href="exgrid/export#formulas-in-text-people-typed">Export to CSV and Excel</MudLink>,
+            <MudLink Href="exsheet/csv#saving">Open and save CSV</MudLink>,
             <MudLink Href="exchart/export">Reading and export</MudLink> and
             <MudLink Href="expivot/export">Print, PDF, CSV and pictures</MudLink> show it. The copy has no such
             option, as AG Grid's has none: answer the copy yourself.
@@ -166,7 +167,8 @@
     <DocsSection Title="Data files from outside">
         <p>
             An Arrow, Parquet, CSV or JSON file a user opens is read by code of this library's own, in the page: nothing in it is run, and nothing is
-            fetched for it. A file that is damaged, cut short or not what it says is refused whole, with its reason.
+            fetched for it. A file that is damaged, cut short or not what it says is refused whole, with its reason. In a CSV that
+            <a href="exsheet/csv">ExSheet opens</a>, a field that begins with <code>=</code> is text, never a Formula.
         </p>
         <p>
             A packed file can be small and hold much. A buffer that claims more than its bytes can hold is refused before it
