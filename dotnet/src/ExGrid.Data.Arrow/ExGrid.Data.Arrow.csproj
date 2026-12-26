@@ -34,6 +34,11 @@
     <InternalsVisibleTo Include="ExGrid.Data.Arrow.Tests" />
   </ItemGroup>
 
+  <!-- LZ4 and ZSTD, unpacked (ADR-1000): compiled into each package that reads a file they pack. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Compression\*.cs" LinkBase="Compression" />
+  </ItemGroup>
+
   <!-- ExGrid.Data.Arrow depends on exactly the ExGrid.Data version it was built with (ADR-0065,
        DA-1): it reads and writes that version's Snapshot. NuGet offers no range on a
        ProjectReference, so the version pack computed is made exact here, as the Wrappers do;

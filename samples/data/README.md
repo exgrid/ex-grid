@@ -6,3 +6,6 @@
 [as they are controlled, and not as they are claimed](https://www.naturalearthdata.com/about/disputed-boundaries-policy/).
 
 It is a sample's. No package ships it: whose borders a map draws is the Consumer's to choose (ADR-0961).
+
+`make_files.py` writes the data files the Docs Site's [File formats](https://ex-grid.com/data/files) page opens, 24 invented trades in each,
+as pandas and Polars write them. They are in the site's own static files (`dotnet/samples/ExGrid.Docs/wwwroot/files`).

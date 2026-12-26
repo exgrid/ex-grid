@@ -16,7 +16,8 @@ pipeline produced as it is.
 - **Writing gives each kind its Arrow type**, a Blank a null slot, and carries the captions, the
   Record Key and the version, so a Snapshot round-trips whole.
 - **The stream is written uncompressed.** HTTP's own compression (gzip, Brotli) does the rest. A
-  compressed stream from another producer is read when you hand the reader a codec.
+  stream or file another producer packed with LZ4 frame or ZSTD, as pandas does by default, is unpacked by the
+  package itself.
 
 > **`ExGrid.Data.Arrow` ships beside `ExGrid.Data`, with ExGrid and ExPivot, at the same version.**
 > While the version is `0.x`, the API may change from one version to the next; each version's
@@ -83,17 +84,12 @@ On a server, give the `HttpClient` automatic decompression for what the server c
 gzip or Brotli (`HttpClientHandler.AutomaticDecompression`); bytes still compressed with gzip are
 refused, saying so.
 
-### Compressed streams
+### Compressed files
 
-A stream whose buffers are compressed — LZ4 frame or ZSTD, as pyarrow can write — is read when you
-pass `Apache.Arrow.Compression`'s codecs, and refused without them, naming the codec it needs. Only
-an application that reads such streams references that package.
-
-```csharp
-using Apache.Arrow.Compression;
-
-Snapshot snapshot = await SnapshotArrow.ReadAsync(payload, codecs: new CompressionCodecFactory(), cancellationToken: token);
-```
+A Feather file from pandas or pyarrow has its buffers packed with LZ4 unless it was told otherwise, and an Arrow
+stream can be packed with LZ4 frame or ZSTD too. Such a file is read like any other, with nothing to install or pass.
+`codecs` hands in another implementation, such as `Apache.Arrow.Compression`'s `CompressionCodecFactory`, for an
+application on a server that already has a native one.
 
 ## Types
 

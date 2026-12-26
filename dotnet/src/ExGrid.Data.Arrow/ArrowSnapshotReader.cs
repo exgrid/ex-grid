@@ -16,7 +16,7 @@ internal sealed class ArrowSnapshotReader(SnapshotLoadOptions? options, ICompres
     /// <summary>The rows read between two checkpoints.</summary>
     internal const int ChunkRows = 8192;
 
-    private readonly ICompressionCodecFactory codecs = codecs ?? MissingCodecs.Instance;
+    private readonly ICompressionCodecFactory codecs = codecs ?? PackageCodecs.Instance;
 
     private static ReadOnlySpan<byte> FileMagic => "ARROW1"u8;
 
@@ -234,7 +234,7 @@ internal sealed class ArrowSnapshotReader(SnapshotLoadOptions? options, ICompres
     /// <summary>
     /// Runs one step of Arrow's reader. What Arrow throws is a refusal — the bytes are not Arrow, or
     /// a stream cut short — unless it is the source's own failure or a cancellation, which pass as they
-    /// are; a refusal of this package's own, such as a missing codec's, passes too.
+    /// are; a refusal of this package's own, such as a buffer's that cannot be unpacked, passes too.
     /// </summary>
     private static async ValueTask<T> GuardAsync<T>(Func<ValueTask<T>> step, Func<bool>? ranOut)
     {

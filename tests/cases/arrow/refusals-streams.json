@@ -255,15 +255,6 @@
         "row": null,
         "column": null
       }
-    },
-    {
-      "name": "ADR-0065: an Arrow file whose buffers are compressed with ZSTD is refused without a codec, naming ZSTD",
-      "stream": "producers/pyarrow-zstd.arrow",
-      "refused": {
-        "saying": "The Arrow stream's buffers are compressed with ZSTD, and",
-        "row": null,
-        "column": null
-      }
     }
   ]
 }

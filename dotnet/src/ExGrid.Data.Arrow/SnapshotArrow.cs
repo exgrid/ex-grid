@@ -38,14 +38,13 @@ public static class SnapshotArrow
     /// <param name="stream">The stream to read, from its current position.</param>
     /// <param name="options">How the load paces itself and reports its progress.</param>
     /// <param name="codecs">
-    /// What undoes compressed buffers — <c>Apache.Arrow.Compression</c>'s
-    /// <c>CompressionCodecFactory</c>. Without it, a stream whose buffers are compressed is refused,
-    /// naming the codec it needs; this package writes uncompressed streams, and only an application
-    /// that reads another producer's compressed ones needs the codecs.
+    /// What undoes compressed buffers, in place of this package's own unpacking of LZ4 frame and ZSTD
+    /// (ADR-1000), such as <c>Apache.Arrow.Compression</c>'s <c>CompressionCodecFactory</c>. Left out, the
+    /// package unpacks them itself.
     /// </param>
     /// <param name="cancellationToken">Cancels the read; a cancelled read yields nothing.</param>
     /// <exception cref="SnapshotException">The stream cannot be read whole into a Snapshot: a type outside
-    /// ADR-0065's table, a value a kind cannot hold, a compressed stream without its codec, a stream
+    /// ADR-0065's table, a value a kind cannot hold, a buffer that cannot be unpacked, a stream
     /// cut short, or one that is not Arrow at all.</exception>
     /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
     public static ValueTask<Snapshot> ReadAsync(

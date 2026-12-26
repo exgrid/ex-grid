@@ -5,6 +5,9 @@
 
 import { SnapshotError, grouped } from '../snapshot-error';
 import { sealSnapshot, type Snapshot, type SnapshotKind } from '../snapshot';
+import { BrokenCompression } from '../compression/broken-compression';
+import { unpackLz4Frame } from '../compression/lz4';
+import { unpackZstd } from '../compression/zstd';
 import { FlatTable } from './flat';
 import {
     dictionaryBatchMessage, fileFooter, firstMessage, flat, isArrowFile, recordBatchMessage, schemaMessage,
@@ -63,8 +66,9 @@ function bytesOf(arrow: Uint8Array | ArrayBuffer): Uint8Array {
  * file's leading `ARROW1`, held whole in memory — a payload already fetched (ADR-0065). Record batch by
  * record batch, in slices that yield between them and report progress. A read either yields a Snapshot or
  * rejects whole with a {@link SnapshotError}, naming the column, and the row when a value is the problem: a
- * type outside ADR-0065's table, a value a kind cannot hold, a compressed stream, a stream cut short, or
- * bytes that are not Arrow at all. It never yields a Snapshot with a row left out.
+ * type outside ADR-0065's table, a value a kind cannot hold, a stream cut short, or bytes that are not Arrow
+ * at all. It never yields a Snapshot with a row left out. Buffers compressed with LZ4 frame or ZSTD, as pandas
+ * and pyarrow write a Feather file, are unpacked (ADR-1000).
  */
 export async function readArrowSnapshot(arrow: Uint8Array | ArrayBuffer, options: SnapshotReadOptions = {}): Promise<Snapshot> {
     const pacer = new Pacer(options);
@@ -193,8 +197,20 @@ async function readBatches(
     let generations = 0;
     let rows = 0;
     for (const { kind, message, body, end } of messages) {
+        const bytes = totalBytes === undefined ? undefined : end;
+        // A column's buffers are unpacked between two checkpoints, as its rows are read.
+        const unpacked = async (data: ArrayData, codec: Codec | undefined, column: string): Promise<ArrayData> => {
+            if (codec === undefined) return data;
+            const buffers: Uint8Array[] = [];
+            for (const buffer of data.buffers) {
+                buffers.push(unpackBuffer(buffer, codec, column));
+                await pacer.checkpoint({ rows, totalRows, bytes, totalBytes });
+            }
+            return { ...data, buffers };
+        };
         if (kind === dictionaryBatchMessage) {
-            const { id, data, isDelta } = flat(() => dictionaryBatch(message, body, fields));
+            const { id, data: sent, isDelta, codec, column } = flat(() => dictionaryBatch(message, body, fields));
+            const data = await unpacked(sent, codec, column);
             const known = dictionaries.get(id);
             if (isDelta && known === undefined) throw unreadable(`a delta dictionary batch extends the dictionary ${id}, which the stream has not sent`);
             const parts = isDelta && known !== undefined ? [...known.parts, data] : [data];
@@ -203,8 +219,9 @@ async function readBatches(
         }
         if (kind === schemaMessage) throw unreadable('it holds a second schema');
         if (kind !== recordBatchMessage) throw unreadable(`it holds a message of kind ${kind}, which is neither a dictionary batch nor a record batch`);
-        const { length, arrays } = flat(() => recordBatch(message, body, readers));
-        const bytes = totalBytes === undefined ? undefined : end;
+        const { length, arrays: sent, codec } = flat(() => recordBatch(message, body, readers));
+        const arrays: ArrayData[] = [];
+        for (const [c, data] of sent.entries()) arrays.push(await unpacked(data, codec, elementAt(readers, c).name));
         for (let start = 0; start < length; start += chunkRows) {
             const count = Math.min(chunkRows, length - start);
             const rowBase = rows;
@@ -220,15 +237,44 @@ async function readBatches(
     return snapshot;
 }
 
-/** The codec a compressed body names, as Arrow's format names it. */
-function refuseCompression(batch: FlatTable): void {
-    // BodyCompression: codec (0), LZ4_FRAME 0, ZSTD 1; method (1).
+/** How a batch's buffers are compressed: the codec as Arrow's format names it, and what undoes it. */
+interface Codec {
+    readonly name: string;
+    readonly unpack: (packed: Uint8Array, size: number) => Uint8Array;
+}
+
+const lz4Frame: Codec = { name: 'LZ4 frame (LZ4_FRAME)', unpack: unpackLz4Frame };
+const zstd: Codec = { name: 'ZSTD', unpack: unpackZstd };
+
+/** The codec a batch's buffers are compressed with, or `undefined` when they are not (ADR-1000). */
+function codecOf(batch: FlatTable): Codec | undefined {
+    // BodyCompression: codec (0), LZ4_FRAME 0, ZSTD 1; method (1), BUFFER 0: each buffer by itself.
     const compression = batch.table(3);
-    if (compression === undefined) return;
+    if (compression === undefined) return undefined;
     const codec = compression.uint8(0, 0);
-    const name = codec === 0 ? 'LZ4 frame (LZ4_FRAME)' : codec === 1 ? 'ZSTD' : `codec ${codec}`;
-    throw new SnapshotError(`The Arrow stream's buffers are compressed with ${name}, and this reader holds no codec to undo it; `
-        + 'write the stream uncompressed, which HTTP\'s own compression makes as small.');
+    if (codec > 1 || compression.uint8(1, 0) !== 0) {
+        throw new SnapshotError(`The Arrow stream's buffers are compressed in a way this reader does not know (codec ${codec}); write it with LZ4 frame, with ZSTD or uncompressed.`);
+    }
+    return codec === 0 ? lz4Frame : zstd;
+}
+
+/** One compressed buffer unpacked: the length it unpacks to, an int64, then its bytes; a length of -1 says that they
+ * were left as they are, as a writer does with a buffer that would not shrink. */
+function unpackBuffer(buffer: Uint8Array, codec: Codec, column: string): Uint8Array {
+    if (buffer.byteLength === 0) return buffer;
+    const malformed = (what: string): SnapshotError => new SnapshotError(
+        `the Arrow stream is malformed: a buffer of this column, compressed with ${codec.name}, cannot be unpacked: ${what}.`, { column });
+    if (buffer.byteLength < 8) throw malformed('it ends early');
+    const size = new DataView(buffer.buffer, buffer.byteOffset, 8).getBigInt64(0, true);
+    const packed = buffer.subarray(8);
+    if (size === -1n) return packed;
+    if (size < 0n || size > 0x7fffffffn) throw malformed(`it is said to hold ${size} bytes`);
+    try {
+        return codec.unpack(packed, Number(size));
+    } catch (error) {
+        if (error instanceof BrokenCompression) throw malformed(error.message);
+        throw error;
+    }
 }
 
 /** A record batch's nodes and buffers, read in the order its fields lay them out. */
@@ -289,10 +335,12 @@ class BatchLayout {
 }
 
 /** A record batch's rows and each column's array, checked to hold the batch's rows. */
-function recordBatch(message: FlatTable, body: Uint8Array, readers: readonly ColumnReader[]): { length: number; arrays: ArrayData[] } {
+function recordBatch(
+    message: FlatTable, body: Uint8Array, readers: readonly ColumnReader[],
+): { length: number; arrays: ArrayData[]; codec: Codec | undefined } {
     const batch = message.table(2);
     if (batch === undefined) throw unreadable('a record batch message holds no record batch');
-    refuseCompression(batch);
+    const codec = codecOf(batch);
     const rows = batch.int64(0, 0n);
     if (rows < 0n || rows > 0x7fffffffn) throw unreadable(`a record batch holds ${rows} rows`);
     const length = Number(rows);
@@ -308,11 +356,13 @@ function recordBatch(message: FlatTable, body: Uint8Array, readers: readonly Col
                 { column: elementAt(readers, c).name });
         }
     });
-    return { length, arrays };
+    return { length, arrays, codec };
 }
 
 /** A dictionary batch's id, its entries, and whether they extend the dictionary sent before. */
-function dictionaryBatch(message: FlatTable, body: Uint8Array, fields: readonly ArrowField[]): { id: bigint; data: ArrayData; isDelta: boolean } {
+function dictionaryBatch(
+    message: FlatTable, body: Uint8Array, fields: readonly ArrowField[],
+): { id: bigint; data: ArrayData; isDelta: boolean; codec: Codec | undefined; column: string } {
     // DictionaryBatch: id (0), data (1), isDelta (2).
     const batch = message.table(2);
     if (batch === undefined) throw unreadable('a dictionary batch message holds no dictionary batch');
@@ -321,8 +371,8 @@ function dictionaryBatch(message: FlatTable, body: Uint8Array, fields: readonly 
     if (field === undefined) throw unreadable(`a dictionary batch has the id ${id}, which no column of its schema names`);
     const data = batch.table(1);
     if (data === undefined) throw unreadable('a dictionary batch holds no entries');
-    refuseCompression(data);
+    const codec = codecOf(data);
     const layout = new BatchLayout(data, body);
     const entries = field.type.id === 'utf8_view' ? layout.next(1, true) : layout.next(2, false);
-    return { id, data: entries, isDelta: batch.bool(2, false) };
+    return { id, data: entries, isDelta: batch.bool(2, false), codec, column: field.name };
 }

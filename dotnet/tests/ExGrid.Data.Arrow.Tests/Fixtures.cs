@@ -361,12 +361,6 @@ internal static class Fixtures
 
     /// <summary>The values a test expects, shown as <see cref="Show"/> shows them.</summary>
     public static string[] Shown(params object?[] values) => [.. values.Select(Show)];
-
-    // ---- what other producers wrote ----------------------------------------------------------
-
-    /// <summary>A stream <c>tests/cases/arrow/producers/make_streams.py</c> wrote, by its file name.</summary>
-    public static byte[] Produced(string name)
-        => System.IO.File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "cases", "arrow", "producers", name));
 }
 
 /// <summary>A stream as a network gives one: it cannot seek, and each read gives a few bytes.</summary>

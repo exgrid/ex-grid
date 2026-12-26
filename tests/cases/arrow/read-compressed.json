@@ -1,0 +1,68 @@
+{
+  "about": "Streams and files whose buffers are packed with LZ4 frame or ZSTD, as other producers write them (ADR-1000).",
+  "kind": "arrowRead",
+  "cases": [
+    {
+      "name": "ADR-1000: a Feather file as pandas writes it by default, its buffers packed with LZ4, is read",
+      "stream": "producers/pandas-feather.arrow",
+      "expect": {
+        "version": 0,
+        "recordKey": null,
+        "columns": [
+          { "name": "desk", "caption": "desk", "kind": "text", "values": ["Rates", null, "FX", "Rates", "Rates", null, "FX", "Rates", "Rates", null, "FX", "Rates", "Rates", null, "FX", "Rates", "Rates", null, "FX", "Rates", "Rates", null, "FX", "Rates", "Rates", null, "FX", "Rates", "Rates", null, "FX", "Rates", "Rates", null, "FX", "Rates", "Rates", null, "FX", "Rates"], "dictionary": ["Rates", "FX"] },
+          { "name": "pnl", "caption": "pnl", "kind": "double", "values": [1.5, -2.25, null, 1000000.01, 1.5, -2.25, null, 1000000.01, 1.5, -2.25, null, 1000000.01, 1.5, -2.25, null, 1000000.01, 1.5, -2.25, null, 1000000.01, 1.5, -2.25, null, 1000000.01, 1.5, -2.25, null, 1000000.01, 1.5, -2.25, null, 1000000.01, 1.5, -2.25, null, 1000000.01, 1.5, -2.25, null, 1000000.01] },
+          { "name": "trades", "caption": "trades", "kind": "integer", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39] },
+          { "name": "day", "caption": "day", "kind": "date", "values": ["2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00", "2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00", "2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00", "2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00", "2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00", "2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00", "2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00", "2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00", "2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00", "2026-12-24", null, "2026-12-26", "2026-12-26T09:30:00"] }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1000: pyarrow's Arrow file with ZSTD buffers is read",
+      "stream": "producers/pyarrow-zstd.arrow",
+      "expect": {
+        "version": 0,
+        "recordKey": null,
+        "columns": [
+          { "name": "desk", "caption": "desk", "kind": "text", "values": ["Rates", null, "FX", "Rates"], "dictionary": ["Rates", "FX"] },
+          { "name": "pnl", "caption": "pnl", "kind": "decimal", "values": ["1.5", "-2.25", null, "1000000.01"] }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1000: a stream with ZSTD buffers whose dictionary is extended by deltas is read, each delta packed by itself",
+      "stream": "producers/pyarrow-zstd-deltas.arrows",
+      "expect": {
+        "version": 0,
+        "recordKey": null,
+        "columns": [
+          { "name": "region", "caption": "region", "kind": "text", "values": ["AMER", "emea", null, null, "AMER", "amer", "APAC", "AMER", "emea", "Amer", "amer"], "dictionary": ["AMER", "emea", "amer", "APAC", "Amer"] },
+          { "name": "n", "caption": "n", "kind": "integer", "values": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1000: Polars' text views packed with LZ4 are read",
+      "stream": "producers/polars-lz4.arrow",
+      "expect": {
+        "version": 0,
+        "recordKey": null,
+        "columns": [
+          { "name": "desk", "caption": "desk", "kind": "text", "values": ["Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk"], "dictionary": ["Emerging markets rates desk", "FX", "Emerging markets credit desk"] },
+          { "name": "n", "caption": "n", "kind": "integer", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39] }
+        ]
+      }
+    },
+    {
+      "name": "ADR-1000: Polars' text views packed with ZSTD are read",
+      "stream": "producers/polars-zstd.arrow",
+      "expect": {
+        "version": 0,
+        "recordKey": null,
+        "columns": [
+          { "name": "desk", "caption": "desk", "kind": "text", "values": ["Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk", "Emerging markets rates desk", "FX", null, "Emerging markets credit desk"], "dictionary": ["Emerging markets rates desk", "FX", "Emerging markets credit desk"] },
+          { "name": "n", "caption": "n", "kind": "integer", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39] }
+        ]
+      }
+    }
+  ]
+}

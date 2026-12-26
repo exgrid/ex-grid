@@ -3,7 +3,7 @@
 The streams are kept in the repository as they came, so the tests need no Python. This script is
 only for making them again:
 
-    python -m venv .venv && .venv/bin/pip install pyarrow==25.0.1 polars==1.44.2 duckdb==1.5.6
+    python -m venv .venv && .venv/bin/pip install pyarrow==25.0.1 polars==1.44.2 duckdb==1.5.6 pandas==3.1.2
     .venv/bin/python tests/cases/arrow/producers/make_streams.py
 
 Each stream is small and holds what its case asserts; the case names what each one is for.
@@ -15,6 +15,7 @@ import io
 import pathlib
 
 import duckdb
+import pandas as pd
 import polars as pl
 import pyarrow as pa
 import pyarrow.ipc as ipc
@@ -61,6 +62,9 @@ batches = [
 data = stream(schema, batches, emit_dictionary_deltas=True)
 assert stats(data).num_dictionary_deltas == 2, stats(data)
 save("pyarrow-deltas.arrows", data)
+
+# The same with ZSTD buffers: each delta is packed by itself, and an empty validity buffer stays empty.
+save("pyarrow-zstd-deltas.arrows", stream(schema, batches, emit_dictionary_deltas=True, compression="zstd"))
 
 # pyarrow, with a dictionary replaced between record batches: the second batch's dictionary is not
 # an extension of the first, so pyarrow sends it whole, and its codes mean other texts.
@@ -135,3 +139,22 @@ table = connection.sql("""
 if isinstance(table, pa.RecordBatchReader):
     table = table.read_all()
 save("duckdb.arrows", stream(table.schema, table.to_batches()))
+
+# pandas, as to_feather writes by default: an Arrow file with LZ4 frame buffers, its text as large_utf8. A buffer that
+# would not shrink is left as it is, with a length of -1.
+frame = pd.DataFrame({
+    "desk": ["Rates", None, "FX", "Rates"] * 10,
+    "pnl": [1.5, -2.25, None, 1_000_000.01] * 10,
+    "trades": range(40),
+    "day": pd.to_datetime(["2026-12-24", None, "2026-12-26", "2026-12-26 09:30"] * 10, format="mixed"),
+})
+sink = io.BytesIO()
+frame.to_feather(sink)
+save("pandas-feather.arrow", sink.getvalue())
+
+# Polars' own LZ4 and ZSTD, over views and their data buffers.
+long_names = pl.DataFrame({"desk": ["Emerging markets rates desk", "FX", None, "Emerging markets credit desk"] * 10, "n": range(40)})
+for codec in ["lz4", "zstd"]:
+    sink = io.BytesIO()
+    long_names.write_ipc(sink, compression=codec)
+    save(f"polars-{codec}.arrow", sink.getvalue())
