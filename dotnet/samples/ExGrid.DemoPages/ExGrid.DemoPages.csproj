@@ -20,12 +20,12 @@
     <!-- How /pivot-live and /grid-live hear the demo API server's "the trades changed": its
          SignalR hub. The demo's dependency, never a library's (ADR-0069, Q63): ExGrid and ExPivot
          are told what the page heard, not how it arrived. -->
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.13" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
     <!-- For one call: /pivot-db turns the browser's response streaming off for its Arrow request,
          which reads it in 0.3 s rather than 2 s (ADR-0065). The method sets an option on the
          request; on the Server host the request goes out through SocketsHttpHandler, which
          ignores it, so the same page code is right on both hosts. -->
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.7" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
